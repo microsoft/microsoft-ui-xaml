@@ -416,10 +416,12 @@ IFACEMETHODIMP DesktopWindowXamlSource::Close()
         m_xamlIsland = nullptr;
     }
 
-    // The island reports its own removal; match the Add for this source's distinct identity.
+    // The island reports its own removal; match the Add for this source's distinct identity. Remove by
+    // the handle captured at Add: this can run from the destructor, where a composed outer object is
+    // already gone and can't be queried for its identity.
     if (auto interop = Diagnostics::GetDiagnosticsInterop(false))
     {
-        interop->SignalRootMutation(ctl::iinspectable_cast(this), VisualMutationType::Remove);
+        interop->SignalRootRemoved(m_diagnosticsRootHandle);
     }
 
     // Dispose of the content bridge
@@ -551,6 +553,9 @@ _Check_return_ HRESULT DesktopWindowXamlSource::ConnectToHwndIslandSite(_In_ HWN
     // Note: This can only happen after we've told the XamlIslandRoot about the bridge.
     IFC_RETURN(pXamlIslandCore->ForceLTRLayoutDirection());
 
+    // Captured regardless of whether diagnostics is attached yet, since it can attach later and
+    // enumerate this root.
+    m_diagnosticsRootHandle = Diagnostics::DiagnosticsInterop::GetRootHandle(ctl::iinspectable_cast(this));
     if (auto interop = Diagnostics::GetDiagnosticsInterop(false))
     {
         interop->SignalRootMutation(ctl::iinspectable_cast(this), VisualMutationType::Add);

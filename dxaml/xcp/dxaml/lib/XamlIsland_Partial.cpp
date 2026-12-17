@@ -79,6 +79,9 @@ _Check_return_ HRESULT XamlIsland::Initialize()
     // DCompTreeHost::EnsureXamlIslandTargetRoots.
     m_pXamlIslandCore->SetContentRequested(true);
 
+    // Captured regardless of whether diagnostics is attached yet, since it can attach later and
+    // enumerate this root.
+    m_diagnosticsRootHandle = Diagnostics::DiagnosticsInterop::GetRootHandle(ctl::iinspectable_cast(this));
     if (auto interop = Diagnostics::GetDiagnosticsInterop(false))
     {
         interop->SignalRootMutation(ctl::iinspectable_cast(this), VisualMutationType::Add);
@@ -443,10 +446,11 @@ IFACEMETHODIMP XamlIsland::Close()
     }
 
     // Signal to the interop tool of the closure after the XamlIslandRoot has been removed. This way
-    // the RuntimeObjectCache stays connected.
+    // the RuntimeObjectCache stays connected. Remove by the handle captured at Add: this can run from
+    // the destructor, where a composed outer object is already gone and can't be queried.
     if (auto interop = Diagnostics::GetDiagnosticsInterop(false))
     {
-        interop->SignalRootMutation(ctl::iinspectable_cast(this), VisualMutationType::Remove);
+        interop->SignalRootRemoved(m_diagnosticsRootHandle);
     }
 
     if (m_spXamlIsland.Get() != nullptr)

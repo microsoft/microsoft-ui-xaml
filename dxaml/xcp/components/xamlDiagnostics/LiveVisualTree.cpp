@@ -399,7 +399,7 @@ void XamlDiagnostics::SignalRootMutation(_In_opt_ IInspectable* root, _In_ Visua
 {
     if (root && type == VisualMutationType::Remove)
     {
-        RemoveRootObjectFromLVT(root);
+        RemoveRootObjectFromLVT(HandleMap::GetHandle(root));
     }
     else if (type == VisualMutationType::Add)
     {
@@ -421,13 +421,26 @@ void XamlDiagnostics::SignalRootMutation(_In_opt_ IInspectable* root, _In_ Visua
     }
 }
 
-void XamlDiagnostics::RemoveRootObjectFromLVT(_In_ IInspectable* root)
+void XamlDiagnostics::SignalRootRemoved(_In_ InstanceHandle rootHandle)
+{
+    if (rootHandle)
+    {
+        RemoveRootObjectFromLVT(rootHandle);
+    }
+}
+
+InstanceHandle XamlDiagnostics::GetRootHandle(_In_ IInspectable* root)
+{
+    return HandleMap::GetHandle(root);
+}
+
+void XamlDiagnostics::RemoveRootObjectFromLVT(_In_ InstanceHandle rootHandle)
 {
     ParentChildRelation relation = {};
     wil::unique_visualelement element = {};
 
     std::shared_ptr<RuntimeElement> rootElement;
-    if (TryFindElementFromHandle(HandleMap::GetHandle(root), rootElement))
+    if (TryFindElementFromHandle(rootHandle, rootElement))
     {
         element.Handle = rootElement->GetHandle();
         rootElement->Close();

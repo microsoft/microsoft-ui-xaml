@@ -142,6 +142,21 @@ namespace Diagnostics
         }
     }
 
+    void DiagnosticsInterop::SignalRootRemoved(
+        _In_ InstanceHandle rootHandle)
+    {
+        if (m_diagnostics && IsEnabledForThread(GetCurrentThreadId()))
+        {
+            m_diagnostics->SignalRootRemoved(rootHandle);
+        }
+    }
+
+    InstanceHandle DiagnosticsInterop::GetRootHandle(
+        _In_ IInspectable* root)
+    {
+        return XamlDiagnostics::GetRootHandle(root);
+    }
+
     std::vector<wrl::ComPtr<msy::IDispatcherQueue>> DiagnosticsInterop::GetDispatcherQueues()
     {
         std::vector<wrl::ComPtr<msy::IDispatcherQueue>> queues;

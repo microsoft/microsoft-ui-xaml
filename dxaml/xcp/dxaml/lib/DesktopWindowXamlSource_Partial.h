@@ -88,6 +88,8 @@ namespace DirectUI
         bool m_bClosed = false;
         bool m_initializedCalled = false;
         bool m_bridgeClosed {false};
+        // Diagnostics identity, captured while the (possibly composed) object can still be queried.
+        UINT64 m_diagnosticsRootHandle = 0; // InstanceHandle
         ctl::ComPtr<xaml_hosting::IXamlIslandRoot> m_spXamlIslandRoot;
         ctl::ComPtr<ixp::IContentSiteBridge> m_contentBridge;
         ctl::ComPtr<ixp::IDesktopChildSiteBridge> m_contentBridgeDW;

@@ -55,6 +55,8 @@ namespace DirectUI
         _Check_return_ HRESULT UpdateSystemBackdrop(bool connected);
         
         bool m_bClosed = false;
+        // Diagnostics identity, captured while the (possibly composed) object can still be queried.
+        UINT64 m_diagnosticsRootHandle = 0; // InstanceHandle
 
         ctl::ComPtr<WindowsXamlManager> m_spXamlCore;
         ctl::ComPtr<xaml_hosting::IXamlIslandRoot> m_spXamlIsland;
