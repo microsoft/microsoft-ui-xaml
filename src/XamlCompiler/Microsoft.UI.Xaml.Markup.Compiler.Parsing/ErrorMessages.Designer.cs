@@ -133,6 +133,15 @@ namespace Microsoft.UI.Xaml.Markup.Compiler {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Cannot call protected method &apos;{0}&apos; because a generic overload on a class derived from &apos;{1}&apos; hides it. Make the method public or give the generic overload another name..
+        /// </summary>
+        internal static string HiddenProtectedMethod {
+            get {
+                return ResourceManager.GetString("HiddenProtectedMethod", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Unable to cast type &apos;{0}&apos; to &apos;{1}&apos;.  Use a converter or function binding to change the type..
         /// </summary>
         internal static string InvalidCast {

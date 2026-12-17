@@ -83,15 +83,21 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 .Where(m => m.IsGenericMethodDefinition && CanTakeArgumentCount(m, argumentCount) && CanInferTypeArguments(m, argumentCount))
                 .ToArray();
             Type selectedType = CSharpDeclaringType(selectedMethod);
-            CastsArgumentsInCSharp = competingGenericOverloads.Any(m => CSharpDeclaringType(m).Equals(selectedType));
+            CastsArgumentsInCSharp = competingGenericOverloads.Any(m => IsSameType(CSharpDeclaringType(m), selectedType));
             CastsArgumentsInVisualBasic = competingGenericOverloads.Any(m =>
-                CSharpDeclaringType(m).Equals(selectedType) || selectedType.IsSubclassOf(CSharpDeclaringType(m)));
+                IsSameType(CSharpDeclaringType(m), selectedType) || selectedType.IsSubclassOf(CSharpDeclaringType(m)));
 
             // C# and VB only consider base class methods when no method of a more derived class
             // applies, so a generic overload declared on a class derived from the selected overload's
             // class can hide it even when the arguments are cast to its parameter types.
             if (competingGenericOverloads.Any(m => CSharpDeclaringType(m).IsSubclassOf(selectedType)))
             {
+                // The call goes through the base class, which can't reach a protected method from
+                // the generated bindings class. Report it rather than generate code that doesn't build.
+                if (!selectedMethod.IsStatic && (selectedMethod.IsFamily || selectedMethod.IsFamilyAndAssembly || selectedMethod.IsFamilyOrAssembly))
+                {
+                    throw new ParseException(ErrorMessages.HiddenProtectedMethod, selectedMethod.Name, selectedType.Name);
+                }
                 CallReceiverType = selectedType;
             }
             IsStatic = selectedMethod.IsStatic;
@@ -131,8 +137,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             const BindingFlags declaredMethods = BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
             for (Type baseType = method.DeclaringType?.BaseType; baseType != null; baseType = baseType.BaseType)
             {
+                // A generic base class may list its methods with its own type parameters in them.
+                Type[] baseTypeArguments = baseType.IsGenericType ? baseType.GetGenericArguments() : Type.EmptyTypes;
                 MethodInfo match = baseType.GetMethodsLmr(declaredMethods)
-                    .FirstOrDefault(m => m.IsVirtual && m.Name == method.Name && HaveSameSignature(m, method));
+                    .FirstOrDefault(m => m.IsVirtual && m.Name == method.Name && HaveSameSignature(m, method, baseTypeArguments));
                 if (match != null)
                 {
                     return match;
@@ -142,21 +150,31 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         }
 
         // Method generic parameters are compared by position, since an override declares its own.
-        private static bool HaveSameSignature(MethodInfo first, MethodInfo second)
+        private static bool HaveSameSignature(MethodInfo baseMethod, MethodInfo method, Type[] baseTypeArguments)
         {
-            if (first.IsGenericMethodDefinition != second.IsGenericMethodDefinition ||
-                (first.IsGenericMethodDefinition && first.GetGenericArguments().Length != second.GetGenericArguments().Length))
+            if (baseMethod.IsGenericMethodDefinition != method.IsGenericMethodDefinition ||
+                (baseMethod.IsGenericMethodDefinition && baseMethod.GetGenericArguments().Length != method.GetGenericArguments().Length))
             {
                 return false;
             }
-            ParameterInfo[] firstParameters = first.GetParameters();
-            ParameterInfo[] secondParameters = second.GetParameters();
-            return firstParameters.Length == secondParameters.Length &&
-                firstParameters.Zip(secondParameters, (a, b) => IsSameType(a.ParameterType, b.ParameterType)).All(same => same);
+            ParameterInfo[] baseParameters = baseMethod.GetParameters();
+            ParameterInfo[] parameters = method.GetParameters();
+            return baseParameters.Length == parameters.Length &&
+                baseParameters.Zip(parameters, (a, b) => IsSameType(a.ParameterType, b.ParameterType, baseTypeArguments)).All(same => same);
         }
 
         private static bool IsSameType(Type first, Type second)
         {
+            return IsSameType(first, second, Type.EmptyTypes);
+        }
+
+        // Class type parameters in the first type are replaced by firstTypeArguments when given.
+        private static bool IsSameType(Type first, Type second, Type[] firstTypeArguments)
+        {
+            if (first.IsGenericParameter && first.DeclaringMethod == null && first.GenericParameterPosition < firstTypeArguments.Length)
+            {
+                return IsSameType(firstTypeArguments[first.GenericParameterPosition], second);
+            }
             if (first.IsGenericParameter || second.IsGenericParameter)
             {
                 return first.IsGenericParameter && second.IsGenericParameter &&
@@ -168,7 +186,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 return first.HasElementType && second.HasElementType &&
                     first.IsArray == second.IsArray && first.IsByRef == second.IsByRef && first.IsPointer == second.IsPointer &&
                     (!first.IsArray || first.GetArrayRank() == second.GetArrayRank()) &&
-                    IsSameType(first.GetElementType(), second.GetElementType());
+                    IsSameType(first.GetElementType(), second.GetElementType(), firstTypeArguments);
             }
             if (first.IsGenericType || second.IsGenericType)
             {
@@ -180,7 +198,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 Type[] firstArguments = first.GetGenericArguments();
                 Type[] secondArguments = second.GetGenericArguments();
                 return firstArguments.Length == secondArguments.Length &&
-                    firstArguments.Zip(secondArguments, IsSameType).All(same => same);
+                    firstArguments.Zip(secondArguments, (a, b) => IsSameType(a, b, firstTypeArguments)).All(same => same);
             }
             return first.Equals(second);
         }
