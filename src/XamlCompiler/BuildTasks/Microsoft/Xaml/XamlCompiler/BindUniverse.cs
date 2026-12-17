@@ -5,6 +5,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Xaml;
+using Microsoft.UI.Xaml.Markup.Compiler.DirectUI;
+using Microsoft.UI.Xaml.Markup.Compiler.Lmr;
+using Microsoft.UI.Xaml.Markup.Compiler.Utilities;
 
 namespace Microsoft.UI.Xaml.Markup.Compiler
 {
@@ -261,6 +264,82 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         internal bool NeedsIDataTemplateExtension => !IsFileRoot && !RootElement.Type.IsDerivedFromControlTemplate();
 
         internal bool NeedsIDataTemplateComponent => !IsFileRoot;
+
+        // Returns the bindings whose values the framework sets on the template's elements itself, in the order that the
+        // generated IDataTemplateBindingValues.GetValues returns them, or null if this universe isn't such a template.
+        // The framework then never passes the template's elements to managed code (see IDataTemplateBindingValues).
+        // A data template qualifies only when applying its values natively is exactly what the generated bindings class
+        // would do: one-time bindings to built-in value-type or string dependency properties of built-in elements, with
+        // nothing else in the template that needs the bindings object (events, names, phases, x:Load, converters,
+        // function bindings, nested templates, or a DataContext set on the root).
+        internal IReadOnlyList<BindAssignment> GetNativeTemplateValueAssignments(IEnumerable<ConnectionIdElement> templateElements)
+        {
+            if (!NeedsIDataTemplateExtension || Parent != null || Children.Count > 0 || !HasBindAssignments ||
+                HasBoundEventAssignments || HasFunctionBindings || PhaseAssignments.Count > 0 || NamedElements.Count > 0 ||
+                OuterScopeBoundElements.Count > 0 || UnloadableBindingSourceElements.Count > 0 || DistinctConvertersUsed.Any() ||
+                RootElement.SetsDataContext)
+            {
+                return null;
+            }
+
+            foreach (ConnectionIdElement element in templateElements)
+            {
+                if (element.HasEventAssignments || element.HasBoundEventAssignments || element.HasFieldDefinition ||
+                    !string.IsNullOrEmpty(element.ElementName) || element.CanBeInstantiatedLater || element.IsUnloadableRoot ||
+                    element.HasRootNamedElementStep || element.PhaseAssignment != null || element.Type.IsDerivedFromFrameworkTemplate())
+                {
+                    return null;
+                }
+            }
+
+            foreach (BindAssignment bindAssignment in BindAssignments)
+            {
+                const BindStatus unsupported = BindStatus.TracksSource | BindStatus.TracksTarget | BindStatus.HasConverter | BindStatus.HasEventBinding;
+                if (!(bindAssignment is BoundPropertyAssignment) || (bindAssignment.BindStatus & unsupported) != 0 ||
+                    bindAssignment.ApiInformation != null || bindAssignment.ComputedPhase != 0 ||
+                    !IsWinUIType(bindAssignment.ConnectionIdElement.Type) || !IsNativeValueTarget(bindAssignment))
+                {
+                    return null;
+                }
+            }
+
+            return BindAssignments
+                .OrderBy(bindAssignment => bindAssignment.ConnectionIdElement.ConnectionId)
+                .ThenBy(bindAssignment => bindAssignment.MemberName, System.StringComparer.Ordinal)
+                .ToList();
+        }
+
+        // The framework sets these values with its own SetValue, which handles value types and strings but not objects.
+        private static bool IsNativeValueTarget(BindAssignment bindAssignment)
+        {
+            XamlType memberType = bindAssignment.MemberType;
+            if (!memberType.IsString() && memberType.IsNullable)
+            {
+                return false;
+            }
+
+            XamlType declaringType = bindAssignment.MemberDeclaringType;
+            if (!IsWinUIType(declaringType))
+            {
+                return false;
+            }
+
+            var property = declaringType.UnderlyingType.GetPropertyLmr(
+                bindAssignment.MemberName + KnownMembers.Property,
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            return property != null && property.PropertyType.FullName == KnownTypes.DependencyProperty;
+        }
+
+        private static bool IsWinUIType(XamlType type)
+        {
+            var assembly = type?.UnderlyingType?.Assembly;
+            if (assembly == null)
+            {
+                return false;
+            }
+            var directUIAssembly = assembly as DirectUIAssembly ?? DirectUIAssembly.Wrap(assembly);
+            return FileHelpers.IsWinUIAssembly(directUIAssembly);
+        }
 
         internal IEnumerable<string> DistinctConvertersUsed
         {

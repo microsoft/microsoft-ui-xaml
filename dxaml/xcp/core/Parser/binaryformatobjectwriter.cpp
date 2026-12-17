@@ -14,6 +14,7 @@
 #include "XamlPredicateService.h"
 #include "resources\inc\ResourceLookupLogger.h"
 #include "XamlTelemetry.h"
+#include "TemplateBindingValues.h"
 
 using namespace DirectUI;
 
@@ -30,6 +31,7 @@ _Check_return_ HRESULT BinaryFormatObjectWriter::Create(
     spObjectWriter->m_qoEventRoot = settings.get_EventRoot();
     spObjectWriter->m_qoXBindConnector = settings.get_XBindConnector();
     spObjectWriter->m_qoParentXBindConnector = settings.get_XBindParentConnector();
+    spObjectWriter->m_templateBindingValuesLoad = settings.get_TemplateBindingValuesLoad();
 
     // This path will be run if there was no existing
     // object writer context provided for the object writer
@@ -1407,6 +1409,17 @@ _Check_return_ HRESULT BinaryFormatObjectWriter::SetConnectionIdOnCurrentInstanc
 
     std::shared_ptr<XamlQualifiedObject> currentInstance(m_spContext->Current().get_Instance());
 
+    if (m_templateBindingValuesLoad)
+    {
+        bool claimed = false;
+        IFC_RETURN(TryClaimTemplateBindingValuesTarget(node, currentInstance, &claimed));
+        if (claimed)
+        {
+            TraceSetConnectionIDEnd();
+            return S_OK;
+        }
+    }
+
     IFC_RETURN(m_spRuntime->SetConnectionId(
         node.GetLineInfo(),
         m_qoEventRoot,
@@ -1463,6 +1476,55 @@ _Check_return_ HRESULT BinaryFormatObjectWriter::SetConnectionIdOnCurrentInstanc
     }
     TraceSetConnectionIDEnd();
 
+    return S_OK;
+}
+
+// A data template whose x:Bind values the framework applies (see TemplateBindingValues.h) keeps its bound elements
+// native. Its root's connection ID and its bound elements' connection IDs aren't passed to the page or to an x:Bind
+// connector; the bound elements are recorded instead. The template's other connection IDs go to the page as usual.
+_Check_return_ HRESULT BinaryFormatObjectWriter::TryClaimTemplateBindingValuesTarget(
+    _In_ const ObjectWriterNode& node,
+    _In_ const std::shared_ptr<XamlQualifiedObject>& currentInstance,
+    _Out_ bool* claimed)
+{
+    *claimed = false;
+
+    TemplateBindingValuesLoad& load = *m_templateBindingValuesLoad;
+    TemplateBindingValuesSource& source = *load.source;
+    const bool isRoot = currentInstance->GetValue() == m_rootObjectCreated->GetValue();
+
+    int32_t connectionId = -1;
+    IFC_RETURN(node.GetValue()->GetValue().GetSigned(connectionId));
+
+    // The root's connection ID comes first: it's the one x:Bind uses to create the template's connector.
+    if (isRoot && !source.resolved)
+    {
+        source.resolved = true;
+
+        const bool hasXBindConnector =
+            (m_qoXBindConnector && !m_qoXBindConnector->IsEmpty()) ||
+            (m_qoParentXBindConnector && !m_qoParentXBindConnector->IsEmpty());
+
+        if (!hasXBindConnector && m_qoEventRoot && !m_qoEventRoot->IsEmpty())
+        {
+            XamlQualifiedObject qoManagedEventRoot;
+            IFC_RETURN(m_qoEventRoot->ConvertForManaged(qoManagedEventRoot));
+            IFC_RETURN(FxCallbacks::XamlManagedRuntimeRPInvokes_GetTemplateBindingValues(&qoManagedEventRoot, connectionId, source));
+        }
+    }
+
+    if (!source.values)
+    {
+        return S_OK;
+    }
+
+    const bool isTarget = std::find(source.connectionIds.begin(), source.connectionIds.end(), connectionId) != source.connectionIds.end();
+    if (isTarget)
+    {
+        load.elements.emplace_back(connectionId, currentInstance->GetDependencyObject());
+    }
+
+    *claimed = isRoot || isTarget;
     return S_OK;
 }
 

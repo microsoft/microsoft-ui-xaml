@@ -1,0 +1,34 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<Page
+    x:Class="CustomTypes.TemplateBindingValuesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Connection IDs where the XAML compiler puts them for x:Bind data templates: on each template's root and on
+         each bound element. -->
+    <Page.Resources>
+        <DataTemplate x:Key="ValuesTemplate">
+            <StackPanel x:ConnectionId="1">
+                <TextBlock x:ConnectionId="2" Text="initial" />
+                <Border x:ConnectionId="3" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="NoValuesTemplate">
+            <StackPanel x:ConnectionId="4">
+                <TextBlock x:ConnectionId="5" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="ObjectPropertyTemplate">
+            <StackPanel x:ConnectionId="6">
+                <TextBlock x:ConnectionId="7" />
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
+
+    <StackPanel>
+        <ContentControl x:Name="content" ContentTemplate="{StaticResource ValuesTemplate}" />
+        <ItemsControl x:Name="items" ItemTemplate="{StaticResource ValuesTemplate}" />
+        <ContentControl x:Name="noValuesContent" ContentTemplate="{StaticResource NoValuesTemplate}" />
+        <ContentControl x:Name="objectPropertyContent" ContentTemplate="{StaticResource ObjectPropertyTemplate}" />
+    </StackPanel>
+</Page>

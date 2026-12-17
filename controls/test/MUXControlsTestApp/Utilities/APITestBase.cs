@@ -68,6 +68,7 @@ namespace MUXControlsTestApp.Utilities
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.CollectionMoveNotifications));
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.SymbolIconNoGridOptimization));
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.CollectPagesAfterNavigation));
+            Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.NativeXBindTemplateValues));
         }
 
         public void UpdateXamlOptionalChanges()
@@ -189,6 +190,10 @@ namespace MUXControlsTestApp.Utilities
                         else if (string.Equals(name, "CollectPagesAfterNavigation", StringComparison.OrdinalIgnoreCase))
                         {
                             changeId = XamlChangeId.CollectPagesAfterNavigation;
+                        }
+                        else if (string.Equals(name, "NativeXBindTemplateValues", StringComparison.OrdinalIgnoreCase))
+                        {
+                            changeId = XamlChangeId.NativeXBindTemplateValues;
                         }
 
                         Verify.AreNotEqual(changeId, XamlChangeId._Reserved, "Unknown XamlChangeId: " + name);

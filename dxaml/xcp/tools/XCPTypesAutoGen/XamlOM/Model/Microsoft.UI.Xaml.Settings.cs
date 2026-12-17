@@ -30,6 +30,8 @@ namespace Microsoft.UI.Xaml.Settings
         SymbolIconNoGridOptimization = 66119899,
         [Version(2)]
         CollectPagesAfterNavigation = 61543341,
+        [Version(2)]
+        NativeXBindTemplateValues = 61543339,
     }
 
     // Provides static methods to opt in to or out of individual breaking or

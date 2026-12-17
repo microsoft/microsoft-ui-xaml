@@ -5,6 +5,7 @@
 
 class CDependencyObject;
 class ObjectWriterCallbacksDelegate;
+struct TemplateBindingValuesLoad;
 
 #include "IObjectWriterCallbacks.h"
 #include "INamescope.h"
@@ -18,6 +19,7 @@ private:
     std::shared_ptr<XamlQualifiedObject> m_qoEventRoot;
     std::shared_ptr<XamlQualifiedObject> m_qoXBindConnector;
     std::shared_ptr<XamlQualifiedObject> m_qoParentXBindConnector;
+    std::shared_ptr<TemplateBindingValuesLoad> m_templateBindingValuesLoad;
     xref_ptr<INameScope> m_spNameScope;
 
     // NOTE on the System.Xaml parser, the BaseUri is set on the XamlTextReaderSettings,
@@ -173,5 +175,16 @@ public:
     const std::shared_ptr<XamlQualifiedObject>& get_XBindParentConnector() const
     {
         return m_qoParentXBindConnector;
+    }
+
+    // Set when loading a data template: collects the elements whose x:Bind values the framework applies.
+    void set_TemplateBindingValuesLoad(_In_ const std::shared_ptr<TemplateBindingValuesLoad>& load)
+    {
+        m_templateBindingValuesLoad = load;
+    }
+
+    const std::shared_ptr<TemplateBindingValuesLoad>& get_TemplateBindingValuesLoad() const
+    {
+        return m_templateBindingValuesLoad;
     }
 };

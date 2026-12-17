@@ -168,6 +168,11 @@ private:
 
     bool IsSkippingForConditionalScope() const;
 
+    _Check_return_ HRESULT TryClaimTemplateBindingValuesTarget(
+        _In_ const ObjectWriterNode& node,
+        _In_ const std::shared_ptr<XamlQualifiedObject>& currentInstance,
+        _Out_ bool* claimed);
+
 private:
     std::shared_ptr<XamlQualifiedObject> m_qoLastInstance;
     std::shared_ptr<XamlQualifiedObject> m_rootObjectCreated;
@@ -176,6 +181,7 @@ private:
     std::shared_ptr<XamlQualifiedObject> m_qoEventRoot;
     std::shared_ptr<XamlQualifiedObject> m_qoXBindConnector;
     std::shared_ptr<XamlQualifiedObject> m_qoParentXBindConnector;
+    std::shared_ptr<TemplateBindingValuesLoad> m_templateBindingValuesLoad;
     std::shared_ptr<ObjectWriterContext> m_spContext;
     std::shared_ptr<ObjectWriterCallbacksDelegate> m_spObjectWriterCallbacks;
     std::shared_ptr<ObjectWriterCommonRuntime> m_spRuntime;

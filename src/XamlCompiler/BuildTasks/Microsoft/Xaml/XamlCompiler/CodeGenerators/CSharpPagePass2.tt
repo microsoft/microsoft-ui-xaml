@@ -51,6 +51,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <# {#>
     partial class <#=Model.CodeInfo.ClassName.ShortName#> : 
         <#=Globalize(Model.CodeInfo.BaseTypeName)#>, 
+<#      if (HasNativeTemplateValues()) #>
+<#      { #>
+        <#=Globalize(KnownTypes.IDataTemplateBindingValuesProvider)#>,
+<#      } #>
         <#=Globalize(KnownTypes.IComponentConnector)#>
     {
 <#      if (Model.CodeInfo.HasBindingSetters) #>
@@ -77,14 +81,20 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <# #>
         };
 <#      } #>
+<#      if (HasNativeTemplateValues()) #>
+<#      { #>
+<#          Output_BindingValueHelpers(); #>
+<#      } #>
 <#      if (Model.CodeInfo.IsUsingCompiledBinding) #>
 <#      { #>
 <#          Output_BindingsClasses();  #>
+<#          Output_TemplateBindingValuesClasses(); #>
 <#      } #>
 <#      Output_ConnectMethod();  #>
 <#      Output_UnloadObjectMethod(); #>
 
 <#      Output_GetBindingConnectorMethod();  #>
+<#      Output_GetDataTemplateBindingValuesMethod();  #>
 <#      Output_ApiInformationDeclarations();  #>
 <#      Output_InitializeXProperties(); #>
     }
@@ -340,6 +350,186 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 break;
 <#+     }#>
 
+<#+     // Data templates whose x:Bind values the framework sets on the template's elements (IDataTemplateBindingValues). #>
+<#+     // The framework asks the page for them by the template root's connection ID, and uses the regular path when #>
+<#+     // the page returns null or the change isn't enabled, so qualifying templates keep their bindings class too. #>
+<#+     private Dictionary<BindUniverse, IReadOnlyList<BindAssignment>> nativeTemplateValueAssignments = new Dictionary<BindUniverse, IReadOnlyList<BindAssignment>>();#>
+
+<#+     private IReadOnlyList<BindAssignment> GetNativeTemplateValueAssignments(BindUniverse bindUniverse)#>
+<#+     {#>
+<#+         // x:Bind diagnostics need the bindings object for each template instance. #>
+<#+         if (ProjectInfo.ShouldGenerateDisableXBind)#>
+<#+         {#>
+<#+             return null;#>
+<#+         }#>
+<#+         IReadOnlyList<BindAssignment> assignments;#>
+<#+         if (!nativeTemplateValueAssignments.TryGetValue(bindUniverse, out assignments))#>
+<#+         {#>
+<#+             assignments = bindUniverse.GetNativeTemplateValueAssignments(Model.AllConnectionIdElements.Where(e => e.BindUniverse == bindUniverse));#>
+<#+             nativeTemplateValueAssignments.Add(bindUniverse, assignments);#>
+<#+         }#>
+<#+         return assignments;#>
+<#+     }#>
+
+<#+     private int GetNativeTemplateValueIndex(BindAssignment bindAssignment)#>
+<#+     {#>
+<#+         var assignments = GetNativeTemplateValueAssignments(bindAssignment.BindUniverse);#>
+<#+         if (assignments != null)#>
+<#+         {#>
+<#+             for (int i = 0; i < assignments.Count; i++)#>
+<#+             {#>
+<#+                 if (assignments[i] == bindAssignment)#>
+<#+                 {#>
+<#+                     return i;#>
+<#+                 }#>
+<#+             }#>
+<#+         }#>
+<#+         return -1;#>
+<#+     }#>
+
+<#+     private bool HasNativeTemplateValues()#>
+<#+     {#>
+<#+         return Model.CodeInfo.IsUsingCompiledBinding && Model.CodeInfo.BindUniverses.Any(u => GetNativeTemplateValueAssignments(u) != null);#>
+<#+     }#>
+
+<#+     // Returns the value that the matching XamlBindingSetters.Set_ function would assign. #>
+<#+     private void Output_Binding_GetValue_Function(BindAssignment ba)#>
+<#+     {#>
+<#+         if (ba.MemberType.IsNullable)#>
+<#+         {#>
+            public static object Get_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(<#=ba.MemberType#> value, string targetNullValue)
+            {
+                if (value == null && targetNullValue != null)
+                {
+<#+             if (ba.MemberType.IsString())#>
+<#+             {#>
+                    value = targetNullValue;
+<#+             }#>
+<#+             else#>
+<#+             {#>
+                    value = <#=ba.MemberType.GetStringToThing("targetNullValue")#>;
+<#+             }#>
+                }
+<#+         }#>
+<#+         else#>
+<#+         {#>
+            public static object Get_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(<#=ba.MemberType#> value)
+            {
+<#+         }#>
+<#+         if (ba.MemberType.IsString())#>
+<#+         {#>
+                return value ?? global::System.String.Empty;
+<#+         }#>
+<#+         else#>
+<#+         {#>
+                return value;
+<#+         }#>
+            }
+<#+     }#>
+
+<#+     private void Output_BindingValueHelpers()#>
+<#+     {#>
+        <#=GeneratedCodeAttribute#>
+        <#=DebuggerNonUserCodeAttribute#>
+        private static class XamlBindingValues
+        {
+<#+         var helpers = new HashSet<string>();#>
+<#+         foreach (BindUniverse bindUniverse in Model.CodeInfo.BindUniverses)#>
+<#+         {#>
+<#+             var assignments = GetNativeTemplateValueAssignments(bindUniverse);#>
+<#+             if (assignments == null)#>
+<#+             {#>
+<#+                 continue;#>
+<#+             }#>
+<#+             foreach (BindAssignment bindAssignment in assignments)#>
+<#+             {#>
+<#+                 if (helpers.Add(bindAssignment.MemberFullName))#>
+<#+                 {#>
+<#+                     Output_Binding_GetValue_Function(bindAssignment);#>
+<#+                 }#>
+<#+             }#>
+<#+         }#>
+        };
+<#+     }#>
+
+<#+     private void Output_TemplateBindingValuesClasses()#>
+<#+     {#>
+<#+         foreach (BindUniverse bindUniverse in Model.CodeInfo.BindUniverses)#>
+<#+         {#>
+<#+             var assignments = GetNativeTemplateValueAssignments(bindUniverse);#>
+<#+             if (assignments == null)#>
+<#+             {#>
+<#+                 continue;#>
+<#+             }#>
+
+        // Computes the template's values with its bindings class, which captures them instead of setting them.
+        <#=GeneratedCodeAttribute#>
+        <#=DebuggerNonUserCodeAttribute#>
+        private sealed partial class <#=bindUniverse.BindingsClassName#>Values : <#=Globalize(KnownTypes.IDataTemplateBindingValues)#>
+        {
+            internal static readonly <#=bindUniverse.BindingsClassName#>Values Instance = new <#=bindUniverse.BindingsClassName#>Values();
+            private static readonly object UnsetValue = <#=Globalize(KnownTypes.DependencyProperty)#>.UnsetValue;
+
+            public int[] GetTargetConnectionIds()
+            {
+                return new int[] { <#=string.Join(", ", assignments.Select(ba => ba.ConnectionIdElement.ConnectionId))#> };
+            }
+
+            public <#=Globalize(KnownTypes.DependencyProperty)#>[] GetTargetProperties()
+            {
+                return new <#=Globalize(KnownTypes.DependencyProperty)#>[]
+                {
+<#+             foreach (BindAssignment bindAssignment in assignments)#>
+<#+             {#>
+                    <#=bindAssignment.MemberDeclaringType#>.<#=bindAssignment.MemberName#>Property,
+<#+             }#>
+                };
+            }
+
+            public object[] GetValues(object dataItem)
+            {
+                object[] values = new object[<#=assignments.Count#>];
+                for (int i = 0; i < values.Length; i++)
+                {
+                    values[i] = UnsetValue;
+                }
+                var bindings = new <#=bindUniverse.BindingsClassName#>();
+                bindings.capturedValues = values;
+                if (bindings.SetDataRoot(dataItem))
+                {
+                    bindings.Update();
+                }
+                return values;
+            }
+        }
+<#+         }#>
+<#+     }#>
+
+<#+     private void Output_GetDataTemplateBindingValuesMethod()#>
+<#+     {#>
+<#+         if (!HasNativeTemplateValues())#>
+<#+         {#>
+<#+             return;#>
+<#+         }#>
+
+        /// <summary>
+        /// GetDataTemplateBindingValues(int connectionId)
+        /// </summary>
+        <#=GeneratedCodeAttribute#>
+        <#=DebuggerNonUserCodeAttribute#>
+        public <#=Globalize(KnownTypes.IDataTemplateBindingValues)#> GetDataTemplateBindingValues(int connectionId)
+        {
+            switch(connectionId)
+            {
+<#+         foreach (BindUniverse bindUniverse in Model.CodeInfo.BindUniverses.Where(u => GetNativeTemplateValueAssignments(u) != null))#>
+<#+         {#>
+            case <#=bindUniverse.RootElement.ConnectionId#>: // <#=bindUniverse.RootElement.LineNumberAndXamlFile#>
+                return <#=bindUniverse.BindingsClassName#>Values.Instance;
+<#+         }#>
+            }
+            return null;
+        }
+<#+     }#>
 <#+     private void Output_GetBindingConnectorMethod()#>
 <#+     {#>
 
@@ -438,6 +628,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             if (bindUniverse.NeedsIDataTemplateExtension) #>
 <#+             { #>
             private bool removedDataContextHandler = false;
+<#+             } #>
+<#+             if (GetNativeTemplateValueAssignments(bindUniverse) != null) #>
+<#+             { #>
+            internal object[] capturedValues;
 <#+             } #>
 
             // Fields for each control that has bindings.
@@ -1723,7 +1917,22 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+     {#>
 <#+         ConnectionIdElement element = bindAssignment.ConnectionIdElement;#>
 <#+         string objRef = element.ReferenceExpression.CSharpName();#>
+<#+         int nativeValueIndex = GetNativeTemplateValueIndex(bindAssignment);#>
                 // <#=element.LineNumberAndXamlFile#>
+<#+         if (nativeValueIndex >= 0) #>
+<#+         {#>
+                if (this.capturedValues != null)
+                {
+<#+             if (bindAssignment.MemberType.IsNullable) { #>
+                    this.capturedValues[<#=nativeValueIndex#>] = XamlBindingValues.Get_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=value#>, <#=bindAssignment.TargetNullValueExpression#>);
+<#+             } else { #>
+                    this.capturedValues[<#=nativeValueIndex#>] = XamlBindingValues.Get_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=value#>);
+<#+             } #>
+                }
+                else
+                {
+<#+             PushIndent();#>
+<#+         }#>
 <#+         if (ProjectInfo.ShouldGenerateDisableXBind) #>
 <#+         {#>
                 if (!<#=bindAssignment.DisableFlagName#>)
@@ -1780,6 +1989,11 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         }#>
 <#+         Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); #>
 <#+         if (ProjectInfo.ShouldGenerateDisableXBind) #>
+<#+         {#>
+<#+             PopIndent();#>
+                }
+<#+         }#>
+<#+         if (nativeValueIndex >= 0) #>
 <#+         {#>
 <#+             PopIndent();#>
                 }

@@ -85,7 +85,14 @@ namespace ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Model.CodeInfo.ClassName.ShortName));
             this.Write(" : \r\n        ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(Model.CodeInfo.BaseTypeName)));
-            this.Write(", \r\n        ");
+            this.Write(", \r\n");
+      if (HasNativeTemplateValues()) 
+      { 
+            this.Write("        ");
+            this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IDataTemplateBindingValuesProvider)));
+            this.Write(",\r\n");
+      } 
+            this.Write("        ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IComponentConnector)));
             this.Write("\r\n    {\r\n");
       if (Model.CodeInfo.HasBindingSetters) 
@@ -113,14 +120,20 @@ namespace ");
  
             this.Write("        };\r\n");
       } 
+      if (HasNativeTemplateValues()) 
+      { 
+          Output_BindingValueHelpers(); 
+      } 
       if (Model.CodeInfo.IsUsingCompiledBinding) 
       { 
           Output_BindingsClasses();  
+          Output_TemplateBindingValuesClasses(); 
       } 
       Output_ConnectMethod();  
       Output_UnloadObjectMethod(); 
             this.Write("\r\n");
       Output_GetBindingConnectorMethod();  
+      Output_GetDataTemplateBindingValuesMethod();  
       Output_ApiInformationDeclarations();  
       Output_InitializeXProperties(); 
             this.Write("    }\r\n");
@@ -619,6 +632,268 @@ this.Write(", bindings);\r\n");
 this.Write("                }\r\n                break;\r\n");
 
      }
+     // Data templates whose x:Bind values the framework sets on the template's elements (IDataTemplateBindingValues). 
+     // The framework asks the page for them by the template root's connection ID, and uses the regular path when 
+     // the page returns null or the change isn't enabled, so qualifying templates keep their bindings class too. 
+     private Dictionary<BindUniverse, IReadOnlyList<BindAssignment>> nativeTemplateValueAssignments = new Dictionary<BindUniverse, IReadOnlyList<BindAssignment>>();
+     private IReadOnlyList<BindAssignment> GetNativeTemplateValueAssignments(BindUniverse bindUniverse)
+     {
+         // x:Bind diagnostics need the bindings object for each template instance. 
+         if (ProjectInfo.ShouldGenerateDisableXBind)
+         {
+             return null;
+         }
+         IReadOnlyList<BindAssignment> assignments;
+         if (!nativeTemplateValueAssignments.TryGetValue(bindUniverse, out assignments))
+         {
+             assignments = bindUniverse.GetNativeTemplateValueAssignments(Model.AllConnectionIdElements.Where(e => e.BindUniverse == bindUniverse));
+             nativeTemplateValueAssignments.Add(bindUniverse, assignments);
+         }
+         return assignments;
+     }
+     private int GetNativeTemplateValueIndex(BindAssignment bindAssignment)
+     {
+         var assignments = GetNativeTemplateValueAssignments(bindAssignment.BindUniverse);
+         if (assignments != null)
+         {
+             for (int i = 0; i < assignments.Count; i++)
+             {
+                 if (assignments[i] == bindAssignment)
+                 {
+                     return i;
+                 }
+             }
+         }
+         return -1;
+     }
+     private bool HasNativeTemplateValues()
+     {
+         return Model.CodeInfo.IsUsingCompiledBinding && Model.CodeInfo.BindUniverses.Any(u => GetNativeTemplateValueAssignments(u) != null);
+     }
+     // Returns the value that the matching XamlBindingSetters.Set_ function would assign. 
+     private void Output_Binding_GetValue_Function(BindAssignment ba)
+     {
+         if (ba.MemberType.IsNullable)
+         {
+this.Write("            public static object Get_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(" value, string targetNullValue)\r\n            {\r\n                if (value == null" +
+        " && targetNullValue != null)\r\n                {\r\n");
+
+             if (ba.MemberType.IsString())
+             {
+this.Write("                    value = targetNullValue;\r\n");
+
+             }
+             else
+             {
+this.Write("                    value = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType.GetStringToThing("targetNullValue")));
+
+this.Write(";\r\n");
+
+             }
+this.Write("                }\r\n");
+
+         }
+         else
+         {
+this.Write("            public static object Get_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(" value)\r\n            {\r\n");
+
+         }
+         if (ba.MemberType.IsString())
+         {
+this.Write("                return value ?? global::System.String.Empty;\r\n");
+
+         }
+         else
+         {
+this.Write("                return value;\r\n");
+
+         }
+this.Write("            }\r\n");
+
+     }
+     private void Output_BindingValueHelpers()
+     {
+this.Write("        ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(GeneratedCodeAttribute));
+
+this.Write("\r\n        ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(DebuggerNonUserCodeAttribute));
+
+this.Write("\r\n        private static class XamlBindingValues\r\n        {\r\n");
+
+         var helpers = new HashSet<string>();
+         foreach (BindUniverse bindUniverse in Model.CodeInfo.BindUniverses)
+         {
+             var assignments = GetNativeTemplateValueAssignments(bindUniverse);
+             if (assignments == null)
+             {
+                 continue;
+             }
+             foreach (BindAssignment bindAssignment in assignments)
+             {
+                 if (helpers.Add(bindAssignment.MemberFullName))
+                 {
+                     Output_Binding_GetValue_Function(bindAssignment);
+                 }
+             }
+         }
+this.Write("        };\r\n");
+
+     }
+     private void Output_TemplateBindingValuesClasses()
+     {
+         foreach (BindUniverse bindUniverse in Model.CodeInfo.BindUniverses)
+         {
+             var assignments = GetNativeTemplateValueAssignments(bindUniverse);
+             if (assignments == null)
+             {
+                 continue;
+             }
+this.Write("\r\n        // Computes the template\'s values with its bindings class, which captur" +
+        "es them instead of setting them.\r\n        ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(GeneratedCodeAttribute));
+
+this.Write("\r\n        ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(DebuggerNonUserCodeAttribute));
+
+this.Write("\r\n        private sealed partial class ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write("Values : ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IDataTemplateBindingValues)));
+
+this.Write("\r\n        {\r\n            internal static readonly ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write("Values Instance = new ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write("Values();\r\n            private static readonly object UnsetValue = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.DependencyProperty)));
+
+this.Write(".UnsetValue;\r\n\r\n            public int[] GetTargetConnectionIds()\r\n            {\r" +
+        "\n                return new int[] { ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(string.Join(", ", assignments.Select(ba => ba.ConnectionIdElement.ConnectionId))));
+
+this.Write(" };\r\n            }\r\n\r\n            public ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.DependencyProperty)));
+
+this.Write("[] GetTargetProperties()\r\n            {\r\n                return new ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.DependencyProperty)));
+
+this.Write("[]\r\n                {\r\n");
+
+             foreach (BindAssignment bindAssignment in assignments)
+             {
+this.Write("                    ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberDeclaringType));
+
+this.Write(".");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberName));
+
+this.Write("Property,\r\n");
+
+             }
+this.Write("                };\r\n            }\r\n\r\n            public object[] GetValues(object" +
+        " dataItem)\r\n            {\r\n                object[] values = new object[");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(assignments.Count));
+
+this.Write("];\r\n                for (int i = 0; i < values.Length; i++)\r\n                {\r\n " +
+        "                   values[i] = UnsetValue;\r\n                }\r\n                v" +
+        "ar bindings = new ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write("();\r\n                bindings.capturedValues = values;\r\n                if (bindi" +
+        "ngs.SetDataRoot(dataItem))\r\n                {\r\n                    bindings.Upda" +
+        "te();\r\n                }\r\n                return values;\r\n            }\r\n       " +
+        " }\r\n");
+
+         }
+     }
+     private void Output_GetDataTemplateBindingValuesMethod()
+     {
+         if (!HasNativeTemplateValues())
+         {
+             return;
+         }
+this.Write("\r\n        /// <summary>\r\n        /// GetDataTemplateBindingValues(int connectionI" +
+        "d)\r\n        /// </summary>\r\n        ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(GeneratedCodeAttribute));
+
+this.Write("\r\n        ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(DebuggerNonUserCodeAttribute));
+
+this.Write("\r\n        public ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IDataTemplateBindingValues)));
+
+this.Write(" GetDataTemplateBindingValues(int connectionId)\r\n        {\r\n            switch(co" +
+        "nnectionId)\r\n            {\r\n");
+
+         foreach (BindUniverse bindUniverse in Model.CodeInfo.BindUniverses.Where(u => GetNativeTemplateValueAssignments(u) != null))
+         {
+this.Write("            case ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.RootElement.ConnectionId));
+
+this.Write(": // ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.RootElement.LineNumberAndXamlFile));
+
+this.Write("\r\n                return ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write("Values.Instance;\r\n");
+
+         }
+this.Write("            }\r\n            return null;\r\n        }\r\n");
+
+     }
      private void Output_GetBindingConnectorMethod()
      {
 this.Write("\r\n        /// <summary>\r\n        /// GetBindingConnector(int connectionId, object" +
@@ -804,6 +1079,11 @@ this.Write("> converterLookupRoot;\r\n");
              if (bindUniverse.NeedsIDataTemplateExtension) 
              { 
 this.Write("            private bool removedDataContextHandler = false;\r\n");
+
+             } 
+             if (GetNativeTemplateValueAssignments(bindUniverse) != null) 
+             { 
+this.Write("            internal object[] capturedValues;\r\n");
 
              } 
 this.Write("\r\n            // Fields for each control that has bindings.\r\n");
@@ -3140,12 +3420,64 @@ this.Write("                }\r\n");
      {
          ConnectionIdElement element = bindAssignment.ConnectionIdElement;
          string objRef = element.ReferenceExpression.CSharpName();
+         int nativeValueIndex = GetNativeTemplateValueIndex(bindAssignment);
 this.Write("                // ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(element.LineNumberAndXamlFile));
 
 this.Write("\r\n");
 
+         if (nativeValueIndex >= 0) 
+         {
+this.Write("                if (this.capturedValues != null)\r\n                {\r\n");
+
+             if (bindAssignment.MemberType.IsNullable) { 
+this.Write("                    this.capturedValues[");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(nativeValueIndex));
+
+this.Write("] = XamlBindingValues.Get_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(", ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.TargetNullValueExpression));
+
+this.Write(");\r\n");
+
+             } else { 
+this.Write("                    this.capturedValues[");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(nativeValueIndex));
+
+this.Write("] = XamlBindingValues.Get_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(");\r\n");
+
+             } 
+this.Write("                }\r\n                else\r\n                {\r\n");
+
+             PushIndent();
+         }
          if (ProjectInfo.ShouldGenerateDisableXBind) 
          {
 this.Write("                if (!");
@@ -3299,6 +3631,12 @@ this.Write(";\r\n                }\r\n");
          }
          Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); 
          if (ProjectInfo.ShouldGenerateDisableXBind) 
+         {
+             PopIndent();
+this.Write("                }\r\n");
+
+         }
+         if (nativeValueIndex >= 0) 
          {
              PopIndent();
 this.Write("                }\r\n");

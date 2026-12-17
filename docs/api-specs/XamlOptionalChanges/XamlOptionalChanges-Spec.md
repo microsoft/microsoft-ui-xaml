@@ -252,6 +252,7 @@ descriptions evolve.
 | `CollectionMoveNotifications` | 1503 | Adapt collection Move notifications without resetting the entire list. | Disabled |
 | `SymbolIconNoGridOptimization` | 66119899 | `SymbolIcon` adds its glyph directly instead of inside a transparent `Grid`. | Disabled |
 | `CollectPagesAfterNavigation` | 61543341 | After a `Frame` navigates away from a page it doesn't cache, XAML asks the .NET garbage collector to collect it once navigation settles. | Disabled |
+| `NativeXBindTemplateValues` | 61543339 | XAML sets the values of simple one-time `x:Bind` bindings in C# data templates itself, without passing the template's elements to .NET. | Disabled |
 
 _Spec note: The team will add new values here as future optional changes
 are introduced.  When a value is promoted to default-on it will be marked
@@ -390,6 +391,34 @@ caches are not affected, and apps without the .NET runtime see no change.
 Apps can observe that collections, and therefore finalizers and the clearing of
 weak references, happen sooner after navigation. Each collection is a full,
 blocking .NET collection on the UI thread.
+
+### NativeXBindTemplateValues
+
+This value is available starting with WinUIContract 12 (WinAppSDK 3.0).
+Enable it before XAML initialization:
+
+```csharp
+XamlOptionalChanges.EnableChange(XamlChangeId.NativeXBindTemplateValues);
+```
+
+For each instance of a C# data template that uses `x:Bind`, generated code
+normally gets the template's root and each bound element as .NET objects, and
+sets the bound values through them.
+
+The XAML compiler also describes, for each data template whose bindings are all
+one-time bindings to `String` or value-type properties of built-in elements,
+with no events, names, `x:Phase`, `x:Load`, converters, function bindings,
+nested templates or `DataContext` on the root, which elements and properties
+the bindings target and how to compute their values from an item. With this
+change enabled, XAML uses that description: it keeps the template's elements
+native and sets the values itself whenever the root's data context changes,
+with the same values the generated code would set. Templates that don't
+qualify, and code from older compilers, are not affected. The compiler doesn't
+describe templates in Debug builds, which keep `x:Bind` diagnostics.
+
+For a template that qualifies, `DataTemplate.GetExtensionInstance` and
+`XamlBindingHelper.GetDataTemplateComponent` return null for the template's
+root, because no bindings object is attached to it.
 
 ## XamlOptionalChanges class
 

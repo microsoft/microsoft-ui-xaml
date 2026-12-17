@@ -32,6 +32,7 @@ namespace OptionalChangeState
     constexpr int BitIndex_CollectionMoveNotifications = 5;
     constexpr int BitIndex_SymbolIconNoGridOptimization = 6;
     constexpr int BitIndex_CollectPagesAfterNavigation = 7;
+    constexpr int BitIndex_NativeXBindTemplateValues = 8;
 
     inline bool IsOptionalChangeEnabled(int bitIndex)
     {
@@ -77,5 +78,10 @@ namespace OptionalChangeState
     inline bool IsCollectPagesAfterNavigationEnabled()
     {
         return IsOptionalChangeEnabled(BitIndex_CollectPagesAfterNavigation) || IsPerfOptInEnabled();
+    }
+
+    inline bool IsNativeXBindTemplateValuesEnabled()
+    {
+        return IsOptionalChangeEnabled(BitIndex_NativeXBindTemplateValues) || IsPerfOptInEnabled();
     }
 }

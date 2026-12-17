@@ -45,6 +45,7 @@ struct DeviceListener;
 struct DisplayListener;
 struct RenderStateListener;
 class CSwapChainBackgroundPanel;
+struct TemplateBindingValues;
 class CSwapChainPanel;
 struct IXcpInputPaneHandler;
 class CInputPaneHandler;
@@ -2329,6 +2330,21 @@ public:
     void AddThemeChangedListener(_In_ CFrameworkElement* pFE);
     void RemoveThemeChangedListener(_In_ CFrameworkElement* pFE);
 
+    // Data template roots whose x:Bind values the framework applies (see TemplateBindingValues.h).
+    TemplateBindingValues* GetTemplateBindingValues(_In_ const CFrameworkElement* root) const
+    {
+        auto it = m_templateBindingValues.find(root);
+        return it != m_templateBindingValues.end() ? it->second.get() : nullptr;
+    }
+    void SetTemplateBindingValues(_In_ const CFrameworkElement* root, std::shared_ptr<TemplateBindingValues> values)
+    {
+        m_templateBindingValues[root] = std::move(values);
+    }
+    void RemoveTemplateBindingValues(_In_ const CFrameworkElement* root)
+    {
+        m_templateBindingValues.erase(root);
+    }
+
     CoreState& GetFlyweightState()
     {
         return m_flyweightState;
@@ -2341,6 +2357,8 @@ public:
 
 private:
     containers::vector_map<CFrameworkElement*, unsigned int> m_elementsWithThemeChangedListener;
+    // shared_ptr so that code without TemplateBindingValues.h (such as the CCoreServices stubs) can destroy the map.
+    std::unordered_map<const CFrameworkElement*, std::shared_ptr<TemplateBindingValues>> m_templateBindingValues;
     CoreState                           m_flyweightState;
 
     // Connected Animation members/methods
