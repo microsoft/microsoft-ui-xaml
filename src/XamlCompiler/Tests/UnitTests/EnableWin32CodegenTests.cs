@@ -3,9 +3,11 @@
 using Microsoft.Build.Evaluation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Win8Xaml.CompilerProxies;
 
 namespace UnitTests
 {
@@ -178,6 +180,161 @@ namespace UnitTests
                 Assert.IsTrue((bool)didFlagsChange.Invoke(compileXaml, null), "Pass 2 should still see the flag change: " + change[1]);
                 Assert.AreEqual(newFlags.ToString(), savedFlags.GetValue(savedState), "Pass 2 saves the new flags: " + change[1]);
                 Assert.IsFalse((bool)didFlagsChange.Invoke(compileXaml, null), "Once saved, the flags are no longer a change: " + change[1]);
+            }
+        }
+
+        [TestMethod]
+        public void FeatureControlFlagsChange_RevertedAfterPass1WithoutPass2_RestoresPass1Output()
+        {
+            Assembly compiler = Assembly.LoadFrom(ProxyHelper.XamlCompilerPath);
+            Type compileXamlType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.CompileXamlInternal", true);
+            Type savedStateType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.SavedStateManager", true);
+            Type flagsType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.FeatureCtrlFlags", true);
+            const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            PropertyInfo savedFlags = savedStateType.GetProperty("XamlFeatureControlFlags", Instance);
+            PropertyInfo currentFlags = compileXamlType.GetProperty("FeatureControlFlags", Instance);
+            MethodInfo didFlagsChange = compileXamlType.GetMethod("DidFeatureControlFlagsChange", Instance);
+
+            var helper = new TestHelper();
+            DirectUISchemaContext schema = helper.LoadSchema(SchemaMode.ManagedRuntime);
+            var context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest), "RevertedPass1FeatureFlags")
+            {
+                IsPass1 = true,
+                IsApplication = true
+            };
+            const string xaml = @"
+<Application
+    x:Class='MyNamespace.App'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' />";
+            context.ProjectInfo.UsingCSWinRT = true;
+            object projectInfo = context.ProjectInfo.Instance;
+            projectInfo.GetType().GetProperty("EnabledXamlOptionalChanges", Instance)
+                .SetValue(projectInfo, new List<string>());
+            projectInfo.GetType().GetProperty("DisabledXamlOptionalChanges", Instance)
+                .SetValue(projectInfo, new List<string>());
+            Func<bool, string> generate = enableWin32Codegen =>
+            {
+                projectInfo.GetType().GetProperty("IsWin32App", Instance).SetValue(projectInfo, enableWin32Codegen);
+                return string.Join(Environment.NewLine,
+                    helper.GenerateCodeBehind(context, new List<string> { xaml }, schema, CodeGenLanguage.CSharp)
+                        .Select(pair => pair.Contents));
+            };
+
+            foreach (bool initiallyWin32 in new[] { false, true })
+            {
+                object originalFlags = Enum.Parse(flagsType,
+                    initiallyWin32 ? "UsingCSWinRT, EnableWin32Codegen" : "UsingCSWinRT");
+                object changedFlags = Enum.Parse(flagsType,
+                    initiallyWin32 ? "UsingCSWinRT" : "UsingCSWinRT, EnableWin32Codegen");
+                object state = Activator.CreateInstance(savedStateType, true);
+                savedFlags.SetValue(state, originalFlags.ToString());
+                string originalOutput = generate(initiallyWin32);
+
+                object pass1 = Activator.CreateInstance(compileXamlType, true);
+                compileXamlType.GetProperty("SaveState", Instance).SetValue(pass1, state);
+                compileXamlType.GetProperty("IsPass1", Instance).SetValue(pass1, true);
+                currentFlags.SetValue(pass1, changedFlags);
+                Assert.IsTrue((bool)didFlagsChange.Invoke(pass1, null));
+                string outputOnDisk = generate(!initiallyWin32);
+                Assert.AreNotEqual(originalOutput, outputOnDisk,
+                    "EnableWin32Codegen changes pass 1's app entry point, not just pass 2 type info.");
+                Assert.AreEqual(!initiallyWin32,
+                    outputOnDisk.Contains("[global::System.STAThreadAttribute]"));
+
+                // Pass 1 completed, but the build stops before pass 2. The user then restores the
+                // original project flags without editing XAML or changing referenced assemblies.
+                // With all other incremental inputs unchanged, this decision gates regeneration.
+                currentFlags.SetValue(pass1, originalFlags);
+                if ((bool)didFlagsChange.Invoke(pass1, null))
+                {
+                    outputOnDisk = generate(initiallyWin32);
+                }
+
+                Assert.AreEqual(originalOutput, outputOnDisk,
+                    "Reverting flags after a pass-1-only build must restore the original entry point. " +
+                    "The saved pass 2 flags must not hide a change relative to the last pass 1 output. " +
+                    "Initially EnableWin32Codegen=" + initiallyWin32);
+            }
+        }
+
+        [TestMethod]
+        public void FeatureControlFlagsChange_SavedStateRoundTrip_StaysPendingUntilRealPass2()
+        {
+            Assembly compiler = Assembly.LoadFrom(Win8Xaml.CompilerProxies.ProxyHelper.XamlCompilerPath);
+            Type compileXamlType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.CompileXamlInternal", true);
+            Type savedStateType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.SavedStateManager", true);
+            Type flagsType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.FeatureCtrlFlags", true);
+            const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            MethodInfo loadState = savedStateType.GetMethod("Load", BindingFlags.Static | BindingFlags.Public);
+            MethodInfo saveState = savedStateType.GetMethod("Save", Instance);
+            PropertyInfo savedFlags = savedStateType.GetProperty("XamlFeatureControlFlags", Instance);
+            MethodInfo populate = compileXamlType.GetMethod("PopulateFromCompilerInputs", Instance);
+            Type inputsType = populate.GetParameters()[0].ParameterType;
+            MethodInfo didFlagsChange = compileXamlType.GetMethod("DidFeatureControlFlagsChange", Instance);
+            MethodInfo finish = compileXamlType.GetMethod("SaveStateBeforeFinishing", Instance);
+            string statePath = Path.Combine(Directory.GetCurrentDirectory(), "FeatureControlFlags_" + Guid.NewGuid().ToString("N") + ".xml");
+
+            var phases = new[]
+            {
+                new { Pass1 = true, DesignTime = true, Changed = true },
+                new { Pass1 = true, DesignTime = false, Changed = true },
+                // Pass 1 tracks its own flags: it already regenerated its output, so a second pass 1 sees no change.
+                new { Pass1 = true, DesignTime = false, Changed = false },
+                new { Pass1 = false, DesignTime = true, Changed = true },
+                new { Pass1 = false, DesignTime = false, Changed = true },
+                new { Pass1 = true, DesignTime = false, Changed = false },
+                new { Pass1 = false, DesignTime = false, Changed = false }
+            };
+
+            try
+            {
+                foreach (string language in new[] { "C#", "CppWinRT" })
+                {
+                    foreach (string feature in new[] { "EnableTypedEnumCreateFromString", "EnableWin32Codegen" })
+                    {
+                        foreach (bool enable in new[] { true, false })
+                        {
+                            object oldFlags = Enum.Parse(flagsType, enable ? "EnableXBindDiagnostics" : "EnableXBindDiagnostics, " + feature);
+                            object newFlags = Enum.Parse(flagsType, enable ? "EnableXBindDiagnostics, " + feature : "EnableXBindDiagnostics");
+                            object initialState = loadState.Invoke(null, new object[] { statePath });
+                            savedFlags.SetValue(initialState, oldFlags.ToString());
+                            saveState.Invoke(initialState, null);
+
+                            foreach (var phase in phases)
+                            {
+                                // The task and executable create separate cores and reload the shared file for each pass.
+                                object inputs = Activator.CreateInstance(inputsType);
+                                inputsType.GetProperty("Language").SetValue(inputs, language);
+                                inputsType.GetProperty("IsPass1").SetValue(inputs, phase.Pass1);
+                                inputsType.GetProperty("FeatureControlFlags").SetValue(inputs, newFlags.ToString().Replace(", ", ";"));
+                                inputsType.GetProperty("ProjectPath").SetValue(inputs, Path.ChangeExtension(statePath, language == "C#" ? ".csproj" : ".vcxproj"));
+                                inputsType.GetProperty("OutputPath").SetValue(inputs, Directory.GetCurrentDirectory());
+                                PropertyInfo references = inputsType.GetProperty("ReferenceAssemblies");
+                                references.SetValue(inputs, Activator.CreateInstance(references.PropertyType));
+
+                                object core = Activator.CreateInstance(compileXamlType, true);
+                                populate.Invoke(core, new[] { inputs });
+                                compileXamlType.GetProperty("IsDesignTimeBuild", Instance).SetValue(core, phase.DesignTime);
+                                compileXamlType.GetProperty("SaveState", Instance).SetValue(core, loadState.Invoke(null, new object[] { statePath }));
+                                string message = $"{language}, feature={feature}, enable={enable}, pass1={phase.Pass1}, designTime={phase.DesignTime}, expectedChange={phase.Changed}";
+                                Assert.AreEqual(phase.Changed, (bool)didFlagsChange.Invoke(core, null), message);
+
+                                // Exercise SourceFileManager.SaveState, not just the in-memory flags property.
+                                finish.Invoke(core, null);
+                            }
+
+                            object finalState = loadState.Invoke(null, new object[] { statePath });
+                            Assert.AreEqual(newFlags.ToString(), savedFlags.GetValue(finalState),
+                                $"Real pass 2 must persist {newFlags}, language={language}");
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                File.Delete(statePath);
             }
         }
 

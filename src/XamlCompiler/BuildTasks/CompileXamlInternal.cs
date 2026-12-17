@@ -522,15 +522,29 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         private bool DidFeatureControlFlagsChange()
         {
             string featureCtrlFlags = FeatureControlFlags.ToString();
-            if (string.Compare(SaveState.XamlFeatureControlFlags, featureCtrlFlags, StringComparison.OrdinalIgnoreCase) != 0)
+
+            // Pass 1 and pass 2 share the saved state but generate different files, so each pass tracks the flags it
+            // last saw. Otherwise pass 1 would consume a change that only pass 2 output depends on (for example
+            // EnableTypedEnumCreateFromString -> XamlTypeInfo.g.cs, which doesn't change the local assembly that pass 2
+            // fingerprints), and pass 2 would restore its previous output. Saved state from an older compiler has no
+            // pass 1 entry; pass 1 then compares with the shared entry, as before.
+            string savedFlags = IsPass1 && !string.IsNullOrEmpty(SaveState.XamlFeatureControlFlagsPass1)
+                ? SaveState.XamlFeatureControlFlagsPass1
+                : SaveState.XamlFeatureControlFlags;
+            if (string.Compare(savedFlags, featureCtrlFlags, StringComparison.OrdinalIgnoreCase) != 0)
             {
                 // A design-time build doesn't generate pass 2 code (for example the entry point in App.xaml.g.hpp).
-                // Pass 1 shares the saved state with pass 2 but doesn't generate pass 2 code (XamlTypeInfo) either,
-                // and a flag that only affects pass 2 (EnableTypedEnumCreateFromString) doesn't change the local
-                // assembly that pass 2 fingerprints. Keep the old flags saved so that pass 2 still sees the change.
-                if (!IsDesignTimeBuild && !IsPass1)
+                // Keep the old flags saved so that the next real build still sees the change and regenerates it.
+                if (!IsDesignTimeBuild)
                 {
-                    SaveState.XamlFeatureControlFlags = featureCtrlFlags;
+                    if (IsPass1)
+                    {
+                        SaveState.XamlFeatureControlFlagsPass1 = featureCtrlFlags;
+                    }
+                    else
+                    {
+                        SaveState.XamlFeatureControlFlags = featureCtrlFlags;
+                    }
                 }
                 return true;
             }
