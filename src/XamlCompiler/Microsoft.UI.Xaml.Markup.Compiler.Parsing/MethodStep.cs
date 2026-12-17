@@ -78,11 +78,15 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             // Only generic overloads that apply whatever the arguments are compete with the selected one.
             // Main then called the generic overload, so pinning the call to the selected one is the fix.
             // Any other generic overload is left alone, as casting the arguments because of it would
-            // change how C# converts them, for example to a user defined explicit operator.
+            // change how C# converts them, for example to a user defined explicit operator. When other
+            // non generic overloads can take the same arguments, main's call went to the best of them
+            // whenever one matched the arguments exactly, so the call is left as on main too.
             int argumentCount = selectedMethod.GetParameters().Length;
-            MethodInfo[] competingGenericOverloads = memberInfos.OfType<MethodInfo>()
-                .Where(m => m.IsGenericMethodDefinition && AppliesToAnyArguments(m, argumentCount))
-                .ToArray();
+            bool isOnlyNonGenericCandidate = memberInfos.OfType<MethodInfo>()
+                .Count(m => IsSelectableOverload(m) && CanTakeArgumentCount(m, argumentCount)) == 1;
+            MethodInfo[] competingGenericOverloads = isOnlyNonGenericCandidate
+                ? memberInfos.OfType<MethodInfo>().Where(m => m.IsGenericMethodDefinition && AppliesToAnyArguments(m, argumentCount)).ToArray()
+                : new MethodInfo[0];
             Type selectedType = CSharpDeclaringType(selectedMethod);
             CastsArgumentsInCSharp = competingGenericOverloads.Any(m => IsSameType(CSharpDeclaringType(m), selectedType));
             CastsArgumentsInVisualBasic = competingGenericOverloads.Any(m =>
@@ -236,7 +240,31 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     return false;
                 }
             }
-            return true;
+
+            // Every other parameter has to take any argument too.
+            return receiving.All(p => IsTypeParameterUse(p, methodParameters.Length) || p.ParameterType.FullName == "System.Object");
+        }
+
+        private static bool IsTypeParameterUse(ParameterInfo parameter, int parameterCount)
+        {
+            Type type = parameter.ParameterType;
+            return (type.IsGenericParameter && type.DeclaringMethod != null) ||
+                (type.IsArray && type.GetElementType().IsGenericParameter && type.GetElementType().DeclaringMethod != null &&
+                 IsDirectUse(parameter, parameterCount, type.GetElementType().GenericParameterPosition));
+        }
+
+        // Whether C# can call the method with argumentCount arguments: optional parameters can be
+        // omitted and a params array can take any number of arguments.
+        private static bool CanTakeArgumentCount(MethodInfo method, int argumentCount)
+        {
+            ParameterInfo[] methodParameters = method.GetParameters();
+            if (methodParameters.Length >= argumentCount && methodParameters.Skip(argumentCount).All(p => p.IsOptional))
+            {
+                return true;
+            }
+            ParameterInfo last = methodParameters.LastOrDefault();
+            return last != null && methodParameters.Length - 1 <= argumentCount &&
+                last.GetCustomAttributesData().Any(a => a.Constructor.DeclaringType.FullName == "System.ParamArrayAttribute");
         }
 
         private static bool IsDirectUse(ParameterInfo parameter, int parameterCount, int position)
