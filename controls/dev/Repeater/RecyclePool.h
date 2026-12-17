@@ -82,16 +82,25 @@ private:
 
     winrt::Panel EnsureOwnerIsPanelOrNull(const winrt::UIElement& owner);
 
-    // An element that has an owner is still one of the owner's children, so the owner keeps it alive.
-    // The pool only holds weak references to the element and its owner then. Strong references would
-    // create cycles such as DataTemplate -> pool -> owner -> ItemTemplate -> DataTemplate that are
-    // never broken in apps without a garbage collector.
+    // The pool holds a weak reference to the owner. When the element is still one of the owner's
+    // children, the owner keeps it alive, so the pool only holds a weak reference to the element too.
+    // Strong references would create cycles such as DataTemplate -> pool -> owner -> ItemTemplate ->
+    // DataTemplate that are never broken in apps without a garbage collector. An element that is not
+    // a child of its owner (or has no owner) is held strongly, because the pool may be its only holder.
     struct ElementInfo
     {
         ElementInfo(const ITrackerHandleManager* refManager, const winrt::UIElement& element, const winrt::Panel& owner)
-            :m_element(refManager, owner ? nullptr : element),
-            m_weakElement(owner ? winrt::make_weak(element) : nullptr),
+            :ElementInfo(refManager, element, owner, IsChildOf(element, owner)) {}
+
+        ElementInfo(const ITrackerHandleManager* refManager, const winrt::UIElement& element, const winrt::Panel& owner, bool isChildOfOwner)
+            :m_element(refManager, isChildOfOwner ? nullptr : element),
+            m_weakElement(isChildOfOwner ? winrt::make_weak(element) : nullptr),
             m_owner(owner ? winrt::make_weak(owner) : nullptr) {}
+
+        static bool IsChildOf(const winrt::UIElement& element, const winrt::Panel& owner)
+        {
+            return owner && element && winrt::VisualTreeHelper::GetParent(element) == owner;
+        }
 
         winrt::UIElement Element() const { return m_element ? m_element.get() : m_weakElement.get(); };
         winrt::Panel Owner() const { return m_owner.get(); };

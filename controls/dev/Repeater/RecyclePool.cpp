@@ -73,7 +73,18 @@ winrt::UIElement RecyclePool::TryGetElementCore(
     if (iterator != m_elements.end())
     {
         auto& elements = iterator->second;
-        while (elements.size() > 0)
+
+        // Drop, in one pass, the entries whose element was released while it was in the pool
+        // (its owner released it). Otherwise their expired owner would make them look ownerless,
+        // so the search below would pick and erase them from the front one at a time.
+        elements.erase(
+            std::remove_if(
+                elements.begin(),
+                elements.end(),
+                [](const ElementInfo& elemInfo) { return !elemInfo.Element(); }),
+            elements.end());
+
+        if (elements.size() > 0)
         {
             ElementInfo elementInfo{ this /* refManager */, nullptr, nullptr };
             // Prefer an element from the same owner or with no owner so that we don't incur
@@ -97,11 +108,6 @@ winrt::UIElement RecyclePool::TryGetElementCore(
             }
 
             auto element = elementInfo.Element();
-            if (!element)
-            {
-                // The owner released this element while it was in the pool.
-                continue;
-            }
 
             auto ownerAsPanel = EnsureOwnerIsPanelOrNull(winrtOwner);
             if (elementInfo.Owner() && elementInfo.Owner() != ownerAsPanel)
