@@ -30,6 +30,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public string EnabledXamlOptionalChanges { get; set; }
         public string DisabledXamlOptionalChanges { get; set; }
         public bool? XamlTypeInfoHasMetadataProvider { get; set; }
+        // Set when XAML items were removed and pass 2 hasn't regenerated the type info since.
+        public bool XamlItemRemovalPending { get; set; }
         public HashSet<String> ReferenceAssemblyList { get; private set; }
         public Dictionary<String, Guid> ReferenceAssemblyGuids { get; private set; }
         public Dictionary<String, SaveStatePerXamlFile> XamlPerFileInfo { get; private set; }
@@ -198,6 +200,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         private const string XMLNAME_EnabledXamlOptionalChanges = "EnabledXamlOptionalChanges";
         private const string XMLNAME_DisabledXamlOptionalChanges = "DisabledXamlOptionalChanges";
         private const string XMLNAME_XamlTypeInfoHasMetadataProvider = "XamlTypeInfoHasMetadataProvider";
+        private const string XMLNAME_XamlItemRemovalPending = "XamlItemRemovalPending";
 
         // ------  private -------------
 
@@ -243,6 +246,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                                             {
                                                 XamlTypeInfoHasMetadataProvider = hasMetadataProvider;
                                             }
+                                            break;
+
+                                        case XMLNAME_XamlItemRemovalPending:
+                                            bool removalPending;
+                                            XamlItemRemovalPending = Boolean.TryParse(child.InnerText, out removalPending) && removalPending;
                                             break;
 
                                         case XMLNAME_ReferenceAssemblyList:
@@ -334,6 +342,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 if (XamlTypeInfoHasMetadataProvider.HasValue)
                 {
                     writer.WriteElementString(XMLNAME_XamlTypeInfoHasMetadataProvider, XamlTypeInfoHasMetadataProvider.Value.ToString());
+                }
+                if (XamlItemRemovalPending)
+                {
+                    writer.WriteElementString(XMLNAME_XamlItemRemovalPending, XamlItemRemovalPending.ToString());
                 }
 
                 // Write: ReferenceAssemblyList

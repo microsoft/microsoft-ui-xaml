@@ -445,9 +445,102 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     removeFiles.Add(oldXamlFile);
                 }
             }
+            if (removeFiles.Count == 0)
+            {
+                return;
+            }
+
+            // Several XAML files can share one class and so one set of generated code files. Protect only the
+            // code paths of the classes known now: the saved prefix of a live item may be the removed item's old
+            // path, and a remaining item without a known class (new, or a resource dictionary) has no code yet.
+            // A path that a new item then reuses is simply regenerated, since every page is regenerated while the
+            // removal is pending.
+            HashSet<string> livePrefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (ClassCodeGenFile codeGenFile in SourceFileManager.CodeGenFiles)
+            {
+                if (codeGenFile.TargetFolderFullPath != null && codeGenFile.BaseFileName != null)
+                {
+                    AddFullPath(livePrefixes, Path.Combine(codeGenFile.TargetFolderFullPath, codeGenFile.BaseFileName));
+                }
+            }
+
             foreach (string badFile in removeFiles)
             {
+                string prefix = SaveState.XamlPerFileInfo[badFile].GeneratedCodeFilePathPrefix;
                 SaveState.XamlPerFileInfo.Remove(badFile);
+                DeleteOrphanedGeneratedCodeFiles(prefix, livePrefixes);
+            }
+
+            // The shared outputs (type info, binding info) still describe the removed items, and a remaining item
+            // whose files were just deleted still looks up to date (its state was read before the delete). Pass 1
+            // saves the state before pass 2 runs, and a design-time build runs only pass 1, so the removal stays
+            // pending, and every page is regenerated, until pass 2 has run.
+            SaveState.XamlItemRemovalPending = true;
+        }
+
+        private static void AddFullPath(HashSet<string> paths, string path)
+        {
+            string fullPath = TryGetFullPath(path);
+            if (fullPath != null)
+            {
+                paths.Add(fullPath);
+            }
+        }
+
+        private static string TryGetFullPath(string path)
+        {
+            if (String.IsNullOrEmpty(path))
+            {
+                return null;
+            }
+            try
+            {
+                return Path.GetFullPath(path);
+            }
+            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException || e is System.Security.SecurityException)
+            {
+                return null;
+            }
+        }
+
+        // Deletes the generated code files (and their backups) of a removed XAML item. Otherwise C++/WinRT
+        // still includes the old <Page>.xaml.g.h through the __has_include check in the cppwinrt <Page>.g.h.
+        private void DeleteOrphanedGeneratedCodeFiles(string prefix, HashSet<string> livePrefixes)
+        {
+            string fullPrefix = TryGetFullPath(prefix);
+            string outputFolder = TryGetFullPath(OutputFolderFullpath);
+            if (fullPrefix == null || outputFolder == null || livePrefixes.Contains(fullPrefix))
+            {
+                return;
+            }
+
+            // Only delete files the compiler generated in the current output folder.
+            if (!outputFolder.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
+            {
+                outputFolder += Path.DirectorySeparatorChar;
+            }
+            if (!fullPrefix.StartsWith(outputFolder, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            foreach (string extension in new[] { Language.Pass1Extension, Language.Pass2Extension })
+            {
+                string generatedFile = fullPrefix + extension;
+                foreach (string file in new[] { generatedFile, generatedFile + KnownStrings.BackupSuffix })
+                {
+                    try
+                    {
+                        if (File.Exists(file))
+                        {
+                            File.Delete(file);
+                        }
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                    {
+                        // Best effort; a file we can't delete is no worse than before.
+                    }
+                }
             }
         }
 
@@ -858,6 +951,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             }
 
             CleanUpSavedState();
+            bool didXamlItemsChange = SaveState.XamlItemRemovalPending;
 
             bool areGeneratedFilesListsUpdated = false;
 
@@ -877,7 +971,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             // During Pass 2, we can skip most type info collection if type info reflection is enabled since we don't need our type tables.
             bool skipPass2TypeInfo = EnableTypeInfoReflection;
 
-            if ((xamlTypeInfoNeeded == false) && (didAssembliesChange == false) && (didFeatureCtrlFlagsChange == false) && (didXamlOptionalChangesChange == false))
+            if ((xamlTypeInfoNeeded == false) && (didAssembliesChange == false) && (didFeatureCtrlFlagsChange == false) && (didXamlOptionalChangesChange == false) && (didXamlItemsChange == false))
             {
                 bool haveGeneratedPass2CodeFiles = ShortcutBackupRestoreGeneratedPass2Files_WhenNothingExternalHasChanged();
                 bool xamlFilesChanged = DidXAMLFilesChange();
@@ -895,6 +989,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                         return true;
                     }
                 }
+            }
+
+            if (!IsPass1)
+            {
+                // Pass 2 regenerates the shared type info below; the saved state is only written if it succeeds.
+                SaveState.XamlItemRemovalPending = false;
             }
 
             if (s_typeUniverse == null)
@@ -939,7 +1039,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     // the file itself is different. Some of the feature ctrl flags will cause different code to be generated
                     // on a per page basis (i.e. EnableXBindDiagnostics), while others will only affect app.xaml (i.e. EnableWin32CodeGen).
                     // But we'll be conservative and just assume that all files need to regenerate if the flags have changed
-                    bool forceRegenerate = didAssembliesChange || didFeatureCtrlFlagsChange;
+                    // A removed XAML item can also change the code of a class it shared with a remaining item.
+                    bool forceRegenerate = didAssembliesChange || didFeatureCtrlFlagsChange || didXamlItemsChange;
                     if (IsPass1 && !tif.OutOfDate() && !forceRegenerate)
                     {
                         // If the file is up to date then report the existing "on disk" generated
