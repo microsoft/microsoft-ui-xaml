@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common.Mocks;
 using MUXControlsTestApp.Utilities;
 using System;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
@@ -377,6 +378,54 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        // Scenario: a RecyclingElementFactory consumer removes an element from its panel and then recycles it with that
+        //           panel as the parent, and every other reference to the element is dropped.
+        // Expected: the pool keeps the element (it is no longer the panel's child, so the pool is its only holder) and
+        //           the factory reuses it for the same parent.
+        // A failure means: the pool held a detached element weakly and lost it.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that RecyclingElementFactory retains a detached recycled element for reuse by the same parent.")]
+        public void VerifyRecyclingElementFactoryRetainsDetachedElementForSameParent()
+        {
+            RecyclingElementFactory factory = null;
+            StackPanel owner = null;
+            const string recycledMarker = "Detached recycled element";
+
+            RunOnUIThread.Execute(() =>
+            {
+                owner = new StackPanel();
+                factory = new RecyclingElementFactory() { RecyclePool = new RecyclePool() };
+                factory.Templates["Key"] = (DataTemplate)XamlReader.Load(
+                    "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock/></DataTemplate>");
+
+                var element = (FrameworkElement)factory.GetElement(new ElementFactoryGetArgs() { Data = 0, Parent = owner });
+                element.Tag = recycledMarker;
+                owner.Children.Add(element);
+
+                // A factory consumer can detach its child before returning it with its former parent for affinity.
+                owner.Children.Remove(element);
+                factory.RecycleElement(new ElementFactoryRecycleArgs() { Element = element, Parent = owner });
+                Verify.AreEqual(0, owner.Children.Count);
+            });
+
+            for (int i = 0; i < 5; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                IdleSynchronizer.Wait();
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                var element = (FrameworkElement)factory.GetElement(new ElementFactoryGetArgs() { Data = 1, Parent = owner });
+                Verify.IsNotNull(element);
+                Verify.AreEqual(recycledMarker, element.Tag as string, "The factory must reuse the detached element rather than create a replacement.");
+                Verify.IsNull(element.Parent);
+                Verify.AreEqual(0, owner.Children.Count);
+                Verify.IsNull(factory.RecyclePool.TryGetElement("Key", owner), "The only recycled element was consumed.");
+            });
+        }
+
         // Scenario: put a child of panel A in the pool with A as its owner, then ask for an element for panel B.
         // Expected: the pool returns the child after removing it from A's Children.
         // A failure means: an element recycled by one owner is handed to another owner while it is still A's child.
@@ -462,6 +511,87 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 pool.PutElement(null, "Key", owner);
                 Verify.IsNull(pool.TryGetElement("Key", owner));
             });
+        }
+
+        // Scenario: a first ItemsRepeater recycles its elements into its DataTemplate's pool, the pool gets many more
+        //           entries whose elements are children of their owner panel, and the repeater and the panel are
+        //           released (so those entries' elements and their owners are gone). One live element is then put
+        //           in the pool, and a second ItemsRepeater that uses the same template realizes an item.
+        // Expected: the repeater gets the live element, and the released entries are dropped in one pass, so the
+        //           lookup stays fast (it was quadratic when they were erased from the front one at a time).
+        // A failure means: realizing an item after another repeater using the same template was released either
+        //           returns the wrong element or takes time proportional to the square of the released entries.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a shared DataTemplate's RecyclePool drops released entries in one pass and returns the live element.")]
+        public void VerifyRecyclePoolDropsReleasedEntriesInOnePass()
+        {
+            const int releasedCount = 30000;
+            DataTemplate template = null;
+            TextBlock liveElement = null;
+            WeakReference[] releasedOwners = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                template = (DataTemplate)XamlReader.Load(
+                    "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' Height='20'/></DataTemplate>");
+                releasedOwners = RecycleIntoTemplatePoolFromRepeater(template, releasedCount);
+            });
+
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => Content = null);
+            IdleSynchronizer.Wait();
+
+            for (int i = 0; i < 5 && releasedOwners.Any(w => w.IsAlive); i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                IdleSynchronizer.Wait();
+            }
+            Verify.IsFalse(releasedOwners.Any(w => w.IsAlive), "The first ItemsRepeater and the panel that owned the pooled elements were released.");
+
+            RunOnUIThread.Execute(() =>
+            {
+                var pool = RecyclePool.GetPoolInstance(template);
+                Verify.IsNotNull(pool, "The first repeater created a pool on the shared template.");
+                liveElement = (TextBlock)template.LoadContent();
+                pool.PutElement(liveElement, string.Empty);
+
+                var repeater = new ItemsRepeater() { ItemsSource = new[] { "Item #0" }, ItemTemplate = template };
+                var stopwatch = Stopwatch.StartNew();
+                Content = repeater;
+                Content.UpdateLayout();
+                stopwatch.Stop();
+                Log.Comment($"Realizing one item with {releasedCount} released entries in the pool took {stopwatch.ElapsedMilliseconds} ms.");
+
+                var element = repeater.TryGetElement(0);
+                Verify.AreSame(liveElement, element, "The repeater reused the live element from the shared pool.");
+                Verify.AreEqual("Item #0", liveElement.Text);
+                Verify.IsNull(pool.TryGetElement(string.Empty, repeater), "The released entries were dropped from the pool.");
+                Verify.IsLessThan(stopwatch.ElapsedMilliseconds, 2000L, "Released entries are dropped in one pass, not erased one at a time.");
+
+                Content = null;
+            });
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private WeakReference[] RecycleIntoTemplatePoolFromRepeater(DataTemplate template, int extraCount)
+        {
+            var data = new ObservableCollection<string>(Enumerable.Range(0, 5).Select(i => "Old item #" + i));
+            var repeater = new ItemsRepeater() { ItemsSource = data, ItemTemplate = template };
+            Content = repeater;
+            Content.UpdateLayout();
+            data.Clear();
+            Content.UpdateLayout();
+
+            var pool = RecyclePool.GetPoolInstance(template);
+            var panel = new StackPanel();
+            for (int i = 0; i < extraCount; i++)
+            {
+                var child = new Border();
+                panel.Children.Add(child);
+                pool.PutElement(child, string.Empty, panel);
+            }
+            return new[] { new WeakReference(repeater), new WeakReference(panel) };
         }
 
         // Returns the native reference count of a projected WinRT object.
