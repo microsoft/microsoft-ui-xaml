@@ -856,6 +856,39 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void CodeGenerator_CSharpEnumCreateFromStringAboveInt64MaxThrowsInBothModes()
+        {
+            // Pins main's behavior for a ulong enum value above long.MaxValue: the generated code converts each part
+            // with Convert.ToInt64, which throws OverflowException before the result is boxed. The opt-in only changes
+            // the boxing of the result, so both modes behave like main here (tracked as a separate follow-up).
+            foreach (bool typedEnums in new[] { false, true })
+            {
+                string code = GenerateEnumTypeInfo(CommandParameterEnumXaml, "CSharpEnumCreateFromStringULongMax", typedEnums);
+                Func<string, string, object> create = CompileGeneratedEnumCreateFromString(code);
+                try
+                {
+                    object value = create("ULongEnum", "Max");
+                    Assert.Fail($"CreateFromString(\"Max\") returned {value?.GetType().FullName} {value}, typedEnums={typedEnums}");
+                }
+                catch (System.Reflection.TargetInvocationException e)
+                {
+                    Assert.IsInstanceOfType(e.InnerException, typeof(OverflowException), $"typedEnums={typedEnums}");
+                }
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualBasicEnumCreateFromStringIsUnchangedByTypedEnumFlag()
+        {
+            // The opt-in applies to the C# generator only. The VB type info is identical with and without it, so a VB
+            // project keeps main's Int32 result (tracked as a separate follow-up).
+            string off = GenerateEnumTypeInfo(CommandParameterEnumXaml, "VisualBasicEnumCreateFromString", false, CodeGenLanguage.VisualBasic);
+            string on = GenerateEnumTypeInfo(CommandParameterEnumXaml, "VisualBasicEnumCreateFromString", true, CodeGenLanguage.VisualBasic);
+            StringAssert.Contains(off, "Return returnValue");
+            Assert.AreEqual(off, on);
+        }
+
+        [TestMethod]
         public void CodeGenerator_CSharpEnumInObjectPropertyElementCreatesEnumValue()
         {
             // GH #11885 shape: an enum object element in an Object-typed property of a custom class in resources.
@@ -901,7 +934,7 @@ namespace UnitTests
             }
         }
 
-        private string GenerateEnumTypeInfo(string xaml, string projectName, bool typedEnums)
+        private string GenerateEnumTypeInfo(string xaml, string projectName, bool typedEnums, CodeGenLanguage language = CodeGenLanguage.CSharp)
         {
             DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.LoadUserDll);
             TypeInfoCollector collector = _testHelper.CollectTypes(xaml, schema);
@@ -915,7 +948,7 @@ namespace UnitTests
                 collector.SchemaInfo,
                 context.ProjectInfo,
                 new ClassName("MyNamespace.App"),
-                CodeGenLanguage.CSharp);
+                language);
 
             return string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
         }
@@ -942,7 +975,7 @@ namespace Harness
     public enum IntEnum { Zero, One, Two, Four = 4 }
     public enum SByteEnum : sbyte { NegativeOne = -1, One = 1 }
     public enum LongEnum : long { Big = 0x100000000 }
-    public enum ULongEnum : ulong { Three = 3 }
+    public enum ULongEnum : ulong { Three = 3, Max = 0xFFFFFFFFFFFFFFFF }
     public enum ContentAlignment { Right, Left, Vertical }
     public delegate object CreateFromStringMethod(string input);
     public delegate object BoxInstanceMethod(object instance);
