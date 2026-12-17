@@ -79,15 +79,18 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
 
   <!--
     When XBF isn't embedded in the library's .pri (DisableEmbeddedXbf, which MRT Core sets for Debug builds), the .pri
-    points to loose $(AssemblyName)\...\*.xbf files. Pack them next to the .xaml files, so an app that references the
-    package can copy them to its output. The check matches _SupportXbfAsEmbedFileResources in the MRT Core targets,
-    which only a build computes, not the pack's call to _GetBuildOutputFilesWithTfm.
+    points to loose $(PriInitialPath)\...\*.xbf files (the assembly name, unless the project changes PriInitialPath).
+    Pack them there, so an app that references the package can copy them to its output. The check matches
+    _SupportXbfAsEmbedFileResources in the MRT Core targets, which only a build computes, not the pack's call to
+    _GetBuildOutputFilesWithTfm.
   -->
   <Target Name="AddXbfFilesToNugetPackage"
           Condition="'$(IncludeXamlFilesInNugetPackage)'=='true' and '$(DisableXbfGeneration)'!='true'">
     <PropertyGroup>
       <_XbfIsEmbeddedInPri>false</_XbfIsEmbeddedInPri>
       <_XbfIsEmbeddedInPri Condition="'$(_SupportEmbedFileResources)'=='true' and '$(DisableEmbeddedXbf)'!='true'">true</_XbfIsEmbeddedInPri>
+      <_XbfPackageFolder>$(PriInitialPath)</_XbfPackageFolder>
+      <_XbfPackageFolder Condition="'$(_XbfPackageFolder)'==''">$(AssemblyName)</_XbfPackageFolder>
     </PropertyGroup>
     <ItemGroup Condition="'$(_XbfIsEmbeddedInPri)'!='true'">
       <_XbfPageToPack Include="@(Page)" Condition="'%(Page.Pack)'!='False' and '%(Page.ExcludedFromBuild)'!='true'" />
@@ -122,10 +125,14 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       <_XbfPageToPack>
         <XbfSourcePath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(XamlGeneratedOutputPath)', '%(_XbfPageToPack.XbfRelativePath)'))</XbfSourcePath>
       </_XbfPageToPack>
-      <!-- Skip an XBF that isn't there, so a path this target gets wrong can't fail the pack. -->
+    </ItemGroup>
+    <!-- Skip an XBF that isn't there, so a path this target gets wrong can't fail the pack. -->
+    <Message Importance="low" Condition="'@(_XbfPageToPack)'!='' and !Exists('%(_XbfPageToPack.XbfSourcePath)')"
+             Text="Not packing %(_XbfPageToPack.XbfSourcePath) for %(_XbfPageToPack.Identity): the file doesn't exist." />
+    <ItemGroup Condition="'$(_XbfIsEmbeddedInPri)'!='true'">
       <BuildOutputInPackage Include="%(_XbfPageToPack.XbfSourcePath)"
                             Condition="Exists('%(_XbfPageToPack.XbfSourcePath)')"
-                            TargetPath="$(AssemblyName)\%(_XbfPageToPack.XbfRelativePath)"
+                            TargetPath="$(_XbfPackageFolder)\%(_XbfPageToPack.XbfRelativePath)"
                             FinalOutputPath="%(_XbfPageToPack.XbfSourcePath)" />
       <_XbfPageToPack Remove="@(_XbfPageToPack)" />
     </ItemGroup>

@@ -72,7 +72,7 @@ namespace UnitTests
         {
             Assert.IsTrue(File.Exists(TargetsPath), "Targets file not found: " + TargetsPath);
 
-            string root = Path.Combine(Path.GetDirectoryName(TargetsPath), "NuGetPackXbfTest_" + Guid.NewGuid().ToString("N"));
+            string root = Path.Combine(Path.GetTempPath(), "NuGetPackXbfTest_" + Guid.NewGuid().ToString("N"));
             string genDir = Path.Combine(root, "obj", "gen") + "\\";
             string reportPath = Path.Combine(root, "report.txt");
             string allowedPath = Path.Combine(root, "allowed.txt");
@@ -246,6 +246,31 @@ namespace UnitTests
             AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
             AssertPacked(files, AssemblyName + @"\Missing.xaml", @"Missing.xaml");
             AssertNotPacked(files, AssemblyName + @"\Missing.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_CustomPriInitialPath_PacksXbfAtPriPath()
+        {
+            // The .pri prefixes loose XBF paths with PriInitialPath, which a project can set to something other than its
+            // assembly name.
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true", "PriInitialPath=CustomResources" },
+                new[] { @"Themes\Generic.xbf" },
+                @"Themes\Generic.xaml");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
+            AssertPacked(files, @"CustomResources\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+            AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_IncludeXamlFilesInNugetPackageFalse_DoesNotPackXbf()
+        {
+            var files = Pack(new[] { "IncludeXamlFilesInNugetPackage=false", "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf" },
+                @"Themes\Generic.xaml");
+
+            AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xaml");
+            AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
         }
 
         [TestMethod]
