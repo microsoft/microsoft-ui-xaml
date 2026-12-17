@@ -838,7 +838,9 @@ XamlDiagnostics::GetHandleFromIInspectable(
 std::shared_ptr<RuntimeObject> XamlDiagnostics::GetObjectFromInspectable(_In_ IInspectable* inspectable, std::shared_ptr<RuntimeObject> optionalParent)
 {
     std::shared_ptr<RuntimeObject> foundObj;
-    if (!TryFindObjectFromHandle(HandleMap::GetHandle(inspectable), foundObj))
+    // An expired mirror means its address now belongs to a new object; GetRuntimeObject evicts it
+    // and creates a fresh mirror.
+    if (!TryFindObjectFromHandle(HandleMap::GetHandle(inspectable), foundObj) || foundObj->HasExpiredBackingObject())
     {
         foundObj = GetRuntimeObject(inspectable, optionalParent);
     }

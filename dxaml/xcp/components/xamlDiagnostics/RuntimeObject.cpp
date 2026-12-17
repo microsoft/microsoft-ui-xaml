@@ -371,6 +371,13 @@ namespace Diagnostics
             if (value)
             {
                 valueObject = value->GetBackingObject();
+
+                // Handle 0 is an intentional null. Any other handle that no longer resolves is an
+                // expired weak root and must not turn into a null assignment.
+                if (!valueObject && value->GetHandle() != 0)
+                {
+                    return false;
+                }
             }
 
             const auto backingObject = GetBackingObject();

@@ -61,6 +61,10 @@ namespace DirectUI
         static void FireFrameworkTelemetry();
         static void InstrumentUsage(_In_ bool fRemove);
 
+        // Captures the diagnostics identity used for the Remove signal. Call only while this object
+        // (and a composing outer, if any) is alive.
+        void EnsureDiagnosticsRootHandle();
+
     protected:
 
         _Check_return_ HRESULT Initialize() override;

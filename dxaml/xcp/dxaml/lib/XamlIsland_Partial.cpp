@@ -30,7 +30,17 @@ XamlIsland::XamlIsland()
 
 XamlIsland::~XamlIsland()
 {
+    // A composing outer object is already gone here, so Close() must not AddRef this object.
+    m_isDestroying = true;
     VERIFYHR(Close());
+}
+
+void XamlIsland::EnsureDiagnosticsRootHandle()
+{
+    if (m_diagnosticsRootHandle == 0)
+    {
+        m_diagnosticsRootHandle = Diagnostics::DiagnosticsInterop::GetRootHandle(ctl::iinspectable_cast(this));
+    }
 }
 
 _Check_return_ HRESULT XamlIsland::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -79,11 +89,9 @@ _Check_return_ HRESULT XamlIsland::Initialize()
     // DCompTreeHost::EnsureXamlIslandTargetRoots.
     m_pXamlIslandCore->SetContentRequested(true);
 
-    // Captured regardless of whether diagnostics is attached yet, since it can attach later and
-    // enumerate this root.
-    m_diagnosticsRootHandle = Diagnostics::DiagnosticsInterop::GetRootHandle(ctl::iinspectable_cast(this));
     if (auto interop = Diagnostics::GetDiagnosticsInterop(false))
     {
+        EnsureDiagnosticsRootHandle();
         interop->SignalRootMutation(ctl::iinspectable_cast(this), VisualMutationType::Add);
     }
 
@@ -461,7 +469,13 @@ IFACEMETHODIMP XamlIsland::Close()
 
     if (m_spXamlCore.Get() != nullptr)
     {
-        ctl::ComPtr<XamlIsland> spThis(this); // Avoid deleting this
+        // Avoid deleting this. Skipped during destruction: AddRef would reach a destroyed composing
+        // outer, and no references remain that closing the manager could drop.
+        ctl::ComPtr<XamlIsland> spThis;
+        if (!m_isDestroying)
+        {
+            spThis = this;
+        }
         ctl::ComPtr<wf::IClosable> spClosable;
 
         IFC_RETURN(m_spXamlCore.As(&spClosable));

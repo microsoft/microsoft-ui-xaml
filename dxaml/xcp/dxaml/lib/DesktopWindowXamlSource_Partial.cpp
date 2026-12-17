@@ -95,6 +95,14 @@ DesktopWindowXamlSource::~DesktopWindowXamlSource()
     VERIFYHR(Close());
 }
 
+void DesktopWindowXamlSource::EnsureDiagnosticsRootHandle()
+{
+    if (m_diagnosticsRootHandle == 0)
+    {
+        m_diagnosticsRootHandle = Diagnostics::DiagnosticsInterop::GetRootHandle(ctl::iinspectable_cast(this));
+    }
+}
+
 _Check_return_ HRESULT DesktopWindowXamlSource::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
     return __super::QueryInterfaceImpl(iid, ppObject);
@@ -553,11 +561,9 @@ _Check_return_ HRESULT DesktopWindowXamlSource::ConnectToHwndIslandSite(_In_ HWN
     // Note: This can only happen after we've told the XamlIslandRoot about the bridge.
     IFC_RETURN(pXamlIslandCore->ForceLTRLayoutDirection());
 
-    // Captured regardless of whether diagnostics is attached yet, since it can attach later and
-    // enumerate this root.
-    m_diagnosticsRootHandle = Diagnostics::DiagnosticsInterop::GetRootHandle(ctl::iinspectable_cast(this));
     if (auto interop = Diagnostics::GetDiagnosticsInterop(false))
     {
+        EnsureDiagnosticsRootHandle();
         interop->SignalRootMutation(ctl::iinspectable_cast(this), VisualMutationType::Add);
     }
 

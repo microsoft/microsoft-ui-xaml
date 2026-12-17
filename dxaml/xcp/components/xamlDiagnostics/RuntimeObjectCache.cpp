@@ -16,10 +16,14 @@ namespace Diagnostics
     {
         auto lock = m_cacheLock.lock_shared();
         auto iter = m_weakCache.find(handle);
-        if (iter != m_weakCache.end() && !iter->second.expired())
+        if (iter != m_weakCache.end())
         {
-            object = iter->second.lock();
-            return true;
+            // lock() rather than expired(): the last owner can be released on another thread between the two.
+            if (auto found = iter->second.lock())
+            {
+                object = std::move(found);
+                return true;
+            }
         }
 
         return false;
@@ -27,15 +31,7 @@ namespace Diagnostics
 
     bool RuntimeObjectCache::TryFindInCache(_In_ IInspectable* obj, std::shared_ptr<RuntimeObject>& object)
     {
-        auto lock = m_cacheLock.lock_shared();
-        auto iter = m_weakCache.find(MakeHandle(obj));
-        if (iter != m_weakCache.end() && !iter->second.expired())
-        {
-            object = iter->second.lock();
-            return true;
-        }
-
-        return false;
+        return TryFindInCache(MakeHandle(obj), object);
     }
 
     bool RuntimeObjectCache::TryFindAssociatedApplication(DWORD threadId, std::shared_ptr<RuntimeApplication>& application)
