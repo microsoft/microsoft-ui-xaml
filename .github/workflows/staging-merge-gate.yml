@@ -1,7 +1,7 @@
 # Merge gate for PRs into the agentic staging branch. Publishes commit statuses that the staging ruleset requires:
 #   winui-agent-review/primary, winui-agent-review/verifier: placeholder success while the agent reviewers are not
 #     wired up (agent-review-policy.json review.placeholderAutoApprove).
-#   staging-human-signoff: success once every login in repository variable STAGING_REQUIRED_SIGNOFFS (comma-separated)
+#   staging-human-signoff: success once every login in repository secret STAGING_REQUIRED_SIGNOFFS (comma-separated)
 #     has approved the PR's latest commit (an author counts as their own sign-off); enabled by humanSignoff.enabled.
 # Re-evaluated on every push and every review. The gate code is read from the base commit, never from the PR.
 # Uses pull_request, not pull_request_target: pull_request_target always runs the default branch's workflows, and
@@ -60,7 +60,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PYTHONPATH: build/AgentStaging
-          STAGING_REQUIRED_SIGNOFFS: ${{ vars.STAGING_REQUIRED_SIGNOFFS }}
+          # A secret, not a variable: Actions prints step env values in the public log; secrets are masked.
+          STAGING_REQUIRED_SIGNOFFS: ${{ secrets.STAGING_REQUIRED_SIGNOFFS }}
         run: >-
           python -m agentstaging --repo "${{ github.repository }}" merge-gate
           --pr ${{ github.event.pull_request.number }}

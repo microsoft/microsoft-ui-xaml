@@ -58,9 +58,16 @@ class ExecutorTests(unittest.TestCase):
             self.executor.run([{"type": "push-to-promotion-pr"}])
 
     def test_ado_task_is_created_once_then_updated(self):
+        self.executor.owners = dict(self.executor.owners, failurePolicy={"createAdoTaskOnFailure": True})
         action = {"type": "create-ado-task", "key": "INC-1", "tags": ["staging-break", "product"], "runId": "1"}
         self.executor.run([action, dict(action)])
         self.assertEqual(self.ado.names(), ["create_work_item", "update_work_item"])
+
+    def test_teams_only_policy_skips_ado_tasks(self):
+        self.executor.owners = dict(self.executor.owners, failurePolicy={"createAdoTaskOnFailure": False})
+        self.executor.run([{"type": "create-ado-task", "key": "INC-2", "tags": ["staging-break"], "runId": "2"}])
+        self.assertEqual(self.ado.names(), [])
+        self.assertIsNone(self.store.get("adotasks", "INC-2"))
 
     def test_rerun_counts_are_recorded_on_the_promotion(self):
         self.executor.run([{"type": "rerun-failed-jobs", "pr": 55, "buildId": 1234}] * 2)

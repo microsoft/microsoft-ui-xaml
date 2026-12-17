@@ -114,6 +114,10 @@ class Executor:
     def _create_ado_task(self, action):
         from . import notify
 
+        if (self.owners or {}).get("failurePolicy", {}).get("createAdoTaskOnFailure", True) is False:
+            self.log(f"ADO tasks are off (failurePolicy.createAdoTaskOnFailure); Teams only for {action.get('incident') or action.get('key')}")
+            return
+
         key = action.get("key") or action.get("incident") or f"run-{action.get('runId', '')}"
         existing = self.store.get("adotasks", key) if self.store else None
         # ADO needs a corporate identity; GitHub logins stay in the description via culprits/suspects.

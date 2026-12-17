@@ -31,14 +31,14 @@ def human_signoff(required, author, reviews, head_sha):
             changes.append(login)
         else:
             waiting.append(login)
+    # Statuses and logs are public: report counts, never logins.
+    total = len(required)
     if not waiting and not changes:
-        return "success", "Signed off by " + ", ".join(signed)
-    parts = []
+        return "success", f"All {total} required sign-offs on the latest commit"
+    text = f"{len(signed)} of {total} required sign-offs on the latest commit"
     if changes:
-        parts.append("changes requested by " + ", ".join(changes))
-    if waiting:
-        parts.append("waiting for approval of the latest commit from " + ", ".join(waiting))
-    return "pending", "; ".join(parts).capitalize()
+        text += f"; changes requested by {len(changes)}"
+    return "pending", text
 
 
 def gate_statuses(policy, pr, reviews, required=()):
@@ -51,6 +51,6 @@ def gate_statuses(policy, pr, reviews, required=()):
         if required:
             state, description = human_signoff(list(required), pr["user"]["login"], reviews, head)
         else:
-            state, description = "pending", "No required sign-off logins configured (STAGING_REQUIRED_SIGNOFFS)"
+            state, description = "pending", "No required sign-offs configured (STAGING_REQUIRED_SIGNOFFS secret)"
         out.append((SIGNOFF_CONTEXT, state, description))
     return out

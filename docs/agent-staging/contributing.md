@@ -1,0 +1,83 @@
+# Contributing to the agentic staging branch
+
+How to land a change in `staging/agentic_signoff` and what happens after it merges. For the design see
+[README.md](README.md); for operators see [runbooks.md](runbooks.md).
+
+## Who can submit
+
+- Repository members and collaborators, from a branch **in this repository** (forks are rejected).
+- Agents run under a team member's account and follow the same rules as people.
+
+## Open the PR
+
+1. Branch from `staging/agentic_signoff` and open the PR **against `staging/agentic_signoff`**, not `main`.
+2. Keep it within the intake limits: at most **1500 changed lines** and **40 files**.
+3. Add these lines to the PR description where they apply (they end up in the squash commit and drive validation and
+   culprit search):
+
+   | Line | Example | Used for |
+   | --- | --- | --- |
+   | `PR-Owner: @<login>` | `PR-Owner: @your-login` | Who gets the failure notification for this change (defaults to the author) |
+   | `Tests: <selectors>` | `Tests: *.NumberBoxTests.ValidateRounding` | Change-specific TAEF tests run with the hourly validation (comma-separated) |
+   | `Depends-On: #<pr>` | `Depends-On: #12345` | Merge order and revert grouping |
+   | `Agent:` / `Model:` | `Agent: coding-agent` | Agent PRs only: which agent and model produced the change |
+
+4. Labels:
+   - `staging-fix`: a fix for a current staging break (allowed while intake is frozen).
+   - `revert`: a revert (allowed while intake is frozen).
+   - `security-signoff`: required when the PR is flagged security-sensitive (security-related paths or wording).
+
+Not accepted: edits that disable or skip tests, changes to existing pipelines or templates (new files under
+`build/AgentStaging/` only), and banned words in the title or description.
+
+## Checks and sign-off
+
+A PR merges only when all of these are green on its **latest commit**:
+
+| Check | What it means |
+| --- | --- |
+| `license/cla` | The CLA is signed |
+| `Validate area owners` | `.github/area-owners.yml` coverage is intact |
+| `staging-intake-policy` | Size, author, branch, freeze and content rules above |
+| `winui-agent-review/primary`, `winui-agent-review/verifier` | Agent reviewers (currently a placeholder that approves immediately) |
+| `staging-human-signoff` | Every required human reviewer approved the latest commit (a required reviewer who authored the PR counts as signed off) |
+
+The branch ruleset also requires an approval of the most recent push from the sign-off team. A new push dismisses
+earlier approvals, so ask for re-approval after updating the PR. Merges are **squash only** and the PR must be up to
+date with the branch ("Update branch").
+
+## After merge
+
+- **Hourly validation** builds x64 and arm64 and runs the x64 BVT plus the change-specific tests of every PR merged
+  since the last known good commit (LKG). arm64 is build-only, as in `main`. A green run tags a new LKG.
+- **Daily at 08:00 IST** the newest LKG is proposed to `main` in a promotion PR that runs the full `main` pipeline and
+  needs 2 human reviewers. It is the only PR into `main` that is merged with a merge commit.
+- **Daily at 03:00 IST** `main` is merged into staging.
+
+## When validation fails
+
+1. Intake freezes: only `staging-fix` and `revert` PRs can merge.
+2. The suspects are ranked and probed; the culprit's `PR-Owner` and the pipeline owners are notified in the staging
+   Teams channel.
+3. Fix forward with a `staging-fix` PR before the next run, or the culprit (and PRs that depend on it) is reverted. In
+   the current phase a revert needs an operator's `/approve-revert`.
+4. Infrastructure failures only notify; they never freeze or blame.
+
+## Slash commands (operators)
+
+Post as a PR or issue comment, one command per line, followed by a short reason (required for kill-switch,
+rollback, eject, invalidate and overrides). Only pipeline owners and operators can run them.
+
+| Command | Effect |
+| --- | --- |
+| `/staging pause` · `/staging resume` | Stop or restart scheduled validation |
+| `/staging freeze` · `/staging unfreeze` | Freeze or reopen intake |
+| `/staging run-now` · `/staging sync` | Validate now · merge `main` into staging now |
+| `/staging interval <1-4>` | Hours between validation runs |
+| `/staging kill-switch on\|off <reason>` | Stop all staging automation |
+| `/staging rollback <reason>` | Reset staging to the LKG |
+| `/approve-revert <incident>` | Approve the proposed revert for an incident |
+| `/eject #<pr> <reason>` | Remove a PR from the promotion batch |
+| `/lkg invalidate <tag> <reason>` | Mark an LKG as not promotable |
+| `/promotion resume` · `/promotion promote` | Resume promotion · cut a promotion now |
+| `/agent-review override [primary\|verifier] <reason>` | Override an agent review verdict |
