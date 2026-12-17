@@ -221,6 +221,7 @@ private:
     void HandleTopNavigationMeasureOverrideOverflow(const winrt::Windows::Foundation::Size & availableSize);
     void SetOverflowButtonVisibility(winrt::Visibility const& visibility);
     void PromoteOverflowItemToPrimary(winrt::IInspectable const& itemBeingMoved, int selectedOverflowItemIndex, winrt::IInspectable const& previousSelectedItem);
+    void QueueDeferredOverflowPromotion(winrt::IInspectable const& expectedSelectedItem);
     void SelectOverflowItem(winrt::IInspectable const& item, winrt::IndexPath const& ip);
     void SelectandMoveOverflowItem(winrt::IInspectable const& selectedItem, winrt::IndexPath const& selectedIndex, bool closeFlyout);
 
@@ -541,6 +542,8 @@ private:
     bool m_isOpenPaneForInteraction{ false };
 
     bool m_moveTopNavOverflowItemOnFlyoutClose{ false };
+    bool m_isDeferringOverflowParentSelection{ false };
+    bool m_isTopNavMeasureInProgress{ false };
 
     bool m_shouldIgnoreUIASelectionRaiseAsExpandCollapseWillRaise{ false };
 

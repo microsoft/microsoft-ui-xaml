@@ -326,6 +326,7 @@ void NavigationView::OnSelectionModelSelectionChanged(const winrt::SelectionMode
                 return true;
             }();
 
+            bool deferParentSelection = false;
             if (itemShouldBeMoved)
             {
                 SelectandMoveOverflowItem(selectedItem, selectedIndex, true /*closeFlyout*/);
@@ -334,6 +335,19 @@ void NavigationView::OnSelectionModelSelectionChanged(const winrt::SelectionMode
             else
             {
                 m_moveTopNavOverflowItemOnFlyoutClose = true;
+                deferParentSelection = true;
+            }
+
+            if (setSelectedItem)
+            {
+                const bool prevDefer = m_isDeferringOverflowParentSelection;
+                m_isDeferringOverflowParentSelection = deferParentSelection;
+                auto restoreDefer = gsl::finally([this, prevDefer]()
+                {
+                    m_isDeferringOverflowParentSelection = prevDefer;
+                });
+                SetSelectedItemAndExpectItemInvokeWhenSelectionChangedIfNotInvokedFromAPI(selectedItem);
+                setSelectedItem = false;
             }
         }
     }
@@ -1376,26 +1390,30 @@ void NavigationView::OnRepeaterElementPrepared(const winrt::ItemsRepeater& ir, c
 
             auto item = MenuItemFromContainer(nvi);
 
-            if (SelectedItem() == item)
+            const auto generation = m_selectionChangeGeneration;
+            const auto selectedItem = SelectedItem();
+            const bool isSelectedItem =
+                (selectedItem == item) ||
+                (item && m_selectionModel && winrt::get_self<SelectionModel>(m_selectionModel)->IsSelectedItem(item));
+
+            if (generation == m_selectionChangeGeneration && isSelectedItem)
             {
                 if (!nvi.IsSelected())
                 {
-                    const auto generation = m_selectionChangeGeneration;
-                    if (m_selectionModel.SelectedItem() == item &&
+                    if (IsContainerTheSelectedItemInTheSelectionModel(nvi) &&
                         generation == m_selectionChangeGeneration &&
-                        IsContainerTheSelectedItemInTheSelectionModel(nvi) &&
-                        generation == m_selectionChangeGeneration &&
-                        SelectedItem() == item)
+                        SelectedItem() == selectedItem)
                     {
                         nvi.IsSelected(true);
                     }
                 }
 
-                if (SelectedItem() == item && IsVisible(nvi))
+                if (generation == m_selectionChangeGeneration && SelectedItem() == selectedItem && IsVisible(nvi))
                 {
                     if (m_isSelectionChangedPending && m_pendingSelectionChangedItem)
                     {
-                        MUX_ASSERT(m_pendingSelectionChangedItem == item);
+                        MUX_ASSERT(m_pendingSelectionChangedItem == item ||
+                            (m_selectionModel && winrt::get_self<SelectionModel>(m_selectionModel)->IsSelectedItem(item)));
                     }
 
                     m_selectedItemLayoutUpdatedRevoker = nvi.LayoutUpdated(winrt::auto_revoke, { this, &NavigationView::OnSelectedItemLayoutUpdated });
@@ -4016,6 +4034,11 @@ void NavigationView::OnSelectedItemPropertyChanged(winrt::DependencyPropertyChan
 
     const auto newItem = args.NewValue();
     const auto oldItem = args.OldValue();
+    const auto generation = m_selectionChangeGeneration;
+    auto const selectionOwnershipLost = [this, generation, &newItem]()
+    {
+        return m_selectionChangeGeneration != generation || SelectedItem() != newItem;
+    };
 
     bool promotedFromOverflow = false;
     if (m_appliedTemplate && IsTopNavigationView())
@@ -4025,7 +4048,17 @@ void NavigationView::OnSelectedItemPropertyChanged(winrt::DependencyPropertyChan
             if (pendingItem != newItem)
             {
                 const int pendingTopIndex = newItem ? GetTopLevelIndexForItem(newItem) : s_itemNotFound;
+                if (selectionOwnershipLost())
+                {
+                    UnselectPrevItem(oldItem, SelectedItem());
+                    return;
+                }
                 const int existingPendingIndex = m_topDataProvider.IndexOf(pendingItem);
+                if (selectionOwnershipLost())
+                {
+                    UnselectPrevItem(oldItem, SelectedItem());
+                    return;
+                }
                 if (pendingTopIndex == s_itemNotFound || existingPendingIndex != pendingTopIndex)
                 {
                     m_lastSelectedItemPendingAnimationInTopNav.set(nullptr);
@@ -4033,32 +4066,69 @@ void NavigationView::OnSelectedItemPropertyChanged(winrt::DependencyPropertyChan
             }
         }
 
-        if (newItem && !m_moveTopNavOverflowItemOnFlyoutClose && HasTopNavigationViewItemNotInPrimaryList())
+        if (newItem && !m_isDeferringOverflowParentSelection && HasTopNavigationViewItemNotInPrimaryList())
         {
             int overflowIndex = GetTopLevelIndexForItem(newItem);
+            if (selectionOwnershipLost())
+            {
+                UnselectPrevItem(oldItem, SelectedItem());
+                return;
+            }
             if (overflowIndex != s_itemNotFound && !m_topDataProvider.IsItemInPrimaryList(overflowIndex))
             {
-                CloseTopNavigationViewFlyout();
+                // Cancel any earlier deferred overflow-parent move before dismissing the flyout for this API selection.
+                m_moveTopNavOverflowItemOnFlyoutClose = false;
 
-                // Flyout.Closing handlers may mutate SelectedItem or the items source; re-validate before promoting.
-                if (SelectedItem() != newItem)
+                if (m_isTopNavMeasureInProgress)
                 {
-                    UnselectPrevItem(oldItem, SelectedItem());
-                    return;
+                    QueueDeferredOverflowPromotion(newItem);
                 }
-
-                overflowIndex = GetTopLevelIndexForItem(newItem);
-                if (overflowIndex != s_itemNotFound && !m_topDataProvider.IsItemInPrimaryList(overflowIndex))
+                else
                 {
-                    auto const itemBeingMoved = m_topDataProvider.GetAt(overflowIndex);
-                    promotedFromOverflow = true;
-                    PromoteOverflowItemToPrimary(itemBeingMoved, overflowIndex, oldItem);
+                    CloseTopNavigationViewFlyout();
 
-                    if (SelectedItem() != newItem)
+                    // Flyout.Closing handlers may mutate SelectedItem (including switching away and back) or the items source.
+                    if (selectionOwnershipLost())
                     {
                         UnselectPrevItem(oldItem, SelectedItem());
-                        InvalidateTopNavPrimaryLayout();
                         return;
+                    }
+
+                    overflowIndex = GetTopLevelIndexForItem(newItem);
+                    if (selectionOwnershipLost())
+                    {
+                        UnselectPrevItem(oldItem, SelectedItem());
+                        return;
+                    }
+                    if (overflowIndex != s_itemNotFound && !m_topDataProvider.IsItemInPrimaryList(overflowIndex))
+                    {
+                        // Deselect oldItem before moving items out of primary so recycled data-bound containers do not retain IsSelected.
+                        UnselectPrevItem(oldItem, newItem);
+                        if (selectionOwnershipLost())
+                        {
+                            InvalidateTopNavPrimaryLayout();
+                            return;
+                        }
+
+                        overflowIndex = GetTopLevelIndexForItem(newItem);
+                        if (selectionOwnershipLost())
+                        {
+                            InvalidateTopNavPrimaryLayout();
+                            return;
+                        }
+                        if (overflowIndex != s_itemNotFound && !m_topDataProvider.IsItemInPrimaryList(overflowIndex))
+                        {
+                            auto const itemBeingMoved = m_topDataProvider.GetAt(overflowIndex);
+                            promotedFromOverflow = true;
+                            PromoteOverflowItemToPrimary(itemBeingMoved, overflowIndex, oldItem);
+
+                            if (selectionOwnershipLost())
+                            {
+                                UnselectPrevItem(oldItem, SelectedItem());
+                                InvalidateTopNavPrimaryLayout();
+                                return;
+                            }
+                        }
                     }
                 }
             }
@@ -4069,6 +4139,46 @@ void NavigationView::OnSelectedItemPropertyChanged(winrt::DependencyPropertyChan
 
     if (m_appliedTemplate && IsTopNavigationView())
     {
+        // A newly selected data-bound hierarchical child is only resolved into m_selectionModel during ChangeSelection;
+        // if its top-level ancestor is still in overflow, promote it now.
+        if (!promotedFromOverflow &&
+            newItem &&
+            !m_isDeferringOverflowParentSelection &&
+            SelectedItem() == newItem &&
+            HasTopNavigationViewItemNotInPrimaryList())
+        {
+            const auto postSyncGeneration = m_selectionChangeGeneration;
+            int postSyncIndex = GetTopLevelIndexForItem(newItem);
+            if (m_selectionChangeGeneration == postSyncGeneration &&
+                SelectedItem() == newItem &&
+                postSyncIndex != s_itemNotFound &&
+                !m_topDataProvider.IsItemInPrimaryList(postSyncIndex))
+            {
+                m_moveTopNavOverflowItemOnFlyoutClose = false;
+                if (m_isTopNavMeasureInProgress)
+                {
+                    QueueDeferredOverflowPromotion(newItem);
+                }
+                else
+                {
+                    CloseTopNavigationViewFlyout();
+                    if (m_selectionChangeGeneration == postSyncGeneration && SelectedItem() == newItem)
+                    {
+                        postSyncIndex = GetTopLevelIndexForItem(newItem);
+                        if (m_selectionChangeGeneration == postSyncGeneration &&
+                            SelectedItem() == newItem &&
+                            postSyncIndex != s_itemNotFound &&
+                            !m_topDataProvider.IsItemInPrimaryList(postSyncIndex))
+                        {
+                            auto const itemBeingMoved = m_topDataProvider.GetAt(postSyncIndex);
+                            promotedFromOverflow = true;
+                            PromoteOverflowItemToPrimary(itemBeingMoved, postSyncIndex, oldItem);
+                        }
+                    }
+                }
+            }
+        }
+
         if (promotedFromOverflow || !m_layoutUpdatedToken ||
             (newItem && m_topDataProvider.IndexOf(newItem) != s_itemNotFound && m_topDataProvider.IndexOf(newItem, NavigationViewSplitVectorID::PrimaryList) == s_itemNotFound)) // selection is in overflow
         {
@@ -4295,6 +4405,13 @@ void NavigationView::ResetAndRearrangeTopNavItems(winrt::Size const& availableSi
 
 void NavigationView::HandleTopNavigationMeasureOverride(winrt::Size const& availableSize)
 {
+    const bool prevMeasureInProgress = m_isTopNavMeasureInProgress;
+    m_isTopNavMeasureInProgress = true;
+    auto restoreMeasureInProgress = gsl::finally([this, prevMeasureInProgress]()
+    {
+        m_isTopNavMeasureInProgress = prevMeasureInProgress;
+    });
+
     // Determine if TopNav is in Overflow
     if (HasTopNavigationViewItemNotInPrimaryList())
     {
@@ -4368,11 +4485,61 @@ void NavigationView::SetOverflowButtonVisibility(winrt::Visibility const& visibi
     }
 }
 
+void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& expectedSelectedItem)
+{
+    if (auto dispatcherQueue = DispatcherQueue())
+    {
+        auto weakThis = get_weak();
+        dispatcherQueue.TryEnqueue([weakThis, expectedSelectedItem]()
+        {
+            if (auto strongThis = weakThis.get())
+            {
+                if (!strongThis->m_appliedTemplate ||
+                    !strongThis->IsTopNavigationView() ||
+                    strongThis->m_isTopNavMeasureInProgress ||
+                    strongThis->SelectedItem() != expectedSelectedItem ||
+                    !strongThis->HasTopNavigationViewItemNotInPrimaryList())
+                {
+                    return;
+                }
+
+                const auto generation = strongThis->m_selectionChangeGeneration;
+                strongThis->m_moveTopNavOverflowItemOnFlyoutClose = false;
+                strongThis->CloseTopNavigationViewFlyout();
+                if (strongThis->m_selectionChangeGeneration != generation || strongThis->SelectedItem() != expectedSelectedItem)
+                {
+                    return;
+                }
+
+                const int overflowIndex = strongThis->GetTopLevelIndexForItem(expectedSelectedItem);
+                if (strongThis->m_selectionChangeGeneration != generation ||
+                    strongThis->SelectedItem() != expectedSelectedItem ||
+                    overflowIndex == s_itemNotFound ||
+                    strongThis->m_topDataProvider.IsItemInPrimaryList(overflowIndex))
+                {
+                    return;
+                }
+
+                auto const itemBeingMoved = strongThis->m_topDataProvider.GetAt(overflowIndex);
+                strongThis->PromoteOverflowItemToPrimary(itemBeingMoved, overflowIndex, nullptr);
+                strongThis->InvalidateTopNavPrimaryLayout();
+            }
+        });
+    }
+}
+
 void NavigationView::PromoteOverflowItemToPrimary(
     winrt::IInspectable const& itemBeingMoved,
     int selectedOverflowItemIndex,
     winrt::IInspectable const& previousSelectedItem)
 {
+    const auto generation = m_selectionChangeGeneration;
+    auto const expectedSelectedItem = SelectedItem();
+    auto const ownershipLost = [this, generation, &expectedSelectedItem]()
+    {
+        return m_selectionChangeGeneration != generation || SelectedItem() != expectedSelectedItem;
+    };
+
     auto const clearActiveIndicator = [this]()
     {
         if (m_activeIndicator.get())
@@ -4387,21 +4554,29 @@ void NavigationView::PromoteOverflowItemToPrimary(
 
     if (!needInvalidMeasure)
     {
-        auto const expectedSelectedItem = SelectedItem();
-        const auto desiredWidth = MeasureTopNavigationViewDesiredWidth(LayoutUtils::c_infSize);
+        float desiredWidth = 0.0f;
+        {
+            const bool prevMeasureInProgress = m_isTopNavMeasureInProgress;
+            m_isTopNavMeasureInProgress = true;
+            auto restoreMeasureInProgress = gsl::finally([this, prevMeasureInProgress]()
+            {
+                m_isTopNavMeasureInProgress = prevMeasureInProgress;
+            });
+            desiredWidth = MeasureTopNavigationViewDesiredWidth(LayoutUtils::c_infSize);
+        }
         // This assert triggers on the InfoBadge page, however it seems to recover fine, disabling the assert for now.
         // Github issue: https://github.com/microsoft/microsoft-ui-xaml/issues/5771
         // MUX_ASSERT(desiredWidth <= actualWidth);
 
         // Measure can run app callbacks (ElementPrepared/x:Bind) that mutate SelectedItem or MenuItems;
         // abort promotion before moving items or queuing the selection indicator if ownership changed.
-        if (SelectedItem() != expectedSelectedItem)
+        if (ownershipLost())
         {
             return;
         }
 
         selectedOverflowItemIndex = m_topDataProvider.IndexOf(itemBeingMoved);
-        if (selectedOverflowItemIndex == s_itemNotFound || m_topDataProvider.IsItemInPrimaryList(selectedOverflowItemIndex))
+        if (ownershipLost() || selectedOverflowItemIndex == s_itemNotFound || m_topDataProvider.IsItemInPrimaryList(selectedOverflowItemIndex))
         {
             return;
         }
@@ -4436,11 +4611,19 @@ void NavigationView::PromoteOverflowItemToPrimary(
                 if (m_activeIndicator.get())
                 {
                     const int previousTopLevelIndex = previousSelectedItem ? GetTopLevelIndexForItem(previousSelectedItem) : s_itemNotFound;
+                    if (ownershipLost())
+                    {
+                        return;
+                    }
                     if (previousTopLevelIndex != s_itemNotFound &&
                         std::find(itemsToBeRemoved.begin(), itemsToBeRemoved.end(), previousTopLevelIndex) != itemsToBeRemoved.end())
                     {
                         // Hide the active indicator before deferring animation if its owner is moving into overflow.
                         clearActiveIndicator();
+                        if (ownershipLost())
+                        {
+                            return;
+                        }
                     }
                 }
 
@@ -4466,6 +4649,10 @@ void NavigationView::PromoteOverflowItemToPrimary(
     {
         // Full re-layout may evict the previous item into overflow; clear its indicator before deferring to OnLayoutUpdated.
         clearActiveIndicator();
+        if (ownershipLost())
+        {
+            return;
+        }
         m_lastSelectedItemPendingAnimationInTopNav.set(itemBeingMoved);
 
         // not all items have known width, need to redo the layout
@@ -4505,9 +4692,10 @@ void NavigationView::SelectOverflowItem(winrt::IInspectable const& item, winrt::
         return;
     }
 
+    const auto generation = m_selectionChangeGeneration;
     auto const previousSelectedItem = SelectedItem();
     PromoteOverflowItemToPrimary(itemBeingMoved, selectedOverflowItemIndex, previousSelectedItem);
-    if (SelectedItem() != previousSelectedItem)
+    if (m_selectionChangeGeneration != generation || SelectedItem() != previousSelectedItem)
     {
         InvalidateTopNavPrimaryLayout();
         return;
@@ -4765,7 +4953,7 @@ int NavigationView::GetTopLevelIndexForItem(winrt::IInspectable const& item)
         }
     }
 
-    if (m_selectionModel && m_selectionModel.SelectedItem() == item)
+    if (m_selectionModel && winrt::get_self<SelectionModel>(m_selectionModel)->IsSelectedItem(item))
     {
         return GetTopLevelIndexFromIndexPath(m_selectionModel.SelectedIndex());
     }
@@ -4788,7 +4976,7 @@ int NavigationView::GetSelectedItemIndex()
     }
 
     // Avoid tree walks during per-measure layout; read the original top-level index from the selection model.
-    if (m_selectionModel && m_selectionModel.SelectedItem() == selectedItem)
+    if (m_selectionModel && winrt::get_self<SelectionModel>(m_selectionModel)->IsSelectedItem(selectedItem))
     {
         return GetTopLevelIndexFromIndexPath(m_selectionModel.SelectedIndex());
     }
