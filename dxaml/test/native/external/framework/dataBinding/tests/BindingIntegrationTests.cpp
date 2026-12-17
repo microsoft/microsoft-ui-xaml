@@ -8039,6 +8039,9 @@ namespace Framework { namespace DataBinding {
             countTarget->Tag = static_cast<int64>(2147483648LL);
             VERIFY_IS_NOT_NULL(viewModel->Count);
             VERIFY_ARE_EQUAL(7, viewModel->Count->Value);
+
+            // Don't leave a 64-bit integer in Tag for the next render tick (see the edge-case note on Tag and 64-bit boxes).
+            countTarget->ClearValue(FrameworkElement::TagProperty);
         });
     }
 
@@ -8065,6 +8068,10 @@ namespace Framework { namespace DataBinding {
             VERIFY_ARE_EQUAL(c_twoPow53PlusOne, viewModel->Id->Value);
             VERIFY_IS_NOT_NULL(dependencySource->NullableInt64);
             VERIFY_ARE_EQUAL(c_twoPow53PlusOne, dependencySource->NullableInt64->Value);
+
+            // Don't leave a 64-bit integer in Tag for the next render tick (see the edge-case note on Tag and 64-bit boxes).
+            idTarget->ClearValue(FrameworkElement::TagProperty);
+            int64DPTarget->ClearValue(FrameworkElement::TagProperty);
         });
     }
 
@@ -8084,6 +8091,9 @@ namespace Framework { namespace DataBinding {
             idTarget->Tag = c_twoPow53PlusOne;
             VERIFY_IS_NOT_NULL(viewModel->Id);
             VERIFY_ARE_EQUAL(c_twoPow53PlusOne, viewModel->Id->Value);
+
+            // Don't leave a 64-bit integer in Tag for the next render tick (see the edge-case note on Tag and 64-bit boxes).
+            idTarget->ClearValue(FrameworkElement::TagProperty);
         });
     }
 
@@ -8102,6 +8112,9 @@ namespace Framework { namespace DataBinding {
             idTarget->Tag = static_cast<uint64>(9223372036854775808ULL);
             VERIFY_IS_NOT_NULL(viewModel->Id);
             VERIFY_ARE_EQUAL(5LL, viewModel->Id->Value);
+
+            // Don't leave a 64-bit integer in Tag for the next render tick (see the edge-case note on Tag and 64-bit boxes).
+            idTarget->ClearValue(FrameworkElement::TagProperty);
         });
     }
 
