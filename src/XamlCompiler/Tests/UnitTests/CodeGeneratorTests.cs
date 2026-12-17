@@ -777,12 +777,7 @@ namespace UnitTests
                 "Pass 2 generated XamlMetaDataProvider without local types.");
         }
 
-        [TestMethod]
-        public void CodeGenerator_CSharpEnumCreateFromStringReturnsEnumValue()
-        {
-            // GH #7633: <Button.CommandParameter><dll:MyEnum>MyEnum2</dll:MyEnum></Button.CommandParameter>
-            // is created through XamlUserType.CreateFromString and must produce the enum, not its underlying integer.
-            string xaml = @"
+        private const string CommandParameterEnumXaml = @"
 <Page
     xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
     xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
@@ -794,20 +789,13 @@ namespace UnitTests
     </Button>
 </Page>";
 
-            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.LoadUserDll);
-            TypeInfoCollector collector = _testHelper.CollectTypes(xaml, schema);
-            CodeGeneratorProjectContext context = new CodeGeneratorProjectContext(
-                new Version(KnownVersions.Latest),
-                "CSharpEnumCreateFromString");
-
-            List<FileNameAndContentPair> pairs = _testHelper.GenerateTypeInfo(
-                false,
-                collector.SchemaInfo,
-                context.ProjectInfo,
-                new ClassName("MyNamespace.App"),
-                CodeGenLanguage.CSharp);
-
-            string code = string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
+        [TestMethod]
+        public void CodeGenerator_CSharpEnumCreateFromStringReturnsEnumValue()
+        {
+            // GH #7633: <Button.CommandParameter><dll:MyEnum>MyEnum2</dll:MyEnum></Button.CommandParameter>
+            // is created through XamlUserType.CreateFromString. With EnableTypedEnumCreateFromString it must produce
+            // the enum, not its underlying integer.
+            string code = GenerateEnumTypeInfo(CommandParameterEnumXaml, "CSharpEnumCreateFromString", true /* typedEnums */);
             StringAssert.Matches(code, new Regex(@"userType\.AddEnumValue\(""MyEnum2"", (global::)?LibManagedDll\.MyEnum\.MyEnum2\);"));
 
             Func<string, string, object> create = CompileGeneratedEnumCreateFromString(code);
@@ -828,12 +816,52 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void CodeGenerator_CSharpEnumCreateFromStringKeepsUnderlyingValueByDefault()
+        {
+            // Without EnableTypedEnumCreateFromString the generated code keeps the shipped behavior: enum text is
+            // returned as the enum's underlying integer type, so existing apps see the same payload after a rebuild.
+            string code = GenerateEnumTypeInfo(CommandParameterEnumXaml, "CSharpEnumCreateFromStringDefault", false /* typedEnums */);
+            StringAssert.Matches(code, new Regex(@"userType\.AddEnumValue\(""MyEnum2"", (global::)?LibManagedDll\.MyEnum\.MyEnum2\);"));
+            Assert.IsFalse(code.Contains("global::System.Enum.ToObject("), "Typed enum boxing must be opt-in.");
+
+            Func<string, string, object> create = CompileGeneratedEnumCreateFromString(code);
+            Action<string, string, Type, object> assertValue = (enumName, input, expectedType, expected) =>
+            {
+                object value = create(enumName, input);
+                Assert.AreEqual(expectedType, value?.GetType(), $"CreateFromString(\"{input}\") for {enumName}");
+                Assert.AreEqual(expected, value, $"CreateFromString(\"{input}\") for {enumName}");
+            };
+
+            assertValue("IntEnum", "Two", typeof(int), 2);
+            assertValue("IntEnum", "One, Four", typeof(int), 5);
+            assertValue("SByteEnum", "NegativeOne", typeof(sbyte), (sbyte)-1);
+            assertValue("LongEnum", "Big", typeof(long), 0x100000000L);
+            assertValue("ULongEnum", "Three", typeof(ulong), 3UL);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpNullableEnumCreateFromStringReturnsEnumValue()
+        {
+            // A Nullable<MyEnum> user type creates its value through BoxedType.CreateFromString and BoxType<MyEnum>,
+            // which casts to the enum. The result is a boxed enum with or without EnableTypedEnumCreateFromString.
+            foreach (bool typedEnums in new[] { false, true })
+            {
+                string code = GenerateEnumTypeInfo(CommandParameterEnumXaml, "CSharpNullableEnumCreateFromString", typedEnums);
+                Func<string, string, object> create = CompileGeneratedEnumCreateFromString(code);
+                object value = create("Nullable", "Two");
+                Assert.AreEqual("Harness.IntEnum", value?.GetType().FullName,
+                    $"Nullable CreateFromString(\"Two\"), typedEnums={typedEnums}");
+                Assert.AreEqual("Two", value.ToString(), $"Nullable CreateFromString(\"Two\"), typedEnums={typedEnums}");
+            }
+        }
+
+        [TestMethod]
         public void CodeGenerator_CSharpEnumInObjectPropertyElementCreatesEnumValue()
         {
             // GH #11885 shape: an enum object element in an Object-typed property of a custom class in resources.
             // The enum is registered as an enum user type, the generated setter stores the value without conversion,
-            // so the value the app gets is exactly what the generated CreateFromString returns: it must be the enum,
-            // not its underlying Int32.
+            // so the value the app gets is exactly what the generated CreateFromString returns: with
+            // EnableTypedEnumCreateFromString it must be the enum, without it the underlying Int32 (shipped behavior).
             string xaml = @"
 <Page
     xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
@@ -850,11 +878,37 @@ namespace UnitTests
     </Grid>
 </Page>";
 
+            string[] names = { "Right", "Left", "Vertical" };
+            foreach (bool typedEnums in new[] { false, true })
+            {
+                string code = GenerateEnumTypeInfo(xaml, "CSharpEnumInObjectProperty", typedEnums);
+                // The enum is created by the generated enum user type, and the Object property setter stores it as is.
+                StringAssert.Matches(code, new Regex(@"userType\.AddEnumValue\(""MyEnum2"", (global::)?LibManagedDll\.MyEnum\.MyEnum2\);"));
+                StringAssert.Matches(code, new Regex(@"var that = \((global::)?LibManagedDll\.MyContentClass\)instance;\s+that\.Content = \(((global::)?System\.Object|object)\)Value;"));
+
+                // Check every member so a failure reports all of them.
+                Func<string, string, object> create = CompileGeneratedEnumCreateFromString(code);
+                Assert.AreEqual(
+                    string.Join(", ", names.Select((name, index) => typedEnums
+                        ? $"{name} -> Harness.ContentAlignment {name}"
+                        : $"{name} -> System.Int32 {index}")),
+                    string.Join(", ", names.Select(name =>
+                    {
+                        object value = create("ContentAlignment", name);
+                        return $"{name} -> {value?.GetType().FullName} {value}";
+                    })),
+                    $"CreateFromString for ContentAlignment, typedEnums={typedEnums}");
+            }
+        }
+
+        private string GenerateEnumTypeInfo(string xaml, string projectName, bool typedEnums)
+        {
             DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.LoadUserDll);
             TypeInfoCollector collector = _testHelper.CollectTypes(xaml, schema);
             CodeGeneratorProjectContext context = new CodeGeneratorProjectContext(
                 new Version(KnownVersions.Latest),
-                "CSharpEnumInObjectProperty");
+                projectName);
+            context.ProjectInfo.EnableTypedEnumCreateFromString = typedEnums;
 
             List<FileNameAndContentPair> pairs = _testHelper.GenerateTypeInfo(
                 false,
@@ -863,37 +917,25 @@ namespace UnitTests
                 new ClassName("MyNamespace.App"),
                 CodeGenLanguage.CSharp);
 
-            string code = string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
-            // The enum is created by the generated enum user type, and the Object property setter stores it as is.
-            StringAssert.Matches(code, new Regex(@"userType\.AddEnumValue\(""MyEnum2"", (global::)?LibManagedDll\.MyEnum\.MyEnum2\);"));
-            StringAssert.Matches(code, new Regex(@"var that = \((global::)?LibManagedDll\.MyContentClass\)instance;\s+that\.Content = \(((global::)?System\.Object|object)\)Value;"));
-
-            // Check every member so a failure reports all of them.
-            Func<string, string, object> create = CompileGeneratedEnumCreateFromString(code);
-            string[] names = { "Right", "Left", "Vertical" };
-            Assert.AreEqual(
-                string.Join(", ", names.Select(name => $"{name} -> Harness.ContentAlignment {name}")),
-                string.Join(", ", names.Select(name =>
-                {
-                    object value = create("ContentAlignment", name);
-                    return $"{name} -> {value?.GetType().FullName} {value}";
-                })),
-                "CreateFromString for ContentAlignment");
+            return string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
         }
 
-        // Compiles the generated XamlUserType.CreateFromString into a stand-in class and returns a function that calls it
-        // for one of the stand-in enums (Harness.<enumName>).
+        // Compiles the generated XamlUserType.CreateFromString and BoxType<T> into a stand-in class and returns a function
+        // that calls CreateFromString for one of the stand-in enums (Harness.<enumName>), or for Nullable<IntEnum> when
+        // enumName is "Nullable".
         private static Func<string, string, object> CompileGeneratedEnumCreateFromString(string code)
         {
-            MethodDeclarationSyntax createFromString = CSharpSyntaxTree.ParseText(code).GetRoot()
+            MethodDeclarationSyntax[] methods = CSharpSyntaxTree.ParseText(code).GetRoot()
                 .DescendantNodes()
                 .OfType<ClassDeclarationSyntax>()
                 .Single(type => type.Identifier.ValueText == "XamlUserType")
                 .Members
                 .OfType<MethodDeclarationSyntax>()
-                .Single(method => method.Identifier.ValueText == "CreateFromString");
+                .Where(method => method.Identifier.ValueText == "CreateFromString" || method.Identifier.ValueText == "BoxType")
+                .ToArray();
+            Assert.AreEqual(2, methods.Length, "XamlUserType.CreateFromString and BoxType<T>");
 
-            // Run the generated method body in a stand-in for XamlUserType that has the members it reads.
+            // Run the generated method bodies in a stand-in for XamlUserType that has the members they read.
             string harness = @"
 namespace Harness
 {
@@ -910,14 +952,26 @@ namespace Harness
         public UserType(global::System.Type type) { UnderlyingType = type; FullName = type.FullName; }
         public global::System.Type UnderlyingType { get; }
         public string FullName { get; }
-        public UserType BoxedType { get { return null; } }
+        public UserType BoxedType { get; set; }
         public CreateFromStringMethod CreateFromStringMethod { get { return null; } }
-        public BoxInstanceMethod BoxInstance { get { return null; } }
-        global::System.Collections.Generic.Dictionary<string, object> _enumValues = new global::System.Collections.Generic.Dictionary<string, object>();
-        public void AddEnumValue(string name, object value) { _enumValues.Add(name, value); }
+        public BoxInstanceMethod BoxInstance { get; set; }
+        global::System.Collections.Generic.Dictionary<string, object> _enumValues;
+        public void AddEnumValue(string name, object value)
+        {
+            if (_enumValues == null) { _enumValues = new global::System.Collections.Generic.Dictionary<string, object>(); }
+            _enumValues.Add(name, value);
+        }
 
         public static UserType For(global::System.Type type)
         {
+            if (type == null)
+            {
+                UserType nullable = new UserType(typeof(global::System.Nullable<IntEnum>));
+                nullable.BoxedType = For(typeof(IntEnum));
+                nullable.BoxInstance = nullable.BoxType<IntEnum>;
+                return nullable;
+            }
+
             UserType userType = new UserType(type);
             foreach (object value in global::System.Enum.GetValues(type))
             {
@@ -926,7 +980,8 @@ namespace Harness
             return userType;
         }
 
-" + NormalizeSyntax(createFromString.WithModifiers(SyntaxFactory.TokenList(SyntaxFactory.Token(SyntaxKind.PublicKeyword)))) + @"
+" + string.Join(Environment.NewLine, methods.Select(method => NormalizeSyntax(
+                method.WithModifiers(SyntaxFactory.TokenList(SyntaxFactory.Token(SyntaxKind.PublicKeyword)))))) + @"
     }
 }";
 
@@ -946,7 +1001,7 @@ namespace Harness
             Type userTypeType = assembly.GetType("Harness.UserType");
             return (enumName, input) =>
             {
-                Type enumType = assembly.GetType("Harness." + enumName);
+                Type enumType = enumName == "Nullable" ? null : assembly.GetType("Harness." + enumName);
                 object userType = userTypeType.GetMethod("For").Invoke(null, new object[] { enumType });
                 return userTypeType.GetMethod("CreateFromString").Invoke(userType, new object[] { input });
             };

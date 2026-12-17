@@ -175,6 +175,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public bool EnableWin32Codegen { get; private set; }
         public bool UsingCSWinRT { get; private set; }
         public bool EnableBindingDiagnostics { get; private set; }
+        public bool EnableTypedEnumCreateFromString { get; private set; }
 
         // Controls whether or not usage of features (platform API, x:Bind functionality,
         // conditional XAML, etc.) should be validated against TargetPlatformMinVersion
@@ -329,6 +330,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             EnableWin32Codegen = FeatureControlFlags.HasFlag(FeatureCtrlFlags.EnableWin32Codegen);
             UsingCSWinRT = FeatureControlFlags.HasFlag(FeatureCtrlFlags.UsingCSWinRT);
             EnableBindingDiagnostics = FeatureControlFlags.HasFlag(FeatureCtrlFlags.EnableBindingDiagnostics);
+            EnableTypedEnumCreateFromString = FeatureControlFlags.HasFlag(FeatureCtrlFlags.EnableTypedEnumCreateFromString);
             IgnoreSpecifiedTargetPlatformMinVersion = IgnoreSpecifiedTargetPlatformMinVersion;
 
             XamlApplications = GetFileItems(i.XamlApplications);
@@ -2011,6 +2013,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             projectInfo.ShouldGenerateDisableXBind = this.EnableXBindDiagnostics;
             projectInfo.EnableTypeInfoReflection = EnableTypeInfoReflection;
             projectInfo.EnableDefaultValidationContextGeneration = EnableDefaultValidationContextGeneration;
+            projectInfo.EnableTypedEnumCreateFromString = EnableTypedEnumCreateFromString;
 
             if (this.IgnoreSpecifiedTargetPlatformMinVersion)
             {

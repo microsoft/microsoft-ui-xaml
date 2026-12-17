@@ -474,10 +474,16 @@ using System.Diagnostics.CodeAnalysis;
                     "value |= enumFieldValue; \r\n                    }\r\n                    catch( glo" +
                     "bal::System.FormatException )\r\n                    {\r\n                        th" +
                     "row new global::System.ArgumentException(input, FullName);\r\n                    " +
-                    "}\r\n                }\r\n\r\n                return global::System.Enum.ToObject(this.Und" +
-                    "erlyingType, global::System.Convert.ChangeType(value, global::System.Enum.GetUnde" +
-                    "rlyingType(this.UnderlyingType)));\r\n          " +
-                    "  }\r\n            throw new global::System.ArgumentException(input, FullName);\r\n " +
+                    "}\r\n                }\r\n\r\n");
+  if (ProjectInfo.EnableTypedEnumCreateFromString) { 
+            this.Write("                return global::System.Enum.ToObject(this.UnderlyingType, global" +
+                    "::System.Convert.ChangeType(value, global::System.Enum.GetUnderlyingType(this.Und" +
+                    "erlyingType)));\r\n");
+  } else { 
+            this.Write("                return global::System.Convert.ChangeType(value, global::System.E" +
+                    "num.GetUnderlyingType(this.UnderlyingType));\r\n");
+  } 
+            this.Write("            }\r\n            throw new global::System.ArgumentException(input, FullName);\r\n " +
                     "       }\r\n\r\n        // --- End of Interface methods\r\n\r\n        public Activator " +
                     "Activator { get; set; }\r\n        public StaticInitializer StaticInitializer { ge" +
                     "t; set; }\r\n        public AddToCollection CollectionAdd { get; set; }\r\n        p" +
