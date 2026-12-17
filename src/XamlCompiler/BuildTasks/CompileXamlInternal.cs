@@ -445,7 +445,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     removeFiles.Add(oldXamlFile);
                 }
             }
-            if (removeFiles.Count == 0)
+            if (removeFiles.Count == 0 && SaveState.PendingOrphanedCodePrefixes.Count == 0)
             {
                 return;
             }
@@ -466,16 +466,32 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
             foreach (string badFile in removeFiles)
             {
-                string prefix = SaveState.XamlPerFileInfo[badFile].GeneratedCodeFilePathPrefix;
+                string prefix = TryGetFullPath(SaveState.XamlPerFileInfo[badFile].GeneratedCodeFilePathPrefix);
                 SaveState.XamlPerFileInfo.Remove(badFile);
-                DeleteOrphanedGeneratedCodeFiles(prefix, livePrefixes);
+                if (prefix != null)
+                {
+                    SaveState.PendingOrphanedCodePrefixes.Add(prefix);
+                }
             }
 
-            // The shared outputs (type info, binding info) still describe the removed items, and a remaining item
-            // whose files were just deleted still looks up to date (its state was read before the delete). Pass 1
-            // saves the state before pass 2 runs, and a design-time build runs only pass 1, so the removal stays
-            // pending, and every page is regenerated, until pass 2 has run.
-            SaveState.XamlItemRemovalPending = true;
+            // The saved record was the only place that says where the removed item's code went, so a prefix stays
+            // pending until all of its files are deleted (for example when a file is locked by an editor).
+            foreach (string prefix in SaveState.PendingOrphanedCodePrefixes.ToList())
+            {
+                if (livePrefixes.Contains(prefix) || !IsInOutputFolder(prefix) || DeleteOrphanedGeneratedCodeFiles(prefix))
+                {
+                    SaveState.PendingOrphanedCodePrefixes.Remove(prefix);
+                }
+            }
+
+            if (removeFiles.Count > 0)
+            {
+                // The shared outputs (type info, binding info) still describe the removed items, and a remaining item
+                // whose files were just deleted still looks up to date (its state was read before the delete). Pass 1
+                // saves the state before pass 2 runs, and a design-time build runs only pass 1, so the removal stays
+                // pending, and every page is regenerated, until pass 2 has run.
+                SaveState.XamlItemRemovalPending = true;
+            }
         }
 
         private static void AddFullPath(HashSet<string> paths, string path)
@@ -503,27 +519,27 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             }
         }
 
-        // Deletes the generated code files (and their backups) of a removed XAML item. Otherwise C++/WinRT
-        // still includes the old <Page>.xaml.g.h through the __has_include check in the cppwinrt <Page>.g.h.
-        private void DeleteOrphanedGeneratedCodeFiles(string prefix, HashSet<string> livePrefixes)
+        // Only delete files the compiler generated in the current output folder.
+        private bool IsInOutputFolder(string fullPath)
         {
-            string fullPrefix = TryGetFullPath(prefix);
             string outputFolder = TryGetFullPath(OutputFolderFullpath);
-            if (fullPrefix == null || outputFolder == null || livePrefixes.Contains(fullPrefix))
+            if (outputFolder == null)
             {
-                return;
+                return false;
             }
-
-            // Only delete files the compiler generated in the current output folder.
             if (!outputFolder.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
             {
                 outputFolder += Path.DirectorySeparatorChar;
             }
-            if (!fullPrefix.StartsWith(outputFolder, StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
+            return fullPath.StartsWith(outputFolder, StringComparison.OrdinalIgnoreCase);
+        }
 
+        // Deletes the generated code files (and their backups) of a removed XAML item. Otherwise C++/WinRT
+        // still includes the old <Page>.xaml.g.h through the __has_include check in the cppwinrt <Page>.g.h.
+        // Returns false, after a warning that names the file, if a file can't be deleted now.
+        private bool DeleteOrphanedGeneratedCodeFiles(string fullPrefix)
+        {
+            bool deletedAll = true;
             foreach (string extension in new[] { Language.Pass1Extension, Language.Pass2Extension })
             {
                 string generatedFile = fullPrefix + extension;
@@ -538,10 +554,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     }
                     catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                     {
-                        // Best effort; a file we can't delete is no worse than before.
+                        deletedAll = false;
+                        LogWarning(new XamlCompilerWarningOrphanedCodeFileNotDeleted(file, e.Message), file);
                     }
                 }
             }
+            return deletedAll;
         }
 
         #region FingerPrinting

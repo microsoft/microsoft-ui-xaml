@@ -1150,6 +1150,15 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Could not delete &apos;{0}&apos;, code generated for a XAML file that was removed from the project: {1} The next build will try again. Until then the stale file can still be compiled..
+        /// </summary>
+        internal static string XamlCompiler_OrphanedCodeFileNotDeleted {
+            get {
+                return ResourceManager.GetString("XamlCompiler_OrphanedCodeFileNotDeleted", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Cannot assign to nullable type on property {0}.
         /// </summary>
         internal static string XamlCompiler_NullablePropertyType {

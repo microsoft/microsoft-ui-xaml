@@ -5,6 +5,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.Remoting.Messaging;
 using System.Runtime.Remoting.Proxies;
@@ -123,6 +124,51 @@ namespace UnitTests
             {
                 Assert.IsTrue(File.Exists(file), "Generated code of a page still in the project was deleted: " + Path.GetFileName(file));
             }
+        }
+
+        // A generated header can be locked (for example open in an editor or by the C++ compiler). The saved record
+        // is the only place that says where the removed item's code went, so the path must stay pending.
+        [TestMethod]
+        public void RemovedPage_LockedGeneratedHeader_WarnsAndStaysPending()
+        {
+            WriteSavedState(Record("MainPage.xaml", "MainPage"), Record("EmptyPage.xaml", "EmptyPage"));
+            string[] emptyFiles = CreateOutputs("EmptyPage.xaml.g.h", "EmptyPage.xaml.g.hpp");
+
+            object compiler = CreateCompiler("CppWinRT", isPass1: true, "MainPage.xaml");
+            List<string> warnings = AttachLogger(compiler);
+            using (new FileStream(emptyFiles[0], FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                CleanUpSavedState(compiler);
+            }
+
+            Assert.IsTrue(File.Exists(emptyFiles[0]), "Positive control: the locked file should still exist.");
+            Assert.IsFalse(File.Exists(emptyFiles[1]), "The unlocked file of the removed page should be deleted.");
+            Assert.IsTrue(warnings.Exists(w => w.Contains(emptyFiles[0])), "No build warning names the locked file " + emptyFiles[0] + ". Warnings: " + string.Join(" | ", warnings));
+            CollectionAssert.Contains(PendingOrphanedCode(compiler).ToList(), Path.Combine(OutputDir, "EmptyPage"), "The locked file's code path isn't kept pending for the next build.");
+        }
+
+        [TestMethod]
+        public void RemovedPage_LockedGeneratedHeader_DeletedByNextBuild()
+        {
+            WriteSavedState(Record("MainPage.xaml", "MainPage"), Record("EmptyPage.xaml", "EmptyPage"));
+            string lockedFile = CreateOutputs("EmptyPage.xaml.g.h")[0];
+
+            object firstBuild = CreateCompiler("CppWinRT", isPass1: true, "MainPage.xaml");
+            AttachLogger(firstBuild);
+            using (new FileStream(lockedFile, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                CleanUpSavedState(firstBuild);
+            }
+            SaveState(firstBuild);
+            Assert.IsTrue(File.Exists(lockedFile), "Positive control: the locked file should survive the first build.");
+
+            object nextBuild = CreateCompiler("CppWinRT", isPass1: true, "MainPage.xaml");
+            List<string> warnings = AttachLogger(nextBuild);
+            CleanUpSavedState(nextBuild);
+
+            Assert.IsFalse(File.Exists(lockedFile), "The next build didn't retry deleting the removed page's generated code: EmptyPage.xaml.g.h");
+            Assert.AreEqual(0, PendingOrphanedCode(nextBuild).Count, "The code path should no longer be pending once its files are deleted.");
+            Assert.AreEqual(0, warnings.Count, "No warning expected once the file is deleted: " + string.Join(" | ", warnings));
         }
 
         // Pass 1 drops the record and saves the state before pass 2 runs, so pass 2 (and the next real build
@@ -304,17 +350,7 @@ namespace UnitTests
             Set(compiler, "ReferenceAssemblies", Activator.CreateInstance(typeof(List<>).MakeGenericType(
                 compilerType.GetProperty("ReferenceAssemblies", Instance).PropertyType.GetGenericArguments()[0])));
 
-            Type loggerType = Compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.Tasks.MSBuildLogger", true);
-            ConstructorInfo loggerCtor = loggerType.GetConstructors(Instance)[0];
-            Type helperType = loggerCtor.GetParameters()[0].ParameterType;
-            ConstructorInfo helperCtor = Array.Find(helperType.GetConstructors(), c =>
-            {
-                ParameterInfo[] p = c.GetParameters();
-                return p.Length == 2 && p[0].ParameterType.Name == "IBuildEngine" && p[1].ParameterType == typeof(string);
-            });
-            object buildEngine = new NullInterfaceProxy(helperCtor.GetParameters()[0].ParameterType).GetTransparentProxy();
-            object taskLogger = helperCtor.Invoke(new object[] { buildEngine, "CompileXaml" });
-            Set(compiler, "Log", loggerCtor.Invoke(new object[] { taskLogger }));
+            AttachLogger(compiler);
 
             FieldInfo typeUniverse = compilerType.GetField("s_typeUniverse", BindingFlags.Static | BindingFlags.NonPublic);
             MethodInfo unloadReferences = compilerType.GetMethod("UnloadReferences", Instance);
@@ -332,6 +368,31 @@ namespace UnitTests
             bool pastShortcut = typeUniverse.GetValue(null) != null;
             unloadReferences.Invoke(compiler, null);
             return pastShortcut;
+        }
+
+        // Gives the compiler an MSBuild logger and returns the warning messages it logs.
+        private static List<string> AttachLogger(object compiler)
+        {
+            Type loggerType = Compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.Tasks.MSBuildLogger", true);
+            ConstructorInfo loggerCtor = loggerType.GetConstructors(Instance)[0];
+            Type helperType = loggerCtor.GetParameters()[0].ParameterType;
+            ConstructorInfo helperCtor = Array.Find(helperType.GetConstructors(), c =>
+            {
+                ParameterInfo[] p = c.GetParameters();
+                return p.Length == 2 && p[0].ParameterType.Name == "IBuildEngine" && p[1].ParameterType == typeof(string);
+            });
+            NullInterfaceProxy engineProxy = new NullInterfaceProxy(helperCtor.GetParameters()[0].ParameterType);
+            object taskLogger = helperCtor.Invoke(new object[] { engineProxy.GetTransparentProxy(), "CompileXaml" });
+            Set(compiler, "Log", loggerCtor.Invoke(new object[] { taskLogger }));
+            return engineProxy.Warnings;
+        }
+
+        private static ICollection<string> PendingOrphanedCode(object compiler)
+        {
+            object state = GetSaveState(compiler);
+            PropertyInfo pending = state.GetType().GetProperty("PendingOrphanedCodePrefixes", Instance);
+            Assert.IsNotNull(pending, "The saved state can't keep a removed item's code path pending, so a later build can't retry the delete.");
+            return new List<string>(((IEnumerable)pending.GetValue(state)).Cast<string>());
         }
 
         private string Record(string xamlFile, string baseName)
@@ -433,14 +494,21 @@ namespace UnitTests
         }
 
         // Implements an MSBuild interface of the compiler's own Microsoft.Build.Framework version (which differs
-        // from the one this test assembly references) with no-op members.
+        // from the one this test assembly references) with no-op members, and records logged warnings.
         private class NullInterfaceProxy : RealProxy
         {
             public NullInterfaceProxy(Type interfaceType) : base(interfaceType) { }
 
+            public List<string> Warnings { get; } = new List<string>();
+
             public override IMessage Invoke(IMessage msg)
             {
                 IMethodCallMessage call = (IMethodCallMessage)msg;
+                if (call.MethodName == "LogWarningEvent" && call.ArgCount == 1 && call.GetArg(0) != null)
+                {
+                    object args = call.GetArg(0);
+                    Warnings.Add((string)args.GetType().GetProperty("Message").GetValue(args));
+                }
                 Type returnType = ((MethodInfo)call.MethodBase).ReturnType;
                 object value = returnType == typeof(void) ? null
                     : returnType == typeof(string) ? string.Empty

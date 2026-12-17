@@ -20,6 +20,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             ReferenceAssemblyList = new HashSet<string>();
             ReferenceAssemblyGuids = new Dictionary<string, Guid>();
             XamlPerFileInfo = new Dictionary<string, SaveStatePerXamlFile>(StringComparer.InvariantCultureIgnoreCase);
+            PendingOrphanedCodePrefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
 
         private Queue<XamlFileCodeInfo> _fileCodeInfosToProcess = new Queue<XamlFileCodeInfo>();
@@ -32,6 +33,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public bool? XamlTypeInfoHasMetadataProvider { get; set; }
         // Set when XAML items were removed and pass 2 hasn't regenerated the type info since.
         public bool XamlItemRemovalPending { get; set; }
+        // Generated-code path prefixes of removed XAML items whose files couldn't all be deleted yet.
+        public HashSet<String> PendingOrphanedCodePrefixes { get; private set; }
         public HashSet<String> ReferenceAssemblyList { get; private set; }
         public Dictionary<String, Guid> ReferenceAssemblyGuids { get; private set; }
         public Dictionary<String, SaveStatePerXamlFile> XamlPerFileInfo { get; private set; }
@@ -201,6 +204,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         private const string XMLNAME_DisabledXamlOptionalChanges = "DisabledXamlOptionalChanges";
         private const string XMLNAME_XamlTypeInfoHasMetadataProvider = "XamlTypeInfoHasMetadataProvider";
         private const string XMLNAME_XamlItemRemovalPending = "XamlItemRemovalPending";
+        private const string XMLNAME_PendingOrphanedCode = "PendingOrphanedCode";
+        private const string XMLNAME_CodePathPrefix = "CodePathPrefix";
 
         // ------  private -------------
 
@@ -251,6 +256,17 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                                         case XMLNAME_XamlItemRemovalPending:
                                             bool removalPending;
                                             XamlItemRemovalPending = Boolean.TryParse(child.InnerText, out removalPending) && removalPending;
+                                            break;
+
+                                        case XMLNAME_PendingOrphanedCode:
+                                            foreach (XmlNode prefixNode in child.ChildNodes)
+                                            {
+                                                XmlNode pathAttribute = prefixNode.Attributes?.GetNamedItem(XMLNAME_PathName);
+                                                if (prefixNode.Name == XMLNAME_CodePathPrefix && !String.IsNullOrEmpty(pathAttribute?.Value))
+                                                {
+                                                    PendingOrphanedCodePrefixes.Add(pathAttribute.Value);
+                                                }
+                                            }
                                             break;
 
                                         case XMLNAME_ReferenceAssemblyList:
@@ -346,6 +362,17 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 if (XamlItemRemovalPending)
                 {
                     writer.WriteElementString(XMLNAME_XamlItemRemovalPending, XamlItemRemovalPending.ToString());
+                }
+                if (PendingOrphanedCodePrefixes.Count > 0)
+                {
+                    writer.WriteStartElement(XMLNAME_PendingOrphanedCode);
+                    foreach (string prefix in PendingOrphanedCodePrefixes)
+                    {
+                        writer.WriteStartElement(XMLNAME_CodePathPrefix);
+                        writer.WriteAttributeString(XMLNAME_PathName, prefix);
+                        writer.WriteEndElement();
+                    }
+                    writer.WriteEndElement();
                 }
 
                 // Write: ReferenceAssemblyList
