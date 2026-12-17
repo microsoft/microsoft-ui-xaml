@@ -226,31 +226,37 @@ namespace MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo
         
         private void InitTypeTables()
         {
-            _typeNameTable = new string[11];
-            _typeNameTable[0] = "MarkupExtensionsCS.MainPage";
-            _typeNameTable[1] = "Microsoft.UI.Xaml.Controls.Page";
-            _typeNameTable[2] = "Microsoft.UI.Xaml.Controls.UserControl";
-            _typeNameTable[3] = "MarkupExtensionsComponents.FakeMarkupExtension";
-            _typeNameTable[4] = "Microsoft.UI.Xaml.Markup.MarkupExtension";
-            _typeNameTable[5] = "Microsoft.UI.Xaml.Controls.TreeViewNode";
-            _typeNameTable[6] = "Microsoft.UI.Xaml.DependencyObject";
-            _typeNameTable[7] = "System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>";
-            _typeNameTable[8] = "Object";
-            _typeNameTable[9] = "Int32";
-            _typeNameTable[10] = "Boolean";
+            _typeNameTable = new string[14];
+            _typeNameTable[0] = "MarkupExtensionsCS.PaneOrientation";
+            _typeNameTable[1] = "System.Enum";
+            _typeNameTable[2] = "System.ValueType";
+            _typeNameTable[3] = "Object";
+            _typeNameTable[4] = "MarkupExtensionsCS.MainPage";
+            _typeNameTable[5] = "Microsoft.UI.Xaml.Controls.Page";
+            _typeNameTable[6] = "Microsoft.UI.Xaml.Controls.UserControl";
+            _typeNameTable[7] = "MarkupExtensionsComponents.FakeMarkupExtension";
+            _typeNameTable[8] = "Microsoft.UI.Xaml.Markup.MarkupExtension";
+            _typeNameTable[9] = "Microsoft.UI.Xaml.Controls.TreeViewNode";
+            _typeNameTable[10] = "Microsoft.UI.Xaml.DependencyObject";
+            _typeNameTable[11] = "System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>";
+            _typeNameTable[12] = "Int32";
+            _typeNameTable[13] = "Boolean";
 
-            _typeTable = new global::System.Type[11];
-            _typeTable[0] = typeof(global::MarkupExtensionsCS.MainPage);
-            _typeTable[1] = typeof(global::Microsoft.UI.Xaml.Controls.Page);
-            _typeTable[2] = typeof(global::Microsoft.UI.Xaml.Controls.UserControl);
-            _typeTable[3] = typeof(global::MarkupExtensionsComponents.FakeMarkupExtension);
-            _typeTable[4] = typeof(global::Microsoft.UI.Xaml.Markup.MarkupExtension);
-            _typeTable[5] = typeof(global::Microsoft.UI.Xaml.Controls.TreeViewNode);
-            _typeTable[6] = typeof(global::Microsoft.UI.Xaml.DependencyObject);
-            _typeTable[7] = typeof(global::System.Collections.Generic.IList<global::Microsoft.UI.Xaml.Controls.TreeViewNode>);
-            _typeTable[8] = typeof(global::System.Object);
-            _typeTable[9] = typeof(global::System.Int32);
-            _typeTable[10] = typeof(global::System.Boolean);
+            _typeTable = new global::System.Type[14];
+            _typeTable[0] = typeof(global::MarkupExtensionsCS.PaneOrientation);
+            _typeTable[1] = typeof(global::System.Enum);
+            _typeTable[2] = typeof(global::System.ValueType);
+            _typeTable[3] = typeof(global::System.Object);
+            _typeTable[4] = typeof(global::MarkupExtensionsCS.MainPage);
+            _typeTable[5] = typeof(global::Microsoft.UI.Xaml.Controls.Page);
+            _typeTable[6] = typeof(global::Microsoft.UI.Xaml.Controls.UserControl);
+            _typeTable[7] = typeof(global::MarkupExtensionsComponents.FakeMarkupExtension);
+            _typeTable[8] = typeof(global::Microsoft.UI.Xaml.Markup.MarkupExtension);
+            _typeTable[9] = typeof(global::Microsoft.UI.Xaml.Controls.TreeViewNode);
+            _typeTable[10] = typeof(global::Microsoft.UI.Xaml.DependencyObject);
+            _typeTable[11] = typeof(global::System.Collections.Generic.IList<global::Microsoft.UI.Xaml.Controls.TreeViewNode>);
+            _typeTable[12] = typeof(global::System.Int32);
+            _typeTable[13] = typeof(global::System.Boolean);
         }
 
         private int LookupTypeIndexByName(string typeName)
@@ -285,9 +291,9 @@ namespace MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo
             return -1;
         }
 
-        private object Activate_0_MainPage() { return new global::MarkupExtensionsCS.MainPage(); }
-        private object Activate_5_TreeViewNode() { return new global::Microsoft.UI.Xaml.Controls.TreeViewNode(); }
-        private void VectorAdd_7_IList(object instance, object item)
+        private object Activate_4_MainPage() { return new global::MarkupExtensionsCS.MainPage(); }
+        private object Activate_9_TreeViewNode() { return new global::Microsoft.UI.Xaml.Controls.TreeViewNode(); }
+        private void VectorAdd_11_IList(object instance, object item)
         {
             var collection = (global::System.Collections.Generic.ICollection<global::Microsoft.UI.Xaml.Controls.TreeViewNode>)instance;
             var newItem = (global::Microsoft.UI.Xaml.Controls.TreeViewNode)item;
@@ -304,35 +310,57 @@ namespace MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo
             switch (typeIndex)
             {
 
-            case 0:   //  MarkupExtensionsCS.MainPage
-                userType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.Page"));
-                userType.Activator = Activate_0_MainPage;
+            case 0:   //  MarkupExtensionsCS.PaneOrientation
+                userType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("System.Enum"));
+                userType.AddEnumValue("HorizontalPreviewTop", global::MarkupExtensionsCS.PaneOrientation.HorizontalPreviewTop);
+                userType.AddEnumValue("VerticalPreviewRight", global::MarkupExtensionsCS.PaneOrientation.VerticalPreviewRight);
                 userType.SetIsLocalType();
                 xamlType = userType;
                 break;
 
-            case 1:   //  Microsoft.UI.Xaml.Controls.Page
+            case 1:   //  System.Enum
+                userType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("System.ValueType"));
+                xamlType = userType;
+                break;
+
+            case 2:   //  System.ValueType
+                userType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Object"));
+                xamlType = userType;
+                break;
+
+            case 3:   //  Object
                 xamlType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
                 break;
 
-            case 2:   //  Microsoft.UI.Xaml.Controls.UserControl
+            case 4:   //  MarkupExtensionsCS.MainPage
+                userType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.Page"));
+                userType.Activator = Activate_4_MainPage;
+                userType.SetIsLocalType();
+                xamlType = userType;
+                break;
+
+            case 5:   //  Microsoft.UI.Xaml.Controls.Page
                 xamlType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
                 break;
 
-            case 3:   //  MarkupExtensionsComponents.FakeMarkupExtension
+            case 6:   //  Microsoft.UI.Xaml.Controls.UserControl
+                xamlType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                break;
+
+            case 7:   //  MarkupExtensionsComponents.FakeMarkupExtension
                 userType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Markup.MarkupExtension"));
                 userType.SetIsBindable();
                 userType.SetIsMarkupExtension();
                 xamlType = userType;
                 break;
 
-            case 4:   //  Microsoft.UI.Xaml.Markup.MarkupExtension
+            case 8:   //  Microsoft.UI.Xaml.Markup.MarkupExtension
                 xamlType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
                 break;
 
-            case 5:   //  Microsoft.UI.Xaml.Controls.TreeViewNode
+            case 9:   //  Microsoft.UI.Xaml.Controls.TreeViewNode
                 userType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.DependencyObject"));
-                userType.Activator = Activate_5_TreeViewNode;
+                userType.Activator = Activate_9_TreeViewNode;
                 userType.AddMemberName("Children");
                 userType.AddMemberName("Content");
                 userType.AddMemberName("Depth");
@@ -344,26 +372,22 @@ namespace MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo
                 xamlType = userType;
                 break;
 
-            case 6:   //  Microsoft.UI.Xaml.DependencyObject
+            case 10:   //  Microsoft.UI.Xaml.DependencyObject
                 xamlType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
                 break;
 
-            case 7:   //  System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>
+            case 11:   //  System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>
                 userType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlUserType(this, typeName, type, null);
-                userType.CollectionAdd = VectorAdd_7_IList;
+                userType.CollectionAdd = VectorAdd_11_IList;
                 userType.SetIsReturnTypeStub();
                 xamlType = userType;
                 break;
 
-            case 8:   //  Object
+            case 12:   //  Int32
                 xamlType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
                 break;
 
-            case 9:   //  Int32
-                xamlType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
-                break;
-
-            case 10:   //  Boolean
+            case 13:   //  Boolean
                 xamlType = new global::MarkupExtensionsCS.MarkupExtensionsCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
                 break;
             }
