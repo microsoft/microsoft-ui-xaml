@@ -645,10 +645,11 @@ namespace UnitTests
         }
 
         public List<FileNameAndContentPair> GenerateTypeInfo(bool isPass1, XamlSchemaCodeInfo schemaInfo, XamlProjectInfo projectInfo,
-                                                    ClassName appXamlInfo, CodeGenLanguage lang)
+                                                    ClassName appXamlInfo, CodeGenLanguage lang, bool appDeclaresNonPublicAccessibility = false)
         {
             var codeLang = GetCodeLanguage(isPass1, lang);
             XamlCodeGenerator codeGenerator = new XamlCodeGenerator(codeLang, isPass1, projectInfo, schemaInfo);
+            codeGenerator.AppDeclaresNonPublicAccessibility = appDeclaresNonPublicAccessibility;
             return codeGenerator.GenerateTypeInfo(appXamlInfo);
         }
 

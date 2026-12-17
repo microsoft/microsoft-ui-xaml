@@ -1028,7 +1028,7 @@ End Namespace
 
 <#+         private void Output_AppMetadataProvider()  #>
 <#+         {                                       #>
-    Partial Class <#=Model.AppXamlInfo.ShortName#>
+    Partial <#=Model.VisualBasicAppClassModifier#>Class <#=Model.AppXamlInfo.ShortName#>
         Implements <#=Globalize(KnownNamespaces.XamlMarkup)#>.IXamlMetadataProvider
         
         <#=GeneratedCodeAttribute#>

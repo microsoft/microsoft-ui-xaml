@@ -78,6 +78,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)VCMetaManaged.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Xaml\XamlCompiler\CodeGenerators\T4Base.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Xaml\XamlCompiler\CodeGenerators\TypeInfoDefinition.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Xaml\XamlCompiler\CodeGenerators\AppCodeBehindAccessibility.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Xaml\XamlCompiler\CodeGenerators\PageDefinition.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Utilities\XamlTypeExtensions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Lmr\MetadataReader\ArrayFabricatedMethodInfo.cs" />

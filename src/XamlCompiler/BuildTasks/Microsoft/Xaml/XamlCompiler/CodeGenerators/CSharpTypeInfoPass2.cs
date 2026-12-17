@@ -1432,7 +1432,11 @@ this.Write("#pragma warning restore 0612, 0618\r\n");
         }            
          private void Output_AppMetadataProvider()  
          {                                       
-this.Write("    partial class ");
+this.Write("    ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Model.CSharpAppClassModifier));
+
+this.Write("partial class ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(Model.AppXamlInfo.ShortName));
 

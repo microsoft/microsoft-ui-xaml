@@ -1446,7 +1446,11 @@ this.Write("        End Sub\r\n");
          }            
          private void Output_AppMetadataProvider()  
          {                                       
-this.Write("    Partial Class ");
+this.Write("    Partial ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Model.VisualBasicAppClassModifier));
+
+this.Write("Class ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(Model.AppXamlInfo.ShortName));
 

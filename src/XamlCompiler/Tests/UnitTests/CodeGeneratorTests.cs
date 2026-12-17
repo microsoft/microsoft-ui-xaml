@@ -150,60 +150,207 @@ namespace UnitTests
         }
 
         // https://github.com/microsoft/microsoft-ui-xaml/issues/10099
+        // The generated App partial keeps 'public' unless App.xaml.cs explicitly declares App 'internal'.
         [TestMethod]
-        public void CodeGenerator_CSharpAppMetadataProviderUsesAppAccessibility()
+        public void CodeGenerator_CSharpAppMetadataProviderKeepsPublicUnlessAppIsExplicitlyInternal()
         {
-            string code = GenerateAppTypeInfo(CodeGenLanguage.CSharp, "AppAccessibilityCSharp");
-
-            SyntaxTree generatedTree = CSharpSyntaxTree.ParseText(code);
-            ClassDeclarationSyntax generatedApp = generatedTree.GetRoot()
-                .DescendantNodes()
-                .OfType<ClassDeclarationSyntax>()
-                .Single(type => type.Identifier.ValueText == "App");
-            ClassDeclarationSyntax provider = generatedTree.GetRoot()
-                .DescendantNodes()
-                .OfType<ClassDeclarationSyntax>()
-                .Single(type => type.Identifier.ValueText == "XamlMetaDataProvider");
-            Assert.IsTrue(provider.Modifiers.Any(SyntaxKind.PublicKeyword), provider.Modifiers.ToString());
-
-            // The user's App.xaml.cs owns the App accessibility, for example internal for CA1515.
-            foreach (string userModifier in new[] { "internal", "public", "" })
+            var cases = new[]
             {
+                new { UserModifier = "", Expected = Accessibility.Public },
+                new { UserModifier = "internal", Expected = Accessibility.Internal },
+                new { UserModifier = "public", Expected = Accessibility.Public },
+                new { UserModifier = "internal sealed", Expected = Accessibility.Internal },
+            };
+
+            foreach (var testCase in cases)
+            {
+                string userSource = "namespace MyNamespace { " + testCase.UserModifier + " partial class App { } }";
+                bool nonPublic = AppDeclaresNonPublicAccessibilityIfSupported(userSource, "App", false);
+                string code = GenerateAppTypeInfo(CodeGenLanguage.CSharp, "AppAccessibilityCSharp", nonPublic);
+
+                SyntaxTree generatedTree = CSharpSyntaxTree.ParseText(code);
+                ClassDeclarationSyntax generatedApp = generatedTree.GetRoot()
+                    .DescendantNodes()
+                    .OfType<ClassDeclarationSyntax>()
+                    .Single(type => type.Identifier.ValueText == "App");
+                ClassDeclarationSyntax provider = generatedTree.GetRoot()
+                    .DescendantNodes()
+                    .OfType<ClassDeclarationSyntax>()
+                    .Single(type => type.Identifier.ValueText == "XamlMetaDataProvider");
+                Assert.IsTrue(provider.Modifiers.Any(SyntaxKind.PublicKeyword), provider.Modifiers.ToString());
+
                 ClassDeclarationSyntax generatedShape = generatedApp
                     .WithAttributeLists(default(SyntaxList<AttributeListSyntax>))
                     .WithBaseList(null)
                     .WithMembers(default(SyntaxList<MemberDeclarationSyntax>));
-                string source = "namespace MyNamespace { " + generatedShape.NormalizeWhitespace().ToFullString() +
-                    " " + userModifier + " partial class App { } }";
-                CSharpCompilation compilation = CSharpCompilation.Create(
-                    "AppAccessibility",
-                    new[] { CSharpSyntaxTree.ParseText(source) },
-                    new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
+                string appAssemblySource = "namespace MyNamespace { " + generatedShape.NormalizeWhitespace().ToFullString() + " }" +
+                    Environment.NewLine + userSource;
+                MetadataReference[] references = { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) };
+                CSharpCompilation appAssembly = CSharpCompilation.Create(
+                    "AppAssembly",
+                    new[] { CSharpSyntaxTree.ParseText(appAssemblySource) },
+                    references,
                     new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-                Diagnostic[] errors = compilation.GetDiagnostics()
+                Diagnostic[] errors = appAssembly.GetDiagnostics()
                     .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
                     .ToArray();
                 Assert.AreEqual(0, errors.Length,
-                    "Generated App partial conflicts with '" + userModifier + " partial class App': " +
+                    "Generated App partial conflicts with '" + testCase.UserModifier + " partial class App': " +
                     string.Join(Environment.NewLine, errors.Select(error => error.ToString())));
+                Assert.AreEqual(testCase.Expected, appAssembly.GetTypeByMetadataName("MyNamespace.App").DeclaredAccessibility,
+                    "User modifier '" + testCase.UserModifier + "'");
 
-                Accessibility expected = userModifier == "public" ? Accessibility.Public : Accessibility.Internal;
-                Assert.AreEqual(expected, compilation.GetTypeByMetadataName("MyNamespace.App").DeclaredAccessibility);
+                // Another assembly that uses App keeps compiling unless the app itself made App internal.
+                CSharpCompilation consumer = CSharpCompilation.Create(
+                    "AppConsumer",
+                    new[] { CSharpSyntaxTree.ParseText("class Consumer { System.Type _app = typeof(MyNamespace.App); }") },
+                    references.Concat(new[] { appAssembly.ToMetadataReference() }),
+                    new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+                string[] consumerErrors = consumer.GetDiagnostics()
+                    .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                    .Select(diagnostic => diagnostic.Id)
+                    .ToArray();
+                CollectionAssert.AreEqual(
+                    testCase.Expected == Accessibility.Public ? new string[0] : new[] { "CS0122" },
+                    consumerErrors,
+                    "Cross-assembly reference with user modifier '" + testCase.UserModifier + "'");
+            }
+        }
+
+        // https://github.com/microsoft/microsoft-ui-xaml/issues/10099
+        // The compiler can't see which #if branch is active, so a mixed declaration keeps main's 'public'.
+        [TestMethod]
+        public void CodeGenerator_CSharpAppMetadataProviderIgnoresInactiveInternalAppDeclaration()
+        {
+            string userSource = @"
+namespace MyNamespace
+{
+#if DEBUG
+    internal partial class App { }
+#else
+    partial class App { }
+#endif
+}";
+            // Release compilation has no DEBUG symbol: its App declaration has no accessibility modifier.
+            bool nonPublic = AppDeclaresNonPublicAccessibilityIfSupported(userSource, "App", false);
+            string code = GenerateAppTypeInfo(CodeGenLanguage.CSharp, "AppAccessibilityInactiveDeclaration", nonPublic);
+            ClassDeclarationSyntax generatedApp = CSharpSyntaxTree.ParseText(code).GetRoot()
+                .DescendantNodes()
+                .OfType<ClassDeclarationSyntax>()
+                .Single(type => type.Identifier.ValueText == "App");
+            ClassDeclarationSyntax generatedShape = generatedApp
+                .WithAttributeLists(default(SyntaxList<AttributeListSyntax>))
+                .WithBaseList(null)
+                .WithMembers(default(SyntaxList<MemberDeclarationSyntax>));
+            string appAssemblySource = "namespace MyNamespace { " + generatedShape.NormalizeWhitespace().ToFullString() + " }" +
+                Environment.NewLine + userSource;
+            CSharpCompilation appAssembly = CSharpCompilation.Create(
+                "AppAssembly",
+                new[] { CSharpSyntaxTree.ParseText(appAssemblySource) },
+                new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            Diagnostic[] errors = appAssembly.GetDiagnostics()
+                .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                .ToArray();
+
+            Assert.AreEqual(0, errors.Length, string.Join(Environment.NewLine, errors.Select(error => error.ToString())));
+            Assert.AreEqual(Accessibility.Public, appAssembly.GetTypeByMetadataName("MyNamespace.App").DeclaredAccessibility,
+                "An inactive internal App declaration must not change the public accessibility of a modifier-less Release App.");
+        }
+
+        // https://github.com/microsoft/microsoft-ui-xaml/issues/10099
+        [TestMethod]
+        public void CodeGenerator_VisualBasicAppMetadataProviderKeepsPublicUnlessAppIsExplicitlyFriend()
+        {
+            var cases = new[]
+            {
+                new { UserDeclaration = "Partial Class App", ExpectedLine = "Partial Public Class App" },
+                new { UserDeclaration = "Friend Class App", ExpectedLine = "Partial Class App" },
+                new { UserDeclaration = "Public Class App", ExpectedLine = "Partial Public Class App" },
+                new { UserDeclaration = "Partial Friend NotInheritable Class App", ExpectedLine = "Partial Class App" },
+            };
+
+            foreach (var testCase in cases)
+            {
+                string userSource = "Namespace MyNamespace" + Environment.NewLine + "    " + testCase.UserDeclaration +
+                    Environment.NewLine + "    End Class" + Environment.NewLine + "End Namespace";
+                bool nonPublic = AppDeclaresNonPublicAccessibilityIfSupported(userSource, "App", true);
+                string code = GenerateAppTypeInfo(CodeGenLanguage.VisualBasic, "AppAccessibilityVisualBasic", nonPublic);
+
+                Match app = Regex.Match(code, @"^[ \t]*(Partial\b.*\bClass App)[ \t]*\r?$", RegexOptions.Multiline);
+                Assert.IsTrue(app.Success, code);
+                Assert.AreEqual(testCase.ExpectedLine, app.Groups[1].Value, "User declaration '" + testCase.UserDeclaration + "'");
+                Assert.IsTrue(Regex.IsMatch(code, @"^\s*Public NotInheritable Class XamlMetaDataProvider\b", RegexOptions.Multiline), code);
             }
         }
 
         // https://github.com/microsoft/microsoft-ui-xaml/issues/10099
         [TestMethod]
-        public void CodeGenerator_VisualBasicAppMetadataProviderUsesAppAccessibility()
+        public void CodeGenerator_AppCodeBehindAccessibilityReadsOnlyTheAppDeclaration()
         {
-            string code = GenerateAppTypeInfo(CodeGenLanguage.VisualBasic, "AppAccessibilityVisualBasic");
+            // C#: only an explicit 'internal' on the App declaration counts; comments, strings and other classes don't.
+            Assert.IsTrue(AppDeclaresNonPublicAccessibility("namespace N { [Attr] internal sealed partial class App : Application { } }", "App", false));
+            Assert.IsTrue(AppDeclaresNonPublicAccessibility("namespace N;\r\n\r\ninternal partial class App\r\n{\r\n}", "App", false));
+            Assert.IsFalse(AppDeclaresNonPublicAccessibility("namespace N { public partial class App : Application { } }", "App", false));
+            Assert.IsFalse(AppDeclaresNonPublicAccessibility("namespace N { partial class App : Application { } }", "App", false));
+            Assert.IsFalse(AppDeclaresNonPublicAccessibility("// internal partial class App\r\n/* internal partial class App */\r\nnamespace N { partial class App { } }", "App", false));
+            Assert.IsFalse(AppDeclaresNonPublicAccessibility("namespace N { partial class App { string s = \"internal partial class App\"; string v = @\"x\"\" internal partial class App\"; string r = \"\"\" internal partial class App \"\"\"; char c = '\"'; } }", "App", false));
+            Assert.IsFalse(AppDeclaresNonPublicAccessibility("namespace N { internal class AppHelper { } internal partial class MyApp { } partial class App { } }", "App", false));
+            Assert.IsFalse(AppDeclaresNonPublicAccessibility("namespace N { internal partial class App { } public partial class App { } }", "App", false));
+            Assert.IsFalse(AppDeclaresNonPublicAccessibility("namespace N { internal partial class App { } partial class App { } }", "App", false));
+            Assert.IsTrue(AppDeclaresNonPublicAccessibility("namespace N {\r\n#if DEBUG\r\n internal partial class App { }\r\n#else\r\n internal sealed partial class App { }\r\n#endif\r\n}", "App", false));
+            // Preprocessor directive text isn't a modifier.
+            Assert.IsFalse(AppDeclaresNonPublicAccessibility("namespace N {\r\n#region internal\r\npartial class App { }\r\n#endregion\r\n}", "App", false));
+            Assert.IsFalse(AppDeclaresNonPublicAccessibility("#Region Friend\r\nPartial Class App\r\nEnd Class\r\n#End Region", "App", true));
+            Assert.IsFalse(AppDeclaresNonPublicAccessibility("namespace N {\r\n#if DEBUG\r\ninternal\r\n#endif\r\npartial class App { }\r\n}", "App", false));
+            // Unrecognized spellings or literal forms keep the default.
+            Assert.IsFalse(AppDeclaresNonPublicAccessibility("namespace N {\r\n#if DEBUG\r\ninternal partial class App { }\r\n#else\r\npartial class \\u0041pp { }\r\n#endif\r\n}", "App", false));
+            Assert.IsFalse(AppDeclaresNonPublicAccessibility("namespace N { [Desc($\"{\"internal partial class App /*\"}\")] partial class App { } }", "App", false));
 
-            Assert.IsTrue(Regex.IsMatch(code, @"^\s*Partial Class App\s*$", RegexOptions.Multiline), code);
-            Assert.IsFalse(Regex.IsMatch(code, @"^\s*Partial\s+(Public|Friend)\s+Class App\b", RegexOptions.Multiline), code);
-            Assert.IsTrue(Regex.IsMatch(code, @"^\s*Public NotInheritable Class XamlMetaDataProvider\b", RegexOptions.Multiline), code);
+            // VB: keywords are case-insensitive; comments and strings don't count.
+            Assert.IsTrue(AppDeclaresNonPublicAccessibility("Namespace N\r\n    friend partial class App\r\n    End Class\r\nEnd Namespace", "App", true));
+            Assert.IsFalse(AppDeclaresNonPublicAccessibility("' Friend Class App\r\nREM Friend Class App\r\nPartial Class App\r\n    Dim s = \"Friend Class App\"\r\nEnd Class", "App", true));
+
+            // The incremental build compares the App partial of the previous pass 2 output with the code-behind.
+            foreach (bool nonPublic in new[] { false, true })
+            {
+                foreach (CodeGenLanguage language in new[] { CodeGenLanguage.CSharp, CodeGenLanguage.VisualBasic })
+                {
+                    string code = GenerateAppTypeInfo(language, "AppAccessibilityRoundTrip", nonPublic);
+                    object[] args = { code, language == CodeGenLanguage.VisualBasic, null, null };
+                    Assert.IsTrue((bool)AppCodeBehindAccessibilityMethod("TryReadGeneratedAppDeclaration").Invoke(null, args), code);
+                    Assert.AreEqual("App", args[2]);
+                    Assert.AreEqual(!nonPublic, args[3], language + " nonPublic=" + nonPublic);
+                }
+            }
         }
 
-        private string GenerateAppTypeInfo(CodeGenLanguage language, string projectName)
+        private static System.Reflection.MethodInfo AppCodeBehindAccessibilityMethod(string name)
+        {
+            return new ProxyHelper("Microsoft.UI.Xaml.Markup.Compiler.CodeGen.AppCodeBehindAccessibility")
+                .GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        }
+
+        private static bool AppDeclaresNonPublicAccessibility(string source, string appShortName, bool isVisualBasic)
+        {
+            return (bool)AppCodeBehindAccessibilityMethod("DeclaresNonPublicApp").Invoke(null, new object[] { source, appShortName, isVisualBasic });
+        }
+
+        // Lets the generator tests run against a compiler without the code-behind reader, where they must fail at the
+        // generated-code assertions (the fix-revert proof) rather than at reflection.
+        private static bool AppDeclaresNonPublicAccessibilityIfSupported(string source, string appShortName, bool isVisualBasic)
+        {
+            try
+            {
+                return AppDeclaresNonPublicAccessibility(source, appShortName, isVisualBasic);
+            }
+            catch (TypeLoadException)
+            {
+                return false;
+            }
+        }
+
+        private string GenerateAppTypeInfo(CodeGenLanguage language, string projectName, bool appDeclaresNonPublicAccessibility)
         {
             string xaml = @"
 <Page
@@ -223,7 +370,8 @@ namespace UnitTests
                 collector.SchemaInfo,
                 context.ProjectInfo,
                 new ClassName("MyNamespace.App"),
-                language);
+                language,
+                appDeclaresNonPublicAccessibility);
 
             Assert.AreEqual(1, pairs.Count);
             return pairs[0].Contents;

@@ -15,6 +15,7 @@ namespace Win8Xaml.CompilerProxies
         static ProxyHelper _xamlCodeGeneratorType;
         static MethodInfo _generateCodeBehindMethod;
         static MethodInfo _generateTypeInfoMethod;
+        static PropertyInfo _appDeclaresNonPublicAccessibilityProperty;
 
         object _instance;
 
@@ -23,6 +24,9 @@ namespace Win8Xaml.CompilerProxies
             _xamlCodeGeneratorType = new ProxyHelper("Microsoft.UI.Xaml.Markup.Compiler.CodeGen.XamlCodeGenerator");
             _generateCodeBehindMethod = _xamlCodeGeneratorType.GetMethod("GenerateCodeBehind");
             _generateTypeInfoMethod = _xamlCodeGeneratorType.GetMethod("GenerateTypeInfo");
+            // Looked up leniently so tests that set it can also run against older compilers without it.
+            try { _appDeclaresNonPublicAccessibilityProperty = _xamlCodeGeneratorType.GetProperty("AppDeclaresNonPublicAccessibility", true); }
+            catch (InvalidOperationException) { _appDeclaresNonPublicAccessibilityProperty = null; }
         }
 
         public XamlCodeGenerator(Language language, bool isPass1, XamlProjectInfo projectInfo, XamlSchemaCodeInfo schemaInfo)
@@ -51,6 +55,12 @@ namespace Win8Xaml.CompilerProxies
             {
                 throw e.InnerException ?? e;
             }
+        }
+
+        public bool AppDeclaresNonPublicAccessibility
+        {
+            get { return _appDeclaresNonPublicAccessibilityProperty != null && (bool)_appDeclaresNonPublicAccessibilityProperty.GetValue(_instance); }
+            set { _appDeclaresNonPublicAccessibilityProperty?.SetValue(_instance, value); }
         }
 
         public List<FileNameAndContentPair> GenerateTypeInfo(ClassName appXamlInfo)
