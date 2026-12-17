@@ -151,7 +151,9 @@ extends:
           inputs:
             buildType: current
             downloadType: specific
-            itemPattern: 'leg_*/**'
+            itemPattern: |
+              leg_*/**
+              drop_*/staging-leg/**
             downloadPath: $(stagingArtifactsDir)
 
         - task: PowerShell@2

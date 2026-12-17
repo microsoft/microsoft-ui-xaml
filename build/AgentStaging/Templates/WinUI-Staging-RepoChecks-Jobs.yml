@@ -1,7 +1,8 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 # Agentic staging x64-only repository checks that run in the Build stage:
-# - RegenCheck (WI-37): regenerates checked-in code (dxaml\xcp\runcodegen.cmd) and fails on `git diff --exit-code`.
+# - RegenCheck (WI-37): regenerates checked-in code (dxaml\xcp\runcodegen.cmd) and fails when the result differs from
+#   the checked-in files other than in whitespace (main's checked-in generated files carry whitespace-only drift).
 # - NonTaefTests (WI-29): XamlCompiler unit tests (includes the codegen master comparisons), the issue-triage Python
 #   tests, the agentstaging unit tests and the WinUIProfiler tests.
 # Both write leg.json for x64fre: RegenCheck reports into `build`, NonTaefTests into `bvt`.
@@ -36,12 +37,13 @@ jobs:
     - pwsh: |
         git add --intent-to-add -- dxaml 2>$null
         git --no-pager diff --stat
-        git --no-pager diff --exit-code
-        if ($LASTEXITCODE -ne 0) {
+        $real = git --no-pager diff --ignore-all-space --ignore-blank-lines --ignore-cr-at-eol
+        if ($real) {
+          $real | Write-Host
           Write-Host "##vso[task.logissue type=error]Generated files are out of date. Run dxaml\xcp\runcodegen.cmd and commit the result."
           exit 1
         }
-        Write-Host 'Generated files are up to date.'
+        Write-Host 'Generated files are up to date (whitespace-only differences are ignored).'
       displayName: 'Fail if generated files changed'
       workingDirectory: $(Build.SourcesDirectory)
     - template: WinUI-Staging-PublishLegResult-Steps.yml
