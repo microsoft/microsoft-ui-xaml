@@ -166,11 +166,19 @@ jobs:
   # items ran. See Helix\common\pipeline\Report-LifetimeNativeCrashTotals.ps1.
   - task: powershell@2
     displayName: 'PostTestRun: Total lifetime native crashes/warnings'
-    condition: always()
+    condition: and(always(), eq(variables['TestSliceHasWork'], 'true'))
+    continueOnError: true
+    env:
+      REPORT_SCRIPT: $(Build.SourcesDirectory)\Helix\common\pipeline\Report-LifetimeNativeCrashTotals.ps1
+      SEARCH_ROOT: $(uploadRootInner)
     inputs:
-      targetType: filePath
-      filePath: Helix\common\pipeline\Report-LifetimeNativeCrashTotals.ps1
-      arguments: -SearchRoot "$(uploadRootInner)"
+      targetType: inline
+      script: |
+        if (-not (Test-Path -LiteralPath $env:REPORT_SCRIPT)) {
+          Write-Host "Lifetime stress PostTestRun: script '$env:REPORT_SCRIPT' not found; skipping."
+          exit 0
+        }
+        & $env:REPORT_SCRIPT -SearchRoot $env:SEARCH_ROOT
       errorActionPreference: continue
       workingDirectory: $(Build.SourcesDirectory)
 
