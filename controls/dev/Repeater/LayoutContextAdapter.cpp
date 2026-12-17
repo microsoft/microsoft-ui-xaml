@@ -27,7 +27,7 @@ void LayoutContextAdapter::LayoutStateCore(winrt::IInspectable const& state)
 {
     if (auto context = m_nonVirtualizingContext.get())
     {
-        context.LayoutStateCore(state);
+        context.as<winrt::ILayoutContextOverrides>().LayoutStateCore(state);
     }
 }
 

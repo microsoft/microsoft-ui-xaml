@@ -177,8 +177,8 @@ CommandBarFlyoutCommandBar::~CommandBarFlyoutCommandBar()
     {
         if (auto systemBackdrop = m_systemBackdrop.get())
         {
-            systemBackdrop.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
-            systemBackdrop.OnTargetDisconnected(m_overflowPopupBackdropLink.SystemBackdropTarget());
+            systemBackdrop.as<winrt::Microsoft::UI::Xaml::Media::ISystemBackdropOverrides>().OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
+            systemBackdrop.as<winrt::Microsoft::UI::Xaml::Media::ISystemBackdropOverrides>().OnTargetDisconnected(m_overflowPopupBackdropLink.SystemBackdropTarget());
         }
     }
 }
@@ -1588,8 +1588,8 @@ void CommandBarFlyoutCommandBar::OnPropertyChanged(const winrt::DependencyProper
 
             if (oldSystemBackdrop)
             {
-                oldSystemBackdrop.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
-                oldSystemBackdrop.OnTargetDisconnected(m_overflowPopupBackdropLink.SystemBackdropTarget());
+                oldSystemBackdrop.as<winrt::Microsoft::UI::Xaml::Media::ISystemBackdropOverrides>().OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
+                oldSystemBackdrop.as<winrt::Microsoft::UI::Xaml::Media::ISystemBackdropOverrides>().OnTargetDisconnected(m_overflowPopupBackdropLink.SystemBackdropTarget());
                 m_registeredWithSystemBackdrop = false;
             }
 
@@ -1628,8 +1628,8 @@ void CommandBarFlyoutCommandBar::TryConnectSystemBackdrop()
 
             if (xamlRoot)
             {
-                systemBackdrop.OnTargetConnected(m_backdropLink.SystemBackdropTarget(), XamlRoot());
-                systemBackdrop.OnTargetConnected(m_overflowPopupBackdropLink.SystemBackdropTarget(), XamlRoot());
+                systemBackdrop.as<winrt::Microsoft::UI::Xaml::Media::ISystemBackdropOverrides>().OnTargetConnected(m_backdropLink.SystemBackdropTarget(), XamlRoot());
+                systemBackdrop.as<winrt::Microsoft::UI::Xaml::Media::ISystemBackdropOverrides>().OnTargetConnected(m_overflowPopupBackdropLink.SystemBackdropTarget(), XamlRoot());
                 m_registeredWithSystemBackdrop = true;
             }
         }

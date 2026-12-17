@@ -54,7 +54,7 @@ void SystemBackdropElement::OnPropertyChanged(const winrt::DependencyPropertyCha
             {
                 if (m_backdropLink)
                 {
-                    oldSystemBackdrop.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
+                    oldSystemBackdrop.as<winrt::Microsoft::UI::Xaml::Media::ISystemBackdropOverrides>().OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
                 }
                 m_registeredWithSystemBackdrop = false;
             }
@@ -218,7 +218,7 @@ void SystemBackdropElement::TryConnectSystemBackdrop()
 
         if (xamlRoot && m_systemBackdrop)
         {
-            m_systemBackdrop.OnTargetConnected(m_backdropLink.SystemBackdropTarget(), xamlRoot);
+            m_systemBackdrop.as<winrt::Microsoft::UI::Xaml::Media::ISystemBackdropOverrides>().OnTargetConnected(m_backdropLink.SystemBackdropTarget(), xamlRoot);
             m_registeredWithSystemBackdrop = true;
         }
     }
@@ -228,7 +228,7 @@ void SystemBackdropElement::ReleaseCompositionResources()
 {
     if (m_systemBackdrop && m_backdropLink)
     {
-        m_systemBackdrop.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
+        m_systemBackdrop.as<winrt::Microsoft::UI::Xaml::Media::ISystemBackdropOverrides>().OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
     }
     m_backdropLink = nullptr;
     m_compositor = nullptr;
