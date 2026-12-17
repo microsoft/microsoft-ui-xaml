@@ -507,6 +507,24 @@ namespace UnitTests
         }
 
         /// <summary>
+        /// A protected overload hidden by a generic overload on a derived class can't be reached
+        /// from the generated code, so the call is generated as on main, with no casts.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_LeavesHiddenProtectedOverloadCallAsOnMain()
+        {
+            string code = GenerateBindings(
+                "<StackPanel>" +
+                "<TextBlock Text='{x:Bind ProtectedHidden.DescribeProtected(StringProperty)}'/>" +
+                "<TextBlock Text='{x:Bind dll:GenericHidingProtectedStatic.DescribeStaticProtected(StringProperty)}'/>" +
+                "</StackPanel>",
+                CodeGenLanguage.CSharp);
+
+            AssertGenerated(code, @"instance\.DescribeProtected\(p0\);");
+            AssertGenerated(code, @"global::LibManagedDll\.GenericHidingProtectedStatic\.DescribeStaticProtected\(p0\);");
+        }
+
+        /// <summary>
         /// A virtual method of a generic base class may be listed with the class's type parameter in
         /// its signature. The override still belongs to that base class, next to the generic overload.
         /// </summary>

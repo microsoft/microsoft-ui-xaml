@@ -423,31 +423,19 @@ namespace UnitTests
             TestParsePathExpectSuccess("<Button Click='{x:Bind HidingClass.Hidden}'/>");
         }
 
+        /// <summary>
+        /// A generic overload on a derived class hides a protected base overload, which the generated
+        /// code can't reach through the base class either. The call is left as on main, where C#
+        /// resolves it to the accessible generic overload; before, the open generic overload made
+        /// the compiler crash or, for events, reported WMC1121.
+        /// </summary>
         [TestMethod]
-        public void ParsePath_FunctionGenericOverloadHidesProtectedMethod()
+        public void ParsePath_GenericOverloadHidingProtectedOverloadIsCalledAsOnMain()
         {
-            // The call would have to go through the base class, where the protected method can't be
-            // reached from the generated code, so the binding is reported instead of crashing.
-            TestParsePathExpectOneError("<TextBlock Text='{x:Bind ProtectedHidden.DescribeProtected(StringProperty)}'/>",
-                "WMC1110", "Invalid binding path 'ProtectedHidden.DescribeProtected(StringProperty)' : Cannot call protected method " +
-                "'DescribeProtected' because a generic overload on a class derived from 'ProtectedBaseOverload' hides it. " +
-                "Make the method public or give the generic overload another name.");
-        }
-
-        [TestMethod]
-        public void ParsePath_EventGenericOverloadHidesProtectedHandler()
-        {
-            TestParsePathExpectOneError("<Button Click='{x:Bind ProtectedHandlers.OnProtectedClick}'/>",
-                "WMC1121", "Invalid binding assignment : Cannot call protected method 'OnProtectedClick' because a generic " +
-                "overload on a class derived from 'ProtectedHandlerBase' hides it. Make the method public or give the generic overload another name.");
-        }
-
-        [TestMethod]
-        public void ParsePath_BindBackGenericOverloadHidesProtectedMethod()
-        {
-            TestParsePathExpectOneError("<TextBox Text='{x:Bind Rainbow[1].ToString(), BindBack=ProtectedHandlers.SetProtected, Mode=TwoWay}'/>",
-                "WMC1121", "Invalid binding assignment : Cannot call protected method 'SetProtected' because a generic " +
-                "overload on a class derived from 'ProtectedHandlerBase' hides it. Make the method public or give the generic overload another name.");
+            TestParsePathExpectSuccess("<TextBlock Text='{x:Bind ProtectedHidden.DescribeProtected(StringProperty)}'/>");
+            TestParsePathExpectSuccess("<Button Click='{x:Bind ProtectedHandlers.OnProtectedClick}'/>");
+            TestParsePathExpectSuccess("<TextBox Text='{x:Bind Rainbow[1].ToString(), BindBack=ProtectedHandlers.SetProtected, Mode=TwoWay}'/>");
+            TestParsePathExpectSuccess("<TextBlock Text='{x:Bind dll:GenericHidingProtectedStatic.DescribeStaticProtected(StringProperty)}'/>");
         }
 
         [TestMethod]
@@ -458,20 +446,6 @@ namespace UnitTests
             TestParsePathExpectSuccess(
                 "<TextBlock Text='{x:Bind ProtectedArity.DescribeArity(1, 2)}'/>");
         }
-
-        [TestMethod]
-        public void ParsePath_GenericOverloadHidesProtectedStaticMethod()
-        {
-            // Main reaches the public generic overload through the derived type. Pinning the
-            // static receiver to ProtectedStaticBase instead emits an inaccessible method call.
-            TestParsePathExpectOneError(
-                "<TextBlock Text='{x:Bind dll:GenericHidingProtectedStatic.DescribeStaticProtected(StringProperty)}'/>",
-                "WMC1110",
-                "Invalid binding path 'dll:GenericHidingProtectedStatic.DescribeStaticProtected(StringProperty)' : " +
-                "Cannot call protected method 'DescribeStaticProtected' because a generic overload on a class derived from " +
-                "'ProtectedStaticBase' hides it. Make the method public or give the generic overload another name.");
-        }
-
         [TestMethod]
         public void ParsePath_FunctionPathParameterTypeIsNotChecked()
         {
