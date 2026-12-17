@@ -123,6 +123,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "With TreeView.AllowDrop false inside an outer drop zone that rejects drags, a row that accepts external content in DragEnter still gets the Drop when the drag goes into the middle of the row: the row's DragOver doesn't reach the outer zone, as before.")]
+        public void RowAcceptingInDragEnterGetsTheDropInsideARejectingOuterDropZone()
+        {
+            using (var setup = new TestSetupHelper("TreeView External Drop Tests"))
+            {
+                FindElement.ByName<CheckBox>("OuterDropZoneRejectsCheckBox").Check();
+                FindElement.ByName<CheckBox>("AcceptInDragEnterCheckBox").Check();
+                Wait.ForIdle();
+
+                // The drag crosses the outer zone's own area before it enters Item 1.
+                DragTo("DragSource", "Item 1");
+
+                Verify.AreEqual("rejected", GetText("OuterDropZoneTextBlock"),
+                    "Positive control: the outer drop zone got DragOver and rejected the drag where there is no row");
+                Verify.IsTrue(GetText("ItemEventsTextBlock").EndsWith("drop=1", System.StringComparison.Ordinal),
+                    "Item 1 accepted in DragEnter and its DragOver stays handled at the row, so the outer zone doesn't reject it and the Drop is delivered");
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "With TreeView's default AllowDrop and CanReorderItems, after external content is dropped on a row and the pointer stays on it, the row is in the PointerOver visual state.")]
         public void RowStaysInPointerOverAfterAnExternalDropInADefaultTreeView()
         {

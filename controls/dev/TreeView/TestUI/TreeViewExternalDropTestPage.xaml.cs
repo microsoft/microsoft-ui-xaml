@@ -56,6 +56,17 @@ namespace MUXControlsTestApp
             ControlDropTextBlock.Text = "dropped";
         }
 
+        private void OuterDropZoneRejectsCheckBox_Changed(object sender, RoutedEventArgs e)
+        {
+            OuterDropZone.AllowDrop = OuterDropZoneRejectsCheckBox.IsChecked == true;
+        }
+
+        private void OuterDropZone_DragOver(object sender, DragEventArgs e)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            OuterDropZoneTextBlock.Text = "rejected";
+        }
+
         private void Item_DragEnter(object sender, DragEventArgs e)
         {
             GetEvents(sender).Enter++;

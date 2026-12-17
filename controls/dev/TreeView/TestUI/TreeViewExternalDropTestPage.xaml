@@ -28,17 +28,26 @@
             </Border>
 
             <!-- Like the GitHub #10246 repro: the TreeView takes no drops itself; each row is a TreeViewItem from the
-                 item template with its own DragEnter/DragOver/DragLeave/Drop handlers. -->
-            <TreeView x:Name="ExternalDropTreeView" AutomationProperties.Name="ExternalDropTreeView" Width="300"
-                      VerticalAlignment="Top" SelectionMode="None" AllowDrop="False" CanDragItems="False" CanReorderItems="False">
-                <TreeView.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                        <TreeViewItem Content="{x:Bind}" AutomationProperties.Name="{x:Bind}" Height="50"
-                                      AllowDrop="True" CanDrag="False"
-                                      DragEnter="Item_DragEnter" DragOver="Item_DragOver" DragLeave="Item_DragLeave" Drop="Item_Drop" />
-                    </DataTemplate>
-                </TreeView.ItemTemplate>
-            </TreeView>
+                 item template with its own DragEnter/DragOver/DragLeave/Drop handlers. The Border around it is an outer
+                 drop zone that rejects drags; OuterDropZoneRejectsCheckBox turns it on (AllowDrop), otherwise it gets no
+                 drag events. -->
+            <Border x:Name="OuterDropZone" AutomationProperties.Name="OuterDropZone" VerticalAlignment="Top"
+                    AllowDrop="False" DragOver="OuterDropZone_DragOver">
+                <StackPanel Orientation="Horizontal">
+                    <Border x:Name="OuterDropZoneArea" AutomationProperties.Name="OuterDropZoneArea" Width="60" Height="50"
+                            VerticalAlignment="Top" Background="Transparent" />
+                    <TreeView x:Name="ExternalDropTreeView" AutomationProperties.Name="ExternalDropTreeView" Width="300"
+                              VerticalAlignment="Top" SelectionMode="None" AllowDrop="False" CanDragItems="False" CanReorderItems="False">
+                        <TreeView.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TreeViewItem Content="{x:Bind}" AutomationProperties.Name="{x:Bind}" Height="50"
+                                              AllowDrop="True" CanDrag="False"
+                                              DragEnter="Item_DragEnter" DragOver="Item_DragOver" DragLeave="Item_DragLeave" Drop="Item_Drop" />
+                            </DataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
+                </StackPanel>
+            </Border>
         </StackPanel>
 
         <StackPanel Grid.Row="1" Spacing="8" Width="400" HorizontalAlignment="Left">
@@ -48,6 +57,13 @@
                       Unchecked="DefaultTreeViewSettingsCheckBox_Changed" />
             <CheckBox x:Name="AcceptInDragEnterCheckBox" AutomationProperties.Name="AcceptInDragEnterCheckBox" IsTabStop="False"
                       Content="Accept Copy in the rows' DragEnter handler too" />
+            <CheckBox x:Name="OuterDropZoneRejectsCheckBox" AutomationProperties.Name="OuterDropZoneRejectsCheckBox" IsTabStop="False"
+                      Content="Outer drop zone around the TreeView rejects drags" Checked="OuterDropZoneRejectsCheckBox_Changed"
+                      Unchecked="OuterDropZoneRejectsCheckBox_Changed" />
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Outer drop zone DragOver:" />
+                <TextBlock x:Name="OuterDropZoneTextBlock" AutomationProperties.Name="OuterDropZoneTextBlock" Text="none" />
+            </StackPanel>
             <Button x:Name="GetItem1VisualStateButton" AutomationProperties.Name="GetItem1VisualStateButton" IsTabStop="False"
                     Content="Get Item 1 visual state" Click="GetItem1VisualStateButton_Click" />
             <StackPanel Orientation="Horizontal" Spacing="4">
