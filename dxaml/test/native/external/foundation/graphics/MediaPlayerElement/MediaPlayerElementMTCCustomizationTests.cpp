@@ -2677,7 +2677,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                         }
                     }));
                 });
-                InvokeButton(scene, buttonName);
+                xaml_primitives::ButtonBase^ button = nullptr;
+                RunOnUIThread([&]() { button = FindPart<xaml_primitives::ButtonBase>(scene.mpe, buttonName); });
+                WaitForIsEnabled(button, true, L"track button enabled after changing the current item");
+                ControlHelper::DoClickUsingAP(button);
+                TestServices::WindowHelper->WaitForIdle();
                 reached->WaitFor(c_eventTimeout);
                 TestServices::WindowHelper->WaitForIdle();
             };
