@@ -238,7 +238,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             string processName = rawName.Trim();
             if (processName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
             {
-                processName = processName.Substring(0, processName.Length - 4);
+                processName = processName.Substring(0, processName.Length - 4).TrimEnd();
             }
 
             return processName;
@@ -285,15 +285,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                     continue;
                 }
 
-                foreach (var process in matches)
+                try
                 {
-                    if (process == null)
+                    foreach (var process in matches)
                     {
-                        continue;
-                    }
+                        if (process == null)
+                        {
+                            continue;
+                        }
 
-                    using (process)
-                    {
                         int pid = -1;
                         try
                         {
@@ -318,6 +318,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                         {
                             Log.Warning("Could not terminate process '{0}' ({1}): {2}", processName, pid, ex.Message);
                         }
+                    }
+                }
+                finally
+                {
+                    foreach (var process in matches)
+                    {
+                        process?.Dispose();
                     }
                 }
             }

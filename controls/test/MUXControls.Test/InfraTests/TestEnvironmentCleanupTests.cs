@@ -34,6 +34,51 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             Verify.AreEqual("microsoft.photos", TestEnvironment.NormalizeProcessNameForLookup("microsoft.photos"));
             Verify.AreEqual("microsoft.photos", TestEnvironment.NormalizeProcessNameForLookup("microsoft.photos.exe"));
             Verify.AreEqual("HxTsr", TestEnvironment.NormalizeProcessNameForLookup(" HxTsr.EXE "));
+            Verify.AreEqual("foo", TestEnvironment.NormalizeProcessNameForLookup("foo .exe"));
+            Verify.AreEqual(string.Empty, TestEnvironment.NormalizeProcessNameForLookup("   .exe"));
+        }
+
+        [TestMethod]
+        [Description("TerminateProcessesByName handles enumeration exceptions and already-exited processes without throwing while still disposing wrappers.")]
+        public void TerminateProcessesByNameHandlesEnumerationErrorsAndAlreadyExitedProcesses()
+        {
+            Process exited = null;
+            try
+            {
+                string pingPath = System.IO.Path.Combine(Environment.SystemDirectory, "ping.exe");
+                exited = Process.Start(new ProcessStartInfo(pingPath, "-n 120 127.0.0.1")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                });
+                exited.Kill();
+                Verify.IsTrue(exited.WaitForExit(5000), "Helper process should exit after Kill.");
+
+                int invocations = 0;
+                TestEnvironment.TerminateProcessesByName(
+                    new[] { "throwWin32", "throwInvalidOp", "alreadyExited" },
+                    name =>
+                    {
+                        invocations++;
+                        if (name == "throwWin32")
+                        {
+                            throw new System.ComponentModel.Win32Exception(5);
+                        }
+                        if (name == "throwInvalidOp")
+                        {
+                            throw new InvalidOperationException("Process enumeration unavailable.");
+                        }
+                        return new[] { exited };
+                    },
+                    exitTimeoutMs: 1000);
+
+                Verify.AreEqual(3, invocations, "Enumeration failures on earlier entries must not abort subsequent entries.");
+                Verify.Throws<InvalidOperationException>(() => _ = exited.HasExited, "Already-exited Process wrapper should still be disposed.");
+            }
+            finally
+            {
+                CleanupProcess(exited);
+            }
         }
 
         [TestMethod]
@@ -99,6 +144,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual("microsoft.photos", observedQuery, "Trailing .exe should be stripped while keeping the dotted process name.");
                 Verify.IsTrue(targetObserver.WaitForExit(5000), "Matched process should be terminated.");
                 Verify.AreEqual(-1, targetObserver.ExitCode, "Matched process should be terminated via Kill().");
+                Verify.Throws<InvalidOperationException>(() => _ = target.HasExited, "Matched Process wrapper should be disposed after termination.");
                 Verify.IsFalse(unrelated.HasExited, "Unrelated process must remain running.");
             }
             finally
