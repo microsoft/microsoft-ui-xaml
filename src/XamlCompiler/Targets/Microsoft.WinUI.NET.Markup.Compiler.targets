@@ -91,17 +91,40 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
     </PropertyGroup>
     <ItemGroup Condition="'$(_XbfIsEmbeddedInPri)'!='true'">
       <_XbfPageToPack Include="@(Page)" Condition="'%(Page.Pack)'!='False' and '%(Page.ExcludedFromBuild)'!='true'" />
-      <!-- The XAML compiler writes each XBF under $(XamlGeneratedOutputPath) at the page's Link, or else its project-relative path. -->
-      <_XbfPageToPack Condition="'%(_XbfPageToPack.Link)'!=''">
-        <XbfRelativePath>$([System.IO.Path]::ChangeExtension('%(_XbfPageToPack.Link)', '.xbf'))</XbfRelativePath>
+      <!--
+        Where the XAML compiler writes each XBF under $(XamlGeneratedOutputPath) (TaskItemFilenames): the page's Link,
+        unless it is rooted or goes up with ..\; otherwise the file name for a page outside the project folder, or the
+        project-relative path for a page inside it.
+      -->
+      <_XbfPageToPack>
+        <XbfProjectRelativePath>$([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)\', '%(_XbfPageToPack.FullPath)'))</XbfProjectRelativePath>
+        <XbfLinkIsRooted>$([System.IO.Path]::IsPathRooted('%(_XbfPageToPack.Link)'))</XbfLinkIsRooted>
+        <XbfLinkGoesUp>$([System.String]::Copy('%(_XbfPageToPack.Link)').Contains('..\'))</XbfLinkGoesUp>
       </_XbfPageToPack>
-      <_XbfPageToPack Condition="'%(_XbfPageToPack.Link)'==''">
-        <XbfRelativePath>$([System.IO.Path]::ChangeExtension($([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)\', '%(_XbfPageToPack.FullPath)')), '.xbf'))</XbfRelativePath>
+      <_XbfPageToPack>
+        <XbfIsOutsideProject>$([System.IO.Path]::IsPathRooted('%(_XbfPageToPack.XbfProjectRelativePath)'))</XbfIsOutsideProject>
+      </_XbfPageToPack>
+      <_XbfPageToPack Condition="'%(_XbfPageToPack.XbfIsOutsideProject)'!='true'">
+        <XbfIsOutsideProject>$([System.String]::Copy('%(_XbfPageToPack.XbfProjectRelativePath)').StartsWith('..\'))</XbfIsOutsideProject>
+      </_XbfPageToPack>
+      <_XbfPageToPack Condition="'%(_XbfPageToPack.Link)'!='' and '%(_XbfPageToPack.XbfLinkIsRooted)'!='true' and '%(_XbfPageToPack.XbfLinkGoesUp)'!='true'">
+        <XbfApparentPath>%(_XbfPageToPack.Link)</XbfApparentPath>
+      </_XbfPageToPack>
+      <_XbfPageToPack Condition="'%(_XbfPageToPack.XbfApparentPath)'=='' and '%(_XbfPageToPack.XbfIsOutsideProject)'=='true'">
+        <XbfApparentPath>%(_XbfPageToPack.Filename)%(_XbfPageToPack.Extension)</XbfApparentPath>
+      </_XbfPageToPack>
+      <_XbfPageToPack Condition="'%(_XbfPageToPack.XbfApparentPath)'==''">
+        <XbfApparentPath>%(_XbfPageToPack.XbfProjectRelativePath)</XbfApparentPath>
+      </_XbfPageToPack>
+      <_XbfPageToPack>
+        <XbfRelativePath>$([System.IO.Path]::ChangeExtension('%(_XbfPageToPack.XbfApparentPath)', '.xbf'))</XbfRelativePath>
       </_XbfPageToPack>
       <_XbfPageToPack>
         <XbfSourcePath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(XamlGeneratedOutputPath)', '%(_XbfPageToPack.XbfRelativePath)'))</XbfSourcePath>
       </_XbfPageToPack>
+      <!-- Skip an XBF that isn't there, so a path this target gets wrong can't fail the pack. -->
       <BuildOutputInPackage Include="%(_XbfPageToPack.XbfSourcePath)"
+                            Condition="Exists('%(_XbfPageToPack.XbfSourcePath)')"
                             TargetPath="$(AssemblyName)\%(_XbfPageToPack.XbfRelativePath)"
                             FinalOutputPath="%(_XbfPageToPack.XbfSourcePath)" />
       <_XbfPageToPack Remove="@(_XbfPageToPack)" />

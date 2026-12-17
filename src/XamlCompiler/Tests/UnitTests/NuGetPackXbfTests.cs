@@ -66,8 +66,9 @@ namespace UnitTests
         // Builds, with MSBuild.exe, the list of files NuGet's pack puts in lib\<tfm>\, the way NuGet.Build.Tasks.Pack.targets
         // does: _GetBuildOutputFilesWithTfm runs BuiltProjectOutputGroup and $(TargetsForTfmSpecificBuildOutput), returns
         // @(BuildOutputInPackage), and the pack task keeps only extensions in $(AllowedOutputExtensionsInPackageBuildOutputFolder).
+        // xbfFiles: the XBF files the XAML compiler wrote, relative to $(XamlGeneratedOutputPath) (obj\gen\).
         // pages: "Include" or "Include|Link=Views\X.xaml" or "Include|Pack=false".
-        private static List<PackedFile> Pack(string[] properties, params string[] pages)
+        private static List<PackedFile> Pack(string[] properties, string[] xbfFiles, params string[] pages)
         {
             Assert.IsTrue(File.Exists(TargetsPath), "Targets file not found: " + TargetsPath);
 
@@ -76,6 +77,12 @@ namespace UnitTests
             string reportPath = Path.Combine(root, "report.txt");
             string allowedPath = Path.Combine(root, "allowed.txt");
             Directory.CreateDirectory(root);
+            foreach (string xbf in xbfFiles)
+            {
+                string path = Path.Combine(genDir, xbf);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(path, "xbf");
+            }
             try
             {
                 string propertyXml = string.Concat(properties.Select(p =>
@@ -180,6 +187,7 @@ namespace UnitTests
         public void Pack_XbfNotEmbeddedInPri_PacksXbfNextToXaml()
         {
             var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf", @"Resources\Colors.xbf" },
                 @"Themes\Generic.xaml", @"Resources\Colors.xaml");
 
             // Positive control: the .xaml files are packed today, so the pack hook ran for these pages.
@@ -195,6 +203,7 @@ namespace UnitTests
         {
             // The .pri names a linked page's XBF by its Link path, and the XAML compiler writes it there.
             var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Views\Shared.xbf" },
                 @"..\Shared\Shared.xaml|Link=Views\Shared.xaml");
 
             AssertPacked(files, AssemblyName + @"\Views\Shared.xbf", @"obj\gen\Views\Shared.xbf");
@@ -204,6 +213,7 @@ namespace UnitTests
         public void Pack_XbfNotEmbeddedInPri_PageWithPackFalse_IsNotPacked()
         {
             var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf", @"Hidden.xbf" },
                 @"Themes\Generic.xaml", @"Hidden.xaml|Pack=false");
 
             AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
@@ -212,10 +222,38 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_PageOutsideProjectWithoutLink_PacksXbfByFileName()
+        {
+            // For a page outside the project folder with no usable Link, the XAML compiler writes the XBF at the root of
+            // $(XamlGeneratedOutputPath), named after the file.
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf", @"Shared.xbf", @"Up.xbf" },
+                @"Themes\Generic.xaml", @"..\Shared\Shared.xaml", @"..\Shared\Up.xaml|Link=..\Up.xaml");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+            AssertPacked(files, AssemblyName + @"\Shared.xbf", @"obj\gen\Shared.xbf");
+            AssertPacked(files, AssemblyName + @"\Up.xbf", @"obj\gen\Up.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_XbfNotGenerated_IsSkipped()
+        {
+            // A page whose XBF isn't where the target expects it must not fail the pack; the .xaml is still packed.
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf" },
+                @"Themes\Generic.xaml", @"Missing.xaml");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+            AssertPacked(files, AssemblyName + @"\Missing.xaml", @"Missing.xaml");
+            AssertNotPacked(files, AssemblyName + @"\Missing.xbf");
+        }
+
+        [TestMethod]
         public void Pack_XbfEmbeddedInPri_DoesNotPackXbf()
         {
             // Release default: XBF is embedded in the .pri, so loose .xbf files would be unused.
             var files = Pack(new[] { "DisableEmbeddedXbf=false", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf" },
                 @"Themes\Generic.xaml");
 
             AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
@@ -226,7 +264,7 @@ namespace UnitTests
         public void Pack_XbfEmbeddedInPri_DisableEmbeddedXbfUnset_DoesNotPackXbf()
         {
             // Single-project MSIX tooling leaves DisableEmbeddedXbf unset and embeds XBF in Debug too.
-            var files = Pack(new[] { "_SupportEmbedFileResources=true" }, @"Themes\Generic.xaml");
+            var files = Pack(new[] { "_SupportEmbedFileResources=true" }, new[] { @"Themes\Generic.xbf" }, @"Themes\Generic.xaml");
 
             AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
             AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
@@ -235,7 +273,9 @@ namespace UnitTests
         [TestMethod]
         public void Pack_XbfGenerationDisabled_DoesNotPackXbf()
         {
+            // A stale .xbf from an earlier build with XBF generation on must not be packed.
             var files = Pack(new[] { "DisableXbfGeneration=true", "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf" },
                 @"Themes\Generic.xaml");
 
             AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
