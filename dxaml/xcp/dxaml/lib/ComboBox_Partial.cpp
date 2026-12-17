@@ -3849,24 +3849,35 @@ _Check_return_ HRESULT ComboBox::NotifyOfSourceChanged(
     if (m_restoreIndexSet && m_indexToRestoreOnCancel >= 0)
     {
         wfc::CollectionChange action = wfc::CollectionChange_Reset;
-        UINT index = 0;
         IFC_RETURN(e->get_CollectionChange(&action));
-        IFC_RETURN(e->get_Index(&index));
-        const int itemIndex = static_cast<int>(index);
 
-        if (action == wfc::CollectionChange_ItemInserted && itemIndex <= m_indexToRestoreOnCancel)
+        if (action == wfc::CollectionChange_Reset)
         {
-            ++m_indexToRestoreOnCancel;
-        }
-        else if (action == wfc::CollectionChange_ItemRemoved && itemIndex < m_indexToRestoreOnCancel)
-        {
-            --m_indexToRestoreOnCancel;
-        }
-        else if (action == wfc::CollectionChange_ItemRemoved && itemIndex == m_indexToRestoreOnCancel)
-        {
-            // The item to restore is gone, so cancelling keeps the current selection.
+            // After a Reset the old index no longer identifies the item, so cancelling keeps the current selection.
             m_restoreIndexSet = false;
             m_indexToRestoreOnCancel = -1;
+        }
+        else if (action == wfc::CollectionChange_ItemInserted || action == wfc::CollectionChange_ItemRemoved)
+        {
+            // Only insert/remove args carry a valid index.
+            UINT index = 0;
+            IFC_RETURN(e->get_Index(&index));
+            const int itemIndex = static_cast<int>(index);
+
+            if (action == wfc::CollectionChange_ItemInserted && itemIndex <= m_indexToRestoreOnCancel)
+            {
+                ++m_indexToRestoreOnCancel;
+            }
+            else if (action == wfc::CollectionChange_ItemRemoved && itemIndex < m_indexToRestoreOnCancel)
+            {
+                --m_indexToRestoreOnCancel;
+            }
+            else if (action == wfc::CollectionChange_ItemRemoved && itemIndex == m_indexToRestoreOnCancel)
+            {
+                // The item to restore is gone, so cancelling keeps the current selection.
+                m_restoreIndexSet = false;
+                m_indexToRestoreOnCancel = -1;
+            }
         }
     }
 
