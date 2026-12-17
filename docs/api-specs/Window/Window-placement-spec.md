@@ -11,7 +11,7 @@ Window placement persistence
   - [3.1. Persist window placement automatically](#31-persist-window-placement-automatically)
   - [3.2. Remember placement separately for each document window](#32-remember-placement-separately-for-each-document-window)
   - [3.3. Reopen a window in full screen](#33-reopen-a-window-in-full-screen)
-  - [3.4. Save placement in your own settings](#34-save-placement-in-your-own-settings)
+  - [3.4. Save and restore placement yourself](#34-save-and-restore-placement-yourself)
 - [4. API reference](#4-api-reference)
   - [4.1. AppWindow.GetCurrentPlacement](#41-appwindowgetcurrentplacement)
   - [4.2. AppWindowPlacementDetails](#42-appwindowplacementdetails)
@@ -219,7 +219,7 @@ public sealed partial class PlayerWindow : Window
 ```csharp
 var window = new PlayerWindow();
 
-// WinUI restores the saved windowed placement, such as normal or maximized.
+// WinUI restores the saved windowed placement, such as Restored or Maximized.
 window.Activate();
 
 if (AppSettings.WasFullScreen)
@@ -232,68 +232,67 @@ The window can briefly appear at its windowed placement before it switches to fu
 
 When the window closes in full screen, WinUI saves its underlying windowed placement. After
 your app reopens the window in full screen, the user can leave full screen and return to that
-placement, such as maximized or at its normal bounds.
+placement, such as maximized or at its restored bounds.
 
 Switch to the FullScreen presenter after `Activate`, not before. If your app sets the
 FullScreen presenter before the first `Activate`, WinUI does not restore placement.
 
-### 3.4. Save placement in your own settings
+### 3.4. Save and restore placement yourself
 
-Your app can save placement itself instead of setting `PlacementId`. For example, your app
-might keep each window's placement with its other per-document data.
-
-Call `AppWindow.GetCurrentPlacement` when the window closes, and store the fields you need.
-When the window is full screen, `NormalRect` and `State` still describe the windowed
-placement, not the full screen bounds. So your app stores the placement that the user returns
-to when they leave full screen.
+This example shows how you can use `AppWindow.GetCurrentPlacement` to reopen a window
+where the user last closed it. This is not a complete implementation of window placement
+persistence. If you're using the WinUI `Window` class, see
+[`Window.PlacementId`](#44-windowplacementid) to understand how WinUI can preserve your
+window's placement automatically.
 
 ```csharp
-using Microsoft.UI.Windowing;
-using Microsoft.UI.Xaml;
-
-public sealed partial class EditorWindow : Window
-{
-    public EditorWindow()
-    {
-        InitializeComponent();
-
-        Closed += (sender, args) =>
-        {
-            AppWindowPlacementDetails placement = AppWindow.GetCurrentPlacement();
-
-            // AppSettings is your app's own settings store.
-            // NormalRect is the windowed bounds, even if the window is full screen.
-            AppSettings.NormalRect = placement.NormalRect;
-            AppSettings.WasMaximized =
-                placement.State == AppWindowPlacementState.Maximized ||
-                placement.State == AppWindowPlacementState.MinimizedFromMaximized;
-        };
-    }
-}
-```
-
-When your app opens the window again, it applies the stored bounds before it calls
-`Activate`. This example skips bounds that don't overlap any current display.
-
-```csharp
+using System;
 using Microsoft.UI.Windowing;
 using Windows.Graphics;
 
-var window = new EditorWindow();
-
-if (AppSettings.NormalRect is RectInt32 rect &&
-    DisplayArea.GetFromRect(rect, DisplayAreaFallback.None) != null)
+public void OpenEditorWindow(Document document)
 {
-    window.AppWindow.MoveAndResize(rect);
+    var appWindow = AppWindow.Create();
+    var settings = document.Settings;
 
-    if (AppSettings.WasMaximized &&
-        window.AppWindow.Presenter is OverlappedPresenter presenter)
+    appWindow.Closing += (sender, args) =>
     {
-        presenter.Maximize();
-    }
-}
+        AppWindowPlacementDetails placement = sender.GetCurrentPlacement();
+        settings.RestoredRect = placement.RestoredRect;
+        settings.Scale = placement.Scale;
+        settings.WasMaximized = placement.State == AppWindowPlacementState.Maximized;
+    };
 
-window.Activate();
+    // Use saved bounds only if they overlap a current display.
+    if (settings.RestoredRect is RectInt32 rect &&
+        settings.Scale > 0 &&
+        DisplayArea.GetFromRect(rect, DisplayAreaFallback.None) != null)
+    {
+        // Move first to read the window's scale on the target display.
+        appWindow.MoveAndResize(rect);
+        double savedScale = settings.Scale;
+        double currentScale = appWindow.GetCurrentPlacement().Scale;
+
+        // Convert pixels to DIPs: 1,200 pixels / 1.5 = 800 DIPs.
+        double widthInDips = rect.Width / savedScale;
+        double heightInDips = rect.Height / savedScale;
+
+        // Round only the final size: 800 DIPs * 1.25 = 1,000 pixels.
+        appWindow.Resize(new SizeInt32
+        {
+            Width = (int)Math.Round(widthInDips * currentScale),
+            Height = (int)Math.Round(heightInDips * currentScale)
+        });
+
+        if (settings.WasMaximized &&
+            appWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.Maximize();
+        }
+    }
+
+    appWindow.Show();
+}
 ```
 
 ## 4. API reference
@@ -315,12 +314,13 @@ The window can be hidden, including before you first show it or after you hide i
 
 | Presenter | Returned placement |
 | --- | --- |
-| Overlapped (the default) | The window's current state and normal bounds. |
+| Overlapped (the default) | The window's current state and restored bounds. |
 | FullScreen | The windowed state and bounds the window used before it entered full screen. |
 | CompactOverlay | The windowed state and bounds the window used before it entered compact overlay. |
 
 - The result does not say whether the window is full screen or in compact overlay.
   To find out, read `AppWindow.Presenter.Kind`.
+- `IsMinimized` reports whether the window is minimized now, for every presenter.
 - If the window moves directly between FullScreen and CompactOverlay, `GetCurrentPlacement`
   returns the placement from before the window first left
   `OverlappedPresenter`.
@@ -344,56 +344,61 @@ A read-only snapshot of a window's position, size, state, and display informatio
 ```cs but actually midl3
 runtimeclass AppWindowPlacementDetails
 {
-    Windows.Graphics.RectInt32 NormalRect { get; };
-    Windows.Graphics.RectInt32 WorkArea { get; };
-    Int32 Dpi { get; };
+    Windows.Graphics.RectInt32 RestoredRect { get; };
+    Windows.Graphics.RectInt32 DisplayWorkArea { get; };
+    Single Scale { get; };
     AppWindowPlacementState State { get; };
+    Boolean IsMinimized { get; };
     Windows.Graphics.RectInt32 SnappedRect { get; };
 };
 ```
 
 | Property | Meaning |
 | --- | --- |
-| `NormalRect` | The window's position and size, including the title bar and borders, for when it is not maximized, minimized, or snapped. Under FullScreen or CompactOverlay, these are the underlying windowed bounds, fitted to the display the window is on. |
-| `WorkArea` | The display's usable bounds, excluding reserved areas such as the taskbar. |
-| `Dpi` | The display's dots per inch (DPI). At least 96. |
-| `State` | Whether the window is normal, maximized, minimized, or snapped. When the window is minimized, also the state it restores to. See [AppWindowPlacementState](#43-appwindowplacementstate). |
-| `SnappedRect` | The snapped window's position and size, not counting invisible resize borders. Set when `State` is `Snapped` or `MinimizedFromSnapped`. All fields are zero otherwise. |
+| `RestoredRect` | The window's position and size, including the title bar and borders, when it is not maximized, minimized, or snapped. Under FullScreen or CompactOverlay, these are the underlying windowed bounds, fitted to the display the window is on. |
+| `DisplayWorkArea` | The display's usable bounds, excluding reserved areas such as the taskbar. |
+| `Scale` | The window's DPI divided by 96. For example, at 144 DPI, `Scale` is 1.5. |
+| `State` | The window's [placement state](#43-appwindowplacementstate). When the window is minimized, `IsMinimized` is `true` and `State` is the state the window returns to when it's no longer minimized. |
+| `IsMinimized` | `true` if the window is minimized; otherwise, `false`. This is the window's current minimized state, even if the AppWindow is using a `FullScreenPresenter` or `CompactOverlayPresenter`. |
+| `SnappedRect` | The snapped window's position and size, not counting invisible resize borders. Set when `State` is `Snapped`. All fields are zero otherwise. |
 
 - `AppWindow.GetCurrentPlacement` returns instances. The object does not change after
   AppWindow returns it.
 - You can read the object on any thread.
-- Rectangles use physical pixels in screen coordinates that span all displays.
+- Rectangles use screen coordinates that span all displays.
   Negative screen coordinates are valid.
-- `WorkArea` and `Dpi` describe the display that `NormalRect` is on. If the AppWindow is
+- `DisplayWorkArea` describes the display that `RestoredRect` is on. If the AppWindow is
   using a `FullScreenPresenter` or `CompactOverlayPresenter`, that's the display the window
   is on.
+- The rectangles and `Scale` use the DPI awareness of the thread that calls
+  `AppWindow.GetCurrentPlacement`. If Windows virtualizes DPI for that thread, AppWindow
+  reports the virtualized values rather than physical values.
 
 ### 4.3. AppWindowPlacementState
 
 ```cs but actually midl3
 enum AppWindowPlacementState
 {
-    Normal = 0,
+    Restored = 0,
     Maximized = 1,
-    Minimized = 2,
-    Snapped = 3,
-    MinimizedFromMaximized = 4,
-    MinimizedFromSnapped = 5,
+    Snapped = 2,
 };
 ```
 
-| Value | Minimized | Restore or visible state |
-| --- | --- | --- |
-| `Normal` | No | Normal |
-| `Maximized` | No | Maximized |
-| `Minimized` | Yes | Normal |
-| `Snapped` | No | Snapped |
-| `MinimizedFromMaximized` | Yes | Maximized |
-| `MinimizedFromSnapped` | Yes | Snapped |
+`State` is the window's state when it isn't minimized. If the window is minimized, `State`
+is the state it returns to when it's no longer minimized. If the AppWindow is using a
+`FullScreenPresenter` or `CompactOverlayPresenter`, `State` is the windowed state from
+before it entered that presenter. See
+[AppWindow.GetCurrentPlacement](#41-appwindowgetcurrentplacement).
 
-AppWindow cannot always tell that a minimized window was snapped. For a snapped window that is
-minimized, AppWindow can report `Minimized` with an all-zero `SnappedRect`.
+| Value | Meaning |
+| --- | --- |
+| `Restored` | The window uses its restored position and size, `RestoredRect`. |
+| `Maximized` | The window is maximized. |
+| `Snapped` | The window is snapped at `SnappedRect`. |
+
+AppWindow might not be able to tell that a minimized window was snapped before it was
+minimized. In that case, `State` is `Restored`.
 
 **WinUI APIs (`Microsoft.UI.Xaml`)**
 
@@ -465,6 +470,13 @@ only copy of application state.
 For more about package identity, see
 [Package identity](https://learn.microsoft.com/windows/apps/desktop/modernize/package-identity-overview).
 
+<a id="errors-and-constraints"></a>
+
+**Errors and constraints**
+
+- A `PlacementId` can be up to 4,020 characters long. If you set a longer ID, the setter
+  throws an `E_INVALIDARG` exception.
+
 ### 4.5. Window.Activate
 
 ```cs but actually midl3
@@ -487,16 +499,16 @@ the first `Activate()`, for example with `AppWindow.Show()`, WinUI does not appl
 placement. If your app hides the window again before the first `Activate()`, WinUI restores
 as usual.
 
-| Saved `State` | Restored state |
-| --- | --- |
-| `Normal` | Normal, at `NormalRect`. |
-| `Maximized` | Maximized. `NormalRect` is the restore bounds. |
-| `Minimized` | Normal, at `NormalRect`. |
-| `Snapped` | Snapped, at `SnappedRect`, if Windows snaps the window. Otherwise normal, at `NormalRect`. |
-| `MinimizedFromMaximized` | Maximized. `NormalRect` is the restore bounds. |
-| `MinimizedFromSnapped` | Snapped, at `SnappedRect`, if Windows snaps the window. Otherwise normal, at `NormalRect`. |
+`Window.Activate()` never reopens a window minimized. WinUI uses the saved `State` to choose
+how to reopen the window, and ignores `IsMinimized`.
 
-- WinUI does not restore a minimized, FullScreen, or CompactOverlay state. If the window
+| Saved `State` | How WinUI reopens the window |
+| --- | --- |
+| `Restored` | At `RestoredRect`. |
+| `Maximized` | Maximized. The window returns to `RestoredRect` when the user restores it. |
+| `Snapped` | At `SnappedRect` if Windows snaps the window. Otherwise, at `RestoredRect`. |
+
+- WinUI does not restore a FullScreen or CompactOverlay state. If the window
   closed full screen or in compact overlay, WinUI restores its underlying windowed placement.
 - Whether Windows snaps the window can depend on the Windows version and the user's snap
   settings.
@@ -511,7 +523,8 @@ can't apply the saved placement, WinUI shows the window at its current placement
 WinUI adjusts the restored placement to fit the current displays. For example, WinUI can:
 
 - Move the window to another display if the original display is disconnected.
-- Adjust the window's size when display scaling changes.
+- Adjust the window's size when the display it opens on has a different scale than when
+  its placement was saved.
 - Move or resize the window so that it fits in the display's work area.
 
 The exact result depends on the display configuration and the Windows version.
@@ -527,12 +540,9 @@ namespace Microsoft.UI.Windowing
     [contract(Microsoft.Foundation.WindowsAppSDKContract, 2.8)]
     enum AppWindowPlacementState
     {
-        Normal = 0,
+        Restored = 0,
         Maximized = 1,
-        Minimized = 2,               // Minimized; restores to Normal.
-        Snapped = 3,
-        MinimizedFromMaximized = 4,  // Minimized; restores to Maximized.
-        MinimizedFromSnapped = 5,    // Minimized; restores to Snapped.
+        Snapped = 2,
     };
 
     // A read-only snapshot. AppWindow.GetCurrentPlacement returns instances.
@@ -540,10 +550,11 @@ namespace Microsoft.UI.Windowing
     [marshaling_behavior(agile)]
     runtimeclass AppWindowPlacementDetails
     {
-        Windows.Graphics.RectInt32 NormalRect { get; };
-        Windows.Graphics.RectInt32 WorkArea { get; };
-        Int32 Dpi { get; };
+        Windows.Graphics.RectInt32 RestoredRect { get; };
+        Windows.Graphics.RectInt32 DisplayWorkArea { get; };
+        Single Scale { get; };
         AppWindowPlacementState State { get; };
+        Boolean IsMinimized { get; };
         Windows.Graphics.RectInt32 SnappedRect { get; };
     };
 
@@ -597,8 +608,10 @@ shape and other experimental placement members on AppWindow. These APIs fall int
 | Experimental API | Stable shape |
 | --- | --- |
 | `AppWindow.GetCurrentPlacement` | Kept. Returns the reshaped `AppWindowPlacementDetails`. |
-| `AppWindowPlacementDetails.NormalRect`, `WorkArea`, `Dpi` | Kept, with the meanings in [4.2](#42-appwindowplacementdetails). |
-| `AppWindowPlacementDetails.ShowCmd` | Replaced by `State`. |
+| `AppWindowPlacementDetails.NormalRect` | Renamed to `RestoredRect`. |
+| `AppWindowPlacementDetails.WorkArea` | Renamed to `DisplayWorkArea`. |
+| `AppWindowPlacementDetails.Dpi` | Replaced by `Single Scale`, the window's DPI divided by 96. |
+| `AppWindowPlacementDetails.ShowCmd` | Replaced by `State` and `IsMinimized`. |
 | `AppWindowPlacementDetails.Flags` (`PlacementInfo`) | Replaced by `State`. |
 | `AppWindowPlacementDetails.ArrangeRect` | Replaced by `SnappedRect`. |
 
@@ -620,13 +633,13 @@ shape and other experimental placement members on AppWindow. These APIs fall int
 
 | Item | Type | Detail |
 | --- | --- | --- |
-| Minimized from snapped | Limitation | `MinimizedFromSnapped` is best effort. Win32 has no reliable signal that a minimized window restores to snapped, because `IsWindowArranged` returns false while the window is minimized. `AppWindow.GetCurrentPlacement` can report `Minimized` with an all-zero `SnappedRect`. On Windows 10, the reported bounds are offscreen, so WinUI does not save and keeps the previous saved placement. On Windows 11, Windows reports the window as minimized from normal, so WinUI saves `Minimized` with the normal bounds and replaces the previous saved placement. The window then reopens normal, not snapped. |
+| Minimized from snapped | Limitation | AppWindow might not detect that a window was snapped before it was minimized. WinUI might then reopen the window at `RestoredRect` instead of snapped. |
 | `AppInstance.Restart` | Limitation | Restart does not close windows first, so WinUI does not save. Call `Window.Close()` before `Restart`. |
 | Windows that share a `PlacementId` | Limitation | WinUI does not cascade them, so they open on top of each other. The last successful save wins. |
 | Startup hints | Limitation | WinUI ignores `STARTUPINFO` hints, such as a launch request to start maximized or minimized. |
 | Full screen | By design | WinUI does not restore full screen. The window restores to its windowed placement underneath. |
-| Borderless window that covers a display | Limitation | If a window uses `OverlappedPresenter` with no border or title bar and covers a whole display, Windows reports it as full screen. Its normal bounds are not reliable, so WinUI does not save and keeps the previous saved placement. Use the FullScreen presenter instead. |
-| Snapping turned off | Limitation | When the Windows snap setting is off, Windows 10 restores a snapped saved placement at its normal bounds. Windows 11 restores the snap. |
+| Borderless window that covers a display | Limitation | If a window uses `OverlappedPresenter` with no border or title bar and covers a whole display, Windows reports it as full screen. Its restored bounds are not reliable, so WinUI does not save and keeps the previous saved placement. Use the FullScreen presenter instead. |
+| Snapping turned off | Limitation | When the Windows snap setting is off and the saved state is `Snapped`, WinUI reopens the window at `RestoredRect` on Windows 10. On Windows 11, WinUI reopens it snapped. |
 | Windows that are not resizable | Limitation | On Windows 11, WinUI keeps the window's current size. On Windows 10, WinUI can apply the saved size, so the window can extend beyond the work area. |
 
 ### Implementation and compatibility notes
