@@ -22,13 +22,14 @@ class HumanSignoffTests(unittest.TestCase):
     def test_one_missing_stays_pending_and_names_them(self):
         state, text = human_signoff(REQUIRED, "agent", [review("reviewer-a", "APPROVED")], "h2")
         self.assertEqual(state, "pending")
-        self.assertIn("reviewer-b", text)
+        self.assertEqual(text, "1 of 2 required sign-offs on the latest commit")
+        self.assertNotIn("reviewer", text, "public status text never names reviewers")
 
     def test_approval_of_older_commit_does_not_count(self):
         state, text = human_signoff(REQUIRED, "agent", [review("reviewer-a", "APPROVED", "h1"),
                                                          review("reviewer-b", "APPROVED")], "h2")
         self.assertEqual(state, "pending")
-        self.assertIn("reviewer-a", text)
+        self.assertNotIn("reviewer", text)
 
     def test_later_changes_requested_or_dismissal_revokes(self):
         reviews = [review("reviewer-a", "APPROVED"), review("reviewer-b", "APPROVED"),

@@ -82,6 +82,6 @@
   },
   "humanSignoff": {
     "enabled": true,
-    "note": "Logins come from repository variable STAGING_REQUIRED_SIGNOFFS (comma-separated). Each must approve the PR's latest commit; a required login that authored the PR counts as signed off. Empty list: the check stays pending."
+    "note": "Logins come from repository secret STAGING_REQUIRED_SIGNOFFS (comma-separated). Each must approve the PR's latest commit; a required login that authored the PR counts as signed off. Empty list: the check stays pending."
   }
 }

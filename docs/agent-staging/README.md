@@ -1,5 +1,7 @@
 # Agentic staging branch
 
+To submit a change, see [contributing.md](contributing.md).
+
 Agent-authored PRs land in `staging/agentic_signoff` with a reduced, scheduled validation instead of the full
 per-PR pipeline. Staging is promoted to `main` daily through the existing, unchanged `WinUI-GitHub-PR` pipeline
 plus two human area experts.
@@ -13,7 +15,7 @@ plus two human area experts.
    authors. Security-sensitive PRs also need the `security-signoff` label. Merges are squash-only.
    **Current setting:** the agent reviewers are a placeholder that approves immediately, and every PR also needs
    the human sign-off check `staging-human-signoff`: each login in the repository variable
-   `STAGING_REQUIRED_SIGNOFFS` must approve the PR's latest commit (a required login that
+   `STAGING_REQUIRED_SIGNOFFS` (a repository secret) must approve the PR's latest commit (a required login that
    authored the PR counts as signed off). Both come from the `Staging Merge Gate` workflow. Independently of any
    workflow, the staging ruleset also requires at least one approval from the sign-off team and approval of the
    most recent push by someone other than its pusher.
