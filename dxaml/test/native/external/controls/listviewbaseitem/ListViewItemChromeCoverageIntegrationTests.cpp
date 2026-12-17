@@ -1803,14 +1803,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::WindowHelper->WaitForIdle();
             VERIFY_ARE_EQUAL(4.0, cornerRadius);
 
-            // The middle of each of the four edges, inside the 3px border.
-            auto verifyEdges = [&](xaml_primitives::SelectorItem^ item, const wchar_t* label, BYTE r, BYTE g, BYTE b)
+            // The middle of each of the four edges, "inset" pixels in from the edge (inside the border).
+            auto verifyEdges = [&](xaml_primitives::SelectorItem^ item, const wchar_t* label, BYTE r, BYTE g, BYTE b, double inset = 1.5)
             {
                 auto capture = CaptureElement(item);
                 const double w = capture->width;
                 const double h = capture->height;
                 const struct { const wchar_t* edge; double fx; double fy; } points[] = {
-                    { L"left", 1.5 / w, 0.5 }, { L"top", 0.5, 1.5 / h }, { L"right", (w - 1.5) / w, 0.5 }, { L"bottom", 0.5, (h - 1.5) / h } };
+                    { L"left", inset / w, 0.5 }, { L"top", 0.5, inset / h }, { L"right", (w - inset) / w, 0.5 }, { L"bottom", 0.5, (h - inset) / h } };
                 for (const auto& point : points)
                 {
                     ::Windows::UI::Color color = {};
@@ -1828,6 +1828,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             RunOnUIThread([&]() { roundedItem->BorderBrush = Solid(255, 0, 0, 255); });
             TestServices::WindowHelper->WaitForIdle();
             verifyEdges(roundedItem, L"CornerRadius=4 presenter, runtime BorderBrush", 0, 0, 255);
+
+            // A 1px border (thinner than the ~1.17px a radius-4 corner clip cuts in along the diagonal) is still drawn
+            // along all four straight edges. Known limitation, not checked here: the square border is clipped by the
+            // rounded corners, so a thin border has a small gap at each corner instead of a continuous rounded outline.
+            RunOnUIThread([&]() { roundedItem->BorderThickness = xaml::ThicknessHelper::FromUniformLength(1); });
+            TestServices::WindowHelper->WaitForIdle();
+            verifyEdges(roundedItem, L"CornerRadius=4 presenter, BorderThickness=1", 0, 0, 255, 0.5);
         }
     }
 

@@ -91,7 +91,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ItemBorderBrushIsDrawnWithRoundedCorners)
-            TEST_METHOD_PROPERTY(L"Description", L"GitHub #6595: a ListView or GridView item's BorderBrush and BorderThickness are drawn along its edges both when the item presenter's CornerRadius is 4 (the value the default ListViewItem/GridViewItem templates use) and when it is 0, and a BorderBrush changed at runtime on the rounded item is drawn.")
+            TEST_METHOD_PROPERTY(L"Description", L"GitHub #6595: a ListView or GridView item's BorderBrush and BorderThickness are drawn along its edges both when the item presenter's CornerRadius is 4 (the value the default ListViewItem/GridViewItem templates use) and when it is 0, a BorderBrush changed at runtime on the rounded item is drawn, and a 1px BorderThickness on the rounded item is drawn along all four straight edges (its corners are a known limitation).")
         END_TEST_METHOD()
     };
 
