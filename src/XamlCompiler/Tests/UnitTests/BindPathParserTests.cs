@@ -451,6 +451,15 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void ParsePath_ResolvesArgumentCountBeforeReportingHiddenProtectedOverload()
+        {
+            // The first overload is a protected override hidden by the generic overload, but the
+            // two-argument binding selects the public overload instead. Main accepts this call.
+            TestParsePathExpectSuccess(
+                "<TextBlock Text='{x:Bind ProtectedArity.DescribeArity(1, 2)}'/>");
+        }
+
+        [TestMethod]
         public void ParsePath_FunctionPathParameterTypeIsNotChecked()
         {
             // Pins main's behavior: the type of a path argument is not checked against the parameter

@@ -32,6 +32,12 @@ namespace LibManagedDll
         public string DescribeSpecific<T>(T value) { return "generic"; }
     }
 
+    public class ClassWithPrivateGenericOverload
+    {
+        public string DescribePrivate(ConversionTarget value) { return value.Value; }
+        private string DescribePrivate<T>(T value) { return "generic"; }
+    }
+
     public class ClassWithHiddenProperty
     {
         public string Hidden { get; }
@@ -130,6 +136,18 @@ namespace LibManagedDll
     {
         public void OnProtectedClick<T>(object sender, T args) { }
         public void SetProtected<T>(T value) { }
+    }
+
+    public class ProtectedArityBase
+    {
+        protected virtual string DescribeArity(object value) { return "protected"; }
+    }
+
+    public class ProtectedArityOverride : ProtectedArityBase
+    {
+        protected override string DescribeArity(object value) { return "override"; }
+        public string DescribeArity(int first, int second) { return "public"; }
+        public string DescribeArity<T>(T value) { return "generic"; }
     }
 
     public class GenericVirtualBase<T>
@@ -305,6 +323,10 @@ namespace LibManagedDll
         public string DescribeLiteralConversion<T>(T value, string text) { return "generic"; }
 
         public ClassWithMoreSpecificOverload MoreSpecificOverloads { get; }
+
+        public ClassWithPrivateGenericOverload PrivateGenericOverloads { get; }
+
+        public ProtectedArityOverride ProtectedArity { get; }
 
         // Excluding the generic overload must not rename the last one to collide with Collide1.
         public string Collide() { return "Collide()"; }

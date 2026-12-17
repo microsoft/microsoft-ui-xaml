@@ -231,6 +231,19 @@ namespace UnitTests
                 @"global::System\.String result = instance\.DescribeSpecific\(p0\);");
         }
 
+        [TestMethod]
+        public void FunctionBinding_PrivateGenericPreservesImplicitConversion_VisualBasic()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind PrivateGenericOverloads.DescribePrivate(ConversionValue)}'/>",
+                CodeGenLanguage.VisualBasic);
+
+            // The bindings class cannot access this unrelated class's private generic overload.
+            // Main's call uses the widening conversion and displays "implicit"; CType to the
+            // selected parameter type instead uses the narrowing operator and displays "explicit".
+            AssertGenerated(code, @"instance\.DescribePrivate\(p0\)");
+        }
+
         /// <summary>
         /// The binding from issue #9030, with the generic overloads declared first in the same order:
         /// a named CheckBox's IsChecked passed to the non generic bool overload.
