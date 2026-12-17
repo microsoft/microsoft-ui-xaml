@@ -409,6 +409,35 @@ namespace UnitTests
         }
 
         /// <summary>
+        /// A virtual method of a generic base class may be listed with the class's type parameter in
+        /// its signature. The override still belongs to that base class, next to the generic overload.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_PinsOverrideCallThroughGenericBaseClass()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind ClosedOverride.DescribeTyped(StringProperty)}'/>", CodeGenLanguage.CSharp);
+
+            AssertGenerated(code,
+                @"global::System\.String result = instance\.DescribeTyped\(\(global::System\.Object\)p0\);");
+        }
+
+        /// <summary>
+        /// Pins main's behavior, unrelated to generic overloads: overloads are named after their
+        /// index, so CollideMain(object) and the separate CollideMain1(object) get the same name and
+        /// the two bindings share one function. Tracked as a separate follow-up.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_IndexNamedOverloadSharesNameAsOnMain()
+        {
+            string code = GenerateBindings(
+                "<StackPanel><TextBlock Text='{x:Bind CollideMain(IntValue)}'/><TextBlock Text='{x:Bind CollideMain1(IntValue)}'/></StackPanel>",
+                CodeGenLanguage.CSharp);
+
+            Assert.AreEqual(1, Regex.Matches(code, @"this\.dataRoot\.CollideMain1?\(p0\);").Count, code);
+        }
+
+        /// <summary>
         /// An override of a generic virtual method belongs to the class of that virtual method, next
         /// to the selected non generic overload, so the arguments are cast.
         /// </summary>

@@ -103,6 +103,27 @@ namespace LibManagedDll
         public virtual string DescribeGenericVirtual<T>(T value) { return "generic"; }
     }
 
+    public class ProtectedBaseOverload
+    {
+        protected string DescribeProtected(object value) { return "protected"; }
+    }
+
+    public class GenericHidingProtectedOverload : ProtectedBaseOverload
+    {
+        public T DescribeProtected<T>(T value) { return value; }
+    }
+
+    public class GenericVirtualBase<T>
+    {
+        public virtual string DescribeTyped(T value) { return "base"; }
+        public string DescribeTyped<U>(U value) { return "generic"; }
+    }
+
+    public class ClosedGenericOverride : GenericVirtualBase<object>
+    {
+        public override string DescribeTyped(object value) { return "override"; }
+    }
+
     public class OverrideOfGenericVirtual : BaseWithGenericVirtual
     {
         public override string DescribeGenericVirtual<T>(T value) { return "override-generic"; }
@@ -272,6 +293,16 @@ namespace LibManagedDll
         public OverrideOfSameSignatureVirtual OverrideOfSameSignature { get; }
 
         public OverrideOfGenericVirtual GenericVirtualOverride { get; }
+
+        public GenericHidingProtectedOverload ProtectedHidden { get; }
+
+        public ClosedGenericOverride ClosedOverride { get; }
+
+        // Overloads are named after their index, so CollideMain(object) and CollideMain1(object) share a
+        // name. This predates generic overload support and is kept as on main.
+        public string CollideMain() { return "CollideMain()"; }
+        public string CollideMain(object value) { return "CollideMain(object)"; }
+        public string CollideMain1(object value) { return "CollideMain1(object)"; }
 
         public static explicit operator Thickness(BindPathParserClass instance)
         {

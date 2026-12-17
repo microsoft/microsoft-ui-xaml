@@ -417,6 +417,33 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void ParsePath_Event_MethodHidingInheritedProperty()
+        {
+            // The hidden base property is not an overload, so the handler is not overloaded.
+            TestParsePathExpectSuccess("<Button Click='{x:Bind HidingClass.Hidden}'/>");
+        }
+
+        [TestMethod]
+        public void ParsePath_FunctionGenericOverloadHidesProtectedMethod()
+        {
+            // The call would have to go through the base class, where the protected method can't be
+            // reached from the generated code, so the binding is reported instead of crashing.
+            TestParsePathExpectOneError("<TextBlock Text='{x:Bind ProtectedHidden.DescribeProtected(StringProperty)}'/>",
+                "WMC1110", "Invalid binding path 'ProtectedHidden.DescribeProtected(StringProperty)' : Cannot call protected method " +
+                "'DescribeProtected' because a generic overload on a class derived from 'ProtectedBaseOverload' hides it. " +
+                "Make the method public or give the generic overload another name.");
+        }
+
+        [TestMethod]
+        public void ParsePath_FunctionPathParameterTypeIsNotChecked()
+        {
+            // Pins main's behavior: the type of a path argument is not checked against the parameter
+            // (CreateFunctionStep tests the reflected Parameter instead of the argument), so this
+            // parses and only the generated code fails to build. Tracked as a separate follow-up.
+            TestParsePathExpectSuccess("<TextBlock Text='{x:Bind FormatTitle(IntValue)}'/>");
+        }
+
+        [TestMethod]
         public void ParsePath_FunctionParameterType_QuotedString()
         {
             TestParsePathExpectSuccess("<TextBlock Text=\"{x:Bind FormatTitle('SDE')}\"/>");
