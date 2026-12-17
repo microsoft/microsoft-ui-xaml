@@ -2949,7 +2949,9 @@ this.Write(@"::RoutedEventArgs^)
 this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
 
 this.Write(@"::FrameworkElement^>(sender)->Loaded -= *token;
-                if (owner.Resolve<::XamlBindingInfo::XamlBindings>() != nullptr && this->_isInitialized)
+                // Keep the wrapper that owns these bindings alive for the whole update: updating can call back into the app.
+                ::XamlBindingInfo::XamlBindings^ owningBindings = owner.Resolve<::XamlBindingInfo::XamlBindings>();
+                if (owningBindings != nullptr && this->_isInitialized)
                 {
                     this->CompleteUpdate(NOT_PHASED);
                 }

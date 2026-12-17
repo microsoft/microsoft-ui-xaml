@@ -139,7 +139,8 @@ namespace UnitTests
                 @"\*token = element->Loaded \+= ref new [\w:]+::RoutedEventHandler\(\s*" +
                 @"\[this, owner, token\]\(::Platform::Object\^ sender, [\w:]+::RoutedEventArgs\^\)\s*\{\s*" +
                 @"safe_cast<[\w:]+::FrameworkElement\^>\(sender\)->Loaded -= \*token;\s*" +
-                @"if \(owner\.Resolve<::XamlBindingInfo::XamlBindings>\(\) != nullptr && this->_isInitialized\)\s*\{\s*" +
+                @"(//[^\r\n]*\s*)?::XamlBindingInfo::XamlBindings\^ owningBindings = owner\.Resolve<::XamlBindingInfo::XamlBindings>\(\);\s*" +
+                @"if \(owningBindings != nullptr && this->_isInitialized\)\s*\{\s*" +
                 @"this->CompleteUpdate\(NOT_PHASED\);\s*\}\s*\}\);\s*\}");
         }
 
