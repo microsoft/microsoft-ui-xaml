@@ -1421,12 +1421,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         // Clicks near the top-left corner of the container instead of relying on the OS-dependent automation default click point.
         private static void ClickInsideItemContainer(UIObject itemContainer)
         {
-            Rectangle itemBounds = itemContainer.BoundingRectangle;
+            Rectangle itemBounds = WaitForStableItemContainerBounds(itemContainer);
             Log.Comment("ItemContainer bounds: X={0}, Y={1}, Width={2}, Height={3}", itemBounds.X, itemBounds.Y, itemBounds.Width, itemBounds.Height);
             InputHelper.LeftClick(
                 itemContainer,
                 Math.Min(20.0, itemBounds.Width / 2.0),
                 Math.Min(20.0, itemBounds.Height / 2.0));
+        }
+
+        // When system animations are enabled, the layout's default ItemCollectionTransitionProvider scales inserted items
+        // in from 0 (after a delay) and translates moved items. Until that finishes the container reports empty or changing
+        // bounds and cannot be hit-tested, so wait for non-empty bounds that are stable across two polls.
+        private static Rectangle WaitForStableItemContainerBounds(UIObject itemContainer)
+        {
+            TimeSpan timeout = TimeSpan.FromSeconds(5);
+            TimeSpan pollInterval = TimeSpan.FromMilliseconds(100);
+            var stopwatch = global::System.Diagnostics.Stopwatch.StartNew();
+            Rectangle previousBounds = Rectangle.Empty;
+            Rectangle bounds = itemContainer.BoundingRectangle;
+
+            while ((bounds.Width <= 0 || bounds.Height <= 0 || bounds != previousBounds) && stopwatch.Elapsed < timeout)
+            {
+                global::System.Threading.Thread.Sleep(pollInterval);
+                previousBounds = bounds;
+                bounds = itemContainer.BoundingRectangle;
+            }
+
+            Verify.IsTrue(bounds.Width > 0 && bounds.Height > 0, "Verifying that the ItemContainer has non-empty, settled bounds");
+            return bounds;
         }
 
         private void InvokeButtonAndWaitForStatus(Button button, Edit statusTextBox, string expectedStatus)
