@@ -482,6 +482,8 @@ public:
     // XAML's providers report ProviderOptions_UseComThreading. If the app's UI thread is in the MTA, COM doesn't
     // marshal UIA calls to it, so UIA calls the providers directly on its own threads. The XAML tree and the
     // ContentIsland only work on the UI thread, so the providers only serve UIA calls there.
+    // Guards check this before reading any other member (m_fInitialized, m_pUIAWindowValidator, ...): the UI thread
+    // updates those during shutdown, so reading them from another thread first would be a data race.
     DWORD GetOwnerThreadId() const { return m_ownerThreadId; }
     bool IsOnOwnerThread() const { return ::GetCurrentThreadId() == m_ownerThreadId; }
 
@@ -612,10 +614,11 @@ public:
     }
 
     // Also invalid off the UI thread (see CUIAWindow::IsOnOwnerThread). This guards every CUIAWrapper and pattern
-    // wrapper call. It doesn't dereference m_pUIAWindow, which the UI thread can release meanwhile.
+    // wrapper call. The thread check comes first: m_pUIAWindow is cleared by Invalidate() on the UI thread, so
+    // another thread must not read it at all.
     XINT32 IsValid() override
     {
-        return (m_pUIAWindow && ::GetCurrentThreadId() == m_ownerThreadId) ? TRUE/* valid UIA Window */ : FALSE/* invalid */;
+        return (::GetCurrentThreadId() == m_ownerThreadId && m_pUIAWindow) ? TRUE/* valid UIA Window */ : FALSE/* invalid */;
     }
 
 private:
