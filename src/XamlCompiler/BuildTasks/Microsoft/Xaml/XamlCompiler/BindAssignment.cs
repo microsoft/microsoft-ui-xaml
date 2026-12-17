@@ -495,11 +495,6 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 }
 
                 MethodStep bindBackMethodStep = this.BindBackStep as MethodStep;
-                if (bindBackMethodStep.HiddenOverloadError != null)
-                {
-                    issues.Add(new BindAssignmentValidationError(this.bindItem, bindBackMethodStep.HiddenOverloadError));
-                    return false;
-                }
                 if ( bindBackMethodStep.Parameters.Count != 1 || 
                      !this.MemberType.CanAssignDirectlyTo(bindBackMethodStep.Parameters[0].ParameterType))
                 {

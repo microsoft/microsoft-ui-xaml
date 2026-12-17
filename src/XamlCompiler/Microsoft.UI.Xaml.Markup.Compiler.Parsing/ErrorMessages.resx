@@ -142,9 +142,6 @@
   <data name="GenericMethodNotSupported" xml:space="preserve">
     <value>Generic method '{0}' cannot be used in a binding path.</value>
   </data>
-  <data name="HiddenProtectedMethod" xml:space="preserve">
-    <value>Cannot call protected method '{0}' because a generic overload on a class derived from '{1}' hides it. Make the method public or give the generic overload another name.</value>
-  </data>
   <data name="InvalidCast" xml:space="preserve">
     <value>Unable to cast type '{0}' to '{1}'.  Use a converter or function binding to change the type.</value>
   </data>

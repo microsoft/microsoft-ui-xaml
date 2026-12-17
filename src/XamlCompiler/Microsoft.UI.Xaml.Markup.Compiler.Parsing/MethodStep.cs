@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Globalization;
 using System.Reflection;
 using System.Xaml;
 using Microsoft.UI.Xaml.Markup.Compiler.Lmr;
@@ -89,6 +88,15 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 ? memberInfos.OfType<MethodInfo>().Where(m => m.IsGenericMethodDefinition && m.IsPublic && AppliesToAnyArguments(m, argumentCount)).ToArray()
                 : new MethodInfo[0];
             Type selectedType = CSharpDeclaringType(selectedMethod);
+
+            // A generic overload on a derived class can only be avoided by calling through the base
+            // class, which can't reach a protected method from the generated bindings class. The
+            // call is then left as on main, where it reaches the accessible generic overload.
+            bool isProtected = selectedMethod.IsFamily || selectedMethod.IsFamilyAndAssembly || selectedMethod.IsFamilyOrAssembly;
+            if (isProtected && competingGenericOverloads.Any(m => CSharpDeclaringType(m).IsSubclassOf(selectedType)))
+            {
+                competingGenericOverloads = new MethodInfo[0];
+            }
             CastsArgumentsInCSharp = competingGenericOverloads.Any(m => IsSameType(CSharpDeclaringType(m), selectedType));
             CastsArgumentsInVisualBasic = competingGenericOverloads.Any(m =>
                 IsSameType(CSharpDeclaringType(m), selectedType) || selectedType.IsSubclassOf(CSharpDeclaringType(m)));
@@ -98,17 +106,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             // class can hide it even when the arguments are cast to its parameter types.
             if (competingGenericOverloads.Any(m => CSharpDeclaringType(m).IsSubclassOf(selectedType)))
             {
-                // The call goes through the base class, which can't reach a protected method from
-                // the generated bindings class. Report it rather than generate code that doesn't
-                // build, once this is the overload the binding ends up using.
-                if (!selectedMethod.IsStatic && (selectedMethod.IsFamily || selectedMethod.IsFamilyAndAssembly || selectedMethod.IsFamilyOrAssembly))
-                {
-                    HiddenOverloadError = string.Format(CultureInfo.CurrentCulture, ErrorMessages.HiddenProtectedMethod, selectedMethod.Name, selectedType.Name);
-                }
-                else
-                {
-                    CallReceiverType = selectedType;
-                }
+                CallReceiverType = selectedType;
             }
             IsStatic = selectedMethod.IsStatic;
             OwnerType = ownerType;
@@ -123,13 +121,6 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         /// when the receiver can be used as is.
         /// </summary>
         public Type CallReceiverType { get; }
-
-        /// <summary>
-        /// Set when the selected overload can't be called from the generated code because a generic
-        /// overload on a derived class hides it and it is protected. Bindings that use this overload
-        /// report it as an error.
-        /// </summary>
-        public string HiddenOverloadError { get; }
 
         // Overload resolution treats an override as a member of the class that introduced the virtual
         // method, so that is the class that counts when comparing where overloads are declared.
