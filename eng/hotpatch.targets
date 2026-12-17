@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Baseline requirements apply to native product code, including libraries linked into the runtime. -->
+  <ItemDefinitionGroup Condition="'$(MSBuildProjectExtension)' == '.vcxproj' and '$(Configuration)' == 'Release' and '$(TestCode)' != 'true' and '$(ResourceOnlyDll)' != 'true' and '$(ExperimentalClang)' != 'true' and ('$(Platform)' == 'Win32' or '$(Platform)' == 'x64' or '$(Platform)' == 'ARM64' or '$(Platform)' == 'ARM64EC')">
+    <ClCompile>
+      <DebugInformationFormat>OldStyle</DebugInformationFormat>
+      <CreateHotpatchableImage Condition="'$(Platform)' == 'Win32'">true</CreateHotpatchableImage>
+    </ClCompile>
+    <Link Condition="'$(ConfigurationType)' == 'DynamicLibrary'">
+      <GenerateDebugInformation>DebugFull</GenerateDebugInformation>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateMapFile>true</GenerateMapFile>
+      <AdditionalOptions>%(AdditionalOptions) /INCREMENTAL:NO /DEBUGTYPE:CV,FIXUP,PDATA /FUNCTIONPADMIN:6 /PDBINJECT:MAPFILE /HOTPATCHCOMPATIBLE</AdditionalOptions>
+      <AdditionalOptions Condition="'$(Platform)' == 'ARM64EC'">%(AdditionalOptions) /ARM64XFUNCTIONPADMINX64:6</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>
