@@ -153,6 +153,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
       if (bindUniverse.NeedsBindingsTracking) { 
             this.Write("            ReleaseAllListeners();\r\n");
       } 
+             foreach (var keptBinding in bindUniverse.BoundElements.SelectMany(e => e.BindAssignments).Where(b => b.HasVisualStateKeptValue)) { Write("            " + keptBinding.ObjectDeferredAssignmentCodeName.CppWinRTName() + "Set = false;\r\n"); }
       foreach (KeyValuePair<int, List<PhaseAssignment>> kvp in bindUniverse.PhaseAssignments.Where(kvp => kvp.Key != 0).OrderBy(kvp => kvp.Key)) { 
           foreach(PhaseAssignment phase in kvp.Value) { 
               if (phase.ConnectionIdElement.CanBeInstantiatedLater) { 

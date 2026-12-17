@@ -1533,6 +1533,7 @@ this.Write(".IDataTemplateComponent.Recycle\r\n");
 this.Write("                Me.bindingsTracking.ReleaseAllListeners()\r\n");
 
              }
+             foreach (var keptBinding in bindUniverse.BoundElements.SelectMany(e => e.BindAssignments).Where(b => b.HasVisualStateKeptValue)) { Write("                Me." + keptBinding.ObjectDeferredAssignmentCodeName.VBName() + "Set = False\r\n"); }
  foreach(KeyValuePair<int, List<PhaseAssignment>> kvp in bindUniverse.PhaseAssignments.Where(kvp => kvp.Key != 0).OrderBy(kvp => kvp.Key)) 
  { 
      foreach(PhaseAssignment phase in kvp.Value) 

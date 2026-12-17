@@ -1338,6 +1338,7 @@ this.Write("\r\n    void Recycle()\r\n    {\r\n");
 this.Write("        ReleaseAllListeners();\r\n");
 
     } 
+             foreach (var keptBinding in bindUniverse.BoundElements.SelectMany(e => e.BindAssignments).Where(b => b.HasVisualStateKeptValue)) { Write("        this->" + keptBinding.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = false;\r\n"); }
  foreach(KeyValuePair<int, List<PhaseAssignment>> kvp in bindUniverse.PhaseAssignments.Where(kvp => kvp.Key != 0).OrderBy(kvp => kvp.Key)) 
  { 
      foreach(PhaseAssignment phase in kvp.Value) 
