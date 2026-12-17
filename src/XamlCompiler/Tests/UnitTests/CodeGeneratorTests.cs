@@ -636,6 +636,44 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void CodeGenerator_VisualStateBinding_RecycledTemplateDoesNotReplayPreviousItem_CSharp()
+        {
+            string code = GenerateVisualStatePage("", CodeGenLanguage.CSharp,
+                "<ContentControl><ContentControl.ContentTemplate><DataTemplate x:DataType='dll:BindPathParserClass'>" +
+                "<UserControl><Grid><VisualStateManager.VisualStateGroups><VisualStateGroup><VisualState>" +
+                "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind SomeButton.IsEnabled, Mode=OneWay}'/>" +
+                "</VisualState.StateTriggers></VisualState></VisualStateGroup></VisualStateManager.VisualStateGroups>" +
+                "</Grid></UserControl></DataTemplate></ContentControl.ContentTemplate></ContentControl>");
+
+            var flags = CSharpSyntaxTree.ParseText(code).GetRoot().DescendantNodes()
+                .OfType<VariableDeclaratorSyntax>()
+                .Where(variable => variable.Identifier.ValueText.EndsWith("IsActiveDeferredValueSet", StringComparison.Ordinal))
+                .ToList();
+            Assert.AreEqual(1, flags.Count,
+                "Expected one per-binding replay-validity flag:" + Environment.NewLine + code);
+            string flag = flags[0].Identifier.ValueText;
+            ClassDeclarationSyntax bindings = flags[0].Ancestors().OfType<ClassDeclarationSyntax>().First();
+            var lifecycleMethods = bindings.Members.OfType<MethodDeclarationSyntax>()
+                .Where(method => method.Identifier.ValueText == "Recycle" ||
+                    method.Identifier.ValueText == "SetDataRoot")
+                .ToList();
+            Assert.AreEqual(2, lifecycleMethods.Count,
+                "Expected the DataTemplate's recycle and data-root replacement paths:" + Environment.NewLine + code);
+
+            // Item A produces true. Recycle, then bind item B whose SomeButton is null and has no
+            // fallback. If B's control re-entry recreates its trigger, A's true must not activate it;
+            // the new trigger should retain false, as main does when the unresolved path is skipped.
+            Assert.IsTrue(lifecycleMethods.SelectMany(method => method.DescendantNodes())
+                .OfType<AssignmentExpressionSyntax>().Any(assignment =>
+                    (assignment.Left is MemberAccessExpressionSyntax member &&
+                        member.Name.Identifier.ValueText == flag ||
+                     assignment.Left is IdentifierNameSyntax name && name.Identifier.ValueText == flag) &&
+                    assignment.Right.IsKind(SyntaxKind.FalseLiteralExpression)),
+                "Recycling or replacing the DataTemplate item must invalidate " + flag +
+                " before a new item's unresolved path can replay the previous item's value:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
         public void CodeGenerator_StateTriggerBinding_TwoWayKeepsLatestTargetValue_VisualBasic()
         {
             string code = GenerateVisualStatePage(TwoWayStateTrigger, CodeGenLanguage.VisualBasic);
