@@ -420,7 +420,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                 if (useMouse)
                 {
                     // MouseDragToTarget is also called with PointerInputType.Pen active, where PointerInput.ClickDrag
-                    // injects via RIMPointerInput and can hit transient Windows error 87 rejections (bug 65248069).
+                    // injects via RIMPointerInput and can hit transient Windows error 87 rejections.
                     TouchInjection.Run("PointerDrag", () =>
                     {
                         PointerInput.Move(startPoint);
