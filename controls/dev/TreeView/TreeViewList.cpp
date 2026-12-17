@@ -182,11 +182,6 @@ void TreeViewList::MoveNodeInto(winrt::TreeViewNode const& node, winrt::TreeView
     }
 }
 
-void TreeViewList::SetDragOverHandledByItem(winrt::DragEventArgs const& args)
-{
-    m_dragOverHandledByItem = args ? winrt::make_weak(args) : winrt::weak_ref<winrt::DragEventArgs>{ nullptr };
-}
-
 void TreeViewList::SetExternalDropItem(winrt::TreeViewItem const& item)
 {
     m_externalDropItem = item ? winrt::make_weak(item) : winrt::weak_ref<winrt::TreeViewItem>{ nullptr };
@@ -201,21 +196,6 @@ winrt::TreeViewItem TreeViewList::TakeExternalDropItem()
 
 void TreeViewList::OnDragOver(winrt::DragEventArgs const& args)
 {
-    // A TreeViewItem un-handled this DragOver (a drag this TreeView didn't start, over the middle of the item) only so
-    // the app's handlers on the item run. For the list it stays handled, as before: no reorder, no change to the
-    // accepted operation, and no further bubbling.
-    if (m_dragOverHandledByItem)
-    {
-        const auto handledByItem = m_dragOverHandledByItem.get();
-        const bool isSameEvent = handledByItem && handledByItem.as<winrt::Windows::Foundation::IUnknown>() == args.as<winrt::Windows::Foundation::IUnknown>();
-        m_dragOverHandledByItem = nullptr;
-        if (isSameEvent)
-        {
-            args.Handled(true);
-            return;
-        }
-    }
-
     if (!args.Handled())
     {
         args.AcceptedOperation(winrt::Windows::ApplicationModel::DataTransfer::DataPackageOperation::None);

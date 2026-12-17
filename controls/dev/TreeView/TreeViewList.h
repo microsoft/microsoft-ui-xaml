@@ -52,7 +52,6 @@ public:
     void ListViewModel(com_ptr<ViewModel> viewModel);
     winrt::TreeViewNode DraggedTreeViewNode() const;
     void DraggedTreeViewNode(winrt::TreeViewNode const& node);
-    void SetDragOverHandledByItem(winrt::DragEventArgs const& args);
     void SetExternalDropItem(winrt::TreeViewItem const& item);
     winrt::TreeViewItem TakeExternalDropItem();
     bool IsContentMode() const;
@@ -73,9 +72,6 @@ private:
     bool m_isMultiselectEnabled{ false };
     tracker_com_ref<ViewModel> m_viewModel{ this };
     tracker_ref<winrt::TreeViewNode> m_draggedTreeViewNode{ this };
-    // The DragOver event that a TreeViewItem left unhandled for its own handlers although ListViewItem had handled it.
-    // Weak, so a DragOver whose later events never reach the list doesn't keep the event (and its source) alive.
-    winrt::weak_ref<winrt::DragEventArgs> m_dragOverHandledByItem{ nullptr };
     // The item that got an external Drop; cleared when the list gets the same Drop.
     winrt::weak_ref<winrt::TreeViewItem> m_externalDropItem{ nullptr };
 };

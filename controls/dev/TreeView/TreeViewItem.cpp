@@ -133,7 +133,6 @@ void TreeViewItem::OnDrop(winrt::DragEventArgs const& args)
         {
             if (const auto treeViewList = treeView->MutableListControl())
             {
-                treeViewList->SetDragOverHandledByItem(nullptr);
                 treeViewList->SetExternalDropItem(*this);
 
                 DispatcherQueue().TryEnqueue(winrt::Microsoft::UI::Dispatching::DispatcherQueueHandler(
@@ -213,17 +212,26 @@ void TreeViewItem::OnDragOver(winrt::DragEventArgs const& args)
 
     // ListViewItem's OnDragOver marks the event handled while the drag is over the middle of the item, so the TreeView
     // doesn't reorder there. That runs before the app's own DragOver handlers on this item and would skip them. For a drag
-    // the TreeView didn't start, leave the event unhandled for the app's handlers on this item, and have the TreeView list
-    // treat it as handled when it bubbles there (TreeViewList::OnDragOver), so the list still doesn't reorder or reset
-    // the accepted operation in the middle of the item. When TreeView.AllowDrop is false the list gets no drag events,
-    // so the event bubbles on to ancestors, as it already does at the item's top and bottom edges; a handler on the item
-    // can mark it handled to stop that.
-    if (!wasHandled && args.Handled() && !IsDragFromOwningTreeView())
+    // the TreeView didn't start, leave the event unhandled for the app's handlers on this item;
+    // OnDragOverAfterItemHandlers marks it handled again after them, so the TreeView list and the item's ancestors still
+    // see it handled, as before.
+    if (!wasHandled && args.Handled() && treeView && !IsDragFromOwningTreeView())
     {
-        if (const auto treeViewList = treeView ? treeView->MutableListControl() : nullptr)
+        args.Handled(false);
+        m_dragOverUnhandledForItemHandlers = winrt::make_weak(args);
+    }
+}
+
+// Added in OnApplyTemplate, after the handlers set on this item in markup, so it runs after them.
+void TreeViewItem::OnDragOverAfterItemHandlers(winrt::IInspectable const& sender, winrt::DragEventArgs const& args)
+{
+    auto item = winrt::get_self<TreeViewItem>(sender.as<winrt::TreeViewItem>());
+    if (const auto unhandledArgs = item->m_dragOverUnhandledForItemHandlers.get())
+    {
+        item->m_dragOverUnhandledForItemHandlers = nullptr;
+        if (unhandledArgs.as<winrt::IInspectable>() == args.as<winrt::IInspectable>())
         {
-            args.Handled(false);
-            treeViewList->SetDragOverHandledByItem(args);
+            args.Handled(true);
         }
     }
 }
@@ -292,7 +300,6 @@ void TreeViewItem::OnDragLeave(winrt::DragEventArgs const& args)
         {
             const auto mutableTreeViewList = treeView->MutableListControl();
             mutableTreeViewList->SetDraggedOverItem(nullptr);
-            mutableTreeViewList->SetDragOverHandledByItem(nullptr);
         }
 
         if (m_expandContentTimer)
@@ -314,6 +321,12 @@ winrt::AutomationPeer TreeViewItem::OnCreateAutomationPeer()
 void TreeViewItem::OnApplyTemplate()
 {
     RecycleEvents();
+
+    if (!m_dragOverAfterItemHandlersAdded)
+    {
+        m_dragOverAfterItemHandlersAdded = true;
+        AddHandler(winrt::UIElement::DragOverEvent(), winrt::box_value(winrt::DragEventHandler(&TreeViewItem::OnDragOverAfterItemHandlers)), false);
+    }
 
     winrt::IControlProtected controlProtected = *this;
     m_selectionBox.set(GetTemplateChildT<winrt::CheckBox>(c_multiSelectCheckBoxName, controlProtected));
