@@ -56,7 +56,8 @@ repository Admin.
 
 LKG tags: target `refs/tags/staging-lkg/*`; rules: creation, update, deletion; bypass: the repository Admin role.
 
-Main (WI-16): every PR into `main` keeps its current policy (squash only; "Allow merge commits" stays off). The promotion
+Main (WI-16): every PR into `main` keeps its current policy (squash only, enforced by the repository ruleset; the
+repository setting "Allow merge commits" is on only so that the ruleset bypass below can use it). The promotion
 is the only true merge: once the promotion PR is approved and green, PromotionMonitor merges it through the PR merge API
 with the `merge` method, bound to the approved head SHA. GitHub allows that method only for bypass actors: the
 repository ruleset that limits `main` to squash gets one bypass actor, a dedicated team whose single member is the
