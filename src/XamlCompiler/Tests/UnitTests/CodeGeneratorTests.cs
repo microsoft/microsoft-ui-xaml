@@ -250,31 +250,11 @@ namespace Harness
             Assert.IsTrue(nullableCase.Success, "No Nullable<System.Decimal> type entry:" + Environment.NewLine + code);
             StringAssert.Contains(nullableCase.Groups["body"].Value, @"userType.SetBoxedType(GetXamlTypeByName(""System.Decimal""))");
 
-            Match createFromString = Regex.Match(decimalCase.Groups["body"].Value, @"userType\.CreateFromStringMethod = (?<method>[^\r\n]+)");
-            Assert.IsTrue(createFromString.Success, "System.Decimal has no CreateFromStringMethod:" + Environment.NewLine + decimalCase.Value);
-
-            // Compile the generated VB lambda with the .NET Framework VB compiler and run it.
-            string harness = @"
-Namespace Harness
-    Public Delegate Function CreateFromStringMethod(input As String) As Object
-    Public Class DecimalType
-        Public Shared Function Create() As CreateFromStringMethod
-            Dim method As CreateFromStringMethod = " + createFromString.Groups["method"].Value.Trim() + @"
-            Return method
-        End Function
-    End Class
-End Namespace
-";
-            System.CodeDom.Compiler.CompilerResults results;
-            using (var provider = new Microsoft.VisualBasic.VBCodeProvider())
-            {
-                var parameters = new System.CodeDom.Compiler.CompilerParameters(new[] { "System.dll" }) { GenerateInMemory = true };
-                results = provider.CompileAssemblyFromSource(parameters, harness);
-            }
-            Assert.AreEqual(0, results.Errors.Count,
-                string.Join(Environment.NewLine, results.Errors.Cast<System.CodeDom.Compiler.CompilerError>()) + Environment.NewLine + harness);
-
-            AssertDecimalCreateFromString((Delegate)results.CompiledAssembly.GetType("Harness.DecimalType").GetMethod("Create").Invoke(null, null));
+            // The generated VB provider is compiled and checked in the DecimalLibVB regression project
+            // (CodegenTests.Codegen_VisualBasicDecimalProvider); here only the generated branch is checked.
+            StringAssert.Contains(decimalCase.Groups["body"].Value,
+                "userType.CreateFromStringMethod = Function(x) DirectCast(Global.System.Decimal.Parse(x, Global.System.Globalization.NumberStyles.Float, Global.System.Globalization.CultureInfo.InvariantCulture), Object)",
+                "System.Decimal has no CreateFromStringMethod:" + Environment.NewLine + decimalCase.Value);
         }
 
         [TestMethod]

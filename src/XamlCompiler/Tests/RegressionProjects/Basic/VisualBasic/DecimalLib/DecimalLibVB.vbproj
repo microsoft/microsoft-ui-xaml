@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Microsoft Corporation.
+ Licensed under the MIT License. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <Sdk Name="Microsoft.Build.CentralPackageVersions" Version="2.0.1" />
+  <Import Project="$(CommonFilesPath)ClassLibraryPreamble.cs.props" />
+
+  <!-- A Visual Basic WinUI library: the normal test build runs the XAML compiler's VB generators on
+       it and compiles the generated XamlTypeInfo.g.vb with Option Strict On. -->
+  <PropertyGroup>
+    <RootNamespace>DecimalLibVB</RootNamespace>
+    <AssemblyName>DecimalLibVB</AssemblyName>
+    <OptionStrict>On</OptionStrict>
+    <!-- The .NET reference pack has no Microsoft.VisualBasic.dll for vbc's default runtime reference. -->
+    <VBRuntime>Embed</VBRuntime>
+    <!-- eng\muxfinalrelease.props appends C#-style ';'-separated constants; vbc needs ','. -->
+    <DefineConstants>$(DefineConstants.Replace(';', ',').Trim(','))</DefineConstants>
+  </PropertyGroup>
+
+</Project>
