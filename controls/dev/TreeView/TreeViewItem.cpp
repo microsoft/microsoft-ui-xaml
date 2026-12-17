@@ -125,8 +125,9 @@ void TreeViewItem::OnDrop(winrt::DragEventArgs const& args)
     // ListViewItem's OnDragOver made this item the TreeView list's dragged-over item, which shows the PointerOver visual
     // state. Normally the list's OnDrop or this item's OnDragLeave clears that, but neither runs when the list doesn't
     // get the Drop (TreeView.AllowDrop is false, or a handler below the list marks the Drop handled). For a drag the
-    // TreeView didn't start, clear it after the drop has been routed if the list didn't get it, so the item doesn't
-    // stay in PointerOver. When the list does get the Drop, its own cleanup keeps PointerOver if the pointer is on the item.
+    // TreeView didn't start, check after the drop has been routed whether the list got it; see
+    // LeaveDragOverIfDropMissedList. When the list does get the Drop, its own cleanup keeps PointerOver if the pointer is
+    // on the item.
     if (!IsDragFromOwningTreeView())
     {
         if (const auto treeView = AncestorTreeView())
@@ -158,7 +159,13 @@ void TreeViewItem::LeaveDragOverIfDropMissedList(TreeViewList& treeViewList, win
     const winrt::TreeViewItem self = *this;
     if (treeViewList.TakeExternalDropItem() == self)
     {
-        __super::OnDragLeave(args);
+        // The list hasn't got the Drop yet. Clear only if it never will: it gets no drag events (AllowDrop false), or
+        // routing stopped below it (the Drop is handled). Otherwise routing is paused by a deferral taken by a Drop
+        // handler on this item, and the list's OnDrop does the cleanup when it resumes, as without this item-side clear.
+        if (!treeViewList.AllowDrop() || args.Handled())
+        {
+            __super::OnDragLeave(args);
+        }
     }
 }
 
