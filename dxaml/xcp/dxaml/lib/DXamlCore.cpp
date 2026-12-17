@@ -1008,11 +1008,12 @@ _Check_return_ HRESULT DXamlCore::DeinitializeInstance()
     // which crahed on a null UIThreadScheduler in the browser host when a tick came in. Disable ticks first thing to
     // stop that from happening. The JupiterControl will be released later during cleanup. Just stopping ticks is enough,
     // since we're shutting down anyway.
-    m_coreEventListenerCountTarget_TestHook = nullptr;
     if (m_pControl)
     {
         m_pControl->SetTicksEnabled(false);
     }
+
+    m_coreEventListenerCountTarget_TestHook = nullptr;
 
     // Shut down any drag in progress, and delete the DragDrop instance.
     DeleteDragDrop();

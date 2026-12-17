@@ -8,7 +8,6 @@
 #include <wil/result_macros.h>
 #include <SafeEventRegistration.h>
 #include <TestEvent.h>
-#include <ThemeHelper.h>
 #include <wrl.h>
 #include <Microsoft.UI.Xaml.h>
 #include <HostingCoverageXamlTestHooks.h>
