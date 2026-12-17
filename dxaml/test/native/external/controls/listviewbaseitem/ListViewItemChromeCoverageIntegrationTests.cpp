@@ -2182,17 +2182,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     }
 
-    void ListViewItemChromeCoverageIntegrationTests::ItemBorderBrushIsDrawnAfterRetemplate()
+    void ListViewItemChromeCoverageIntegrationTests::ItemBorderBrushIsDrawnWithGridViewItemPresenter()
     {
         TestCleanupWrapper cleanup;
         RoundedChromeResourceOverride rounded(true);
 
+        // GridViewItemPresenter is the second presenter type the render walk's rounded-corner branch handles.
         for (const wchar_t* type : { L"ListView", L"GridView" })
         {
-            const std::wstring prefix(type);
-            auto list = LoadList(type, L"",
+            auto list = LoadList(type, L"", (std::wstring(
                 L"<Setter Property='Height' Value='100'/><Setter Property='Width' Value='100'/>"
-                L"<Setter Property='BorderBrush' Value='#FFFF0000'/><Setter Property='BorderThickness' Value='3'/>");
+                L"<Setter Property='BorderBrush' Value='#FFFF0000'/><Setter Property='BorderThickness' Value='3'/>"
+                L"<Setter Property='Template'><Setter.Value><ControlTemplate TargetType='") + type + L"Item'>"
+                L"<GridViewItemPresenter CornerRadius='4' ContentMargin='{TemplateBinding Padding}'/>"
+                L"</ControlTemplate></Setter.Value></Setter>").c_str());
             if (!list)
             {
                 return;
@@ -2203,21 +2206,49 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 return;
             }
+            VERIFY_IS_TRUE(AllEdgesHaveColor(item, std::wstring(type) + L" GridViewItemPresenter CornerRadius=4", 255, 0, 0, 1.5));
+            VERIFY_IS_FALSE(AnyOuterCornerHasColor(item, std::wstring(type) + L" GridViewItemPresenter CornerRadius=4", 255, 0, 0));
+        }
+    }
+
+    void ListViewItemChromeCoverageIntegrationTests::ItemBorderBrushIsDrawnAfterRetemplate()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride rounded(true);
+
+        for (const wchar_t* type : { L"ListViewItem", L"GridViewItem" })
+        {
+            const std::wstring prefix(type);
+            TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 500), 1.0f);
+            auto root = ItemsCoverage::LoadContent(ref new Platform::String((std::wstring(
+                L"<Grid " ITEMS_COVERAGE_XMLNS L" Width='400' Height='500' HorizontalAlignment='Left' VerticalAlignment='Top' Background='Black'>"
+                L"  <") + type + L" x:Name='item' Content='a' Width='100' Height='100' HorizontalAlignment='Left' VerticalAlignment='Top'"
+                L"      BorderBrush='#FFFF0000' BorderThickness='3'>"
+                L"    <" + type + L".Template><ControlTemplate TargetType='" + type + L"'>"
+                L"      <ListViewItemPresenter CornerRadius='4' ContentMargin='{TemplateBinding Padding}'/>"
+                L"    </ControlTemplate></" + type + L".Template>"
+                L"  </" + type + L">"
+                L"</Grid>").c_str()));
+            if (!root)
+            {
+                return;
+            }
+            xaml_controls::Control^ item = nullptr;
+            RunOnUIThread([&]() { item = safe_cast<xaml_controls::Control^>(root->FindName(L"item")); });
+            VERIFY_IS_NOT_NULL(item);
             auto setTemplate = [&](const std::wstring& content)
             {
                 RunOnUIThread([&]()
                 {
                     item->Template = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(ref new Platform::String((
-                        std::wstring(L"<ControlTemplate " ITEMS_COVERAGE_XMLNS L" TargetType='") + type + L"Item'>" + content + L"</ControlTemplate>").c_str())));
+                        std::wstring(L"<ControlTemplate " ITEMS_COVERAGE_XMLNS L" TargetType='") + type + L"'>" + content + L"</ControlTemplate>").c_str())));
                 });
                 TestServices::WindowHelper->WaitForIdle();
             };
 
-            // A GridViewItemPresenter with a CornerRadius (the other presenter type the render walk handles).
-            setTemplate(L"<GridViewItemPresenter CornerRadius='4' ContentMargin='{TemplateBinding Padding}'/>");
-            VERIFY_IS_TRUE(AllEdgesHaveColor(item, prefix + L" GridViewItemPresenter CornerRadius=4", 255, 0, 0, 1.5));
+            VERIFY_IS_TRUE(AllEdgesHaveColor(item, prefix + L" ListViewItemPresenter CornerRadius=4", 255, 0, 0, 1.5));
 
-            // A template without an item presenter after the first show: the template's Border draws the item border,
+            // After the first show, a template without an item presenter: the template's Border draws the item border,
             // and a later BorderBrush change still reaches it.
             setTemplate(L"<Border BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='4'><ContentPresenter/></Border>");
             VERIFY_IS_TRUE(AllEdgesHaveColor(item, prefix + L" template without presenter", 255, 0, 0, 1.5));
@@ -2225,12 +2256,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::WindowHelper->WaitForIdle();
             VERIFY_IS_TRUE(AllEdgesHaveColor(item, prefix + L" template without presenter, runtime BorderBrush", 0, 0, 255, 1.5));
 
-            // And back to a rounded ListViewItemPresenter.
+            // And back to a rounded item presenter.
             setTemplate(L"<ListViewItemPresenter CornerRadius='4' ContentMargin='{TemplateBinding Padding}'/>");
             VERIFY_IS_TRUE(AllEdgesHaveColor(item, prefix + L" ListViewItemPresenter CornerRadius=4 after retemplate", 0, 0, 255, 1.5));
         }
     }
-
     void ListViewItemChromeCoverageIntegrationTests::GradientBottomOnlyBorderMatchesSquareItemWithMixedCorners()
     {
         TestCleanupWrapper cleanup;
