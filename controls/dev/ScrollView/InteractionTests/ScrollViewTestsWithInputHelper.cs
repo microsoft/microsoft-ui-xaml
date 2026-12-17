@@ -424,6 +424,45 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "An app wheel handler on the content cancels horizontal-only ScrollView wheel scrolling; leaving the same event unhandled permits scrolling (#10607).")]
+        public void ContentHandledMouseWheelDoesNotScrollHorizontally()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ScrollView Tests", "navigateToSimpleContents" }))
+            {
+                UIObject img31;
+                ScrollPresenter scrollPresenter31;
+                SetupScrollViewTestWithImage("31", out img31, out scrollPresenter31);
+                VerifyScrollViewRemainsAtView(0.0, 0.0, 1.0f);
+
+                CheckBox chkHandleImageWheel = new CheckBox(FindElement.ById("chkHandleImageWheel"));
+                Verify.AreEqual(ToggleState.Off, chkHandleImageWheel.ToggleState);
+                chkHandleImageWheel.Toggle();
+                Wait.ForIdle();
+                Verify.AreEqual(ToggleState.On, chkHandleImageWheel.ToggleState);
+
+                // Aim at the viewport center: the image's unclipped center can be outside the viewport.
+                InputHelper.RotateWheel(scrollPresenter31, -120);
+                Verify.IsTrue(WaitForEditValue("txtImageWheelEventCount", "1"), "The content received the wheel event");
+                VerifyScrollViewRemainsAtView(0.0, 0.0, 1.0f);
+
+                chkHandleImageWheel.Toggle();
+                Wait.ForIdle();
+                Verify.AreEqual(ToggleState.Off, chkHandleImageWheel.ToggleState);
+                InputHelper.RotateWheel(scrollPresenter31, -120);
+                Verify.IsTrue(WaitForEditValue("txtImageWheelEventCount", "2"), "The same content received the unhandled control event");
+                double finalHorizontalOffset = WaitForHorizontalOffset(offset => offset > 1.0);
+                Verify.IsGreaterThan(finalHorizontalOffset, 1.0, "The unhandled wheel event scrolls horizontally");
+
+                double horizontalOffset;
+                double verticalOffset;
+                float zoomFactor;
+                GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
+                Verify.AreEqual(0.0, verticalOffset, "Neither wheel event scrolls vertically");
+                Verify.AreEqual(1.0f, zoomFactor, "Neither wheel event zooms the image");
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Rotates the vertical mouse wheel over a RightToLeft ScrollView whose VerticalScrollMode is Disabled and verifies a notch down increases HorizontalOffset and a notch up decreases it (#10607). Requires OS animations: only then does ScrollView scroll through InteractionTracker velocity, whose X axis is mirrored in RightToLeft.")]
         public void ScrollHorizontallyWithMouseWheelWhenVerticalScrollModeIsDisabledInRTL()
         {

@@ -68,6 +68,8 @@
             <CheckBox x:Name="chkLogCleared" AutomationProperties.Name="chkLogCleared" Content="Log Cleared?" Margin="6,2,2,2" VerticalAlignment="Center" IsEnabled="False" IsThreeState="False" IsChecked="True"/>
         </StackPanel>
         <StackPanel Orientation="Horizontal" Grid.Row="1" Grid.ColumnSpan="20" Margin="2">
+            <CheckBox x:Name="chkHandleImageWheel" AutomationProperties.AutomationId="chkHandleImageWheel" Content="Handle image wheel" IsTabStop="False" VerticalAlignment="Center"/>
+            <TextBox x:Name="txtImageWheelEventCount" AutomationProperties.AutomationId="txtImageWheelEventCount" Text="0" IsReadOnly="True" IsTabStop="False" VerticalAlignment="Center" Width="40"/>
             <TextBlock Text="HorizontalOffset:" Margin="6,2,2,2" VerticalAlignment="Center"/>
             <TextBox x:Name="txtScrollPresenterHorizontalOffset" AutomationProperties.AutomationId="txtScrollPresenterHorizontalOffset" IsReadOnly="True" IsTabStop="False" VerticalAlignment="Center" Width="175"/>
             <TextBlock Text="VerticalOffset:" Margin="6,2,2,2" VerticalAlignment="Center"/>
@@ -132,7 +134,7 @@
         <Border Margin="1" Background="AliceBlue" Grid.Row="2" Grid.Column="2">
             <controls:ScrollView x:Name="scrollView31" AutomationProperties.Name="scrollView31" IsTabStop="True"
                 VerticalScrollMode="Disabled" ContentOrientation="None">
-                <Image x:Name="img31" AutomationProperties.Name="img31" Source="Assets/ingredient8.png" MinWidth="900" MinHeight="900"/>
+                <Image x:Name="img31" AutomationProperties.Name="img31" Source="Assets/ingredient8.png" MinWidth="900" MinHeight="900" PointerWheelChanged="Img31_PointerWheelChanged"/>
             </controls:ScrollView>
         </Border>
         <Border Margin="1" Background="BlueViolet" Grid.Row="2" Grid.Column="3">
