@@ -45,15 +45,14 @@ variables:
   rerunPassesRequiredToAvoidFailure: 5
 
   # Pipeline image defaults
-  # Pinned: newer vse2026 images ship MSVC 14.52 headers, which reject the LKG20 19.50 compiler below (STL1001).
-  WindowsContainerImage: 'onebranch.azurecr.io/windows/ltsc2025/vse2026@sha256:a3e60af55f4429316018ef70c1cda94ac94a99b6e9223bcdf70bd5bfa8c8aa7e'
+  WindowsContainerImage: 'onebranch.azurecr.io/windows/ltsc2025/vse2026:latest'
   Codeql.Enabled: true #  CodeQL once every 3 days on the default branch for all language
 
-  # Native compiler override: LKG20 corresponds to VS 2026 and MSVC 19.50.
+  # Native compiler override: MSVC 14.52 toolset (cl 19.52), required by the 14.52 STL headers in the vse2026 image.
   # Source of compiler override package metadata.
-  compilerOverridePackageName: "DevDiv.rel.LKG20.VCTools"
+  compilerOverridePackageName: "DevDiv.Release.MSVC.VCTools"
   # Use the following corresponding version string instead of the above when calling nuget install directly.
-  compilerOverrideNupkgVersion: "19.50.35724100"
+  compilerOverrideNupkgVersion: "14.52.37036-stable.2026120701"
 
 # Pipeline variables that can be set at queue time:
 #   customTaefQuery: Optional: run a subset of the tests
