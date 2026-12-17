@@ -140,6 +140,47 @@ namespace UnitTests
             Assert.IsTrue(Enum.IsDefined(flagsType, "EnableTypedEnumCreateFromString"));
         }
 
+        // GH #7633: EnableTypedEnumCreateFromString changes only pass 2 output (XamlTypeInfo.g.cs) and not the local assembly
+        // that pass 2 fingerprints. Pass 1 shares the saved state, so it must leave a flag change pending for pass 2;
+        // otherwise toggling the property in an incremental build keeps the previous XamlTypeInfo.g.cs.
+        [TestMethod]
+        public void FeatureControlFlagsChange_Pass1_StaysPendingForPass2()
+        {
+            foreach (string[] change in new[]
+            {
+                new[] { "UsingCSWinRT", "UsingCSWinRT, EnableTypedEnumCreateFromString" },
+                new[] { "UsingCSWinRT, EnableTypedEnumCreateFromString", "UsingCSWinRT" },
+            })
+            {
+                Assembly compiler = Assembly.LoadFrom(Win8Xaml.CompilerProxies.ProxyHelper.XamlCompilerPath);
+                Type compileXamlType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.CompileXamlInternal", true);
+                Type savedStateType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.SavedStateManager", true);
+                Type flagsType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.FeatureCtrlFlags", true);
+                const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+                object savedState = Activator.CreateInstance(savedStateType, true);
+                PropertyInfo savedFlags = savedStateType.GetProperty("XamlFeatureControlFlags", Instance);
+                object oldFlags = Enum.Parse(flagsType, change[0]);
+                object newFlags = Enum.Parse(flagsType, change[1]);
+                savedFlags.SetValue(savedState, oldFlags.ToString());
+
+                object compileXaml = Activator.CreateInstance(compileXamlType, true);
+                compileXamlType.GetProperty("SaveState", Instance).SetValue(compileXaml, savedState);
+                compileXamlType.GetProperty("FeatureControlFlags", Instance).SetValue(compileXaml, newFlags);
+                PropertyInfo isPass1 = compileXamlType.GetProperty("IsPass1", Instance);
+                MethodInfo didFlagsChange = compileXamlType.GetMethod("DidFeatureControlFlagsChange", Instance);
+
+                isPass1.SetValue(compileXaml, true);
+                Assert.IsTrue((bool)didFlagsChange.Invoke(compileXaml, null), "Pass 1 should see the flag change: " + change[1]);
+                Assert.AreEqual(oldFlags.ToString(), savedFlags.GetValue(savedState), "Pass 1 must not save the new flags: " + change[1]);
+
+                isPass1.SetValue(compileXaml, false);
+                Assert.IsTrue((bool)didFlagsChange.Invoke(compileXaml, null), "Pass 2 should still see the flag change: " + change[1]);
+                Assert.AreEqual(newFlags.ToString(), savedFlags.GetValue(savedState), "Pass 2 saves the new flags: " + change[1]);
+                Assert.IsFalse((bool)didFlagsChange.Invoke(compileXaml, null), "Once saved, the flags are no longer a change: " + change[1]);
+            }
+        }
+
         // An app that picks up this change has EnableWin32Codegen flip to true with no XAML edits. A native design-time
         // build doesn't regenerate pass 2 code (App.xaml.g.hpp, which has the entry point), so it must leave the flag
         // change pending in the saved state. Otherwise the next real build sees no change and keeps the old MTA entry point.

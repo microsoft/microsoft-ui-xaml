@@ -525,8 +525,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             if (string.Compare(SaveState.XamlFeatureControlFlags, featureCtrlFlags, StringComparison.OrdinalIgnoreCase) != 0)
             {
                 // A design-time build doesn't generate pass 2 code (for example the entry point in App.xaml.g.hpp).
-                // Keep the old flags saved so that the next real build still sees the change and regenerates it.
-                if (!IsDesignTimeBuild)
+                // Pass 1 shares the saved state with pass 2 but doesn't generate pass 2 code (XamlTypeInfo) either,
+                // and a flag that only affects pass 2 (EnableTypedEnumCreateFromString) doesn't change the local
+                // assembly that pass 2 fingerprints. Keep the old flags saved so that pass 2 still sees the change.
+                if (!IsDesignTimeBuild && !IsPass1)
                 {
                     SaveState.XamlFeatureControlFlags = featureCtrlFlags;
                 }
