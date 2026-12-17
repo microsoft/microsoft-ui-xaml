@@ -435,6 +435,22 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void ParsePath_EventGenericOverloadHidesProtectedHandler()
+        {
+            TestParsePathExpectOneError("<Button Click='{x:Bind ProtectedHandlers.OnProtectedClick}'/>",
+                "WMC1121", "Invalid binding assignment : Cannot call protected method 'OnProtectedClick' because a generic " +
+                "overload on a class derived from 'ProtectedHandlerBase' hides it. Make the method public or give the generic overload another name.");
+        }
+
+        [TestMethod]
+        public void ParsePath_BindBackGenericOverloadHidesProtectedMethod()
+        {
+            TestParsePathExpectOneError("<TextBox Text='{x:Bind Rainbow[1].ToString(), BindBack=ProtectedHandlers.SetProtected, Mode=TwoWay}'/>",
+                "WMC1121", "Invalid binding assignment : Cannot call protected method 'SetProtected' because a generic " +
+                "overload on a class derived from 'ProtectedHandlerBase' hides it. Make the method public or give the generic overload another name.");
+        }
+
+        [TestMethod]
         public void ParsePath_FunctionPathParameterTypeIsNotChecked()
         {
             // Pins main's behavior: the type of a path argument is not checked against the parameter

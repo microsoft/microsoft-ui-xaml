@@ -120,6 +120,18 @@ namespace LibManagedDll
         public T DescribeProtected<T>(T value) { return value; }
     }
 
+    public class ProtectedHandlerBase
+    {
+        protected void OnProtectedClick(object sender, object args) { }
+        protected void SetProtected(string value) { }
+    }
+
+    public class GenericHidingProtectedHandler : ProtectedHandlerBase
+    {
+        public void OnProtectedClick<T>(object sender, T args) { }
+        public void SetProtected<T>(T value) { }
+    }
+
     public class GenericVirtualBase<T>
     {
         public virtual string DescribeTyped(T value) { return "base"; }
@@ -318,6 +330,8 @@ namespace LibManagedDll
         public OverrideOfGenericVirtual GenericVirtualOverride { get; }
 
         public GenericHidingProtectedOverload ProtectedHidden { get; }
+
+        public GenericHidingProtectedHandler ProtectedHandlers { get; }
 
         public ClosedGenericOverride ClosedOverride { get; }
 
