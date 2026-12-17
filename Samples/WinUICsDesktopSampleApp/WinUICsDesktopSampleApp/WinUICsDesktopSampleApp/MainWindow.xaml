@@ -37,9 +37,9 @@
             </NavigationView.MenuItems>
 
             <Grid x:Name="sampleContentGrid">
+                <helpers:TestAutomationHelpersPanel/>
                 <StackPanel x:Name="sampleContent" Orientation="Vertical">
                     <Button Click="CustomTitleBar_Click" Content="Extend + toggle custom titlebar"/>
-                    <helpers:TestAutomationHelpersPanel/>
 
                     <StackPanel x:Name="stackPanelExternalControl">
                         <TextBox PlaceholderText="Type here" Margin="2"/>

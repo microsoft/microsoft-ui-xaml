@@ -86,13 +86,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             }
 
             if (restartedTestApp ||
-                (TestEnvironment.Application.Process != null && TestEnvironment.Application.Process.HasExited))
+                TestEnvironment.Application.Process == null ||
+                TestEnvironment.Application.Process.HasExited)
             {
                 if (!restartedTestApp)
                 {
-                    // If the test application process exited because something crashed,
+                    // If the test application process exited because something crashed or a prior restart failed,
                     // we'll restart it in order to make sure that other tests aren't affected.
-                    Log.Comment("Application exited unexpectedly. Reinitializing...");
+                    Log.Comment(
+                        TestEnvironment.Application.Process == null
+                            ? "Application process is not running. Reinitializing..."
+                            : "Application exited unexpectedly. Reinitializing...");
                 }
 
                 ElementCache.Clear();
