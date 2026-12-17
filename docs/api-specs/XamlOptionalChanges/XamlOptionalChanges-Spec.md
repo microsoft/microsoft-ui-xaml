@@ -406,15 +406,16 @@ normally gets the template's root and each bound element as .NET objects, and
 sets the bound values through them.
 
 The XAML compiler also describes, for each data template whose bindings are all
-one-time bindings to `String` or value-type properties of built-in elements,
-with no events, names, `x:Phase`, `x:Load`, converters, function bindings,
-nested templates or `DataContext` on the root, which elements and properties
-the bindings target and how to compute their values from an item. With this
-change enabled, XAML uses that description: it keeps the template's elements
-native and sets the values itself whenever the root's data context changes,
-with the same values the generated code would set. Templates that don't
-qualify, and code from older compilers, are not affected. The compiler doesn't
-describe templates in Debug builds, which keep `x:Bind` diagnostics.
+one-time bindings to `String` or value-type properties of built-in elements that
+aren't controls, with no events, names, `x:Phase`, `x:Load`, converters,
+function bindings, nested templates, `DataContext` on the root, or an element
+type as its `x:DataType`, which elements and properties the bindings target and
+how to compute their values from an item. With this change enabled, XAML uses
+that description: it keeps the template's elements native and sets the values
+itself whenever the root's data context changes, with the same values the
+generated code would set. Templates that don't qualify, and code from older
+compilers, are not affected. The compiler doesn't describe templates in Debug
+builds, which keep `x:Bind` diagnostics.
 
 For a template that qualifies, `DataTemplate.GetExtensionInstance` and
 `XamlBindingHelper.GetDataTemplateComponent` return null for the template's

@@ -136,6 +136,43 @@ namespace Microsoft.UI.Xaml.Tests.Framework.TemplateBindingValues
         }
 
         [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{NativeXBindTemplateValues:true}")]
+        public void AppliedValueReplacesABindingTheAppSet()
+        {
+            using (var helper = new TemplateBindingValuesTestHelper())
+            {
+                helper.Load();
+                TextBlock bindingSource = null;
+
+                UIExecutor.Execute(() =>
+                {
+                    bindingSource = new TextBlock { Text = "from binding" };
+                    helper.Content.Content = new TemplateBindingValuesItem("first", Visibility.Visible, new Thickness(1));
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    var text = (TextBlock)GetContentRoot(helper.Content).Children[0];
+                    text.SetBinding(TextBlock.TextProperty, new Microsoft.UI.Xaml.Data.Binding { Source = bindingSource, Path = new PropertyPath("Text") });
+                    Verify.AreEqual("from binding", text.Text);
+
+                    helper.Content.Content = new TemplateBindingValuesItem("second", Visibility.Visible, new Thickness(1));
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    // The x:Bind value replaces the app's binding, as the generated setter's value does.
+                    var text = (TextBlock)GetContentRoot(helper.Content).Children[0];
+                    Verify.AreEqual("second", text.Text);
+                    bindingSource.Text = "changed";
+                    Verify.AreEqual("second", text.Text);
+                });
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Data:PerfOptIn", "{false}")]
         [TestProperty("Data:XamlOptionalChanges", "{NativeXBindTemplateValues:false}")]
         public void UsesTheBindingConnectorWhenTheChangeIsDisabled()

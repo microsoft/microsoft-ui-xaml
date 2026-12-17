@@ -586,6 +586,17 @@ static _Check_return_ HRESULT ApplyTemplateBindingValues(_In_ CFrameworkElement*
         }
 
         const CDependencyProperty* dp = source.properties[i];
+
+        // An element that app code has reached has a peer, which may hold a {Binding} on the property. Set the value
+        // through the peer, as the generated setter does, so the binding is cleared the same way.
+        ctl::ComPtr<DependencyObject> peer;
+        IFC_RETURN(DXamlCore::GetCurrent()->TryGetPeer(target.get(), &peer));
+        if (peer)
+        {
+            IFC_RETURN(peer->SetValueCore(dp, values[i]));
+            continue;
+        }
+
         CValue boxedValue;
         BoxerBuffer buffer;
         ctl::ComPtr<DependencyObject> mor;
