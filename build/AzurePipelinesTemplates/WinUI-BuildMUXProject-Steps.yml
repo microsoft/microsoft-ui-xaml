@@ -53,10 +53,9 @@ parameters:
   # product (the mono-build publishes Release x86/x64/arm64 only), but every job restores the
   # mono-build's component packages.
   consumeProductFromBuildId: ''
-  # Build containing coherent upstream Component-*-Final packages. Defaults to the product build;
-  # differs only when a component-only rebuild reuses upstream artifacts from an earlier run.
-  consumeUpstreamFromBuildId: ''
   consumeProductFromPipeline: ''
+  # Opt-in for non-Official mono-build test runs consuming test-signed component .nupkgs (NU3018).
+  allowTestSignedMonoBuildPackages: false
   pgoBuildModeMSBuildArg: '/p:PGOBuildMode=$(pgoBuildMode)'
   IsMonobuild: false
   IsOfficial: false
@@ -164,7 +163,7 @@ steps:
         runVersion: specific
         project: $(System.TeamProjectId)
         pipeline: ${{ parameters.consumeProductFromPipeline }}
-        pipelineId: ${{ coalesce(parameters.consumeUpstreamFromBuildId, parameters.consumeProductFromBuildId) }}
+        pipelineId: ${{ parameters.consumeProductFromBuildId }}
         patterns: |
           Component-Base-Final/**/*.nupkg
           Component-Foundation-Final/**/*.nupkg
@@ -390,7 +389,10 @@ steps:
         solutionName: MUXControls.sln
         solutionPath: $(Build.SourcesDirectory)\controls
         nugetConfigPath: nuget.config
-        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
+        ${{ if and(ne(parameters.consumeProductFromBuildId, ''), eq(parameters.allowTestSignedMonoBuildPackages, 'true')) }}:
+          msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true /p:AllowTestSignedMonoBuildPackages=true ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
+        ${{ else }}:
+          msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
         msbuildInstallDir: $(_buildToolsDirectory)
         projectCaching: ${{ parameters.projectCaching }}
         runStaticAnalysis: ${{ parameters.runStaticAnalysis }}

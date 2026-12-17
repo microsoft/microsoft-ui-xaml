@@ -16,8 +16,9 @@ parameters:
   # parent mono-build (Build-WinUI-<plat>-Release) for Release x86/x64/arm64 jobs instead of being
   # rebuilt. Empty (default) = build the product (standalone behavior).
   consumeProductFromBuildId: ''
-  consumeUpstreamFromBuildId: ''
   consumeProductFromPipeline: ''
+  # Opt-in for non-Official mono-build test runs consuming test-signed component .nupkgs (NU3018).
+  allowTestSignedMonoBuildPackages: false
   # Variable group supplying WinUIInternalFeedUri. Standalone WinUI uses the WinUI-project
   # group; the monobuild test pipeline overrides to the OS-project WinAppSDK-WinUI-InternalFeed.
   internalFeedVariableGroup: 'WinUI-InternalFeed'
@@ -241,8 +242,8 @@ stages:
         pgoBuildModeMSBuildArg: ${{ parameters.pgoBuildModeMSBuildArg }}
         buildProductOnly: ${{ parameters.buildProductOnly }}
         consumeProductFromBuildId: ${{ parameters.consumeProductFromBuildId }}
-        consumeUpstreamFromBuildId: ${{ parameters.consumeUpstreamFromBuildId }}
         consumeProductFromPipeline: ${{ parameters.consumeProductFromPipeline }}
+        allowTestSignedMonoBuildPackages: ${{ parameters.allowTestSignedMonoBuildPackages }}
 
     - ${{ if eq(parameters.pipelineKind, 'Nightly') }}:
       - task: CodeQL3000Finalize@0
