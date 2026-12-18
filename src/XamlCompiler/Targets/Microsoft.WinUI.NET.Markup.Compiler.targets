@@ -154,7 +154,8 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       <_XbfFileToPack Include="%(_XbfPageToPack.XbfSourcePath)"
                       Condition="Exists('%(_XbfPageToPack.XbfSourcePath)')"
                       TargetPath="$(_XbfPackageFolder)%(_XbfPageToPack.XbfPackageRelativePath)"
-                      FinalOutputPath="%(_XbfPageToPack.XbfSourcePath)" />
+                      FinalOutputPath="%(_XbfPageToPack.XbfSourcePath)"
+                      WinUIXamlPackedXbf="true" />
       <_XbfPageToPack Remove="@(_XbfPageToPack)" />
     </ItemGroup>
   </Target>
@@ -236,6 +237,28 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       <_XbfRemovedSatelliteDllsOutput Remove="@(_XbfRemovedSatelliteDllsOutput)" />
       <_XbfRemovedBuiltProjectOutput Remove="@(_XbfRemovedBuiltProjectOutput)" />
       <_XbfRemovedDocumentationOutput Remove="@(_XbfRemovedDocumentationOutput)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    A project that already packs .xbf files itself (for example None items with Pack="true" and a lib\ PackagePath, the usual
+    workaround for this issue) keeps doing so: then the .xbf files added above are dropped again, as before this change, so
+    the package doesn't get the same files twice (NU5118). This runs in the project instance that creates the package,
+    after NuGet has collected both lists.
+  -->
+  <Target Name="_LeaveXbfToProjectPackageFiles"
+          AfterTargets="_GetPackageFiles"
+          Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
+    <ItemGroup>
+      <_XbfInProjectPackageFiles Include="@(_PackageFiles)" Condition="'%(Extension)'=='.xbf'" />
+    </ItemGroup>
+    <Message Importance="low" Condition="'@(_XbfInProjectPackageFiles)'!=''"
+             Text="The project packs .xbf files itself (@(_XbfInProjectPackageFiles)); not adding the compiled XAML .xbf files to lib\." />
+    <ItemGroup Condition="'@(_XbfInProjectPackageFiles)'!=''">
+      <_BuildOutputInPackage Remove="@(_BuildOutputInPackage)" Condition="'%(_BuildOutputInPackage.WinUIXamlPackedXbf)'=='true'" />
+    </ItemGroup>
+    <ItemGroup>
+      <_XbfInProjectPackageFiles Remove="@(_XbfInProjectPackageFiles)" />
     </ItemGroup>
   </Target>
 

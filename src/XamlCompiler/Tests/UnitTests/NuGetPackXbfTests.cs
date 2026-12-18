@@ -130,8 +130,12 @@ namespace UnitTests
                     "<Target Name='_GetBuildOutputFilesWithTfm' DependsOnTargets='BuiltProjectOutputGroup;$(TargetsForTfmSpecificBuildOutput)' Returns='@(BuildOutputInPackage)'>" +
                     "<ItemGroup Condition=\"'$(IncludeBuildOutput)'=='true'\"><BuildOutputInPackage Include='@(SatelliteDllsProjectOutputGroupOutput);@(BuiltProjectOutputGroupOutput);@(DocumentationProjectOutputGroupOutput);@(_PathToPriFile)' /></ItemGroup>" +
                     "</Target>" +
-                    "<Target Name='ReportPackedFiles' DependsOnTargets='_GetBuildOutputFilesWithTfm'>" +
-                    "<WriteLinesToFile File='" + reportPath + "' Lines=\"@(BuildOutputInPackage->'%(Identity)|%(TargetPath)|%(FinalOutputPath)')\" Overwrite='true' />" +
+                    // The package instance collects each framework's build output (_WalkEachTargetPerFramework) and the project's
+                    // own package files (_GetPackageFiles) before GenerateNuspec.
+                    "<Target Name='_WalkEachTargetPerFramework' DependsOnTargets='_GetBuildOutputFilesWithTfm'><ItemGroup><_BuildOutputInPackage Include='@(BuildOutputInPackage)' /></ItemGroup></Target>" +
+                    "<Target Name='_GetPackageFiles'><ItemGroup><_PackageFiles Include='@(None)' Condition=\"'%(None.Pack)'=='true'\" /></ItemGroup></Target>" +
+                    "<Target Name='ReportPackedFiles' DependsOnTargets='_WalkEachTargetPerFramework;_GetPackageFiles'>" +
+                    "<WriteLinesToFile File='" + reportPath + "' Lines=\"@(_BuildOutputInPackage->'%(Identity)|%(TargetPath)|%(FinalOutputPath)')\" Overwrite='true' />" +
                     "<WriteLinesToFile File='" + allowedPath + "' Lines='$(AllowedOutputExtensionsInPackageBuildOutputFolder)' Overwrite='true' />" +
                     "</Target>" +
                     "<Import Project='" + TargetsPath + "' />" +
@@ -552,6 +556,20 @@ namespace UnitTests
             AssertNotPacked(files, @"fr\PackLib.resources.dll");
             AssertPacked(files, @"de\PackLib.resources.dll", @"obj\gen\de\PackLib.resources.dll");
             AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_ProjectPacksXbfItself_LeavesItToTheProject()
+        {
+            // The usual workaround for this issue packs the .xbf files as None items. Adding them to lib\ as well would make
+            // NuGet report NU5118 (an error with TreatWarningsAsErrors), so the project's own items are left to do it.
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf" },
+                @"Themes\Generic.xaml",
+                @"$(XamlGeneratedOutputPath)Themes\Generic.xbf|ItemType=None|Pack=true|PackagePath=lib\net8.0-windows10.0.19041\PackLib\Themes\Generic.xbf");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
+            AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
         }
 
         [TestMethod]
