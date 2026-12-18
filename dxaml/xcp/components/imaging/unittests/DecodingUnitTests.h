@@ -46,6 +46,10 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"An .ico image that WIC cannot decode falls back to frame 0.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(HardwareDecodeStripSizeUsesCurrentOrientation)
+                TEST_METHOD_PROPERTY(L"Description", L"Hardware decode strip size follows each image's orientation, not the first image.")
+            END_TEST_METHOD()
+
         private:
             static void ValidateImage(
                 const WEX::Common::String& fileName,
