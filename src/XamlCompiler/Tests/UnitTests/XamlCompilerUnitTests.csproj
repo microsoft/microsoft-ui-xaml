@@ -60,11 +60,16 @@
       <Link>Targets\Microsoft.UI.Xaml.Markup.Compiler.interop.targets</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="..\..\Targets\Microsoft.WinUI.NET.Markup.Compiler.targets">
+      <Link>Targets\Microsoft.WinUI.NET.Markup.Compiler.targets</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="XbfGeneratorTests.cs" />
     <Compile Include="CodegenTests.cs" />
     <Compile Include="ConditionalsTests.cs" />
+    <Compile Include="CopyToOutputTargetsTests.cs" />
     <Compile Include="EnableWin32CodegenTests.cs" />
     <Compile Include="BindPathParserTests.cs" />
     <Compile Include="CodeCoverage.cs" />

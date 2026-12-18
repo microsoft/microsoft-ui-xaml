@@ -31,10 +31,11 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
     </AssignTargetPath>
 
     <ItemGroup>
-      <_AllChildProjectItemsWithTargetPath Include="@(_ProcessedXamlFilesToCopyLocalWithTargetPath)" Condition="'%(Extension)' != '.xbf' OR ('%(Extension)' == '.xbf' AND '$(_SupportXbfAsEmbedFileResources)' != 'true')">
+      <_ProcessedXamlFilesToCopyToOutputDirectory Include="@(_ProcessedXamlFilesToCopyLocalWithTargetPath)" Condition="'%(Extension)' != '.xbf' OR ('%(Extension)' == '.xbf' AND '$(_SupportXbfAsEmbedFileResources)' != 'true')">
         <TargetPath Condition="'$(PriInitialPath)' != ''">$(PriInitialPath)\%(_ProcessedXamlFilesToCopyLocalWithTargetPath.TargetPath)</TargetPath>
         <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </_AllChildProjectItemsWithTargetPath>
+      </_ProcessedXamlFilesToCopyToOutputDirectory>
+      <_AllChildProjectItemsWithTargetPath Include="@(_ProcessedXamlFilesToCopyToOutputDirectory)" />
     </ItemGroup>
 
     <ItemGroup>
@@ -46,6 +47,19 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
     
     <Message Importance="Low" Text="(Out) _ProcessedXamlFilesToCopyLocal == @(_ProcessedXamlFilesToCopyLocal)" />
     <Message Importance="Low" Text="(Out) _XamlFilesToCopyLocal == @(_XamlFilesToCopyLocal)" />
+  </Target>
+
+  <!--
+    Visual Studio's fast up-to-date check and build acceleration get a project's copy-to-output items from the
+    CollectCopyToOutputDirectoryItemDesignTime design-time target, which only reads _ThisProjectItemsToCopyToOutputDirectory.
+    AddProcessedXamlFilesToCopyLocal adds the .xbf files to _AllChildProjectItemsWithTargetPath instead, so VS doesn't know
+    about them. When VS skips the build of a project that references this one, it then doesn't copy the updated .xbf files
+    into that project's output folder, and the app keeps loading the old XAML. Report the same items to VS here.
+  -->
+  <Target Name="AddProcessedXamlFilesToDesignTimeCopyItems" Condition="'$(AppxPackage)' != 'true'" DependsOnTargets="AddProcessedXamlFilesToCopyLocal" BeforeTargets="CollectCopyToOutputDirectoryItemDesignTime">
+    <ItemGroup>
+      <_ThisProjectItemsToCopyToOutputDirectory Include="@(_ProcessedXamlFilesToCopyToOutputDirectory)" KeepMetadata="CopyToOutputDirectory;TargetPath" />
+    </ItemGroup>
   </Target>
 
   <!-- Allow nuget pack task to pick up .xaml files -->
