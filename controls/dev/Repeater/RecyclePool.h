@@ -99,7 +99,19 @@ private:
 
         static bool IsChildOf(const winrt::UIElement& element, const winrt::Panel& owner)
         {
-            return owner && element && winrt::VisualTreeHelper::GetParent(element) == owner;
+            if (!owner || !element)
+            {
+                return false;
+            }
+
+            // VisualTreeHelper::GetParent only returns the parent of an element in the live tree.
+            if (auto const parent = winrt::VisualTreeHelper::GetParent(element))
+            {
+                return parent == owner;
+            }
+
+            unsigned int index = 0;
+            return owner.Children().IndexOf(element, index);
         }
 
         winrt::UIElement Element() const { return m_element ? m_element.get() : m_weakElement.get(); };
