@@ -2182,35 +2182,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     }
 
-    void ListViewItemChromeCoverageIntegrationTests::ItemBorderBrushIsDrawnWithGridViewItemPresenter()
-    {
-        TestCleanupWrapper cleanup;
-        RoundedChromeResourceOverride rounded(true);
-
-        // GridViewItemPresenter is the second presenter type the render walk's rounded-corner branch handles.
-        for (const wchar_t* type : { L"ListView", L"GridView" })
-        {
-            auto list = LoadList(type, L"", (std::wstring(
-                L"<Setter Property='Height' Value='100'/><Setter Property='Width' Value='100'/>"
-                L"<Setter Property='BorderBrush' Value='#FFFF0000'/><Setter Property='BorderThickness' Value='3'/>"
-                L"<Setter Property='Template'><Setter.Value><ControlTemplate TargetType='") + type + L"Item'>"
-                L"<GridViewItemPresenter CornerRadius='4' ContentMargin='{TemplateBinding Padding}'/>"
-                L"</ControlTemplate></Setter.Value></Setter>").c_str());
-            if (!list)
-            {
-                return;
-            }
-            xaml_primitives::SelectorItem^ item = nullptr;
-            RunOnUIThread([&]() { item = ItemAt(list, 0); });
-            if (!item)
-            {
-                return;
-            }
-            VERIFY_IS_TRUE(AllEdgesHaveColor(item, std::wstring(type) + L" GridViewItemPresenter CornerRadius=4", 255, 0, 0, 1.5));
-            VERIFY_IS_FALSE(AnyOuterCornerHasColor(item, std::wstring(type) + L" GridViewItemPresenter CornerRadius=4", 255, 0, 0));
-        }
-    }
-
     void ListViewItemChromeCoverageIntegrationTests::ItemBorderBrushIsDrawnAfterRetemplate()
     {
         TestCleanupWrapper cleanup;

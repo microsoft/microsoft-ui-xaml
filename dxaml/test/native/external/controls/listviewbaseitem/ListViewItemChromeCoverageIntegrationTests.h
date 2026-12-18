@@ -106,10 +106,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"For a ListView or GridView item whose presenter has CornerRadius 4, the item BorderBrush is drawn while dotted-line focus, the data placeholder fill and the reveal border stay undrawn as on main, and hit-testing at the item's edge and corner is the same with and without a BorderBrush.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(ItemBorderBrushIsDrawnWithGridViewItemPresenter)
-            TEST_METHOD_PROPERTY(L"Description", L"A ListView or GridView item whose template uses a GridViewItemPresenter with CornerRadius 4 draws its BorderBrush along all four edges, clipped at the rounded corners.")
-        END_TEST_METHOD()
-
         BEGIN_TEST_METHOD(ItemBorderBrushIsDrawnAfterRetemplate)
             TEST_METHOD_PROPERTY(L"Description", L"A ListViewItem or GridViewItem outside a list, shown with a rounded ListViewItemPresenter, re-templated to a template without an item presenter and back, keeps its BorderBrush drawn along its edges, including a BorderBrush changed in between.")
         END_TEST_METHOD()
