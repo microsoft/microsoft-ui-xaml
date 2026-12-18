@@ -4,7 +4,7 @@ void* winrt_make_BindTestbed_BasicTests()
 {
     return winrt::detach_abi(winrt::make<winrt::BindTestbed::factory_implementation::BasicTests>());
 }
-WINRT_EXPORT namespace winrt::BindTestbed
+namespace winrt::BindTestbed
 {
     BasicTests::BasicTests() :
         BasicTests(make<BindTestbed::implementation::BasicTests>())

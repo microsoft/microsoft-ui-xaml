@@ -1,10 +1,18 @@
 // WARNING: Please don't edit this file...
 
 #pragma once
+#ifdef WINRT_IMPORT_MODULE
+#include "winrt/base_macros.h"
+import winrt.EventHandling_968976;
+import winrt.Microsoft.UI.Composition;
+import winrt.Microsoft.UI.Xaml;
+import winrt.Microsoft.UI.Xaml.Controls;
+#else // WINRT_IMPORT_MODULE
 #include "winrt/EventHandling_968976.h"
 #include "winrt/Microsoft.UI.Composition.h"
 #include "winrt/Microsoft.UI.Xaml.h"
 #include "winrt/Microsoft.UI.Xaml.Controls.h"
+#endif // WINRT_IMPORT_MODULE
 namespace winrt::EventHandling_968976::implementation
 {
     template <typename D, typename... I>
@@ -25,7 +33,7 @@ namespace winrt::EventHandling_968976::implementation
         friend impl::require_one<D, winrt::Microsoft::UI::Xaml::IFrameworkElementProtected>;
         friend impl::consume_t<D, winrt::Microsoft::UI::Xaml::IUIElementProtected>;
         friend impl::require_one<D, winrt::Microsoft::UI::Xaml::IUIElementProtected>;
-        hstring GetRuntimeClassName() const
+        hstring GetRuntimeClassName() const override
         {
             return L"EventHandling_968976.MyUserControl";
         }

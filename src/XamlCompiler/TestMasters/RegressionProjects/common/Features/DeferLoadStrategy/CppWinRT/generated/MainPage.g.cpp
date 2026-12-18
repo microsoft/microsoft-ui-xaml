@@ -4,7 +4,7 @@ void* winrt_make_CppWinRT_MainPage()
 {
     return winrt::detach_abi(winrt::make<winrt::CppWinRT::factory_implementation::MainPage>());
 }
-WINRT_EXPORT namespace winrt::CppWinRT
+namespace winrt::CppWinRT
 {
     MainPage::MainPage() :
         MainPage(make<CppWinRT::implementation::MainPage>())

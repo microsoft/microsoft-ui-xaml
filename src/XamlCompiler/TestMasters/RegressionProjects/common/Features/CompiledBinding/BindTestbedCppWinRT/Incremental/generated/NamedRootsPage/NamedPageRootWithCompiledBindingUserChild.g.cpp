@@ -4,7 +4,7 @@ void* winrt_make_BindTestbed_NamedRootsPage_NamedPageRootWithCompiledBindingUser
 {
     return winrt::detach_abi(winrt::make<winrt::BindTestbed::NamedRootsPage::factory_implementation::NamedPageRootWithCompiledBindingUserChild>());
 }
-WINRT_EXPORT namespace winrt::BindTestbed::NamedRootsPage
+namespace winrt::BindTestbed::NamedRootsPage
 {
     NamedPageRootWithCompiledBindingUserChild::NamedPageRootWithCompiledBindingUserChild() :
         NamedPageRootWithCompiledBindingUserChild(make<BindTestbed::NamedRootsPage::implementation::NamedPageRootWithCompiledBindingUserChild>())
