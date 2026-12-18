@@ -222,6 +222,7 @@ extends:
         - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml@self
           parameters:
             needsGatekeeper: false  # probe-record only writes the state store
+            toolsRef: 'staging/agentic_signoff'  # the probed commit's tools may not read the current store format
             condition: and(succeeded(), ne(variables['probe.result'], 'infra'))
             scripts:
             - displayName: 'agentstaging probe-record'

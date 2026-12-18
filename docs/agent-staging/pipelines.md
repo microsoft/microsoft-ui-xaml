@@ -115,7 +115,11 @@ build/AgentStaging/requirements.txt`, an `AzureCLI@2` step on service connection
 state store token (`az account get-access-token --resource https://storage.azure.com/`), and
 `pwsh build/AgentStaging/scripts/Get-GatekeeperToken.ps1 -AppId ... -PrivateKeyPem ... -SetPipelineVariable` (sets
 secret `GATEKEEPER_TOKEN`; PowerShell 7). Global CLI flags go before the subcommand:
-`python -m agentstaging [--store S] [--dry-run] <command> ...`. Each python step gets:
+`python -m agentstaging [--store S] [--dry-run] <command> ...`. With `toolsRef` set (Probe uses
+`staging/agentic_signoff`), `build/AgentStaging` and `.github` are extracted from that branch into the agent temp
+directory and the CLI runs from there, so a probe of an older commit records with the current tools and store format.
+The pipeline YAML itself still comes from the probed commit, so pipeline fixes only reach probes of later commits.
+Each python step gets:
 
 | Env | Source |
 | --- | --- |
