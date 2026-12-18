@@ -1863,6 +1863,107 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         }
 
         //------------------------------------------------------------------------
+        // Test case: verify that a TextBlock whose height cuts its text before
+        // MaxLines keeps its visible lines when a line below the height, which
+        // is formatted only to find where MaxLines ends, can't be formatted.
+        //------------------------------------------------------------------------
+        void TextBlockTests::MaxLinesKeepsLinesBeforeTextThatCannotBeFormatted()
+        {
+            TestCleanupWrapper cleanup;
+
+            // Letters with hundreds of combining marks each: a paragraph with a line of them isn't formatted at all.
+            std::wstring marks;
+            for (int cluster = 0; cluster < 20; cluster++)
+            {
+                marks += static_cast<wchar_t>(L'a' + cluster);
+                for (int i = 0; i < 500; i++)
+                {
+                    marks += static_cast<wchar_t>(0x0300 + (i * 7) % 0x70);
+                }
+            }
+
+            StackPanel^ rootPanel = nullptr;
+            TextBlock^ marksOnly = nullptr;  // only the marks, on a visible line
+            TextBlock^ marksBelow = nullptr; // "first", "second", then the marks, on a line below the height
+            TextBlock^ textBelow = nullptr;  // "first", "second", then "third", on a line below the height
+            RunOnUIThread([&]()
+            {
+                rootPanel = ref new StackPanel();
+                rootPanel->Orientation = Orientation::Horizontal;
+                auto makeBlock = [&](const wchar_t* lastLine)
+                {
+                    auto textBlock = ref new TextBlock();
+                    textBlock->FontFamily = ref new FontFamily(L"Segoe UI");
+                    textBlock->FontSize = 14;
+                    textBlock->MaxWidth = 200;
+                    textBlock->TextWrapping = TextWrapping::Wrap;
+                    textBlock->LineHeight = 20;
+                    textBlock->LineStackingStrategy = LineStackingStrategy::BlockLineHeight;
+                    textBlock->HorizontalAlignment = Microsoft::UI::Xaml::HorizontalAlignment::Left;
+                    textBlock->VerticalAlignment = Microsoft::UI::Xaml::VerticalAlignment::Top;
+                    textBlock->Margin = ThicknessHelper::FromLengths(0, 0, 4, 0);
+                    auto run = [](const wchar_t* text)
+                    {
+                        auto result = ref new Run();
+                        result->Text = ref new Platform::String(text);
+                        return result;
+                    };
+                    if (lastLine != nullptr)
+                    {
+                        // The height shows "first" and keeps "second", partly clipped; MaxLines lets the third line in.
+                        textBlock->Height = 20;
+                        textBlock->MaxLines = 3;
+                        textBlock->Inlines->Append(run(L"first"));
+                        textBlock->Inlines->Append(ref new LineBreak());
+                        textBlock->Inlines->Append(run(L"second"));
+                        textBlock->Inlines->Append(ref new LineBreak());
+                        textBlock->Inlines->Append(run(lastLine));
+                    }
+                    else
+                    {
+                        textBlock->Inlines->Append(run(marks.c_str()));
+                    }
+                    rootPanel->Children->Append(textBlock);
+                    return textBlock;
+                };
+                marksOnly = makeBlock(nullptr);
+                marksBelow = makeBlock(marks.c_str());
+                textBelow = makeBlock(L"third");
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto rectOf = [](TextBlock^ textBlock, int offset)
+                {
+                    return textBlock->ContentStart->GetPositionAtOffset(offset, LogicalDirection::Forward)->GetCharacterRect(LogicalDirection::Forward);
+                };
+                // Offset 2 is before "f" of "first", 11 before "s" of "second".
+                const wf::Rect marksBelowFirst = rectOf(marksBelow, 2);
+                const wf::Rect textBelowFirst = rectOf(textBelow, 2);
+                const wf::Rect marksBelowSecond = rectOf(marksBelow, 11);
+                const wf::Rect textBelowSecond = rectOf(textBelow, 11);
+                LOG_OUTPUT(L"Marks only: actual width %f", marksOnly->ActualWidth);
+                LOG_OUTPUT(L"Marks below: desired width %f, IsTextTrimmed %d, first %f,%f h %f, second %f,%f h %f",
+                    marksBelow->DesiredSize.Width, marksBelow->IsTextTrimmed ? 1 : 0,
+                    marksBelowFirst.X, marksBelowFirst.Y, marksBelowFirst.Height, marksBelowSecond.X, marksBelowSecond.Y, marksBelowSecond.Height);
+                LOG_OUTPUT(L"Text below: desired width %f, IsTextTrimmed %d, first %f,%f h %f, second %f,%f h %f",
+                    textBelow->DesiredSize.Width, textBelow->IsTextTrimmed ? 1 : 0,
+                    textBelowFirst.X, textBelowFirst.Y, textBelowFirst.Height, textBelowSecond.X, textBelowSecond.Y, textBelowSecond.Height);
+
+                VERIFY_ARE_EQUAL(0.0, marksOnly->ActualWidth, L"A paragraph with a line of the marks isn't formatted");
+                VERIFY_IS_GREATER_THAN(textBelow->DesiredSize.Width, 0.0f, L"The lines above the height are laid out");
+                VERIFY_ARE_EQUAL(textBelow->DesiredSize.Width, marksBelow->DesiredSize.Width, L"The marks below the height leave the visible lines as they are");
+                VERIFY_ARE_EQUAL(textBelowFirst.Y, marksBelowFirst.Y, L"The first line is where it is with formattable text");
+                VERIFY_ARE_EQUAL(textBelowFirst.Height, marksBelowFirst.Height, L"The first line has its height");
+                VERIFY_ARE_EQUAL(textBelowSecond.Y, marksBelowSecond.Y, L"The second line is where it is with formattable text");
+                VERIFY_IS_FALSE(textBelow->IsTextTrimmed, L"MaxLines drops nothing from three lines");
+                VERIFY_IS_FALSE(marksBelow->IsTextTrimmed, L"Where MaxLines ends is unknown when a line before it can't be formatted");
+            });
+        }
+
+        //------------------------------------------------------------------------
         // Test case: verify that IsTextTrimmed follows MaxLines after the first
         // layout, when MaxLines, the width, the text or TextTrimming change, and
         // that IsTextTrimmedChanged is raised once per change of value only.

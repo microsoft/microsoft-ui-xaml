@@ -255,6 +255,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(MaxLinesKeepsLinesBeforeTextThatCannotBeFormatted)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that lines below the height but within MaxLines that can't be formatted don't take the visible lines with them")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(IsTextTrimmedUpdatesWhenMaxLinesDropsText)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify that IsTextTrimmed follows MaxLines after a change, and that IsTextTrimmedChanged is raised once per change of value")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")

@@ -639,6 +639,7 @@ _Check_return_ HRESULT ParagraphNode::MeasureCore(
         TextLine * const pKeptLine = m_lines[lineCount - 1].Line;
         TextLine *pLastLine = pKeptLine;
         bool reachedEnd = (pLastLine == NULL || pLastLine->GetTextLineBreak() == NULL);
+        bool probeFailed = false;
 
         while (!reachedEnd && lineCount < paragraphMaxLines)
         {
@@ -651,12 +652,14 @@ _Check_return_ HRESULT ParagraphNode::MeasureCore(
                 pLastLine->GetTextLineBreak(),
                 m_pTextRunCache,
                 &pProbeLine));
-            if (FAILED(hrProbe) && pLastLine != pKeptLine)
-            {
-                ReleaseInterface(pLastLine);
-            }
-            IFC(hrProbe);
             m_hasProbedLines = true;
+            if (FAILED(hrProbe))
+            {
+                // These lines are formatted only to look past MaxLines: a line that can't be formatted, such as one with
+                // too many diacritics, must not fail the measure of the lines kept. Where MaxLines ends is unknown then.
+                probeFailed = true;
+                break;
+            }
 
             index += pProbeLine->GetLength();
             lineCount++;
@@ -674,7 +677,7 @@ _Check_return_ HRESULT ParagraphNode::MeasureCore(
             ReleaseInterface(pLastLine);
         }
 
-        if (!reachedEnd)
+        if (!reachedEnd && !probeFailed)
         {
             m_indexAfterMaxLines = index;
         }
