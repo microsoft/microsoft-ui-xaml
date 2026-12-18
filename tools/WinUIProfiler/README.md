@@ -160,7 +160,7 @@ dotnet run --project .\WinUIProfiler.Tests -- --animation-tests
 
 The **Animations** tab lists the storyboards running now: those whose latest
 `StoryboardActivity` state is `Active`, longest running first. A storyboard
-nobody stops keeps asking the UI thread for frames, the usual cause of a "VSync
+nobody stops keeps asking the UI thread for frames, a common cause of a "VSync
 leak": the screen looks idle but the UI thread keeps waking up. The tab reads
 only the runtime's animation bookkeeping on `Microsoft-Windows-XAML-Profiler`:
 
@@ -168,6 +168,13 @@ only the runtime's animation bookkeeping on `Microsoft-Windows-XAML-Profiler`:
 | --- | --- |
 | `StoryboardActivity` | A storyboard's run (`RunId`), state (`NotStarted`, `Active`, `Paused`, `Filling`, `Stopped` or `Destroyed`), operation, child count and whether it has an independent animation. |
 | `AnimationActivity` | Every storyboard and timeline: its parent and root (`ParentTimelineId`, `RootTimelineId`), target and property, operation and `OmittedEvents`. |
+
+So the tab shows which storyboards are active, not what is causing a VSync
+leak. Its active storyboards are candidates: the bookkeeping doesn't record
+which storyboard, if any, made the UI thread request a frame, or whether its
+target is visible, and other sources of UI-thread work, such as timers,
+`CompositionTarget.Rendering` handlers or layout, don't appear here. To confirm
+a candidate, check whether the ticks stop when it's stopped.
 
 Both use one ID space, so a storyboard's timelines are the `AnimationActivity`
 rows whose parent or root is its ID. The runtime records lifecycle operations as
