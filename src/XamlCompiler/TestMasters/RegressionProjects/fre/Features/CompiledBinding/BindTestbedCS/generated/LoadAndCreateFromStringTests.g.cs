@@ -645,7 +645,7 @@ namespace BindTestbed
                         }
                         break;
                     case 32: // LoadAndCreateFromStringTests.xaml line 108
-                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
+                        this.UpdateUnloadableBindingSource(target, new global::System.Action(() =>
                         {
                             this.Update_innerMostNestedPanelStaticText(this.dataRoot.innerMostNestedPanelStaticText, NOT_PHASED);
                         }));
@@ -1290,6 +1290,28 @@ namespace BindTestbed
                     }
                 }
                 while (this.PendingFunctionBindings.Count > 0 || this.UnloadableBindingSourcesToUpdate.Count > 0 || this.UnloadedElementsToUpdate.Count > 0);
+            }
+
+            private void UpdateUnloadableBindingSource(object target, global::System.Action update)
+            {
+                this.UnloadableBindingSourcesToUpdate.Enqueue(update);
+                var element = target as global::Microsoft.UI.Xaml.FrameworkElement;
+                if (!this.initialized || element == null)
+                {
+                    return;
+                }
+                var weakThis = new global::System.WeakReference<LoadAndCreateFromStringTests_obj1_Bindings>(this);
+                global::Microsoft.UI.Xaml.RoutedEventHandler loadedHandler = null;
+                loadedHandler = (sender, args) =>
+                {
+                    ((global::Microsoft.UI.Xaml.FrameworkElement)sender).Loaded -= loadedHandler;
+                    LoadAndCreateFromStringTests_obj1_Bindings owner;
+                    if (weakThis.TryGetTarget(out owner) && owner.initialized)
+                    {
+                        owner.CompleteUpdate(NOT_PHASED);
+                    }
+                };
+                element.Loaded += loadedHandler;
             }
 
             // Update methods for each path node used in binding steps.

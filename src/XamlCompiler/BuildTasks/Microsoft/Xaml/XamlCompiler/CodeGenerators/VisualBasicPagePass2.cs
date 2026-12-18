@@ -1183,7 +1183,7 @@ this.Write(")\r\n                        End If\r\n");
                      } 
                  } 
                  if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
-this.Write("                        Me.UnloadableBindingSourcesToUpdate.Enqueue(new Global.Sy" +
+this.Write("                        Me.UpdateUnloadableBindingSource(target, new Global.Sy" +
         "stem.Action(\r\n                        Sub()\r\n");
 
                      PushIndent(Indent.FourTabs); 
@@ -3374,6 +3374,65 @@ this.Write("\r\n");
      } 
 this.Write("            End Sub\r\n");
 
+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
+         // Until the bindings are initialized the update waits for the CompleteUpdate of Initialize, and when a bound 
+         // x:Load loads the element, for the CompleteUpdate of the update that loads it. FindName from app code runs 
+         // outside any update, so nothing else would run it. Connect runs before the parser sets the element's own 
+         // properties, so CompleteUpdate runs when the element is loaded, after it has been built. 
+this.Write(@"
+            Private Sub UpdateUnloadableBindingSource(target As Global.System.Object, update As Global.System.Action)
+                Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
+                Dim element As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.Xaml)));
+
+this.Write(@".FrameworkElement = TryCast(target, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.Xaml)));
+
+this.Write(@".FrameworkElement)
+                If Not Me.initialized OrElse element Is Nothing Then
+                    Return
+                End If
+                Dim weakThis As New Global.System.WeakReference(Of ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write(@")(Me)
+                Dim loadedHandler As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.Xaml)));
+
+this.Write(@".RoutedEventHandler = Nothing
+                loadedHandler = Sub(sender As Global.System.Object, args As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.Xaml)));
+
+this.Write(@".RoutedEventArgs)
+                                    Dim loadedElement As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.Xaml)));
+
+this.Write(@".FrameworkElement = DirectCast(sender, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.Xaml)));
+
+this.Write(@".FrameworkElement)
+                                    RemoveHandler loadedElement.Loaded, loadedHandler
+                                    Dim owner As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write(@" = Nothing
+                                    If weakThis.TryGetTarget(owner) AndAlso owner.initialized Then
+                                        owner.CompleteUpdate(NOT_PHASED)
+                                    End If
+                                End Sub
+                AddHandler element.Loaded, loadedHandler
+            End Sub
+");
+
+     } 
  } 
  private void Output_FunctionBindings(BindUniverse bindUniverse)
  {

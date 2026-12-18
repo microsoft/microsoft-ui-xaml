@@ -505,7 +505,7 @@ public:
 <#+         } #>
 <#+     } #>
 <#+     if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { #>
-                this->UnloadableBindingSourcesToUpdate.push_back([this]()
+                this->UpdateUnloadableBindingSource(__target, [this]()
                 {
 <#+         PushIndent(Indent.TwoTabs); #>
 <#+         Output_Custom_Update_Call(element.RootNamedElementStep, element.RootNamedElementStep.CodeGen().PathExpression.CppCXName(), KnownStrings.NotPhased);#>
@@ -1735,16 +1735,18 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) {#>
         while (!this->UnloadableBindingSourcesToUpdate.empty())
         {
-            this->UnloadableBindingSourcesToUpdate.front()();
+            auto update = std::move(this->UnloadableBindingSourcesToUpdate.front());
             this->UnloadableBindingSourcesToUpdate.pop_front();
+            update();
         }
 <#+         conditions.Add("!this->UnloadableBindingSourcesToUpdate.empty()"); #>
 <#+     } #>
 <#+     if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
         while (!this->UnloadedElementsToUpdate.empty())
         {
-            this->UpdateUnloadedElement(this->UnloadedElementsToUpdate.front());
+            int connectionId = this->UnloadedElementsToUpdate.front();
             this->UnloadedElementsToUpdate.pop_front();
+            this->UpdateUnloadedElement(connectionId);
         }
 <#+         conditions.Add("!this->UnloadedElementsToUpdate.empty()"); #>
 <#+     } #>
@@ -1754,6 +1756,35 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
         while (<#=string.Join(" || ", conditions)#>);
 <#+     } #>
     }
+<#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
+<#+         // Until the bindings are initialized the update waits for the CompleteUpdate of Initialize, and when a bound #>
+<#+         // x:Load loads the element, for the CompleteUpdate of the update that loads it. FindName from app code runs #>
+<#+         // outside any update, so nothing else would run it. Connect runs before the parser sets the element's own #>
+<#+         // properties, so CompleteUpdate runs when the element is loaded, after it has been built. #>
+
+    void UpdateUnloadableBindingSource(::Platform::Object^ target, std::function<void ()> update)
+    {
+        this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
+        auto element = dynamic_cast<<#=Projection(KnownNamespaces.Xaml)#>::FrameworkElement^>(target);
+        if (!this->_isInitialized || element == nullptr)
+        {
+            return;
+        }
+        ::Platform::WeakReference owner = this->owningXamlBindings;
+        auto token = std::make_shared<::Windows::Foundation::EventRegistrationToken>();
+        *token = element->Loaded += ref new <#=Projection(KnownNamespaces.Xaml)#>::RoutedEventHandler(
+            [this, owner, token](::Platform::Object^ sender, <#=Projection(KnownNamespaces.Xaml)#>::RoutedEventArgs^)
+            {
+                safe_cast<<#=Projection(KnownNamespaces.Xaml)#>::FrameworkElement^>(sender)->Loaded -= *token;
+                // Keep the wrapper that owns these bindings alive for the whole update: updating can call back into the app.
+                ::XamlBindingInfo::XamlBindings^ owningBindings = owner.Resolve<::XamlBindingInfo::XamlBindings>();
+                if (owningBindings != nullptr && this->_isInitialized)
+                {
+                    this->CompleteUpdate(NOT_PHASED);
+                }
+            });
+    }
+<#+     } #>
 <#+ }#>
 
 <#+ private void Output_FunctionBindings(BindUniverse bindUniverse)#>

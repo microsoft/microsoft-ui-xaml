@@ -618,7 +618,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     } #>
 <#+                 } #>
 <#+                 if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { #>
-                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
+                        this.UpdateUnloadableBindingSource(target, new global::System.Action(() =>
                         {
 <#+                     PushIndent(Indent.FourTabs); #>
 <#+                     Output_Custom_Update_Call("this", element.RootNamedElementStep, element.RootNamedElementStep.CodeGen().PathExpression.CSharpName(), KnownStrings.NotPhased);#>
@@ -1977,6 +1977,34 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 while (<#=string.Join(" || ", conditions)#>);
 <#+     } #>
             }
+<#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
+<#+         // Until the bindings are initialized the update waits for the CompleteUpdate of Initialize, and when a bound #>
+<#+         // x:Load loads the element, for the CompleteUpdate of the update that loads it. FindName from app code runs #>
+<#+         // outside any update, so nothing else would run it. Connect runs before the parser sets the element's own #>
+<#+         // properties, so CompleteUpdate runs when the element is loaded, after it has been built. #>
+
+            private void UpdateUnloadableBindingSource(object target, global::System.Action update)
+            {
+                this.UnloadableBindingSourcesToUpdate.Enqueue(update);
+                var element = target as <#=Globalize(KnownTypes.FrameworkElement)#>;
+                if (!this.initialized || element == null)
+                {
+                    return;
+                }
+                var weakThis = new global::System.WeakReference<<#=bindUniverse.BindingsClassName#>>(this);
+                <#=Globalize(KnownNamespaces.Xaml)#>.RoutedEventHandler loadedHandler = null;
+                loadedHandler = (sender, args) =>
+                {
+                    ((<#=Globalize(KnownTypes.FrameworkElement)#>)sender).Loaded -= loadedHandler;
+                    <#=bindUniverse.BindingsClassName#> owner;
+                    if (weakThis.TryGetTarget(out owner) && owner.initialized)
+                    {
+                        owner.CompleteUpdate(NOT_PHASED);
+                    }
+                };
+                element.Loaded += loadedHandler;
+            }
+<#+     } #>
 <#+ } #>
 
 <#+ private void Output_FunctionBindings(BindUniverse bindUniverse)#>

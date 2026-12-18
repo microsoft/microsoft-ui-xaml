@@ -72,6 +72,7 @@
     <Compile Include="CodeGeneratorTests.cs" />
     <Compile Include="UnionTypeSupportTests.cs" />
     <Compile Include="FunctionBindingCodegenTests.cs" />
+    <Compile Include="DeferredBindingSourceCodegenTests.cs" />
     <Compile Include="FixMastersTests.cs" />
     <Compile Include="..\..\Tools\FixMasters\FixMasters.cs">
       <Link>FixMasters.cs</Link>

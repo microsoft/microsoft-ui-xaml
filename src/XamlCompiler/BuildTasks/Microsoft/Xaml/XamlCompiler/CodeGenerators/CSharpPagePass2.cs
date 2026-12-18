@@ -1189,7 +1189,7 @@ this.Write(");\r\n                        }\r\n");
                      } 
                  } 
                  if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
-this.Write("                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global:" +
+this.Write("                        this.UpdateUnloadableBindingSource(target, new global:" +
         ":System.Action(() =>\r\n                        {\r\n");
 
                      PushIndent(Indent.FourTabs); 
@@ -3575,6 +3575,56 @@ this.Write(");\r\n");
      } 
 this.Write("            }\r\n");
 
+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
+         // Until the bindings are initialized the update waits for the CompleteUpdate of Initialize, and when a bound 
+         // x:Load loads the element, for the CompleteUpdate of the update that loads it. FindName from app code runs 
+         // outside any update, so nothing else would run it. Connect runs before the parser sets the element's own 
+         // properties, so CompleteUpdate runs when the element is loaded, after it has been built. 
+this.Write(@"
+            private void UpdateUnloadableBindingSource(object target, global::System.Action update)
+            {
+                this.UnloadableBindingSourcesToUpdate.Enqueue(update);
+                var element = target as ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.FrameworkElement)));
+
+this.Write(@";
+                if (!this.initialized || element == null)
+                {
+                    return;
+                }
+                var weakThis = new global::System.WeakReference<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write(@">(this);
+                ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.Xaml)));
+
+this.Write(@".RoutedEventHandler loadedHandler = null;
+                loadedHandler = (sender, args) =>
+                {
+                    ((");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.FrameworkElement)));
+
+this.Write(@")sender).Loaded -= loadedHandler;
+                    ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write(@" owner;
+                    if (weakThis.TryGetTarget(out owner) && owner.initialized)
+                    {
+                        owner.CompleteUpdate(NOT_PHASED);
+                    }
+                };
+                element.Loaded += loadedHandler;
+            }
+");
+
+     } 
  } 
  private void Output_FunctionBindings(BindUniverse bindUniverse)
  {

@@ -560,7 +560,7 @@ End Namespace
 <#+                     } #>
 <#+                 } #>
 <#+                 if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { #>
-                        Me.UnloadableBindingSourcesToUpdate.Enqueue(new Global.System.Action(
+                        Me.UpdateUnloadableBindingSource(target, new Global.System.Action(
                         Sub()
 <#+                     PushIndent(Indent.FourTabs); #>
 <#+                     Output_Custom_Update_Call("Me", element.RootNamedElementStep, element.RootNamedElementStep.CodeGen().PathExpression.VBName(), KnownStrings.NotPhased);#>
@@ -1694,6 +1694,31 @@ End Namespace
                 Loop While <#=string.Join(" Or ", conditions)#>
 <#+     } #>
             End Sub
+<#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
+<#+         // Until the bindings are initialized the update waits for the CompleteUpdate of Initialize, and when a bound #>
+<#+         // x:Load loads the element, for the CompleteUpdate of the update that loads it. FindName from app code runs #>
+<#+         // outside any update, so nothing else would run it. Connect runs before the parser sets the element's own #>
+<#+         // properties, so CompleteUpdate runs when the element is loaded, after it has been built. #>
+
+            Private Sub UpdateUnloadableBindingSource(target As Global.System.Object, update As Global.System.Action)
+                Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
+                Dim element As <#=Globalize(KnownNamespaces.Xaml)#>.FrameworkElement = TryCast(target, <#=Globalize(KnownNamespaces.Xaml)#>.FrameworkElement)
+                If Not Me.initialized OrElse element Is Nothing Then
+                    Return
+                End If
+                Dim weakThis As New Global.System.WeakReference(Of <#=bindUniverse.BindingsClassName#>)(Me)
+                Dim loadedHandler As <#=Globalize(KnownNamespaces.Xaml)#>.RoutedEventHandler = Nothing
+                loadedHandler = Sub(sender As Global.System.Object, args As <#=Globalize(KnownNamespaces.Xaml)#>.RoutedEventArgs)
+                                    Dim loadedElement As <#=Globalize(KnownNamespaces.Xaml)#>.FrameworkElement = DirectCast(sender, <#=Globalize(KnownNamespaces.Xaml)#>.FrameworkElement)
+                                    RemoveHandler loadedElement.Loaded, loadedHandler
+                                    Dim owner As <#=bindUniverse.BindingsClassName#> = Nothing
+                                    If weakThis.TryGetTarget(owner) AndAlso owner.initialized Then
+                                        owner.CompleteUpdate(NOT_PHASED)
+                                    End If
+                                End Sub
+                AddHandler element.Loaded, loadedHandler
+            End Sub
+<#+     } #>
 <#+ } #>
 
 <#+ private void Output_FunctionBindings(BindUniverse bindUniverse)#>

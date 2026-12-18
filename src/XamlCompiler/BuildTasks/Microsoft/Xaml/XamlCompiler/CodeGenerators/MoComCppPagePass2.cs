@@ -894,7 +894,7 @@ this.Write(");\r\n            }\r\n");
          } 
      } 
      if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
-this.Write("                this->UnloadableBindingSourcesToUpdate.push_back([this]()\r\n      " +
+this.Write("                this->UpdateUnloadableBindingSource(__target, [this]()\r\n      " +
         "          {\r\n");
 
          PushIndent(Indent.TwoTabs); 
@@ -2881,16 +2881,24 @@ this.Write(@"        auto copiedBindings = std::move(this->PendingFunctionBindin
          conditions.Add("!this->PendingFunctionBindings.empty()"); 
      } 
      if (bindUniverse.UnloadableBindingSourceElements.Any()) {
-this.Write("        while (!this->UnloadableBindingSourcesToUpdate.empty())\r\n        {\r\n     " +
-        "       this->UnloadableBindingSourcesToUpdate.front()();\r\n            this->Unlo" +
-        "adableBindingSourcesToUpdate.pop_front();\r\n        }\r\n");
+this.Write(@"        while (!this->UnloadableBindingSourcesToUpdate.empty())
+        {
+            auto update = std::move(this->UnloadableBindingSourcesToUpdate.front());
+            this->UnloadableBindingSourcesToUpdate.pop_front();
+            update();
+        }
+");
 
          conditions.Add("!this->UnloadableBindingSourcesToUpdate.empty()"); 
      } 
      if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
-this.Write("        while (!this->UnloadedElementsToUpdate.empty())\r\n        {\r\n            t" +
-        "his->UpdateUnloadedElement(this->UnloadedElementsToUpdate.front());\r\n           " +
-        " this->UnloadedElementsToUpdate.pop_front();\r\n        }\r\n");
+this.Write(@"        while (!this->UnloadedElementsToUpdate.empty())
+        {
+            int connectionId = this->UnloadedElementsToUpdate.front();
+            this->UnloadedElementsToUpdate.pop_front();
+            this->UpdateUnloadedElement(connectionId);
+        }
+");
 
          conditions.Add("!this->UnloadedElementsToUpdate.empty()"); 
      } 
@@ -2905,6 +2913,53 @@ this.Write(");\r\n");
      } 
 this.Write("    }\r\n");
 
+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
+         // Until the bindings are initialized the update waits for the CompleteUpdate of Initialize, and when a bound 
+         // x:Load loads the element, for the CompleteUpdate of the update that loads it. FindName from app code runs 
+         // outside any update, so nothing else would run it. Connect runs before the parser sets the element's own 
+         // properties, so CompleteUpdate runs when the element is loaded, after it has been built. 
+this.Write(@"
+    void UpdateUnloadableBindingSource(::Platform::Object^ target, std::function<void ()> update)
+    {
+        this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
+        auto element = dynamic_cast<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
+
+this.Write(@"::FrameworkElement^>(target);
+        if (!this->_isInitialized || element == nullptr)
+        {
+            return;
+        }
+        ::Platform::WeakReference owner = this->owningXamlBindings;
+        auto token = std::make_shared<::Windows::Foundation::EventRegistrationToken>();
+        *token = element->Loaded += ref new ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
+
+this.Write(@"::RoutedEventHandler(
+            [this, owner, token](::Platform::Object^ sender, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
+
+this.Write(@"::RoutedEventArgs^)
+            {
+                safe_cast<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
+
+this.Write(@"::FrameworkElement^>(sender)->Loaded -= *token;
+                // Keep the wrapper that owns these bindings alive for the whole update: updating can call back into the app.
+                ::XamlBindingInfo::XamlBindings^ owningBindings = owner.Resolve<::XamlBindingInfo::XamlBindings>();
+                if (owningBindings != nullptr && this->_isInitialized)
+                {
+                    this->CompleteUpdate(NOT_PHASED);
+                }
+            });
+    }
+");
+
+     } 
  }
  private void Output_FunctionBindings(BindUniverse bindUniverse)
  {
