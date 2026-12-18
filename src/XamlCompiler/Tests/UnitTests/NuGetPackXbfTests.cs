@@ -315,6 +315,32 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void Pack_XbfGenerationDisabled_OtherXbfWithAnyMetadata_IsNotPacked()
+        {
+            // Whatever metadata another producer's .xbf carries, only the files the pack hook found are packed.
+            var files = PackWithProjectXml(
+                "<ItemGroup><BuildOutputInPackage Include='$(XamlGeneratedOutputPath)Other\\Preexisting.xbf' " +
+                "TargetPath='PackLib\\Other\\Preexisting.xbf' WinUIXamlPackedXbf='true' /></ItemGroup>",
+                new[] { "DisableXbfGeneration=true", "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Other\Preexisting.xbf" });
+
+            Assert.AreEqual(0, files.Count, "Nothing should be packed. Packed: " + Describe(files));
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_OtherOutputOfSameXbf_PacksItOnceAtPriPath()
+        {
+            // Another producer lists the same .xbf file under another package path: only the path the .pri names is packed.
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf" },
+                @"Themes\Generic.xaml",
+                @"$(XamlGeneratedOutputPath)Themes\Generic.xbf|ItemType=BuiltProjectOutputGroupOutput|TargetPath=PackLib\Wrong\Generic.xbf");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+            AssertNotPacked(files, AssemblyName + @"\Wrong\Generic.xbf");
+        }
+
+        [TestMethod]
         public void Pack_XbfNotEmbeddedInPri_SpecialCharactersAndRelativeOutputPath_PacksXbf()
         {
             // Spaces, non-ASCII and MSBuild-escaped characters in page paths, with a project-relative XamlGeneratedOutputPath.
@@ -394,6 +420,19 @@ namespace UnitTests
 
             AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
             AssertPacked(files, @"CustomResources\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+            AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_PrependPriInitialPathFalse_PacksXbfWithoutPrefix()
+        {
+            // The MRT Core targets clear PriInitialPath when PrependPriInitialPath is false, so the .pri names
+            // Themes\Generic.xbf with no assembly-name prefix.
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true", "PrependPriInitialPath=false", "PriInitialPath=" },
+                new[] { @"Themes\Generic.xbf" },
+                @"Themes\Generic.xaml");
+
+            AssertPacked(files, @"Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
             AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
         }
 
