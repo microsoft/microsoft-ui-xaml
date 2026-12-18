@@ -45,10 +45,16 @@ def monitor_step(pr, runs, record, now):
         actions.append({"type": "stop-monitoring", "pr": number, "reason": "unexpected-head"})
         return finish()
 
-    run = max(runs, key=lambda r: r.get("id", 0)) if runs else None
+    candidate = pr.get("mergeCommitSha")
+    # Only runs of the live merge candidate count; after main moves, older runs are stale.
+    current = [r for r in runs if r.get("sourceVersion") == candidate] if candidate else list(runs)
+    run = max(current, key=lambda r: r.get("id", 0)) if current else None
     run_failed = run is not None and str(run.get("result", "")).lower() in promotion.FAILED_RESULTS
     if run is None:
-        notes.append("No pipeline run yet.")
+        notes.append("No pipeline run for the current merge candidate yet.")
+        if candidate and record.get("validationRequestedFor") != candidate:
+            actions.append({"type": "request-pr-validation", "pr": number, "candidate": candidate})
+            notes.append("Pipeline run requested.")
     elif not run_failed:
         notes.append(f"Build {run.get('id')} attempt {run.get('attempt', 1)}: {run.get('result')}.")
     else:
@@ -85,10 +91,16 @@ def monitor_step(pr, runs, record, now):
 
     checks = pr.get("checks") or {}
     green = bool(checks) and all(c == "success" for c in checks.values())
-    if green and len(approvals) >= required and pr.get("mergeable") is not False and not run_failed:
+    # The pipeline builds refs/pull/N/merge, so a run only counts when it validated the live merge candidate.
+    validated = (run is not None and str(run.get("result", "")).lower() == "succeeded"
+                 and str(run.get("status", "completed")).lower() == "completed"
+                 and bool(candidate) and run.get("sourceVersion") == candidate)
+    if green and validated and len(approvals) >= required and pr.get("mergeable") is not False:
         actions.append({"type": "merge", "pr": number, "method": "merge", "expectedHeadSha": expected or pr.get("headSha")})
         notes.append("All checks green; merge requested.")
     else:
+        if run is not None and not run_failed and not validated:
+            notes.append(f"No completed successful run for merge candidate {candidate or 'unknown'}.")
         pending = sorted(n for n, c in checks.items() if c != "success")
         if pending:
             notes.append("Checks not green: " + ", ".join(pending) + ".")

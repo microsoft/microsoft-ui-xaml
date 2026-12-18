@@ -82,10 +82,35 @@ class MonitorTests(unittest.TestCase):
         self.assertNotIn("escalate", types(monitor_step(pr(approvals=["a", "b"]), [], {}, OPENED + timedelta(hours=30))))
 
     def test_merge_when_all_green_and_approved(self):
-        ok = pr(approvals=["a", "B"], checks={"WinUI-GitHub-PR": "success", "area-expert-signoff": "success"})
-        actions = monitor_step(ok, [{"id": 77, "result": "succeeded", "attempt": 1, "jobs": []}], {}, OPENED)
+        ok = pr(approvals=["a", "B"], checks={"WinUI-GitHub-PR": "success", "area-expert-signoff": "success"},
+                mergeCommitSha="m1")
+        run = {"id": 77, "result": "succeeded", "status": "completed", "sourceVersion": "m1", "attempt": 1, "jobs": []}
+        actions = monitor_step(ok, [run], {}, OPENED)
         merge = next(a for a in actions if a["type"] == "merge")
         self.assertEqual((merge["method"], merge["expectedHeadSha"]), ("merge", "h1"))
+
+    def test_merge_requires_completed_success_for_live_merge_candidate(self):
+        ok = pr(approvals=["a", "b"], checks={"c": "success"}, mergeCommitSha="m2")
+        missing = monitor_step(ok, [], {}, OPENED)
+        self.assertNotIn("merge", types(missing))
+        request = next(a for a in missing if a["type"] == "request-pr-validation")
+        self.assertEqual(request["candidate"], "m2")
+        self.assertNotIn("request-pr-validation", types(monitor_step(ok, [], {"validationRequestedFor": "m2"}, OPENED)))
+        running = {"id": 78, "result": "inProgress", "status": "inProgress", "sourceVersion": "m2", "jobs": []}
+        self.assertNotIn("merge", types(monitor_step(ok, [running], {}, OPENED)))
+        stale = {"id": 79, "result": "succeeded", "status": "completed", "sourceVersion": "m1", "jobs": []}
+        actions = monitor_step(ok, [stale], {"validationRequestedFor": "m1"}, OPENED)
+        self.assertNotIn("merge", types(actions))
+        self.assertIn("request-pr-validation", types(actions))
+        no_candidate = pr(approvals=["a", "b"], checks={"c": "success"})
+        unknown = {"id": 80, "result": "succeeded", "status": "completed", "sourceVersion": "m2", "jobs": []}
+        self.assertNotIn("merge", types(monitor_step(no_candidate, [unknown], {}, OPENED)))
+
+    def test_stale_failed_run_is_not_rerun_after_main_moves(self):
+        stale = dict(failed_run(), sourceVersion="m1")
+        actions = monitor_step(pr(mergeCommitSha="m2"), [stale], {}, OPENED)
+        self.assertNotIn("rerun-failed-jobs", types(actions))
+        self.assertIn("request-pr-validation", types(actions))
 
     def test_no_merge_without_two_distinct_approvals_or_green_checks(self):
         one = pr(approvals=["a", "A"], checks={"c": "success"})

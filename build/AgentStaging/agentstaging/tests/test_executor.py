@@ -109,8 +109,15 @@ class ExecutorTests(unittest.TestCase):
         from agentstaging import monitor
 
         pr = {"number": 55, "approvals": ["a", "b"], "requiredApprovals": 2, "mergeable": True, "headSha": "h1",
-              "expectedHeadSha": "h1", "openedAt": utc_iso(NOW), "checks": {"WinUI-GitHub-PR (OneBranch)": "success"}}
+              "mergeCommitSha": "m1", "expectedHeadSha": "h1", "openedAt": utc_iso(NOW),
+              "checks": {"WinUI-GitHub-PR (OneBranch)": "success"}}
         self.executor.run(monitor.monitor_step(pr, [], {"pr": 55}, NOW))
+        self.assertIn(("create_comment", (55, "/azp run")), [c[:2] for c in self.github.calls])
+        self.assertFalse([c for c in self.github.calls if c[0] == "merge_pr"])
+        record = self.store.get("promotions", "promote/20261211-0230").value
+        self.assertEqual(record["validationRequestedFor"], "m1")
+        run = {"id": 7, "result": "succeeded", "status": "completed", "sourceVersion": "m1", "jobs": []}
+        self.executor.run(monitor.monitor_step(pr, [run], record, NOW))
         merge = [c for c in self.github.calls if c[0] == "merge_pr"]
         self.assertEqual(merge[0][1], (55, "h1", "merge"))
 

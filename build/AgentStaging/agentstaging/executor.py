@@ -233,6 +233,12 @@ class Executor:
     def _update_branch(self, action):
         self.github.update_branch(action["pr"], action["sha"])
 
+    def _request_pr_validation(self, action):
+        # The PR pipeline requires an /azp run comment for in-repo PRs; ask once per merge candidate.
+        self.github.create_comment(action["pr"], "/azp run")
+        candidate = action.get("candidate", "")
+        self._promotion(action["pr"], lambda v: dict(v, validationRequestedFor=candidate))
+
     def _add_label(self, action):
         self.github.add_labels(action["pr"], [action["label"]] if "label" in action else action["labels"])
 

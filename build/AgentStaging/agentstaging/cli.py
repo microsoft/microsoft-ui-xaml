@@ -502,6 +502,7 @@ def cmd_promotion_monitor(args):
             continue
         pr_view = {"number": record["pr"], "approvals": github.list_approvals(record["pr"]), "requiredApprovals": 2,
                    "mergeable": pr.get("mergeable"), "headSha": pr["head"]["sha"],
+                   "mergeCommitSha": pr.get("merge_commit_sha") or "",
                    "expectedHeadSha": record.get("expectedHeadSha", ""), "openedAt": record.get("openedAt", ""),
                    "checks": github.list_check_conclusions(pr["head"]["sha"])}
         runs = (ado.builds_with_jobs(PROMOTION_PIPELINE_ID, f"refs/pull/{record['pr']}/merge")

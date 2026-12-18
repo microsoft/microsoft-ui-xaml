@@ -36,8 +36,10 @@ use `/agent-review resolve confirm|refute <reason>`.
 ## Promotion PR
 
 The daily promotion PR is cut at 08:00 IST from the newest promotable LKG and is never pushed to. The Promotion
-Monitor reruns failed test jobs (3 attempts), keeps a pinned status comment, reminds reviewers at 8 h and
-escalates at 24 h, and merges it once checks and 2 area-expert approvals are in: a true merge of the approved head SHA, which only the pipeline
+Monitor comments `/azp run` to start `WinUI-GitHub-PR` for each new merge candidate (again after `main` moves),
+reruns failed test jobs of the current candidate's run (3 attempts), keeps a pinned status comment, reminds reviewers at 8 h and
+escalates at 24 h, and merges it once checks, a completed successful `WinUI-GitHub-PR` run of the current merge
+candidate (`refs/pull/N/merge` at the PR's merge commit) and 2 area-expert approvals are in: a true merge of the approved head SHA, which only the pipeline
 identity may do (pull-request-only bypass); everyone else's PRs into `main` stay squash-only.
 
 - Batch-caused failure: the PR is closed, the LKGs from it on are marked not promotable, the culprit search runs
