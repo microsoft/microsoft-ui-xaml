@@ -88,6 +88,61 @@ function ConvertTo-WinUICommandLine {
     }) -join ' '
 }
 
+function Install-WinUIRuntimeSdkPrerequisite {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$OutputDir,
+        [string]$WindowsKitsRoot = "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows Kits\10"
+    )
+    $ErrorActionPreference = 'Stop'
+    Assert-WinUIRuntimeHost
+    # IXMPTestApp requires this extension SDK even when native projects use a newer SDK.
+    # Official serviced 22621 download: https://learn.microsoft.com/windows/apps/windows-sdk/downloads
+    $manifest = Join-Path $WindowsKitsRoot 'ExtensionSDKs\Microsoft.UniversalCRT.Debug\10.0.22621.0\SDKManifest.xml'
+    $receipt = [ordered]@{
+        sdk = 'Microsoft.UniversalCRT.Debug'; version = '10.0.22621.0'; manifest = $manifest
+        acquisition = 'preinstalled'; installerUrl = 'https://go.microsoft.com/fwlink/?linkid=2311806'
+        installerVersion = ''; installerSha256 = ''; installerExitCode = $null; rebootRequired = $false
+        features = @('OptionId.UWPManaged','OptionId.UWPCPP','OptionId.DesktopCPPx86',
+            'OptionId.DesktopCPPx64','OptionId.SigningTools')
+    }
+    if (-not (Test-Path $manifest -PathType Leaf)) {
+        $directory = Join-Path $OutputDir 'windows-sdk-22621'
+        New-Item -ItemType Directory -Force $directory | Out-Null
+        $installer = Join-Path $directory 'winsdksetup.exe'
+        Write-Host "Installing missing $($receipt.sdk), Version=$($receipt.version) from the official serviced SDK."
+        Invoke-WebRequest -Uri $receipt.installerUrl -OutFile $installer -TimeoutSec 300
+        $signature = Get-AuthenticodeSignature -FilePath $installer
+        if ($signature.Status -ne 'Valid' -or
+            $signature.SignerCertificate.Subject -notmatch '(^|,\s*)O=Microsoft Corporation(,|$)') {
+            throw 'Windows SDK installer does not have a valid Microsoft Corporation Authenticode signature.'
+        }
+        $receipt.installerVersion = (Get-Item $installer).VersionInfo.FileVersion
+        if ($receipt.installerVersion -ne '10.1.22621.5040') {
+            throw "Unexpected Windows SDK bootstrapper version: $($receipt.installerVersion)"
+        }
+        $receipt.installerSha256 = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+        $arguments = @('/quiet','/norestart','/ceip','off','/features') + $receipt.features +
+            @('/log',(Join-Path $directory 'installer.log'))
+        $process = Start-Process -FilePath $installer -ArgumentList (ConvertTo-WinUICommandLine $arguments) -PassThru
+        if (-not $process.WaitForExit(900000)) {
+            Stop-Process -Id $process.Id -ErrorAction SilentlyContinue
+            throw 'Windows SDK prerequisite installation exceeded 15 minutes; discard this hosted runner.'
+        }
+        $receipt.installerExitCode = $process.ExitCode
+        $receipt.rebootRequired = $process.ExitCode -eq 3010
+        if ($process.ExitCode -notin @(0,3010)) {
+            throw "Windows SDK prerequisite installation failed: $($process.ExitCode). See windows-sdk-22621/installer.log."
+        }
+        if (-not (Test-Path $manifest -PathType Leaf)) {
+            throw "Windows SDK setup exited $($process.ExitCode) without installing the required SDK manifest: $manifest"
+        }
+        $receipt.acquisition = 'official-windows-sdk-installer'
+    }
+    $receipt | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $OutputDir 'windows-sdk-prerequisite.json')
+    [pscustomobject]$receipt
+}
+
 function Read-WinUICorrectedLines {
     param([string]$Path, [string]$RepoRoot, [hashtable]$TrackedPaths, [string]$ExpectedModule)
     $settings = [System.Xml.XmlReaderSettings]::new()
@@ -202,6 +257,8 @@ function Invoke-WinUIRuntimeCoverage {
         $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
         & $vswhere -all -format json | Set-Content "$OutputDir\visual-studio.json"
         if ($LASTEXITCODE -ne 0) { throw 'Cannot inventory the hosted Visual Studio installation.' }
+        $result.stage = 'sdk-prerequisite'
+        $result.sdkPrerequisite = Install-WinUIRuntimeSdkPrerequisite -OutputDir $OutputDir
         New-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' `
             -Name LongPathsEnabled -Value 1 -PropertyType DWord -Force | Out-Null
         $result.stage = 'initialization'

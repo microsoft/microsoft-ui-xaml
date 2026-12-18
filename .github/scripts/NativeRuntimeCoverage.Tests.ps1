@@ -98,6 +98,144 @@ Describe 'Real runtime selection and completion contracts' {
     }
 }
 
+Describe 'Hosted Windows SDK prerequisite acquisition' {
+    BeforeEach {
+        $script:sdkRoot = Join-Path $script:fixtureRoot ('kits-' + [guid]::NewGuid().ToString('N'))
+        $script:sdkOutput = Join-Path $script:fixtureRoot ('sdk-output-' + [guid]::NewGuid().ToString('N'))
+        $script:sdkManifest = Join-Path $script:sdkRoot 'ExtensionSDKs\Microsoft.UniversalCRT.Debug\10.0.22621.0\SDKManifest.xml'
+        $script:omitSdkManifest = $false
+        $script:sdkExitCode = 0
+        $script:sdkArguments = ''
+        New-Item -ItemType Directory -Force $script:sdkOutput | Out-Null
+        Mock Assert-WinUIRuntimeHost {}
+        Mock Invoke-WebRequest {
+            param($Uri,$OutFile)
+            'SDK bootstrapper test fixture; never executed' | Set-Content $OutFile
+        }
+        Mock Get-AuthenticodeSignature {
+            [pscustomobject]@{ Status = 'Valid'; SignerCertificate = [pscustomobject]@{
+                Subject = 'CN=Microsoft Corporation, O=Microsoft Corporation, C=US' } }
+        }
+        Mock Get-Item -ParameterFilter { $Path -like '*winsdksetup.exe' } {
+            [pscustomobject]@{ VersionInfo = [pscustomobject]@{ FileVersion = '10.1.22621.5040' } }
+        }
+        Mock Start-Process {
+            param($FilePath,$ArgumentList)
+            $script:sdkArguments = $ArgumentList
+            if (-not $script:omitSdkManifest) {
+                New-Item -ItemType Directory -Force (Split-Path $script:sdkManifest) | Out-Null
+                '<FileList />' | Set-Content $script:sdkManifest
+            }
+            $process = [pscustomobject]@{ Id = 123456; ExitCode = $script:sdkExitCode }
+            $process | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { param($Milliseconds) $true }
+            $process
+        }
+        Mock Stop-Process {}
+    }
+
+    It 'requires the exact CRT Debug extension manifest, not just SDK headers, and installs the official native/UWP features' {
+        New-Item -ItemType Directory -Force (Join-Path $script:sdkRoot 'Include\10.0.22621.0') | Out-Null
+        $receipt = Install-WinUIRuntimeSdkPrerequisite -OutputDir $script:sdkOutput -WindowsKitsRoot $script:sdkRoot
+        $receipt.version | Should -Be '10.0.22621.0'
+        $receipt.acquisition | Should -Be 'official-windows-sdk-installer'
+        $receipt.installerVersion | Should -Be '10.1.22621.5040'
+        $receipt.installerSha256 | Should -Match '^[a-f0-9]{64}$'
+        $receipt.installerExitCode | Should -Be 0
+        $script:sdkArguments | Should -Match 'OptionId.UWPManaged'
+        $script:sdkArguments | Should -Match 'OptionId.UWPCPP'
+        $script:sdkArguments | Should -Match 'OptionId.DesktopCPPx86'
+        $script:sdkArguments | Should -Match '/norestart'
+        Should -Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
+            $Uri -eq 'https://go.microsoft.com/fwlink/?linkid=2311806'
+        }
+        Test-Path (Join-Path $script:sdkOutput 'windows-sdk-prerequisite.json') | Should -BeTrue
+    }
+
+    It 'does not download or install when the exact extension SDK is already present' {
+        New-Item -ItemType Directory -Force (Split-Path $script:sdkManifest) | Out-Null
+        '<FileList />' | Set-Content $script:sdkManifest
+        $receipt = Install-WinUIRuntimeSdkPrerequisite -OutputDir $script:sdkOutput -WindowsKitsRoot $script:sdkRoot
+        $receipt.acquisition | Should -Be 'preinstalled'
+        Should -Invoke Invoke-WebRequest -Times 0
+        Should -Invoke Start-Process -Times 0
+    }
+
+    It 'checks the Microsoft SDKs extension root rather than the separate native headers/library root' {
+        Mock Test-Path -ParameterFilter { $Path -like '*Microsoft.UniversalCRT.Debug*' } {
+            $Path -eq "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows Kits\10\ExtensionSDKs\Microsoft.UniversalCRT.Debug\10.0.22621.0\SDKManifest.xml"
+        }
+        $receipt = Install-WinUIRuntimeSdkPrerequisite -OutputDir $script:sdkOutput
+        $receipt.acquisition | Should -Be 'preinstalled'
+        Should -Invoke Start-Process -Times 0
+    }
+
+    It 'never executes a non-Microsoft SDK bootstrapper' {
+        Mock Get-AuthenticodeSignature {
+            [pscustomobject]@{ Status = 'Valid'; SignerCertificate = [pscustomobject]@{
+                Subject = 'CN=Another Publisher, O=Another Publisher, C=US' } }
+        }
+        { Install-WinUIRuntimeSdkPrerequisite -OutputDir $script:sdkOutput -WindowsKitsRoot $script:sdkRoot } |
+            Should -Throw '*valid Microsoft Corporation Authenticode signature*'
+        Should -Invoke Start-Process -Times 0
+    }
+
+    It 'rejects an unsigned SDK bootstrapper before execution' {
+        Mock Get-AuthenticodeSignature {
+            [pscustomobject]@{ Status = 'NotSigned'; SignerCertificate = $null }
+        }
+        { Install-WinUIRuntimeSdkPrerequisite -OutputDir $script:sdkOutput -WindowsKitsRoot $script:sdkRoot } |
+            Should -Throw '*valid Microsoft Corporation Authenticode signature*'
+        Should -Invoke Start-Process -Times 0
+    }
+
+    It 'does not install a different SDK release even if signed by Microsoft' {
+        Mock Get-Item -ParameterFilter { $Path -like '*winsdksetup.exe' } {
+            [pscustomobject]@{ VersionInfo = [pscustomobject]@{ FileVersion = '10.1.26100.1' } }
+        }
+        { Install-WinUIRuntimeSdkPrerequisite -OutputDir $script:sdkOutput -WindowsKitsRoot $script:sdkRoot } |
+            Should -Throw '*Unexpected Windows SDK bootstrapper version*'
+        Should -Invoke Start-Process -Times 0
+    }
+
+    It 'fails on a real installer error instead of continuing to the full build' {
+        $script:sdkExitCode = 1603
+        { Install-WinUIRuntimeSdkPrerequisite -OutputDir $script:sdkOutput -WindowsKitsRoot $script:sdkRoot } |
+            Should -Throw '*installation failed: 1603*'
+    }
+
+    It 'rejects successful exit without the required post-install manifest' {
+        $script:omitSdkManifest = $true
+        { Install-WinUIRuntimeSdkPrerequisite -OutputDir $script:sdkOutput -WindowsKitsRoot $script:sdkRoot } |
+            Should -Throw '*without installing the required SDK manifest*'
+    }
+
+    It 'records a successful reboot-requested SDK install without rebooting the runner' {
+        $script:sdkExitCode = 3010
+        $receipt = Install-WinUIRuntimeSdkPrerequisite -OutputDir $script:sdkOutput -WindowsKitsRoot $script:sdkRoot
+        $receipt.installerExitCode | Should -Be 3010
+        $receipt.rebootRequired | Should -BeTrue
+    }
+
+    It 'bounds installation and stops only the installer PID on timeout' {
+        Mock Start-Process {
+            $process = [pscustomobject]@{ Id = 123456; ExitCode = $null }
+            $process | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { param($Milliseconds) $false }
+            $process
+        }
+        { Install-WinUIRuntimeSdkPrerequisite -OutputDir $script:sdkOutput -WindowsKitsRoot $script:sdkRoot } |
+            Should -Throw '*exceeded 15 minutes*'
+        Should -Invoke Stop-Process -Times 1 -Exactly -ParameterFilter { $Id -eq 123456 }
+    }
+
+    It 'refuses a shared/local machine before acquiring or executing setup' {
+        Mock Assert-WinUIRuntimeHost { throw 'Hosted-only preflight rejected this host.' }
+        { Install-WinUIRuntimeSdkPrerequisite -OutputDir $script:sdkOutput -WindowsKitsRoot $script:sdkRoot } |
+            Should -Throw '*Hosted-only preflight rejected this host*'
+        Should -Invoke Invoke-WebRequest -Times 0
+        Should -Invoke Start-Process -Times 0
+    }
+}
+
 Describe 'Corrected native line extraction' {
     It 'accepts real output from the repository correction helper with its actual per-module layout' {
         $checkout = Join-Path $script:fixtureRoot 'checkout'

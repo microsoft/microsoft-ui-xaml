@@ -204,7 +204,13 @@ rerunning an old event preserves that event's original SHAs.
 
 The hosted image needs VS Enterprise native coverage, sufficient disk/RAM for
 the complete build/test payload and a usable graphical test session. Its
-six-hour job limit still applies. Capability/setup/build/test errors are
+six-hour job limit still applies. Before building either revision, the collector
+checks for the Windows SDK 22621 debug CRT extension required by the test apps.
+If missing, it acquires the official serviced 22621.5040 SDK, verifies its
+Microsoft signature/version, bounds installation to 15 minutes and verifies the
+installed extension manifest. Installer receipts and logs are retained with the
+collection diagnostics; product SDK targets are not changed.
+Capability/setup/build/test errors are
 published as diagnostics, not hidden. The earlier successful smoke run proves
 native instrumentation of AssociativeStorage headers only; it is **not**
 evidence that full runtime collection or trusted automatic publication has
