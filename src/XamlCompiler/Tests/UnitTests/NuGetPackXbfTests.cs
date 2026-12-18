@@ -575,6 +575,19 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void Pack_MultiTargeting_DoesNotPackXbf()
+        {
+            // A multi-targeting project creates its package in an instance that doesn't import these targets, so loose .xbf
+            // packing is left off there, as before.
+            var files = Pack(new[] { "TargetFrameworks=net8.0-windows10.0.19041.0;net8.0-windows10.0.26100.0", "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf" },
+                @"Themes\Generic.xaml");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
+            AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
+        }
+
+        [TestMethod]
         public void Pack_IncludeXamlFilesInNugetPackageFalse_DoesNotPackXbf()
         {
             var files = Pack(new[] { "IncludeXamlFilesInNugetPackage=false", "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },

@@ -51,8 +51,14 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
   <!-- Allow nuget pack task to pick up .xaml files -->
   <PropertyGroup>
     <IncludeXamlFilesInNugetPackage Condition="'$(OutputType)'=='Library' and '$(IncludeXamlFilesInNugetPackage)'==''">true</IncludeXamlFilesInNugetPackage>
-    <AllowedOutputExtensionsInPackageBuildOutputFolder Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">$(AllowedOutputExtensionsInPackageBuildOutputFolder);.xaml;.xbf</AllowedOutputExtensionsInPackageBuildOutputFolder>
-    <TargetsForTfmSpecificBuildOutput Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">$(TargetsForTfmSpecificBuildOutput);AddXbfFilesToNugetPackage</TargetsForTfmSpecificBuildOutput>
+    <!--
+      Loose .xbf files are packed only for a single TargetFramework: a multi-targeting project creates its package in an
+      instance that doesn't import these targets, so it neither allows .xbf in lib\ nor runs _LeaveXbfToProjectPackageFiles.
+    -->
+    <_PackXbfFilesInNugetPackage Condition="'$(IncludeXamlFilesInNugetPackage)'=='true' and '$(TargetFrameworks)'==''">true</_PackXbfFilesInNugetPackage>
+    <AllowedOutputExtensionsInPackageBuildOutputFolder Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">$(AllowedOutputExtensionsInPackageBuildOutputFolder);.xaml</AllowedOutputExtensionsInPackageBuildOutputFolder>
+    <AllowedOutputExtensionsInPackageBuildOutputFolder Condition="'$(_PackXbfFilesInNugetPackage)'=='true'">$(AllowedOutputExtensionsInPackageBuildOutputFolder);.xbf</AllowedOutputExtensionsInPackageBuildOutputFolder>
+    <TargetsForTfmSpecificBuildOutput Condition="'$(_PackXbfFilesInNugetPackage)'=='true'">$(TargetsForTfmSpecificBuildOutput);AddXbfFilesToNugetPackage</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>
 
     <!--
@@ -85,7 +91,7 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
     _GetBuildOutputFilesWithTfm. With XBF generation disabled the .pri points to the .xaml files, which are already packed.
   -->
   <Target Name="AddXbfFilesToNugetPackage"
-          Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
+          Condition="'$(_PackXbfFilesInNugetPackage)'=='true'">
     <PropertyGroup>
       <_XbfPackLooseXbf>true</_XbfPackLooseXbf>
       <_XbfPackLooseXbf Condition="'$(DisableXbfGeneration)'=='true'">false</_XbfPackLooseXbf>
@@ -172,7 +178,7 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
   -->
   <Target Name="_SetXbfFilesInNugetPackage"
           BeforeTargets="_GetBuildOutputFilesWithTfm"
-          Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
+          Condition="'$(_PackXbfFilesInNugetPackage)'=='true'">
     <ItemGroup>
       <SatelliteDllsProjectOutputGroupOutput>
         <_XbfPackedPath>%(SatelliteDllsProjectOutputGroupOutput.FinalOutputPath)</_XbfPackedPath>
@@ -229,7 +235,7 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
 
   <Target Name="_RestoreXbfInOutputGroups"
           AfterTargets="_GetBuildOutputFilesWithTfm"
-          Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
+          Condition="'$(_PackXbfFilesInNugetPackage)'=='true'">
     <ItemGroup>
       <SatelliteDllsProjectOutputGroupOutput Include="@(_XbfRemovedSatelliteDllsOutput)" />
       <BuiltProjectOutputGroupOutput Include="@(_XbfRemovedBuiltProjectOutput)" />
@@ -249,7 +255,7 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
   -->
   <Target Name="_LeaveXbfToProjectPackageFiles"
           AfterTargets="_GetPackageFiles"
-          Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
+          Condition="'$(_PackXbfFilesInNugetPackage)'=='true'">
     <ItemGroup>
       <_XbfInProjectPackageFiles Include="@(_PackageFiles->'%(Filename)%(Extension)')" Condition="'%(Extension)'=='.xbf'" />
     </ItemGroup>
