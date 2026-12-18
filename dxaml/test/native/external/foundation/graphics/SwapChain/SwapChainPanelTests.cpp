@@ -1840,9 +1840,21 @@ void SwapChainPanelTests::CreateCoreIndependentInputSourceThreadingContract()
 
 SwapChainPanelTests::IndependentInputSourceThreadingObservation SwapChainPanelTests::ObserveIndependentInputSourceThreading()
 {
+    // The thread pool work item reaches the panel only through this state, which the work item never releases itself: when
+    // it finishes, it hands the panel back to the UI thread, which drops that reference and then signals completion. The
+    // last panel reference is therefore always released on the UI thread, also when the wait below times out and the
+    // work item finishes after this helper returned.
+    struct OffThreadWork
+    {
+        SwapChainPanel^ panel;
+        HRESULT callResult = E_PENDING;
+        bool resultIsNull = false;
+        Microsoft::UI::Dispatching::DispatcherQueue^ uiQueue;
+        Event panelReleased;
+    };
+    auto work = std::make_shared<OffThreadWork>();
+
     SwapChainPanel^ scp;
-    SwapChainPanel^ workItemPanel;
-    ::Windows::System::Threading::WorkItemHandler^ workItemHandler;
     IndependentInputSourceThreadingObservation observation = { S_OK, E_PENDING, false };
 
     TestCleanupWrapper cleanup([&]()
@@ -1850,8 +1862,6 @@ SwapChainPanelTests::IndependentInputSourceThreadingObservation SwapChainPanelTe
         TestServices::WindowHelper->WaitForIdle();
         RunOnUIThread([&]()
         {
-            workItemHandler = nullptr;
-            workItemPanel = nullptr;
             scp = nullptr;
         });
         TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
@@ -1861,6 +1871,8 @@ SwapChainPanelTests::IndependentInputSourceThreadingObservation SwapChainPanelTe
     {
         scp = CreateSizedSwapChainPanel();
         TestServices::WindowHelper->WindowContent = scp;
+        work->panel = scp;
+        work->uiQueue = TestServices::WindowHelper->CurrentDispatcher;
     });
     TestServices::WindowHelper->WaitForIdle();
 
@@ -1878,43 +1890,47 @@ SwapChainPanelTests::IndependentInputSourceThreadingObservation SwapChainPanelTe
     });
 
     LOG_OUTPUT(L"Calling CreateCoreIndependentInputSource(DeviceKinds::None) on a thread pool thread.");
-
-    // The work item owns everything it touches (panel, result storage and completion event), so if
-    // WaitForDefault() times out and this helper unwinds, a late-running worker never references
-    // destroyed stack state.
-    struct OffThreadResult
-    {
-        HRESULT callResult = E_PENDING;
-        bool resultIsNull = false;
-    };
-    auto offThreadResult = std::make_shared<OffThreadResult>();
-    auto workItemCompletedEvent = std::make_shared<Event>();
-    workItemPanel = scp;
-    workItemHandler = ref new ::Windows::System::Threading::WorkItemHandler([workItemPanel, offThreadResult, workItemCompletedEvent] (IAsyncAction ^)
+    ::Windows::System::Threading::ThreadPool::RunAsync(ref new ::Windows::System::Threading::WorkItemHandler([work](IAsyncAction^)
     {
         try
         {
-            ixp::InputPointerSource^ inputPointerSource = workItemPanel->CreateCoreIndependentInputSource(::Microsoft::UI::Input::InputPointerSourceDeviceKinds::None);
-            offThreadResult->resultIsNull = (inputPointerSource == nullptr);
-            offThreadResult->callResult = S_OK;
+            ixp::InputPointerSource^ inputPointerSource = work->panel->CreateCoreIndependentInputSource(::Microsoft::UI::Input::InputPointerSourceDeviceKinds::None);
+            work->resultIsNull = (inputPointerSource == nullptr);
+            work->callResult = S_OK;
         }
         catch (Platform::Exception^ ex)
         {
-            offThreadResult->callResult = ex->HResult;
+            work->callResult = ex->HResult;
         }
-        workItemCompletedEvent->Set();
-    });
-    ::Windows::System::Threading::ThreadPool::RunAsync(workItemHandler, WorkItemPriority::High, WorkItemOptions::TimeSliced);
-    workItemCompletedEvent->WaitForDefault();
-    observation.offThreadNoneCallResult = offThreadResult->callResult;
-    observation.offThreadNoneResultIsNull = offThreadResult->resultIsNull;
+
+        bool queued = false;
+        try
+        {
+            queued = work->uiQueue->TryEnqueue(ref new Microsoft::UI::Dispatching::DispatcherQueueHandler([work]()
+            {
+                work->panel = nullptr;
+                work->panelReleased.Set();
+            }));
+        }
+        catch (Platform::Exception^)
+        {
+        }
+        if (!queued)
+        {
+            // XAML is already shut down; there is no UI thread left to release the panel on.
+            work->panelReleased.Set();
+        }
+    }), WorkItemPriority::High, WorkItemOptions::TimeSliced);
+
+    VERIFY_IS_TRUE(work->panelReleased.WaitForNoThrow(std::chrono::milliseconds(10000)), L"The work item completes and hands the panel back to the UI thread.");
+    observation.offThreadNoneCallResult = work->callResult;
+    observation.offThreadNoneResultIsNull = work->resultIsNull;
     TestServices::WindowHelper->WaitForIdle();
 
     LOG_OUTPUT(L"UI thread call result: 0x%08x; off-thread DeviceKinds::None call result: 0x%08x, returned null: %d.",
         observation.uiThreadCallResult, observation.offThreadNoneCallResult, observation.offThreadNoneResultIsNull);
     return observation;
 }
-
 void SwapChainPanelTests::CompositionScaleDependencyPropertiesMatchGetters()
 {
     const auto observation = ObserveCompositionScaleProperties();
