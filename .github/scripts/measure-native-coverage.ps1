@@ -67,11 +67,14 @@ try {
         throw 'Static native instrumentation did not change the DLL.'
     }
     $result.instrumentedSha256 = (Get-FileHash $dll.FullName).Hash
-    Get-ChildItem $tool.Directory.Parent.Parent.Parent.Parent.FullName -Recurse -Filter static_covrun64.dll |
-        Select-Object -First 1 | Copy-Item -Destination $dll.DirectoryName
+    $vsRoot = $tool.FullName.Substring(0, $tool.FullName.IndexOf('\Common7\'))
+    $runtime = Get-ChildItem "$vsRoot\Team Tools\Dynamic Code Coverage Tools" -Recurse `
+        -Filter static_covrun64.dll | Select-Object -First 1
+    if (-not $runtime) { throw 'Native static coverage runtime is missing.' }
+    Copy-Item $runtime.FullName -Destination $dll.DirectoryName
     $coverage = "$OutputDir\native.coverage"
     & $tool.FullName collect --session-id $sid --output $coverage `
-        $te.FullName $dll.FullName /inproc /logFile:"$OutputDir\taef.wtl" *>&1 |
+        $te.FullName $dll.FullName *>&1 |
         Tee-Object "$OutputDir\tests.log" | Write-Host
     if ($LASTEXITCODE -ne 0) { throw "Native tests/collector failed: $LASTEXITCODE" }
     if (-not (Test-Path $coverage) -or (Get-Item $coverage).Length -eq 0) {
