@@ -617,6 +617,8 @@
 <#+         var param = bindBackStep.Parameters[0]; #>
                                 <#=ba.MemberType#> <#=param.Name#> = <#=ba.ReverseAssignmentExpression#>;
 <#+                         Output_NullCheckedAssignment(bindBackStep, null);#>
+<#+     } else if (ba.ConvertBackNeedsUnsetValueCheck) { #>
+<#+                         Output_NullCheckedAssignment(ba.PathStep, null, ba);#>
 <#+     } else { #>
 <#+                         Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);#>
 <#+     }#>
@@ -626,7 +628,7 @@
 <#+     Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.None); #>
 <#+ } #>
 
-<#+ void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) #>
+<#+ void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value, BindAssignment convertBackAssignment = null) #>
 <#+ { #>
 <#+     PushIndent(Indent.FourTabs);#>
 <#+     foreach (var parent in step.Parents.Where(parent => parent.NeedsCheckForNull)) { #>
@@ -634,7 +636,13 @@
                 {
 <#+         PushIndent(); #>
 <#+     } #>
-<#+     if (value != null) { #>
+<#+     if (convertBackAssignment != null) { #>
+                <#=convertBackAssignment.ConvertBackResultDeclaration#>;
+                if (<#=convertBackAssignment.ConverterResultIsSetCondition#>)
+                {
+                    <#=step.CodeGen().PathSetExpression(convertBackAssignment.GetConverterResultCast(true))#>;
+                }
+<#+     } else if (value != null) { #>
                 <#=step.CodeGen().PathSetExpression(value)#>;
 <#+     } else { #>
                 <#=step.CodeGen().PathExpression#>;
@@ -748,6 +756,10 @@
 <#+         {#>
             PendingFunctionBindings[L"<#=bindAssignment.PathStep.CodeName#>"] = std::bind(&<#=bindAssignment.BindUniverse.BindingsClassName#>::Invoke_<#=bindAssignment.PathStep.CodeName#>, this, std::placeholders::_1);
 <#+         }#>
+<#+         else if (bindAssignment.ConvertNeedsUnsetValueCheck)#>
+<#+         {#>
+<#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, null, true, isFunctionResult ? "result" : "obj");#>
+<#+         }#>
 <#+         else#>
 <#+         {#>
 <#+             string value = bindAssignment.DirectAssignmentExpression(isFunctionResult ? "result" : "obj").CppWinRTName();#>
@@ -755,11 +767,36 @@
 <#+         }#>
 <#+     }#>
 
-<#+ private void Output_Binding_SetValue_Non_Function_Call(BindAssignment ba, String value, bool includeDeferredSet)#>
+<#+ private void Output_Binding_SetValue_Non_Function_Call(BindAssignment ba, String value, bool includeDeferredSet, String converterInput = null)#>
 <#+ {#>
 <#+     var element = ba.ConnectionIdElement;#>
             // <#=element.LineNumberAndXamlFile#>
 <#+     Output_ApiInformationCall_Push(ba.ApiInformation, Indent.OneTab); #>
+<#+     if (converterInput != null) { #>
+            <#=ba.GetConverterResultDeclaration(new LanguageSpecificString(() => converterInput))#>;
+            if (<#=ba.ConverterResultIsSetCondition#>)
+            {
+<#+         PushIndent();#>
+<#+         Output_Binding_SetTargetValue(ba, ba.GetConverterResultCast(false).CppWinRTName(), includeDeferredSet);#>
+<#+         PopIndent();#>
+            }
+<#+         if (ba.BindStatus.HasFlag(BindStatus.HasFallbackValue)) { #>
+            else
+            {
+<#+             PushIndent();#>
+<#+             Output_Binding_SetTargetValue(ba, ba.FallbackValueExpression.CppWinRTName(), includeDeferredSet);#>
+<#+             PopIndent();#>
+            }
+<#+         }#>
+<#+     } else { #>
+<#+         Output_Binding_SetTargetValue(ba, value, includeDeferredSet);#>
+<#+     }#>
+<#+     Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.OneTab); #>
+<#+ }#>
+
+<#+ private void Output_Binding_SetTargetValue(BindAssignment ba, String value, bool includeDeferredSet)#>
+<#+ {#>
+<#+     var element = ba.ConnectionIdElement;#>
 <#+     if (ba is BoundLoadAssignment) { #>
 <#+         if (includeDeferredSet) { #>
             <#=ba.ObjectDeferredAssignmentCodeName#> = <#=value#>;
@@ -808,7 +845,6 @@
 <#+             }#>
 <#+         }#>
 <#+     }#>
-<#+     Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.OneTab); #>
 <#+ }#>
 
 <#+ private void Output_Update_DataChanged_Step( BindPathStep step)#>

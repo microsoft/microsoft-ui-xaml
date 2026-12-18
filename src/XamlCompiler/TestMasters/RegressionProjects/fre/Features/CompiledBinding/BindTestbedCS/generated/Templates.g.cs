@@ -1802,7 +1802,11 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // Templates.xaml line 18
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_Visibility(this.obj13, (global::Microsoft.UI.Xaml.Visibility)this.LookupConverter("BoolToVisibility").Convert(obj, typeof(global::Microsoft.UI.Xaml.Visibility), null, null));
+                    object obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult = this.LookupConverter("BoolToVisibility").Convert(obj, typeof(global::Microsoft.UI.Xaml.Visibility), null, null);
+                    if (obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult != global::Microsoft.UI.Xaml.DependencyProperty.UnsetValue)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_Visibility(this.obj13, (global::Microsoft.UI.Xaml.Visibility)obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult);
+                    }
                 }
             }
             private void Update_namedTextBlock(global::Microsoft.UI.Xaml.Controls.TextBlock obj, int phase)

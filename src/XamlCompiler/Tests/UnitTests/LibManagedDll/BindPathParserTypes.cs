@@ -113,6 +113,8 @@ namespace LibManagedDll
 
         public object NullObject { get; }
 
+        public object ObjectProperty { get; set; }
+
         public AnotherClassForPathing InnerClass { get; }
 
         public BindPathParserClass()

@@ -1970,7 +1970,11 @@ namespace BindTestbed
                     // Templates.xaml line 18
                     if (!isobj13VisibilityDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_Visibility(this.obj13, (global::Microsoft.UI.Xaml.Visibility)this.LookupConverter("BoolToVisibility").Convert(obj, typeof(global::Microsoft.UI.Xaml.Visibility), null, null));
+                        object obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult = this.LookupConverter("BoolToVisibility").Convert(obj, typeof(global::Microsoft.UI.Xaml.Visibility), null, null);
+                        if (obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult != global::Microsoft.UI.Xaml.DependencyProperty.UnsetValue)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_Visibility(this.obj13, (global::Microsoft.UI.Xaml.Visibility)obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult);
+                        }
                     }
                 }
             }
