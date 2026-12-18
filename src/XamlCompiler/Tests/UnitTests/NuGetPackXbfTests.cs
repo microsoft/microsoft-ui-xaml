@@ -65,7 +65,8 @@ namespace UnitTests
 
         // Builds, with MSBuild.exe, the list of files NuGet's pack puts in lib\<tfm>\, the way NuGet.Build.Tasks.Pack.targets
         // does: _GetBuildOutputFilesWithTfm runs BuiltProjectOutputGroup and $(TargetsForTfmSpecificBuildOutput), returns
-        // @(BuildOutputInPackage), and the pack task keeps only extensions in $(AllowedOutputExtensionsInPackageBuildOutputFolder).
+        // @(BuildOutputInPackage), and the pack task keeps only files whose FinalOutputPath (or, without one, the item itself) has an
+        // extension in $(AllowedOutputExtensionsInPackageBuildOutputFolder) (NuGet MSBuildProjectFactory.AddOutputLibFiles).
         // xbfFiles: the XBF files the XAML compiler wrote, relative to $(XamlGeneratedOutputPath) (obj\gen\).
         // pages: "Include" or "Include|Link=Views\X.xaml" or "Include|Pack=false"; "Include|ItemType=ApplicationDefinition"
         // adds an ApplicationDefinition item instead of a Page.
@@ -162,7 +163,7 @@ namespace UnitTests
 
                 return lines
                     .Select(l => l.Split('|'))
-                    .Where(parts => allowed.Contains(Path.GetExtension(parts[0]), StringComparer.OrdinalIgnoreCase))
+                    .Where(parts => allowed.Contains(Path.GetExtension(string.IsNullOrEmpty(parts[2]) ? parts[0] : parts[2]), StringComparer.OrdinalIgnoreCase))
                     .Select(parts => new PackedFile
                     {
                         Source = string.IsNullOrEmpty(parts[2]) ? parts[0] : parts[2],
@@ -468,6 +469,20 @@ namespace UnitTests
 
             AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
             Assert.AreEqual(1, files.Count(f => f.TargetPath.EndsWith(".xbf", StringComparison.OrdinalIgnoreCase)), "Expected one .xbf. Packed: " + Describe(files));
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_OutputWithXbfIdentityButOtherFinalOutputPath_IsKept()
+        {
+            // NuGet checks the extension of FinalOutputPath, not of the item, so an output item named *.xbf whose
+            // FinalOutputPath is PackLib.dll.config (for example AppConfig=AppConfig.xbf) is packed, as before.
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true", "AllowedOutputExtensionsInPackageBuildOutputFolder=.config" },
+                new[] { @"Themes\Generic.xbf", @"AppConfig.xbf", @"PackLib.dll.config" },
+                @"Themes\Generic.xaml",
+                @"$(XamlGeneratedOutputPath)AppConfig.xbf|ItemType=BuiltProjectOutputGroupOutput|TargetPath=PackLib.dll.config|FinalOutputPath=$(XamlGeneratedOutputPath)PackLib.dll.config");
+
+            AssertPacked(files, @"PackLib.dll.config", @"obj\gen\PackLib.dll.config");
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
         }
 
         [TestMethod]

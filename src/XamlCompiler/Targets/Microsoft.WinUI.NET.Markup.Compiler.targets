@@ -163,17 +163,45 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
     .xbf is an allowed lib\ extension only for the files AddXbfFilesToNugetPackage found. Keep leaving out any other .xbf in
     the build output, as NuGet did before through AllowedOutputExtensionsInPackageBuildOutputFolder. This runs after all of
     _GetBuildOutputFilesWithTfm's DependsOnTargets (including every $(TargetsForTfmSpecificBuildOutput) target) and before
-    its body copies BuiltProjectOutputGroupOutput to BuildOutputInPackage. The .xbf items taken out of
-    BuiltProjectOutputGroupOutput are put back after _GetBuildOutputFilesWithTfm (its outputs are fixed by then).
+    its body copies BuiltProjectOutputGroupOutput to BuildOutputInPackage. Like the pack task, it checks the extension of an
+    item's FinalOutputPath, or of the item itself when that isn't set. BuiltProjectOutputGroupOutput is put back as it was
+    after _GetBuildOutputFilesWithTfm (its outputs are fixed by then).
   -->
   <Target Name="_SetXbfFilesInNugetPackage"
           BeforeTargets="_GetBuildOutputFilesWithTfm"
           Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
     <ItemGroup>
-      <_XbfInBuiltProjectOutputGroup Include="@(BuiltProjectOutputGroupOutput)" Condition="'%(Extension)'=='.xbf'" />
-      <BuiltProjectOutputGroupOutput Remove="@(_XbfInBuiltProjectOutputGroup)" />
-      <BuildOutputInPackage Remove="@(BuildOutputInPackage)" Condition="'%(Extension)'=='.xbf'" />
+      <_XbfSavedBuiltProjectOutputGroup Include="@(BuiltProjectOutputGroupOutput)" />
+      <_XbfOtherBuiltProjectOutput Include="@(BuiltProjectOutputGroupOutput)" />
+      <_XbfOtherBuiltProjectOutput>
+        <_XbfPackedPath>%(_XbfOtherBuiltProjectOutput.FinalOutputPath)</_XbfPackedPath>
+      </_XbfOtherBuiltProjectOutput>
+      <_XbfOtherBuiltProjectOutput Condition="'%(_XbfOtherBuiltProjectOutput._XbfPackedPath)'==''">
+        <_XbfPackedPath>%(_XbfOtherBuiltProjectOutput.Identity)</_XbfPackedPath>
+      </_XbfOtherBuiltProjectOutput>
+      <_XbfOtherBuiltProjectOutput>
+        <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(_XbfOtherBuiltProjectOutput._XbfPackedPath)'))</_XbfPackedExtension>
+      </_XbfOtherBuiltProjectOutput>
+      <BuiltProjectOutputGroupOutput Remove="@(BuiltProjectOutputGroupOutput)" />
+      <BuiltProjectOutputGroupOutput Include="@(_XbfOtherBuiltProjectOutput)"
+                                     Condition="'%(_XbfOtherBuiltProjectOutput._XbfPackedExtension)'!='.xbf'" />
+      <_XbfOtherBuiltProjectOutput Remove="@(_XbfOtherBuiltProjectOutput)" />
+
+      <_XbfOtherBuildOutputInPackage Include="@(BuildOutputInPackage)" />
+      <_XbfOtherBuildOutputInPackage>
+        <_XbfPackedPath>%(_XbfOtherBuildOutputInPackage.FinalOutputPath)</_XbfPackedPath>
+      </_XbfOtherBuildOutputInPackage>
+      <_XbfOtherBuildOutputInPackage Condition="'%(_XbfOtherBuildOutputInPackage._XbfPackedPath)'==''">
+        <_XbfPackedPath>%(_XbfOtherBuildOutputInPackage.Identity)</_XbfPackedPath>
+      </_XbfOtherBuildOutputInPackage>
+      <_XbfOtherBuildOutputInPackage>
+        <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(_XbfOtherBuildOutputInPackage._XbfPackedPath)'))</_XbfPackedExtension>
+      </_XbfOtherBuildOutputInPackage>
+      <BuildOutputInPackage Remove="@(BuildOutputInPackage)" />
+      <BuildOutputInPackage Include="@(_XbfOtherBuildOutputInPackage)"
+                            Condition="'%(_XbfOtherBuildOutputInPackage._XbfPackedExtension)'!='.xbf'" />
       <BuildOutputInPackage Include="@(_XbfFileToPack)" />
+      <_XbfOtherBuildOutputInPackage Remove="@(_XbfOtherBuildOutputInPackage)" />
     </ItemGroup>
   </Target>
 
@@ -181,8 +209,9 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
           AfterTargets="_GetBuildOutputFilesWithTfm"
           Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
     <ItemGroup>
-      <BuiltProjectOutputGroupOutput Include="@(_XbfInBuiltProjectOutputGroup)" />
-      <_XbfInBuiltProjectOutputGroup Remove="@(_XbfInBuiltProjectOutputGroup)" />
+      <BuiltProjectOutputGroupOutput Remove="@(BuiltProjectOutputGroupOutput)" />
+      <BuiltProjectOutputGroupOutput Include="@(_XbfSavedBuiltProjectOutputGroup)" />
+      <_XbfSavedBuiltProjectOutputGroup Remove="@(_XbfSavedBuiltProjectOutputGroup)" />
     </ItemGroup>
   </Target>
 
