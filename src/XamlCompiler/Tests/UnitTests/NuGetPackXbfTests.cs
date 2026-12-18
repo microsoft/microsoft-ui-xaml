@@ -486,6 +486,25 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_OtherBuildOutput_KeepsOrderAndSameNamedItems()
+        {
+            // NuGet keeps the first file for a package path, so the other build output keeps its order. An item named
+            // Dup.xbf whose FinalOutputPath is a .config is kept; another Dup.xbf item without one is dropped.
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true", "AllowedOutputExtensionsInPackageBuildOutputFolder=.config;.txt" },
+                new[] { @"First.config", @"Second.txt", @"Third.config", @"Dup.xbf", @"Dup.config" },
+                @"$(XamlGeneratedOutputPath)First.config|ItemType=BuiltProjectOutputGroupOutput|TargetPath=Same.dat",
+                @"$(XamlGeneratedOutputPath)Second.txt|ItemType=BuiltProjectOutputGroupOutput|TargetPath=Same.dat",
+                @"$(XamlGeneratedOutputPath)Third.config|ItemType=BuiltProjectOutputGroupOutput|TargetPath=Same.dat",
+                @"$(XamlGeneratedOutputPath)Dup.xbf|ItemType=BuiltProjectOutputGroupOutput|TargetPath=Dup.config|FinalOutputPath=$(XamlGeneratedOutputPath)Dup.config",
+                @"$(XamlGeneratedOutputPath)Dup.xbf|ItemType=BuiltProjectOutputGroupOutput|TargetPath=PackLib\Dup.xbf");
+
+            string order = string.Join(",", files.Where(f => f.TargetPath == "Same.dat").Select(f => Path.GetFileName(f.Source)));
+            Assert.IsTrue(order == "First.config,Second.txt,Third.config", "Wrong order: " + order);
+            AssertPacked(files, @"Dup.config", @"obj\gen\Dup.config");
+            AssertNotPacked(files, AssemblyName + @"\Dup.xbf");
+        }
+
+        [TestMethod]
         public void Pack_IncludeXamlFilesInNugetPackageFalse_DoesNotPackXbf()
         {
             var files = Pack(new[] { "IncludeXamlFilesInNugetPackage=false", "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },

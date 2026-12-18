@@ -182,9 +182,10 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       <_XbfOtherBuiltProjectOutput>
         <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(_XbfOtherBuiltProjectOutput._XbfPackedPath)'))</_XbfPackedExtension>
       </_XbfOtherBuiltProjectOutput>
+      <!-- Remove batches by the metadata in the condition, so it keeps the order of the other items. -->
+      <_XbfOtherBuiltProjectOutput Remove="@(_XbfOtherBuiltProjectOutput)" Condition="'%(_XbfOtherBuiltProjectOutput._XbfPackedExtension)'=='.xbf'" />
       <BuiltProjectOutputGroupOutput Remove="@(BuiltProjectOutputGroupOutput)" />
-      <BuiltProjectOutputGroupOutput Include="@(_XbfOtherBuiltProjectOutput)"
-                                     Condition="'%(_XbfOtherBuiltProjectOutput._XbfPackedExtension)'!='.xbf'" />
+      <BuiltProjectOutputGroupOutput Include="@(_XbfOtherBuiltProjectOutput)" />
       <_XbfOtherBuiltProjectOutput Remove="@(_XbfOtherBuiltProjectOutput)" />
 
       <_XbfOtherBuildOutputInPackage Include="@(BuildOutputInPackage)" />
@@ -197,9 +198,9 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       <_XbfOtherBuildOutputInPackage>
         <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(_XbfOtherBuildOutputInPackage._XbfPackedPath)'))</_XbfPackedExtension>
       </_XbfOtherBuildOutputInPackage>
+      <_XbfOtherBuildOutputInPackage Remove="@(_XbfOtherBuildOutputInPackage)" Condition="'%(_XbfOtherBuildOutputInPackage._XbfPackedExtension)'=='.xbf'" />
       <BuildOutputInPackage Remove="@(BuildOutputInPackage)" />
-      <BuildOutputInPackage Include="@(_XbfOtherBuildOutputInPackage)"
-                            Condition="'%(_XbfOtherBuildOutputInPackage._XbfPackedExtension)'!='.xbf'" />
+      <BuildOutputInPackage Include="@(_XbfOtherBuildOutputInPackage)" />
       <BuildOutputInPackage Include="@(_XbfFileToPack)" />
       <_XbfOtherBuildOutputInPackage Remove="@(_XbfOtherBuildOutputInPackage)" />
     </ItemGroup>
