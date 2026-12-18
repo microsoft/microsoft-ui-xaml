@@ -587,7 +587,10 @@ public:
                 {
 <#+                 foreach (BindAssignment bindAssignment in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy))#>
 <#+                 {#>
-                    this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(bindAssignment)#>;
+                    if (this-><#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#>)
+                    {
+                        this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(bindAssignment)#>;
+                    }
 <#+                 }#>
                     this-><#=element.ObjectCodeName#> = nullptr;
                 }
@@ -917,6 +920,10 @@ private:
 <#+                     foreach (var bindAssignment in bindElement.BindAssignments)#>
 <#+                     {#>
     <#=bindAssignment.MemberType#> <#=bindAssignment.ObjectDeferredAssignmentCodeName#>;
+<#+                         if (bindAssignment.HasDeferredValueProxy)#>
+<#+                         {#>
+    bool <#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = false;
+<#+                         }#>
 <#+                     }#>
 <#+                 }#>
 <#+             }#>
@@ -1546,26 +1553,33 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+         }#>
         }
 <#+     } else { #>
-<#+         if (element.NeedsNullCheckBeforeSetValue) {#>
-        if (this-><#=element.ObjectCodeName#> != nullptr)
+<#+     // Keep every value the bindings assign, and mark it as assigned, so that unloading only snapshots values that were assigned (and not inherited or default ones), #>
+<#+     // and the value that Connect() applies is never the default of the member type, which is not always valid. The setter is passed the stored value, so that it is only computed once. #>
+<#+     bool storesDeferredValue = includeDeferredSet && element.CanBeInstantiatedLater && bindAssignment.HasDeferredValueProxy; #>
+<#+     string setterValue = value; #>
+<#+     if (storesDeferredValue) { #>
+        this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
+        this-><#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = true;
+<#+         setterValue = "this->" + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName(); #>
+<#+     } #>
+<#+         // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) #>
+<#+         var guards = new List<string>(); #>
+<#+         if (element.NeedsNullCheckBeforeSetValue) { guards.Add("this->" + element.ObjectCodeName + " != nullptr"); } #>
+<#+         if (!includeDeferredSet && bindAssignment.HasDeferredValueProxy) { guards.Add("this->" + bindAssignment.ObjectDeferredAssignmentIsSetCodeName.CppCXName()); } #>
+<#+         if (guards.Count > 0) {#>
+        if (<#=string.Join(" && ", guards)#>)
         {
 <#+             PushIndent();#>
 <#+         }#>
 <#+         if (bindAssignment.MemberType.IsNullable)#>
 <#+         {#>
-        Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=element.ReferenceExpression#>, <#=value#>, <#=bindAssignment.TargetNullValueExpression#>);
+        Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=element.ReferenceExpression#>, <#=setterValue#>, <#=bindAssignment.TargetNullValueExpression#>);
 <#+         } else {#>
-        Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=element.ReferenceExpression#>, <#=value#>);
+        Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=element.ReferenceExpression#>, <#=setterValue#>);
 <#+         }#>
-<#+         if (element.NeedsNullCheckBeforeSetValue) {#>
+<#+         if (guards.Count > 0) {#>
 <#+             PopIndent();#>
         }
-<#+             if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
-        else
-        {
-            this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
-        }
-<#+             }#>
 <#+         }#>
 <#+     }#>
 <#+     Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); #>

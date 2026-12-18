@@ -1,4 +1,4 @@
-﻿<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
 <Page
     x:Class="CustomTypes.XamlCompilerPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -10,6 +10,10 @@
     <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
         <StackPanel Orientation="Horizontal" Margin="10">
             <TextBlock x:Name="textBlock1" Text="{x:Bind foo}"/>
+            <!-- x:Load must come before FontFamily and FontSize: the element is loaded before their bindings are evaluated. -->
+            <TextBlock x:Name="deferredTextBlock" x:Load="{x:Bind showDeferred}" FontFamily="{x:Bind deferredFontFamily}" FontSize="{x:Bind deferredFontSize}" Text="{x:Bind foo}"/>
+            <!-- The binding of FontSize goes through a null object and never produces a value, so the element keeps inheriting it. -->
+            <TextBlock x:Name="inheritedTextBlock" x:Load="{x:Bind showInherited}" FontSize="{x:Bind missingTextBlock.FontSize}" Text="{x:Bind foo}"/>
         </StackPanel>
     </Grid>
 </Page>
