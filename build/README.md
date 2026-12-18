@@ -48,11 +48,14 @@ These are administrator-owned prerequisites, **not** properties enforced by YAML
    |---|---|
    | `CoverageProducerDefinitionId` | Actual dedicated producer definition ID, not the nightly ID |
    | `CoverageTolerancePercentagePoints` | Owner-approved finite value from 0 to 100; no implicit default |
-   | `CoverageGitHubToken` | **Secret** repository-scoped token with pull request/issue comment write, checks write, and metadata/read access |
+   | `CoverageGitHubToken` | **Secret** approved GitHub App installation token scoped to this repository, with pull request/issue comment write, checks write, and metadata/read access |
    | `CoverageReporterLogin` | GitHub login that owns the token's comments |
 
-   Use an organization-approved credential lifecycle/rotation mechanism. Never
-   put tokens in YAML, task descriptions or PR artifacts. The reporter receives
+   Use an organization-approved credential lifecycle/rotation mechanism that
+   refreshes short-lived installation tokens before they expire. A personal
+   `gh` OAuth credential is not a substitute: a live Checks API probe returned
+   `403 You must authenticate via a GitHub App` despite repository maintain access.
+   Never put tokens in YAML, task descriptions or PR artifacts. The reporter receives
    the credential only through the protected group. Its Azure job identity needs
    read access to producer builds, artifacts, timelines and test results, not
    build-edit or repository-write permissions. Restrict job authorization to the
