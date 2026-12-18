@@ -58,11 +58,6 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# The 18.x (VS 2026) code coverage tools print a one-time "Telemetry" notice to stderr on a
-# profile's first use, which a fresh build container always is. Keep it out of the output.
-$env:DOTNET_COVERAGE_NOLOGO = "1"
-$env:DOTNET_COVERAGE_TELEMETRY_OPTOUT = "1"
-
 # Validate the session ids up front, before any slow work. A session id must be usable as a
 # named-pipe suffix and as a filename fragment, and an entry that looks like a module name is a
 # sure sign the caller passed -Modules space-separated (PowerShell then binds only the first
@@ -308,14 +303,23 @@ for ($moduleIdx = 0; $moduleIdx -lt $Modules.Count; $moduleIdx++) {
         # Windows PowerShell 5.1 turns native stderr into a terminating error under
         # ErrorActionPreference=Stop when it is redirected with 2>&1; relax it for the call so
         # any stderr text is logged and judged by the checks below instead of aborting the run.
+        # The 18.x (VS 2026) coverage tools also print a one-time "Telemetry" notice to stderr on
+        # a profile's first use (a fresh build container always is); turn it off for this call
+        # only and restore the caller's environment afterwards.
         $prevErrorActionPreference = $ErrorActionPreference
+        $prevNoLogo = $env:DOTNET_COVERAGE_NOLOGO
+        $prevTelemetryOptOut = $env:DOTNET_COVERAGE_TELEMETRY_OPTOUT
         $ErrorActionPreference = 'Continue'
+        $env:DOTNET_COVERAGE_NOLOGO = '1'
+        $env:DOTNET_COVERAGE_TELEMETRY_OPTOUT = '1'
         try {
             $instrOutput = & $covTool instrument $primary.FullName --session-id $requestedSessionId --settings $settingsPath 2>&1
             $instrExit = $LASTEXITCODE
         }
         finally {
             $ErrorActionPreference = $prevErrorActionPreference
+            $env:DOTNET_COVERAGE_NOLOGO = $prevNoLogo
+            $env:DOTNET_COVERAGE_TELEMETRY_OPTOUT = $prevTelemetryOptOut
         }
         $instrOutput | ForEach-Object { Write-Host "    $_" }
         $sizeAfter = (Get-Item $primary.FullName).Length

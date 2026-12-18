@@ -250,13 +250,14 @@ Describe 'Code coverage payload instrumentation' {
         'type nul >"%~dp2static_covrun_x86.dll"',
         'echo Input file successfully instrumented.')
 
-    It 'instruments when the coverage tool writes to stderr' {
+    It 'instruments with the first-use notice off when the coverage tool writes to stderr, and restores the environment' {
+        $env:DOTNET_COVERAGE_NOLOGO = $null
+        $env:DOTNET_COVERAGE_TELEMETRY_OPTOUT = $null
         & (Join-Path $PSScriptRoot 'Instrument-CoveragePayload.ps1') -PayloadDir $payload -Modules 'Fake.dll' `
             -SessionIds 'abc123' -SymbolsSearchRoot $symbols -CoverageToolPath $tool 6>&1 | Out-Null
         Get-Content (Join-Path $payload '_coverage-session-id-Fake.txt') | Should Be 'abc123'
-    }
-
-    It 'runs the coverage tool with its first-use notice turned off' {
         (Get-Content (Join-Path $payload 'nologo.txt')).Trim() | Should Be '1'
+        $env:DOTNET_COVERAGE_NOLOGO | Should BeNullOrEmpty
+        $env:DOTNET_COVERAGE_TELEMETRY_OPTOUT | Should BeNullOrEmpty
     }
 }
