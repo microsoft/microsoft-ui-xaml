@@ -51,7 +51,14 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
   <!-- Allow nuget pack task to pick up .xaml files -->
   <PropertyGroup>
     <IncludeXamlFilesInNugetPackage Condition="'$(OutputType)'=='Library' and '$(IncludeXamlFilesInNugetPackage)'==''">true</IncludeXamlFilesInNugetPackage>
+    <!--
+      Loose .xbf files are packed only for a single TargetFramework: a multi-targeting project creates its package in an
+      instance that doesn't import these targets, so it neither allows .xbf in lib\ nor runs _LeaveXbfToProjectPackageFiles.
+    -->
+    <_PackXbfFilesInNugetPackage Condition="'$(IncludeXamlFilesInNugetPackage)'=='true' and '$(TargetFrameworks)'==''">true</_PackXbfFilesInNugetPackage>
     <AllowedOutputExtensionsInPackageBuildOutputFolder Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">$(AllowedOutputExtensionsInPackageBuildOutputFolder);.xaml</AllowedOutputExtensionsInPackageBuildOutputFolder>
+    <AllowedOutputExtensionsInPackageBuildOutputFolder Condition="'$(_PackXbfFilesInNugetPackage)'=='true'">$(AllowedOutputExtensionsInPackageBuildOutputFolder);.xbf</AllowedOutputExtensionsInPackageBuildOutputFolder>
+    <TargetsForTfmSpecificBuildOutput Condition="'$(_PackXbfFilesInNugetPackage)'=='true'">$(TargetsForTfmSpecificBuildOutput);AddXbfFilesToNugetPackage</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>
 
     <!--
@@ -73,6 +80,198 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       <BuiltProjectOutputGroupOutput Include="@(Page)" Condition="'%(Page.Pack)'!='False'" KeepMetadata="False"
                                      TargetPath="$(AssemblyName)\%(Identity)"
                                      FinalOutputPath="$(MSBuildProjectDirectory)\%(Identity)"/>
+    </ItemGroup>
+  </Target>
+
+  <!--
+    When XBF isn't embedded in the library's .pri (DisableEmbeddedXbf, which MRT Core sets for Debug builds), the .pri
+    points to loose $(PriInitialPath)\...\*.xbf files (the assembly name, unless the project changes PriInitialPath or PrependPriInitialPath).
+    Pack them there, so an app that references the package can copy them to its output. The check matches
+    _SupportXbfAsEmbedFileResources in the MRT Core targets, which only a build computes, not the pack's call to
+    _GetBuildOutputFilesWithTfm. With XBF generation disabled the .pri points to the .xaml files, which are already packed.
+  -->
+  <Target Name="AddXbfFilesToNugetPackage"
+          Condition="'$(_PackXbfFilesInNugetPackage)'=='true'">
+    <PropertyGroup>
+      <_XbfPackLooseXbf>true</_XbfPackLooseXbf>
+      <_XbfPackLooseXbf Condition="'$(DisableXbfGeneration)'=='true'">false</_XbfPackLooseXbf>
+      <_XbfPackLooseXbf Condition="'$(_SupportEmbedFileResources)'=='true' and '$(DisableEmbeddedXbf)'!='true'">false</_XbfPackLooseXbf>
+      <!--
+        The MRT Core targets (PriGen.targets) clear PriInitialPath when PrependPriInitialPath isn't true, and don't prefix
+        payload paths with it when AppxPackage is true; then the .pri names the XBF without a prefix. Without those targets
+        (PrependPriInitialPath unset), use their library default, the assembly name.
+      -->
+      <_XbfPackageFolder>$(PriInitialPath)</_XbfPackageFolder>
+      <_XbfPackageFolder Condition="'$(AppxPackage)'=='true'"></_XbfPackageFolder>
+      <_XbfPackageFolder Condition="'$(_XbfPackageFolder)'=='' and '$(PrependPriInitialPath)'==''">$(AssemblyName)</_XbfPackageFolder>
+      <_XbfPackageFolder Condition="'$(_XbfPackageFolder)'!=''">$(_XbfPackageFolder)\</_XbfPackageFolder>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(_XbfPackLooseXbf)'=='true'">
+      <!--
+        The same items Prep_ComputeProcessXamlFiles compiles into the .pri. Pack=false only keeps the source .xaml out
+        of the package; the compiled page is still in the .pri.
+      -->
+      <_XbfPageToPack Include="@(ApplicationDefinition)" Condition="'%(ApplicationDefinition.ExcludedFromBuild)'!='true'" />
+      <_XbfPageToPack Include="@(Page)" Condition="'%(Page.ExcludedFromBuild)'!='true'" />
+      <!--
+        Where the XAML compiler writes each XBF under $(XamlGeneratedOutputPath) (TaskItemFilenames): in the folder of the
+        page's Link, unless the Link is rooted or goes up with ..\; otherwise at the root for a page outside the project
+        folder, or in the page's project-relative folder. The file name always comes from the source file.
+      -->
+      <_XbfPageToPack>
+        <XbfProjectRelativePath>$([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)\', '%(_XbfPageToPack.FullPath)'))</XbfProjectRelativePath>
+        <XbfLinkIsRooted>$([System.IO.Path]::IsPathRooted('%(_XbfPageToPack.Link)'))</XbfLinkIsRooted>
+        <XbfLinkGoesUp>$([System.String]::Copy('%(_XbfPageToPack.Link)').Contains('..\'))</XbfLinkGoesUp>
+      </_XbfPageToPack>
+      <_XbfPageToPack>
+        <XbfIsOutsideProject>$([System.IO.Path]::IsPathRooted('%(_XbfPageToPack.XbfProjectRelativePath)'))</XbfIsOutsideProject>
+      </_XbfPageToPack>
+      <_XbfPageToPack Condition="'%(_XbfPageToPack.XbfIsOutsideProject)'!='true'">
+        <XbfIsOutsideProject>$([System.String]::Copy('%(_XbfPageToPack.XbfProjectRelativePath)').StartsWith('..\'))</XbfIsOutsideProject>
+      </_XbfPageToPack>
+      <_XbfPageToPack Condition="'%(_XbfPageToPack.Link)'!='' and '%(_XbfPageToPack.XbfLinkIsRooted)'!='true' and '%(_XbfPageToPack.XbfLinkGoesUp)'!='true'">
+        <XbfApparentPath>%(_XbfPageToPack.Link)</XbfApparentPath>
+      </_XbfPageToPack>
+      <_XbfPageToPack Condition="'%(_XbfPageToPack.XbfApparentPath)'=='' and '%(_XbfPageToPack.XbfIsOutsideProject)'=='true'">
+        <XbfApparentPath>%(_XbfPageToPack.Filename)%(_XbfPageToPack.Extension)</XbfApparentPath>
+      </_XbfPageToPack>
+      <_XbfPageToPack Condition="'%(_XbfPageToPack.XbfApparentPath)'==''">
+        <XbfApparentPath>%(_XbfPageToPack.XbfProjectRelativePath)</XbfApparentPath>
+      </_XbfPageToPack>
+      <_XbfPageToPack>
+        <XbfSourceRelativePath>$([System.IO.Path]::Combine($([System.IO.Path]::GetDirectoryName('%(_XbfPageToPack.XbfApparentPath)')), '%(_XbfPageToPack.Filename).xbf'))</XbfSourceRelativePath>
+      </_XbfPageToPack>
+      <_XbfPageToPack>
+        <!-- The .pri names the XBF after the page's Link (Prep_ComputeProcessXamlFiles), even when the Link renames the file. -->
+        <XbfPackageRelativePath>%(_XbfPageToPack.XbfSourceRelativePath)</XbfPackageRelativePath>
+      </_XbfPageToPack>
+      <_XbfPageToPack Condition="'%(_XbfPageToPack.Link)'!='' and '%(_XbfPageToPack.XbfLinkIsRooted)'!='true' and '%(_XbfPageToPack.XbfLinkGoesUp)'!='true'">
+        <XbfPackageRelativePath>$([System.IO.Path]::ChangeExtension('%(_XbfPageToPack.Link)', '.xbf'))</XbfPackageRelativePath>
+      </_XbfPageToPack>
+      <_XbfPageToPack>
+        <XbfSourcePath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(XamlGeneratedOutputPath)', '%(_XbfPageToPack.XbfSourceRelativePath)'))</XbfSourcePath>
+      </_XbfPageToPack>
+    </ItemGroup>
+    <!-- Skip an XBF that isn't there, so a path this target gets wrong can't fail the pack. -->
+    <Message Importance="low" Condition="'@(_XbfPageToPack)'!='' and !Exists('%(_XbfPageToPack.XbfSourcePath)')"
+             Text="Not packing %(_XbfPageToPack.XbfSourcePath) for %(_XbfPageToPack.Identity): the file doesn't exist." />
+    <ItemGroup Condition="'$(_XbfPackLooseXbf)'=='true'">
+      <!-- Added to BuildOutputInPackage by _SetXbfFilesInNugetPackage. -->
+      <_XbfFileToPack Include="%(_XbfPageToPack.XbfSourcePath)"
+                      Condition="Exists('%(_XbfPageToPack.XbfSourcePath)')"
+                      TargetPath="$(_XbfPackageFolder)%(_XbfPageToPack.XbfPackageRelativePath)"
+                      FinalOutputPath="%(_XbfPageToPack.XbfSourcePath)"
+                      WinUIXamlPackedXbf="true" />
+      <_XbfPageToPack Remove="@(_XbfPageToPack)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    .xbf is an allowed lib\ extension only for the files AddXbfFilesToNugetPackage found. Keep leaving out any other .xbf in
+    the build output, as NuGet did before through AllowedOutputExtensionsInPackageBuildOutputFolder. This runs after all of
+    _GetBuildOutputFilesWithTfm's DependsOnTargets (including every $(TargetsForTfmSpecificBuildOutput) target) and before
+    its body adds the output groups to BuildOutputInPackage. It takes the .xbf files out of those groups and of
+    BuildOutputInPackage the way the pack task checks extensions (FinalOutputPath, or the item itself when that isn't set;
+    a Remove batched by that metadata leaves every other item in place), and puts the .xbf files the .pri needs first,
+    because NuGet keeps the first file for a package path. The .xbf items taken out of the output groups are put back after
+    _GetBuildOutputFilesWithTfm (its outputs are fixed by then).
+  -->
+  <Target Name="_SetXbfFilesInNugetPackage"
+          BeforeTargets="_GetBuildOutputFilesWithTfm"
+          Condition="'$(_PackXbfFilesInNugetPackage)'=='true'">
+    <ItemGroup>
+      <SatelliteDllsProjectOutputGroupOutput>
+        <_XbfPackedPath>%(SatelliteDllsProjectOutputGroupOutput.FinalOutputPath)</_XbfPackedPath>
+      </SatelliteDllsProjectOutputGroupOutput>
+      <SatelliteDllsProjectOutputGroupOutput Condition="'%(SatelliteDllsProjectOutputGroupOutput._XbfPackedPath)'==''">
+        <_XbfPackedPath>%(SatelliteDllsProjectOutputGroupOutput.Identity)</_XbfPackedPath>
+      </SatelliteDllsProjectOutputGroupOutput>
+      <SatelliteDllsProjectOutputGroupOutput>
+        <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(SatelliteDllsProjectOutputGroupOutput._XbfPackedPath)'))</_XbfPackedExtension>
+      </SatelliteDllsProjectOutputGroupOutput>
+      <BuiltProjectOutputGroupOutput>
+        <_XbfPackedPath>%(BuiltProjectOutputGroupOutput.FinalOutputPath)</_XbfPackedPath>
+      </BuiltProjectOutputGroupOutput>
+      <BuiltProjectOutputGroupOutput Condition="'%(BuiltProjectOutputGroupOutput._XbfPackedPath)'==''">
+        <_XbfPackedPath>%(BuiltProjectOutputGroupOutput.Identity)</_XbfPackedPath>
+      </BuiltProjectOutputGroupOutput>
+      <BuiltProjectOutputGroupOutput>
+        <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(BuiltProjectOutputGroupOutput._XbfPackedPath)'))</_XbfPackedExtension>
+      </BuiltProjectOutputGroupOutput>
+      <DocumentationProjectOutputGroupOutput>
+        <_XbfPackedPath>%(DocumentationProjectOutputGroupOutput.FinalOutputPath)</_XbfPackedPath>
+      </DocumentationProjectOutputGroupOutput>
+      <DocumentationProjectOutputGroupOutput Condition="'%(DocumentationProjectOutputGroupOutput._XbfPackedPath)'==''">
+        <_XbfPackedPath>%(DocumentationProjectOutputGroupOutput.Identity)</_XbfPackedPath>
+      </DocumentationProjectOutputGroupOutput>
+      <DocumentationProjectOutputGroupOutput>
+        <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(DocumentationProjectOutputGroupOutput._XbfPackedPath)'))</_XbfPackedExtension>
+      </DocumentationProjectOutputGroupOutput>
+      <BuildOutputInPackage>
+        <_XbfPackedPath>%(BuildOutputInPackage.FinalOutputPath)</_XbfPackedPath>
+      </BuildOutputInPackage>
+      <BuildOutputInPackage Condition="'%(BuildOutputInPackage._XbfPackedPath)'==''">
+        <_XbfPackedPath>%(BuildOutputInPackage.Identity)</_XbfPackedPath>
+      </BuildOutputInPackage>
+      <BuildOutputInPackage>
+        <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(BuildOutputInPackage._XbfPackedPath)'))</_XbfPackedExtension>
+      </BuildOutputInPackage>
+
+      <_XbfRemovedSatelliteDllsOutput Include="@(SatelliteDllsProjectOutputGroupOutput)" Condition="'%(SatelliteDllsProjectOutputGroupOutput._XbfPackedExtension)'=='.xbf'" />
+      <_XbfRemovedBuiltProjectOutput Include="@(BuiltProjectOutputGroupOutput)" Condition="'%(BuiltProjectOutputGroupOutput._XbfPackedExtension)'=='.xbf'" />
+      <_XbfRemovedDocumentationOutput Include="@(DocumentationProjectOutputGroupOutput)" Condition="'%(DocumentationProjectOutputGroupOutput._XbfPackedExtension)'=='.xbf'" />
+      <SatelliteDllsProjectOutputGroupOutput Remove="@(SatelliteDllsProjectOutputGroupOutput)" Condition="'%(SatelliteDllsProjectOutputGroupOutput._XbfPackedExtension)'=='.xbf'" />
+      <BuiltProjectOutputGroupOutput Remove="@(BuiltProjectOutputGroupOutput)" Condition="'%(BuiltProjectOutputGroupOutput._XbfPackedExtension)'=='.xbf'" />
+      <DocumentationProjectOutputGroupOutput Remove="@(DocumentationProjectOutputGroupOutput)" Condition="'%(DocumentationProjectOutputGroupOutput._XbfPackedExtension)'=='.xbf'" />
+      <BuildOutputInPackage Remove="@(BuildOutputInPackage)" Condition="'%(BuildOutputInPackage._XbfPackedExtension)'=='.xbf'" />
+
+      <_XbfOtherBuildOutputInPackage Include="@(BuildOutputInPackage)" />
+      <BuildOutputInPackage Remove="@(BuildOutputInPackage)" />
+      <BuildOutputInPackage Include="@(_XbfFileToPack)" />
+      <BuildOutputInPackage Include="@(_XbfOtherBuildOutputInPackage)" />
+      <_XbfOtherBuildOutputInPackage Remove="@(_XbfOtherBuildOutputInPackage)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="_RestoreXbfInOutputGroups"
+          AfterTargets="_GetBuildOutputFilesWithTfm"
+          Condition="'$(_PackXbfFilesInNugetPackage)'=='true'">
+    <ItemGroup>
+      <SatelliteDllsProjectOutputGroupOutput Include="@(_XbfRemovedSatelliteDllsOutput)" />
+      <BuiltProjectOutputGroupOutput Include="@(_XbfRemovedBuiltProjectOutput)" />
+      <DocumentationProjectOutputGroupOutput Include="@(_XbfRemovedDocumentationOutput)" />
+      <_XbfRemovedSatelliteDllsOutput Remove="@(_XbfRemovedSatelliteDllsOutput)" />
+      <_XbfRemovedBuiltProjectOutput Remove="@(_XbfRemovedBuiltProjectOutput)" />
+      <_XbfRemovedDocumentationOutput Remove="@(_XbfRemovedDocumentationOutput)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    A project that already packs .xbf files itself (for example None items with Pack="true" and a lib\ PackagePath, the usual
+    workaround for this issue) keeps doing so: an .xbf file added above is dropped again when one of the project's package
+    files has the same file name, as before this change, so the package doesn't get the same file twice (NU5118, an error
+    with TreatWarningsAsErrors). This runs in the project instance that creates the package, after NuGet has collected the
+    build output of each target framework and the project's package files.
+  -->
+  <Target Name="_LeaveXbfToProjectPackageFiles"
+          AfterTargets="_GetPackageFiles"
+          Condition="'$(_PackXbfFilesInNugetPackage)'=='true'">
+    <ItemGroup>
+      <_XbfInProjectPackageFiles Include="@(_PackageFiles->'%(Filename)%(Extension)')" Condition="'%(Extension)'=='.xbf'" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_XbfInProjectPackageFiles)'!=''">
+      <_XbfAddedToPackage Include="@(_BuildOutputInPackage)" Condition="'%(_BuildOutputInPackage.WinUIXamlPackedXbf)'=='true'" />
+      <_XbfAddedToPackageByName Include="@(_XbfAddedToPackage->'%(Filename)%(Extension)')" XbfItem="%(_XbfAddedToPackage.Identity)" />
+      <_XbfAddedToPackageByName Remove="@(_XbfInProjectPackageFiles)" />
+      <_BuildOutputInPackage Remove="@(_XbfAddedToPackage)" />
+      <_BuildOutputInPackage Include="@(_XbfAddedToPackageByName->'%(XbfItem)')" />
+    </ItemGroup>
+    <Message Importance="low" Condition="'@(_XbfInProjectPackageFiles)'!=''"
+             Text="The project packs .xbf files itself (@(_XbfInProjectPackageFiles)); not adding compiled XAML .xbf files with the same names to lib\." />
+    <ItemGroup>
+      <_XbfInProjectPackageFiles Remove="@(_XbfInProjectPackageFiles)" />
+      <_XbfAddedToPackage Remove="@(_XbfAddedToPackage)" />
+      <_XbfAddedToPackageByName Remove="@(_XbfAddedToPackageByName)" />
     </ItemGroup>
   </Target>
 
