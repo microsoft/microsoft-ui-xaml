@@ -4,6 +4,11 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     branches: [main]
+    paths:
+      - dxaml/xcp/components/associative/**
+      - .github/workflows/pr-native-coverage-proof.yml
+      - .github/scripts/measure-native-coverage.ps1
+      - .github/scripts/summarize-native-coverage.py
 
 permissions:
   contents: read

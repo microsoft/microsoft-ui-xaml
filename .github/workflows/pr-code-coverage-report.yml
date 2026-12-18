@@ -1,0 +1,38 @@
+name: WinUI PR coverage reporter
+
+on:
+  workflow_run:
+    workflows: [WinUI PR coverage collection]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+  checks: write
+
+concurrency:
+  group: winui-coverage-report-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  report:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Never checkout workflow_run.head_sha or execute scripts from downloaded artifacts.
+      - name: Checkout trusted default-branch reporter
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - name: Validate producer evidence and update the PR warning
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          COVERAGE_TOLERANCE_PP: ${{ vars.WINUI_COVERAGE_TOLERANCE_PP || '0' }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python Helix/common/pipeline/coverage/actions_pr_coverage.py report

@@ -2,14 +2,27 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$RepoRoot,
-    [Parameter(Mandatory)][string]$OutputDir
+    [Parameter(Mandatory)][string]$OutputDir,
+    [ValidateSet('Smoke','Runtime')][string]$Mode = 'Smoke',
+    [string[]]$Modules = @('Microsoft.ui.xaml.dll','Microsoft.UI.Xaml.Controls.dll'),
+    [ValidateSet('DevTestSuite')][string]$TestSuite = 'DevTestSuite',
+    # Optional additional TAEF selection expression, not a heuristic component name.
+    [string]$TestFilter = '',
+    [ValidateRange(1,240)][int]$TestTimeoutMinutes = 120
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($Mode -eq 'Runtime') {
+    . (Join-Path $PSScriptRoot 'native-runtime-coverage.ps1')
+    Invoke-WinUIRuntimeCoverage -RepoRoot $RepoRoot -OutputDir $OutputDir -Modules $Modules `
+        -TestSuite $TestSuite -TestFilter $TestFilter -TestTimeoutMinutes $TestTimeoutMinutes
+    return
+}
 New-Item -ItemType Directory -Force $OutputDir | Out-Null
 $OutputDir = (Resolve-Path $OutputDir).Path
 $result = [ordered]@{
     schema = 1
+    mode = 'smoke'
     status = 'unavailable'
     scope = 'WinUI AssociativeStorage production headers exercised by the existing isolated native unit tests; not full WinUI coverage'
     base = $env:BASE_SHA

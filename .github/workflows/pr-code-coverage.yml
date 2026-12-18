@@ -1,0 +1,150 @@
+name: WinUI PR coverage collection
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+    branches: [main, winui3/main, 'feature/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winui-pr-coverage-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  PR_NUMBER: ${{ github.event.pull_request.number }}
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  plan:
+    name: Validate tools and resolve changed runtime modules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      runtime: ${{ steps.plan.outputs.runtime }}
+      modules: ${{ steps.plan.outputs.modules }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Test coverage planning, comparison and reporting
+        run: python -m unittest discover -s Helix/common/pipeline/coverage -p 'test_*.py' -v
+      - name: Resolve exact target/source changes
+        id: plan
+        run: python Helix/common/pipeline/coverage/actions_pr_coverage.py plan
+      - name: Publish pinned collection plan
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: pr-coverage-plan-${{ github.run_attempt }}
+          path: evidence/plan.json
+          if-no-files-found: error
+          retention-days: 30
+
+  coverage:
+    name: Runtime coverage (${{ matrix.revision }})
+    needs: plan
+    if: needs.plan.outputs.runtime == 'true'
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [base, head]
+    env:
+      REVISION: ${{ matrix.revision }}
+      MODULES: ${{ needs.plan.outputs.modules }}
+      CL: /MP2
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - name: Checkout the identical collection harness for both revisions
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: harness
+          persist-credentials: false
+      - name: Checkout exact target/source, never the synthetic merge commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ matrix.revision == 'base' && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - name: Validate runtime collector contracts
+        shell: pwsh
+        run: |
+          Import-Module Pester -MinimumVersion 5.0 -ErrorAction Stop
+          $result = Invoke-Pester -Path .\harness\.github\scripts\NativeRuntimeCoverage.Tests.ps1 -PassThru
+          if ($result.FailedCount -gt 0 -or $result.PassedCount -eq 0) {
+            throw 'Runtime coverage collector tests failed or did not run.'
+          }
+      - name: Build product and tests, instrument runtime modules and collect DevTestSuite
+        shell: pwsh
+        run: |
+          & .\harness\.github\scripts\measure-native-coverage.ps1 `
+            -RepoRoot "$env:GITHUB_WORKSPACE\candidate" `
+            -OutputDir "$env:GITHUB_WORKSPACE\evidence" `
+            -Mode Runtime -Modules ($env:MODULES.Split(','))
+      - name: Publish compact data-only measurement
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: pr-coverage-${{ matrix.revision }}-${{ github.run_attempt }}
+          path: |
+            evidence/result.json
+            evidence/module-lines.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish collection diagnostics
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: pr-coverage-diagnostics-${{ matrix.revision }}-${{ github.run_attempt }}
+          path: |
+            evidence/**/*.log
+            evidence/**/*.binlog
+            evidence/**/*.xml
+            evidence/**/result.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  compare:
+    name: Compare exact target/source coverage (warning-only)
+    needs: [plan, coverage]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      COVERAGE_TOLERANCE_PP: ${{ vars.WINUI_COVERAGE_TOLERANCE_PP || '0' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Download this run's target measurement
+        if: needs.coverage.result == 'success'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: pr-coverage-base-${{ github.run_attempt }}
+          path: evidence/pr-coverage-base
+      - name: Download this run's source measurement
+        if: needs.coverage.result == 'success'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: pr-coverage-head-${{ github.run_attempt }}
+          path: evidence/pr-coverage-head
+      - name: Write weighted module, component, file and changed-line comparison
+        run: python Helix/common/pipeline/coverage/actions_pr_coverage.py compare
+      - name: Publish full comparison
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: pr-coverage-comparison-${{ github.run_attempt }}
+          path: |
+            evidence/comparison.json
+            evidence/comparison.md
+          if-no-files-found: error
+          retention-days: 30

@@ -146,3 +146,76 @@ documents roughly 20-50 minutes for first-time MUXC instrumentation, **not a
 measured guarantee for this pipeline**. The first live rollout must establish
 actual end-to-end timing and designate a WinUI CI owner. No production runtime
 or capacity measurement is claimed by this documentation.
+
+## GitHub Actions PR runtime coverage
+
+`pr-code-coverage.yml` adds the production runtime collection path, separate from
+the six-test AssociativeStorage smoke workflow. It runs on PR creation and
+commit updates against `main`, `winui3/main` and `feature/*`, and cancels obsolete
+runs for the same PR. Existing Azure definitions and normal PR validation are
+unchanged. Do not enable both Azure and Actions publishers for the same coverage
+policy without assigning a single reporting owner.
+
+The planner resolves **exact target and source SHAs**, not the synthetic merge
+commit. Native `dxaml` changes select MUX/MUXC; `controls` changes select MUX,
+MUXC and Tabular. Test changes rerun runtime coverage without counting test code
+as production coverage. Build/coverage infrastructure changes also exercise the
+runtime path. Two isolated Windows jobs build product/tests, instrument the
+selected runtime DLLs and execute DevTestSuite. Both use the same harness,
+architecture, test selection, coverage-tool version and OS/image; a mismatch is
+unavailable, not a comparison. The runtime collector never falls back to the
+small smoke suite.
+
+This is **native production runtime coverage**, not whole-repository coverage.
+Managed compiler code, Python/PowerShell tooling and other unsupported changed
+code are explicitly listed as unmeasured; the check does not claim them covered.
+Changed native source absent from the coverage data also makes the overall
+result unavailable. Documentation-only changes are not applicable. A build or
+test failure remains visible and cannot become a coverage pass.
+
+The comparison reports weighted combined/module/component/file percentages,
+covered/executable counts, percentage-point movement and added/modified
+executable-line coverage. Headers shared across modules are counted once in
+combined totals. Added/deleted/renamed files use their respective source paths.
+Zero denominators are `n/a`, never 100%. The default warning tolerance is
+**0 percentage points**, explicitly approved for this rollout. An owner can
+configure `WINUI_COVERAGE_TOLERANCE_PP` as a finite repository variable from 0 to
+100. A decrease strictly greater than that value warns; regressions do not fail
+the comparison or block merging.
+
+`pr-code-coverage-report.yml` is the privileged `workflow_run` reporter. **It
+must be reviewed and deployed on protected `main` before automatic comments can
+run.** It checks out only trusted `main`, independently resolves source changes,
+validates producer workflow/repository/run/attempt/PR/revision identities and
+reads bounded JSON ZIP artifacts in memory without extraction or execution.
+Only this reporter receives `pull-requests: write` and `checks: write`, through
+the built-in short-lived `GITHUB_TOKEN`; collection jobs have read-only access.
+Never replace this with a write-enabled PR checkout or give a persistent
+self-hosted runner to untrusted fork code.
+
+The reporter maintains one bot-owned PR comment and a neutral head-SHA check.
+It refuses stale revisions and older attempts/results. Missing/expired
+collection yields unavailable; authentication/API errors remain failures.
+Artifacts are named by run attempt and retained for 30 days. Both revisions are
+collected in the current run, so there is no stale-nightly baseline fallback.
+If the target advances, push an updated PR revision to collect the new pair;
+rerunning an old event preserves that event's original SHAs.
+
+The hosted image needs VS Enterprise native coverage, sufficient disk/RAM for
+the complete build/test payload and a usable graphical test session. Its
+six-hour job limit still applies. Capability/setup/build/test errors are
+published as diagnostics, not hidden. The earlier successful smoke run proves
+native instrumentation of AssociativeStorage headers only; it is **not**
+evidence that full runtime collection or trusted automatic publication has
+completed. Record actual production-run evidence on task 66419668 before
+closing it.
+
+Focused validation:
+
+```powershell
+python -m unittest discover -s .\Helix\common\pipeline\coverage -p 'test_*.py' -v
+# PowerShell with Pester 5 or later:
+Import-Module Pester -MinimumVersion 5.0 -ErrorAction Stop
+$result = Invoke-Pester -Path .\.github\scripts\NativeRuntimeCoverage.Tests.ps1 -PassThru
+if ($result.FailedCount -gt 0 -or $result.PassedCount -eq 0) { throw 'Runtime coverage collector tests failed.' }
+```
