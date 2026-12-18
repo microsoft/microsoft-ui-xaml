@@ -414,11 +414,14 @@ def cmd_sync_main(args):
         print(f"merged {behind} main commits into {STAGING_BRANCH}")
         return 0
     output = (merge.stdout or "") + (merge.stderr or "")
+    # Unmerged index entries, not the (localized) "CONFLICT" text, identify a content conflict.
+    unmerged = subprocess.run(["git", "ls-files", "--unmerged"], cwd=_git_dir(), capture_output=True, text=True,
+                              encoding="utf-8", errors="replace").stdout.strip()
     in_progress = subprocess.run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd=_git_dir(),
                                  capture_output=True).returncode == 0
     if in_progress:
         subprocess.run(["git", "merge", "--abort"], cwd=_git_dir(), env=_git_env(), capture_output=True)
-    if not in_progress or "CONFLICT" not in output:
+    if not unmerged:
         # Not a content conflict (for example no git identity): fail the run instead of opening a conflict PR.
         print(f"##vso[task.logissue type=error]git merge failed without conflicts:\n{output.strip()}", file=sys.stderr)
         return 2

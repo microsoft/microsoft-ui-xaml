@@ -322,6 +322,22 @@ class SyncMainTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual([c[0] for c in self.github.calls], ["create_pr"])
 
+    def test_conflict_detected_without_english_diagnostic(self):
+        self.push(cli.STAGING_BRANCH, "shared.txt", "staging edit")
+        self.push(cli.MAIN_BRANCH, "shared.txt", "main edit")
+        real_run = subprocess.run
+
+        def localized(cmd, *args, **kwargs):
+            result = real_run(cmd, *args, **kwargs)
+            if cmd[:2] == ["git", "merge"] and "--no-ff" in cmd:
+                result.stdout, result.stderr = "CONFLIT (contenu) : conflit de fusion dans shared.txt\n", ""
+            return result
+
+        with mock.patch.object(cli.subprocess, "run", side_effect=localized):
+            code, _ = self.sync()
+        self.assertEqual(code, 1)
+        self.assertEqual([c[0] for c in self.github.calls], ["create_pr"])
+
     def test_non_conflict_merge_failure_fails_without_sync_pr(self):
         self.push(cli.MAIN_BRANCH, "main.txt", "main change")
         with mock.patch.dict(os.environ, {"STAGING_GIT_NAME": "", "STAGING_GIT_EMAIL": "", "GIT_AUTHOR_NAME": "",
