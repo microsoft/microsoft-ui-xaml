@@ -78,6 +78,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
     }
 
+    // Selects a template with a function supplied by the test.
+    partial class TreeViewDelegateTemplateSelector : DataTemplateSelector
+    {
+        private readonly Func<object, DataTemplate> m_select;
+        public TreeViewDelegateTemplateSelector(Func<object, DataTemplate> select) { m_select = select; }
+        protected override DataTemplate SelectTemplateCore(object item) { return m_select(item); }
+        protected override DataTemplate SelectTemplateCore(object item, DependencyObject container) { return m_select(item); }
+    }
     // Returns a new DataTemplate (TreeViewItem root, same markup) on every call.
     partial class TreeViewNewTemplatePerCallSelector : DataTemplateSelector
     {
@@ -4704,6 +4712,83 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsGreaterThan(appChoosingItemContainerCalls, 0, "the app's ChoosingItemContainer handler on the inner list still runs");
         }
 
+        // Scenario: Content mode, 100 "A" + 100 "B" items, plus 4 "C" items spread through the list. The selector returns
+        //   two shared TreeViewItem-rooted templates (A, B) and a NEW TreeViewItem-rooted template (Tag C) on every call for
+        //   C items. The test forces garbage collection before every scroll step, so TreeViewList's list of known templates
+        //   holds expired entries mixed with the live A and B templates. Scroll down one viewport at a time and back.
+        // Expected: every realized container comes from its item's template (Tag A, B or C) and shows its item.
+        // Failure means: pruning expired templates dropped or confused the live ones, so A/B containers were mixed up again.
+        [TestMethod]
+        public void TreeViewTemplateSelectorWithExpiredAndLiveTemplatesUsesMatchingContainers()
+        {
+            TreeViewList listControl = null;
+            RunOnUIThread.Execute(() =>
+            {
+                Func<string, DataTemplate> makeTemplate = (kind) => (DataTemplate)XamlReader.Load(
+                    $@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                           <TreeViewItem Tag='{kind}' ItemsSource='{{Binding Children}}' Content='{{Binding Content}}'/>
+                       </DataTemplate>");
+                var items = new ObservableCollection<TreeViewItemSource>();
+                foreach (var kind in new[] { "A", "B" })
+                {
+                    for (int i = 0; i < 100; i++)
+                    {
+                        items.Add(new TreeViewItemSource() { Content = (i % 50 == 25) ? $"C.{kind}{i}" : $"{kind}.{i}" });
+                    }
+                }
+                var templateA = makeTemplate("A");
+                var templateB = makeTemplate("B");
+                var treeView = new TreeView() {
+                    Width = 400,
+                    Height = 400,
+                    ItemTemplateSelector = new TreeViewDelegateTemplateSelector((item) =>
+                    {
+                        var content = ((TreeViewItemSource)item).Content;
+                        return content.StartsWith("C") ? makeTemplate("C") : content.StartsWith("A") ? templateA : templateB;
+                    }),
+                    ItemsSource = items
+                };
+                Content = treeView;
+                Content.UpdateLayout();
+                listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+            });
+            IdleSynchronizer.Wait();
+
+            Action<string> verify = (step) =>
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    for (int i = 0; i < listControl.Items.Count; i++)
+                    {
+                        if (listControl.ContainerFromIndex(i) is TreeViewItem container)
+                        {
+                            var item = (TreeViewItemSource)listControl.Items[i];
+                            var expectedKind = item.Content.Substring(0, 1);
+                            Verify.AreEqual(expectedKind, container.Tag as string,
+                                $"{step}: the container of item '{item.Content}' (index {i}) must come from template {expectedKind}");
+                            Verify.AreEqual(item.Content, container.Content as string, $"{step}: content of item at index {i}");
+                        }
+                    }
+                });
+            };
+
+            verify("initial");
+            var offsets = new List<Func<ScrollViewer, double>>();
+            for (int step = 1; step <= 18; step++) offsets.Add((sv) => Math.Min(sv.ScrollableHeight, sv.VerticalOffset + 400));
+            offsets.Add((sv) => 0);
+            for (int k = 0; k < offsets.Count; k++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                RunOnUIThread.Execute(() =>
+                {
+                    var scrollViewer = VisualTreeUtils.FindVisualChildByType<ScrollViewer>(listControl);
+                    scrollViewer.ChangeView(null, offsets[k](scrollViewer), null, true /* disableAnimation */);
+                });
+                IdleSynchronizer.Wait();
+                verify($"scroll step {k}");
+            }
+        }
         // Scenario: Content mode; 200 items in a TreeView one row high; the ItemTemplateSelector creates a NEW DataTemplate
         //   (TreeViewItem root, same markup) on every call. The test scrolls one row at a time and forces garbage
         //   collection before each step, so only a few selected templates are alive at once (like a C++ selector, which
