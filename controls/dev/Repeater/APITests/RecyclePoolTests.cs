@@ -578,13 +578,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         {
             var data = new ObservableCollection<string>(Enumerable.Range(0, 5).Select(i => "Old item #" + i));
             var repeater = new ItemsRepeater() { ItemsSource = data, ItemTemplate = template };
-            Content = repeater;
+            // The panel is in the live tree, like a shown ItemsRepeater whose children are recycled.
+            var panel = new StackPanel() { Visibility = Visibility.Collapsed };
+            var root = new StackPanel();
+            root.Children.Add(repeater);
+            root.Children.Add(panel);
+            Content = root;
             Content.UpdateLayout();
             data.Clear();
             Content.UpdateLayout();
 
             var pool = RecyclePool.GetPoolInstance(template);
-            var panel = new StackPanel();
             for (int i = 0; i < extraCount; i++)
             {
                 var child = new Border();
@@ -733,7 +737,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     if (repeater != null)
                     {
                         repeater.ItemsSource = null;
-                        repeater.ItemTemplate = null;
                     }
                     selector?.Dispose();
                 });
