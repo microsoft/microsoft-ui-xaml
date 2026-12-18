@@ -34,6 +34,11 @@ public:
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(SetSourceRejectsStreamLargerThan4GB)
+        TEST_METHOD_PROPERTY(L"Description", L"BitmapImage.SetSource rejects a readable stream whose Size does not fit a 32-bit buffer length with E_INVALIDARG, without reading it.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
 private:
     inline Platform::String^ GetResourcesPath() const;
 };

@@ -13,6 +13,7 @@ public:
     ElementManager(const ITrackerHandleManager* owner, bool useLayoutBounds = true) : m_owner(owner), m_useLayoutBounds(useLayoutBounds) { }
 
     void SetContext(const winrt::VirtualizingLayoutContext& virtualContext);
+    void ResetIsVirtualizingContextCache();
     
     void OnBeginMeasure(const ScrollOrientation& orientation);
 
@@ -71,6 +72,7 @@ private:
     std::vector<winrt::Rect> m_realizedElementLayoutBounds;
     int m_firstRealizedDataIndex{ -1 };
     winrt::VirtualizingLayoutContext m_context{ nullptr };
+    mutable std::optional<bool> m_isVirtualizingContext;
 
     static constexpr winrt::Rect InvalidBounds{ -1.0f, -1.0f, -1.0f, -1.0f };
 };

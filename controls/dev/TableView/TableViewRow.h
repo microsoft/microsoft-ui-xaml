@@ -28,6 +28,9 @@ public:
 
     // IFrameworkElement overrides
     void OnApplyTemplate();
+    // Mark the row's layout for TableView::IsInLayoutCallback.
+    winrt::Size MeasureOverride(winrt::Size const& availableSize);
+    winrt::Size ArrangeOverride(winrt::Size const& finalSize);
     winrt::AutomationPeer OnCreateAutomationPeer();
 
     // Use the Control virtual signatures; event-handler overloads break the ABI shim.
@@ -37,7 +40,7 @@ public:
     void OnPointerReleased(winrt::PointerRoutedEventArgs const& args);
     void OnPointerCaptureLost(winrt::PointerRoutedEventArgs const& args);
     void OnPointerCanceled(winrt::PointerRoutedEventArgs const& args);
-    // Keeps the body one tab stop, and expands a tree row's subtree; see the definition.
+    // Keeps the body one tab stop; see the definition.
     void OnKeyDown(winrt::KeyRoutedEventArgs const& args);
 
     // Updates the weak owner ref, column subscription, and realized cells. Both return true when the
@@ -69,18 +72,8 @@ public:
     // which clears it without transitions.
     void SetIsSelectedInternal(bool isSelected);
 
-    // Owner-only writer for the read-only hierarchy DPs. Level 0 clears (flat/grouped sources).
-    void SetHierarchyStateInternal(int32_t level, bool isExpandable, bool isExpanded);
-
-    // Re-applies indent and chevron; template apply and cell rebuild both discard prior layout.
-    void ApplyHierarchyAffordance();
-    void ApplyHierarchyIndentToCells();
-    // Overload taking a pre-resolved indent, avoiding a second TableViewRowIndentSize lookup.
-    void ApplyHierarchyIndentToCells(double indent);
-    double HierarchyIndent();
-
-    // ExpandCollapsePattern state: LeafNode unless an expandable tree row.
-    winrt::ExpandCollapseState HierarchyExpandCollapseState();
+    // Under group headers, lines the lead cell's content up with the group key text.
+    void ApplyLeadCellOffset();
 
     // Used by automation peers to enumerate live cells after template application.
     winrt::Panel GetCellsHostPanelInternal() const { return m_cellsHost.get(); }
@@ -103,7 +96,7 @@ public:
     // Focuses a visible cell after drilling to cell level; falls back to the row if needed.
     bool FocusVisibleCellInternal(int32_t visibleColumnIndex, winrt::FocusState state);
 
-    // Editable, hosting focusable content, or carrying a tooltip. Only these take keyboard focus.
+    // Hosting focusable content, or carrying a tooltip. Only these take keyboard focus.
     bool IsCellActionableInternal(const winrt::UIElement& cell) const;
     // First actionable cell from startVisibleIndex (inclusive) in step's direction; -1 when none.
     int32_t FindActionableCellInternal(int32_t startVisibleIndex, int32_t step) const;
@@ -116,9 +109,6 @@ public:
     void EnableRowFocusInternal();
 
     void RefreshFrozenColumnLayout(double horizontalOffset, double leadingFrozenWidth);
-    void SyncExpanderGutterWithLeadCell(winrt::Panel const& host);
-    // Cells panel reports the lead cell's arranged slot to confine the chevron. leadWidth < 0: none.
-    void OnCellsArrangedInternal(double leadLeft, double leadWidth, double height);
     double GetContentVerticalOffset() const { return m_contentVerticalOffset; }
     void RefreshDensity();
     void RefreshCells();
@@ -129,43 +119,12 @@ public:
     // A live tooltip value change restamps the cell level when the cell's actionability flipped.
     void OnCellToolTipChangedInternal(const winrt::UIElement& cell);
     // Raises NameProperty changed on cell peers that already exist; creates none.
-    void RaiseCellAutomationNamesChangedInternal(winrt::UIElement const& skipCell = nullptr);
+    void RaiseCellAutomationNamesChangedInternal();
 
     void RefreshColumnVisibility(const winrt::TableViewColumn& column, winrt::Visibility visibility);
     double MeasuredWidthForColumn(const winrt::TableViewColumn& column) const;
     void InvalidateCells();
 
-
-    bool BeginCellEdit(const winrt::TableViewColumn& column, const winrt::IInspectable& dataItem);
-
-    // Restores the display visual. Safe to call when no cell edit is open. A focused editor hands
-    // focus to `focusColumn`'s cell when given and focusable, otherwise to the edited cell.
-    void EndCellEdit(
-        winrt::TableViewEditAction action,
-        std::optional<HRESULT>* displayFailure = nullptr,
-        bool* applicationFault = nullptr,
-        winrt::TableViewColumn const& focusColumn = nullptr);
-
-    winrt::FrameworkElement GetEditingElement() const { return m_editingElement.get(); }
-
-    winrt::UIElement GetEditingCellWrapper() const { return m_editingCellWrapper.get(); }
-    winrt::UIElement GetDisplayElementForAutomation(winrt::UIElement const& cell) const
-    {
-        return m_editingCellWrapper.get() == cell || m_pendingEditingCell.get() == cell
-            ? m_editingDisplayElement.get() : nullptr;
-    }
-
-    // Drops the edit bookkeeping and puts the display visual back, WITHOUT moving focus. Used on the
-    // recycle / rebuild paths, which run inside the measure pass where changing focus would trip
-    // XAML's re-entrancy guard (0xc0000420).
-    void AbandonCellEdit();
-
-    void OnPointerPressedForEditing(
-        const winrt::IInspectable& sender,
-        const winrt::PointerRoutedEventArgs& args);
-
-    // For a Tab that closed an editor and continues from its cell, as OnKeyDown does for a focused cell.
-    void PrepareTabWalkFromCellInternal();
 
 private:
     void ResetCellAutomationNames();
@@ -183,24 +142,14 @@ private:
     void RestoreCellContentTabStopsInternal();
 
     void OnRowGotFocus(winrt::DependencyObject const& focusedElement);
-    // Routes an expansion-state transition to this row's automation peer, if a client is listening.
-    void RaiseExpandCollapseStateChanged(winrt::ExpandCollapseState oldState, winrt::ExpandCollapseState newState);
 
     // True when focus is on the row itself, not cell content (which keeps its own arrow keys).
     bool IsRowItselfFocused();
-
-    // Directional expand/collapse for the keyboard, routed through the owner like the chevron.
 
     // Installs a generated display element as a cell's content, wiring the ContentPresenter Content
     // binding a template column needs. GenerateDisplayElement alone is not a complete cell.
     void AttachCellContent(const winrt::Grid& cellWrapper, const winrt::FrameworkElement& cellElement);
 
-    // Drops begin-edit gesture state (recycle, owner change).
-    void ResetPressState();
-
-    winrt::TableViewColumn ResolvePressedColumn(
-        const winrt::IInspectable& originalSource,
-        const winrt::Point& hostPoint);
     void OnCellsHostContextRequested(winrt::ContextRequestedEventArgs const& args);
     void OnTemplateRootContextRequested(winrt::ContextRequestedEventArgs const& args);
     void OnRowContextRequested(winrt::ContextRequestedEventArgs const& args);
@@ -233,21 +182,10 @@ private:
         const winrt::Windows::Foundation::IInspectable& sender,
         const winrt::Microsoft::UI::Xaml::DependencyPropertyChangedEventArgs& args);
 
-    void OnExpanderGutterPointerPressed(
-        const winrt::IInspectable& sender,
-        const winrt::PointerRoutedEventArgs& args);
-    void OnExpanderGutterPointerReleased(
-        const winrt::IInspectable& sender,
-        const winrt::PointerRoutedEventArgs& args);
-    void OnExpanderGutterPointerCanceled(
-        const winrt::IInspectable& sender,
-        const winrt::PointerRoutedEventArgs& args);
-    bool IsWithinExpanderGutter(const winrt::IInspectable& source) const;
-    void UpdateExpanderGutterClip();
-
     // Returns true when the rebuild reached the row-chrome refresh (grid lines and row background).
     bool RebuildCells(bool updateExistingCellPeerItems = true);
     bool RebuildCellsCore(bool updateExistingCellPeerItems);
+    void ReleaseCellElements(const winrt::Panel& host);
     void ClearOwnedCellToolTips(const winrt::Panel& host);
 
     // Coalesces a burst of Columns-collection changes into a single cell rebuild on the next
@@ -269,28 +207,13 @@ private:
     tracker_ref<winrt::Panel> m_cellsHost{ this };
     tracker_ref<winrt::Border> m_gridLineBorder{ this };
     tracker_ref<winrt::FrameworkElement> m_rowChrome{ this };
-    // Chevron hit target. Null if a re-template drops the part (indent still applies).
-    tracker_ref<winrt::FrameworkElement> m_rowExpanderGutter{ this };
     // Transparent cell wrapper fill, created on first use and shared by this row's cells.
     winrt::Brush m_cellWrapperBackground{ nullptr };
-    winrt::UIElement::PointerPressed_revoker m_gutterPointerPressedRevoker{};
-    winrt::UIElement::PointerReleased_revoker m_gutterPointerReleasedRevoker{};
-    winrt::UIElement::PointerExited_revoker m_gutterPointerExitedRevoker{};
-    winrt::UIElement::PointerCaptureLost_revoker m_gutterPointerCaptureLostRevoker{};
-    // Chevron toggles on release-inside, like TableViewGroupHeader.
-    bool m_isGutterPressed{ false };
-    // Lead cell's last arranged slot in the cells host (negative width: none yet / none visible).
-    double m_leadCellLeft{ 0.0 };
-    double m_leadCellWidth{ -1.0 };
-    double m_cellsArrangedHeight{ 0.0 };
-    // Distinguishes "not arranged yet" from "arranged with no visible cell" (both report width -1).
-    bool m_cellsArranged{ false };
     // Use auto_revoke for self-event subscriptions instead of manual token cleanup.
     winrt::FrameworkElement::DataContextChanged_revoker m_dataContextChangedRevoker{};
     winrt::UIElement::ContextRequested_revoker m_cellsHostContextRequestedRevoker{};
     winrt::UIElement::ContextRequested_revoker m_templateRootContextRequestedRevoker{};
     winrt::UIElement::ContextRequested_revoker m_contextRequestedRevoker{};
-    winrt::FlyoutBase::Opening_revoker m_contextFlyoutOpeningRevoker{};
     winrt::Control::IsEnabledChanged_revoker m_isEnabledChangedRevoker{};
     winrt::UIElement::GotFocus_revoker m_gotFocusRevoker{};
     winrt::FrameworkElement::Unloaded_revoker m_unloadedRevoker{};
@@ -336,25 +259,4 @@ private:
     bool m_inRecyclePool{ false };
     winrt::weak_ref<winrt::AutomationPeer> m_itemAutomationPeer{ nullptr };
 
-    tracker_ref<winrt::TableViewColumn> m_editingColumn{ this };
-    tracker_ref<winrt::Grid> m_editingCellWrapper{ this };
-    winrt::weak_ref<winrt::UIElement> m_pendingEditingCell{ nullptr };
-    tracker_ref<winrt::FrameworkElement> m_editingElement{ this };
-    tracker_ref<winrt::UIElement> m_editingDisplayElement{ this };
-    winrt::weak_ref<winrt::TableViewCellAutomationPeer> m_editingAutomationPeer{ nullptr };
-    tracker_ref<winrt::IInspectable> m_editingAutomationItem{ this };
-    winrt::hstring m_editingAutomationValue;
-    winrt::hstring m_editingAutomationName;
-    // Row Name before the edit, so a commit that changes a derived value in other cells can publish it.
-    std::optional<winrt::hstring> m_editingRowAutomationName;
-
-    // Begin-edit gesture state. Held per row rather than on the control: a double-click that starts
-    // on one row and finishes on another is not a double-click, and per-row state makes that fall
-    // out for free. Registered handler is kept alive so it can be removed on teardown.
-    winrt::PointerEventHandler m_editingPointerPressedHandler{ nullptr };
-    uint64_t m_lastPressTimestamp{ 0 };
-    winrt::Point m_lastPressPosition{};
-    winrt::Microsoft::UI::Input::PointerDeviceType m_lastPressDeviceType{ winrt::Microsoft::UI::Input::PointerDeviceType::Mouse };
-    tracker_ref<winrt::TableViewColumn> m_lastPressColumn{ this };
-    tracker_ref<winrt::IInspectable> m_lastPressItem{ this };
 };

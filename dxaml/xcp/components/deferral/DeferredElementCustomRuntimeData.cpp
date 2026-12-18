@@ -5,8 +5,19 @@
 
 #include <XStringBuilder.h>
 #include <XbfVersioning.h>
+#include <XamlBinaryFormatSubReader2.h>
 #include "DeferredElementCustomRuntimeData.h"
 #include "CustomWriterRuntimeDataTypeIndex.h"
+
+_Check_return_ HRESULT DeferredElementCustomRuntimeData::HasConnectionId(
+    _In_ XamlBinaryFormatSubReader2* reader,
+    _Out_ bool* hasConnectionId) const
+{
+    // Create the containing setter value so its placeholders exist for bound x:Load lookups.
+    // The deferred element itself still follows its original realization policy.
+    IFC_RETURN(reader->HasConnectionId(StreamOffsetToken().GetIndex(), hasConnectionId));
+    return S_OK;
+}
 
 CustomWriterRuntimeDataTypeIndex DeferredElementCustomRuntimeData::GetTypeIndexForSerialization(_In_ const TargetOSVersion& targetOS) const
 {

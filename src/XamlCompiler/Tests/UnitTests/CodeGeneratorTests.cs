@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
@@ -149,36 +150,6 @@ namespace UnitTests
         }
 
         [TestMethod]
-        public void CodeGenerator_FieldModifierUsesInvariantCasing()
-        {
-            var previousCulture = System.Globalization.CultureInfo.CurrentCulture;
-            try
-            {
-                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
-                const string xaml = @"<Page
-                    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
-                    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
-                    x:Class='MyNamespace.MyClass'>
-                    <Button x:Name='button' x:FieldModifier='PRIVATE' />
-                </Page>";
-                var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "FieldModifierCasing")
-                {
-                    IsPass1 = true
-                };
-                var schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime);
-                var inputs = new List<string> { xaml };
-                var csharp = _testHelper.GenerateCodeBehind(context, inputs, schema, CodeGenLanguage.CSharp);
-                StringAssert.Contains(csharp.Single().Contents, "private global::Microsoft.UI.Xaml.Controls.Button button;");
-                var visualBasic = _testHelper.GenerateCodeBehind(context, inputs, schema, CodeGenLanguage.VisualBasic);
-                StringAssert.Contains(visualBasic.Single().Contents, "Private WithEvents button As ");
-            }
-            finally
-            {
-                System.Globalization.CultureInfo.CurrentCulture = previousCulture;
-            }
-        }
-
-        [TestMethod]
         public void CodeGenerator_NormalUsage()
         {
             string xaml = @"
@@ -213,6 +184,110 @@ namespace UnitTests
             {
                 List<FileNameAndContentPair> pairs = _testHelper.GenerateCodeBehind(context, xamlStrings, schema, lang);
                 Assert.AreEqual(pairs.Count, 1);
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_FieldModifiersAreCultureInvariant_CSharp()
+        {
+            AssertFieldModifiersAreCultureInvariant(CodeGenLanguage.CSharp);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_FieldModifiersAreCultureInvariant_CppCX()
+        {
+            AssertFieldModifiersAreCultureInvariant(CodeGenLanguage.Cpp);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_FieldModifiersAreCultureInvariant_CppWinRT()
+        {
+            AssertFieldModifiersAreCultureInvariant(CodeGenLanguage.CppWinRT);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_FieldModifiersAreCultureInvariant_VisualBasic()
+        {
+            AssertFieldModifiersAreCultureInvariant(CodeGenLanguage.VisualBasic);
+        }
+
+        private void AssertFieldModifiersAreCultureInvariant(CodeGenLanguage language)
+        {
+            string additionalFields = language == CodeGenLanguage.VisualBasic
+                ? @"<Button x:Name='friendUpper' x:FieldModifier='FRIEND' />
+                    <Button x:Name='internalLower' x:FieldModifier='internal' />"
+                : language == CodeGenLanguage.CSharp
+                    ? "<Button x:Name='internalUpper' x:FieldModifier='INTERNAL' />"
+                    : "";
+            string xaml = $@"
+<Page
+    x:Class='MyNamespace.MyClass'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+    <Grid>
+        <Button x:Name='privateUpper' x:FieldModifier='PRIVATE' />
+        <Button x:Name='privateMixed' x:FieldModifier='pRiVaTe' />
+        <Button x:Name='publicUpper' x:FieldModifier='PUBLIC' />
+        <Button x:Name='protectedUpper' x:FieldModifier='PROTECTED' />
+        {additionalFields}
+    </Grid>
+</Page>";
+            var expectedModifiers = new Dictionary<string, string>
+            {
+                { "privateUpper", "private" },
+                { "privateMixed", "private" },
+                { "publicUpper", "public" },
+                { "protectedUpper", "protected" }
+            };
+            if (language == CodeGenLanguage.VisualBasic)
+            {
+                expectedModifiers.Add("friendUpper", "friend");
+                expectedModifiers.Add("internalLower", "internal");
+            }
+            else if (language == CodeGenLanguage.CSharp)
+            {
+                expectedModifiers.Add("internalUpper", "internal");
+            }
+
+            CultureInfo originalCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                foreach (string cultureName in new[] { "en-US", "tr-TR" })
+                {
+                    CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+                    var context = new CodeGeneratorProjectContext(
+                        new Version(KnownVersions.Latest), "InvariantFieldModifiers") { IsPass1 = true };
+                    DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime);
+                    List<FileNameAndContentPair> pairs = _testHelper.GenerateCodeBehind(
+                        context, new List<string> { xaml }, schema, language);
+                    string code = string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
+
+                    foreach (var field in expectedModifiers)
+                    {
+                        string pattern;
+                        switch (language)
+                        {
+                            case CodeGenLanguage.CSharp:
+                                pattern = $@"\b{field.Value}\s+global::Microsoft\.UI\.Xaml\.Controls\.Button\s+{field.Key};";
+                                break;
+                            case CodeGenLanguage.Cpp:
+                                pattern = $@"\b{field.Value}:\s+::Microsoft::UI::Xaml::Controls::Button\^\s+{field.Key};";
+                                break;
+                            case CodeGenLanguage.CppWinRT:
+                                pattern = $@"\bprivate:[\s\S]*?::winrt::Microsoft::UI::Xaml::Controls::Button\s+_{field.Key}\{{nullptr\}};";
+                                break;
+                            default:
+                                string modifier = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(field.Value);
+                                pattern = $@"\b{modifier}\s+WithEvents\s+{field.Key}\s+As\s+Global\.Microsoft\.UI\.Xaml\.Controls\.Button\b";
+                                break;
+                        }
+                        Assert.IsTrue(Regex.IsMatch(code, pattern), $"{cultureName}, {language}: {code}");
+                    }
+                }
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = originalCulture;
             }
         }
 
@@ -491,6 +566,61 @@ namespace UnitTests
             Assert.IsTrue(Regex.IsMatch(code, buttonTarget +
                 @"auto weakThis = [^\r\n]+;\s*targetElement\.Click\(\[weakThis\]"),
                 "An event-only connection must retain a typed local without a field assignment.");
+        }
+
+        [TestMethod]
+        public void CodeGenerator_LocalFieldModifierUsesInvariantCasing()
+        {
+            const string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:local='using:MyNamespace'
+    x:Class='MyNamespace.MyClass'>
+    <local:MyButton x:Name='button' x:FieldModifier='PRIVATE' />
+</Page>";
+
+            CultureInfo originalCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
+                var context = new CodeGeneratorProjectContext(
+                    new Version(KnownVersions.Latest), "LocalFieldModifier") { IsPass1 = true };
+                var schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime);
+                var inputs = new List<string> { xaml };
+                var csharp = _testHelper.GenerateCodeBehind(context, inputs, schema, CodeGenLanguage.CSharp);
+                StringAssert.Contains(csharp.Single().Contents, "private global::MyNamespace.MyButton button;");
+                var vb = _testHelper.GenerateCodeBehind(context, inputs, schema, CodeGenLanguage.VisualBasic);
+                StringAssert.Contains(vb.Single().Contents, "Private WithEvents button As Global.MyNamespace.MyButton");
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = originalCulture;
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_MultipleViewsDeferUnresolvedFieldTypes()
+        {
+            const string view = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:local='using:MyNamespace'
+    x:Class='MyNamespace.MyClass'>
+    <Button x:Name='button' x:FieldModifier='public' />
+</Page>";
+            string localView = view.Replace("<Button ", "<local:MyButton ");
+            var context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest), "UnresolvedFieldTypes") { IsPass1 = true };
+            var schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime);
+            var output = _testHelper.GenerateCodeBehind(
+                context, new List<string> { view, localView }, schema, CodeGenLanguage.CSharp);
+            StringAssert.Contains(output.Single().Contents, "public global::Microsoft.UI.Xaml.Controls.Button button;");
+
+            output = _testHelper.GenerateCodeBehind(
+                context, new List<string> { localView, view }, schema, CodeGenLanguage.CSharp);
+            StringAssert.Contains(output.Single().Contents, "public global::MyNamespace.MyButton button;");
         }
 
         [TestMethod]

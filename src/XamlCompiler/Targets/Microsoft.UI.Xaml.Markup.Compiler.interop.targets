@@ -21,7 +21,7 @@ Licensed under the MIT License. See LICENSE in the project root for license info
         <UseVCMetaManaged Condition="'$(UseVCMetaManaged)' == ''">true</UseVCMetaManaged>
         <DisableXbfGeneration Condition="'$(DisableXbfGeneration)' == '' AND '$(TargetPlatformVersion)' == '8.0'">true</DisableXbfGeneration>
         <DisableXbfGeneration Condition="'$(DisableXbfGeneration)' == ''">false</DisableXbfGeneration>
-        <_MuxPackageToolsFolder Condition=" '$(MSbuildRuntimeType)' == 'Core' ">$(MSBuildThisFileDirectory)..\tools\net8.0\</_MuxPackageToolsFolder>
+        <_MuxPackageToolsFolder Condition=" '$(MSbuildRuntimeType)' == 'Core' ">$(MSBuildThisFileDirectory)..\tools\net10.0\</_MuxPackageToolsFolder>
         <_MuxPackageToolsFolder Condition=" '$(_MuxPackageToolsFolder)' == '' ">$(MSBuildThisFileDirectory)..\tools\net472\</_MuxPackageToolsFolder>
         <GenXbfPath Condition="$(GenXbfPath) == ''">$(_MuxPackageToolsFolder)..\</GenXbfPath>
         <UseXamlCompilerExecutable Condition=" '$(MSbuildRuntimeType)' == 'Core' ">true</UseXamlCompilerExecutable>
@@ -80,15 +80,21 @@ Licensed under the MIT License. See LICENSE in the project root for license info
         <EnabledXamlOptionalChanges Condition="'$(EnabledXamlOptionalChanges)' == ''"></EnabledXamlOptionalChanges>
         <DisabledXamlOptionalChanges Condition="'$(DisabledXamlOptionalChanges)' == ''"></DisabledXamlOptionalChanges>
 
-        <!-- Determine whether we are building for Win32 or UWP, while respecting any overrides..-->
+        <!-- Determine whether we are building for Win32 or UWP, while respecting any overrides.
+             Win32 apps get an STA entry point. UWP apps keep an MTA entry point for CoreApplication. -->
 
-        <!-- For native apps, AppContainerApplication is set to false for Win32 -->
-        <EnableWin32Codegen  Condition="'$(EnableWin32Codegen)' == '' AND '$(AppContainerApplication)' == 'false'">true</EnableWin32Codegen >
+        <!-- Managed desktop apps (OutputType=WinExe) are always Win32, even when they also set AppContainerApplication=true. -->
+        <EnableWin32Codegen Condition="'$(EnableWin32Codegen)' == '' AND '$(OutputType)' == 'WinExe'">true</EnableWin32Codegen>
 
-        <!-- For managed apps, OutputType is WinExe for Win32 -->
-        <EnableWin32Codegen  Condition="'$(EnableWin32Codegen)' == '' AND '$(OutputType)' == 'WinExe'">true</EnableWin32Codegen >
+        <!-- AppContainerApplication=false explicitly marks a Win32 app, whatever the OutputType. -->
+        <EnableWin32Codegen Condition="'$(EnableWin32Codegen)' == '' AND '$(AppContainerApplication)' == 'false'">true</EnableWin32Codegen>
 
-        <!-- If we couldn't determine whether we're building UWP or Win32, assume UWP. -->
+        <!-- Anything else that isn't an app container is Win32 too (for example OutputType=Exe, or C++ without AppContainerApplication).
+             C++ UWP projects set AppContainerApplication=true. C# UWP projects don't set AppContainerApplication;
+             they are identified by OutputType=AppContainerExe. -->
+        <EnableWin32Codegen Condition="'$(EnableWin32Codegen)' == '' AND '$(AppContainerApplication)' != 'true' AND '$(OutputType)' != 'AppContainerExe'">true</EnableWin32Codegen>
+
+        <!-- Otherwise this is an app container (UWP) project. -->
         <EnableWin32Codegen  Condition="'$(EnableWin32Codegen)' == ''">false</EnableWin32Codegen>
 
         <!-- Determine whether we're using CSWinRT.  This is based off whether the property UsingMicrosoftNETSdk is set, meaning we're using .NET 5 (and therefore CSWinRT) -->
@@ -200,6 +206,12 @@ Licensed under the MIT License. See LICENSE in the project root for license info
 
     <UsingTask TaskName="Microsoft.UI.Xaml.Markup.Compiler.IO.InputSerializer"       AssemblyFile="$(XamlCompilerJsonTaskPath)" />
     <UsingTask TaskName="Microsoft.UI.Xaml.Markup.Compiler.IO.OutputDeserializer"       AssemblyFile="$(XamlCompilerJsonTaskPath)" />
+
+    <Target Name="_ValidateXamlCompilerHost"
+            BeforeTargets="GetXamlCppIncludeDirectories;DesignTimeMarkupCompilationCT;MarkupCompilePass1;MarkupCompilePass2;_OnXamlPreCompileError;Prep_ComputeProcessXamlFiles"
+            Condition="'$(MSBuildRuntimeType)' == 'Core' And '$(UseXamlCompilerExecutable)' != 'true' And '$(MSBuildVersion)' &lt; '18.0'">
+        <Error Text="In-process XAML compilation requires .NET 10 SDK / MSBuild 18 or later. Upgrade the SDK or set UseXamlCompilerExecutable=true." />
+    </Target>
 
     <PropertyGroup>
         <!--If the path to the sign tool is not set, assume the SDK path -->

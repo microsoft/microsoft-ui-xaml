@@ -32,4 +32,5 @@ public:
 
 private:
     static winrt::hstring GetValueString(winrt::Color color, winrt::float4 hsvColor);
+    static winrt::hstring GetValueString(winrt::Color color, winrt::float4 hsvColor, winrt::hstring const& formatString);
 };

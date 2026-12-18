@@ -34,6 +34,7 @@ public:
     winrt::TableViewColumn Column() const { return m_column.get(); }
 
     void SetSortableInternal(bool sortable, double indicatorReserve);
+    bool IsSortableInternal() const { return m_isSortable; }
     void SetSortDirectionInternal(winrt::SortDirection direction);
 
     // Returns the gripper only while it is hosted: an unhosted gripper cannot drag.
@@ -64,6 +65,8 @@ public:
 
 private:
     void UpdateVisualStates(bool useTransitions);
+    // A direction set on a column the user cannot sort is still displayed.
+    bool ShowsSortIndicator() const noexcept { return m_isSortable || m_sortDirection != winrt::SortDirection::None; }
     void UpdateContentReserve();
     void UpdateContentPadding();
     void HostSortIndicator();
@@ -83,7 +86,6 @@ private:
     tracker_ref<winrt::ResizeGripper> m_resizeGripper{ this };
 
     winrt::Control::IsEnabledChanged_revoker m_isEnabledChangedRevoker{};
-    winrt::UIElement::ContextRequested_revoker m_templateRootContextRequestedRevoker{};
     winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
 
     winrt::Thickness m_templateContentMargin{};

@@ -11,7 +11,6 @@
 #include <ComPtr.h>
 #include <WeakReferenceSourceNoThreadId.h>
 #include <wil\resource.h>
-#include <XcpAllocationDebug.h>
 
 using namespace Microsoft::WRL;
 using namespace WEX;
@@ -152,22 +151,6 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
         wrl::ComPtr<T> instance;
         THROW_IF_FAILED(ctl::ComObject<T>::CreateInstance<T>(&instance));
         return instance;
-    }
-
-    bool WeakReferenceUnitTests::ClassSetup()
-    {
-#if XCP_MONITOR
-        InitCheckedMemoryChainLock();
-#endif
-        return true;
-    }
-
-    bool WeakReferenceUnitTests::ClassCleanup()
-    {
-#if XCP_MONITOR
-        DeleteCheckedMemoryChainLock();
-#endif
-        return true;
     }
 
     void WeakReferenceUnitTests::Test_WeakReferenceOptimization()

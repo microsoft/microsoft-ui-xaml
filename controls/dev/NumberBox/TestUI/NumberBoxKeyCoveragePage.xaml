@@ -1,0 +1,18 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<local:TestPage
+    x:Class="MUXControlsTestApp.NumberBoxKeyCoveragePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MUXControlsTestApp"
+    xmlns:controls="using:Microsoft.UI.Xaml.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <StackPanel Margin="12" Spacing="8" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <controls:NumberBox x:Name="KeyNumberBox" AutomationProperties.AutomationId="KeyNumberBox"
+                            Minimum="0" Maximum="100" Value="50" SmallChange="1" LargeChange="10" Width="200" />
+        <!-- What a PageDown key press looks like when it reaches the page (handled events included). -->
+        <TextBlock x:Name="LastPageDownText" AutomationProperties.AutomationId="LastPageDownText" Text="none" />
+    </StackPanel>
+</local:TestPage>
