@@ -1,0 +1,108 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+# Separate from normal PR validation. Target-branch runs seed exact-revision baselines.
+trigger:
+  batch: false
+  branches:
+    include:
+    - main
+    - winui3/main
+    - feature/*
+pr:
+  autoCancel: true
+  branches:
+    include:
+    - main
+    - winui3/main
+    - feature/*
+  drafts: true
+
+name: WinUI-PRCoverage_$(Date:yyyyMMdd)$(Rev:.r)
+
+variables:
+- template: AzurePipelinesTemplates\WinUI-Versions.yml
+- template: AzurePipelinesTemplates\WinUI-BuildVariables.yml
+- group: WinUI-Variable-Library
+
+resources:
+  repositories:
+  - repository: templates
+    type: git
+    name: OneBranch.Pipelines/GovernedTemplates
+    ref: refs/heads/main
+  - repository: WinAppSDK
+    type: git
+    name: OS/WinAppSDK
+    ref: refs/heads/release/main
+
+extends:
+  template: v2/Microsoft.NonOfficial.yml@templates
+  parameters:
+    featureFlags:
+      EnableCDPxPAT: false
+      WindowsHostVersion:
+        Version: 2025
+        Network: KS3
+    platform:
+      name: windows_undocked
+    globalsdl:
+      tsa:
+        enabled: false
+      enableXFGCheck: false
+      prefast:
+        enabled: false
+      apiscan:
+        enabled: false
+      binskim:
+        enabled: true
+        analyzeTargetGlob: $(BinskimExclusion)
+        break: true
+      policheck:
+        exclusionsFile: $(Build.SourcesDirectory)\.config\PolicheckExclusions.xml
+    stages:
+    - stage: ValidateCoverageTools
+      jobs:
+      - job: Validate
+        pool:
+          type: windows
+        variables:
+          ob_outputDirectory: '$(Build.SourcesDirectory)\out\CoverageToolTests'
+          ob_artifactBaseName: CoverageToolTests
+        steps:
+        - task: UsePythonVersion@0
+          inputs:
+            versionSpec: '3.13'
+            addToPath: true
+        - task: PowerShell@2
+          displayName: Test coverage comparison, snapshots, reporting and slice receipts
+          inputs:
+            targetType: inline
+            script: |
+              New-Item -ItemType Directory -Force -Path "$(ob_outputDirectory)" | Out-Null
+              $env:PYTHONDONTWRITEBYTECODE = '1'
+              python -m unittest discover -s .\Helix\common\pipeline\coverage -p test_pr_coverage.py -v
+              if ($LASTEXITCODE -ne 0) { throw "Coverage tool tests failed ($LASTEXITCODE)." }
+              Import-Module Pester -RequiredVersion 3.4.0
+              $result = Invoke-Pester -Script .\Helix\common\pipeline\RunTestPassSliceOnBuildAgent.Tests.ps1 -PassThru
+              if ($result.FailedCount -gt 0) { throw 'Coverage slice runner tests failed.' }
+    - template: AzurePipelinesTemplates\WinUI-BuildWinUI-Stage.yml
+      parameters:
+        dependsOn: ValidateCoverageTools
+        pipelineKind: Nightly
+        signOutput: false
+        runStaticAnalysis: false
+        buildProductOnly: false
+        collectCodeCoverage: true
+    - template: AzurePipelinesTemplates\WinUI-RunTests-Stage.yml
+      parameters:
+        pipelineKind: Nightly
+        collectCodeCoverage: true
+        coverageTestOS: Win10-RS5
+        coverageModules:
+        - Microsoft.ui.xaml.dll
+        - Microsoft.UI.Xaml.Controls.dll
+        coverageModuleStems:
+        - Microsoft.ui.xaml
+        - Microsoft.UI.Xaml.Controls
+        publishPrCoverageSnapshot: true

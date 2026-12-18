@@ -1,1 +1,140 @@
 The contents of this directory and its subdirectories are used to build this repository in the lab. It includes both Azure Devops YAML pipeline definitions, scripts needed by the pipelines, and the specifications for the release Nuget packages.
+
+## PR coverage (warning-only)
+
+`WinUI-PRCoverage.yml` is a **separate** GitHub-backed Azure pipeline. It builds
+x86 chk, instruments MUX and MUXC, runs DevTestSuite in 20 Win10-RS5 shards,
+and publishes corrected Cobertura plus `PRCoverage_<attempt>` snapshots.
+Normal PR validation is unchanged. Target-branch pushes to `main`, `winui3/main`
+and `feature/*` generate baselines; PR creation/reopening/updates generate
+candidate merge-commit measurements. Obsolete PR runs are auto-cancelled.
+Tabular, managed compiler coverage and other OS/architecture combinations are
+not measured by this initial configuration.
+
+### Required deployment and security setup
+
+These are administrator-owned prerequisites, **not** properties enforced by YAML:
+
+1. Register `WinUI-PRCoverage.yml` in the WinUI Azure project using the approved
+   `microsoft/microsoft-ui-xaml` GitHub service connection. Authorize the same
+   governed templates, build dependencies and WinDevPool-Test images as the
+   existing coverage pipeline. Confirm VS Enterprise coverage licensing. Configure
+   fork builds to require trusted maintainer approval, **without secrets**, and
+   explicitly authorize protected resources only after reviewing fork code.
+   The existing build templates use internal feeds and variable groups: do not
+   assume a public fork has safe/unrestricted access to those resources.
+2. Register `WinUI-PRCoverage-Report.yml` as a second pipeline, default branch
+   `refs/heads/main`, with no UI trigger override. It polls every 30 minutes.
+   Do not add a same-repository pipeline-completion trigger: that can execute
+   the producer's PR revision of the reporter YAML.
+3. Create the secret variable group `WinUI-PRCoverage-Reporting`, authorize
+   **only the reporter definition**, and configure its protected-resource
+   **branch-control check** to allow only protected `refs/heads/main`, rejecting
+   unknown protection status. Lock down who can modify the group, pipeline
+   definition, checks and trusted source. A YAML condition is not a security
+   boundary: never authorize this group for PR producers or all pipelines.
+4. Configure the `WinUI-PRCoverage-Reporting` environment with an **exclusive
+   lock** and the same branch-control check. The reporter uses sequential
+   deployment locking so concurrent scheduled/manual reporters cannot overwrite
+   each other's newer results. Do not remove the lock or bypass these checks.
+5. Set the following group variables:
+
+   | Variable | Value |
+   |---|---|
+   | `CoverageProducerDefinitionId` | Actual dedicated producer definition ID, not the nightly ID |
+   | `CoverageTolerancePercentagePoints` | Owner-approved finite value from 0 to 100; no implicit default |
+   | `CoverageGitHubToken` | **Secret** repository-scoped token with pull request/issue comment write, checks write, and metadata/read access |
+   | `CoverageReporterLogin` | GitHub login that owns the token's comments |
+
+   Use an organization-approved credential lifecycle/rotation mechanism. Never
+   put tokens in YAML, task descriptions or PR artifacts. The reporter receives
+   the credential only through the protected group. Its Azure job identity needs
+   read access to producer builds, artifacts, timelines and test results, not
+   build-edit or repository-write permissions. Restrict job authorization to the
+   current project. Test the chosen GitHub token type supports neutral check runs.
+6. Keep these checks **non-required** in branch protection. Coverage regressions
+   produce a neutral GitHub check and an updated warning comment, not a failing
+   check or review requesting changes. Producer build/test failures remain visible;
+   they are never suppressed to obtain a green coverage result.
+
+### Baseline and comparison contract
+
+Seed a successful producer run on each supported target branch after deployment.
+The reporter accepts only the **exact current PR base SHA**, and only a candidate
+whose two merge parents are that base SHA and the current head SHA. There is no
+fallback to a stale ancestor, unrelated nightly, or local component-only pass.
+If the base advances, rerun PR validation against the new merge revision and
+ensure its exact-base measurement exists. Baselines are produced by target-branch
+pushes, independently of PR runs, so initial bootstrap does not depend on a PR.
+
+Keep baseline snapshots for the life of active PRs using Azure retention/retain
+controls. An expired baseline yields **unavailable**, not a pass. The reporter
+looks for PR runs completed within the last seven days; rerun validation for an
+older inactive PR. It searches retained successful target-branch runs for an
+exact baseline and retries unavailable comparisons on later scheduled polls.
+Only the highest build ID per PR is considered. It verifies the current PR
+base/head/merge before each write and never replaces a newer-build comment.
+
+Snapshot validation requires the latest successful merge job and every shard's
+latest successful job attempt, matching build identities, non-overlapping work
+items, complete published tests, all required collectors, no collector errors,
+and matching actual OS/tool versions. Explicitly empty shards are allowed, but
+an entirely empty pass or nonempty shard with zero tests is unavailable. Test
+failures, cancelled jobs, missing receipts/artifacts, custom selections and
+incompatible collection-policy hashes are also unavailable. A failed latest
+attempt is not replaced with an earlier successful measurement.
+
+Comparison consumes real-path, corrected per-module Cobertura, deduplicating
+headers across modules for combined totals. It uses the same tracked-source and
+telemetry exclusions as the existing pipeline. Source roots are normalized, but
+unexpected external paths are rejected. Ratios are weighted by executable line
+counts, never averages of file percentages. Combined, module and affected
+component decreases greater than the configured tolerance produce warnings;
+exactly-equal threshold changes do not. File deltas are also reported.
+New/deleted files have an unavailable before/after ratio where appropriate;
+renames are detected with Git's similarity heuristic. Added/modified executable
+line coverage intersects candidate executable lines with zero-context diff hunks,
+not old line numbers. Non-executable changes have `n/a` changed-line coverage,
+not 100%. Entirely uninstrumented files are not credited as covered.
+
+The trusted reporter fetches Git objects but **never checks out or executes PR
+code**. Its JSON/Markdown artifacts contain full file details and source SHAs;
+the bounded PR summary links to those artifacts and both coverage runs.
+The stable comment is identified by its marker and reporting identity; reruns
+update it rather than posting duplicates. A neutral check is tied to the head
+SHA and producer build ID. API/permission/reporting failures fail the reporter
+visibly rather than fabricating a coverage result.
+
+### Validation and operations
+
+Run the focused comparison/reporting tests from the repository root:
+
+```powershell
+python -m unittest discover -s .\Helix\common\pipeline\coverage -p test_pr_coverage.py -v
+```
+
+The producer's `ValidateCoverageTools` stage runs these tests (including the
+Windows PowerShell snapshot/ZIP round trip) and the slice runner's Pester tests.
+The validation image needs Python 3.13 and Windows PowerShell with inbox Pester
+3.4.0. For the runner tests locally, use Windows PowerShell:
+
+```powershell
+Import-Module Pester -RequiredVersion 3.4.0
+$result = Invoke-Pester -Script .\Helix\common\pipeline\RunTestPassSliceOnBuildAgent.Tests.ps1 -PassThru
+if ($result.FailedCount -gt 0) { throw 'Slice runner tests failed.' }
+```
+
+Before calling the rollout complete, validate expanded YAML in Azure, seed an
+exact-base baseline, and attach real GitHub PR evidence for unchanged/increased
+coverage, a deliberate decrease, unavailable/incomplete coverage, and a new head
+commit/rerun. Verify fork approval and reporter resource checks, concurrent-run
+serialization, normal PR matrix preservation and artifact links. Record exact
+commands/run links, pool usage and observed duration on task 66419668. Local
+tests or authored YAML alone do not satisfy that task's completion gate.
+
+Instrumentation is expensive and target-branch pushes also build: assess pool
+capacity and measured wall time before enabling broad triggers. The local skill
+documents roughly 20-50 minutes for first-time MUXC instrumentation, **not a
+measured guarantee for this pipeline**. The first live rollout must establish
+actual end-to-end timing and designate a WinUI CI owner. No production runtime
+or capacity measurement is claimed by this documentation.

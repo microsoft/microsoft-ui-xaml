@@ -13,6 +13,7 @@ parameters:
   #   PerModuleFolders - one top-level folder per DLL (MUX / MUXC), overview = all DLLs.
   #   Combined         - real source paths, all DLLs merged into one tree.
   coverageTabLayout: 'PerModuleFolders'
+  publishPrCoverageSnapshot: false
 
 # Merges the per-slice .coverage files from the coverage RunTests job into one report covering
 # every instrumented DLL, then (see Merge-CodeCoverage.ps1):
@@ -100,3 +101,28 @@ jobs:
     continueOnError: true
     inputs:
       summaryFileLocation: '$(coverageOutRoot)\published.cobertura.xml'
+
+  - ${{ if eq(parameters.publishPrCoverageSnapshot, true) }}:
+    - task: DownloadPipelineArtifact@2
+      displayName: Download coverage completeness receipts
+      inputs:
+        buildType: current
+        itemPattern: '**/CodeCoverage/Attempt*/receipt.json'
+        targetPath: '$(Build.SourcesDirectory)\coverageReceipts'
+
+    - task: PowerShell@2
+      displayName: Export PR coverage snapshot
+      env:
+        COVERAGE_TAEF_QUERY: $(taefQuery)
+        COVERAGE_TEST_MULTIPLIER: $(_testExecutionMultiplier)
+        COVERAGE_RUN_IGNORED: $(_runIgnoredTests)
+      inputs:
+        targetType: filePath
+        filePath: Helix\common\pipeline\coverage\New-CoverageSnapshot.ps1
+        arguments: -ReportDir "$(coverageOutRoot)" -ReceiptDir "$(Build.SourcesDirectory)\coverageReceipts" -OutputDir "$(Build.SourcesDirectory)\out\PRCoverage" -Modules ${{ join(',', parameters.coverageModuleStems) }}
+
+    - task: PublishPipelineArtifact@1
+      displayName: Publish compact PR coverage snapshot
+      inputs:
+        targetPath: '$(Build.SourcesDirectory)\out\PRCoverage'
+        artifact: 'PRCoverage_$(System.JobAttempt)'
