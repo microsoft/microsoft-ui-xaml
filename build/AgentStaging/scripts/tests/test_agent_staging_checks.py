@@ -65,6 +65,14 @@ class PipelineOwnersTests(unittest.TestCase):
         o["schedules"]["validationIntervalHours"] = 5
         self.assertTrue(any("validationIntervalHours" in e for e in checks.validate_pipeline_owners(o)))
 
+    def test_ado_task_flag_accepts_teams_only_and_rejects_non_boolean(self):
+        for value in (True, False):
+            o = copy.deepcopy(OWNERS)
+            o["failurePolicy"]["createAdoTaskOnFailure"] = value
+            self.assertEqual(checks.validate_pipeline_owners(o), [])
+        o["failurePolicy"]["createAdoTaskOnFailure"] = "no"
+        self.assertTrue(any("createAdoTaskOnFailure" in e for e in checks.validate_pipeline_owners(o)))
+
 
 class BvtManifestTests(unittest.TestCase):
     def test_checked_in_manifest_is_valid(self):
