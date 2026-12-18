@@ -155,7 +155,7 @@ namespace Microsoft.UI.Xaml.Tests.Hosting.Win32.WPF
         {
             Window desktopWindow = null;
             var visibilityChanges = new List<bool>();
-            Windows.Foundation.TypedEventHandler<Window, WindowVisibilityChangedEventArgs> visibilityChangedHandler = null;
+            Windows.Foundation.TypedEventHandler<object, WindowVisibilityChangedEventArgs> visibilityChangedHandler = null;
 
             UIExecutor.Execute(() =>
             {
