@@ -14,6 +14,8 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 
     public:
         DatePickerFlyout();
+        void PrepareForPicker(bool reused) { _isForPicker = true; _refreshGlobalization = reused; }
+        bool CanReuseForPicker() const;
 
         _Check_return_ HRESULT OnPropertyChanged(
             _In_ xaml::IDependencyPropertyChangedEventArgs* pArgs);
@@ -84,6 +86,8 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         EventRegistrationToken _acceptClickToken{};
         EventRegistrationToken _dismissClickToken{};
         EventRegistrationToken _keyDownToken{};
+        bool _refreshGlobalization{};
+        bool _isForPicker{};
     };
 
     ActivatableClassWithFactory(DatePickerFlyout, DatePickerFlyoutFactory);

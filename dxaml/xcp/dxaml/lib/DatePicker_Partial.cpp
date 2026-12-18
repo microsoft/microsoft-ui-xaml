@@ -25,6 +25,7 @@
 #include "AutomationProperties.h"
 #include "localizedResource.h"
 #include <PhoneImports.h>
+#include "microsoft.ui.xaml.phone.h"
 #include <windows.globalization.datetimeformatting.h>
 
 #define DATEPICKER_RTL_CHARACTER_CODE 8207
@@ -164,6 +165,16 @@ _Check_return_ HRESULT DatePicker::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArg
     return S_OK;
 }
 
+_Check_return_ HRESULT DatePicker::LeaveImpl(bool live, bool skipNameRegistration, bool coercedIsEnabled, bool visualTreeBeingReset)
+{
+    if (live)
+    {
+        m_flyoutCache.Clear();
+    }
+    IFC_RETURN(DatePickerGenerated::LeaveImpl(live, skipNameRegistration, coercedIsEnabled, visualTreeBeingReset));
+    return S_OK;
+}
+
 // Get DatePicker template parts and create the sources if they are not already there
 IFACEMETHODIMP
 DatePicker::OnApplyTemplate()
@@ -193,6 +204,8 @@ DatePicker::OnApplyTemplate()
     wrl_wrappers::HString strAutomationName;
     wrl_wrappers::HString strParentAutomationName;
     wrl_wrappers::HString strComboAutomationName;
+
+    m_flyoutCache.Clear();
 
     //Clean up existing parts
     if (m_tpDayPicker.Get())
@@ -794,44 +807,26 @@ DatePicker::OnFlyoutButtonClick(
 
 _Check_return_ HRESULT DatePicker::ShowPickerFlyout()
 {
-    HRESULT hr = S_OK;
-
     if (!m_tpAsyncSelectionInfo)
     {
-        ctl::ComPtr<IInspectable> spAsyncAsInspectable;
-        ctl::ComPtr<wf::IAsyncOperation<wf::IReference<wf::DateTime>*>> spAsyncOperation;
         ctl::WeakRefPtr wpThis;
-
-        IFC(ctl::AsWeak(this, &wpThis));
+        IFC_RETURN(ctl::AsWeak(this, &wpThis));
 
         auto callbackPtr = Microsoft::WRL::Callback<wf::IAsyncOperationCompletedHandler<wf::IReference<wf::DateTime>*>>(
-            [wpThis] (wf::IAsyncOperation<wf::IReference<wf::DateTime>*>* getOperation, wf::AsyncStatus status) mutable
+            [wpThis] (wf::IAsyncOperation<wf::IReference<wf::DateTime>*>* getOperation, wf::AsyncStatus status) mutable -> HRESULT
         {
-            HRESULT hr = S_OK;
-            ctl::ComPtr<DatePicker> spThis;
-            spThis = wpThis.AsOrNull<xaml_controls::IDatePicker>().Cast<DatePicker>();
-
+            ctl::ComPtr<DatePicker> spThis = wpThis.AsOrNull<xaml_controls::IDatePicker>().Cast<DatePicker>();
             if (spThis)
             {
-                IFC(spThis->OnGetDatePickerSelectionAsyncCompleted(getOperation, status));
+                IFC_RETURN(spThis->OnGetDatePickerSelectionAsyncCompleted(getOperation, status));
             }
-
-       Cleanup:
-            RRETURN(hr);
+            return S_OK;
         });
 
-        auto xamlControlsGetDatePickerSelectionPtr = reinterpret_cast<decltype(&XamlControlsGetDatePickerSelection)>(::GetProcAddress(GetPhoneModule(), "XamlControlsGetDatePickerSelection"));
-        IFC(xamlControlsGetDatePickerSelectionPtr(ctl::as_iinspectable(this), ctl::as_iinspectable(m_tpFlyoutButton.Get()), spAsyncAsInspectable.GetAddressOf()));
-
-        spAsyncOperation = spAsyncAsInspectable.AsOrNull<wf::IAsyncOperation<wf::IReference<wf::DateTime>*>>();
-        IFCEXPECT(spAsyncOperation.Get());
-
-        IFC(spAsyncOperation->put_Completed(callbackPtr.Get()));
-        IFC(SetPtrValueWithQI(m_tpAsyncSelectionInfo, spAsyncOperation.Get()));
+        auto prepare = reinterpret_cast<decltype(&XamlControlsPrepareDatePickerFlyout)>(::GetProcAddress(GetPhoneModule(), "XamlControlsPrepareDatePickerFlyout"));
+        IFC_RETURN(m_flyoutCache.Show<xaml_controls::IDatePickerFlyout>(this, m_tpFlyoutButton.Cast<ButtonBase>(), prepare, callbackPtr.Get(), m_tpAsyncSelectionInfo));
     }
-
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }
 
 // Callback passed to the GetDatePickerSelectionAsync method. Called when a form-factor specific
@@ -1371,6 +1366,7 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
         case KnownPropertyIndex::DatePicker_MinYear:
         case KnownPropertyIndex::DatePicker_MaxYear:
             {
+            m_flyoutCache.Clear();
             ctl::ComPtr<IInspectable> spOldValue, spNewValue;
             IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pOldValue, args.m_pDP->GetPropertyType(), &spOldValue));
             IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pNewValue, args.m_pDP->GetPropertyType(), &spNewValue));
@@ -1381,7 +1377,13 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
         case KnownPropertyIndex::DatePicker_DayVisible:
         case KnownPropertyIndex::DatePicker_MonthVisible:
         case KnownPropertyIndex::DatePicker_YearVisible:
+            m_flyoutCache.Clear();
             IFC_RETURN(UpdateOrderAndLayout());
+            break;
+
+        case KnownPropertyIndex::FrameworkElement_Style:
+        case KnownPropertyIndex::Control_Template:
+            m_flyoutCache.Clear();
             break;
 
         case KnownPropertyIndex::DatePicker_Header:

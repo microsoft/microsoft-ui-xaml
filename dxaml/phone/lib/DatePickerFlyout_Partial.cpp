@@ -142,11 +142,20 @@ DatePickerFlyout::CreatePresenterImpl(_Outptr_ xaml_controls::IControl** returnV
 
     wrl::ComPtr<IDatePickerFlyoutPresenter> spFlyoutPresenter;
     IFC(wrl::MakeAndInitialize<DatePickerFlyoutPresenter>(&spFlyoutPresenter));
+    if (_isForPicker)
+    {
+        static_cast<DatePickerFlyoutPresenter*>(spFlyoutPresenter.Get())->TrackPickerShadow();
+    }
     IFC(SetPtrValue(_tpPresenter, spFlyoutPresenter.Get()));
     IFC(spFlyoutPresenter.CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+}
+
+bool DatePickerFlyout::CanReuseForPicker() const
+{
+    return _asyncOperationManager.IsClosed() && _tpPresenter && static_cast<DatePickerFlyoutPresenter*>(_tpPresenter.Get())->HasCurrentMetrics();
 }
 
 _Check_return_ HRESULT DatePickerFlyout::OnPropertyChanged(
@@ -164,8 +173,13 @@ DatePickerFlyout::ShowAtAsyncImpl(
 {
     HRESULT hr = S_OK;
 
+    std::function<bool()> validate;
+    if (_refreshGlobalization)
+    {
+        validate = [this] { return CanReuseForPicker(); };
+    }
     IFC(SetPtrValue(_tpTarget, pTarget));
-    IFC(_asyncOperationManager.Start(pTarget, ppOperation));
+    IFC(_asyncOperationManager.Start(pTarget, ppOperation, std::move(validate)));
 
 Cleanup:
     RRETURN(hr);
@@ -187,7 +201,8 @@ DatePickerFlyout::OnOpening(
 
     IFC_RETURN(inputManagerStatics->GetLastInputDeviceType(&lastInputDeviceType));
 
-    IFC_RETURN(static_cast<DatePickerFlyoutPresenter*>(_tpPresenter.Get())->PullPropertiesFromOwner(this));
+    IFC_RETURN(static_cast<DatePickerFlyoutPresenter*>(_tpPresenter.Get())->PullPropertiesFromOwner(this, _refreshGlobalization));
+    _refreshGlobalization = false;
     IFC_RETURN(static_cast<DatePickerFlyoutPresenter*>(_tpPresenter.Get())->SetAcceptDismissButtonsVisibility(lastInputDeviceType != xaml_input::LastInputDeviceType_GamepadOrRemote));
 
     if (_tpTarget)
@@ -234,6 +249,10 @@ DatePickerFlyout::OnOpened(
     IFC(_tpPresenter.As(&spFlyoutPresenterAsUIE));
     IFC(_tpPresenter.As(&spFlyoutPresenterAsControl));
     IFC(_tpPresenter.As(&spFlyoutPresenterAsControlProtected));
+    if (_isForPicker)
+    {
+        IFC(static_cast<DatePickerFlyoutPresenter*>(_tpPresenter.Get())->UpdateDefaultShadow(false));
+    }
 
     if (_tpTarget)
     {
@@ -327,6 +346,13 @@ _Check_return_ HRESULT DatePickerFlyout::OnClosed(
     if (spFlyoutPresenterAsUIE)
     {
         IFC(spFlyoutPresenterAsUIE->remove_KeyDown(_keyDownToken));
+    }
+    if (_isForPicker)
+    {
+        wrl::ComPtr<xaml::IFrameworkElement> presenter;
+        IFC(_tpPresenter.As(&presenter));
+        IFC(presenter->put_DataContext(nullptr));
+        _tpTarget.Clear();
     }
 
 Cleanup:

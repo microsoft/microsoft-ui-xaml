@@ -16,6 +16,8 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 
     public:
         TimePickerFlyout();
+        void PrepareForPicker(bool reused) { _isForPicker = true; _refreshGlobalization = reused; }
+        bool CanReuseForPicker() const;
 
         static _Check_return_ HRESULT GetDefaultTime(_Outptr_ IInspectable** currentTime);
         static _Check_return_ HRESULT GetDefaultClockIdentifier(_Outptr_ IInspectable** clockIdentifier);
@@ -66,6 +68,8 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         EventRegistrationToken _acceptClickToken{};
         EventRegistrationToken _dismissClickToken{};
         EventRegistrationToken _keyDownToken{};
+        bool _refreshGlobalization{};
+        bool _isForPicker{};
     };
 
     ActivatableClassWithFactory(TimePickerFlyout, TimePickerFlyoutFactory);

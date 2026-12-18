@@ -140,6 +140,10 @@ TimePickerFlyout::CreatePresenterImpl(_Outptr_ xaml_controls::IControl** returnV
     wrl::ComPtr<ITimePickerFlyoutPresenter> spFlyoutPresenter;
 
     IFC(wrl::MakeAndInitialize<TimePickerFlyoutPresenter>(&spFlyoutPresenter));
+    if (_isForPicker)
+    {
+        static_cast<TimePickerFlyoutPresenter*>(spFlyoutPresenter.Get())->TrackPickerShadow();
+    }
     IFC(SetPtrValue(_tpPresenter, spFlyoutPresenter.Get()));
     IFC(spFlyoutPresenter.CopyTo(returnValue));
 
@@ -151,6 +155,11 @@ Cleanup:
 // TimePickerFlyout Impl
 // -----
 
+bool TimePickerFlyout::CanReuseForPicker() const
+{
+    return _asyncOperationManager.IsClosed() && _tpPresenter && static_cast<TimePickerFlyoutPresenter*>(_tpPresenter.Get())->HasCurrentMetrics();
+}
+
 _Check_return_ HRESULT
 TimePickerFlyout::ShowAtAsyncImpl(
     _In_ xaml::IFrameworkElement* pTarget,
@@ -158,8 +167,13 @@ TimePickerFlyout::ShowAtAsyncImpl(
 {
     HRESULT hr = S_OK;
 
+    std::function<bool()> validate;
+    if (_refreshGlobalization)
+    {
+        validate = [this] { return CanReuseForPicker(); };
+    }
     IFC(SetPtrValue(_tpTarget, pTarget));
-    IFC(_asyncOperationManager.Start(pTarget, ppAction));
+    IFC(_asyncOperationManager.Start(pTarget, ppAction, std::move(validate)));
 
 Cleanup:
     RRETURN(hr);
@@ -181,7 +195,8 @@ TimePickerFlyout::OnOpening(
 
     IFC_RETURN(inputManagerStatics->GetLastInputDeviceType(&lastInputDeviceType));
 
-    IFC_RETURN(static_cast<TimePickerFlyoutPresenter*>(_tpPresenter.Get())->PullPropertiesFromOwner(this));
+    IFC_RETURN(static_cast<TimePickerFlyoutPresenter*>(_tpPresenter.Get())->PullPropertiesFromOwner(this, _refreshGlobalization));
+    _refreshGlobalization = false;
     IFC_RETURN(static_cast<TimePickerFlyoutPresenter*>(_tpPresenter.Get())->SetAcceptDismissButtonsVisibility(lastInputDeviceType != xaml_input::LastInputDeviceType_GamepadOrRemote));
 
     if (_tpTarget)
@@ -228,6 +243,10 @@ TimePickerFlyout::OnOpened(
     IFC(_tpPresenter.As(&spFlyoutPresenterAsUIE));
     IFC(_tpPresenter.As(&spFlyoutPresenterAsControl));
     IFC(_tpPresenter.As(&spFlyoutPresenterAsControlProtected));
+    if (_isForPicker)
+    {
+        IFC(static_cast<TimePickerFlyoutPresenter*>(_tpPresenter.Get())->UpdateDefaultShadow(false));
+    }
 
     if (_tpTarget)
     {
@@ -319,6 +338,13 @@ _Check_return_ HRESULT TimePickerFlyout::OnClosed(
     if (spFlyoutPresenterAsUIE)
     {
         IFC(spFlyoutPresenterAsUIE->remove_KeyDown(_keyDownToken));
+    }
+    if (_isForPicker)
+    {
+        wrl::ComPtr<xaml::IFrameworkElement> presenter;
+        IFC(_tpPresenter.As(&presenter));
+        IFC(presenter->put_DataContext(nullptr));
+        _tpTarget.Clear();
     }
 
 

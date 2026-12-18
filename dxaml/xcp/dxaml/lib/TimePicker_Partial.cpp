@@ -16,6 +16,7 @@
 #include "AutomationProperties.h"
 #include "localizedResource.h"
 #include <PhoneImports.h>
+#include "microsoft.ui.xaml.phone.h"
 #include <windows.globalization.datetimeformatting.h>
 
 // This is July 15th, 2011 as our sentinel date. There are no known
@@ -387,6 +388,7 @@ TimePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 
     case KnownPropertyIndex::TimePicker_MinuteIncrement:
         {
+            m_flyoutCache.Clear();
             ctl::ComPtr<IInspectable> spOldValue, spNewValue;
             IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pOldValue, args.m_pDP->GetPropertyType(), &spOldValue));
             IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pNewValue, args.m_pDP->GetPropertyType(), &spNewValue));
@@ -396,11 +398,17 @@ TimePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 
     case KnownPropertyIndex::TimePicker_ClockIdentifier:
         {
+            m_flyoutCache.Clear();
             ctl::ComPtr<IInspectable> spOldValue, spNewValue;
             IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pOldValue, args.m_pDP->GetPropertyType(), &spOldValue));
             IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pNewValue, args.m_pDP->GetPropertyType(), &spNewValue));
             IFC_RETURN(OnClockIdentifierChanged(spOldValue.Get(), spNewValue.Get()));
         }
+        break;
+
+    case KnownPropertyIndex::FrameworkElement_Style:
+    case KnownPropertyIndex::Control_Template:
+        m_flyoutCache.Clear();
         break;
 
     case KnownPropertyIndex::TimePicker_Header:
@@ -530,43 +538,26 @@ TimePicker::OnFlyoutButtonClick(
 
 _Check_return_ HRESULT TimePicker::ShowPickerFlyout()
 {
-    HRESULT hr = S_OK;
-
     if (!m_tpAsyncSelectionInfo)
     {
-        ctl::ComPtr<IInspectable> spAsyncAsInspectable;
-        ctl::ComPtr<wf::IAsyncOperation<wf::IReference<wf::TimeSpan>*>> spAsyncOperation;
         ctl::WeakRefPtr wpThis;
-
-        IFC(ctl::AsWeak(this, &wpThis));
+        IFC_RETURN(ctl::AsWeak(this, &wpThis));
 
         auto callbackPtr = Microsoft::WRL::Callback<wf::IAsyncOperationCompletedHandler<wf::IReference<wf::TimeSpan>*>>(
-            [wpThis] (wf::IAsyncOperation<wf::IReference<wf::TimeSpan>*>* getOperation, wf::AsyncStatus status) mutable
+            [wpThis] (wf::IAsyncOperation<wf::IReference<wf::TimeSpan>*>* getOperation, wf::AsyncStatus status) mutable -> HRESULT
         {
-            HRESULT hr = S_OK;
-            ctl::ComPtr<TimePicker> spThis;
-            spThis = wpThis.AsOrNull<xaml_controls::ITimePicker>().Cast<TimePicker>();
-
+            ctl::ComPtr<TimePicker> spThis = wpThis.AsOrNull<xaml_controls::ITimePicker>().Cast<TimePicker>();
             if (spThis)
             {
-                IFC(spThis->OnGetTimePickerSelectionAsyncCompleted(getOperation, status));
+                IFC_RETURN(spThis->OnGetTimePickerSelectionAsyncCompleted(getOperation, status));
             }
-
-        Cleanup:
-            RRETURN(hr);
+            return S_OK;
         });
 
-        auto xamlControlsGetTimePickerSelectionPtr = reinterpret_cast<decltype(&XamlControlsGetTimePickerSelection)>(::GetProcAddress(GetPhoneModule(), "XamlControlsGetTimePickerSelection"));
-        IFC(xamlControlsGetTimePickerSelectionPtr(ctl::as_iinspectable(this), ctl::as_iinspectable(m_tpFlyoutButton.Get()), spAsyncAsInspectable.GetAddressOf()));
-
-        spAsyncOperation = spAsyncAsInspectable.AsOrNull<wf::IAsyncOperation<wf::IReference<wf::TimeSpan>*>>();
-        IFCEXPECT(spAsyncOperation.Get());
-        IFC(spAsyncOperation->put_Completed(callbackPtr.Get()));
-        IFC(SetPtrValueWithQI(m_tpAsyncSelectionInfo, spAsyncOperation.Get()));
+        auto prepare = reinterpret_cast<decltype(&XamlControlsPrepareTimePickerFlyout)>(::GetProcAddress(GetPhoneModule(), "XamlControlsPrepareTimePickerFlyout"));
+        IFC_RETURN(m_flyoutCache.Show<xaml_controls::ITimePickerFlyout>(this, m_tpFlyoutButton.Cast<ButtonBase>(), prepare, callbackPtr.Get(), m_tpAsyncSelectionInfo));
     }
-
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }
 
 // Callback passed to the GetTimePickerSelectionAsync method. Called when a form-factor specific
@@ -638,6 +629,16 @@ TimePicker::CheckAndCoerceTime(
     return S_OK;
 }
 
+_Check_return_ HRESULT TimePicker::LeaveImpl(bool live, bool skipNameRegistration, bool coercedIsEnabled, bool visualTreeBeingReset)
+{
+    if (live)
+    {
+        m_flyoutCache.Clear();
+    }
+    IFC_RETURN(TimePickerGenerated::LeaveImpl(live, skipNameRegistration, coercedIsEnabled, visualTreeBeingReset));
+    return S_OK;
+}
+
 // Get TimePicker template parts and create the sources if they are not already there
 IFACEMETHODIMP
 TimePicker::OnApplyTemplate()
@@ -662,6 +663,8 @@ TimePicker::OnApplyTemplate()
     wrl_wrappers::HString strAutomationName;
     wrl_wrappers::HString strParentAutomationName;
     wrl_wrappers::HString strComboAutomationName;
+    m_flyoutCache.Clear();
+
     // Clean up existing template parts
     if (m_tpHourPicker.Get())
     {

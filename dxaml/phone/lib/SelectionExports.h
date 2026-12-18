@@ -4,20 +4,6 @@
 #pragma once
 
 HRESULT
-XamlControls_GetDatePickerSelectionImpl(
-    _In_ IInspectable *pSourceDatePicker,
-    _In_ IInspectable *pPlacementTarget,
-    _Outptr_ IInspectable **ppSelectionResultOperation
-    );
-
-HRESULT
-XamlControls_GetTimePickerSelectionImpl(
-    _In_ IInspectable *pSourceTimePicker,
-    _In_ IInspectable *pPlacementTarget,
-    _Outptr_ IInspectable **ppSelectionResultOperation
-    );
-
-HRESULT
 XamlControls_GetListPickerSelectionImpl(
     _In_ IInspectable *pSourceComboBox,
     _Outptr_ IInspectable **ppSelectionResultOperation

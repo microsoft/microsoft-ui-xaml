@@ -8,8 +8,8 @@ EXPORTS
     DllGetActivationFactory         PRIVATE
     DllCanUnloadNow                 PRIVATE
     DllGetClassObject               PRIVATE
-    XamlControlsGetDatePickerSelection           PRIVATE
-    XamlControlsGetTimePickerSelection           PRIVATE
+    XamlControlsPrepareDatePickerFlyout          PRIVATE
+    XamlControlsPrepareTimePickerFlyout          PRIVATE
     XamlControlsGetListPickerSelection           PRIVATE
     XamlControlsTestHookCreateLoopingSelector    PRIVATE
     XamlTestHookFreePhoneResourceLibrary         PRIVATE

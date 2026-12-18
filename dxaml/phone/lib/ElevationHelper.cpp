@@ -14,8 +14,9 @@ static constexpr float s_elevationBaseDepth = 32.0f;
 // This additional Z offset will be applied for each tier of logically parented controls
 static constexpr float s_elevationIterativeDepth = 8.0f;
 
-_Check_return_ HRESULT ApplyThemeShadow(_In_ xaml::IUIElement* target)
+static _Check_return_ HRESULT ApplyThemeShadow(_In_ xaml::IUIElement* target, _Outptr_ xaml::Media::IShadow** applied)
 {
+    *applied = nullptr;
     // Construct a ThemeShadow
     wrl::ComPtr<xaml::Media::IThemeShadowFactory> spFactory;
     wrl::ComPtr<xaml::Media::IThemeShadow> themeShadow;
@@ -33,11 +34,12 @@ _Check_return_ HRESULT ApplyThemeShadow(_In_ xaml::IUIElement* target)
     IFC_RETURN(themeShadow.As(&shadow));
 
     IFC_RETURN(target->put_Shadow(shadow.Get()));
+    *applied = shadow.Detach();
 
     return S_OK;
 }
 
-_Check_return_ HRESULT ApplyElevationEffect(_In_ xaml::IUIElement* target, unsigned int depth)
+_Check_return_ HRESULT ApplyElevationEffect(_In_ xaml::IUIElement* target, AppliedElevation& applied, unsigned int depth)
 {
     // Calculate a Z translation offset based on the given depth level
     auto calculateZDepth = [](unsigned int depth)
@@ -45,13 +47,13 @@ _Check_return_ HRESULT ApplyElevationEffect(_In_ xaml::IUIElement* target, unsig
         return s_elevationBaseDepth + (depth * s_elevationIterativeDepth);
     };
 
-    wfn::Vector3 endTranslation = { 0.0, 0.0, calculateZDepth(depth) };
+    applied.translation = { 0.0, 0.0, calculateZDepth(depth) };
 
     // Apply a translation facade value
-    IFC_RETURN(target->put_Translation(endTranslation));
+    IFC_RETURN(target->put_Translation(applied.translation));
 
     // Apply a shadow to the element
-    IFC_RETURN(ApplyThemeShadow(target));
+    IFC_RETURN(ApplyThemeShadow(target, &applied.shadow));
 
     return S_OK;
 }

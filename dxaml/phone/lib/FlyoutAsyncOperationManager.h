@@ -55,9 +55,11 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 
         _Check_return_ HRESULT Start(
             _In_ xaml::IFrameworkElement* pTarget,
-            _Outptr_ wf::IAsyncOperation<TResult>** ppOperation);
+            _Outptr_ wf::IAsyncOperation<TResult>** ppOperation,
+            std::function<bool()> validateCachedPresentation = {});
 
         _Check_return_ HRESULT Complete(_In_ TResult result);
+        bool IsClosed() const { return m_flyoutState == FlyoutState::Closed; }
 
     private:
 
@@ -93,6 +95,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         wrl::ComPtr<xaml_controls::IPickerFlyoutAsyncOperation<TResult>> m_spCurrentOperation;
         bool m_isInitialized;
         bool m_isShowAtForCurrentOperationDeferred;
+        std::function<bool()> m_validateCachedPresentation;
         FlyoutState m_flyoutState;
         wrl::ComPtr<msy::IDispatcherQueue> m_spDispatcherQueue;
     };
@@ -148,7 +151,8 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
     template<typename TResult, typename TTrackerRuntimeClass, PCWSTR OpName>
     _Check_return_ HRESULT FlyoutAsyncOperationManager<TResult, TTrackerRuntimeClass, OpName>::Start(
         _In_ xaml::IFrameworkElement* pTarget,
-        _Outptr_ wf::IAsyncOperation<TResult>** ppOperation)
+        _Outptr_ wf::IAsyncOperation<TResult>** ppOperation,
+        std::function<bool()> validateCachedPresentation)
     {
         HRESULT hr = S_OK;
         wrl::ComPtr<xaml_controls::PickerFlyoutAsyncOperation<TResult, OpName>> spAsyncOp;
@@ -170,6 +174,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 
         IFC(SetPtrValue(m_tpTargetForDeferredShowAt, pTarget));
         m_isShowAtForCurrentOperationDeferred = true;
+        m_validateCachedPresentation = std::move(validateCachedPresentation);
         if (m_flyoutState == FlyoutState::Closed)
         {
             // The flyout is currently closed so we can try to show now, but we have to treat this
@@ -225,6 +230,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
                 spCurrentOperation.Swap(m_spCurrentOperation);
                 m_isShowAtForCurrentOperationDeferred = false;
                 m_tpTargetForDeferredShowAt.Clear();
+                m_validateCachedPresentation = {};
                 IFC(spCurrentOperation->CompleteOperation(result));
             }
         }
@@ -315,7 +321,7 @@ Cleanup:
         boolean enqueued;
 
         IFC(m_spDispatcherQueue->TryEnqueue(
-            WRLHelper::MakeAgileCallback<msy::IDispatcherQueueHandler>([this]() -> HRESULT
+            WRLHelper::MakeAgileCallback<msy::IDispatcherQueueHandler>([this, lifetime = wrl::ComPtr<xaml_primitives::IFlyoutBase>(m_pAssociatedFlyoutNoRef)]() -> HRESULT
             {
                 RRETURN(this->AttemptStartDeferredOperation());
             }).Get(),
@@ -340,6 +346,26 @@ Cleanup:
 
             IFC(m_spCurrentOperation.As(&spAsyncInfo));
             IFC(spAsyncInfo->get_Status(&asyncStatus));
+
+            if (m_validateCachedPresentation && asyncStatus == wf::AsyncStatus::Started)
+            {
+                // A cached flyout is tied to its first root. Its button may have moved
+                // or its template resources may have changed since Start queued this callback.
+                wrl::ComPtr<xaml::IUIElement> target;
+                wrl::ComPtr<xaml::IXamlRoot> flyoutRoot;
+                wrl::ComPtr<xaml::IXamlRoot> targetRoot;
+                const bool presentationIsCurrent = m_validateCachedPresentation();
+                BOOLEAN loaded;
+                IFC(m_tpTargetForDeferredShowAt->get_IsLoaded(&loaded));
+                IFC(m_tpTargetForDeferredShowAt.As(&target));
+                IFC(target->get_XamlRoot(&targetRoot));
+                IFC(m_pAssociatedFlyoutNoRef->get_XamlRoot(&flyoutRoot));
+                if (!loaded || !targetRoot || (flyoutRoot && flyoutRoot.Get() != targetRoot.Get()) || !presentationIsCurrent)
+                {
+                    IFC(spAsyncInfo->Cancel());
+                    asyncStatus = wf::AsyncStatus::Canceled;
+                }
+            }
 
             if (asyncStatus == wf::AsyncStatus::Canceled)
             {
