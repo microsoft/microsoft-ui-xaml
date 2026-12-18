@@ -67,7 +67,8 @@ namespace UnitTests
         // does: _GetBuildOutputFilesWithTfm runs BuiltProjectOutputGroup and $(TargetsForTfmSpecificBuildOutput), returns
         // @(BuildOutputInPackage), and the pack task keeps only extensions in $(AllowedOutputExtensionsInPackageBuildOutputFolder).
         // xbfFiles: the XBF files the XAML compiler wrote, relative to $(XamlGeneratedOutputPath) (obj\gen\).
-        // pages: "Include" or "Include|Link=Views\X.xaml" or "Include|Pack=false".
+        // pages: "Include" or "Include|Link=Views\X.xaml" or "Include|Pack=false"; "Include|ItemType=ApplicationDefinition"
+        // adds an ApplicationDefinition item instead of a Page.
         private static List<PackedFile> Pack(string[] properties, string[] xbfFiles, params string[] pages)
         {
             Assert.IsTrue(File.Exists(TargetsPath), "Targets file not found: " + TargetsPath);
@@ -93,12 +94,18 @@ namespace UnitTests
                 string pageXml = string.Concat(pages.Select(p =>
                 {
                     string[] parts = p.Split('|');
+                    string itemType = "Page";
                     string metadata = string.Concat(parts.Skip(1).Select(m =>
                     {
                         string[] kv = m.Split(new[] { '=' }, 2);
+                        if (kv[0] == "ItemType")
+                        {
+                            itemType = kv[1];
+                            return "";
+                        }
                         return string.Format("<{0}>{1}</{0}>", kv[0], kv[1]);
                     }));
-                    return string.Format("<Page Include='{0}'>{1}</Page>", parts[0], metadata);
+                    return string.Format("<{0} Include='{1}'>{2}</{0}>", itemType, parts[0], metadata);
                 }));
 
                 string projectXml =
@@ -207,6 +214,33 @@ namespace UnitTests
                 @"..\Shared\Shared.xaml|Link=Views\Shared.xaml");
 
             AssertPacked(files, AssemblyName + @"\Views\Shared.xbf", @"obj\gen\Views\Shared.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_RootedIncludeInsideProject_PacksXbfInProjectRelativeFolder()
+        {
+            // GetDefaultXamlLinkMetadata supplies the project-relative path before TaskItemFilenames' rooted-item
+            // fallback, so an absolute Include inside the project still generates Views\Page.xbf, not Page.xbf.
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Views\Page.xbf" },
+                @"$(MSBuildProjectDirectory)\Views\Page.xaml");
+
+            AssertPacked(files, AssemblyName + @"\Views\Page.xbf", @"obj\gen\Views\Page.xbf");
+            AssertNotPacked(files, AssemblyName + @"\Page.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_ApplicationDefinition_PacksItsXbf()
+        {
+            // Prep_ComputeProcessXamlFiles compiles ApplicationDefinition items into the .pri like pages, so the .pri
+            // points to the loose App.xbf too. Its source .xaml isn't packed, as before.
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"App.xbf", @"Themes\Generic.xbf" },
+                @"App.xaml|ItemType=ApplicationDefinition", @"Themes\Generic.xaml");
+
+            AssertPacked(files, AssemblyName + @"\App.xbf", @"obj\gen\App.xbf");
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+            AssertNotPacked(files, AssemblyName + @"\App.xaml");
         }
 
         [TestMethod]

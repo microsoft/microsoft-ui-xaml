@@ -93,7 +93,11 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       <_XbfPackageFolder Condition="'$(_XbfPackageFolder)'==''">$(AssemblyName)</_XbfPackageFolder>
     </PropertyGroup>
     <ItemGroup Condition="'$(_XbfIsEmbeddedInPri)'!='true'">
-      <!-- Pack=false only keeps the source .xaml out of the package; the compiled page is still in the .pri. -->
+      <!--
+        The same items Prep_ComputeProcessXamlFiles compiles into the .pri. Pack=false only keeps the source .xaml out
+        of the package; the compiled page is still in the .pri.
+      -->
+      <_XbfPageToPack Include="@(ApplicationDefinition)" Condition="'%(ApplicationDefinition.ExcludedFromBuild)'!='true'" />
       <_XbfPageToPack Include="@(Page)" Condition="'%(Page.ExcludedFromBuild)'!='true'" />
       <!--
         Where the XAML compiler writes each XBF under $(XamlGeneratedOutputPath) (TaskItemFilenames): in the folder of the
