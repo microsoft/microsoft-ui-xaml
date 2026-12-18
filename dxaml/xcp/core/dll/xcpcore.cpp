@@ -926,6 +926,8 @@ CCoreServices::~CCoreServices() noexcept
         entry.first->ClearQueuedForTextLayoutRelease();
     }
     m_textLayoutReleaseCandidates.clear();
+    m_lowMemoryWaiter.reset();
+    m_lowMemoryNotification.reset();
     // Shutdown the work items early in the process of shutting down the core
     if (m_pWorkItemFactory != NULL)
     {
@@ -11552,11 +11554,110 @@ void CCoreServices::QueueTextLayoutRelease(_In_ CTextBlock* textBlock)
     m_textLayoutReleaseCandidates[textBlock] = now;
     textBlock->SetQueuedForTextLayoutRelease();
 
-    if (wasEmpty)
+    if (wasEmpty && IsUnderMemoryPressure())
     {
         m_nextTextLayoutReleaseCheckMs = now + idleMs;
         RequestDelayedFrame(GetBrowserHost(), idleMs);
     }
+}
+
+class LowMemoryDispatcher : public CXcpObjectBase<IPALExecuteOnUIThread>
+{
+public:
+    LowMemoryDispatcher(_In_ CCoreServices* core)
+        : m_core(core)
+    {
+    }
+
+    _Check_return_ HRESULT Execute() override
+    {
+        m_core->OnLowMemoryNotification();
+        return S_OK;
+    }
+
+private:
+    CCoreServices* m_core;
+};
+
+// Low memory is either the OS low-memory signal, or little physical memory left (1 GB, or 512 MB on machines with
+// less than 4 GB). The result is cached for c_memoryPressureRecheckMs since this runs on every frame.
+bool CCoreServices::IsUnderMemoryPressure()
+{
+    if (m_testOverrideTextLayoutReleaseDelay)
+    {
+        return true;
+    }
+
+    const ULONGLONG now = ::GetTickCount64();
+    if (m_memoryPressureCheckedAtMs != 0 && now - m_memoryPressureCheckedAtMs < c_memoryPressureRecheckMs)
+    {
+        return m_isUnderMemoryPressure;
+    }
+    m_memoryPressureCheckedAtMs = now;
+
+    if (!m_lowMemoryNotification)
+    {
+        m_lowMemoryNotification.reset(::CreateMemoryResourceNotification(LowMemoryResourceNotification));
+    }
+
+    BOOL osLowMemory = FALSE;
+    if (m_lowMemoryNotification && !::QueryMemoryResourceNotification(m_lowMemoryNotification.get(), &osLowMemory))
+    {
+        osLowMemory = FALSE;
+    }
+
+    bool lowAvailablePhysical = false;
+    MEMORYSTATUSEX status = { sizeof(status) };
+    if (::GlobalMemoryStatusEx(&status))
+    {
+        constexpr ULONGLONG c_mb = 1024ull * 1024ull;
+        const ULONGLONG threshold = (status.ullTotalPhys >= 4096 * c_mb) ? 1024 * c_mb : 512 * c_mb;
+        lowAvailablePhysical = status.ullAvailPhys < threshold;
+    }
+
+    m_isUnderMemoryPressure = osLowMemory || lowAvailablePhysical;
+    return m_isUnderMemoryPressure;
+}
+
+// Wakes the UI thread when the OS signals low memory, so an idle app can release layouts without polling.
+// The notification stays signaled while memory is low, so the wait is re-armed only once pressure has ended.
+void CCoreServices::ArmLowMemoryWait()
+{
+    if (m_isLowMemoryWaitArmed || m_bIsDestroyingCoreServices || !m_lowMemoryNotification)
+    {
+        return;
+    }
+
+    if (!m_lowMemoryWaiter)
+    {
+        m_lowMemoryWaiter.reset(::CreateThreadpoolWait([](PTP_CALLBACK_INSTANCE, void* context, TP_WAIT*, TP_WAIT_RESULT)
+        {
+            auto core = static_cast<CCoreServices*>(context);
+            xref_ptr<LowMemoryDispatcher> dispatcher;
+            dispatcher.init(new LowMemoryDispatcher(core));
+            IGNOREHR(core->ExecuteOnUIThread(dispatcher, ReentrancyBehavior::CrashOnReentrancy));
+        }, this, nullptr));
+        if (!m_lowMemoryWaiter)
+        {
+            return;
+        }
+    }
+
+    m_isLowMemoryWaitArmed = true;
+    ::SetThreadpoolWait(m_lowMemoryWaiter.get(), m_lowMemoryNotification.get(), nullptr /*timeout*/);
+}
+
+void CCoreServices::OnLowMemoryNotification()
+{
+    m_isLowMemoryWaitArmed = false;
+    if (m_bIsDestroyingCoreServices || m_textLayoutReleaseCandidates.empty())
+    {
+        return;
+    }
+
+    m_memoryPressureCheckedAtMs = 0;
+    m_nextTextLayoutReleaseCheckMs = 0;
+    RequestDelayedFrame(GetBrowserHost(), 0);
 }
 
 void CCoreServices::UnqueueTextLayoutRelease(_In_ CTextBlock* textBlock)
@@ -11565,12 +11666,19 @@ void CCoreServices::UnqueueTextLayoutRelease(_In_ CTextBlock* textBlock)
     textBlock->ClearQueuedForTextLayoutRelease();
 }
 
-// Releases the IDWriteTextLayout of TextBlocks that haven't been arranged for c_textLayoutReleaseIdleMs.
-// TextBlocks that keep getting arranged (resize, animation) keep their layout, so re-measuring them stays cheap.
+// Releases the IDWriteTextLayout of TextBlocks that haven't been arranged for c_textLayoutReleaseIdleMs, but only
+// while the system is low on memory. TextBlocks that keep getting arranged (resize, animation) keep their layout,
+// and without memory pressure no layout is released, so re-measuring stays cheap.
 void CCoreServices::ReleaseIdleTextLayouts()
 {
     if (m_textLayoutReleaseCandidates.empty())
     {
+        return;
+    }
+
+    if (!IsUnderMemoryPressure())
+    {
+        ArmLowMemoryWait();
         return;
     }
 
