@@ -771,11 +771,23 @@ void ViewModel::Clear()
 
 void ViewModel::ReplaceAll(winrt::array_view<winrt::IInspectable const> items)
 {
+    for (uint32_t i = 0; i < Size(); ++i)
+    {
+        auto node = winrt::get_self<TreeViewNode>(GetNodeAt(i));
+        node->ChildrenChanged(m_collectionChangedEventTokenVector[i]);
+        node->RemoveExpandedChanged(m_IsExpandedChangedEventTokenVector[i]);
+    }
+
+    m_collectionChangedEventTokenVector.clear();
+    m_IsExpandedChangedEventTokenVector.clear();
     m_items.clear();
     RaiseVectorChanged(winrt::CollectionChange::Reset, 0u);
-    for (auto value : items)
+    for (auto const& value : items)
     {
+        auto node = winrt::get_self<TreeViewNode>(value.as<winrt::TreeViewNode>());
         m_items.push_back(MakeFlatListItem(value));
+        m_collectionChangedEventTokenVector.push_back(node->ChildrenChanged({ this, &ViewModel::TreeViewNodeVectorChanged }));
+        m_IsExpandedChangedEventTokenVector.push_back(node->AddExpandedChanged({ this, &ViewModel::TreeViewNodePropertyChanged }));
         RaiseVectorChanged(winrt::CollectionChange::ItemInserted, m_items.size() - 1);
     }
 }

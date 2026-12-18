@@ -769,12 +769,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                     Wait.ForIdle();
                     new Button(FindElement.ById("PrepareFocusEntryAfter")).Invoke();
+                    Wait.ForIdle();
                     double initialOffset = position == "Leading" ? 1000 : 800;
                     Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
                         IsKeyboardScrollOffsetNear(initialOffset) &&
                         new TextBlock(FindElement.ById("KeyboardScrollChanges")).GetText() == "0");
                     VerifyKeyboardScrollOffset(initialOffset);
                     KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift);
+                    Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                        new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText() == "10");
                     Wait.ForIdle();
                     Verify.AreEqual("Button", new TextBlock(FindElement.ById("KeyboardScrollFocusedKind")).GetText());
                     Verify.AreEqual("10", new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText());
@@ -785,6 +788,68 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                         "The child's 80-pixel focus margin must be applied before focus, without a later correction.");
                     Verify.AreEqual("1", new TextBlock(FindElement.ById("KeyboardScrollChanges")).GetText());
                 }
+            }
+        }
+
+        [TestMethod]
+        public void ListViewShiftTabPreservesNestedScrollViewerTargetWithoutPreScrolling()
+        {
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+            {
+                SetCheckBox("VerticalScrolling", true);
+                SetCheckBox("NestedScrollViewerFocusTarget", true);
+                new ComboBox(FindElement.ById("FocusEntryPosition")).SelectItemByName("Centered");
+                new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
+                Wait.ForIdle();
+                new Button(FindElement.ById("PrepareFocusEntryAfter")).Invoke();
+                Wait.ForIdle();
+                Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                    IsKeyboardScrollOffsetNear(900) &&
+                    new TextBlock(FindElement.ById("KeyboardScrollChanges")).GetText() == "0");
+                VerifyKeyboardScrollOffset(900);
+
+                KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift);
+                Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                    new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText() == "10");
+                Wait.ForIdle();
+
+                Verify.AreEqual("Button", new TextBlock(FindElement.ById("KeyboardScrollFocusedKind")).GetText());
+                Verify.AreEqual("10", new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText());
+                VerifyKeyboardScrollOffset(900,
+                    message: "The outer ListView must not pre-scroll using the inner ScrollViewer's focus bounds.");
+                VerifyKeyboardScrollOffset(900, "KeyboardScrollOffsetAtFocus",
+                    "The outer ListView must stay at 900 when the button inside the inner ScrollViewer receives focus.");
+                Verify.AreEqual("0", new TextBlock(FindElement.ById("KeyboardScrollChanges")).GetText(),
+                    "Item 10 is already centered in the outer ListView, so the outer ListView must not scroll.");
+            }
+        }
+
+        [TestMethod]
+        public void ListViewShiftTabRecoversWhenLayoutCollapsesPreservedNestedTarget()
+        {
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+            {
+                SetCheckBox("VerticalScrolling", true);
+                SetCheckBox("NestedFocusTarget", true);
+                new ComboBox(FindElement.ById("ScrollLayoutAction")).SelectItemByName("Collapse nested button");
+                new ComboBox(FindElement.ById("FocusEntryPosition")).SelectItemByName("Leading");
+                new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
+                Wait.ForIdle();
+                new Button(FindElement.ById("PrepareFocusEntryAfter")).Invoke();
+                Wait.ForIdle();
+                Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                    IsKeyboardScrollOffsetNear(1000) &&
+                    new TextBlock(FindElement.ById("KeyboardScrollChanges")).GetText() == "0");
+                VerifyKeyboardScrollOffset(1000);
+
+                KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift);
+                Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                    new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText() == "10");
+                Wait.ForIdle();
+
+                Verify.AreEqual("Item", new TextBlock(FindElement.ById("KeyboardScrollFocusedKind")).GetText(),
+                    "When LayoutUpdated collapses the preserved child, focus must fall back to the item container.");
+                Verify.AreEqual("10", new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText());
             }
         }
 
