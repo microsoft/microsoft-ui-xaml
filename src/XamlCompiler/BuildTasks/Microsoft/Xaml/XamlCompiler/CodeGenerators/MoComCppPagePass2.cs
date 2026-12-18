@@ -12,7 +12,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
     using System.Collections.Generic;
     using System.Diagnostics;
     using System.Linq;
+    using System.Reflection;
     using System.Xaml;
+    using Microsoft.UI.Xaml.Markup.Compiler.Lmr;
     using System;
     
     /// <summary>
@@ -1588,6 +1590,100 @@ this.Write("    \r\n    // Fields for binding tracking.\r\n");
 
              Output_Listener_Tracking_Fields(bindUniverse);
              }
+             var guardedTwoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.NeedsTwoWayReentrancyGuard).ToList(); 
+             if (guardedTwoWayBindAssignments.Any()) 
+             {
+this.Write("\r\n    template <typename T>\r\n    struct TwoWayTargetUpdateState\r\n    {\r\n        i" +
+        "nt Depth = 0;\r\n        T TargetValue{};\r\n    };\r\n\r\n    template <typename T>\r\n  " +
+        "  struct TwoWayTargetUpdateScope\r\n    {\r\n        TwoWayTargetUpdateState<T>& Sta" +
+        "te;\r\n        TwoWayTargetUpdateScope(TwoWayTargetUpdateState<T>& state, const T&" +
+        " targetValue)\r\n            : State(state)\r\n        {\r\n            State.TargetVa" +
+        "lue = targetValue;\r\n            ++State.Depth;\r\n        }\r\n        ~TwoWayTarget" +
+        "UpdateScope()\r\n        {\r\n            --State.Depth;\r\n            if (State.Dept" +
+        "h == 0)\r\n            {\r\n                State.TargetValue = T{};\r\n            }\r" +
+        "\n        }\r\n        TwoWayTargetUpdateScope(const TwoWayTargetUpdateScope&) = de" +
+        "lete;\r\n        TwoWayTargetUpdateScope& operator=(const TwoWayTargetUpdateScope&" +
+        ") = delete;\r\n    };\r\n\r\n    template <typename T, typename = void>\r\n    struct Ha" +
+        "sEqualityOperator : std::false_type {};\r\n\r\n    template <typename T>\r\n    struct" +
+        " HasEqualityOperator<T, decltype(void(std::declval<const T&>() == std::declval<c" +
+        "onst T&>()))> : std::true_type {};\r\n\r\n    template <typename T>\r\n    static type" +
+        "name std::enable_if<std::is_trivially_copyable<T>::value, bool>::type CompareVal" +
+        "ueStruct(const T& left, const T& right, long)\r\n    {\r\n        return ::memcmp(&l" +
+        "eft, &right, sizeof(T)) == 0;\r\n    }\r\n\r\n    template <typename T>\r\n    static ty" +
+        "pename std::enable_if<!std::is_trivially_copyable<T>::value, bool>::type Compare" +
+        "ValueStruct(const T&, const T&, long)\r\n    {\r\n        return false;\r\n    }\r\n");
+
+                 foreach (var entry in GetCppCXValueStructTypes(guardedTwoWayBindAssignments))
+                 {
+                     string structName = XamlSchemaCodeInfo.GetFullGenericNestedName(entry.Key, ProgrammingLanguage.CppCX, true);
+this.Write("\r\n    template <typename U = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(structName));
+
+this.Write(", typename std::enable_if<std::is_same<U, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(structName));
+
+this.Write(">::value && !HasEqualityOperator<U>::value, int>::type = 0>\r\n    static bool Comp" +
+        "areValueStruct(const U& left, const U& right, int)\r\n    {\r\n        return ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(String.Join(" && ", entry.Value.Select(f => $"AreValuesEqual(left.{f.Name}, right.{f.Name})"))));
+
+this.Write(";\r\n    }\r\n");
+
+                 }
+this.Write(@"
+    template <typename T>
+    static bool AreValuesEqual(T^ left, T^ right)
+    {
+        return left == right || (left != nullptr && left->Equals(right));
+    }
+
+    template <typename T>
+    static typename std::enable_if<HasEqualityOperator<T>::value, bool>::type AreValuesEqual(const T& left, const T& right)
+    {
+        return left == right || (!(left == left) && !(right == right));
+    }
+
+    template <typename T>
+    static typename std::enable_if<!HasEqualityOperator<T>::value, bool>::type AreValuesEqual(const T& left, const T& right)
+    {
+        return CompareValueStruct(left, right, 0);
+    }
+
+    template <typename T>
+    static bool AreBoxedValuesEqual(::Platform::Object^ left, ::Platform::Object^ right)
+    {
+        if (left == right)
+        {
+            return true;
+        }
+        auto leftBox = dynamic_cast<::Platform::IBox<T>^>(left);
+        auto rightBox = dynamic_cast<::Platform::IBox<T>^>(right);
+        if (leftBox != nullptr && rightBox != nullptr)
+        {
+            return AreValuesEqual(leftBox->Value, rightBox->Value);
+        }
+        return left != nullptr && left->Equals(right);
+    }
+
+    // Fields for two-way binding target update state.
+");
+
+                 foreach (BindAssignment ba in guardedTwoWayBindAssignments)
+                 {
+this.Write("    TwoWayTargetUpdateState<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write("> ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(";\r\n");
+
+                 }
+             }
              if (bindUniverse.HasBindings)
              {
                  if (bindUniverse.HasFunctionBindings) {
@@ -1668,6 +1764,11 @@ this.Write("(phase);\r\n");
 this.Write("    }\r\n");
 
                  }
+             }
+             foreach (BindAssignment ba in guardedTwoWayBindAssignments)
+             {
+                 Output_UpdateTwoWay(ba);
+                 Output_SetTwoWay(ba);
              }
              if (bindUniverse.NeedsBindingsTracking)
              {
@@ -2228,13 +2329,22 @@ this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xa
 this.Write("::DependencyProperty^ prop)\r\n                    {\r\n");
 
      }
+     if (ba.NeedsTwoWayReentrancyGuard) { 
+this.Write("                        auto strongBindings = this->owningXamlBindings.Resolve<::" +
+        "XamlBindingInfo::XamlBindings>();\r\n                        this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdateTwoWayMethodName));
+
+this.Write("();\r\n");
+
+     } else { 
 this.Write("                        if (this->IsInitialized())\r\n                        {\r\n  " +
         "                          // Update Two Way binding\r\n");
 
-                     MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
-                     if (bindBackStep != null)
-                     {
-                         var param = bindBackStep.Parameters[0]; 
+         MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
+         if (bindBackStep != null)
+         {
+             var param = bindBackStep.Parameters[0]; 
 this.Write("                            ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
@@ -2249,13 +2359,20 @@ this.Write(this.ToStringHelper.ToStringWithCulture(ba.ReverseAssignmentExpressio
 
 this.Write(";\r\n");
 
-                         Output_NullCheckedAssignment(bindBackStep, null);
-                     }
-                     else
-                     {
-                         Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);
-                     }
-this.Write("                        }\r\n                    })");
+             PushIndent(Indent.FourTabs);
+             Output_NullCheckedAssignment(bindBackStep, null);
+             PopIndent();
+         }
+         else
+         {
+             PushIndent(Indent.FourTabs);
+             Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);
+             PopIndent();
+         }
+this.Write("                        }\r\n");
+
+     } 
+this.Write("                    })");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.NeedsLostFocusForTwoWay ? ";" : ");"));
 
@@ -2263,9 +2380,175 @@ this.Write("\r\n");
 
      Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.TwoTabs); 
  } 
+ private List<KeyValuePair<Type, FieldInfo[]>> GetCppCXValueStructTypes(IEnumerable<BindAssignment> assignments)
+ {
+     var seen = new HashSet<string>(StringComparer.Ordinal);
+     var ordered = new List<KeyValuePair<Type, FieldInfo[]>>();
+     Action<Type> visit = null;
+     visit = (Type t) =>
+     {
+         if (t == null || !t.IsValueType || t.IsPrimitive || t.IsEnum)
+         {
+             return;
+         }
+         string fullName = t.FullName;
+         if (string.IsNullOrEmpty(fullName) || fullName == "System.Guid")
+         {
+             return;
+         }
+         if (t.IsGenericType)
+         {
+             if (fullName.StartsWith("System.Nullable`1", StringComparison.Ordinal))
+             {
+                 foreach (Type arg in t.GetGenericArguments())
+                 {
+                     visit(arg);
+                 }
+             }
+             return;
+         }
+         if (!seen.Add(fullName))
+         {
+             return;
+         }
+         FieldInfo[] fields = t.GetFieldsLmr(BindingFlags.Public | BindingFlags.Instance)
+             .Where(f => !f.IsStatic && !f.IsLiteral)
+             .ToArray();
+         if (fields.Length == 0)
+         {
+             return;
+         }
+         foreach (FieldInfo field in fields)
+         {
+             visit(field.FieldType);
+         }
+         ordered.Add(new KeyValuePair<Type, FieldInfo[]>(t, fields));
+     };
+     foreach (BindAssignment ba in assignments)
+     {
+         visit(ba.MemberType?.UnderlyingType);
+         visit(ba.ValueType?.UnderlyingType);
+     }
+     return ordered;
+ }
+ private void Output_UpdateTwoWay(BindAssignment ba)
+ {
+     bool usesBoxedCompare = ba.NeedsBox && !ba.ValueType.IsString() && !ba.ValueType.IsBoxedType() && !ba.BindStatus.HasFlag(BindStatus.HasConverter); 
+     string equalityCall = usesBoxedCompare ? $"AreBoxedValuesEqual<{ba.ValueType.CppCXName()}>(currentTargetValue, this->{ba.TwoWayStateFieldName}.TargetValue)" : $"AreValuesEqual(currentTargetValue, this->{ba.TwoWayStateFieldName}.TargetValue)"; 
+this.Write("\r\n    void ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdateTwoWayMethodName));
+
+this.Write("()\r\n    {\r\n        if (this->IsInitialized())\r\n        {\r\n            if (this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".Depth > 0)\r\n            {\r\n                auto currentTargetValue = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba).CppCXName()));
+
+this.Write(";\r\n                if (");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(equalityCall));
+
+this.Write(")\r\n                {\r\n                    return;\r\n                }\r\n           " +
+        "     this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".TargetValue = currentTargetValue;\r\n            }\r\n            // Update Two Way " +
+        "binding\r\n");
+
+     MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
+     if (bindBackStep != null)
+     {
+         var param = bindBackStep.Parameters[0]; 
+this.Write("            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(" ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(param.Name));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ReverseAssignmentExpression));
+
+this.Write(";\r\n");
+
+         Output_NullCheckedAssignment(bindBackStep, null);
+     }
+     else
+     {
+         Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);
+     }
+this.Write("        }\r\n    }\r\n");
+
+ } 
+ private void Output_SetTwoWay(BindAssignment ba)
+ {
+this.Write("\r\n    void ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.SetTwoWayMethodName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberTargetType));
+
+this.Write(" targetObj, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(" targetValue)\r\n    {\r\n");
+
+     if (ba.MemberType.IsNullable && ba.BindStatus.HasFlag(BindStatus.HasTargetNullValue)) { 
+this.Write("        if (targetValue == nullptr)\r\n        {\r\n            targetValue = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType.IsString() ? ba.TargetNullValueExpression.CppCXName() : ba.MemberType.GetStringToThing(ba.TargetNullValueExpression, false).CppCXName()));
+
+this.Write(";\r\n        }\r\n");
+
+     } 
+this.Write("        TwoWayTargetUpdateScope<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write("> updateScope(this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(", targetValue);\r\n");
+
+     if (ba.MemberType.IsNullable) { 
+this.Write("        Set_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+
+this.Write("(targetObj, targetValue, nullptr);\r\n");
+
+     } else { 
+this.Write("        Set_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+
+this.Write("(targetObj, targetValue);\r\n");
+
+     } 
+this.Write("    }\r\n");
+
+ } 
  void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) 
  { 
-     PushIndent(Indent.FourTabs);
+     PushIndent(Indent.None);
      foreach (var parent in step.Parents.Where(parent => parent.NeedsCheckForNull)) { 
 this.Write("            if (");
 
@@ -2597,6 +2880,52 @@ this.Write(");\r\n");
          }
 this.Write("        }\r\n");
 
+     } else if (bindAssignment.NeedsTwoWayReentrancyGuard) { 
+         if (element.NeedsNullCheckBeforeSetValue) {
+this.Write("        {\r\n            auto targetObj = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
+
+this.Write(";\r\n            if (targetObj != nullptr)\r\n            {\r\n                this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.SetTwoWayMethodName));
+
+this.Write("(targetObj, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(");\r\n            }\r\n");
+
+             if (includeDeferredSet && element.CanBeInstantiatedLater) { 
+this.Write("            else\r\n            {\r\n                this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(";\r\n            }\r\n");
+
+             }
+this.Write("        }\r\n");
+
+         } else { 
+this.Write("        this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.SetTwoWayMethodName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
+
+this.Write(", ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(");\r\n");
+
+         }
      } else { 
          if (element.NeedsNullCheckBeforeSetValue) {
 this.Write("        if (this->");

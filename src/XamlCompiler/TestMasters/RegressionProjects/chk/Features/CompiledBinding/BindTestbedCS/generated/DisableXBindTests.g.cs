@@ -132,6 +132,16 @@ namespace BindTestbed
             private static bool isobj6ValueDisabled = false;
             private static bool isobj7ValueDisabled = false;
 
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public T TargetValue;
+            }
+
+            // Fields for two-way binding target update state.
+            private TwoWayTargetUpdateState<global::System.Double> twoWayState_obj6_Value;
+            private TwoWayTargetUpdateState<global::System.Double> twoWayState_obj7_Value;
+
             private DisableXBindTests_obj1_BindingsTracking bindingsTracking;
 
             public DisableXBindTests_obj1_Bindings()
@@ -492,7 +502,7 @@ namespace BindTestbed
                     // DisableXBindTests.xaml line 35
                     if (!isobj6ValueDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(this.obj6, obj);
+                        this.SetTwoWay_6_Value(this.obj6, obj);
                     }
                 }
             }
@@ -514,7 +524,7 @@ namespace BindTestbed
                     // DisableXBindTests.xaml line 36
                     if (!isobj7ValueDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(this.obj7, obj);
+                        this.SetTwoWay_7_Value(this.obj7, obj);
                     }
                 }
             }
@@ -522,6 +532,15 @@ namespace BindTestbed
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj6_Value.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj6.Value;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Double>.Default.Equals(currentTargetValue, this.twoWayState_obj6_Value.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj6_Value.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         if (this.dataRoot.DOModel != null)
@@ -531,10 +550,36 @@ namespace BindTestbed
                     }
                 }
             }
+            private void SetTwoWay_6_Value(global::Microsoft.UI.Xaml.Controls.Primitives.RangeBase targetObj, global::System.Double targetValue)
+            {
+                this.twoWayState_obj6_Value.TargetValue = targetValue;
+                this.twoWayState_obj6_Value.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(targetObj, targetValue);
+                }
+                finally
+                {
+                    this.twoWayState_obj6_Value.Depth--;
+                    if (this.twoWayState_obj6_Value.Depth == 0)
+                    {
+                        this.twoWayState_obj6_Value.TargetValue = default(global::System.Double);
+                    }
+                }
+            }
             private void UpdateTwoWay_7_Value()
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj7_Value.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj7.Value;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Double>.Default.Equals(currentTargetValue, this.twoWayState_obj7_Value.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj7_Value.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         if (this.dataRoot.DOModel != null)
@@ -544,6 +589,23 @@ namespace BindTestbed
                                 this.dataRoot.DOModel.YangObj.Value = this.obj7.Value;
                             }
                         }
+                    }
+                }
+            }
+            private void SetTwoWay_7_Value(global::Microsoft.UI.Xaml.Controls.Primitives.RangeBase targetObj, global::System.Double targetValue)
+            {
+                this.twoWayState_obj7_Value.TargetValue = targetValue;
+                this.twoWayState_obj7_Value.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(targetObj, targetValue);
+                }
+                finally
+                {
+                    this.twoWayState_obj7_Value.Depth--;
+                    if (this.twoWayState_obj7_Value.Depth == 0)
+                    {
+                        this.twoWayState_obj7_Value.TargetValue = default(global::System.Double);
                     }
                 }
             }

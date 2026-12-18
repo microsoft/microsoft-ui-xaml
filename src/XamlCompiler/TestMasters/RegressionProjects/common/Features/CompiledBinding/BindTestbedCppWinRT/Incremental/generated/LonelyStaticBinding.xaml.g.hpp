@@ -116,14 +116,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
-                                {
-                                    // Update Two Way binding
-                                    if (::winrt::BindTestbedModel::FakeSettings::Instance() != nullptr)
-                                    {
-                                        ::winrt::BindTestbedModel::FakeSettings::Instance().BoolSetting(obj2.IsChecked() ? obj2.IsChecked().Value() : false);
-                                    }
-                                }
+                                UpdateTwoWay_2_IsChecked();
                             }
                         });
                 }
@@ -144,6 +137,94 @@ namespace winrt::BindTestbed::implementation
         // Fields for binding tracking.
         ::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged cachePC_BindTestbedModel_FakeSettings_Instance{nullptr};
         ::winrt::event_token tokenPC_BindTestbedModel_FakeSettings_Instance {};
+
+        template <typename T>
+        static T DefaultTargetValue()
+        {
+            if constexpr (std::is_base_of_v<::winrt::Windows::Foundation::IUnknown, T>)
+            {
+                return T{ nullptr };
+            }
+            else
+            {
+                return T{};
+            }
+        }
+
+        template <typename T>
+        struct TwoWayTargetUpdateState
+        {
+            int32_t Depth{ 0 };
+            T TargetValue{ DefaultTargetValue<T>() };
+        };
+
+        template <typename T>
+        struct TwoWayTargetUpdateScope
+        {
+            TwoWayTargetUpdateState<T>& State;
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateState<T>& state, T const& targetValue)
+                : State(state)
+            {
+                State.TargetValue = targetValue;
+                ++State.Depth;
+            }
+            ~TwoWayTargetUpdateScope()
+            {
+                --State.Depth;
+                if (State.Depth == 0)
+                {
+                    State.TargetValue = DefaultTargetValue<T>();
+                }
+            }
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateScope const&) = delete;
+            TwoWayTargetUpdateScope& operator=(TwoWayTargetUpdateScope const&) = delete;
+        };
+
+        template <typename T, typename = void>
+        struct HasEqualityOperator : std::false_type {};
+
+        template <typename T>
+        struct HasEqualityOperator<T, std::void_t<decltype(std::declval<T const&>() == std::declval<T const&>())>> : std::true_type {};
+
+        template <typename T>
+        static bool AreValuesEqual(T const& left, T const& right)
+        {
+            if constexpr (HasEqualityOperator<T>::value)
+            {
+                return left == right || (!(left == left) && !(right == right));
+            }
+            else if constexpr (std::is_trivially_copyable_v<T>)
+            {
+                return ::memcmp(&left, &right, sizeof(T)) == 0;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(::winrt::Windows::Foundation::IReference<T> const& left, ::winrt::Windows::Foundation::IReference<T> const& right)
+        {
+            if (!left || !right)
+            {
+                return !left && !right;
+            }
+            return AreValuesEqual(left.Value(), right.Value());
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(std::optional<T> const& left, std::optional<T> const& right)
+        {
+            if (!left.has_value() || !right.has_value())
+            {
+                return !left.has_value() && !right.has_value();
+            }
+            return AreValuesEqual(left.value(), right.value());
+        }
+
+        // Fields for two-way binding target update state.
+        TwoWayTargetUpdateState<::winrt::Windows::Foundation::IReference<bool>> twoWayState_obj2_IsChecked{};
 
         // Update methods for each path node used in binding steps.
 
@@ -169,8 +250,35 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // LonelyStaticBinding.xaml line 14
-                Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(obj2, obj, std::nullopt);
+                SetTwoWay_2_IsChecked(obj2, obj);
             }
+        }
+
+        void UpdateTwoWay_2_IsChecked()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj2_IsChecked.Depth > 0)
+                {
+                    auto currentTargetValue = obj2.IsChecked();
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj2_IsChecked.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj2_IsChecked.TargetValue = currentTargetValue;
+                }
+                // Update Two Way binding
+                if (::winrt::BindTestbedModel::FakeSettings::Instance() != nullptr)
+                {
+                    ::winrt::BindTestbedModel::FakeSettings::Instance().BoolSetting(obj2.IsChecked() ? obj2.IsChecked().Value() : false);
+                }
+            }
+        }
+
+        void SetTwoWay_2_IsChecked(::winrt::Microsoft::UI::Xaml::Controls::Primitives::ToggleButton const& targetObj, ::winrt::Windows::Foundation::IReference<bool> targetValue)
+        {
+            TwoWayTargetUpdateScope<::winrt::Windows::Foundation::IReference<bool>> updateScope{ twoWayState_obj2_IsChecked, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(targetObj, targetValue, std::nullopt);
         }
 
         virtual void ReleaseAllListeners() override

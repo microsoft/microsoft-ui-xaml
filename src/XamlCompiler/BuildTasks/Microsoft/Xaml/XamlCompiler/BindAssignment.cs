@@ -233,6 +233,41 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             get { return $"is{ConnectionIdElement.ObjectCodeName}{MemberName}Disabled"; }
         }
 
+        public bool NeedsTwoWayReentrancyGuard
+        {
+            get { return IsTrackingTarget && !NeedsLostFocusForTwoWay; }
+        }
+
+        private string TwoWayIdentitySuffix
+        {
+            get
+            {
+                string suffix = IsAttachable
+                    ? $"{MemberDeclaringType.MemberFriendlyName()}_{MemberName}"
+                    : MemberName;
+                if (ApiInformation != null)
+                {
+                    suffix = $"{suffix}_{ApiInformation.MemberFriendlyName}";
+                }
+                return suffix;
+            }
+        }
+
+        public string TwoWayStateFieldName
+        {
+            get { return $"twoWayState_{ConnectionIdElement.ObjectCodeName}_{TwoWayIdentitySuffix}"; }
+        }
+
+        public string UpdateTwoWayMethodName
+        {
+            get { return $"UpdateTwoWay_{ConnectionIdElement.ConnectionId}_{TwoWayIdentitySuffix}"; }
+        }
+
+        public string SetTwoWayMethodName
+        {
+            get { return $"SetTwoWay_{ConnectionIdElement.ConnectionId}_{TwoWayIdentitySuffix}"; }
+        }
+
         public LanguageSpecificString GetConverterExpression(LanguageSpecificString objectExpression, bool convertBack)
         {
             XamlType converterType = convertBack ? this.PathStep.ValueType : this.MemberType;

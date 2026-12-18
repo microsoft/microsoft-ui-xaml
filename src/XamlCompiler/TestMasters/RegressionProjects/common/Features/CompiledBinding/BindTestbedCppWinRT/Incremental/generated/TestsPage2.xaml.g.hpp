@@ -463,20 +463,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
-                                {
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().tbWithAttachedEmployee() != nullptr)
-                                        {
-                                            if (::winrt::BindTestbedModel::AttachedProperties::GetAttachedEmployee(GetDataRoot().tbWithAttachedEmployee()) != nullptr)
-                                            {
-                                                ::winrt::BindTestbedModel::AttachedProperties::GetAttachedEmployee(GetDataRoot().tbWithAttachedEmployee()).FirstName(obj25.Text());
-                                            }
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_25_Text();
                             }
                         });
                 }
@@ -573,17 +560,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
-                                {
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().Model() != nullptr)
-                                        {
-                                            GetDataRoot().Model().IntPropWithINPC(::winrt::Microsoft::UI::Xaml::Controls::Grid::GetColumn(obj43));
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_43_Microsoft_UI_Xaml_Controls_Grid_Column();
                             }
                         });
                 }
@@ -701,6 +678,95 @@ namespace winrt::BindTestbed::implementation
         __int64 tokenDPC_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee{0};
         __int64 tokenDPC_Grid1_Children_I0_Visibility{0};
         __int64 tokenDPC_OneTimeSlider3_Value{0};
+
+        template <typename T>
+        static T DefaultTargetValue()
+        {
+            if constexpr (std::is_base_of_v<::winrt::Windows::Foundation::IUnknown, T>)
+            {
+                return T{ nullptr };
+            }
+            else
+            {
+                return T{};
+            }
+        }
+
+        template <typename T>
+        struct TwoWayTargetUpdateState
+        {
+            int32_t Depth{ 0 };
+            T TargetValue{ DefaultTargetValue<T>() };
+        };
+
+        template <typename T>
+        struct TwoWayTargetUpdateScope
+        {
+            TwoWayTargetUpdateState<T>& State;
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateState<T>& state, T const& targetValue)
+                : State(state)
+            {
+                State.TargetValue = targetValue;
+                ++State.Depth;
+            }
+            ~TwoWayTargetUpdateScope()
+            {
+                --State.Depth;
+                if (State.Depth == 0)
+                {
+                    State.TargetValue = DefaultTargetValue<T>();
+                }
+            }
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateScope const&) = delete;
+            TwoWayTargetUpdateScope& operator=(TwoWayTargetUpdateScope const&) = delete;
+        };
+
+        template <typename T, typename = void>
+        struct HasEqualityOperator : std::false_type {};
+
+        template <typename T>
+        struct HasEqualityOperator<T, std::void_t<decltype(std::declval<T const&>() == std::declval<T const&>())>> : std::true_type {};
+
+        template <typename T>
+        static bool AreValuesEqual(T const& left, T const& right)
+        {
+            if constexpr (HasEqualityOperator<T>::value)
+            {
+                return left == right || (!(left == left) && !(right == right));
+            }
+            else if constexpr (std::is_trivially_copyable_v<T>)
+            {
+                return ::memcmp(&left, &right, sizeof(T)) == 0;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(::winrt::Windows::Foundation::IReference<T> const& left, ::winrt::Windows::Foundation::IReference<T> const& right)
+        {
+            if (!left || !right)
+            {
+                return !left && !right;
+            }
+            return AreValuesEqual(left.Value(), right.Value());
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(std::optional<T> const& left, std::optional<T> const& right)
+        {
+            if (!left.has_value() || !right.has_value())
+            {
+                return !left.has_value() && !right.has_value();
+            }
+            return AreValuesEqual(left.value(), right.value());
+        }
+
+        // Fields for two-way binding target update state.
+        TwoWayTargetUpdateState<::winrt::hstring> twoWayState_obj25_Text{};
+        TwoWayTargetUpdateState<int32_t> twoWayState_obj43_Microsoft_UI_Xaml_Controls_Grid_Column{};
         ::winrt::Microsoft::UI::Xaml::ResourceDictionary localResources { nullptr };
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::FrameworkElement> converterLookupRoot;
 
@@ -864,7 +930,7 @@ namespace winrt::BindTestbed::implementation
                 // TestsPage2.xaml line 109
                 Set_Microsoft_UI_Xaml_Controls_Grid_Column(obj39, obj);
                 // TestsPage2.xaml line 64
-                Set_Microsoft_UI_Xaml_Controls_Grid_Column(obj43, obj);
+                SetTwoWay_43_Microsoft_UI_Xaml_Controls_Grid_Column(obj43, obj);
                 // TestsPage2.xaml line 65
                 Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj44, ::winrt::to_hstring(obj));
                 // TestsPage2.xaml line 50
@@ -1082,7 +1148,7 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TestsPage2.xaml line 195
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj25, obj);
+                SetTwoWay_25_Text(obj25, obj);
             }
         }
 
@@ -1438,6 +1504,69 @@ namespace winrt::BindTestbed::implementation
                     obj35TextDeferredValue = L"Bobby";
                 }
             }
+        }
+
+        void UpdateTwoWay_25_Text()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj25_Text.Depth > 0)
+                {
+                    auto currentTargetValue = obj25.Text();
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj25_Text.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj25_Text.TargetValue = currentTargetValue;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().tbWithAttachedEmployee() != nullptr)
+                    {
+                        if (::winrt::BindTestbedModel::AttachedProperties::GetAttachedEmployee(GetDataRoot().tbWithAttachedEmployee()) != nullptr)
+                        {
+                            ::winrt::BindTestbedModel::AttachedProperties::GetAttachedEmployee(GetDataRoot().tbWithAttachedEmployee()).FirstName(obj25.Text());
+                        }
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_25_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& targetObj, ::winrt::hstring targetValue)
+        {
+            TwoWayTargetUpdateScope<::winrt::hstring> updateScope{ twoWayState_obj25_Text, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue);
+        }
+
+        void UpdateTwoWay_43_Microsoft_UI_Xaml_Controls_Grid_Column()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj43_Microsoft_UI_Xaml_Controls_Grid_Column.Depth > 0)
+                {
+                    auto currentTargetValue = ::winrt::Microsoft::UI::Xaml::Controls::Grid::GetColumn(obj43);
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj43_Microsoft_UI_Xaml_Controls_Grid_Column.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj43_Microsoft_UI_Xaml_Controls_Grid_Column.TargetValue = currentTargetValue;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().Model() != nullptr)
+                    {
+                        GetDataRoot().Model().IntPropWithINPC(::winrt::Microsoft::UI::Xaml::Controls::Grid::GetColumn(obj43));
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_43_Microsoft_UI_Xaml_Controls_Grid_Column(::winrt::Microsoft::UI::Xaml::FrameworkElement const& targetObj, int32_t targetValue)
+        {
+            TwoWayTargetUpdateScope<int32_t> updateScope{ twoWayState_obj43_Microsoft_UI_Xaml_Controls_Grid_Column, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_Grid_Column(targetObj, targetValue);
         }
 
         virtual void ReleaseAllListeners() override

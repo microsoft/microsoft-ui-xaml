@@ -416,6 +416,21 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.ListView obj26;
             private global::Microsoft.UI.Xaml.Media.SolidColorBrush obj27;
 
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public T TargetValue;
+            }
+
+            // Fields for two-way binding target update state.
+            private TwoWayTargetUpdateState<global::System.String> twoWayState_obj9_Text;
+            private TwoWayTargetUpdateState<global::System.Double> twoWayState_obj11_Value;
+            private TwoWayTargetUpdateState<global::System.Double> twoWayState_obj12_Value;
+            private TwoWayTargetUpdateState<global::System.Double> twoWayState_obj15_Width;
+            private TwoWayTargetUpdateState<global::BindTestbedModel.IEmployee> twoWayState_obj17_Employee;
+            private TwoWayTargetUpdateState<global::BindTestbedModel.IEmployee> twoWayState_obj19_Employee;
+            private TwoWayTargetUpdateState<global::Windows.UI.Color> twoWayState_obj27_Color;
+
             private TwoWayTests_obj1_BindingsTracking bindingsTracking;
 
             public TwoWayTests_obj1_Bindings()
@@ -633,7 +648,7 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // TwoWayTests.xaml line 79
-                    XamlBindingSetters.Set_BindTestbedModel_EmployeeTextBlock_Employee(this.obj17, obj, null);
+                    this.SetTwoWay_17_Employee(this.obj17, obj);
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
@@ -664,7 +679,7 @@ namespace BindTestbed
                     // TwoWayTests.xaml line 50
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj8, obj, null);
                     // TwoWayTests.xaml line 52
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj9, obj, null);
+                    this.SetTwoWay_9_Text(this.obj9, obj);
                     // TwoWayTests.xaml line 53
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj10, obj, null);
                     // TwoWayTests.xaml line 107
@@ -708,7 +723,7 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // TwoWayTests.xaml line 56
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(this.obj11, obj);
+                    this.SetTwoWay_11_Value(this.obj11, obj);
                 }
             }
             private void Update_DOModel_YangObj(global::BindTestbedModel.YangContainer obj, int phase)
@@ -727,7 +742,7 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // TwoWayTests.xaml line 57
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(this.obj12, obj);
+                    this.SetTwoWay_12_Value(this.obj12, obj);
                 }
             }
             private void Update_Model_IntPropWithINPC(global::System.Int32 obj, int phase)
@@ -745,7 +760,7 @@ namespace BindTestbed
                     // TwoWayTests.xaml line 64
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj14, (global::System.String)this.LookupConverter("ColorToStringConverter").Convert(obj, typeof(global::System.String), null, null), null);
                     // TwoWayTests.xaml line 69
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Media_SolidColorBrush_Color(this.obj27, obj);
+                    this.SetTwoWay_27_Color(this.obj27, obj);
                 }
             }
             private void Update_Model_StringPropAsInteger(global::System.String obj, int phase)
@@ -753,7 +768,7 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // TwoWayTests.xaml line 67
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Width(this.obj15, (global::System.Double) global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(typeof(global::System.Double), obj));
+                    this.SetTwoWay_15_Width(this.obj15, (global::System.Double) global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(typeof(global::System.Double), obj));
                 }
             }
             private void Update_Tag(global::System.Object obj, int phase)
@@ -832,7 +847,7 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // TwoWayTests.xaml line 86
-                    XamlBindingSetters.Set_BindTestbedModel_EmployeeTextBlock_Employee(this.obj19, obj, null);
+                    this.SetTwoWay_19_Employee(this.obj19, obj);
                 }
             }
             private void Update_twowayToMapElem(global::BindTestbedModel.EmployeeTextBlock obj, int phase)
@@ -935,6 +950,15 @@ namespace BindTestbed
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj9_Text.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj9.Text;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(currentTargetValue, this.twoWayState_obj9_Text.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj9_Text.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         if (this.dataRoot.Model != null)
@@ -947,10 +971,40 @@ namespace BindTestbed
                     }
                 }
             }
+            private void SetTwoWay_9_Text(global::Microsoft.UI.Xaml.Controls.TextBox targetObj, global::System.String targetValue)
+            {
+                if (targetValue == null)
+                {
+                    targetValue = global::System.String.Empty;
+                }
+                this.twoWayState_obj9_Text.TargetValue = targetValue;
+                this.twoWayState_obj9_Text.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj9_Text.Depth--;
+                    if (this.twoWayState_obj9_Text.Depth == 0)
+                    {
+                        this.twoWayState_obj9_Text.TargetValue = default(global::System.String);
+                    }
+                }
+            }
             private void UpdateTwoWay_11_Value()
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj11_Value.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj11.Value;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Double>.Default.Equals(currentTargetValue, this.twoWayState_obj11_Value.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj11_Value.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         if (this.dataRoot.DOModel != null)
@@ -960,10 +1014,36 @@ namespace BindTestbed
                     }
                 }
             }
+            private void SetTwoWay_11_Value(global::Microsoft.UI.Xaml.Controls.Primitives.RangeBase targetObj, global::System.Double targetValue)
+            {
+                this.twoWayState_obj11_Value.TargetValue = targetValue;
+                this.twoWayState_obj11_Value.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(targetObj, targetValue);
+                }
+                finally
+                {
+                    this.twoWayState_obj11_Value.Depth--;
+                    if (this.twoWayState_obj11_Value.Depth == 0)
+                    {
+                        this.twoWayState_obj11_Value.TargetValue = default(global::System.Double);
+                    }
+                }
+            }
             private void UpdateTwoWay_12_Value()
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj12_Value.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj12.Value;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Double>.Default.Equals(currentTargetValue, this.twoWayState_obj12_Value.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj12_Value.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         if (this.dataRoot.DOModel != null)
@@ -973,6 +1053,23 @@ namespace BindTestbed
                                 this.dataRoot.DOModel.YangObj.Value = this.obj12.Value;
                             }
                         }
+                    }
+                }
+            }
+            private void SetTwoWay_12_Value(global::Microsoft.UI.Xaml.Controls.Primitives.RangeBase targetObj, global::System.Double targetValue)
+            {
+                this.twoWayState_obj12_Value.TargetValue = targetValue;
+                this.twoWayState_obj12_Value.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(targetObj, targetValue);
+                }
+                finally
+                {
+                    this.twoWayState_obj12_Value.Depth--;
+                    if (this.twoWayState_obj12_Value.Depth == 0)
+                    {
+                        this.twoWayState_obj12_Value.TargetValue = default(global::System.Double);
                     }
                 }
             }
@@ -1006,12 +1103,38 @@ namespace BindTestbed
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj15_Width.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj15.Width;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Double>.Default.Equals(currentTargetValue, this.twoWayState_obj15_Width.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj15_Width.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         if (this.dataRoot.Model != null)
                         {
                             this.dataRoot.Model.StringPropAsInteger = this.obj15.Width.ToString();
                         }
+                    }
+                }
+            }
+            private void SetTwoWay_15_Width(global::Microsoft.UI.Xaml.FrameworkElement targetObj, global::System.Double targetValue)
+            {
+                this.twoWayState_obj15_Width.TargetValue = targetValue;
+                this.twoWayState_obj15_Width.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Width(targetObj, targetValue);
+                }
+                finally
+                {
+                    this.twoWayState_obj15_Width.Depth--;
+                    if (this.twoWayState_obj15_Width.Depth == 0)
+                    {
+                        this.twoWayState_obj15_Width.TargetValue = default(global::System.Double);
                     }
                 }
             }
@@ -1035,6 +1158,15 @@ namespace BindTestbed
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj17_Employee.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj17.Employee;
+                        if (global::System.Collections.Generic.EqualityComparer<global::BindTestbedModel.IEmployee>.Default.Equals(currentTargetValue, this.twoWayState_obj17_Employee.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj17_Employee.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         if (this.dataRoot.Model != null)
@@ -1047,10 +1179,36 @@ namespace BindTestbed
                     }
                 }
             }
+            private void SetTwoWay_17_Employee(global::BindTestbedModel.EmployeeTextBlock targetObj, global::BindTestbedModel.IEmployee targetValue)
+            {
+                this.twoWayState_obj17_Employee.TargetValue = targetValue;
+                this.twoWayState_obj17_Employee.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_BindTestbedModel_EmployeeTextBlock_Employee(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj17_Employee.Depth--;
+                    if (this.twoWayState_obj17_Employee.Depth == 0)
+                    {
+                        this.twoWayState_obj17_Employee.TargetValue = default(global::BindTestbedModel.IEmployee);
+                    }
+                }
+            }
             private void UpdateTwoWay_19_Employee()
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj19_Employee.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj19.Employee;
+                        if (global::System.Collections.Generic.EqualityComparer<global::BindTestbedModel.IEmployee>.Default.Equals(currentTargetValue, this.twoWayState_obj19_Employee.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj19_Employee.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         if (this.dataRoot.Model != null)
@@ -1060,6 +1218,23 @@ namespace BindTestbed
                                 this.dataRoot.Model.ThatOneGuy["You Know"] = this.obj19.Employee;
                             }
                         }
+                    }
+                }
+            }
+            private void SetTwoWay_19_Employee(global::BindTestbedModel.EmployeeTextBlock targetObj, global::BindTestbedModel.IEmployee targetValue)
+            {
+                this.twoWayState_obj19_Employee.TargetValue = targetValue;
+                this.twoWayState_obj19_Employee.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_BindTestbedModel_EmployeeTextBlock_Employee(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj19_Employee.Depth--;
+                    if (this.twoWayState_obj19_Employee.Depth == 0)
+                    {
+                        this.twoWayState_obj19_Employee.TargetValue = default(global::BindTestbedModel.IEmployee);
                     }
                 }
             }
@@ -1096,12 +1271,38 @@ namespace BindTestbed
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj27_Color.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj27.Color;
+                        if (global::System.Collections.Generic.EqualityComparer<global::Windows.UI.Color>.Default.Equals(currentTargetValue, this.twoWayState_obj27_Color.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj27_Color.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         if (this.dataRoot.Model != null)
                         {
                             this.dataRoot.Model.ColorPropWithINPC = this.obj27.Color;
                         }
+                    }
+                }
+            }
+            private void SetTwoWay_27_Color(global::Microsoft.UI.Xaml.Media.SolidColorBrush targetObj, global::Windows.UI.Color targetValue)
+            {
+                this.twoWayState_obj27_Color.TargetValue = targetValue;
+                this.twoWayState_obj27_Color.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Media_SolidColorBrush_Color(targetObj, targetValue);
+                }
+                finally
+                {
+                    this.twoWayState_obj27_Color.Depth--;
+                    if (this.twoWayState_obj27_Color.Depth == 0)
+                    {
+                        this.twoWayState_obj27_Color.TargetValue = default(global::Windows.UI.Color);
                     }
                 }
             }
