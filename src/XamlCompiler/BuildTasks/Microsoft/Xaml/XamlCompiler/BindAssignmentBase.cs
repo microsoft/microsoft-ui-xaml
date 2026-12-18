@@ -56,9 +56,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         }
 
         public virtual LanguageSpecificString ObjectDeferredAssignmentCodeName => new LanguageSpecificString(() =>
-            // An attached property can share its short name with another property bound on the same element.
+            // An attached property can share its short name, and even its owner's short type name, with another
+            // property bound on the same element, so it gets the binding's position on the element as well.
             IsAttachable && ConnectionIdElement.BindAssignments.Any(other => !ReferenceEquals(other, this) && other.MemberName == MemberName)
-                ? string.Format("{0}{1}{2}DeferredValue", ConnectionIdElement.ObjectCodeName, MemberDeclaringType.UnderlyingType.Name, MemberName)
+                ? string.Format("{0}{1}{2}DeferredValue_{3}", ConnectionIdElement.ObjectCodeName, MemberDeclaringType.UnderlyingType.Name, MemberName,
+                    ConnectionIdElement.BindAssignments.IndexOf(this as BindAssignment))
                 : string.Format("{0}{1}DeferredValue", ConnectionIdElement.ObjectCodeName, MemberName));
 
         public string MemberName => bindMember.Member.Name;
