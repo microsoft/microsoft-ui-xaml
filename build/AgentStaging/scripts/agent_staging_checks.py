@@ -147,8 +147,8 @@ def validate_pipeline_owners(owners):
         _require_positive_int(failure, key, errors, "failurePolicy.")
     if failure.get("infraFailureAction") != "notify":
         errors.append("failurePolicy.infraFailureAction must be 'notify'")
-    if failure.get("createAdoTaskOnFailure") is not True:
-        errors.append("failurePolicy.createAdoTaskOnFailure must be true")
+    if not isinstance(failure.get("createAdoTaskOnFailure"), bool):
+        errors.append("failurePolicy.createAdoTaskOnFailure must be true or false (false: Teams notifications only)")
     return errors
 
 

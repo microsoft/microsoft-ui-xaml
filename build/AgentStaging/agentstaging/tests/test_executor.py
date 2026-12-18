@@ -24,7 +24,7 @@ class Recorder:
             if name in ("create_work_item", "create_pr"):
                 return {"id": 900, "number": 900}
             if name == "get_pr":
-                return {"head": {"sha": "abc"}}
+                return {"head": {"sha": "abc"}, "merge_commit_sha": "m1"}
             return {}
         return call
 
@@ -109,18 +109,37 @@ class ExecutorTests(unittest.TestCase):
         from agentstaging import monitor
 
         pr = {"number": 55, "approvals": ["a", "b"], "requiredApprovals": 2, "mergeable": True, "headSha": "h1",
-              "expectedHeadSha": "h1", "openedAt": utc_iso(NOW), "checks": {"WinUI-GitHub-PR (OneBranch)": "success"}}
+              "mergeCommitSha": "m1", "expectedHeadSha": "h1", "openedAt": utc_iso(NOW),
+              "checks": {"WinUI-GitHub-PR (OneBranch)": "success"}}
         self.executor.run(monitor.monitor_step(pr, [], {"pr": 55}, NOW))
+        self.assertIn(("create_comment", (55, "/azp run")), [c[:2] for c in self.github.calls])
+        self.assertFalse([c for c in self.github.calls if c[0] == "merge_pr"])
+        record = self.store.get("promotions", "promote/20261211-0230").value
+        self.assertEqual(record["validationRequestedFor"], "m1")
+        run = {"id": 7, "result": "succeeded", "status": "completed", "sourceVersion": "m1", "jobs": []}
+        self.executor.run(monitor.monitor_step(pr, [run], record, NOW))
         merge = [c for c in self.github.calls if c[0] == "merge_pr"]
         self.assertEqual(merge[0][1], (55, "h1", "merge"))
+
+    def test_candidate_bound_actions_skip_when_main_moved(self):
+        self.executor.run([{"type": "merge", "pr": 55, "method": "merge", "candidate": "m0", "expectedHeadSha": "h1"},
+                           {"type": "rerun-failed-jobs", "pr": 55, "buildId": 3, "candidate": "m0"}])
+        self.assertNotIn("merge_pr", self.github.names())
+        self.assertNotIn("retry_build_failed_jobs", self.ado.names())
+
+    def test_validation_request_records_attempt_and_time(self):
+        self.executor.run([{"type": "request-pr-validation", "pr": 55, "candidate": "m1", "attempt": 2}])
+        record = self.store.get("promotions", "promote/20261211-0230").value
+        self.assertEqual((record["validationRequestedFor"], record["validationRequests"], record["validationRequestedAt"]),
+                         ("m1", 2, utc_iso(NOW)))
 
     def test_classified_build_is_not_reclassified(self):
         from agentstaging import monitor
 
-        run = {"id": 101, "result": "failed", "attempt": 1,
+        run = {"id": 101, "result": "failed", "attempt": 1, "sourceVersion": "m1",
                "jobs": [{"name": "Build x86", "result": "failed", "kind": "build"}]}
-        pr = {"number": 55, "approvals": [], "headSha": "h", "expectedHeadSha": "h", "openedAt": utc_iso(NOW),
-              "checks": {}}
+        pr = {"number": 55, "approvals": [], "headSha": "h", "mergeCommitSha": "m1", "expectedHeadSha": "h",
+              "openedAt": utc_iso(NOW), "checks": {}}
         for _ in range(3):
             record = self.store.get("promotions", "promote/20261211-0230").value
             self.executor.run(monitor.monitor_step(pr, [run], record, NOW))

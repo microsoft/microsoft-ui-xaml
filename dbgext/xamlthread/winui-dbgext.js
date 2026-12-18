@@ -508,6 +508,10 @@ class __codePointerInfo
         for (var line of output)
         {
             line = line.trim();
+            if (line.length == 0 || line.startsWith("***")) // skip anything like: *** WARNING: Unable to verify checksum for xxxx.dll
+            {
+                continue;
+            }
 
             this.__functionName = line;
             if (this.__functionName.includes('('))
@@ -524,6 +528,7 @@ class __codePointerInfo
                 this.__source = line.substring(line.indexOf('[')+1, line.indexOf(']'));
             }
 
+            this.__initialized = true;
             break;
         }
     }
@@ -704,7 +709,17 @@ function __GetErrorStringFromHRESULT(hr, includeHRESULT)
     case 0x88000fa8: errorCodeString += "AG_E_LAYOUT_CYCLE"; break;
     case 0x800f1000: errorCodeString += "E_NER_INVALID_OPERATION"; break;
     case 0x800f1001: errorCodeString += "E_NER_ARGUMENT_EXCEPTION"; break;
-    case 0x80131513: errorCodeString += "COR_E_MISSING_METHOD"; break;
+    case 0x80131509: errorCodeString += "COR_E_INVALIDOPERATION"; break;
+    case 0x80131513: errorCodeString += "COR_E_MISSINGMETHOD"; break;
+    case 0x80131522: errorCodeString += "COR_E_TYPELOAD"; break;
+    case 0x80131534: errorCodeString += "COR_E_TYPEINITIALIZATION"; break;
+    case 0x80131604: errorCodeString += "COR_E_TARGETINVOCATION"; break;
+    case 0x80131621: errorCodeString += "COR_E_FILELOAD"; break;
+    case 0x80131622: errorCodeString += "COR_E_OBJECTDISPOSED"; break;
+    case 0x80131515: errorCodeString += "COR_E_NOTSUPPORTED"; break;
+    case 0x80131502: errorCodeString += "COR_E_ARGUMENTOUTOFRANGE"; break;
+    case 0x80131511: errorCodeString += "COR_E_MISSINGFIELD"; break;
+    case 0x80131512: errorCodeString += "COR_E_MISSINGMEMBER"; break;
 
     default:
         var output = host.namespace.Debugger.Utility.Control.ExecuteCommand("!error 0n" + hr);
@@ -2447,6 +2462,95 @@ class IslandsCollection
     }
 }
 
+class XamlGlobalState
+{
+    constructor(thread)
+    {
+        this.__thread = thread;
+    }
+
+    toString()
+    {
+        try
+        {
+            var str = "";
+
+            var enabledChanges = this.OptionalChanges;
+            if (enabledChanges.compareTo(0) == 0) // compareTo safely compares u_int64 value
+            {
+                str += "No opt-ins enabled.";
+            }
+            else
+            {
+                str += "Opt-ins enabled: " + this.OptionalChangesStr;
+            }
+
+            return str;
+        }
+        catch (exp)
+        {
+            return "Error: " + exp;
+        }
+    }
+
+    get OptionalChanges()
+    {
+        var module = XAML_DLL_Module_from_thread(this.__thread);
+        var enabledChanges = host.getModuleSymbol(module, "OptionalChangeState::g_enabledChanges", "u_int64");
+        return enabledChanges;
+    }
+
+    get OptionalChangesStr()
+    {
+        try
+        {
+            var enabledChanges = this.OptionalChanges;
+
+            // TODO: Make the bits be enums or something this script can enumerate over, such as via "x" command
+            const BitIndex_IconNoGridOptimization = 0;
+            const BitIndex_OptimizeApplyStyles = 1;
+            const BitIndex_DefaultStyleOptimizations = 2;
+            const BitIndex_DeferContextFlyoutInit = 3;
+            const BitIndex_GamepadKeyRouting = 4;
+            const BitIndex_CollectionMoveNotifications = 5;
+
+            const changes = [
+                [BitIndex_IconNoGridOptimization,      "IconNoGridOptimization"],
+                [BitIndex_OptimizeApplyStyles,         "OptimizeApplyStyles"],
+                [BitIndex_DefaultStyleOptimizations,   "DefaultStyleOptimizations"],
+                [BitIndex_DeferContextFlyoutInit,      "DeferContextFlyoutInit"],
+                [BitIndex_GamepadKeyRouting,           "GamepadKeyRouting"],
+                [BitIndex_CollectionMoveNotifications, "CollectionMoveNotifications"]
+            ];
+
+            const names = [];
+            let unknownChanges = enabledChanges;
+
+            for (const [bitIndex, name] of changes)
+            {
+                const bit = new host.Int64(1).bitwiseShiftLeft(bitIndex);
+                if (enabledChanges.bitwiseAnd(bit).compareTo(0) != 0)
+                {
+                    names.push(name);
+                    unknownChanges = unknownChanges.bitwiseXor(bit);
+                }
+            }
+
+            if (unknownChanges.compareTo(0) != 0)
+            {
+                names.push("Unknown (0x" + unknownChanges.toString(16) + ")");
+            }
+
+            return names.length > 0 ? names.join(", ") : "No enabled optional changes";
+        }
+        catch (exp)
+        {
+            return "Error: " + exp;
+        }
+        return;
+    }
+}
+
 class XamlThread
 {
     constructor(thread, dxamlCore)
@@ -2526,6 +2630,12 @@ class XamlThread
         if (!this.__isHeapAvailable) { return "  -- not available --"; }
         var islands = new IslandsCollection(this.__dxamlCore.m_hCore.m_contentRootCoordinator);
         return islands;
+    }
+
+    get GlobalState()
+    {
+        if (!this.__isHeapAvailable) { return "  -- not available --"; }
+        return new XamlGlobalState(this.__thread);
     }
 
     get RenderData()
@@ -2939,8 +3049,18 @@ function dumpXamlElement(elementAddr)
         return null;
     }
 
-    var element = CreateTypedPointerInferredForAddress(elementAddr);
-    if (element == null)
+    var element = null;
+    // If a string or numeric address was passed, get the element from that address
+    if (elementAddr.toString() !== "[object Object]")
+    {
+        element = CreateTypedPointerInferredForAddress(elementAddr);
+    }
+    else
+    {
+        // Ensure the derived type is used.
+        element = __createRuntimeTypedObjectPointer(elementAddr.dereference().runtimeTypedObject);
+    }
+    if (element == null || element.isNull)
     {
         host.diagnostics.debugLog("Error: Unable detect address as core or dxaml element pointer.\n");
         return null;

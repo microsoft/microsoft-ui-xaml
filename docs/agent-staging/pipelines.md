@@ -126,6 +126,7 @@ secret `GATEKEEPER_TOKEN`; PowerShell 7). Global CLI flags go before the subcomm
 | `TEAMS_WEBHOOK_URL` | variable group |
 | `STAGING_VALIDATION_PIPELINE_ID`, `STAGING_SYNC_PIPELINE_ID`, `STAGING_PROMOTION_PIPELINE_ID`, `STAGING_CULPRIT_PIPELINE_ID`, `STAGING_REVERT_PIPELINE_ID` | variable group; ADO definition ids, set after registration |
 | `ADO_DEFAULT_ASSIGNEE` | variable group; corporate identity that ADO tasks fall back to |
+| `STAGING_GIT_NAME`, `STAGING_GIT_EMAIL` | variable group; author and committer of sync merge and revert commits (build agents have no git identity). Use a GitHub noreply address; defaults to `winui-agent-staging` when unset |
 
 ## Variables and secrets
 

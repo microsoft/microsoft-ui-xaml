@@ -7,6 +7,7 @@
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <DisableErrorReportingScopeGuard.h>
+#include <PrivateOverridesCompositionBrush.h>
 #include <collection.h>
 #include <algorithm>
 #include <wrl/wrappers/corewrappers.h>
@@ -128,44 +129,7 @@ namespace
         return border;
     }
 
-    // Outer object composed over XamlCompositionBrushBase that implements only the private overrides.
-    class XcInteropPrivateOverridesBrush : public ::Microsoft::WRL::RuntimeClass<
-        ::Microsoft::WRL::RuntimeClassFlags<::Microsoft::WRL::RuntimeClassType::WinRtClassicComMix | ::Microsoft::WRL::RuntimeClassType::InhibitWeakReference>,
-        abi_media::IXamlCompositionBrushBaseOverridesPrivate,
-        ::Microsoft::WRL::ComposableBase<abi_media::IXamlCompositionBrushBaseFactory>>
-    {
-        InspectableClass(L"Microsoft.UI.Xaml.Tests.Foundation.Graphics.XcInteropPrivateOverridesBrush", BaseTrust);
-
-    public:
-        HRESULT RuntimeClassInitialize()
-        {
-            ComPtr<abi_media::IXamlCompositionBrushBaseFactory> factory;
-            RETURN_IF_FAILED(::RoGetActivationFactory(
-                ::Microsoft::WRL::Wrappers::HStringReference(L"Microsoft.UI.Xaml.Media.XamlCompositionBrushBase").Get(),
-                IID_PPV_ARGS(&factory)));
-
-            ComPtr<IInspectable> inner;
-            ComPtr<abi_media::IXamlCompositionBrushBase> instance;
-            RETURN_IF_FAILED(factory->CreateInstance(
-                static_cast<abi_media::IXamlCompositionBrushBaseOverridesPrivate*>(this),
-                &inner,
-                &instance));
-            RETURN_IF_FAILED(SetComposableBasePointers(inner.Get(), factory.Get()));
-            return S_OK;
-        }
-
-        IFACEMETHOD(OnElementConnected)(::ABI::Microsoft::UI::Xaml::IDependencyObject* element) override
-        {
-            // Only the identity is recorded; holding the element would create a cycle through its Background.
-            m_connectedElements.push_back(Identity(element).Get());
-            return S_OK;
-        }
-
-        const std::vector<IUnknown*>& ConnectedElements() const { return m_connectedElements; }
-
-    private:
-        std::vector<IUnknown*> m_connectedElements;
-    };
+    // The outer brush with the private overrides is PrivateOverridesCompositionBrush (shared test helper).
 
     class XcInteropFakeAnimationPropertyInfo : public ::Microsoft::WRL::RuntimeClass<
         ::Microsoft::WRL::RuntimeClassFlags<::Microsoft::WRL::WinRtClassicComMix>,
@@ -374,7 +338,7 @@ void XamlCompositionInteropCoverageIntegrationTests::VerifyXamlCompositionBrushB
     TestCleanupWrapper cleanup;
     const auto& wh = TestServices::WindowHelper;
 
-    ComPtr<XcInteropPrivateOverridesBrush> outer;
+    ComPtr<PrivateOverridesCompositionBrush> outer;
     Border^ first;
     Border^ second;
     StackPanel^ panel;
@@ -385,7 +349,7 @@ void XamlCompositionInteropCoverageIntegrationTests::VerifyXamlCompositionBrushB
 
     RunOnUIThread([&]()
     {
-        VERIFY_SUCCEEDED(::Microsoft::WRL::MakeAndInitialize<XcInteropPrivateOverridesBrush>(&outer));
+        VERIFY_SUCCEEDED(::Microsoft::WRL::MakeAndInitialize<PrivateOverridesCompositionBrush>(&outer));
         ComPtr<abi_media::IBrush> abiBrush;
         if (outer)
         {

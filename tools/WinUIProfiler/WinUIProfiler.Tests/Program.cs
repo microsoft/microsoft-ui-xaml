@@ -21,6 +21,19 @@ if (args is ["--run-comparison-tests"])
     return;
 }
 
+if (args is ["--attribution-tests"])
+{
+    IntervalAttributionTests.Run();
+    return;
+}
+
+if (args is ["--attribution-trace-tests", var attributionEtl, var attributionPid])
+{
+    IntervalAttributionTests.RunTrace(Path.GetFullPath(attributionEtl),
+        int.Parse(attributionPid, System.Globalization.CultureInfo.InvariantCulture));
+    return;
+}
+
 if (args is ["--metric-integration", var metricTarget, var metricPayloads, var metricArtifacts])
 {
     if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Metric integration requires Windows.");
@@ -158,6 +171,7 @@ await CaptureLimitationTests.RunAsync();
 
 const long element = 0x1234;
 RunComparisonTests.Run();
+IntervalAttributionTests.Run();
 GpuViewTests.Run();
 DllRecordingTests.Run();
 var path = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-EventCompatibility-{Guid.NewGuid():N}.sqlite");

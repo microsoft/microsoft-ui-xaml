@@ -343,6 +343,38 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             LOG_OUTPUT(L"UniformToFill: the whole element.");
             ResizeAndVerifyCaptionArea(scene, L"Caption area", xaml_media::Stretch::UniformToFill, 640, 300);
 
+            LOG_OUTPUT(L"None in an element smaller than the video: the video is cropped to the element, which the captions use whole.");
+            VERIFY_IS_TRUE(naturalWidth > 400 && naturalHeight > 300, L"Precondition: the video is larger than 400x300");
+            ResizeAndVerifyCaptionArea(scene, L"Caption area", xaml_media::Stretch::None, 400, 300);
+
+            LOG_OUTPUT(L"UniformToFill in an element narrower than the video: the shown source columns are widened to even pixel edges.");
+            {
+                const double width = 200;
+                const double height = 300;
+                const double scale = (std::max)(width / naturalWidth, height / naturalHeight);
+                const double shownWidth = width / scale;
+                const double sourceLeft = (naturalWidth - shownWidth) / 2;
+                const int left = static_cast<int>(std::floor(sourceLeft));
+                const int right = static_cast<int>(std::ceil(sourceLeft + shownWidth));
+                LOG_OUTPUT(L"Shown source columns %.2f..%.2f", sourceLeft, sourceLeft + shownWidth);
+                VERIFY_IS_TRUE(left % 2 != 0 && right % 2 != 0, L"Precondition: both shown source edges fall on odd pixel columns");
+                VERIFY_ARE_EQUAL(naturalHeight, height / scale, L"Precondition: the whole source height is shown");
+                const double expectedX = (left - 1) / naturalWidth;
+                const double expectedWidth = ((right + 1) - (left - 1)) / naturalWidth;
+                ResizeAndVerifyCaptionArea(scene, L"Caption area", xaml_media::Stretch::UniformToFill, width, height);
+                auto player = scene.player;
+                wf::Rect sourceRect{};
+                WaitUntil([player, &sourceRect, expectedX, expectedWidth]()
+                {
+                    sourceRect = player->PlaybackSession->NormalizedSourceRect;
+                    return std::abs(sourceRect.X - expectedX) < 1e-4 && std::abs(sourceRect.Width - expectedWidth) < 1e-4;
+                }, L"the normalized source rect of the cropped video");
+                LOG_OUTPUT(L"NormalizedSourceRect %f,%f %fx%f, expected x %f width %f", sourceRect.X, sourceRect.Y, sourceRect.Width, sourceRect.Height, expectedX, expectedWidth);
+                VERIFY_IS_TRUE(std::abs(sourceRect.X - expectedX) < 1e-4, L"The source rect starts at the even column left of the shown area");
+                VERIFY_IS_TRUE(std::abs(sourceRect.Width - expectedWidth) < 1e-4, L"The source rect ends at the even column right of the shown area");
+                VERIFY_IS_TRUE(std::abs(sourceRect.Y) < 1e-4 && std::abs(sourceRect.Height - 1) < 1e-4, L"The whole source height is shown");
+            }
+
             LOG_OUTPUT(L"Two Stretch changes in one UI-thread turn: the shown cue is still drawn exactly once.");
             RunOnUIThread([&]()
             {

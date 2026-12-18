@@ -156,6 +156,10 @@ public:
 
     bool ShouldShare() const override { return true; }
 
+    _Check_return_ HRESULT HasConnectionId(
+        _In_ XamlBinaryFormatSubReader2* reader,
+        _Out_ bool* hasConnectionId) const override;
+
     // Explicitly disabling copying and assignment- don't do that, it's expensive
     // and not part of how CustonRuntimeData should be used.
     VisualStateGroupCollectionCustomRuntimeData(const VisualStateGroupCollectionCustomRuntimeData& other) = delete;
