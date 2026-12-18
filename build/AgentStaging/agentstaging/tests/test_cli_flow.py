@@ -258,5 +258,102 @@ class ReviewPrepareTests(unittest.TestCase):
         self.assertEqual(doc["failures"][0]["message"], "boom")
 
 
+class SyncMainTests(unittest.TestCase):
+    """sync-main against a local origin, on a clone with no git identity (like a build agent)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        seed, origin, self.clone = root / "seed", root / "origin.git", root / "clone"
+        seed.mkdir()
+        git(seed, "init", "-q", "-b", cli.MAIN_BRANCH)
+        git(seed, "config", "user.email", "t@example.com")
+        git(seed, "config", "user.name", "t")
+        commit(seed, "shared.txt", "base")
+        git(seed, "branch", cli.STAGING_BRANCH)
+        self.seed = seed
+        git(root, "init", "-q", "--bare", str(origin))
+        git(seed, "remote", "add", "origin", str(origin))
+        git(seed, "push", "-q", "origin", cli.MAIN_BRANCH, cli.STAGING_BRANCH)
+        git(root, "clone", "-q", str(origin), str(self.clone))
+        git(self.clone, "config", "user.useConfigOnly", "true")
+        empty = root / "empty.gitconfig"
+        empty.write_text("")
+        env = {"AGENT_STAGING_GIT_DIR": str(self.clone), "GIT_CONFIG_GLOBAL": str(empty), "GIT_CONFIG_NOSYSTEM": "1",
+               "STAGING_GIT_NAME": "sync-bot", "STAGING_GIT_EMAIL": "sync-bot@users.noreply.github.com"}
+        patcher = mock.patch.dict(os.environ, env)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for name in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
+            os.environ.pop(name, None)
+        self.github = Recorder()
+        clients = mock.patch.object(cli, "_clients", return_value=(self.github, Recorder(), None))
+        clients.start()
+        self.addCleanup(clients.stop)
+
+    def push(self, branch, path, subject):
+        git(self.seed, "checkout", "-q", branch)
+        commit(self.seed, path, subject)
+        git(self.seed, "push", "-q", "origin", branch)
+
+    def sync(self):
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), mock.patch.object(sys, "stderr", err):
+            code = cli.main(["--store", f"file:{Path(self.tmp.name) / 'state'}", "sync-main"])
+        return code, err.getvalue()
+
+    def test_merges_with_configured_identity_when_agent_has_none(self):
+        self.push(cli.STAGING_BRANCH, "staging.txt", "staging change")
+        self.push(cli.MAIN_BRANCH, "main.txt", "main change")
+        code, err = self.sync()
+        self.assertEqual(code, 0, err)
+        head = git(self.clone, "log", "-1", "--format=%an <%ae>|%cn|%P", f"origin/{cli.STAGING_BRANCH}")
+        identity, committer, parents = head.split("|")
+        self.assertEqual(identity, "sync-bot <sync-bot@users.noreply.github.com>")
+        self.assertEqual(committer, "sync-bot")
+        self.assertEqual(len(parents.split()), 2)
+        self.assertEqual(self.github.calls, [])
+
+    def test_conflict_opens_sync_pr(self):
+        self.push(cli.STAGING_BRANCH, "shared.txt", "staging edit")
+        self.push(cli.MAIN_BRANCH, "shared.txt", "main edit")
+        code, _ = self.sync()
+        self.assertEqual(code, 1)
+        self.assertEqual([c[0] for c in self.github.calls], ["create_pr"])
+
+    def test_conflict_detected_without_english_diagnostic(self):
+        self.push(cli.STAGING_BRANCH, "shared.txt", "staging edit")
+        self.push(cli.MAIN_BRANCH, "shared.txt", "main edit")
+        real_run = subprocess.run
+
+        def localized(cmd, *args, **kwargs):
+            result = real_run(cmd, *args, **kwargs)
+            if cmd[:2] == ["git", "merge"] and "--no-ff" in cmd:
+                result.stdout, result.stderr = "CONFLIT (contenu) : conflit de fusion dans shared.txt\n", ""
+            return result
+
+        with mock.patch.object(cli.subprocess, "run", side_effect=localized):
+            code, _ = self.sync()
+        self.assertEqual(code, 1)
+        self.assertEqual([c[0] for c in self.github.calls], ["create_pr"])
+
+    def test_non_conflict_merge_failure_fails_without_sync_pr(self):
+        self.push(cli.MAIN_BRANCH, "main.txt", "main change")
+        with mock.patch.dict(os.environ, {"STAGING_GIT_NAME": "", "STAGING_GIT_EMAIL": "", "GIT_AUTHOR_NAME": "",
+                                          "GIT_COMMITTER_NAME": "", "GIT_AUTHOR_EMAIL": "", "GIT_COMMITTER_EMAIL": ""}), \
+                mock.patch.object(cli, "DEFAULT_GIT_NAME", ""), mock.patch.object(cli, "DEFAULT_GIT_EMAIL", ""):
+            code, err = self.sync()
+        self.assertEqual(code, 2)
+        self.assertIn("git merge failed without conflicts", err)
+        self.assertEqual(self.github.calls, [])
+
+    def test_unexpanded_ado_macro_falls_back_to_default_identity(self):
+        with mock.patch.dict(os.environ, {"STAGING_GIT_NAME": "$(STAGING_GIT_NAME)"}):
+            env = cli._git_env()
+        self.assertEqual(env["GIT_AUTHOR_NAME"], cli.DEFAULT_GIT_NAME)
+        self.assertEqual(env["GIT_COMMITTER_EMAIL"], "sync-bot@users.noreply.github.com")
+
+
 if __name__ == "__main__":
     unittest.main()
