@@ -267,7 +267,7 @@ namespace winrt::ConditionalsCppWinRT::implementation
             this->_isInitialized = true;
         }
 
-    private:
+    protected:
         T _dataRoot;
     };
 }
