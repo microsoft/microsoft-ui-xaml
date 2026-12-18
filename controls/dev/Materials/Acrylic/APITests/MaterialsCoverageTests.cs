@@ -626,11 +626,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         "The brush should settle on a color brush of the FallbackColor set during the cross-fade");
 
                     var repaintColor = Color.FromArgb(255, 220, 40, 40);
+                    // An animated repaint (the regression this test catches) would take TintTransitionDuration. Making it long
+                    // means the repaint's elapsed time shows an unwanted animation even if the UI thread stalls and the
+                    // sampler below misses frames, since the composition animation cannot finish early.
+                    var animatedRepaintDuration = TimeSpan.FromSeconds(5);
                     CompositionBrush settled = null;
                     (int X, int Y) center = default;
                     Color before = default;
                     RunOnUIThread.Execute(() =>
                     {
+                        brush.TintTransitionDuration = animatedRepaintDuration;
                         settled = api.CompositionBrush;
                         center = GetScreenPixelAtCenter((FrameworkElement)Content);
                         before = ReadScreenPixel(center);
@@ -649,6 +654,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Color lastPixel = default;
                     var transitionPixels = new List<Color>();
                     int unreadableFrames = 0;
+                    var repaintClock = new global::System.Diagnostics.Stopwatch();
+                    TimeSpan repaintElapsed = TimeSpan.Zero;
                     bool repainted = WaitForFrameCondition(() =>
                         {
                             if (!repaintStarted)
@@ -656,6 +663,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                                 repaintStarted = true;
                                 try
                                 {
+                                    repaintClock.Start();
                                     brush.FallbackColor = repaintColor;
                                 }
                                 catch (Exception e)
@@ -678,6 +686,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             }
                             if (ColorsMatch(lastPixel, repaintColor))
                             {
+                                repaintElapsed = repaintClock.Elapsed;
                                 return true;
                             }
                             if (!ColorsMatch(lastPixel, before))
@@ -693,6 +702,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsTrue(repainted, string.Format(CultureInfo.InvariantCulture,
                         "The settled fallback brush should paint the new FallbackColor (last screen pixel {0}, unreadable frames {1})", lastPixel, unreadableFrames));
                     Verify.AreEqual(0, unreadableFrames, "The screen pixel could be read in every frame of the repaint");
+                    // With animations off the change uses the shortest allowed duration instead of TintTransitionDuration
+                    // (AcrylicBrush::MakeColorAnimation), so the new color shows long before an animated repaint could end.
+                    Log.Comment(string.Format(CultureInfo.InvariantCulture, "The new color showed {0:F0} ms after the repaint started", repaintElapsed.TotalMilliseconds));
+                    Verify.IsLessThan(repaintElapsed.TotalMilliseconds, animatedRepaintDuration.TotalMilliseconds / 2, string.Format(CultureInfo.InvariantCulture,
+                        "With animations off the FallbackColor change should not take the {0:F0} ms TintTransitionDuration", animatedRepaintDuration.TotalMilliseconds));
                     // With animations off the color change is not animated (AcrylicBrush::MakeColorAnimation uses the shortest
                     // allowed duration), so the rendered frames jump from the old color to the new one. One or two frames in
                     // between are tolerated for frame timing; an animated transition shows a color ramp over many frames.
