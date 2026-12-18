@@ -237,6 +237,7 @@ public:
     _Check_return_ HRESULT GetFlowDirection(_Out_ DirectUI::FlowDirection* flowDirection);
     _Check_return_ HRESULT GetContentRenderTransform(_Out_ CMILMatrix* pContentRenderTransform);
     _Check_return_ HRESULT GetEmptyLineBounds(_Out_ XPOINTF* lineOrigin, _Out_ float* lineHeight);
+    _Check_return_ HRESULT IsContentEmpty(_Out_ bool* isEmpty);
 
     _Check_return_ HRESULT NotifyRenderContent(
         HWRenderVisibility visibility);

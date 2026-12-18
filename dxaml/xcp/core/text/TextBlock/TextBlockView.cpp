@@ -546,9 +546,12 @@ _Check_return_ HRESULT TextBlockView::TextPositionToPixelPosition(
 
         if (dwriteTextLayout == nullptr)
         {
-            // There is no layout for empty text, or for text set since the last measure. Only empty text is laid out as
-            // one empty line (see CTextBlock::GetEmptyLineBounds); text not measured yet has nothing to report.
-            if (m_pTextBlock->GetText().GetCount() == 0)
+            // There is no layout for empty text, or for content set since the last measure, by Text or in the inlines.
+            // Only empty text is laid out as one empty line (see CTextBlock::GetEmptyLineBounds); content not measured
+            // yet has nothing to report.
+            bool isContentEmpty = false;
+            IFC_RETURN(m_pTextBlock->IsContentEmpty(&isContentEmpty));
+            if (isContentEmpty)
             {
                 XPOINTF lineOrigin;
                 float lineHeight;

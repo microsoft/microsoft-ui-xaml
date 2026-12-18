@@ -616,6 +616,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     L"  <TextBlock x:Name='emptyCenteredRun' Width='200' TextAlignment='Center' Padding='5,7,11,13'><Run Text=''/></TextBlock>"
                     L"  <TextBlock x:Name='emptyStackedText' LineHeight='28' LineStackingStrategy='BaselineToBaseline'/>"
                     L"  <TextBlock x:Name='emptyStackedRun' LineHeight='28' LineStackingStrategy='BaselineToBaseline'><Run Text=''/></TextBlock>"
+                    L"  <TextBlock x:Name='emptyGetsRun' Padding='5,7,11,13'/>"
                     L"</StackPanel>"));
                 TestServices::WindowHelper->WindowContent = rootPanel;
             });
@@ -664,6 +665,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_ARE_EQUAL(0.0f, unmeasuredRect.X, L"Text not measured yet: x is 0");
                 VERIFY_ARE_EQUAL(0.0f, unmeasuredRect.Y, L"Text not measured yet: y is 0");
                 VERIFY_ARE_EQUAL(0.0f, unmeasuredRect.Height, L"Text not measured yet: no height");
+
+                // The same for a Run added since the last measure, whether Text has been read or not.
+                auto runTextBlock = safe_cast<TextBlock^>(rootPanel->FindName(L"emptyGetsRun"));
+                auto run = ref new Run();
+                run->Text = L"Ag";
+                runTextBlock->Inlines->Append(run);
+                for (bool textRead : { false, true })
+                {
+                    if (textRead)
+                    {
+                        VERIFY_ARE_EQUAL(0, wcscmp(L"Ag", runTextBlock->Text->Data()), L"Text gives the Run's text");
+                    }
+                    const wf::Rect unmeasuredRunRect = runTextBlock->ContentStart->GetCharacterRect(LogicalDirection::Forward);
+                    LOG_OUTPUT(L"Run added, not measured yet, Text %s: %f,%f h %f", textRead ? L"read" : L"not read",
+                        unmeasuredRunRect.X, unmeasuredRunRect.Y, unmeasuredRunRect.Height);
+                    VERIFY_ARE_EQUAL(0.0f, unmeasuredRunRect.X, L"Run not measured yet: x is 0");
+                    VERIFY_ARE_EQUAL(0.0f, unmeasuredRunRect.Y, L"Run not measured yet: y is 0");
+                    VERIFY_ARE_EQUAL(0.0f, unmeasuredRunRect.Height, L"Run not measured yet: no height");
+                }
             });
             TestServices::WindowHelper->WaitForIdle();
 
@@ -673,6 +693,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 const wf::Rect measuredRect = textBlock->ContentStart->GetCharacterRect(LogicalDirection::Forward);
                 LOG_OUTPUT(L"Text set and measured: %f,%f h %f", measuredRect.X, measuredRect.Y, measuredRect.Height);
                 VERIFY_IS_GREATER_THAN(measuredRect.Height, 0.0f, L"Text measured: the rect has the line height");
+
+                auto runTextBlock = safe_cast<TextBlock^>(rootPanel->FindName(L"emptyGetsRun"));
+                const wf::Rect measuredRunRect = runTextBlock->ContentStart->GetCharacterRect(LogicalDirection::Forward);
+                LOG_OUTPUT(L"Run added and measured: %f,%f h %f", measuredRunRect.X, measuredRunRect.Y, measuredRunRect.Height);
+                VERIFY_IS_GREATER_THAN(measuredRunRect.Height, 0.0f, L"Run measured: the rect has the line height");
             });
         }
 

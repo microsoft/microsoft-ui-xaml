@@ -3158,6 +3158,23 @@ _Check_return_ HRESULT CTextBlock::GetEmptyLineBounds(_Out_ XPOINTF* lineOrigin,
     return S_OK;
 }
 
+// Whether the TextBlock has no text. Once the inlines exist they hold the content, and m_strText follows them only
+// when Text is read (see GetValue), so ask them.
+_Check_return_ HRESULT CTextBlock::IsContentEmpty(_Out_ bool* isEmpty)
+{
+    if (m_pInlines != nullptr)
+    {
+        xref_ptr<CString> text;
+        IFC_RETURN(m_pInlines->GetText(true /*insertNewlines*/, text.ReleaseAndGetAddressOf()));
+        *isEmpty = text->m_strString.GetCount() == 0;
+    }
+    else
+    {
+        *isEmpty = m_strText.GetCount() == 0;
+    }
+    return S_OK;
+}
+
 _Check_return_ HRESULT CTextBlock::DeferredCreateInlineCollection()
 {
     if (m_pInlines == nullptr)
