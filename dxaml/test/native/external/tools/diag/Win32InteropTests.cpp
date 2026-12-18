@@ -240,19 +240,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
             TestServices::WindowHelper->WaitForIdle();
 
-            LOG_OUTPUT(L"A connected source should show up as a second root.");
-            VERIFY_ARE_EQUAL(2u, callback->GetNumberOfRoots());
+            // The source's inner XamlIsland reports its own root when the source is constructed, so
+            // find the source by type rather than relying on the number of new roots.
+            LOG_OUTPUT(L"A connected source should show up as a new root.");
+            VERIFY_IS_GREATER_THAN(callback->GetNumberOfRoots(), 1u);
 
             InstanceHandle abandonedRootHandle = 0;
             for (const auto handle : callback->GetRoots())
             {
-                if (handle != appRootHandle)
+                if (handle != appRootHandle &&
+                    wcscmp(L"Microsoft.UI.Xaml.Hosting.DesktopWindowXamlSource", callback->GetElementByHandle(handle).Type) == 0)
                 {
+                    VERIFY_ARE_EQUAL(static_cast<InstanceHandle>(0), abandonedRootHandle);
                     abandonedRootHandle = handle;
-                    break;
                 }
             }
-            VERIFY_IS_TRUE(abandonedRootHandle != 0);
+            VERIFY_ARE_NOT_EQUAL(static_cast<InstanceHandle>(0), abandonedRootHandle);
 
             LOG_OUTPUT(L"Dropping the app's reference without calling Close().");
             RunOnUIThread([&]() {
