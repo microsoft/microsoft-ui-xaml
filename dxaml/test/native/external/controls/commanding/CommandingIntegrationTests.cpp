@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
@@ -12,6 +12,9 @@
 #include <EnablePseudoLoc.h>
 #include "FocusTestHelper.h"
 #include <CommonInputHelper.h>
+#include <functional>
+#include <map>
+#include <vector>
 
 using namespace ::Windows::Foundation;
 using namespace Microsoft::UI::Xaml::Tests::Common;
@@ -20,6 +23,7 @@ using namespace test_infra;
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace Commanding {
 
     // ICommand whose CanExecute result is changed by the test; every change raises CanExecuteChanged.
+    // The event keeps its own handler list so tests can count subscriptions and run code from the add accessor.
     ref class ToggleableTestCommand sealed : public xaml_input::ICommand
     {
     public:
@@ -28,7 +32,55 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             m_canExecute = canExecute;
         }
 
-        virtual event wf::EventHandler<Platform::Object^>^ CanExecuteChanged;
+        virtual event wf::EventHandler<Platform::Object^>^ CanExecuteChanged
+        {
+            ::Windows::Foundation::EventRegistrationToken add(wf::EventHandler<Platform::Object^>^ handler)
+            {
+                if (ThrowOnAdd)
+                {
+                    throw ref new Platform::NotImplementedException();
+                }
+
+                ::Windows::Foundation::EventRegistrationToken token;
+                token.Value = m_nextToken++;
+                m_handlers[token.Value] = handler;
+
+                if (OnHandlerAdded)
+                {
+                    auto onHandlerAdded = OnHandlerAdded;
+                    OnHandlerAdded = nullptr;
+                    onHandlerAdded();
+                }
+
+                return token;
+            }
+
+            void remove(::Windows::Foundation::EventRegistrationToken token)
+            {
+                m_handlers.erase(token.Value);
+
+                if (OnHandlerRemoved)
+                {
+                    auto onHandlerRemoved = OnHandlerRemoved;
+                    OnHandlerRemoved = nullptr;
+                    onHandlerRemoved();
+                }
+            }
+
+            void raise(Platform::Object^ sender, Platform::Object^ args)
+            {
+                std::vector<wf::EventHandler<Platform::Object^>^> handlers;
+                for (auto& entry : m_handlers)
+                {
+                    handlers.push_back(entry.second);
+                }
+
+                for (auto& handler : handlers)
+                {
+                    handler(sender, args);
+                }
+            }
+        }
 
         virtual bool CanExecute(Platform::Object^ parameter)
         {
@@ -45,8 +97,64 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             CanExecuteChanged(this, nullptr);
         }
 
+        void RaiseCanExecuteChangedWithNullSender()
+        {
+            CanExecuteChanged(nullptr, nullptr);
+        }
+
+        // Changes CanExecute without raising CanExecuteChanged.
+        void CanExecuteFlagForTest(bool canExecute)
+        {
+            m_canExecute = canExecute;
+        }
+
+    internal:
+        int HandlerCount()
+        {
+            return static_cast<int>(m_handlers.size());
+        }
+
+        // Run once, from inside the add / remove accessor, after the handler list is updated.
+        std::function<void()> OnHandlerAdded;
+        std::function<void()> OnHandlerRemoved;
+
+        // The add accessor throws (an ICommand that does not support CanExecuteChanged subscriptions).
+        bool ThrowOnAdd = false;
+
     private:
         bool m_canExecute;
+        long long m_nextToken = 1;
+        std::map<long long, wf::EventHandler<Platform::Object^>^> m_handlers;
+    };
+
+    // Pass-through converter that runs a one-shot callback from ConvertBack.
+    ref class CommandReplacingConverter sealed : public xaml_data::IValueConverter
+    {
+    public:
+        virtual Platform::Object^ Convert(Platform::Object^ value, ::Windows::UI::Xaml::Interop::TypeName, Platform::Object^, Platform::String^)
+        {
+            return value;
+        }
+
+        virtual Platform::Object^ ConvertBack(Platform::Object^ value, ::Windows::UI::Xaml::Interop::TypeName, Platform::Object^, Platform::String^)
+        {
+            m_convertBackCalled = true;
+            if (OnConvertBack)
+            {
+                auto onConvertBack = OnConvertBack;
+                OnConvertBack = nullptr;
+                onConvertBack();
+            }
+            return value;
+        }
+
+        property bool ConvertBackCalled { bool get() { return m_convertBackCalled; } }
+
+    internal:
+        std::function<void()> OnConvertBack;
+
+    private:
+        bool m_convertBackCalled = false;
     };
 
     bool CommandingIntegrationTests::ClassSetup()
@@ -948,6 +1056,552 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void CommandingIntegrationTests::ValidateChildCommandCanExecuteChangedOffThreadIsNotRelayed()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_input::XamlUICommand^ uiCommand;
+        ToggleableTestCommand^ childCommand;
+        int canExecuteChangedCount = 0;
+        auto canExecuteChangedRegistration = CreateSafeEventRegistration(xaml_input::XamlUICommand, CanExecuteChanged);
+
+        RunOnUIThread([&]
+        {
+            uiCommand = ref new xaml_input::XamlUICommand();
+            childCommand = ref new ToggleableTestCommand(false /* canExecute */);
+            uiCommand->Command = childCommand;
+            canExecuteChangedRegistration.Attach(uiCommand, [&canExecuteChangedCount]() { canExecuteChangedCount++; });
+        });
+
+        LOG_OUTPUT(L"The child command raises CanExecuteChanged on the test thread. We expect no exception and no CanExecuteChanged from the XamlUICommand.");
+        childCommand->SetCanExecute(true);
+        VERIFY_ARE_EQUAL(0, canExecuteChangedCount);
+
+        RunOnUIThread([&]
+        {
+            LOG_OUTPUT(L"The child command raises CanExecuteChanged on the UI thread. We expect the XamlUICommand to raise CanExecuteChanged.");
+            childCommand->SetCanExecute(false);
+            VERIFY_ARE_EQUAL(1, canExecuteChangedCount);
+
+            canExecuteChangedRegistration.Detach();
+            uiCommand = nullptr;
+            childCommand = nullptr;
+        });
+    }
+
+    void CommandingIntegrationTests::ValidateChildCommandSubscriptionFollowsReentrantCommandChange()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]
+        {
+            auto uiCommand = ref new xaml_input::XamlUICommand();
+            auto source = ref new xaml_controls::Border();
+            auto initialChild = ref new ToggleableTestCommand(false /* canExecute */);
+            auto replacedChild = ref new ToggleableTestCommand(false /* canExecute */);
+            auto finalChild = ref new ToggleableTestCommand(false /* canExecute */);
+            std::vector<ToggleableTestCommand^> children = { initialChild, replacedChild, finalChild };
+            source->Tag = initialChild;
+
+            // TwoWay binding on XamlUICommand.Command. The target change is pushed to the source from inside the
+            // target's property-changed processing; the converter replaces Command there.
+            auto converter = ref new CommandReplacingConverter();
+            auto binding = ref new xaml_data::Binding();
+            binding->Source = source;
+            binding->Path = ref new xaml::PropertyPath(L"Tag");
+            binding->Mode = xaml_data::BindingMode::TwoWay;
+            binding->Converter = converter;
+            xaml_data::BindingOperations::SetBinding(uiCommand, xaml_input::XamlUICommand::CommandProperty, binding);
+            VERIFY_ARE_EQUAL(1, initialChild->HandlerCount());
+
+            int canExecuteChangedCount = 0;
+            auto canExecuteChangedRegistration = CreateSafeEventRegistration(xaml_input::XamlUICommand, CanExecuteChanged);
+            canExecuteChangedRegistration.Attach(uiCommand, [&canExecuteChangedCount]() { canExecuteChangedCount++; });
+
+            converter->OnConvertBack = [uiCommand, finalChild]() { uiCommand->Command = finalChild; };
+
+            LOG_OUTPUT(L"Setting Command; the binding's ConvertBack replaces it with another command.");
+            uiCommand->Command = replacedChild;
+            converter->OnConvertBack = nullptr;
+            VERIFY_IS_TRUE(converter->ConvertBackCalled);
+
+            auto current = dynamic_cast<ToggleableTestCommand^>(uiCommand->Command);
+            VERIFY_IS_NOT_NULL(current);
+
+            LOG_OUTPUT(L"We expect XamlUICommand to listen only to its current child command.");
+            for (auto child : children)
+            {
+                VERIFY_ARE_EQUAL(child == current ? 1 : 0, child->HandlerCount());
+            }
+
+            for (auto child : children)
+            {
+                canExecuteChangedCount = 0;
+                child->SetCanExecute(true);
+                VERIFY_ARE_EQUAL(child == current ? 1 : 0, canExecuteChangedCount);
+            }
+
+            uiCommand->ClearValue(xaml_input::XamlUICommand::CommandProperty);
+        });
+    }
+    void CommandingIntegrationTests::ValidateReleasedXamlUICommandUnsubscribesFromChildCommand()
+    {
+        TestCleanupWrapper cleanup;
+
+        ToggleableTestCommand^ childCommand;
+        xaml_input::XamlUICommand^ liveCommand;
+        int liveNotificationCount = 0;
+        auto canExecuteChangedRegistration = CreateSafeEventRegistration(xaml_input::XamlUICommand, CanExecuteChanged);
+
+        RunOnUIThread([&]
+        {
+            childCommand = ref new ToggleableTestCommand(false /* canExecute */);
+
+            auto released1 = ref new xaml_input::XamlUICommand();
+            released1->Command = childCommand;
+            liveCommand = ref new xaml_input::XamlUICommand();
+            liveCommand->Command = childCommand;
+            auto released2 = ref new xaml_input::XamlUICommand();
+            released2->Command = childCommand;
+            VERIFY_ARE_EQUAL(3, childCommand->HandlerCount());
+
+            canExecuteChangedRegistration.Attach(liveCommand, [&liveNotificationCount]() { liveNotificationCount++; });
+            LOG_OUTPUT(L"Releasing two of the three XamlUICommands that share the child command.");
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            LOG_OUTPUT(L"We expect the released XamlUICommands to have removed their handlers from the child command.");
+            VERIFY_ARE_EQUAL(1, childCommand->HandlerCount());
+
+            LOG_OUTPUT(L"The child command raises CanExecuteChanged with a null sender. We expect only the live XamlUICommand to notify, once.");
+            childCommand->RaiseCanExecuteChangedWithNullSender();
+            VERIFY_ARE_EQUAL(1, liveNotificationCount);
+
+            canExecuteChangedRegistration.Detach();
+            liveCommand = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            VERIFY_ARE_EQUAL(0, childCommand->HandlerCount());
+            childCommand->RaiseCanExecuteChangedWithNullSender();
+            childCommand = nullptr;
+        });
+    }
+    void CommandingIntegrationTests::ValidateChildCommandThatRejectsHandlerCanStillBeSet()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]
+        {
+            auto uiCommand = ref new xaml_input::XamlUICommand();
+            auto childCommand = ref new ToggleableTestCommand(false /* canExecute */);
+            childCommand->ThrowOnAdd = true;
+
+            LOG_OUTPUT(L"Setting Command to a command whose CanExecuteChanged add accessor throws. We expect no exception.");
+            HRESULT setResult = S_OK;
+            try
+            {
+                uiCommand->Command = childCommand;
+            }
+            catch (Platform::Exception^ e)
+            {
+                setResult = e->HResult;
+            }
+            VERIFY_ARE_EQUAL(S_OK, setResult);
+            VERIFY_IS_TRUE(dynamic_cast<ToggleableTestCommand^>(uiCommand->Command) == childCommand);
+            VERIFY_ARE_EQUAL(0, childCommand->HandlerCount());
+
+            LOG_OUTPUT(L"CanExecute still uses the child command.");
+            VERIFY_IS_FALSE(uiCommand->CanExecute(nullptr));
+            childCommand->CanExecuteFlagForTest(true);
+            VERIFY_IS_TRUE(uiCommand->CanExecute(nullptr));
+
+            uiCommand->Command = nullptr;
+            VERIFY_IS_NULL(uiCommand->Command);
+        });
+    }
+
+    void CommandingIntegrationTests::ValidateChildCommandAddAccessorClearingCommand()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]
+        {
+            auto uiCommand = ref new xaml_input::XamlUICommand();
+            auto childCommand = ref new ToggleableTestCommand(false /* canExecute */);
+
+            int canExecuteChangedCount = 0;
+            auto canExecuteChangedRegistration = CreateSafeEventRegistration(xaml_input::XamlUICommand, CanExecuteChanged);
+            canExecuteChangedRegistration.Attach(uiCommand, [&canExecuteChangedCount]() { canExecuteChangedCount++; });
+
+            childCommand->OnHandlerAdded = [uiCommand]() { uiCommand->Command = nullptr; };
+
+            LOG_OUTPUT(L"Setting Command; the child command's add accessor clears XamlUICommand.Command.");
+            uiCommand->Command = childCommand;
+            VERIFY_IS_NULL(uiCommand->Command);
+
+            LOG_OUTPUT(L"We expect XamlUICommand not to stay subscribed to the cleared child command.");
+            VERIFY_ARE_EQUAL(0, childCommand->HandlerCount());
+
+            LOG_OUTPUT(L"Setting Command again. We expect one subscription and a relayed CanExecuteChanged.");
+            uiCommand->Command = childCommand;
+            VERIFY_ARE_EQUAL(1, childCommand->HandlerCount());
+            canExecuteChangedCount = 0;
+            childCommand->SetCanExecute(true);
+            VERIFY_ARE_EQUAL(1, canExecuteChangedCount);
+
+            uiCommand->Command = nullptr;
+            VERIFY_ARE_EQUAL(0, childCommand->HandlerCount());
+        });
+    }
+
+    void CommandingIntegrationTests::ValidateSelfOrCyclicChildCommandDoesNotRelayRecursively()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]
+        {
+            auto uiCommand = ref new xaml_input::XamlUICommand();
+            int selfCommandNotificationCount = 0;
+            bool recursiveNotificationDetected = false;
+            auto canExecuteChangedRegistration = CreateSafeEventRegistration(xaml_input::XamlUICommand, CanExecuteChanged);
+            canExecuteChangedRegistration.Attach(uiCommand, [&]()
+            {
+                if (uiCommand->Command == uiCommand && ++selfCommandNotificationCount == 10)
+                {
+                    // Break the relay cycle before it overflows the stack; clearing also raises an event.
+                    recursiveNotificationDetected = true;
+                    uiCommand->Command = nullptr;
+                }
+            });
+
+            LOG_OUTPUT(L"Assigning a self child must not start a recursive event relay. Neither CanExecute nor Execute is invoked.");
+            uiCommand->Command = uiCommand;
+            int notificationsForAssignment = selfCommandNotificationCount;
+            bool selfCommandWasStored = uiCommand->Command == uiCommand;
+            uiCommand->Command = nullptr;
+            canExecuteChangedRegistration.Detach();
+
+            VERIFY_IS_FALSE(recursiveNotificationDetected);
+            VERIFY_IS_TRUE(selfCommandWasStored);
+            LOG_OUTPUT(L"We expect exactly one notification for the Command change: the relay back to itself is not repeated.");
+            VERIFY_ARE_EQUAL(1, notificationsForAssignment);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            auto first = ref new xaml_input::XamlUICommand();
+            auto second = ref new xaml_input::XamlUICommand();
+            int firstNotificationCount = 0;
+            bool recursiveNotificationDetected = false;
+            auto canExecuteChangedRegistration = CreateSafeEventRegistration(xaml_input::XamlUICommand, CanExecuteChanged);
+            canExecuteChangedRegistration.Attach(first, [&]()
+            {
+                if (++firstNotificationCount == 10)
+                {
+                    // Break the relay cycle before it overflows the stack.
+                    recursiveNotificationDetected = true;
+                    second->Command = nullptr;
+                }
+            });
+
+            int secondNotificationCount = 0;
+            auto secondCanExecuteChangedRegistration = CreateSafeEventRegistration(xaml_input::XamlUICommand, CanExecuteChanged);
+            secondCanExecuteChangedRegistration.Attach(second, [&secondNotificationCount]() { secondNotificationCount++; });
+
+            LOG_OUTPUT(L"Making two XamlUICommands each other's child Command, then notifying one of them.");
+            first->Command = second;
+            second->Command = first;
+            firstNotificationCount = 0;
+            secondNotificationCount = 0;
+            first->NotifyCanExecuteChanged();
+            VERIFY_IS_FALSE(recursiveNotificationDetected);
+            LOG_OUTPUT(L"We expect each command to notify exactly once: the second relays the first, and the relay back to the first is not repeated.");
+            VERIFY_ARE_EQUAL(1, firstNotificationCount);
+            VERIFY_ARE_EQUAL(1, secondNotificationCount);
+
+            second->Command = nullptr;
+            first->Command = nullptr;
+            canExecuteChangedRegistration.Detach();
+            secondCanExecuteChangedRegistration.Detach();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void CommandingIntegrationTests::ValidateButtonFollowsChainedStandardUICommandChild()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::Button, Loaded);
+
+        xaml_controls::Button^ button;
+        xaml_input::StandardUICommand^ standardCommand;
+        ToggleableTestCommand^ childCommand;
+
+        RunOnUIThread([&]
+        {
+            childCommand = ref new ToggleableTestCommand(false /* canExecute */);
+
+            standardCommand = ref new xaml_input::StandardUICommand(xaml_input::StandardUICommandKind::Copy);
+            standardCommand->Command = childCommand;
+
+            auto outerCommand = ref new xaml_input::XamlUICommand();
+            outerCommand->Command = standardCommand;
+
+            button = ref new xaml_controls::Button();
+            button->Command = outerCommand;
+
+            loadedRegistration.Attach(button, [loadedEvent]() { loadedEvent->Set(); });
+            TestServices::WindowHelper->WindowContent = button;
+        });
+
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            VERIFY_IS_FALSE(button->IsEnabled);
+
+            LOG_OUTPUT(L"The app command changes CanExecute to true. We expect the Button to be enabled through both wrappers.");
+            childCommand->SetCanExecute(true);
+            VERIFY_IS_TRUE(button->IsEnabled);
+
+            childCommand->SetCanExecute(false);
+            VERIFY_IS_FALSE(button->IsEnabled);
+        });
+    }
+
+    void CommandingIntegrationTests::ValidateStandardUICommandKeepsChildSubscriptionWhenKindChanges()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]
+        {
+            auto childCommand = ref new ToggleableTestCommand(false /* canExecute */);
+            auto standardCommand = ref new xaml_input::StandardUICommand(xaml_input::StandardUICommandKind::Copy);
+            standardCommand->Command = childCommand;
+
+            int canExecuteChangedCount = 0;
+            auto canExecuteChangedRegistration = CreateSafeEventRegistration(xaml_input::StandardUICommand, CanExecuteChanged);
+            canExecuteChangedRegistration.Attach(standardCommand, [&canExecuteChangedCount]() { canExecuteChangedCount++; });
+
+            childCommand->SetCanExecute(true);
+            VERIFY_ARE_EQUAL(1, canExecuteChangedCount);
+
+            LOG_OUTPUT(L"Changing StandardUICommand.Kind. We expect the StandardUICommand to keep listening to its child command.");
+            standardCommand->Kind = xaml_input::StandardUICommandKind::Paste;
+            VERIFY_ARE_EQUAL(1, childCommand->HandlerCount());
+
+            canExecuteChangedCount = 0;
+            childCommand->SetCanExecute(false);
+            VERIFY_ARE_EQUAL(1, canExecuteChangedCount);
+            VERIFY_IS_FALSE(standardCommand->CanExecute(nullptr));
+
+            canExecuteChangedRegistration.Detach();
+            standardCommand->Command = nullptr;
+            VERIFY_ARE_EQUAL(0, childCommand->HandlerCount());
+        });
+    }
+
+    void CommandingIntegrationTests::ValidateButtonFollowsChildChangeMadeByCanExecuteChangedListener()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::Button, Loaded);
+        auto canExecuteChangedRegistration = CreateSafeEventRegistration(xaml_input::XamlUICommand, CanExecuteChanged);
+
+        xaml_controls::Button^ button;
+        xaml_input::XamlUICommand^ uiCommand;
+        ToggleableTestCommand^ childCommand;
+
+        RunOnUIThread([&]
+        {
+            childCommand = ref new ToggleableTestCommand(false /* canExecute */);
+            uiCommand = ref new xaml_input::XamlUICommand();
+            uiCommand->Command = childCommand;
+
+            button = ref new xaml_controls::Button();
+            button->Command = uiCommand;
+
+            loadedRegistration.Attach(button, [loadedEvent]() { loadedEvent->Set(); });
+            TestServices::WindowHelper->WindowContent = button;
+        });
+
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            VERIFY_IS_FALSE(button->IsEnabled);
+
+            // Added after the Button's handler, so it runs after the Button has read CanExecute. Each time it runs it
+            // applies the next queued CanExecute value to the child command (which raises CanExecuteChanged again).
+            std::vector<bool> valuesToApply;
+            canExecuteChangedRegistration.Attach(uiCommand, [&]()
+            {
+                if (!valuesToApply.empty())
+                {
+                    bool value = valuesToApply.front();
+                    valuesToApply.erase(valuesToApply.begin());
+                    childCommand->SetCanExecute(value);
+                }
+            });
+
+            LOG_OUTPUT(L"The app command changes CanExecute to true; a listener sets it back to false while the event is raised.");
+            valuesToApply = { false };
+            childCommand->SetCanExecute(true);
+            VERIFY_IS_TRUE(valuesToApply.empty());
+            LOG_OUTPUT(L"We expect the Button to show the final state: disabled.");
+            VERIFY_IS_FALSE(button->IsEnabled);
+
+            LOG_OUTPUT(L"The app command changes CanExecute to true; the listener sets it to false, then back to true.");
+            valuesToApply = { false, true };
+            childCommand->SetCanExecute(true);
+            VERIFY_IS_TRUE(valuesToApply.empty());
+            LOG_OUTPUT(L"We expect the Button to show the final state: enabled.");
+            VERIFY_IS_TRUE(childCommand->CanExecute(nullptr));
+            VERIFY_IS_TRUE(button->IsEnabled);
+
+            canExecuteChangedRegistration.Detach();
+            childCommand->SetCanExecute(false);
+            VERIFY_IS_FALSE(button->IsEnabled);
+        });
+    }
+
+    void CommandingIntegrationTests::ValidateCommandReplacedFromChildRemoveAccessorOrListener()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::Button, Loaded);
+        auto canExecuteChangedRegistration = CreateSafeEventRegistration(xaml_input::XamlUICommand, CanExecuteChanged);
+
+        xaml_controls::Button^ button;
+        xaml_input::XamlUICommand^ uiCommand;
+        ToggleableTestCommand^ first;
+        ToggleableTestCommand^ second;
+        ToggleableTestCommand^ third;
+
+        RunOnUIThread([&]
+        {
+            first = ref new ToggleableTestCommand(false /* canExecute */);
+            second = ref new ToggleableTestCommand(false /* canExecute */);
+            third = ref new ToggleableTestCommand(true /* canExecute */);
+            uiCommand = ref new xaml_input::XamlUICommand();
+            uiCommand->Command = first;
+
+            button = ref new xaml_controls::Button();
+            button->Command = uiCommand;
+
+            loadedRegistration.Attach(button, [loadedEvent]() { loadedEvent->Set(); });
+            TestServices::WindowHelper->WindowContent = button;
+        });
+
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            VERIFY_IS_FALSE(button->IsEnabled);
+
+            LOG_OUTPUT(L"Replacing Command; the old child's remove accessor sets Command to a third command.");
+            first->OnHandlerRemoved = [&]() { uiCommand->Command = third; };
+            uiCommand->Command = second;
+            VERIFY_IS_TRUE(dynamic_cast<ToggleableTestCommand^>(uiCommand->Command) == third);
+            VERIFY_ARE_EQUAL(0, first->HandlerCount());
+            VERIFY_ARE_EQUAL(0, second->HandlerCount());
+            VERIFY_ARE_EQUAL(1, third->HandlerCount());
+            LOG_OUTPUT(L"We expect the Button to follow the third command (CanExecute true).");
+            VERIFY_IS_TRUE(button->IsEnabled);
+            third->SetCanExecute(false);
+            VERIFY_IS_FALSE(button->IsEnabled);
+
+            LOG_OUTPUT(L"A CanExecuteChanged listener sets Command to another command while the event is raised.");
+            bool replacedByListener = false;
+            canExecuteChangedRegistration.Attach(uiCommand, [&]()
+            {
+                if (!replacedByListener)
+                {
+                    replacedByListener = true;
+                    uiCommand->Command = first;
+                }
+            });
+            third->SetCanExecute(true);
+            VERIFY_IS_TRUE(replacedByListener);
+            VERIFY_IS_TRUE(dynamic_cast<ToggleableTestCommand^>(uiCommand->Command) == first);
+            VERIFY_ARE_EQUAL(1, first->HandlerCount());
+            VERIFY_ARE_EQUAL(0, third->HandlerCount());
+            LOG_OUTPUT(L"We expect the Button to follow the new command (CanExecute false), and then its changes.");
+            VERIFY_IS_FALSE(button->IsEnabled);
+            canExecuteChangedRegistration.Detach();
+            first->SetCanExecute(true);
+            VERIFY_IS_TRUE(button->IsEnabled);
+            third->SetCanExecute(false);
+            VERIFY_IS_TRUE(button->IsEnabled);
+        });
+    }
+
+    void CommandingIntegrationTests::ValidateNotifyCanExecuteChangedWorkaroundStillWorks()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::Button, Loaded);
+        auto canExecuteChangedRegistration = CreateSafeEventRegistration(xaml_input::XamlUICommand, CanExecuteChanged);
+
+        xaml_controls::Button^ button;
+        xaml_input::XamlUICommand^ uiCommand;
+        ToggleableTestCommand^ childCommand;
+        ::Windows::Foundation::EventRegistrationToken workaroundToken;
+
+        RunOnUIThread([&]
+        {
+            childCommand = ref new ToggleableTestCommand(false /* canExecute */);
+            uiCommand = ref new xaml_input::XamlUICommand();
+            uiCommand->Command = childCommand;
+
+            // The workaround apps used before XamlUICommand relayed CanExecuteChanged.
+            xaml_input::XamlUICommand^ captured = uiCommand;
+            workaroundToken = childCommand->CanExecuteChanged += ref new wf::EventHandler<Platform::Object^>(
+                [captured](Platform::Object^, Platform::Object^) { captured->NotifyCanExecuteChanged(); });
+
+            button = ref new xaml_controls::Button();
+            button->Command = uiCommand;
+
+            loadedRegistration.Attach(button, [loadedEvent]() { loadedEvent->Set(); });
+            TestServices::WindowHelper->WindowContent = button;
+        });
+
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            VERIFY_IS_FALSE(button->IsEnabled);
+
+            int canExecuteChangedCount = 0;
+            canExecuteChangedRegistration.Attach(uiCommand, [&canExecuteChangedCount]() { canExecuteChangedCount++; });
+
+            LOG_OUTPUT(L"The app command changes CanExecute; the app also calls XamlUICommand.NotifyCanExecuteChanged from its own handler.");
+            childCommand->SetCanExecute(true);
+            LOG_OUTPUT(L"We expect the Button to be enabled, with one notification from the app and one from the relay.");
+            VERIFY_IS_TRUE(button->IsEnabled);
+            VERIFY_ARE_EQUAL(2, canExecuteChangedCount);
+
+            childCommand->SetCanExecute(false);
+            VERIFY_IS_FALSE(button->IsEnabled);
+
+            canExecuteChangedRegistration.Detach();
+            childCommand->CanExecuteChanged -= workaroundToken;
+        });
+    }
     void CommandingIntegrationTests::ValidateAppBarButtonFollowsChildCommandCanExecuteChanged()
     {
         // GitHub #8906: AppBarButton.Command is a XamlUICommand whose Command is an app ICommand.
