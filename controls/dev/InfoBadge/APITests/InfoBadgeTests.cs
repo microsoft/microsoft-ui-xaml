@@ -30,6 +30,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void InfoBadgeDisplayKindTest()
         {
+            Verify.Fail("Staging pilot drill: intentional failure (reverted by the pilot)");
             InfoBadge infoBadge = null;
             SymbolIconSource symbolIconSource = null;
             RunOnUIThread.Execute(() =>
