@@ -437,6 +437,40 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_AppxPackageLibrary_PacksXbfWithoutPrefix()
+        {
+            // With AppxPackage=true the MRT Core targets don't prefix payload paths with PriInitialPath, so the .pri names
+            // Themes\Generic.xbf.
+            var files = Pack(new[] { "AppxPackage=true", "PrependPriInitialPath=True", "PriInitialPath=LibraryResources",
+                    "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=TRUE" },
+                new[] { @"Themes\Generic.xbf" },
+                @"Themes\Generic.xaml");
+
+            AssertPacked(files, @"Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+            AssertNotPacked(files, @"LibraryResources\Themes\Generic.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_BuiltProjectOutputGroupKeepsItsXbfAfterPack()
+        {
+            // The pack hook takes other .xbf items out of BuiltProjectOutputGroupOutput only while NuGet reads it; a later
+            // reader of the output group in the same project instance still sees them.
+            var files = PackWithProjectXml(
+                "<ItemGroup><BuiltProjectOutputGroupOutput Include='$(XamlGeneratedOutputPath)Themes\\Generic.xbf' " +
+                "TargetPath='PackLib\\Themes\\Generic.xbf' FinalOutputPath='$(XamlGeneratedOutputPath)Themes\\Generic.xbf' /></ItemGroup>" +
+                "<Target Name='CheckLaterOutputGroup' BeforeTargets='ReportPackedFiles' DependsOnTargets='_GetBuildOutputFilesWithTfm;BuiltProjectOutputGroup'>" +
+                "<ItemGroup><_LaterXbfOutput Include='@(BuiltProjectOutputGroupOutput)' Condition=\"'%(BuiltProjectOutputGroupOutput.Extension)'=='.xbf'\" /></ItemGroup>" +
+                "<Error Condition=\"'@(_LaterXbfOutput)'==''\" Text='BuiltProjectOutputGroupOutput lost its .xbf item.' />" +
+                "</Target>",
+                new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf" },
+                @"Themes\Generic.xaml");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+            Assert.AreEqual(1, files.Count(f => f.TargetPath.EndsWith(".xbf", StringComparison.OrdinalIgnoreCase)), "Expected one .xbf. Packed: " + Describe(files));
+        }
+
+        [TestMethod]
         public void Pack_IncludeXamlFilesInNugetPackageFalse_DoesNotPackXbf()
         {
             var files = Pack(new[] { "IncludeXamlFilesInNugetPackage=false", "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
