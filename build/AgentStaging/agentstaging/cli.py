@@ -292,17 +292,31 @@ def release_validation_lock(store, run_id, now):
         store.update("locks", LOCK_KEY, lambda v: dict(v, released=True, releasedAt=utc_iso(now)))
 
 
+def holds_validation_lock(store, run_id):
+    stored = store.get("locks", LOCK_KEY)
+    return bool(stored) and stored.value.get("runId") == str(run_id) and not stored.value.get("released")
+
+
 def cmd_validation_plan(args):
     from . import area_tests, controller
 
     store = _store(args)
     state = load_state(store)
     run, reason = controller.should_run(state, args.head, now_utc(), force=args.force)
+    lock_run_id = ""
     if run and args.run_id:
         _, ado, _ = _clients(args)
         locked, why = acquire_validation_lock(store, args.run_id, now_utc(), _ado_run_status(ado))
         if not locked:
             run, reason = False, why
+        else:
+            # A Finish may have recorded this head between the first read and taking the lock: decide again.
+            state = load_state(store)
+            run, reason = controller.should_run(state, args.head, now_utc(), force=args.force)
+            if run:
+                lock_run_id = str(args.run_id)
+            else:
+                release_validation_lock(store, args.run_id, now_utc())
     commits = window(state.lkgSha or fork_base(args.head), args.head) if run else []
     selectors = set()
     if commits:
@@ -315,7 +329,7 @@ def cmd_validation_plan(args):
 
     plan = {"run": run, "reason": reason, "headSha": args.head, "lkgSha": state.lkgSha,
             "window": [c.to_dict() for c in commits], "selectors": sorted(selectors),
-            "bvtQuery": bvt_query(config.load_bvt_manifest())}
+            "bvtQuery": bvt_query(config.load_bvt_manifest()), "lockRunId": lock_run_id}
     _write_json(args.out, plan)
     print(f"##vso[task.setvariable variable=StagingRun;isOutput=true]{'true' if run else 'false'}")
     print(f"plan: run={run} reason={reason} window={len(commits)} selectors={len(selectors)}")
@@ -365,6 +379,11 @@ def cmd_validation_finish(args):
     now = now_utc()
     try:
         plan = _read_json(args.plan)
+        lease = plan.get("lockRunId")
+        if lease and not holds_validation_lock(store, lease):
+            # A retried Finish after another run took the lock must not touch state, the LKG or the lock.
+            print(f"##vso[task.logissue type=error]run {lease} no longer holds the validation lock; nothing recorded")
+            return 1
         run = build_validation_run(plan, args.results, args.run_id, args.url, now)
         if run.result == RESULT_FAIL:
             run.failureType = classifier.classify_run(run, classifier.DEFAULT_INFRA_SIGNATURES)

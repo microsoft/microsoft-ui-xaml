@@ -227,6 +227,31 @@ class ValidationFlowTests(unittest.TestCase):
         self.cli("validation-plan", "--head", head, "--out", str(other), "--run-id", "201", "--force")
         self.assertTrue(json.loads(other.read_text())["run"])
 
+    def test_retried_finish_after_takeover_records_nothing(self):
+        head = commit(self.repo, "src/b.cpp", "Change (#707)")
+        path = Path(self.tmp.name) / "pa.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "700")
+        self.assertEqual(json.loads(path.read_text())["lockRunId"], "700")
+        before = self.store.get("state", "pipeline").value
+        locked, _ = cli.acquire_validation_lock(self.store, "701", cli.now_utc(), lambda _: "completed")
+        self.assertTrue(locked)
+        code, _ = self.finish(path, 700)
+        self.assertEqual(code, 1)
+        self.assertEqual(self.store.get("state", "pipeline").value, before)
+        self.assertEqual(self.store.list("runs"), [])
+        lock = self.store.get("locks", cli.LOCK_KEY).value
+        self.assertEqual((lock["runId"], lock["released"]), ("701", False))
+
+    def test_plan_rechecks_after_taking_the_lock(self):
+        head = commit(self.repo, "src/c.cpp", "Change (#708)")
+        path = Path(self.tmp.name) / "pb.json"
+        decisions = iter([(True, "new commits"), (False, "head already validated")])
+        with mock.patch("agentstaging.controller.should_run", side_effect=lambda *a, **k: next(decisions)):
+            self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "800")
+        plan = json.loads(path.read_text())
+        self.assertEqual((plan["run"], plan["lockRunId"]), (False, ""))
+        self.assertTrue(self.store.get("locks", cli.LOCK_KEY).value["released"])
+
     def test_build_failure_plans_no_test_probes(self):
         head = commit(self.repo, "src/a.cpp", "Change (#706)")
         plan_path, _ = self.plan(head)

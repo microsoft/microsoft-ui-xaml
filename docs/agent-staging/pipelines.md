@@ -65,7 +65,7 @@ when the holder's ADO run has completed; it is never taken over while that run i
 and only when ADO can't be asked does it fall back to expiring after 6 hours.
 
 Plan contract read by `Set-PlanOutputs.ps1`:
-`{ "run": bool, "reason": str, "head": sha, "lkgSha": sha, "selectors": [str], "window": [StagingCommit] }`.
+`{ "run": bool, "reason": str, "head": sha, "lkgSha": sha, "selectors": [str], "window": [StagingCommit], "lockRunId": str }`. `lockRunId` is the run that holds the store lock for this plan; `validation-finish` records nothing (exit 1) unless that run still holds it, so a retried Finish after another run took the lock changes no state. After taking the lock, `validation-plan` re-reads the state and skips (releasing the lock) if the head was validated meanwhile.
 When `selectors` is missing, the union of `window[*].tests` is used. A selector starting with `@`, `(` or `NOT` is a
 TAEF expression; anything else is a test name (`@Name='<name>'`).
 
