@@ -18,6 +18,10 @@
 #include <CustomDependencyProperty.h>
 #include <ValueBuffer.h>
 #include <DoubleUtil.h>
+#include <XcpAllocation.h>
+#include <XamlProfilerTracing.h>
+#include <StructPropertyValue.h>
+#include <wil\resource.h>
 
 using namespace DirectUI;
 using namespace Microsoft::UI::Xaml::Tests::Metadata;
@@ -390,6 +394,130 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_SUCCEEDED(obj->GetEffectiveValueInSparseStorage(&dp, &result));
         VERIFY_ARE_EQUAL(valueDouble, result.GetType());
         VERIFY_ARE_EQUAL(42.0, result.AsDouble());
+    }
+
+    void PropertySystemUnitTests::SparseStructReadsReturnIndependentValues()
+    {
+        auto obj = make_xref<CDependencyObject>();
+        MockDependencyProperty paddingDP(KnownPropertyIndex::Grid_Padding);
+        MockDependencyProperty radiusDP(KnownPropertyIndex::Grid_CornerRadius);
+        const XTHICKNESS thickness{ 1, 2, 3, 4 };
+        const XCORNERRADIUS radius{ 5, 6, 7, 8 };
+
+        VERIFY_IS_TRUE(XTHICKNESS{} == PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*obj, paddingDP.GetIndex()));
+        VERIFY_IS_TRUE(XCORNERRADIUS{} == PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*obj, radiusDP.GetIndex()));
+
+        CValue value;
+        value.SetThickness(new XTHICKNESS(thickness));
+        VERIFY_SUCCEEDED(obj->SetEffectiveValueInSparseStorage(&paddingDP, value));
+        value.SetCornerRadius(new XCORNERRADIUS(radius));
+        VERIFY_SUCCEEDED(obj->SetEffectiveValueInSparseStorage(&radiusDP, value));
+        value.Unset();
+
+        auto thicknessRead = PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*obj, paddingDP.GetIndex());
+        const auto radiusRead = PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*obj, radiusDP.GetIndex());
+        CValue retainedThickness;
+        CValue retainedRadius;
+        VERIFY_SUCCEEDED(obj->GetValueByIndex(paddingDP.GetIndex(), &retainedThickness));
+        VERIFY_SUCCEEDED(obj->GetValueByIndex(radiusDP.GetIndex(), &retainedRadius));
+
+        thicknessRead.left = 99;
+        VERIFY_IS_TRUE(thickness == PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*obj, paddingDP.GetIndex()));
+        thicknessRead = thickness;
+
+        value.SetThickness(new XTHICKNESS{ 9, 10, 11, 12 });
+        VERIFY_SUCCEEDED(obj->SetEffectiveValueInSparseStorage(&paddingDP, value));
+        value.SetCornerRadius(new XCORNERRADIUS{ 13, 14, 15, 16 });
+        VERIFY_SUCCEEDED(obj->SetEffectiveValueInSparseStorage(&radiusDP, value));
+        VERIFY_IS_TRUE(*value.AsCornerRadius() == PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*obj, radiusDP.GetIndex()));
+
+        VERIFY_SUCCEEDED(obj->ClearEffectiveValueInSparseStorage(&paddingDP));
+        VERIFY_SUCCEEDED(obj->ClearEffectiveValueInSparseStorage(&radiusDP));
+        VERIFY_IS_TRUE(XTHICKNESS{} == PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*obj, paddingDP.GetIndex()));
+        VERIFY_IS_TRUE(XCORNERRADIUS{} == PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*obj, radiusDP.GetIndex()));
+
+        value.SetThickness(new XTHICKNESS{ 17, 18, 19, 20 });
+        VERIFY_SUCCEEDED(obj->SetEffectiveValueInSparseStorage(&paddingDP, value));
+        value.SetCornerRadius(new XCORNERRADIUS{ 21, 22, 23, 24 });
+        VERIFY_SUCCEEDED(obj->SetEffectiveValueInSparseStorage(&radiusDP, value));
+        obj.reset();
+
+        VERIFY_IS_TRUE(thickness == thicknessRead);
+        VERIFY_IS_TRUE(radius == radiusRead);
+        VERIFY_IS_TRUE(thickness == *retainedThickness.AsThickness());
+        VERIFY_IS_TRUE(radius == *retainedRadius.AsCornerRadius());
+    }
+
+    void PropertySystemUnitTests::StructReadsUseTheNormalGetterForOtherStorage()
+    {
+        class StructValueObject : public CDependencyObject
+        {
+        public:
+            XTHICKNESS thickness{ 1, 2, 3, 4 };
+            XCORNERRADIUS radius{ 5, 6, 7, 8 };
+            unsigned reads = 0;
+
+            _Check_return_ HRESULT GetValue(_In_ const CDependencyProperty* dp, _Out_ CValue* value) override
+            {
+                ++reads;
+                MockDependencyProperty fieldDP(dp->GetIndex());
+                fieldDP.SetFlags(MetaDataPropertyInfoFlags::None);
+                fieldDP.offset = dp->GetIndex() == KnownPropertyIndex::Border_BorderThickness
+                    ? OFFSET(StructValueObject, thickness)
+                    : OFFSET(StructValueObject, radius);
+                IFC_RETURN(CDependencyObject::GetValue(&fieldDP, value));
+                return S_OK;
+            }
+        };
+
+        auto obj = make_xref<StructValueObject>();
+        const auto thickness = PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*obj, KnownPropertyIndex::Border_BorderThickness);
+        const auto radius = PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*obj, KnownPropertyIndex::Border_CornerRadius);
+        VERIFY_ARE_EQUAL(2u, obj->reads);
+        VERIFY_IS_TRUE(thickness == obj->thickness);
+        VERIFY_IS_TRUE(radius == obj->radius);
+        obj.reset();
+        VERIFY_ARE_EQUAL(1.0f, thickness.left);
+        VERIFY_ARE_EQUAL(5.0f, radius.topLeft);
+    }
+
+    void PropertySystemUnitTests::RepeatedSparseStructReadsDoNotAllocate()
+    {
+        (void)XamlProfilerLogging::Provider();
+        const bool wasProfilingEnabled = XamlProfilerTracing::IsProfilerEnabled();
+        auto restoreProfiling = wil::scope_exit([wasProfilingEnabled]
+        {
+            XamlProfilerTracing::SetProfilerEnabled(wasProfilingEnabled);
+        });
+        XamlProfilerTracing::SetProfilerEnabled(true);
+
+        auto obj = make_xref<CDependencyObject>();
+        MockDependencyProperty paddingDP(KnownPropertyIndex::Grid_Padding);
+        MockDependencyProperty radiusDP(KnownPropertyIndex::Grid_CornerRadius);
+        CValue value;
+        value.SetThickness(new XTHICKNESS{ 1, 2, 3, 4 });
+        VERIFY_SUCCEEDED(obj->SetEffectiveValueInSparseStorage(&paddingDP, value));
+        value.SetCornerRadius(new XCORNERRADIUS{ 5, 6, 7, 8 });
+        VERIFY_SUCCEEDED(obj->SetEffectiveValueInSparseStorage(&radiusDP, value));
+
+        const auto beforeCopy = XcpAllocation::GetAllocationCount();
+        {
+            CValue copy(value);
+        }
+        VERIFY_IS_GREATER_THAN(XcpAllocation::GetAllocationCount(), beforeCopy);
+
+        XTHICKNESS thickness{};
+        XCORNERRADIUS radius{};
+        const auto beforeReads = XcpAllocation::GetAllocationCount();
+        for (unsigned i = 0; i < 1000; ++i)
+        {
+            thickness = PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*obj, paddingDP.GetIndex());
+            radius = PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*obj, radiusDP.GetIndex());
+        }
+        const auto afterReads = XcpAllocation::GetAllocationCount();
+        VERIFY_ARE_EQUAL(beforeReads, afterReads);
+        VERIFY_ARE_EQUAL(1.0f, thickness.left);
+        VERIFY_ARE_EQUAL(5.0f, radius.topLeft);
     }
 
     void PropertySystemUnitTests::SetEffectiveValueInFieldChecksValueEquality()
