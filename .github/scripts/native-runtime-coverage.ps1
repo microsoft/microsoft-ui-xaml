@@ -22,6 +22,11 @@ function Get-WinUIRuntimeQuery {
 
 function Get-WinUITaefNames {
     param([string[]]$Lines)
+    $text = $Lines -join "`n"
+    if ($text -match '(?m)^\s*(StartGroup|EndGroup|Summary):' -or
+        $text -match '(?m)^(Warning|Error):\s*TAEF:.*(?:test file|pattern)\s+"/') {
+        throw 'TAEF discovery did not honor listing/selection switches: execution output or switches interpreted as test files.'
+    }
     @($Lines | Where-Object { $_ -match '^ {16}\S' } | ForEach-Object { $_.Trim() })
 }
 
@@ -85,6 +90,27 @@ function ConvertTo-WinUICommandLine {
     ($Arguments | ForEach-Object {
         # All values are passed directly to CreateProcess, never a command shell.
         '"' + ($_ -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"'
+    }) -join ' '
+}
+
+function ConvertTo-WinUITaefCommandLine {
+    param([string[]]$Arguments)
+    ($Arguments | ForEach-Object {
+        if ($_ -match '["\r\n]') { throw 'TAEF arguments must not contain embedded double quotes or newlines.' }
+        # TAEF parses the raw command line: quoting a whole switch turns it into a test filename.
+        # Preserve its /name: prefix and quote only the value when needed (as in /select:"query").
+        if ($_ -match '^(/[a-zA-Z][a-zA-Z0-9]*:)(.*)$') {
+            $prefix = $Matches[1]
+            $value = $Matches[2]
+            if ($value -match '\s') { $prefix + (ConvertTo-WinUICommandLine @($value)) }
+            else { $prefix + $value }
+        } elseif ($_ -match '^/[a-zA-Z][a-zA-Z0-9]*$') {
+            $_
+        } elseif ($_.StartsWith('/')) {
+            throw "Unsupported TAEF switch syntax: $_"
+        } else {
+            ConvertTo-WinUICommandLine @($_)
+        }
     }) -join ' '
 }
 
@@ -316,13 +342,15 @@ function Invoke-WinUIRuntimeCoverage {
                 $arguments = @($hostEntry.binaries) + @('/list','/unicodeOutput:false',"/select:$query")
                 if ($hosting -ne 'None') { $arguments += "/p:HostingMode=$hosting" }
                 $stem = "$($hostEntry.name)-$hosting"
+                $commandLine = ConvertTo-WinUITaefCommandLine $arguments
+                Add-Content "$OutputDir\taef-command-lines.log" "$stem discovery: $($hostEntry.executable) $commandLine"
                 $listed = Invoke-BoundedCommand -FilePath $hostEntry.executable `
-                    -Arguments (ConvertTo-WinUICommandLine $arguments) -WorkingDirectory $payload `
+                    -Arguments $commandLine -WorkingDirectory $payload `
                     -LogFilePath "$OutputDir\discovery-$stem.log" -TimeoutSeconds 180 -CaptureOutput
+                $names = @(Get-WinUITaefNames $listed.OutputLines)
                 if ($listed.ExitCode -ne 0 -or $listed.TimedOut -or $listed.PipeDrainTimedOut) {
                     throw "Real TAEF discovery failed: $stem (exit $($listed.ExitCode))."
                 }
-                $names = @(Get-WinUITaefNames $listed.OutputLines)
                 if ($names.Count -eq 0) { continue }
                 $plan += [pscustomobject]@{
                     name = $stem; executable = $hostEntry.executable; binaries = $hostEntry.binaries
@@ -379,7 +407,9 @@ function Invoke-WinUIRuntimeCoverage {
                     "/select:$($entry.query)","/outputFolder:$OutputDir\taef-$($entry.name)",'/testtimeout:00:30:00','/p:DisableErrorHandling')
                 if ($entry.hosting -ne 'None') { $arguments += "/p:HostingMode=$($entry.hosting)" }
                 $log = "$OutputDir\tests-$($entry.name).log"
-                $run = Invoke-BoundedCommand -FilePath $entry.executable -Arguments (ConvertTo-WinUICommandLine $arguments) `
+                $commandLine = ConvertTo-WinUITaefCommandLine $arguments
+                Add-Content "$OutputDir\taef-command-lines.log" "$($entry.name) execution: $($entry.executable) $commandLine"
+                $run = Invoke-BoundedCommand -FilePath $entry.executable -Arguments $commandLine `
                     -WorkingDirectory $payload -LogFilePath $log -TimeoutSeconds ($TestTimeoutMinutes * 60)
                 try {
                     $summary = Get-WinUITaefSummary -Text (Get-Content $log -Raw) -Expected $entry.expected

@@ -60,6 +60,47 @@ Describe 'Real runtime selection and completion contracts' {
         $command | Should -Be '"Test\file with spaces.dll" "/select:@Name=''*Tests*'' AND @Hosting:Mode=''UAP''"'
     }
 
+    It 'keeps TAEF discovery switches outside quotes so listing and the full suite selection are honored' {
+        $query = Get-WinUIRuntimeQuery -OSBuild 26100 -HostingMode WPF
+        $command = ConvertTo-WinUITaefCommandLine @('Test\file with spaces.dll','/list','/unicodeOutput:false',
+            "/select:$query",'/p:HostingMode=WPF')
+        $command | Should -Be ('"Test\file with spaces.dll" /list /unicodeOutput:false /select:"' +
+            $query + '" /p:HostingMode=WPF')
+    }
+
+    It 'quotes only TAEF option values containing whitespace and leaves hosting and timeout options intact' {
+        $command = ConvertTo-WinUITaefCommandLine @('Test\MUXControls.Test.dll','/enablewttlogging',
+            '/outputFolder:D:\coverage results\head','/testtimeout:00:30:00','/p:DisableErrorHandling',
+            '/p:HostingMode=UAP')
+        $command | Should -Be ('"Test\MUXControls.Test.dll" /enablewttlogging ' +
+            '/outputFolder:"D:\coverage results\head" /testtimeout:00:30:00 /p:DisableErrorHandling /p:HostingMode=UAP')
+        { ConvertTo-WinUITaefCommandLine @('/select:"already quoted"') } | Should -Throw
+    }
+
+    It 'rejects the actual failed discovery warnings even when a launcher reports success' {
+        $actualWarnings = @(
+            'Warning: TAEF: The test file "/list" does not exist.',
+            'Warning: TAEF: No test files were found that matched the pattern "/select:@Classification=''Integration''".'
+        )
+        foreach ($warning in $actualWarnings) {
+            { Get-WinUITaefNames @($warning,'                Namespace::Class::Method') } |
+                Should -Throw '*switches interpreted as test files*'
+        }
+    }
+
+    It 'rejects executed test output during discovery rather than crediting it as a valid list' {
+        { Get-WinUITaefNames @('StartGroup: Microsoft::UI::Xaml::Tests::Activation::ActivationTests::VerifyCanActivateTypes',
+            '                Namespace::Class::Method') } | Should -Throw '*execution output*'
+        { Get-WinUITaefNames @('Summary: Total=1, Passed=1, Failed=0, Blocked=0, Not Run=0, Skipped=0') } |
+            Should -Throw '*execution output*'
+    }
+
+    It 'allows an empty disjoint hosting group without treating it as successful full-suite completion' {
+        @(Get-WinUITaefNames @('Test Authoring and Execution Framework v10.100k for x86',
+            'No tests matched the selection criteria.')).Count | Should -Be 0
+        { Get-WinUITaefSummary -Expected 0 -Text 'No tests matched the selection criteria.' } | Should -Throw
+    }
+
     It 'preserves genuine failed and blocked results instead of synthesizing passes' {
         $summary = Get-WinUITaefSummary -Expected 3 -Text 'Summary: Total=3, Passed=1, Failed=1, Blocked=1, Not Run=0, Skipped=0'
         $summary.total | Should -Be 3
