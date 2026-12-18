@@ -216,6 +216,17 @@ class ValidationFlowTests(unittest.TestCase):
         self.cli("validation-plan", "--head", head, "--out", str(other), "--run-id", "102", "--force")
         self.assertTrue(json.loads(other.read_text())["run"])
 
+    def test_lock_is_released_when_recording_the_run_fails(self):
+        head = commit(self.repo, "docs/a.md", "Docs (#702)")
+        path = Path(self.tmp.name) / "p1.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "200")
+        with mock.patch.object(cli, "_record_validation_run", side_effect=RuntimeError("HTTP 400")):
+            with self.assertRaises(RuntimeError):
+                self.finish(path, 200)
+        other = Path(self.tmp.name) / "p2.json"
+        self.cli("validation-plan", "--head", head, "--out", str(other), "--run-id", "201", "--force")
+        self.assertTrue(json.loads(other.read_text())["run"])
+
 
 class PromotionReviewerTests(unittest.TestCase):
     def test_tier1_reviewers_first_and_deduplicated(self):

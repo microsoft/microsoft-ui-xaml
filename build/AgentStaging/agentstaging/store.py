@@ -185,11 +185,14 @@ def decode_table_key(key: str) -> str:
 class AzureTableStore(Store):
     """Azure Table Storage. Each entity: PartitionKey=table, RowKey=key, Data=<json>.
 
+    A string property holds at most 64 KiB, so longer JSON continues in Data1, Data2, ... (entity limit 1 MiB).
     All logical tables share one physical table (`physical_table`) so a single role
     assignment (Storage Table Data Contributor) is enough.
     """
 
     API_VERSION = "2020-12-06"
+    CHUNK_CHARS = 30000
+    MAX_CHUNKS = 30
 
     def __init__(self, account: str, physical_table: str, token_provider):
         self.base = f"https://{account}.table.core.windows.net"
@@ -216,7 +219,25 @@ class AzureTableStore(Store):
                 raise ConflictError(f"{method} {url}: HTTP {error.code}") from error
             if error.code == 404:
                 return 404, None, {}
-            raise
+            detail = error.read().decode("utf-8", "replace")[:500] if error.fp else ""
+            raise RuntimeError(f"{method} {url}: HTTP {error.code} {detail}") from error
+
+    def _entity(self, table, key, value):
+        data = json.dumps(value, sort_keys=True)
+        chunks = [data[i:i + self.CHUNK_CHARS] for i in range(0, len(data), self.CHUNK_CHARS)] or [""]
+        if len(chunks) > self.MAX_CHUNKS:
+            raise ValueError(f"{table}/{key}: {len(data)} characters exceed the table entity limit")
+        entity = {"PartitionKey": encode_table_key(table), "RowKey": encode_table_key(key), "Data": chunks[0]}
+        entity.update({f"Data{i}": chunk for i, chunk in enumerate(chunks[1:], 1)})
+        return entity
+
+    @staticmethod
+    def _value(entity):
+        parts, i = [entity["Data"]], 1
+        while f"Data{i}" in entity:
+            parts.append(entity[f"Data{i}"])
+            i += 1
+        return json.loads("".join(parts))
 
     def _entity_url(self, table, key):
         pk = encode_table_key(table).replace("'", "''")
@@ -227,17 +248,15 @@ class AzureTableStore(Store):
         status, body, headers = self._request("GET", self._entity_url(table, key))
         if status == 404 or body is None:
             return None
-        return Stored(json.loads(body["Data"]), headers.get("ETag", "") or body.get("odata.etag", ""))
+        return Stored(self._value(body), headers.get("ETag", "") or body.get("odata.etag", ""))
 
     def create(self, table, key, value):
-        entity = {"PartitionKey": encode_table_key(table), "RowKey": encode_table_key(key),
-                  "Data": json.dumps(value, sort_keys=True)}
+        entity = self._entity(table, key, value)
         _, _, headers = self._request("POST", f"{self.base}/{self.table}", entity, {"Prefer": "return-no-content"})
         return headers.get("ETag", "")
 
     def replace(self, table, key, value, etag):
-        entity = {"PartitionKey": encode_table_key(table), "RowKey": encode_table_key(key),
-                  "Data": json.dumps(value, sort_keys=True)}
+        entity = self._entity(table, key, value)
         _, _, headers = self._request("PUT", self._entity_url(table, key), entity, {"If-Match": etag})
         return headers.get("ETag", "")
 
@@ -253,7 +272,7 @@ class AzureTableStore(Store):
             _, body, headers = self._request("GET", url)
             for entity in (body or {}).get("value", []):
                 out.append((decode_table_key(entity["RowKey"]),
-                            Stored(json.loads(entity["Data"]), entity.get("odata.etag", ""))))
+                            Stored(self._value(entity), entity.get("odata.etag", ""))))
             next_pk = headers.get("x-ms-continuation-NextPartitionKey")
             next_rk = headers.get("x-ms-continuation-NextRowKey") or ""
             url = (f"{base_url}&NextPartitionKey={urllib.parse.quote(next_pk)}"

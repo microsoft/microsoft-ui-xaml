@@ -71,6 +71,58 @@ class FileStoreTests(unittest.TestCase):
         self.assertIsNotNone(self.store.get("lkg", "staging-lkg/20261211-0900"))
 
 
+class AzureTableChunkingTests(unittest.TestCase):
+    """A Table string property holds at most 64 KiB; large records span Data, Data1, ..."""
+
+    def setUp(self):
+        from unittest import mock
+        from agentstaging import store as store_module
+
+        self.sent = []
+
+        class Response:
+            def __init__(self, body):
+                self.status, self.headers, self._body = 200, {"ETag": "e1"}, body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def read(self):
+                return self._body.encode()
+
+        def urlopen(request, timeout=None):
+            if request.get_method() == "GET":
+                return Response(json.dumps(self.sent[-1]))
+            self.sent.append(json.loads(request.data))
+            return Response("")
+
+        patcher = mock.patch.object(store_module.urllib.request, "urlopen", side_effect=urlopen)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.store = store_module.AzureTableStore("acct", "tbl", lambda: "token")
+
+    def test_large_record_round_trips_within_the_property_limit(self):
+        value = {"window": [{"sha": f"{i:040d}", "files": [f"src/file{i}_{j}.cpp" for j in range(20)]}
+                            for i in range(150)]}
+        self.store.create("runs", "1", value)
+        entity = self.sent[-1]
+        data_props = [k for k in entity if k.startswith("Data")]
+        self.assertGreater(len(data_props), 1)
+        self.assertTrue(all(len(entity[k].encode("utf-16-le")) <= 64 * 1024 for k in data_props))
+        self.assertEqual(self.store.get("runs", "1").value, value)
+
+    def test_small_record_uses_a_single_property(self):
+        self.store.create("state", "pipeline", {"frozen": False})
+        self.assertEqual([k for k in self.sent[-1] if k.startswith("Data")], ["Data"])
+
+    def test_record_beyond_the_entity_limit_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.store.create("runs", "2", {"blob": "x" * (31 * 30000)})
+
+
 class AzureKeyEncodingTests(unittest.TestCase):
     def test_forbidden_characters_round_trip(self):
         from agentstaging.store import decode_table_key, encode_table_key
