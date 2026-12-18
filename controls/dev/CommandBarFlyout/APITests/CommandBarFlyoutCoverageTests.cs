@@ -910,31 +910,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 try
                 {
-                    bool isOpen = false;
-                    if (flyout != null)
+                    try
                     {
-                        RunOnUIThread.Execute(() => isOpen = flyout.IsOpen);
+                        bool isOpen = false;
+                        if (flyout != null)
+                        {
+                            RunOnUIThread.Execute(() => isOpen = flyout.IsOpen);
+                        }
+                        if (isOpen)
+                        {
+                            CloseFlyout(flyout);
+                        }
                     }
-                    if (isOpen)
+                    finally
                     {
-                        CloseFlyout(flyout);
+                        if (disableLongAnimations.HasValue)
+                        {
+                            RunOnUIThread.Execute(() => MUXControlsTestApp.App.DisableLongAnimations = disableLongAnimations.Value);
+                        }
+                        if (capWasEnabled.HasValue)
+                        {
+                            SetTestFrameLabDimensionCap(capWasEnabled.Value);
+                        }
+                        RestoreTestWindowState(previousWindowState);
                     }
                 }
                 finally
                 {
-                    if (disableLongAnimations.HasValue)
-                    {
-                        RunOnUIThread.Execute(() => MUXControlsTestApp.App.DisableLongAnimations = disableLongAnimations.Value);
-                    }
+                    // Own scope, so a failing UI-thread cleanup above can't leave system animations on for later tests.
                     if (animationsChanged)
                     {
-                        SystemParametersInfoSet(SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(originalAnimations), SPIF_SENDCHANGE);
+                        Verify.IsTrue(SystemParametersInfoSet(SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(originalAnimations), SPIF_SENDCHANGE),
+                            "The system animation setting is restored.");
                     }
-                    if (capWasEnabled.HasValue)
-                    {
-                        SetTestFrameLabDimensionCap(capWasEnabled.Value);
-                    }
-                    RestoreTestWindowState(previousWindowState);
                 }
             }
         }
