@@ -1689,10 +1689,15 @@ LRESULT DesktopWindowImpl::OnDpiChanged(
 
 _Check_return_ HRESULT DesktopWindowImpl::UpdateWindowVisibility()
 {
-    // The initial activation owns the first visible notification. Later notifications
-    // derive their effective state from the same native state that Window.Visible uses:
+    // Derive the effective state from the same native state that Window.Visible uses:
     // a window is visible only when it is both shown and not minimized.
-    if (m_bIsClosed || m_bInitialWindowActivation)
+    //
+    // Before the first activation, keep the activation flag intact for the sizing and
+    // focus paths, but still reconcile the cached visibility state. This matters for
+    // SW_SHOWNA followed by minimize: the minimize transition must not be lost merely
+    // because the first activation has not happened yet. The initial visible transition
+    // is still published by OnActivate.
+    if (m_bIsClosed)
     {
         return S_OK;
     }
@@ -1704,6 +1709,11 @@ _Check_return_ HRESULT DesktopWindowImpl::UpdateWindowVisibility()
     }
 
     m_bWindowVisible = isVisible;
+    if (m_bInitialWindowActivation && isVisible)
+    {
+        return S_OK;
+    }
+
     IFC_RETURN(RaiseWindowVisibilityChangedEvent(isVisible));
 
     return S_OK;
