@@ -198,9 +198,10 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       </_XbfOtherBuildOutputInPackage>
       <!-- Remove batches by the metadata in the condition, so it keeps the order of the other items. -->
       <_XbfOtherBuildOutputInPackage Remove="@(_XbfOtherBuildOutputInPackage)" Condition="'%(_XbfOtherBuildOutputInPackage._XbfPackedExtension)'=='.xbf'" />
+      <!-- NuGet keeps the first file for a package path, so the .xbf files the .pri needs go first. -->
       <BuildOutputInPackage Remove="@(BuildOutputInPackage)" />
-      <BuildOutputInPackage Include="@(_XbfOtherBuildOutputInPackage)" />
       <BuildOutputInPackage Include="@(_XbfFileToPack)" />
+      <BuildOutputInPackage Include="@(_XbfOtherBuildOutputInPackage)" />
       <_XbfOtherBuildOutputInPackage Remove="@(_XbfOtherBuildOutputInPackage)" />
     </ItemGroup>
   </Target>

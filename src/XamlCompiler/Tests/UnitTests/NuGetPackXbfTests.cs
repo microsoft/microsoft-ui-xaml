@@ -519,6 +519,18 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_OtherFileAtSamePackagePath_PacksCompilerXbf()
+        {
+            // NuGet keeps the first file for a package path; the .xbf the .pri needs wins over another output mapped there.
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf", @"Overrides\Generic.xaml" },
+                @"Themes\Generic.xaml",
+                @"$(XamlGeneratedOutputPath)Overrides\Generic.xaml|ItemType=BuildOutputInPackage|TargetPath=PackLib\Themes\Generic.xbf|FinalOutputPath=$(XamlGeneratedOutputPath)Overrides\Generic.xaml");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+        }
+
+        [TestMethod]
         public void Pack_IncludeXamlFilesInNugetPackageFalse_DoesNotPackXbf()
         {
             var files = Pack(new[] { "IncludeXamlFilesInNugetPackage=false", "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
