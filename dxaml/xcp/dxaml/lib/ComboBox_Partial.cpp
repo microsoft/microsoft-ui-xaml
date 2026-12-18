@@ -567,7 +567,8 @@ _Check_return_ HRESULT ComboBox::SetupElementPopup()
                 ctl::ComPtr<xaml_controls::IContentControl> popupScrollViewerAsCC = popupScrollViewer.AsOrNull<IContentControl>();
                 if (!popupScrollViewerAsCC)
                 {
-                    // The default template puts a SystemBackdropElement next to the ScrollViewer inside PopupBorder.
+                    // The ScrollViewer may not be PopupBorder's direct child (the default template wraps it with a
+                    // SystemBackdropElement); fall back to finding it by name.
                     IFC_RETURN(GetTemplatePart<xaml_controls::IContentControl>(STR_LEN_PAIR(L"ScrollViewer"), popupScrollViewerAsCC.ReleaseAndGetAddressOf()));
                 }
                 if (popupScrollViewerAsCC)
