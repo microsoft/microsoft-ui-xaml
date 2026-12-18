@@ -119,8 +119,12 @@ class AzureTableChunkingTests(unittest.TestCase):
         self.assertEqual([k for k in self.sent[-1] if k.startswith("Data")], ["Data"])
 
     def test_record_beyond_the_entity_limit_is_rejected(self):
+        # 18 chunks of 30,000 characters is already over 1 MiB in UTF-16, well under any chunk-count cap.
         with self.assertRaises(ValueError):
-            self.store.create("runs", "2", {"blob": "x" * (31 * 30000)})
+            self.store.create("runs", "2", {"blob": "x" * (18 * 30000)})
+        self.assertEqual(self.sent, [])
+        self.store.create("runs", "3", {"blob": "x" * (16 * 30000)})
+        self.assertLessEqual(self.store._entity_bytes(self.sent[-1]), 1024 * 1024)
 
 
 class AzureKeyEncodingTests(unittest.TestCase):

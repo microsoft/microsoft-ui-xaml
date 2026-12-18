@@ -227,6 +227,34 @@ class ValidationFlowTests(unittest.TestCase):
         self.cli("validation-plan", "--head", head, "--out", str(other), "--run-id", "201", "--force")
         self.assertTrue(json.loads(other.read_text())["run"])
 
+    def test_lock_is_released_when_reading_state_fails(self):
+        head = commit(self.repo, "docs/b.md", "Docs (#703)")
+        path = Path(self.tmp.name) / "p1.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "300")
+        with mock.patch.object(cli, "load_state", side_effect=RuntimeError("transient read")):
+            with self.assertRaises(RuntimeError):
+                self.finish(path, 300)
+        other = Path(self.tmp.name) / "p2.json"
+        self.cli("validation-plan", "--head", head, "--out", str(other), "--run-id", "301", "--force")
+        self.assertTrue(json.loads(other.read_text())["run"])
+
+    def test_failed_lock_release_fails_a_passing_finish(self):
+        head = commit(self.repo, "docs/c.md", "Docs (#704)")
+        path = Path(self.tmp.name) / "p1.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "400")
+        with mock.patch.object(cli, "release_validation_lock", side_effect=RuntimeError("release failed")):
+            with self.assertRaises(RuntimeError):
+                self.finish(path, 400)
+
+    def test_recording_error_wins_when_release_also_fails(self):
+        head = commit(self.repo, "docs/d.md", "Docs (#705)")
+        path = Path(self.tmp.name) / "p1.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "500")
+        with mock.patch.object(cli, "_record_validation_run", side_effect=ValueError("record")), \
+                mock.patch.object(cli, "release_validation_lock", side_effect=RuntimeError("release")):
+            with self.assertRaisesRegex(ValueError, "record"):
+                self.finish(path, 500)
+
 
 class PromotionReviewerTests(unittest.TestCase):
     def test_tier1_reviewers_first_and_deduplicated(self):

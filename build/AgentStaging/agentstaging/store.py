@@ -192,7 +192,7 @@ class AzureTableStore(Store):
 
     API_VERSION = "2020-12-06"
     CHUNK_CHARS = 30000
-    MAX_CHUNKS = 30
+    MAX_ENTITY_BYTES = 1024 * 1024
 
     def __init__(self, account: str, physical_table: str, token_provider):
         self.base = f"https://{account}.table.core.windows.net"
@@ -225,11 +225,21 @@ class AzureTableStore(Store):
     def _entity(self, table, key, value):
         data = json.dumps(value, sort_keys=True)
         chunks = [data[i:i + self.CHUNK_CHARS] for i in range(0, len(data), self.CHUNK_CHARS)] or [""]
-        if len(chunks) > self.MAX_CHUNKS:
-            raise ValueError(f"{table}/{key}: {len(data)} characters exceed the table entity limit")
         entity = {"PartitionKey": encode_table_key(table), "RowKey": encode_table_key(key), "Data": chunks[0]}
         entity.update({f"Data{i}": chunk for i, chunk in enumerate(chunks[1:], 1)})
+        size = self._entity_bytes(entity)
+        if size > self.MAX_ENTITY_BYTES:
+            raise ValueError(f"{table}/{key}: {size} bytes exceed the {self.MAX_ENTITY_BYTES}-byte table entity limit")
         return entity
+
+    @staticmethod
+    def _entity_bytes(entity):
+        """Stored size per the Table service data model: UTF-16 keys and strings plus fixed per-property overhead."""
+        size = 4 + (len(entity["PartitionKey"]) * 2 + 2) + (len(entity["RowKey"]) * 2 + 2)
+        for name, value in entity.items():
+            if name not in ("PartitionKey", "RowKey"):
+                size += 8 + len(name) * 2 + 2 + 4 + len(value.encode("utf-16-le"))
+        return size
 
     @staticmethod
     def _value(entity):

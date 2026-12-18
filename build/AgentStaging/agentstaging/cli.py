@@ -333,20 +333,23 @@ def cmd_validation_finish(args):
 
     store = _store(args)
     now = now_utc()
-    plan = _read_json(args.plan)
-    run = build_validation_run(plan, args.results, args.run_id, args.url, now)
-    if run.result == RESULT_FAIL:
-        run.failureType = classifier.classify_run(run, classifier.DEFAULT_INFRA_SIGNATURES)
-    owners = config.load_owners()
-    state = load_state(store)
     try:
+        plan = _read_json(args.plan)
+        run = build_validation_run(plan, args.results, args.run_id, args.url, now)
+        if run.result == RESULT_FAIL:
+            run.failureType = classifier.classify_run(run, classifier.DEFAULT_INFRA_SIGNATURES)
+        owners = config.load_owners()
+        state = load_state(store)
         new_state, actions = _record_validation_run(store, run, state, owners, now)
-    finally:
-        # A failure while recording must not leave the lock held until it goes stale (6 h).
+    except Exception:
+        # validation-plan took the lock for this run id; never leave it held until it goes stale (6 h).
+        # The recording error is the one to surface, so a release failure here is only logged.
         try:
-            release_validation_lock(store, run.runId, now)
+            release_validation_lock(store, args.run_id, now)
         except Exception as error:  # noqa: BLE001
             print(f"##vso[task.logissue type=warning]could not release the validation lock: {error}")
+        raise
+    release_validation_lock(store, args.run_id, now)
     actions.append({"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if new_state.frozen else "false"})
     _write_json(args.out, run.to_dict())
     _executor(args, store, owners, now).run(actions)
