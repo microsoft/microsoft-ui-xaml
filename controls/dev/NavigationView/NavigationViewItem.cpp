@@ -197,10 +197,8 @@ void NavigationViewItem::LoadMenuItemsHost()
 
 void NavigationViewItem::OnLoaded(winrt::IInspectable const&, winrt::RoutedEventArgs const&)
 {
-    // If the NVI is not prepared in an ItemPresenter, it will not have reference to SplitView, so it is prepared here once
-    // NavigationViewItemBase::OnLoaded() has set the NavigationView. This also runs again when the item is loaded in a new host
-    // (for example moved between MenuItems, PaneFooter, Content or another NavigationView), so the SplitView subscriptions and
-    // the closed compact state follow the new host. Re-preparing replaces the previous SplitView subscriptions.
+    // The base Loaded handler resolves the current NavigationView. Even with the same SplitView, the item
+    // can move between MenuItems, PaneFooter and Content, or miss IsEnabledChanged while a flyout is closed.
     if (auto splitView = GetSplitView())
     {
         PrepNavigationViewItem(splitView);
@@ -989,11 +987,7 @@ void NavigationViewItem::ShowHideChildren()
         {
             if (shouldShowChildren)
             {
-                // Verify that repeater is parented correctly
-                if (!m_isRepeaterParentedToFlyout)
-                {
-                    ReparentRepeater();
-                }
+                ReparentRepeater();
 
                 // There seems to be a race condition happening which sometimes
                 // prevents the opening of the flyout. Queue callback as a workaround.
@@ -1051,29 +1045,33 @@ void NavigationViewItem::RestoreExpandedState()
 
 void NavigationViewItem::ReparentRepeater()
 {
-    if (HasChildren())
+    const auto repeater = m_repeater.get();
+    if (!repeater)
     {
-        if (auto const repeater = m_repeater.get())
-        {
-            if (ShouldRepeaterShowInFlyout() && !m_isRepeaterParentedToFlyout)
-            {
-                // Reparent repeater to flyout
-                // TODO: Replace removeatend with something more specific
-                m_rootGrid.get().Children().RemoveAtEnd();
-                m_flyoutContentGrid.get().Children().Append(repeater);
-                m_isRepeaterParentedToFlyout = true;
+        return;
+    }
 
-                PropagateDepthToChildren(0);
-            }
-            else if (!ShouldRepeaterShowInFlyout() && m_isRepeaterParentedToFlyout)
-            {
-                m_flyoutContentGrid.get().Children().RemoveAtEnd();
-                m_rootGrid.get().Children().Append(repeater);
-                m_isRepeaterParentedToFlyout = false;
+    const bool showInFlyout = ShouldRepeaterShowInFlyout();
+    const auto oldParent = showInFlyout ? m_rootGrid.get() : m_flyoutContentGrid.get();
+    if (!oldParent)
+    {
+        return;
+    }
 
-                PropagateDepthToChildren(1);
-            }
-        }
+    // A custom template can start in either host and can place other children after the repeater.
+    const auto children = oldParent.Children();
+    uint32_t index{};
+    if (!children.IndexOf(repeater, index))
+    {
+        return;
+    }
+
+    const auto newParent = showInFlyout ? m_flyoutContentGrid.get() : m_rootGrid.get();
+    if (newParent && HasChildren())
+    {
+        children.RemoveAt(index);
+        newParent.Children().Append(repeater);
+        PropagateDepthToChildren(showInFlyout ? 0 : 1);
     }
 }
 
@@ -1652,23 +1650,27 @@ void NavigationViewItem::UnhookEventsAndClearFields()
 
 void NavigationViewItem::PrepNavigationViewItem(const winrt::SplitView& splitView)
 {
-    // XAML's weak reference is cleared when reference tracking collects the item.
-    const winrt::DependencyPropertyChangedCallback callback =
-        [weakThis = winrt::weak_ref<winrt::NavigationViewItem>(*this)](
-            const winrt::DependencyObject& sender, const winrt::DependencyProperty& property)
-        {
-            if (auto const item = weakThis.get())
+    // All three subscriptions have the same source. Template teardown revokes them; a flyout reload does not.
+    if (m_splitViewCompactPaneLengthChangedRevoker.source() != splitView)
+    {
+        // XAML's weak reference is cleared when reference tracking collects the item.
+        const winrt::DependencyPropertyChangedCallback callback =
+            [weakThis = winrt::weak_ref<winrt::NavigationViewItem>(*this)](
+                const winrt::DependencyObject& sender, const winrt::DependencyProperty& property)
             {
-                winrt::get_self<NavigationViewItem>(item)->OnSplitViewPropertyChanged(sender, property);
-            }
-        };
+                if (auto const item = weakThis.get())
+                {
+                    winrt::get_self<NavigationViewItem>(item)->OnSplitViewPropertyChanged(sender, property);
+                }
+            };
 
-    m_splitViewIsPaneOpenChangedRevoker = RegisterPropertyChanged(splitView,
-        winrt::SplitView::IsPaneOpenProperty(), callback);
-    m_splitViewDisplayModeChangedRevoker = RegisterPropertyChanged(splitView,
-        winrt::SplitView::DisplayModeProperty(), callback);
-    m_splitViewCompactPaneLengthChangedRevoker = RegisterPropertyChanged(splitView,
-        winrt::SplitView::CompactPaneLengthProperty(), callback);
+        auto paneOpen = RegisterPropertyChanged(splitView, winrt::SplitView::IsPaneOpenProperty(), callback);
+        auto displayMode = RegisterPropertyChanged(splitView, winrt::SplitView::DisplayModeProperty(), callback);
+        m_splitViewCompactPaneLengthChangedRevoker = RegisterPropertyChanged(splitView,
+            winrt::SplitView::CompactPaneLengthProperty(), callback);
+        m_splitViewIsPaneOpenChangedRevoker = std::move(paneOpen);
+        m_splitViewDisplayModeChangedRevoker = std::move(displayMode);
+    }
 
     UpdateCompactPaneLength();
     UpdateIsClosedCompact();
