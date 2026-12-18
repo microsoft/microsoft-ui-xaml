@@ -71,6 +71,12 @@ namespace UnitTests
         // adds an ApplicationDefinition item instead of a Page.
         private static List<PackedFile> Pack(string[] properties, string[] xbfFiles, params string[] pages)
         {
+            return PackWithProjectXml("", properties, xbfFiles, pages);
+        }
+
+        // projectXml: more project content, added after the import of the targets file.
+        private static List<PackedFile> PackWithProjectXml(string projectXmlAfterImport, string[] properties, string[] xbfFiles, params string[] pages)
+        {
             Assert.IsTrue(File.Exists(TargetsPath), "Targets file not found: " + TargetsPath);
 
             string root = Path.Combine(Path.GetTempPath(), "NuGetPackXbfTest_" + Guid.NewGuid().ToString("N"));
@@ -127,6 +133,7 @@ namespace UnitTests
                     "<WriteLinesToFile File='" + allowedPath + "' Lines='$(AllowedOutputExtensionsInPackageBuildOutputFolder)' Overwrite='true' />" +
                     "</Target>" +
                     "<Import Project='" + TargetsPath + "' />" +
+                    projectXmlAfterImport +
                     "</Project>";
 
                 string projectPath = Path.Combine(root, "PackLib.proj");
@@ -285,6 +292,42 @@ namespace UnitTests
 
             AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
             AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_XbfFromLaterBuildOutputTarget_IsNotPacked()
+        {
+            // A $(TargetsForTfmSpecificBuildOutput) target that runs after the pack hook: its .xbf was dropped before and
+            // still is; its other output is unaffected.
+            var files = PackWithProjectXml(
+                "<PropertyGroup><TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);AddLaterOutput</TargetsForTfmSpecificBuildOutput></PropertyGroup>" +
+                "<Target Name='AddLaterOutput'><ItemGroup>" +
+                "<BuildOutputInPackage Include='$(XamlGeneratedOutputPath)Other\\Late.xbf' TargetPath='PackLib\\Other\\Late.xbf' />" +
+                "<BuildOutputInPackage Include='$(XamlGeneratedOutputPath)Other\\Late.xaml' TargetPath='PackLib\\Other\\Late.xaml' />" +
+                "</ItemGroup></Target>",
+                new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf", @"Other\Late.xbf", @"Other\Late.xaml" },
+                @"Themes\Generic.xaml");
+
+            AssertNotPacked(files, AssemblyName + @"\Other\Late.xbf");
+            AssertPacked(files, AssemblyName + @"\Other\Late.xaml", @"obj\gen\Other\Late.xaml");
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_SpecialCharactersAndRelativeOutputPath_PacksXbf()
+        {
+            // Spaces, non-ASCII and MSBuild-escaped characters in page paths, with a project-relative XamlGeneratedOutputPath.
+            string[] paths = { "Views\\\u7a7a \u767d\\Page One", @"Views\Percent%41;At@Dollar$(X)" };
+            string[] pages = paths.Select(p => (p + ".xaml").Replace("%", "%25").Replace(";", "%3b").Replace("@", "%40")
+                .Replace("$", "%24")).ToArray();
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true", @"XamlGeneratedOutputPath=obj\gen\" },
+                paths.Select(p => p + ".xbf").ToArray(), pages);
+
+            foreach (string path in paths)
+            {
+                AssertPacked(files, AssemblyName + "\\" + path + ".xbf", @"obj\gen\" + path + ".xbf");
+            }
         }
 
         [TestMethod]

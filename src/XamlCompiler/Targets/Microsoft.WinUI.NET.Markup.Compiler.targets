@@ -86,15 +86,6 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
   -->
   <Target Name="AddXbfFilesToNugetPackage"
           Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
-    <!--
-      .xbf is an allowed lib\ extension only for the files added below. Keep leaving out an .xbf that something else adds
-      to the build output (main dropped it through AllowedOutputExtensionsInPackageBuildOutputFolder): this target runs
-      after BuiltProjectOutputGroup and before _GetBuildOutputFilesWithTfm copies its output to BuildOutputInPackage.
-    -->
-    <ItemGroup>
-      <BuiltProjectOutputGroupOutput Remove="@(BuiltProjectOutputGroupOutput)" Condition="'%(Extension)'=='.xbf'" />
-      <BuildOutputInPackage Remove="@(BuildOutputInPackage)" Condition="'%(Extension)'=='.xbf'" />
-    </ItemGroup>
     <PropertyGroup>
       <_XbfPackLooseXbf>true</_XbfPackLooseXbf>
       <_XbfPackLooseXbf Condition="'$(DisableXbfGeneration)'=='true'">false</_XbfPackLooseXbf>
@@ -155,8 +146,24 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       <BuildOutputInPackage Include="%(_XbfPageToPack.XbfSourcePath)"
                             Condition="Exists('%(_XbfPageToPack.XbfSourcePath)')"
                             TargetPath="$(_XbfPackageFolder)\%(_XbfPageToPack.XbfPackageRelativePath)"
-                            FinalOutputPath="%(_XbfPageToPack.XbfSourcePath)" />
+                            FinalOutputPath="%(_XbfPageToPack.XbfSourcePath)"
+                            WinUIXamlPackedXbf="true" />
       <_XbfPageToPack Remove="@(_XbfPageToPack)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    .xbf is an allowed lib\ extension only for the files AddXbfFilesToNugetPackage adds. Keep leaving out any other .xbf in
+    the build output, as NuGet did before through AllowedOutputExtensionsInPackageBuildOutputFolder. This runs after all of
+    _GetBuildOutputFilesWithTfm's DependsOnTargets (including every $(TargetsForTfmSpecificBuildOutput) target) and before
+    its body copies BuiltProjectOutputGroupOutput to BuildOutputInPackage.
+  -->
+  <Target Name="_RemoveOtherXbfFromNugetPackage"
+          BeforeTargets="_GetBuildOutputFilesWithTfm"
+          Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
+    <ItemGroup>
+      <BuiltProjectOutputGroupOutput Remove="@(BuiltProjectOutputGroupOutput)" Condition="'%(Extension)'=='.xbf'" />
+      <BuildOutputInPackage Remove="@(BuildOutputInPackage)" Condition="'%(Extension)'=='.xbf' and '%(BuildOutputInPackage.WinUIXamlPackedXbf)'!='true'" />
     </ItemGroup>
   </Target>
 
