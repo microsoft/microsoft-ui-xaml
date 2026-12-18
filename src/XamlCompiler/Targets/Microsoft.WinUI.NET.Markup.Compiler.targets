@@ -242,23 +242,30 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
 
   <!--
     A project that already packs .xbf files itself (for example None items with Pack="true" and a lib\ PackagePath, the usual
-    workaround for this issue) keeps doing so: then the .xbf files added above are dropped again, as before this change, so
-    the package doesn't get the same files twice (NU5118). This runs in the project instance that creates the package,
-    after NuGet has collected both lists.
+    workaround for this issue) keeps doing so: an .xbf file added above is dropped again when one of the project's package
+    files has the same file name, as before this change, so the package doesn't get the same file twice (NU5118, an error
+    with TreatWarningsAsErrors). This runs in the project instance that creates the package, after NuGet has collected the
+    build output of each target framework and the project's package files.
   -->
   <Target Name="_LeaveXbfToProjectPackageFiles"
           AfterTargets="_GetPackageFiles"
           Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
     <ItemGroup>
-      <_XbfInProjectPackageFiles Include="@(_PackageFiles)" Condition="'%(Extension)'=='.xbf'" />
+      <_XbfInProjectPackageFiles Include="@(_PackageFiles->'%(Filename)%(Extension)')" Condition="'%(Extension)'=='.xbf'" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_XbfInProjectPackageFiles)'!=''">
+      <_XbfAddedToPackage Include="@(_BuildOutputInPackage)" Condition="'%(_BuildOutputInPackage.WinUIXamlPackedXbf)'=='true'" />
+      <_XbfAddedToPackageByName Include="@(_XbfAddedToPackage->'%(Filename)%(Extension)')" XbfItem="%(_XbfAddedToPackage.Identity)" />
+      <_XbfAddedToPackageByName Remove="@(_XbfInProjectPackageFiles)" />
+      <_BuildOutputInPackage Remove="@(_XbfAddedToPackage)" />
+      <_BuildOutputInPackage Include="@(_XbfAddedToPackageByName->'%(XbfItem)')" />
     </ItemGroup>
     <Message Importance="low" Condition="'@(_XbfInProjectPackageFiles)'!=''"
-             Text="The project packs .xbf files itself (@(_XbfInProjectPackageFiles)); not adding the compiled XAML .xbf files to lib\." />
-    <ItemGroup Condition="'@(_XbfInProjectPackageFiles)'!=''">
-      <_BuildOutputInPackage Remove="@(_BuildOutputInPackage)" Condition="'%(_BuildOutputInPackage.WinUIXamlPackedXbf)'=='true'" />
-    </ItemGroup>
+             Text="The project packs .xbf files itself (@(_XbfInProjectPackageFiles)); not adding compiled XAML .xbf files with the same names to lib\." />
     <ItemGroup>
       <_XbfInProjectPackageFiles Remove="@(_XbfInProjectPackageFiles)" />
+      <_XbfAddedToPackage Remove="@(_XbfAddedToPackage)" />
+      <_XbfAddedToPackageByName Remove="@(_XbfAddedToPackageByName)" />
     </ItemGroup>
   </Target>
 

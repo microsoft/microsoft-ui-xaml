@@ -561,15 +561,17 @@ namespace UnitTests
         [TestMethod]
         public void Pack_XbfNotEmbeddedInPri_ProjectPacksXbfItself_LeavesItToTheProject()
         {
-            // The usual workaround for this issue packs the .xbf files as None items. Adding them to lib\ as well would make
-            // NuGet report NU5118 (an error with TreatWarningsAsErrors), so the project's own items are left to do it.
+            // The usual workaround for this issue packs the .xbf files as None items. Adding the same file to lib\ as well would
+            // make NuGet report NU5118 (an error with TreatWarningsAsErrors), so that file is left to the project; an .xbf the
+            // project doesn't pack is still added.
             var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
-                new[] { @"Themes\Generic.xbf" },
-                @"Themes\Generic.xaml",
+                new[] { @"Themes\Generic.xbf", @"Resources\Colors.xbf" },
+                @"Themes\Generic.xaml", @"Resources\Colors.xaml",
                 @"$(XamlGeneratedOutputPath)Themes\Generic.xbf|ItemType=None|Pack=true|PackagePath=lib\net8.0-windows10.0.19041\PackLib\Themes\Generic.xbf");
 
             AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
             AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
+            AssertPacked(files, AssemblyName + @"\Resources\Colors.xbf", @"obj\gen\Resources\Colors.xbf");
         }
 
         [TestMethod]
