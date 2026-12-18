@@ -392,20 +392,22 @@ enum AppWindowPlacementState
 };
 ```
 
-`State` is the window's state when it isn't minimized. If the window is minimized, `State`
-is the state it returns to when it's no longer minimized. If the AppWindow is using a
-`FullScreenPresenter` or `CompactOverlayPresenter`, `State` is the windowed state from
-before the window last left `OverlappedPresenter`. See
-[AppWindow.GetCurrentPlacement](#41-appwindowgetcurrentplacement).
+Describes a window's placement state. The
+[`AppWindowPlacementDetails.State`](#42-appwindowplacementdetails) property uses this enum.
+
+When the window is minimized, `AppWindowPlacementDetails.State` is the state the window
+returns to when it's no longer minimized. If the AppWindow is using a `FullScreenPresenter` or
+`CompactOverlayPresenter`, it's the windowed state from before the window last left
+`OverlappedPresenter`. See [AppWindow.GetCurrentPlacement](#41-appwindowgetcurrentplacement).
 
 | Value | Meaning |
 | --- | --- |
-| `Restored` | The window uses its restored position and size, `RestoredRect`. |
+| `Restored` | The window uses its restored position and size, `AppWindowPlacementDetails.RestoredRect`. |
 | `Maximized` | The window is maximized. |
-| `Snapped` | The window is snapped at `SnappedRect`. |
+| `Snapped` | The window is snapped at `AppWindowPlacementDetails.SnappedRect`. |
 
 AppWindow might not be able to tell that a minimized window was snapped before it was
-minimized. In that case, `State` is `Restored`.
+minimized. In that case, `AppWindowPlacementDetails.State` is `Restored`.
 
 **WinUI APIs (`Microsoft.UI.Xaml`)**
 
