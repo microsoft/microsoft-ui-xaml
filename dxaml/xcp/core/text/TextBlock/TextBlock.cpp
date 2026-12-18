@@ -91,6 +91,7 @@ CTextBlock::CTextBlock(_In_ CCoreServices *pCore)
     m_textMode = TextMode::DWriteLayout;
     m_shouldAddTextOnDeferredInlineCollectionCreation = FALSE;
     m_useHyperlinkForegroundOnBackPlate = FALSE;
+    m_isQueuedForTextLayoutRelease = FALSE;
     m_drawBackPlate = TRUE;
     m_fFastPathOptOutConditions = 0;
     m_hasBeenMeasured = FALSE;
@@ -133,6 +134,11 @@ CTextBlock::CTextBlock(_In_ CCoreServices *pCore)
 
 CTextBlock::~CTextBlock()
 {
+    if (m_isQueuedForTextLayoutRelease)
+    {
+        GetContext()->UnqueueTextLayoutRelease(this);
+    }
+
     if (m_pInlines)
     {
         IGNOREHR(m_pInlines->Clear());
@@ -1869,9 +1875,11 @@ _Check_return_ HRESULT CTextBlock::ArrangeOverride(
 
                 IFC_RETURN(UpdateIsTextTrimmedFastPath(&m));
 
-                if (!selection)
+                if (!selection && CanReleaseTextLayout())
                 {
-                    IFC_RETURN(TryReleaseTextLayoutAfterArrange());
+                    // Keep the layout while this TextBlock is being re-arranged (e.g. during a resize);
+                    // the core releases it once it has been idle for c_textLayoutReleaseIdleMs.
+                    GetContext()->QueueTextLayoutRelease(this);
                 }
             }
         }
@@ -3598,6 +3606,20 @@ _Check_return_ HRESULT CTextBlock::TryReleaseTextLayoutAfterArrange()
 
     m_pTextLayout = nullptr;
     m_releasedTextLayout = std::move(info);
+    return S_OK;
+}
+
+_Check_return_ HRESULT CTextBlock::ReleaseIdleTextLayout()
+{
+    m_isQueuedForTextLayoutRelease = false;
+
+    // A pending measure/arrange will rebuild or reuse the layout right away, so keep it.
+    if (GetIsMeasureDirty() || GetIsArrangeDirty() || GetIsOnMeasureDirtyPath() || GetIsOnArrangeDirtyPath())
+    {
+        return S_OK;
+    }
+
+    IFC_RETURN(TryReleaseTextLayoutAfterArrange());
     return S_OK;
 }
 

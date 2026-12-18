@@ -26,7 +26,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyMetricsAreStableWhenTextLayoutIsReleased)
-            TEST_METHOD_PROPERTY(L"Description", L"With TextBlockReleaseTextLayout, ActualWidth/Height, BaselineOffset and DesiredSize match across re-arranges and width changes.")
+            TEST_METHOD_PROPERTY(L"Description", L"With TextBlockReleaseTextLayout, the layout is released once idle and ActualWidth/Height, BaselineOffset and DesiredSize match the retained layout across re-arranges and width changes.")
             TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{TextBlockReleaseTextLayout:true}")
         END_TEST_METHOD()
 
@@ -36,12 +36,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyRightToLeftCharacterRectWhenTextLayoutIsReleased)
-            TEST_METHOD_PROPERTY(L"Description", L"With TextBlockReleaseTextLayout, hit testing an RTL TextBlock after release matches the result before a width round trip.")
+            TEST_METHOD_PROPERTY(L"Description", L"With TextBlockReleaseTextLayout, metrics and character rects of a released RTL TextBlock match an identical TextBlock that kept its layout.")
             TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{TextBlockReleaseTextLayout:true}")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifySelectionWhenTextLayoutIsReleased)
-            TEST_METHOD_PROPERTY(L"Description", L"With TextBlockReleaseTextLayout, enabling selection after the layout was released selects the full text.")
+            TEST_METHOD_PROPERTY(L"Description", L"With TextBlockReleaseTextLayout, enabling selection after the layout was released rebuilds it and selects the full text.")
             TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{TextBlockReleaseTextLayout:true}")
         END_TEST_METHOD()
 

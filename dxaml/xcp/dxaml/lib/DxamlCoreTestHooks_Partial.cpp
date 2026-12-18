@@ -362,6 +362,19 @@ IFACEMETHODIMP_(void)
 }
 
 IFACEMETHODIMP_(void)
+    DxamlCoreTestHooks::OverrideTextLayoutReleaseDelay(_In_ bool releaseOnNextFrame)
+{
+    DXamlCore::GetCurrent()->GetHandle()->OverrideTextLayoutReleaseDelay(releaseOnNextFrame);
+}
+
+IFACEMETHODIMP_(bool)
+    DxamlCoreTestHooks::IsTextLayoutReleased(_In_ xaml::IUIElement* textBlock)
+{
+    auto coreTextBlock = do_pointer_cast<CTextBlock>(static_cast<DirectUI::UIElement*>(textBlock)->GetHandle());
+    return coreTextBlock != nullptr && coreTextBlock->IsTextLayoutReleased();
+}
+
+IFACEMETHODIMP_(void)
     DxamlCoreTestHooks::CleanupReleaseQueue()
 {
     if (!DXamlCore::GetCurrent()->IsFinalReleaseQueueEmpty())

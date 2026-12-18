@@ -363,6 +363,16 @@ private:
     _Check_return_ HRESULT TryReleaseTextLayoutAfterArrange();
     void DiscardTextLayout();
 
+public:
+    // Called by CCoreServices once this TextBlock has gone c_textLayoutReleaseIdleMs without an arrange.
+    _Check_return_ HRESULT ReleaseIdleTextLayout();
+    void ClearQueuedForTextLayoutRelease() { m_isQueuedForTextLayoutRelease = false; }
+    void SetQueuedForTextLayoutRelease() { m_isQueuedForTextLayoutRelease = true; }
+    bool IsQueuedForTextLayoutRelease() const { return m_isQueuedForTextLayoutRelease; }
+    bool IsTextLayoutReleased() const { return m_releasedTextLayout != nullptr; }
+
+private:
+
     _Check_return_ XUINT32 GetLinkAPChildrenCount() override;
 
 protected:
@@ -530,6 +540,9 @@ private:
     // Determines if the control has to override the foreground to the hyperlink foreground brush when HighContrastAdjustment is enabled.
     // unique to TextBlock
     uint32_t                                    m_useHyperlinkForegroundOnBackPlate                 : 1;
+
+    // Set while this TextBlock is in CCoreServices' idle text layout release queue.
+    uint32_t                                    m_isQueuedForTextLayoutRelease                      : 1;
 
 // ApplicationHighContrastAdjustment is an enum with 2 values: 0 and 0xffffffff
 // We store this enum as 1 bits in CTextBlock. In order to do that we map ApplicationHighContrastAdjustment to ApplicationHighContrastAdjustmentConsecutive

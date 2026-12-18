@@ -373,4 +373,8 @@ DECLARE_INTERFACE_IID_(IXamlTestHooks, IXamlLoggerTestHooks, "43d4bcbd-4f02-4651
 
     // Positive values limit texture size; zero or negative values restore the device limit.
     IFACEMETHOD_(void, SetMaxTextureSizeOverride)(int maxTextureSize) = 0;
+
+    // XamlChangeId::TextBlockReleaseTextLayout: release idle TextBlock layouts on the next frame instead of after the idle delay.
+    IFACEMETHOD_(void, OverrideTextLayoutReleaseDelay)(_In_ bool releaseOnNextFrame) = 0;
+    IFACEMETHOD_(bool, IsTextLayoutReleased)(_In_ xaml::IUIElement* textBlock) = 0;
 };

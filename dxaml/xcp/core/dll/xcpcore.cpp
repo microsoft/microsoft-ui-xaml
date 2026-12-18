@@ -921,7 +921,11 @@ CCoreServices::~CCoreServices() noexcept
 
     m_bIsDestroyingCoreServices = TRUE;
 
-    // TODO: Do this now or in ResetVisualTree?
+    for (auto& entry : m_textLayoutReleaseCandidates)
+    {
+        entry.first->ClearQueuedForTextLayoutRelease();
+    }
+    m_textLayoutReleaseCandidates.clear();
     // Shutdown the work items early in the process of shutting down the core
     if (m_pWorkItemFactory != NULL)
     {
@@ -6716,6 +6720,8 @@ CCoreServices::NWDrawTree(
         // Let GetLayoutTickForTransition know that we're done processing transitions this tick. Any transitions scheduled now will be processed NEXT tick.
         pLayoutManager->IncrementLayoutCounter();
 
+        ReleaseIdleTextLayouts();
+
         if (isRenderEnabled)
         {
             IFC(m_pRenderTargetBitmapManager->PickupForRender());
@@ -10398,6 +10404,11 @@ CCoreServices::OverrideTrimImageResourceDelay(bool enabled)
     m_testOverrideImageSurfaceWrapperReleaseDelay = enabled;
 }
 
+void CCoreServices::OverrideTextLayoutReleaseDelay(bool releaseOnNextFrame)
+{
+    m_testOverrideTextLayoutReleaseDelay = releaseOnNextFrame;
+}
+
 void CCoreServices::SetTimeManagerClockOverrideConstant(double newTime)
 {
     if (m_pTimeManager != nullptr)
@@ -11514,6 +11525,82 @@ void CCoreServices::RequestAdditionalFrame(RequestFrameReason reason)
         {
             IFCFAILFAST(pFrameScheduler->RequestAdditionalFrame(0 /* immediate */, reason));
         }
+    }
+}
+
+static void RequestDelayedFrame(_In_ IXcpBrowserHost* browserHost, XUINT32 delayMs)
+{
+    if (browserHost != nullptr)
+    {
+        if (ITickableFrameScheduler* frameScheduler = browserHost->GetFrameScheduler())
+        {
+            IGNOREHR(frameScheduler->RequestAdditionalFrame(delayMs, RequestFrameReason::TimerTick));
+        }
+    }
+}
+
+void CCoreServices::QueueTextLayoutRelease(_In_ CTextBlock* textBlock)
+{
+    if (m_bIsDestroyingCoreServices)
+    {
+        return;
+    }
+
+    const ULONGLONG now = ::GetTickCount64();
+    const XUINT32 idleMs = GetTextLayoutReleaseIdleMs();
+    const bool wasEmpty = m_textLayoutReleaseCandidates.empty();
+    m_textLayoutReleaseCandidates[textBlock] = now;
+    textBlock->SetQueuedForTextLayoutRelease();
+
+    if (wasEmpty)
+    {
+        m_nextTextLayoutReleaseCheckMs = now + idleMs;
+        RequestDelayedFrame(GetBrowserHost(), idleMs);
+    }
+}
+
+void CCoreServices::UnqueueTextLayoutRelease(_In_ CTextBlock* textBlock)
+{
+    m_textLayoutReleaseCandidates.erase(textBlock);
+    textBlock->ClearQueuedForTextLayoutRelease();
+}
+
+// Releases the IDWriteTextLayout of TextBlocks that haven't been arranged for c_textLayoutReleaseIdleMs.
+// TextBlocks that keep getting arranged (resize, animation) keep their layout, so re-measuring them stays cheap.
+void CCoreServices::ReleaseIdleTextLayouts()
+{
+    if (m_textLayoutReleaseCandidates.empty())
+    {
+        return;
+    }
+
+    const ULONGLONG now = ::GetTickCount64();
+    const XUINT32 idleMs = GetTextLayoutReleaseIdleMs();
+    if (now < m_nextTextLayoutReleaseCheckMs && idleMs != 0)
+    {
+        return;
+    }
+
+    ULONGLONG earliestPending = ULLONG_MAX;
+    for (auto it = m_textLayoutReleaseCandidates.begin(); it != m_textLayoutReleaseCandidates.end();)
+    {
+        if (now - it->second >= idleMs)
+        {
+            CTextBlock* textBlock = it->first;
+            it = m_textLayoutReleaseCandidates.erase(it);
+            IGNOREHR(textBlock->ReleaseIdleTextLayout());
+        }
+        else
+        {
+            earliestPending = std::min(earliestPending, it->second);
+            ++it;
+        }
+    }
+
+    if (!m_textLayoutReleaseCandidates.empty())
+    {
+        m_nextTextLayoutReleaseCheckMs = earliestPending + idleMs;
+        RequestDelayedFrame(GetBrowserHost(), static_cast<XUINT32>(m_nextTextLayoutReleaseCheckMs - now));
     }
 }
 
