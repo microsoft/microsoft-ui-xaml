@@ -3101,7 +3101,7 @@ namespace
 void XamlIslandTests::DialogHostedIslandAnswersGetDlgCode()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 
@@ -3195,7 +3195,7 @@ void XamlIslandTests::DialogHostedIslandAnswersGetDlgCode()
 void XamlIslandTests::DialogTabEntryFocusesFirstOrLastElement()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 
@@ -3441,7 +3441,7 @@ namespace
 void XamlIslandTests::DialogTabSkipsAdjacentEmptyIslands()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 
@@ -3547,7 +3547,7 @@ void XamlIslandTests::DialogTabSkipsAdjacentEmptyIslands()
 void XamlIslandTests::DialogTabEntryKeepsAppChosenFocus()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 
@@ -3678,7 +3678,7 @@ namespace
 void XamlIslandTests::DialogTabInNestedWin32Dialog()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 
