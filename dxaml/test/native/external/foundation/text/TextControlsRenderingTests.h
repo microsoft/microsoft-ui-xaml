@@ -79,6 +79,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(ValidateWrappedTextBlockRedrawsAfterShrinking)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates with RenderTargetBitmap that a wrapping TextBlock, with and without text selection, whose multi-line text shrinks to a short label and grows back draws exactly the pixels of a new TextBlock with that text.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(ValidateTextBoxRedrawsChangedTextIntoReusedSurface)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates with RenderTargetBitmap that a TextBox whose text grows and shrinks draws exactly the pixels of a new TextBox with that text.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

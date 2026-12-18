@@ -667,6 +667,29 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 true /* leaveTreeForChange */);
         }
 
+        void TextControlsRenderingTests::ValidateWrappedTextBlockRedrawsAfterShrinking()
+        {
+            Platform::String^ longText = L"A long message that wraps over several lines of the TextBlock, so its glyph surface is much larger than the one a short label needs. It keeps going for a few more words to add another line.";
+
+            for (const bool isTextSelectionEnabled : { false, true })
+            {
+                LOG_OUTPUT(L"IsTextSelectionEnabled: %d", isTextSelectionEnabled);
+                VerifyTextChangesMatchNewElements<xaml_controls::TextBlock>(
+                    [isTextSelectionEnabled]()
+                    {
+                        auto textBlock = ref new xaml_controls::TextBlock();
+                        textBlock->Width = 320;
+                        textBlock->FontSize = 20;
+                        textBlock->TextWrapping = Microsoft::UI::Xaml::TextWrapping::Wrap;
+                        textBlock->IsTextSelectionEnabled = isTextSelectionEnabled;
+                        return textBlock;
+                    },
+                    SetTextBlockText,
+                    { longText, L"OK", longText },
+                    false /* leaveTreeForChange */);
+            }
+        }
+
         void TextControlsRenderingTests::ValidateTextBoxRedrawsChangedTextIntoReusedSurface()
         {
             VerifyTextChangesMatchNewElements<xaml_controls::TextBox>(

@@ -118,6 +118,7 @@ D2DTextDrawingContext::D2DTextDrawingContext(
     , m_backPlateActive(false)
     , m_useHyperlinkForeground(false)
     , m_controlEnabled(true)
+    , m_isEditingControl(false)
 {
     memset(&m_currentLineInfo, 0, sizeof(LineInfo));
 }
@@ -2082,7 +2083,7 @@ D2DTextDrawingContext::HWBuildGlyphRunSingleTexture(
 
         if (brushNoRef != nullptr)
         {
-            const bool isEditingControl = IsEmptyRectF(batchGlyphRunDataNoRef->LineBounds);
+            const bool isEditingControl = m_isEditingControl;
             WindowsGraphicsDeviceManager* graphicsDeviceManagerNoRef = pHWRenderParams->pRenderTarget->GetGraphicsDeviceManager();
             const bool hasNative8BitSurfaceSupport = graphicsDeviceManagerNoRef->GetDCompTreeHost()->HasNative8BitSurfaceSupport();
 
@@ -2136,25 +2137,20 @@ D2DTextDrawingContext::HWBuildGlyphRunSingleTexture(
             texture.attach(TakeReusableGlyphRunTexture(
                 isColorBitmap,
                 !!(flags & HWTextureFlags_IsVirtual),
-                desiredTextureWidth,
-                desiredTextureHeight));
+                targetTextureWidth,
+                targetTextureHeight));
 
-            if (texture)
+            // A reused surface always takes the target size, so text that shrinks also shrinks its surface.
+            // Editing controls keep the same surface while the text stays within one 64x16 step.
+            if (texture &&
+                (texture->GetWidth() != targetTextureWidth || texture->GetHeight() != targetTextureHeight))
             {
-                const bool textureNoLongerFits = texture->GetWidth() < desiredTextureWidth
-                    || texture->GetHeight() < desiredTextureHeight;
-                const bool mustMatchDesiredSize = !isEditingControl
-                    && (texture->GetWidth() != desiredTextureWidth || texture->GetHeight() != desiredTextureHeight);
-
-                if (textureNoLongerFits || mustMatchDesiredSize)
-                {
-                    IFC_RETURN(pHWRenderParams->pHWWalk->GetTextureManager()->EnsureLegacyDeviceSurface(
-                        texture.get(),
-                        targetTextureWidth,
-                        targetTextureHeight));
-                }
+                IFC_RETURN(pHWRenderParams->pHWWalk->GetTextureManager()->EnsureLegacyDeviceSurface(
+                    texture.get(),
+                    targetTextureWidth,
+                    targetTextureHeight));
             }
-            else
+            else if (!texture)
             {
                 IFC_RETURN(pHWRenderParams->pHWWalk->GetTextureManager()->CreateTexture(
                     pixelFormat,

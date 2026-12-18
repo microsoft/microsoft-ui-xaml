@@ -27,6 +27,7 @@ HRESULT HWRenderTarget::Create(
     HWRenderTarget *pRenderTarget = NULL;
     pRenderTarget = new HWRenderTarget(pTextCore);
     pRenderTarget->m_pTextDrawingContext = new D2DTextDrawingContext(pTextCore);
+    pRenderTarget->m_pTextDrawingContext->SetIsEditingControl(true);
     *ppRenderTarget = pRenderTarget;
     RRETURN(hr);//RRETURN_REMOVAL
 }
