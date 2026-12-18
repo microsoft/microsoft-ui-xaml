@@ -137,14 +137,17 @@ namespace
     {
         bool changed = false;
         bool finished = false;
+        bool timedOut = false;
     };
 
     const int c_maxNotchAttempts = 5;
 
     // Scrolls one mouse-wheel notch down from the top until the ViewChanged handler changed the content while the
     // wheel animation was still running. The notch can end before XAML reports an in-flight offset (a busy machine can
-    // process the queued DManip statuses in one UI tick, and the last delta is reported as intermediate too): such an
-    // attempt is retried from the top, a bounded number of times.
+    // process the queued DManip statuses in one UI tick, and the last delta is reported as intermediate too): only such
+    // an observed miss, whose final ViewChanged was seen so the notch is over, is retried from the top, a bounded number
+    // of times. A notch without a final ViewChanged within the timeout is reported as timed out and not retried, since
+    // its late notifications could otherwise be attributed to the next attempt.
     NotchOutcome ScrollNotchChangingContentInFlight(
         xaml_controls::ScrollViewer^ viewer,
         const std::shared_ptr<WheelScrollLog>& log,
@@ -173,6 +176,12 @@ namespace
                     log->armed = false;
                 }
             });
+            if (!outcome.finished)
+            {
+                outcome.timedOut = true;
+                LOG_OUTPUT(L"Attempt %d: no final ViewChanged within %lld ms.", attempt, static_cast<long long>(c_swapTimeout.count()));
+                break;
+            }
             if (!outcome.changed)
             {
                 LOG_OUTPUT(L"Attempt %d: the notch ended before a ViewChanged reported an offset below %.2f; retrying.", attempt, inFlightLimit);
@@ -289,6 +298,7 @@ void DManipContentSwapIntegrationTests::SwapContentDuringMouseWheelScrollApplies
 
     LOG_OUTPUT(L"Swapped at offset %.2f; %d final ViewChanged, last at %.2f; offset now %.2f, extent %.2f.",
         result.offsetAtContentChange, result.finalViewChanges, result.lastFinalOffset, offset, extent);
+    VERIFY_IS_FALSE(notch.timedOut, L"Every wheel notch attempt ends with a final ViewChanged within the timeout.");
     VERIFY_IS_TRUE(swapped, L"An intermediate ViewChanged reports an offset short of the notch's end, while the wheel animation runs.");
     VERIFY_IS_TRUE(finished, L"The wheel scroll completes after the swap.");
     VERIFY_ARE_EQUAL(1, result.contentChanges);
@@ -385,6 +395,7 @@ void DManipContentSwapIntegrationTests::ContentRemovedAndRestoredDuringWheelScro
     });
     LOG_OUTPUT(L"Content restored at offset %.2f; %d final ViewChanged, last at %.2f; offset now %.2f.",
         afterChange.offsetAtContentChange, afterChange.finalViewChanges, afterChange.lastFinalOffset, offsetAfterRestore);
+    VERIFY_IS_FALSE(notch.timedOut, L"Every wheel notch attempt ends with a final ViewChanged within the timeout.");
     VERIFY_IS_TRUE(changed, L"An intermediate ViewChanged reports an offset short of the notch's end, while the wheel animation runs.");
     VERIFY_IS_TRUE(finished, L"A final ViewChanged ends the wheel scroll after the content is restored.");
     VERIFY_ARE_EQUAL(1, afterChange.contentChanges);
