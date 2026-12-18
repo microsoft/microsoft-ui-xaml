@@ -173,7 +173,7 @@ def already_reported(gh, number, build, pull):
 
 
 def report(gh, number, build, pull, result, summary):
-    """Idempotent reporting; callers serialize runs with the protected environment lock."""
+    """Idempotent reporting; callers serialize runs with the protected resource lock."""
     head, base = pull["head"]["sha"], pull["base"]["sha"]
     digest = hashlib.sha256(summary.encode()).hexdigest()
     comments = list(gh.github_pages(f"issues/{number}/comments"))

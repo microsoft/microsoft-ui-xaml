@@ -38,44 +38,39 @@ extends:
     stages:
     - stage: Report
       # This condition is defense in depth, NOT a security boundary. The variable
-      # group's branch-control check and exclusive environment lock are mandatory.
+      # group's branch-control check and exclusive lock are mandatory.
       condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
       lockBehavior: sequential
       variables:
       - group: WinUI-PRCoverage-Reporting
       jobs:
-      - deployment: ReportCoverage
-        environment: WinUI-PRCoverage-Reporting
+      - job: ReportCoverage
         timeoutInMinutes: 25
         pool:
           type: windows
         variables:
           ob_outputDirectory: '$(Build.SourcesDirectory)\out'
           ob_artifactBaseName: PRCoverageReport
-        strategy:
-          runOnce:
-            deploy:
-              steps:
-              - download: none
-              - checkout: self
-                clean: true
-                persistCredentials: false
-                fetchDepth: 1
-              - task: UsePythonVersion@0
-                inputs:
-                  versionSpec: '3.13'
-                  addToPath: true
-              - task: PowerShell@2
-                displayName: Compare exact-base coverage and update PR warnings
-                env:
-                  SYSTEM_ACCESSTOKEN: $(System.AccessToken)
-                  GITHUB_TOKEN: $(CoverageGitHubToken)
-                  COVERAGE_REPORTER_LOGIN: $(CoverageReporterLogin)
-                  COVERAGE_DEFINITION_ID: $(CoverageProducerDefinitionId)
-                  COVERAGE_TOLERANCE_PP: $(CoverageTolerancePercentagePoints)
-                  COVERAGE_REPORT_DIR: $(Build.SourcesDirectory)\out\PRCoverageReports
-                inputs:
-                  targetType: inline
-                  script: |
-                    python .\Helix\common\pipeline\coverage\report_pr_coverage.py
-                    if ($LASTEXITCODE -ne 0) { throw "PR coverage reporting failed ($LASTEXITCODE)." }
+        steps:
+        - checkout: self
+          clean: true
+          persistCredentials: false
+          fetchDepth: 1
+        - task: UsePythonVersion@0
+          inputs:
+            versionSpec: '3.13'
+            addToPath: true
+        - task: PowerShell@2
+          displayName: Compare exact-base coverage and update PR warnings
+          env:
+            SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+            GITHUB_TOKEN: $(CoverageGitHubToken)
+            COVERAGE_REPORTER_LOGIN: $(CoverageReporterLogin)
+            COVERAGE_DEFINITION_ID: $(CoverageProducerDefinitionId)
+            COVERAGE_TOLERANCE_PP: $(CoverageTolerancePercentagePoints)
+            COVERAGE_REPORT_DIR: $(Build.SourcesDirectory)\out\PRCoverageReports
+          inputs:
+            targetType: inline
+            script: |
+              python .\Helix\common\pipeline\coverage\report_pr_coverage.py
+              if ($LASTEXITCODE -ne 0) { throw "PR coverage reporting failed ($LASTEXITCODE)." }

@@ -35,10 +35,13 @@ These are administrator-owned prerequisites, **not** properties enforced by YAML
    unknown protection status. Lock down who can modify the group, pipeline
    definition, checks and trusted source. A YAML condition is not a security
    boundary: never authorize this group for PR producers or all pipelines.
-4. Configure the `WinUI-PRCoverage-Reporting` environment with an **exclusive
-   lock** and the same branch-control check. The reporter uses sequential
-   deployment locking so concurrent scheduled/manual reporters cannot overwrite
-   each other's newer results. Do not remove the lock or bypass these checks.
+4. Configure an **exclusive lock check on that protected variable group**.
+   The reporter stage uses `lockBehavior: sequential`, so concurrent
+   scheduled/manual reporters cannot overwrite each other's newer results.
+   Azure supports checks on variable groups, not just environments
+   ([approvals and checks](https://learn.microsoft.com/azure/devops/pipelines/process/approvals)).
+   This keeps the reporter a supported OneBranch build job rather than an
+   unsupported native deployment job. Do not remove the lock or bypass checks.
 5. Set the following group variables:
 
    | Variable | Value |
