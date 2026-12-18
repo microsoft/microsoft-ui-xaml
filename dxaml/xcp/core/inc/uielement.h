@@ -2403,6 +2403,7 @@ public:
     void EnterPCScene();
     void ReEnterPCScene();
     bool IsInPCScene() const;
+    bool MayHaveRenderedContent() const { return m_propertyRenderData.type != RWT_None; }
     bool IsInPCScene_IncludingDeviceLost() const;
     void LeavePCSceneRecursive();
     void CleanupDeviceRelatedResourcesRecursive(_In_ bool cleanupDComp) override;

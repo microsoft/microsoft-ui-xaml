@@ -7,6 +7,7 @@
 #include <TestEvent.h>
 #include "FileLoader.h"
 #include <TestCleanupWrapper.h>
+#include <RuntimeEnabledFeatureOverride.h>
 #include <WUCRenderingScopeGuard.h>
 #include "SCPTestHelper.h"
 #include "MediaHelperMPE.h"
@@ -330,6 +331,75 @@ void LTETests::PortalingCompNodeSubtree()
     wh->WaitForIdle();
 
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
+}
+
+void LTETests::BrushTransitionOnSecondaryLTEDescendant()
+{
+    const auto& wh = TestServices::WindowHelper;
+    RuntimeEnabledFeatureOverride animations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
+    Grid^ root;
+    Grid^ target;
+    Border^ child;
+    UIElement^ secondary;
+    wil::unique_handle started;
+    RunOnUIThread([&]()
+    {
+        root = ref new Grid();
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+    RunOnUIThread([&]()
+    {
+        wchar_t name[80];
+        swprintf_s(name, L"HasBrushTransitions.%lu.%lu", GetCurrentProcessId(), GetCurrentThreadId());
+        started.reset(OpenEventW(SYNCHRONIZE | EVENT_MODIFY_STATE, FALSE, name));
+        VERIFY_IS_NOT_NULL(started.get());
+        VERIFY_IS_TRUE(ResetEvent(started.get()));
+
+        auto hidden = ref new Grid();
+        hidden->Visibility = Visibility::Collapsed;
+        hidden->Children->Append(ref new Border());
+        target = ref new Grid();
+        child = ref new Border();
+        child->Width = 32;
+        child->Height = 32;
+        target->Children->Append(child);
+        root->Children->Append(target);
+        root->Children->Append(hidden);
+        child->BackgroundTransition = ref new BrushTransition();
+        child->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Blue);
+        child->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Red);
+
+        // Install both before the first walk. Only the secondary LTE can draw the child.
+        wh->AddTestLTE(target, hidden, LTEParentMode::NormalTree, false);
+        secondary = wh->AddTestLTE(target, root, LTEParentMode::NormalTree, false);
+    });
+    wh->SynchronouslyTickUIThread(2);
+    VERIFY_ARE_EQUAL(WAIT_TIMEOUT, WaitForSingleObject(started.get(), 0));
+    auto ownVisuals = ref new Platform::Collections::Vector<Object^>();
+    wh->GetElementRenderedVisuals(child, ownVisuals);
+    VERIFY_ARE_EQUAL(0u, ownVisuals->Size);
+
+    RunOnUIThread([&]()
+    {
+        child->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Blue);
+        auto transform = ref new TranslateTransform();
+        transform->X = 1;
+        secondary->RenderTransform = transform;
+    });
+    wh->SynchronouslyTickUIThread(2);
+    VERIFY_ARE_EQUAL(WAIT_OBJECT_0, WaitForSingleObject(started.get(), 0));
+
+    RunOnUIThread([&]()
+    {
+        wh->ClearTestLTEs();
+        root->Children->RemoveAt(0);
+        VERIFY_IS_TRUE(ResetEvent(started.get()));
+        child->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Green);
+        root->Children->Append(target);
+    });
+    wh->SynchronouslyTickUIThread(2);
+    VERIFY_ARE_EQUAL(WAIT_TIMEOUT, WaitForSingleObject(started.get(), 0));
 }
 
 void LTETests::GridViewEntranceInFlyoutEntranceWUC()
