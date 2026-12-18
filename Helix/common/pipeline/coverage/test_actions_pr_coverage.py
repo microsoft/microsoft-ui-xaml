@@ -1,6 +1,7 @@
 # Copyright (c) Microsoft Corporation. Licensed under the MIT License.
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -112,7 +113,8 @@ class RuntimeComparisonTests(unittest.TestCase):
         for change in (dict(status="unavailable"), dict(tests=0), dict(failed=1),
                        dict(blocked=1), dict(notRun=1), dict(attempt="1"), dict(sha=BASE),
                        dict(expectedTests=11), dict(testCompletion=False),
-                       dict(passed=0, skipped=10), dict(testFilter="@Name='*smoke*'")):
+                       dict(passed=0, skipped=10), dict(passed=9, skipped=1),
+                       dict(testFilter="@Name='*smoke*'")):
             with self.subTest(change=change):
                 path = self.root / "pr-coverage-head" / "result.json"
                 original = path.read_text()
@@ -271,6 +273,26 @@ class ReportingTests(unittest.TestCase):
                         patch.object(coverage, "unavailable_without_plan", return_value="unavailable") as fallback:
                     self.assertEqual(coverage.report(self.gh, 123, 2, "0"), "unavailable")
                     fallback.assert_called_once_with(self.gh, run, 2)
+
+    def test_failed_runtime_job_reports_collection_failure_not_missing_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            environment = dict(GITHUB_REPOSITORY="microsoft/microsoft-ui-xaml",
+                               BASE_SHA=BASE, HEAD_SHA=HEAD, GITHUB_RUN_ID="123",
+                               GITHUB_RUN_ATTEMPT="2", PR_NUMBER="42",
+                               COVERAGE_TOLERANCE_PP="0", COVERAGE_COLLECTION_RESULT="failure",
+                               GITHUB_STEP_SUMMARY=str(root / "summary.md"))
+            with patch.dict(os.environ, environment), \
+                    patch("sys.argv", ["coverage", "compare", "--root", directory]), \
+                    patch.object(coverage, "fetch_pair"), \
+                    patch.object(coverage, "changed_files", return_value=[dict(old=FILE, new=FILE)]), \
+                    patch.object(coverage, "comparison") as compare:
+                coverage.main()
+                compare.assert_not_called()
+            result = json.loads((root / "comparison.json").read_text())
+            self.assertEqual(result["status"], "unavailable")
+            self.assertIn("collection ended with 'failure'", result["reason"])
+            self.assertNotIn("No such file", result["reason"])
 
 
 if __name__ == "__main__":

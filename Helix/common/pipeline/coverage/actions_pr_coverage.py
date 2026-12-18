@@ -129,7 +129,7 @@ def read_measurement(root, revision, plan, run, attempt):
             or result["expectedTests"] != result["tests"]
             or result["passed"] + result["skipped"] != result["tests"]
             or result.get("testFilter") != ""
-            or any(result[k] for k in ("failed", "blocked", "notRun"))):
+            or any(result[k] for k in ("failed", "skipped", "blocked", "notRun"))):
         raise Unavailable(f"{revision}: tests were empty, failed or incomplete.")
     for key in ("image", "osVersion", "coverageTool", "policyHash"):
         if not isinstance(result.get(key), str) or not result[key] or len(result[key]) > 500:
@@ -426,6 +426,10 @@ def main():
         tolerance = os.environ.get("COVERAGE_TOLERANCE_PP")
         if not tolerance:
             raise Unavailable("Configure owner-approved WINUI_COVERAGE_TOLERANCE_PP repository variable.")
+        collection = os.environ.get("COVERAGE_COLLECTION_RESULT")
+        if plan["runtimeRequired"] and collection not in (None, "success"):
+            raise Unavailable(f"Runtime coverage collection ended with '{collection}'; "
+                              "coverage was not measured. Inspect the producer jobs and diagnostics.")
         diff = git("diff", "--no-ext-diff", "--no-textconv", "--find-renames", "--unified=0",
                    base, head, "--")
         result = comparison(args.root, plan, run, attempt, float(tolerance), diff)

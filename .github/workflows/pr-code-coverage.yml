@@ -119,6 +119,7 @@ jobs:
     timeout-minutes: 10
     env:
       COVERAGE_TOLERANCE_PP: ${{ vars.WINUI_COVERAGE_TOLERANCE_PP || '0' }}
+      COVERAGE_COLLECTION_RESULT: ${{ needs.coverage.result }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
