@@ -650,13 +650,10 @@ public:
         bool fInverse = false
         ) override
     {
-        // GeneralTransform is a public API handed out to apps, but apps can only ever forward transform. Xaml internally
-        // doesn't use this to do reverse transformations either.
-        FAIL_FAST_ASSERT(!fInverse);
-
         if (m_pTransformer)
         {
-            if (m_fUseReverse)
+            // An inverse bounds request reverses the direction selected by TransformToVisual.
+            if (m_fUseReverse != fInverse)
             {
                 IFC_RETURN(m_pTransformer->ReverseTransform(
                     pptOriginal,

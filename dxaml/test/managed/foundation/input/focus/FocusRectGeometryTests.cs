@@ -108,10 +108,23 @@ namespace Microsoft.UI.Xaml.Tests.Focus
                     Canvas.SetTop(first, 60);
                     first.RenderTransform = new RotateTransform { Angle = 30 };
                 });
-                await VerifyFocusBorder(root, first, 0, 0, 80, 40, rotated: true);
+                await VerifyFocusBorder(root, first, 0, 0, 80, 40, boundsInElementSpace: true);
 
                 UIExecutor.Execute(() =>
                 {
+                    first.RenderTransform = null;
+                    // The Y tilt introduces perspective; the Z rotation makes the four-corner bounds observable.
+                    content.Projection = new PlaneProjection
+                    {
+                        CenterOfRotationY = 0.2, RotationY = 35, RotationZ = 20
+                    };
+                    Verify.IsFalse(first.TransformToVisual(root) is MatrixTransform, "Projected content needs the general transform");
+                });
+                await VerifyFocusBorder(root, first, 0, 0, 80, 40, boundsInElementSpace: true);
+
+                UIExecutor.Execute(() =>
+                {
+                    content.Projection = null;
                     Canvas.SetLeft(first, 54);
                     Canvas.SetTop(first, 62);
                     first.RenderTransform = new ScaleTransform { ScaleX = 1.5, ScaleY = 1.25 };
@@ -145,7 +158,7 @@ namespace Microsoft.UI.Xaml.Tests.Focus
                 new Point(points.Max(p => p.X), points.Max(p => p.Y)));
         }
 
-        private static async Task VerifyFocusBorder(Grid root, Button focused, int x, int y, int width, int height, bool rotated = false)
+        private static async Task VerifyFocusBorder(Grid root, Button focused, int x, int y, int width, int height, bool boundsInElementSpace = false)
         {
             TestServices.WindowHelper.WaitForIdle();
             TestServices.WindowHelper.SynchronouslyTickUIThread(2);
@@ -155,7 +168,7 @@ namespace Microsoft.UI.Xaml.Tests.Focus
                 Verify.IsTrue(FrameworkElementAutomationPeer.CreatePeerForElement(focused).HasKeyboardFocus());
                 Rect expected = new Rect(x, y, width, height);
                 GeneralTransform toRoot = null;
-                if (rotated)
+                if (boundsInElementSpace)
                 {
                     // Bound the four points in root space, then bound that rectangle's four points in element space.
                     toRoot = focused.TransformToVisual(root);
