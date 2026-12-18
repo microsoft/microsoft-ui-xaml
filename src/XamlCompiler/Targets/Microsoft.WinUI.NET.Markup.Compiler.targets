@@ -163,31 +163,29 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
     .xbf is an allowed lib\ extension only for the files AddXbfFilesToNugetPackage found. Keep leaving out any other .xbf in
     the build output, as NuGet did before through AllowedOutputExtensionsInPackageBuildOutputFolder. This runs after all of
     _GetBuildOutputFilesWithTfm's DependsOnTargets (including every $(TargetsForTfmSpecificBuildOutput) target) and before
-    its body copies BuiltProjectOutputGroupOutput to BuildOutputInPackage. Like the pack task, it checks the extension of an
-    item's FinalOutputPath, or of the item itself when that isn't set. BuiltProjectOutputGroupOutput is put back as it was
-    after _GetBuildOutputFilesWithTfm (its outputs are fixed by then).
+    its body. It moves the output groups that body would add into BuildOutputInPackage itself (same items, same order),
+    drops the .xbf files there the way the pack task checks extensions (FinalOutputPath, or the item itself when that isn't
+    set), and adds the .xbf files the .pri needs. The output groups are put back after _GetBuildOutputFilesWithTfm (its
+    outputs are fixed by then).
   -->
   <Target Name="_SetXbfFilesInNugetPackage"
           BeforeTargets="_GetBuildOutputFilesWithTfm"
           Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
-    <ItemGroup>
-      <_XbfSavedBuiltProjectOutputGroup Include="@(BuiltProjectOutputGroupOutput)" />
-      <_XbfOtherBuiltProjectOutput Include="@(BuiltProjectOutputGroupOutput)" />
-      <_XbfOtherBuiltProjectOutput>
-        <_XbfPackedPath>%(_XbfOtherBuiltProjectOutput.FinalOutputPath)</_XbfPackedPath>
-      </_XbfOtherBuiltProjectOutput>
-      <_XbfOtherBuiltProjectOutput Condition="'%(_XbfOtherBuiltProjectOutput._XbfPackedPath)'==''">
-        <_XbfPackedPath>%(_XbfOtherBuiltProjectOutput.Identity)</_XbfPackedPath>
-      </_XbfOtherBuiltProjectOutput>
-      <_XbfOtherBuiltProjectOutput>
-        <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(_XbfOtherBuiltProjectOutput._XbfPackedPath)'))</_XbfPackedExtension>
-      </_XbfOtherBuiltProjectOutput>
-      <!-- Remove batches by the metadata in the condition, so it keeps the order of the other items. -->
-      <_XbfOtherBuiltProjectOutput Remove="@(_XbfOtherBuiltProjectOutput)" Condition="'%(_XbfOtherBuiltProjectOutput._XbfPackedExtension)'=='.xbf'" />
+    <ItemGroup Condition="'$(IncludeBuildOutput)'=='true'">
+      <_XbfSavedSatelliteDllsOutput Include="@(SatelliteDllsProjectOutputGroupOutput)" />
+      <_XbfSavedBuiltProjectOutput Include="@(BuiltProjectOutputGroupOutput)" />
+      <_XbfSavedDocumentationOutput Include="@(DocumentationProjectOutputGroupOutput)" />
+      <_XbfSavedPriFile Include="@(_PathToPriFile)" />
+      <BuildOutputInPackage Include="@(SatelliteDllsProjectOutputGroupOutput);
+                                     @(BuiltProjectOutputGroupOutput);
+                                     @(DocumentationProjectOutputGroupOutput);
+                                     @(_PathToPriFile)" />
+      <SatelliteDllsProjectOutputGroupOutput Remove="@(SatelliteDllsProjectOutputGroupOutput)" />
       <BuiltProjectOutputGroupOutput Remove="@(BuiltProjectOutputGroupOutput)" />
-      <BuiltProjectOutputGroupOutput Include="@(_XbfOtherBuiltProjectOutput)" />
-      <_XbfOtherBuiltProjectOutput Remove="@(_XbfOtherBuiltProjectOutput)" />
-
+      <DocumentationProjectOutputGroupOutput Remove="@(DocumentationProjectOutputGroupOutput)" />
+      <_PathToPriFile Remove="@(_PathToPriFile)" />
+    </ItemGroup>
+    <ItemGroup>
       <_XbfOtherBuildOutputInPackage Include="@(BuildOutputInPackage)" />
       <_XbfOtherBuildOutputInPackage>
         <_XbfPackedPath>%(_XbfOtherBuildOutputInPackage.FinalOutputPath)</_XbfPackedPath>
@@ -198,6 +196,7 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       <_XbfOtherBuildOutputInPackage>
         <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(_XbfOtherBuildOutputInPackage._XbfPackedPath)'))</_XbfPackedExtension>
       </_XbfOtherBuildOutputInPackage>
+      <!-- Remove batches by the metadata in the condition, so it keeps the order of the other items. -->
       <_XbfOtherBuildOutputInPackage Remove="@(_XbfOtherBuildOutputInPackage)" Condition="'%(_XbfOtherBuildOutputInPackage._XbfPackedExtension)'=='.xbf'" />
       <BuildOutputInPackage Remove="@(BuildOutputInPackage)" />
       <BuildOutputInPackage Include="@(_XbfOtherBuildOutputInPackage)" />
@@ -206,13 +205,18 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
     </ItemGroup>
   </Target>
 
-  <Target Name="_RestoreXbfInBuiltProjectOutputGroup"
+  <Target Name="_RestoreOutputGroupsAfterXbfPack"
           AfterTargets="_GetBuildOutputFilesWithTfm"
           Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
     <ItemGroup>
-      <BuiltProjectOutputGroupOutput Remove="@(BuiltProjectOutputGroupOutput)" />
-      <BuiltProjectOutputGroupOutput Include="@(_XbfSavedBuiltProjectOutputGroup)" />
-      <_XbfSavedBuiltProjectOutputGroup Remove="@(_XbfSavedBuiltProjectOutputGroup)" />
+      <SatelliteDllsProjectOutputGroupOutput Include="@(_XbfSavedSatelliteDllsOutput)" />
+      <BuiltProjectOutputGroupOutput Include="@(_XbfSavedBuiltProjectOutput)" />
+      <DocumentationProjectOutputGroupOutput Include="@(_XbfSavedDocumentationOutput)" />
+      <_PathToPriFile Include="@(_XbfSavedPriFile)" />
+      <_XbfSavedSatelliteDllsOutput Remove="@(_XbfSavedSatelliteDllsOutput)" />
+      <_XbfSavedBuiltProjectOutput Remove="@(_XbfSavedBuiltProjectOutput)" />
+      <_XbfSavedDocumentationOutput Remove="@(_XbfSavedDocumentationOutput)" />
+      <_XbfSavedPriFile Remove="@(_XbfSavedPriFile)" />
     </ItemGroup>
   </Target>
 

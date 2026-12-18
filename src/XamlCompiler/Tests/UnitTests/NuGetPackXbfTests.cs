@@ -119,6 +119,7 @@ namespace UnitTests
                     "<Project>" +
                     "<PropertyGroup>" +
                     "<OutputType>Library</OutputType>" +
+                    "<IncludeBuildOutput>true</IncludeBuildOutput>" +
                     "<AssemblyName>" + AssemblyName + "</AssemblyName>" +
                     "<XamlGeneratedOutputPath>" + genDir + "</XamlGeneratedOutputPath>" +
                     propertyXml +
@@ -127,7 +128,7 @@ namespace UnitTests
                     // Stand-ins for Microsoft.Common.CurrentVersion.targets and NuGet.Build.Tasks.Pack.targets.
                     "<Target Name='BuiltProjectOutputGroup' Returns='@(BuiltProjectOutputGroupOutput)' />" +
                     "<Target Name='_GetBuildOutputFilesWithTfm' DependsOnTargets='BuiltProjectOutputGroup;$(TargetsForTfmSpecificBuildOutput)' Returns='@(BuildOutputInPackage)'>" +
-                    "<ItemGroup><BuildOutputInPackage Include='@(BuiltProjectOutputGroupOutput)' /></ItemGroup>" +
+                    "<ItemGroup Condition=\"'$(IncludeBuildOutput)'=='true'\"><BuildOutputInPackage Include='@(SatelliteDllsProjectOutputGroupOutput);@(BuiltProjectOutputGroupOutput);@(DocumentationProjectOutputGroupOutput);@(_PathToPriFile)' /></ItemGroup>" +
                     "</Target>" +
                     "<Target Name='ReportPackedFiles' DependsOnTargets='_GetBuildOutputFilesWithTfm'>" +
                     "<WriteLinesToFile File='" + reportPath + "' Lines=\"@(BuildOutputInPackage->'%(Identity)|%(TargetPath)|%(FinalOutputPath)')\" Overwrite='true' />" +
@@ -502,6 +503,19 @@ namespace UnitTests
             Assert.IsTrue(order == "First.config,Second.txt,Third.config", "Wrong order: " + order);
             AssertPacked(files, @"Dup.config", @"obj\gen\Dup.config");
             AssertNotPacked(files, AssemblyName + @"\Dup.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_DocumentationFileNamedXbf_IsNotPacked()
+        {
+            // Every output group NuGet copies into the package is filtered, including the documentation file.
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf", @"Api.xbf" },
+                @"Themes\Generic.xaml",
+                @"$(XamlGeneratedOutputPath)Api.xbf|ItemType=DocumentationProjectOutputGroupOutput|TargetPath=Api.xbf");
+
+            AssertNotPacked(files, @"Api.xbf");
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
         }
 
         [TestMethod]
