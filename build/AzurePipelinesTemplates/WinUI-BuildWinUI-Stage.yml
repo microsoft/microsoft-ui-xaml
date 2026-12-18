@@ -64,10 +64,11 @@ stages:
       # hostVersion REPLACES featureFlags.WindowsHostVersion, so Version/Network are restated.
       ${{ if ne(parameters.buildHostSku, '') }}:
         hostVersion:
-          Version: 2022
+          Version: 2025
           Network: KS3
           SKU: ${{ parameters.buildHostSku }}
-    timeoutInMinutes: 500
+    # Include +60m headroom for cold pulls when WindowsContainerImage is pinned to an un-precached digest.
+    timeoutInMinutes: 560
     strategy:
       maxParallel: 10
       # The matrix of this job must stay the same as the BuildScenarioApps job in build\AzurePipelinesTemplates\WinUI-BuildScenarioApps-Stage.yml

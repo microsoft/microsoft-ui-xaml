@@ -49,6 +49,7 @@ internal static partial class CliApplication
           WinUIProfiler.Cli latency <trace.etl | session.sqlite> [--pid <pid>] [--interval <id>] [--json]
           WinUIProfiler.Cli compare-runs <session.sqlite> --list [--json]
           WinUIProfiler.Cli compare-runs <before.sqlite> <after.sqlite> --before-region ID[,ID...] --after-region ID[,ID...] [--json]
+          WinUIProfiler.Cli attribution <session.sqlite> (--tick <id> | --region <id>) [--scheduling] [--top <count>] [--json]
 
           processes  Counts the events of each process with XAML events, to find the target PID.
                      A session file shows its process.
@@ -94,6 +95,11 @@ internal static partial class CliApplication
                      CPU Precise is public; CPA requires the internal module. See latency --help.
           compare-runs  Compares explicitly selected regions or ticks in saved SQLite recordings, retaining each run.
                      Use --before-tick/--after-tick for ticks; see compare-runs --help for repeated captures.
+          attribution  Explains where one slow tick's or region's elapsed time went on its UI thread: its sampled CPU
+                     time and hottest functions, the time not observed running, the runtime phases (layout, templates,
+                     parsing, callbacks, runtime-reported waits) with their exclusive time and CPU samples, and with
+                     --scheduling, running, ready and waiting time with wait reasons from the original ETL. See
+                     attribution --help.
 
           WinUIProfiler.Cli events <session.sqlite> (--frame <id> | --region <id> | --row <start-seq> --thread <id> |
                                                    --thread <id> --first-seq <seq> --last-seq <seq>)
@@ -144,6 +150,10 @@ internal static partial class CliApplication
         if (args is ["compare-runs", ..])
         {
             return CompareRunsCommand.Run(args, output, error, cancellationToken);
+        }
+        if (args is ["attribution", ..])
+        {
+            return AttributionCommand.Run(args, output, error, cancellationToken);
         }
         if (args is ["--help"] or ["-h"] or ["help"])
         {

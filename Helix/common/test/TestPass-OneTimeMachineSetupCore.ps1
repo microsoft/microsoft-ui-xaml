@@ -91,12 +91,45 @@ if($runningInHelix)
 
 
 # If we set the registry from a 32-bit process on a 64-bit machine, we will set the "virtualized" syswow registry.
-# For crash dump collection we always want to set the "native" registry, so we make sure to invoke the native cmd.exe
-$nativeCmdPath = "$env:SystemRoot\system32\cmd.exe"
+# For crash dump collection we always want to set the "native" registry, so we make sure to invoke the native cmd.exe / reg.exe
+$nativeSystem32 = "$env:SystemRoot\system32"
 if([Environment]::Is64BitOperatingSystem -and ![Environment]::Is64BitProcess)
 {
-    # The "sysnative" path is a 'magic' path that allows a 32-bit process to invoke the native 64-bit cmd.exe.
-    $nativeCmdPath = "$env:SystemRoot\sysnative\cmd.exe"
+    # The "sysnative" path is a 'magic' path that allows a 32-bit process to invoke native 64-bit tools.
+    $nativeSystem32 = "$env:SystemRoot\sysnative"
+}
+$nativeCmdPath = Join-Path $nativeSystem32 "cmd.exe"
+$nativeRegPath = Join-Path $nativeSystem32 "reg.exe"
+
+function Invoke-CheckedRegAdd {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$RegExecutable,
+        [Parameter(Mandatory = $true)]
+        [string[]]$RegArguments
+    )
+
+    & $RegExecutable add @RegArguments
+    if($LASTEXITCODE -ne 0)
+    {
+        throw "Registry write failed (exit code $LASTEXITCODE): $RegExecutable add $($RegArguments -join ' ')"
+    }
+}
+
+if($runningInHelix)
+{
+    # Suppress interactive WER and OS hard-error "Application Error" popups that otherwise linger over
+    # the desktop after a crashed test host and block subsequent work items. LocalDumps collection below
+    # continues to run normally with DontShowUI = 1.
+    Write-Host "Suppressing interactive Windows Error Reporting and application error dialogs"
+    Invoke-CheckedRegAdd -RegExecutable $nativeRegPath -RegArguments @("HKLM\Software\Microsoft\Windows\Windows Error Reporting", "/v", "DontShowUI", "/t", "REG_DWORD", "/d", "1", "/f", "/reg:32")
+    Invoke-CheckedRegAdd -RegExecutable $nativeRegPath -RegArguments @("HKLM\Software\Policies\Microsoft\Windows\Windows Error Reporting", "/v", "DontShowUI", "/t", "REG_DWORD", "/d", "1", "/f", "/reg:32")
+    if([Environment]::Is64BitOperatingSystem)
+    {
+        Invoke-CheckedRegAdd -RegExecutable $nativeRegPath -RegArguments @("HKLM\Software\Microsoft\Windows\Windows Error Reporting", "/v", "DontShowUI", "/t", "REG_DWORD", "/d", "1", "/f", "/reg:64")
+        Invoke-CheckedRegAdd -RegExecutable $nativeRegPath -RegArguments @("HKLM\Software\Policies\Microsoft\Windows\Windows Error Reporting", "/v", "DontShowUI", "/t", "REG_DWORD", "/d", "1", "/f", "/reg:64")
+    }
+    Invoke-CheckedRegAdd -RegExecutable $nativeRegPath -RegArguments @("HKLM\System\CurrentControlSet\Control\Windows", "/v", "ErrorMode", "/t", "REG_DWORD", "/d", "2", "/f")
 }
 
 $dumpFolder = $env:HELIX_DUMP_FOLDER

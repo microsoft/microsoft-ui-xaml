@@ -823,4 +823,79 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
     }
 
+    void ToolTipServiceCoverageIntegrationTests::VerifyHyperlinkToolTipSetBeforeAttachingCanBeCleared()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::Button^ lead = nullptr;
+        xaml_controls::Button^ tail = nullptr;
+        xaml_docs::Hyperlink^ hyperlink = nullptr;
+        RunOnUIThread([&]()
+        {
+            hyperlink = ref new xaml_docs::Hyperlink();
+            auto run = ref new xaml_docs::Run();
+            run->Text = L"Link";
+            hyperlink->Inlines->Append(run);
+
+            LOG_OUTPUT(L"Setting the tooltip while the Hyperlink has no containing element, so it is never registered.");
+            xaml_controls::ToolTipService::SetToolTip(hyperlink, L"Tooltip");
+
+            auto paragraph = ref new xaml_docs::Paragraph();
+            paragraph->Inlines->Append(hyperlink);
+            auto text = ref new xaml_controls::RichTextBlock();
+            text->Blocks->Append(paragraph);
+
+            LOG_OUTPUT(L"Clearing the tooltip now that the Hyperlink has a containing element.");
+            xaml_controls::ToolTipService::SetToolTip(hyperlink, nullptr);
+            VERIFY_IS_NULL(xaml_controls::ToolTipService::GetToolTip(hyperlink));
+
+            xaml_controls::ToolTipService::SetToolTip(hyperlink, L"First");
+            xaml_controls::ToolTipService::SetToolTip(hyperlink, L"Second");
+
+            lead = ref new xaml_controls::Button();
+            lead->Content = L"Lead";
+            tail = ref new xaml_controls::Button();
+            tail->Content = L"Tail";
+            root = ref new xaml_controls::StackPanel();
+            root->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            root->VerticalAlignment = xaml::VerticalAlignment::Top;
+            root->Children->Append(lead);
+            root->Children->Append(text);
+            root->Children->Append(tail);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+
+        auto tabFromLead = [&]()
+        {
+            FocusTestHelper::EnsureFocus(lead, xaml::FocusState::Keyboard);
+            TestServices::KeyboardHelper->Tab();
+        };
+
+        LOG_OUTPUT(L"Keyboard focus on the Hyperlink shows the replacement tooltip.");
+        tabFromLead();
+        auto toolTip = WaitForSingleOpenToolTip();
+        VERIFY_IS_NOT_NULL(toolTip);
+        Platform::String^ shownText = GetStringContent(toolTip);
+        LOG_OUTPUT(L"Shown tooltip: %s", shownText ? shownText->Data() : L"<null>");
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Second"), shownText);
+        FocusTestHelper::EnsureFocus(tail, xaml::FocusState::Keyboard);
+        VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+
+        LOG_OUTPUT(L"After clearing the tooltip, keyboard focus on the Hyperlink shows nothing.");
+        RunOnUIThread([&]() { xaml_controls::ToolTipService::SetToolTip(hyperlink, nullptr); });
+        tabFromLead();
+        TestServices::WindowHelper->WaitForIdle();
+        bool linkFocused = false;
+        RunOnUIThread([&]() { linkFocused = ControlHelper::AreSameObject(xaml_input::FocusManager::GetFocusedElement(root->XamlRoot), hyperlink); });
+        VERIFY_IS_TRUE(linkFocused);
+        for (int attempt = 0; attempt < 30; ++attempt)
+        {
+            VERIFY_ARE_EQUAL(0u, OpenPopupCount());
+            Sleep(100);
+        }
+    }
+
 } } } } } }
