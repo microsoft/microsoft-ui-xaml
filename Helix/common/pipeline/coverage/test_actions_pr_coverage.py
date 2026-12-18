@@ -66,7 +66,8 @@ class RuntimeComparisonTests(unittest.TestCase):
             result = dict(schema=2, base=BASE, head=HEAD, pr="42", run="123", attempt="2",
                           revision=revision, sha=sha, scope="runtime", status="available",
                           flavor="x86chk", testSuite="DevTestSuite", modules=self.plan["modules"],
-                          tests=10, failed=0, blocked=0, notRun=0, image="same image",
+                          tests=10, expectedTests=10, passed=10, skipped=0, testCompletion=True,
+                          testFilter="", failed=0, blocked=0, notRun=0, image="same image",
                           osVersion="same OS", coverageTool="same tool", policyHash="same policy")
             (path / "result.json").write_text(json.dumps(result), encoding="utf-8")
             modules = {m: {FILE + ":1": True, FILE + ":2": revision == "base"}
@@ -94,7 +95,7 @@ class RuntimeComparisonTests(unittest.TestCase):
         self.assertEqual(self.compare(49.99)["status"], "regressed")
 
     def test_changed_test_counts_are_allowed_with_same_suite(self):
-        self.edit("head", "result.json", lambda d: d.update(tests=11))
+        self.edit("head", "result.json", lambda d: d.update(tests=11, expectedTests=11, passed=11))
         self.assertEqual(self.compare()["tests"], {"base": 10, "head": 11})
 
     def test_zero_coverage_is_a_measurement_not_unavailable(self):
@@ -102,9 +103,16 @@ class RuntimeComparisonTests(unittest.TestCase):
                   lambda d: [d.update({m: {FILE + ":1": False, FILE + ":2": False}}) for m in d.copy()])
         self.assertEqual(self.compare()["metrics"][0]["candidate"]["percent"], 0)
 
+    def test_normalized_duplicate_lines_preserve_a_hit(self):
+        self.edit("head", "module-lines.json",
+                  lambda d: d[self.plan["modules"][0]].update({FILE.upper() + ":1": False}))
+        self.assertEqual(self.compare()["metrics"][0]["candidate"]["covered"], 1)
+
     def test_missing_failed_empty_and_old_attempts_are_rejected(self):
         for change in (dict(status="unavailable"), dict(tests=0), dict(failed=1),
-                       dict(blocked=1), dict(notRun=1), dict(attempt="1"), dict(sha=BASE)):
+                       dict(blocked=1), dict(notRun=1), dict(attempt="1"), dict(sha=BASE),
+                       dict(expectedTests=11), dict(testCompletion=False),
+                       dict(passed=0, skipped=10), dict(testFilter="@Name='*smoke*'")):
             with self.subTest(change=change):
                 path = self.root / "pr-coverage-head" / "result.json"
                 original = path.read_text()
@@ -210,10 +218,11 @@ class ReportingTests(unittest.TestCase):
         self.assertEqual(len(self.gh.writes), 1)
 
     def test_untrusted_markup_is_escaped(self):
-        self.result["reason"] = "<script>@someone|`"
+        self.result["reason"] = "<script>@someone|`[untrusted](https://example.com)"
         body = coverage.markdown(self.result, self.plan, "123")
         self.assertNotIn("<script>", body)
         self.assertNotIn("@someone", body)
+        self.assertIn(r"\[untrusted\]", body)
 
     def test_artifacts_are_bounded_data_not_extracted(self):
         stream = io.BytesIO()
@@ -244,6 +253,24 @@ class ReportingTests(unittest.TestCase):
                     with self.assertRaises(Unavailable):
                         coverage.report(self.gh, 123, 2, "0")
         self.assertEqual(self.gh.writes, [])
+
+    def test_malformed_plan_or_wrong_run_pr_reports_unavailable_without_trusting_it(self):
+        run = dict(event="pull_request", status="completed", workflow_id=7, head_sha=HEAD,
+                   repository=dict(full_name="microsoft/microsoft-ui-xaml"),
+                   pull_requests=[dict(number=42)])
+        plan = dict(schema=2, pr=42, base=BASE, head=HEAD, run="123", attempt="2")
+        for invalid in ([], dict(plan, base=1), dict(plan, attempt="1"), dict(plan, pr=43)):
+            with self.subTest(plan=invalid):
+                stream = io.BytesIO()
+                with zipfile.ZipFile(stream, "w") as archive:
+                    archive.writestr("plan.json", json.dumps(invalid))
+                with patch.object(self.gh, "get", side_effect=[
+                        run, dict(id=7), dict(artifacts=[
+                            dict(id=8, name="pr-coverage-plan-2", expired=False)])]), \
+                        patch.object(self.gh, "request", return_value=(stream.getvalue(), {})), \
+                        patch.object(coverage, "unavailable_without_plan", return_value="unavailable") as fallback:
+                    self.assertEqual(coverage.report(self.gh, 123, 2, "0"), "unavailable")
+                    fallback.assert_called_once_with(self.gh, run, 2)
 
 
 if __name__ == "__main__":

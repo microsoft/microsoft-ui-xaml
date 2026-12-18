@@ -182,6 +182,7 @@ Zero denominators are `n/a`, never 100%. The default warning tolerance is
 configure `WINUI_COVERAGE_TOLERANCE_PP` as a finite repository variable from 0 to
 100. A decrease strictly greater than that value warns; regressions do not fail
 the comparison or block merging.
+Keep the coverage workflow/check non-required in repository rules.
 
 `pr-code-coverage-report.yml` is the privileged `workflow_run` reporter. **It
 must be reviewed and deployed on protected `main` before automatic comments can

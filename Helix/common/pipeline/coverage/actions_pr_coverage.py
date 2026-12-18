@@ -122,10 +122,14 @@ def read_measurement(root, revision, plan, run, attempt):
         raise Unavailable(f"{revision}: runtime collection did not complete; see collection diagnostics.")
     if sorted(result.get("modules", [])) != sorted(plan["modules"]):
         raise Unavailable(f"{revision}: required instrumented modules are missing.")
-    for key in ("tests", "failed", "blocked", "notRun"):
+    for key in ("tests", "expectedTests", "passed", "skipped", "failed", "blocked", "notRun"):
         if type(result.get(key)) is not int or result[key] < 0:
             raise Unavailable(f"{revision}: missing verified test completion.")
-    if not result["tests"] or any(result[k] for k in ("failed", "blocked", "notRun")):
+    if (not result["tests"] or not result["passed"] or result.get("testCompletion") is not True
+            or result["expectedTests"] != result["tests"]
+            or result["passed"] + result["skipped"] != result["tests"]
+            or result.get("testFilter") != ""
+            or any(result[k] for k in ("failed", "blocked", "notRun"))):
         raise Unavailable(f"{revision}: tests were empty, failed or incomplete.")
     for key in ("image", "osVersion", "coverageTool", "policyHash"):
         if not isinstance(result.get(key), str) or not result[key] or len(result[key]) > 500:
@@ -146,7 +150,8 @@ def read_measurement(root, revision, plan, run, attempt):
             path = source_key(path, "")
             if not path.startswith(("dxaml/", "controls/")):
                 raise Unavailable(f"{revision}: unexpected production source path.")
-            files.setdefault(path, {})[int(number)] = int(covered)
+            lines = files.setdefault(path, {})
+            lines[int(number)] = max(lines.get(int(number), 0), int(covered))
         modules[module] = files
     return result, modules
 
@@ -184,7 +189,8 @@ def comparison(root, plan, run, attempt, tolerance, diff):
 
 def escape(value):
     return html.escape(re.sub(r"[\x00-\x1f\x7f]", " ", str(value))).replace(
-        "|", "&#124;").replace("`", "&#96;").replace("@", "&#64;")
+        "|", "&#124;").replace("`", "&#96;").replace("@", "&#64;").replace(
+        "[", "\\[").replace("]", "\\]")
 
 
 def markdown(result, plan, run):
@@ -339,12 +345,17 @@ def report(gh, run_id, attempt, tolerance):
         raise
     except (Unavailable, ValueError, KeyError, TypeError, zipfile.BadZipFile):
         return unavailable_without_plan(gh, run, attempt)
+    if not isinstance(plan, dict):
+        return unavailable_without_plan(gh, run, attempt)
     number = plan.get("pr")
     if (type(number) is not int or number < 1 or plan.get("run") != str(run_id)
             or plan.get("attempt") != str(attempt) or plan.get("schema") != 2
-            or not SHA.fullmatch(plan.get("base", "")) or not SHA.fullmatch(plan.get("head", ""))
+            or not all(isinstance(plan.get(key), str) and SHA.fullmatch(plan[key])
+                       for key in ("base", "head"))
             or plan["head"] != run["head_sha"]):
-        raise Unavailable("Plan does not match the producer run.")
+        return unavailable_without_plan(gh, run, attempt)
+    if run.get("pull_requests") and not any(p["number"] == number for p in run["pull_requests"]):
+        return unavailable_without_plan(gh, run, attempt)
     pull = gh.get(f"pulls/{number}")
     if run["head_repository"]["full_name"] != pull["head"]["repo"]["full_name"]:
         raise Unavailable("Run repository does not match the PR source.")
@@ -354,7 +365,7 @@ def report(gh, run_id, attempt, tolerance):
     trusted_plan = plan_changes(changed_files(plan["base"], plan["head"]))
     trusted_plan.update({key: plan[key] for key in ("pr", "base", "head", "run", "attempt")})
     if trusted_plan != plan:
-        raise Unavailable("Artifact plan does not match independently resolved source changes.")
+        return unavailable_without_plan(gh, run, attempt)
     try:
         if tolerance is None or tolerance == "":
             raise Unavailable("Configure owner-approved repository variable WINUI_COVERAGE_TOLERANCE_PP.")
