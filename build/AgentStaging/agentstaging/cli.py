@@ -329,16 +329,39 @@ def build_validation_run(plan, results_dir, run_id, url, now):
 
 
 def cmd_validation_finish(args):
-    from . import classifier, controller, incidents, lkg, notify
+    from . import classifier
 
     store = _store(args)
     now = now_utc()
-    plan = _read_json(args.plan)
-    run = build_validation_run(plan, args.results, args.run_id, args.url, now)
-    if run.result == RESULT_FAIL:
-        run.failureType = classifier.classify_run(run, classifier.DEFAULT_INFRA_SIGNATURES)
-    owners = config.load_owners()
-    state = load_state(store)
+    try:
+        plan = _read_json(args.plan)
+        run = build_validation_run(plan, args.results, args.run_id, args.url, now)
+        if run.result == RESULT_FAIL:
+            run.failureType = classifier.classify_run(run, classifier.DEFAULT_INFRA_SIGNATURES)
+        owners = config.load_owners()
+        state = load_state(store)
+        new_state, actions = _record_validation_run(store, run, state, owners, now)
+    except Exception:
+        # validation-plan took the lock for this run id; never leave it held until it goes stale (6 h).
+        # The recording error is the one to surface, so a release failure here is only logged.
+        try:
+            release_validation_lock(store, args.run_id, now)
+        except Exception as error:  # noqa: BLE001
+            print(f"##vso[task.logissue type=warning]could not release the validation lock: {error}")
+        raise
+    release_validation_lock(store, args.run_id, now)
+    actions.append({"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if new_state.frozen else "false"})
+    _write_json(args.out, run.to_dict())
+    _executor(args, store, owners, now).run(actions)
+    print(f"run {run.runId}: {run.result} ({run.failureType or 'ok'}); "
+          f"consecutiveFailures={new_state.consecutiveFailures} stalled={new_state.stalled}")
+    return 0 if run.result == RESULT_PASS else 1
+
+
+def _record_validation_run(store, run, state, owners, now):
+    """Persist a finished run (incident, notifications, LKG record, state); returns the new state and actions."""
+    from . import controller, incidents, lkg, notify
+
     new_state, actions = controller.on_run_finished(state, run, owners)
     if run.result == RESULT_PASS and lkg.qualifies(run)[0]:
         record = lkg.make_record(run, parse_iso(run.finishedAt))
@@ -366,13 +389,7 @@ def cmd_validation_finish(args):
                          lambda v, k=note.dedupeKey: dict(v, notifications=sorted(set(v.get("notifications", []) + [k]))))
     store.update("runs", run.runId, lambda _: run.to_dict(), default={})
     save_state(store, new_state)
-    release_validation_lock(store, run.runId, now)
-    actions.append({"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if new_state.frozen else "false"})
-    _write_json(args.out, run.to_dict())
-    _executor(args, store, owners, now).run(actions)
-    print(f"run {run.runId}: {run.result} ({run.failureType or 'ok'}); "
-          f"consecutiveFailures={new_state.consecutiveFailures} stalled={new_state.stalled}")
-    return 0 if run.result == RESULT_PASS else 1
+    return new_state, actions
 
 
 def cmd_lkg(args):

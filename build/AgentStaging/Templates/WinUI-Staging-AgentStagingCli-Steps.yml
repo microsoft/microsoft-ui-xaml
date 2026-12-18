@@ -13,6 +13,9 @@ parameters:
   needsTeams: true
   condition: succeeded()
   azureServiceConnection: 'AgentStaging-Azure'
+  # Branch to run the agentstaging tools and config from. Empty: the checked-out commit. Probe sets it because it
+  # checks out an older commit whose tools may not read the current state store.
+  toolsRef: ''
 
 steps:
 - task: UsePythonVersion@0
@@ -56,13 +59,34 @@ steps:
       GATEKEEPER_PRIVATE_KEY: $(GATEKEEPER_PRIVATE_KEY)
       STAGING_GITHUB_PAT: $(STAGING_GITHUB_PAT)
 
+- ${{ if ne(parameters.toolsRef, '') }}:
+  - pwsh: |
+      $root = Join-Path '$(Agent.TempDirectory)' 'agentstaging-tools'
+      git fetch --quiet --no-tags origin '${{ parameters.toolsRef }}'
+      if ($LASTEXITCODE -ne 0) { throw 'Could not fetch ${{ parameters.toolsRef }} for the agentstaging tools.' }
+      Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
+      New-Item -ItemType Directory -Force $root | Out-Null
+      $tarFile = Join-Path '$(Agent.TempDirectory)' 'agentstaging-tools.tar'
+      git archive --format=tar -o $tarFile FETCH_HEAD build/AgentStaging .github
+      if ($LASTEXITCODE -ne 0) { throw 'Could not archive the agentstaging tools.' }
+      tar -x -f $tarFile -C $root
+      if ($LASTEXITCODE -ne 0) { throw 'Could not extract the agentstaging tools.' }
+      Write-Host "agentstaging tools from ${{ parameters.toolsRef }} at $(git rev-parse FETCH_HEAD)"
+      Write-Host "##vso[task.setvariable variable=AgentStagingToolsPath]$root/build/AgentStaging"
+    displayName: 'Use agentstaging tools from ${{ parameters.toolsRef }}'
+    condition: ${{ parameters.condition }}
+    workingDirectory: $(Build.SourcesDirectory)
+
 - ${{ each item in parameters.scripts }}:
   - pwsh: ${{ item.script }}
     displayName: ${{ item.displayName }}
     condition: ${{ parameters.condition }}
     workingDirectory: $(Build.SourcesDirectory)
     env:
-      PYTHONPATH: $(Build.SourcesDirectory)/build/AgentStaging
+      ${{ if ne(parameters.toolsRef, '') }}:
+        PYTHONPATH: $(AgentStagingToolsPath)
+      ${{ else }}:
+        PYTHONPATH: $(Build.SourcesDirectory)/build/AgentStaging
       ${{ each pair in parameters.extraEnv }}:
         ${{ pair.key }}: ${{ pair.value }}
       SYSTEM_ACCESSTOKEN: $(System.AccessToken)
