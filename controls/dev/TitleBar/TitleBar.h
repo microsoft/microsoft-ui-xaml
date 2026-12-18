@@ -6,6 +6,8 @@
 #include "pch.h"
 #include "common.h"
 
+#include <optional>
+
 #include "TitleBarTrace.h"
 #include "TitleBar.g.h"
 #include "TitleBar.properties.h"
@@ -91,7 +93,9 @@ private:
     PropertyChanged_revoker m_flowDirectionChangedRevoker{};
 
     std::list<winrt::FrameworkElement> m_interactableElementsList{};
-    std::vector<winrt::Windows::Graphics::RectInt32> m_previousPassthroughRects{};
+    // std::nullopt indicates the cache is invalid (initial or after a window change)
+    // and distinct from an applied empty set.
+    std::optional<std::vector<winrt::Windows::Graphics::RectInt32>> m_previousPassthroughRects{};
     winrt::InputActivationListener m_inputActivationListener = nullptr;
     winrt::InputNonClientPointerSource m_inputNonClientPointerSource{ nullptr };
     winrt::WindowId m_lastAppWindowId{};

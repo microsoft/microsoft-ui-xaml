@@ -1528,6 +1528,87 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: close window A, hide its TitleBar's last interactive button while detached, then attach the
+        //           now-empty TitleBar to a same-size window B that still has stale passthrough regions.
+        // Expected: window B's stale passthrough regions are cleared on load and remain cleared after
+        //           RecomputeDragRegions().
+        // A failure means: invalidating the passthrough cache collapsed into an applied empty set, causing
+        //                  UpdateDragRegion to skip clearing window B's stale passthrough regions.
+        [TestMethod]
+        public void VerifyEmptyTitleBarReattachedAfterWindowClosedClearsStalePassthroughRegions()
+        {
+            using (var hostA = new TitleBarWindowHost(() => new TitleBar() { Title = "Title A", IsBackButtonVisible = true }))
+            using (var hostB = new TitleBarWindowHost(() => new TitleBar() { Title = "Placeholder B" }))
+            {
+                TitleBar titleBar = null;
+                Grid rootA = null;
+                var loadedInB = new AutoResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    titleBar = hostA.TitleBar;
+                    rootA = (Grid)hostA.Window.Content;
+                    Verify.AreEqual(
+                        1,
+                        hostA.GetRegionRects(NonClientRegionKind.Passthrough).Length,
+                        "Window A should have a passthrough region for the visible back button");
+
+                    var size = hostA.Window.AppWindow.Size;
+                    hostB.Window.AppWindow.Resize(size);
+                });
+                IdleSynchronizer.Wait();
+
+                hostA.CloseWindow();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNull(titleBar.XamlRoot);
+                    titleBar.IsBackButtonVisible = false;
+                    rootA.Children.Remove(titleBar);
+
+                    hostB.Window.SetTitleBar(null);
+                    var rootB = (Grid)hostB.Window.Content;
+                    rootB.Children.Remove(hostB.TitleBar);
+
+                    InputNonClientPointerSource.GetForWindowId(hostB.Window.AppWindow.Id)
+                        .SetRegionRects(NonClientRegionKind.Passthrough, new[] { new RectInt32(0, 0, 100, 32) });
+                    Verify.AreEqual(
+                        1,
+                        hostB.GetRegionRects(NonClientRegionKind.Passthrough).Length,
+                        "Window B should have a stale passthrough region before re-attaching TitleBar");
+
+                    RoutedEventHandler onLoaded = null;
+                    onLoaded = (sender, args) =>
+                    {
+                        ((TitleBar)sender).Loaded -= onLoaded;
+                        loadedInB.Set();
+                    };
+                    titleBar.Loaded += onLoaded;
+
+                    rootB.Children.Add(titleBar);
+                    hostB.Window.SetTitleBar(titleBar);
+                });
+                Verify.IsTrue(loadedInB.WaitOne(DefaultWaitTimeInMS), "Waiting for the TitleBar to load in window B");
+
+                RunOnUIThread.Execute(() => titleBar.UpdateLayout());
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(
+                        0,
+                        hostB.GetRegionRects(NonClientRegionKind.Passthrough).Length,
+                        "Re-attaching an empty TitleBar should clear stale passthrough regions on window B");
+
+                    titleBar.RecomputeDragRegions();
+                    Verify.AreEqual(
+                        0,
+                        hostB.GetRegionRects(NonClientRegionKind.Passthrough).Length,
+                        "RecomputeDragRegions should keep passthrough regions cleared on window B");
+                });
+            }
+        }
+
         private static void VerifyDependencyPropertyRoundTrip<T>(TitleBar titleBar, DependencyProperty property, Func<T> getClrValue, T defaultValue, T newValue)
         {
             Verify.AreEqual(defaultValue, getClrValue());

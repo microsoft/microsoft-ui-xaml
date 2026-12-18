@@ -688,9 +688,10 @@ void TitleBar::UpdateDragRegion()
             }
 
             // Skip the SetRegionRects call if the rects haven't changed since last update.
-            if (passthroughRects.size() == m_previousPassthroughRects.size() &&
+            if (m_previousPassthroughRects.has_value() &&
+                passthroughRects.size() == m_previousPassthroughRects->size() &&
                 std::equal(passthroughRects.begin(), passthroughRects.end(),
-                    m_previousPassthroughRects.begin(),
+                    m_previousPassthroughRects->begin(),
                     [](const winrt::Windows::Graphics::RectInt32& a, const winrt::Windows::Graphics::RectInt32& b)
                     {
                         return a.X == b.X && a.Y == b.Y && a.Width == b.Width && a.Height == b.Height;
@@ -702,25 +703,25 @@ void TitleBar::UpdateDragRegion()
 
             TITLEBAR_TRACE_VERBOSE_DBG(*this, L"%s[0x%p](SetRegionRects - Size: %d)\n", METH_NAME, this, passthroughRects.size());
 
-            m_previousPassthroughRects = passthroughRects;
-
             // Set list of rects as passthrough regions for the non-client area.
             nonClientPointerSource.SetRegionRects(winrt::NonClientRegionKind::Passthrough, passthroughRects);
+
+            m_previousPassthroughRects = std::move(passthroughRects);
         }
         else
         {
             // Skip if we already had no rects previously.
-            if (m_previousPassthroughRects.empty())
+            if (m_previousPassthroughRects.has_value() && m_previousPassthroughRects->empty())
             {
                 return;
             }
 
             TITLEBAR_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"Clear Passthrough RegionRects");
 
-            m_previousPassthroughRects.clear();
-
             // There is no interactable areas. Clear previous passthrough rects.
             nonClientPointerSource.ClearRegionRects(winrt::NonClientRegionKind::Passthrough);
+
+            m_previousPassthroughRects.emplace();
         }
     }
 }
@@ -938,7 +939,7 @@ winrt::WindowId TitleBar::GetAppWindowId()
         m_inputNonClientPointerSource = nullptr;
 
         m_appWindow = nullptr;
-        m_previousPassthroughRects.clear();
+        m_previousPassthroughRects.reset();
 
         EnsureInputActivationChanged(appWindowId);
     }
