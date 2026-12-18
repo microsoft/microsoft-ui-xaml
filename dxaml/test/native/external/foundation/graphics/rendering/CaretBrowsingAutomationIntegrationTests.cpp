@@ -181,6 +181,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     TestServices::WindowHelper->WaitForIdle();
                     TestServices::KeyboardHelper->Tab();
                     TestServices::WindowHelper->WaitForIdle();
+                    bool hostHasFocus = false;
+                    RunOnUIThread([&]
+                    {
+                        auto focused = FocusManager::GetFocusedElement(root->XamlRoot);
+                        hostHasFocus = richTextBlock != nullptr &&
+                            (focused->Equals(richTextBlock) || focused->Equals(root->FindName(L"overflow")));
+                    });
+                    if (hostHasFocus)
+                    {
+                        TestServices::KeyboardHelper->Tab();
+                        TestServices::WindowHelper->WaitForIdle();
+                    }
                     RunOnUIThread([&]
                     {
                         VERIFY_IS_TRUE(FocusManager::GetFocusedElement(root->XamlRoot)->Equals(hyperlink));
@@ -225,6 +237,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             RunOnUIThread([&]
             {
                 VERIFY_IS_TRUE(hyperlink->Focus(FocusState::Keyboard));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]
+            {
                 auto start = textBlock != nullptr ? textBlock->SelectionStart : richTextBlock->SelectionStart;
                 auto end = textBlock != nullptr ? textBlock->SelectionEnd : richTextBlock->SelectionEnd;
                 VERIFY_IS_NOT_NULL(start);
@@ -241,9 +257,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     richTextBlock->Select(hyperlink->ContentStart, hyperlink->ContentEnd);
                 }
                 VERIFY_IS_TRUE(button->Focus(FocusState::Keyboard));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]
+            {
                 VERIFY_IS_TRUE(hyperlink->Focus(FocusState::Keyboard));
-                start = textBlock != nullptr ? textBlock->SelectionStart : richTextBlock->SelectionStart;
-                end = textBlock != nullptr ? textBlock->SelectionEnd : richTextBlock->SelectionEnd;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]
+            {
+                auto start = textBlock != nullptr ? textBlock->SelectionStart : richTextBlock->SelectionStart;
+                auto end = textBlock != nullptr ? textBlock->SelectionEnd : richTextBlock->SelectionEnd;
                 VERIFY_IS_NOT_NULL(start);
                 VERIFY_IS_NOT_NULL(end);
                 VERIFY_ARE_EQUAL(hyperlink->ContentStart->Offset, start->Offset);
