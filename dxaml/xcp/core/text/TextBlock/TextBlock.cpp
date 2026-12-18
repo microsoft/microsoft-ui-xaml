@@ -1820,7 +1820,8 @@ _Check_return_ HRESULT CTextBlock::ArrangeOverride(
                 }
 
                 DWRITE_TEXT_METRICS m = {};
-                if (SUCCEEDED(m_pTextLayout->GetMetrics(&m)))
+                const bool hasMetrics = SUCCEEDED(m_pTextLayout->GetMetrics(&m));
+                if (hasMetrics)
                 {
                     // Calculate the bottom adjustment for LineStackingStrategy.BaselineToBaseline && LineHeight  > 0.
                     IFC_RETURN(GetLineStackingOffset(m.lineCount, &lineStackingOffset));
@@ -1844,7 +1845,11 @@ _Check_return_ HRESULT CTextBlock::ArrangeOverride(
                     CUIElement::NWSetContentDirty(this, DirtyFlags::Render);
                 }
 
-                IFC_RETURN(UpdateIsTextTrimmedFastPath(&m));
+                // Without metrics, line count is 0 and can't size the line metrics buffer; keep the previous trimmed state.
+                if (hasMetrics)
+                {
+                    IFC_RETURN(UpdateIsTextTrimmedFastPath(&m));
+                }
             }
         }
     }
