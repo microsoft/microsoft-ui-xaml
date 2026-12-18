@@ -47,6 +47,7 @@ namespace DirectUI
     class ApplicationBarService;
     class BuildTreeService;
     class BudgetManager;
+    class DispatcherTimer;
     class ToolTipServiceMetadata;
     class FlyoutMetadata;
     class ThemeResourceExpression;
@@ -380,6 +381,9 @@ namespace DirectUI
         _Check_return_ HRESULT GetUISettings(_Out_ ctl::ComPtr<wuv::IUISettings>& spUISettings);
 
         _Check_return_ HRESULT GetBudgetManager(_Out_ ctl::ComPtr<BudgetManager>& spManager);
+
+        // Asks the .NET garbage collector to collect pages that a Frame navigated away from, once navigation settles.
+        _Check_return_ HRESULT RequestCollectionOfReleasedPages();
 
         // Can return a null pToolTipServiceMetadata if and only if createIfNeeded is false
         _Check_return_ HRESULT GetToolTipServiceMetadata(
@@ -821,6 +825,10 @@ namespace DirectUI
         TouchHitTestingHandler* m_pTouchHitTestingHandler {nullptr};
 
         ctl::ComPtr<DispatcherImpl> m_spDispatcherImpl;
+
+        _Check_return_ HRESULT OnCollectReleasedPagesTimerTick();
+        ctl::ComPtr<DispatcherTimer> m_collectReleasedPagesTimer;
+        bool m_collectReleasedPagesSecondPass = false;
 
         AccessKeys::AKEvents m_akEvents;
 

@@ -251,6 +251,7 @@ descriptions evolve.
 | `Perf2026` | 60952725 | Breaking perf changes shipped in 2026. | Disabled |
 | `CollectionMoveNotifications` | 1503 | Adapt collection Move notifications without resetting the entire list. | Disabled |
 | `SymbolIconNoGridOptimization` | 66119899 | `SymbolIcon` adds its glyph directly instead of inside a transparent `Grid`. | Disabled |
+| `CollectPagesAfterNavigation` | 61543341 | After a `Frame` navigates away from a page it doesn't cache, XAML asks the .NET garbage collector to collect it once navigation settles. | Disabled |
 
 _Spec note: The team will add new values here as future optional changes
 are introduced.  When a value is promoted to default-on it will be marked
@@ -363,6 +364,32 @@ own `Grid`.
 
 `IconNoGridOptimization` makes the same change for `FontIcon` and `BitmapIcon`
 only. It does not affect `SymbolIcon`.
+
+### CollectPagesAfterNavigation
+
+This value is available starting with WinUIContract 12 (WinAppSDK 3.0).
+Enable it before XAML initialization:
+
+```csharp
+XamlOptionalChanges.EnableChange(XamlChangeId.CollectPagesAfterNavigation);
+```
+
+In .NET apps, a page that a `Frame` navigates away from is freed only when the
+.NET garbage collector finds it unreachable. XAML's own memory isn't visible to
+the collector, so an app that allocates little managed memory can go a long
+time without a collection, and every page it navigated away from stays in
+memory until then.
+
+With this change enabled, when a `Frame` navigates away from a page whose
+`NavigationCacheMode` is `Disabled`, XAML asks for a collection about one
+second after the last such navigation, and a second one shortly after if the
+first found unreachable objects. Each navigation in a quick series restarts the
+wait, so the series is followed by a single collection. Pages that the `Frame`
+caches are not affected, and apps without the .NET runtime see no change.
+
+Apps can observe that collections, and therefore finalizers and the clearing of
+weak references, happen sooner after navigation. Each collection is a full,
+blocking .NET collection on the UI thread.
 
 ## XamlOptionalChanges class
 
