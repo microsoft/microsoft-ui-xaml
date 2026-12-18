@@ -163,42 +163,62 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
     .xbf is an allowed lib\ extension only for the files AddXbfFilesToNugetPackage found. Keep leaving out any other .xbf in
     the build output, as NuGet did before through AllowedOutputExtensionsInPackageBuildOutputFolder. This runs after all of
     _GetBuildOutputFilesWithTfm's DependsOnTargets (including every $(TargetsForTfmSpecificBuildOutput) target) and before
-    its body. It moves the output groups that body would add into BuildOutputInPackage itself (same items, same order),
-    drops the .xbf files there the way the pack task checks extensions (FinalOutputPath, or the item itself when that isn't
-    set), and adds the .xbf files the .pri needs. The output groups are put back after _GetBuildOutputFilesWithTfm (its
-    outputs are fixed by then).
+    its body adds the output groups to BuildOutputInPackage. It takes the .xbf files out of those groups and of
+    BuildOutputInPackage the way the pack task checks extensions (FinalOutputPath, or the item itself when that isn't set;
+    a Remove batched by that metadata leaves every other item in place), and puts the .xbf files the .pri needs first,
+    because NuGet keeps the first file for a package path. The .xbf items taken out of the output groups are put back after
+    _GetBuildOutputFilesWithTfm (its outputs are fixed by then).
   -->
   <Target Name="_SetXbfFilesInNugetPackage"
           BeforeTargets="_GetBuildOutputFilesWithTfm"
           Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
-    <ItemGroup Condition="'$(IncludeBuildOutput)'=='true'">
-      <_XbfSavedSatelliteDllsOutput Include="@(SatelliteDllsProjectOutputGroupOutput)" />
-      <_XbfSavedBuiltProjectOutput Include="@(BuiltProjectOutputGroupOutput)" />
-      <_XbfSavedDocumentationOutput Include="@(DocumentationProjectOutputGroupOutput)" />
-      <_XbfSavedPriFile Include="@(_PathToPriFile)" />
-      <BuildOutputInPackage Include="@(SatelliteDllsProjectOutputGroupOutput);
-                                     @(BuiltProjectOutputGroupOutput);
-                                     @(DocumentationProjectOutputGroupOutput);
-                                     @(_PathToPriFile)" />
-      <SatelliteDllsProjectOutputGroupOutput Remove="@(SatelliteDllsProjectOutputGroupOutput)" />
-      <BuiltProjectOutputGroupOutput Remove="@(BuiltProjectOutputGroupOutput)" />
-      <DocumentationProjectOutputGroupOutput Remove="@(DocumentationProjectOutputGroupOutput)" />
-      <_PathToPriFile Remove="@(_PathToPriFile)" />
-    </ItemGroup>
     <ItemGroup>
+      <SatelliteDllsProjectOutputGroupOutput>
+        <_XbfPackedPath>%(SatelliteDllsProjectOutputGroupOutput.FinalOutputPath)</_XbfPackedPath>
+      </SatelliteDllsProjectOutputGroupOutput>
+      <SatelliteDllsProjectOutputGroupOutput Condition="'%(SatelliteDllsProjectOutputGroupOutput._XbfPackedPath)'==''">
+        <_XbfPackedPath>%(SatelliteDllsProjectOutputGroupOutput.Identity)</_XbfPackedPath>
+      </SatelliteDllsProjectOutputGroupOutput>
+      <SatelliteDllsProjectOutputGroupOutput>
+        <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(SatelliteDllsProjectOutputGroupOutput._XbfPackedPath)'))</_XbfPackedExtension>
+      </SatelliteDllsProjectOutputGroupOutput>
+      <BuiltProjectOutputGroupOutput>
+        <_XbfPackedPath>%(BuiltProjectOutputGroupOutput.FinalOutputPath)</_XbfPackedPath>
+      </BuiltProjectOutputGroupOutput>
+      <BuiltProjectOutputGroupOutput Condition="'%(BuiltProjectOutputGroupOutput._XbfPackedPath)'==''">
+        <_XbfPackedPath>%(BuiltProjectOutputGroupOutput.Identity)</_XbfPackedPath>
+      </BuiltProjectOutputGroupOutput>
+      <BuiltProjectOutputGroupOutput>
+        <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(BuiltProjectOutputGroupOutput._XbfPackedPath)'))</_XbfPackedExtension>
+      </BuiltProjectOutputGroupOutput>
+      <DocumentationProjectOutputGroupOutput>
+        <_XbfPackedPath>%(DocumentationProjectOutputGroupOutput.FinalOutputPath)</_XbfPackedPath>
+      </DocumentationProjectOutputGroupOutput>
+      <DocumentationProjectOutputGroupOutput Condition="'%(DocumentationProjectOutputGroupOutput._XbfPackedPath)'==''">
+        <_XbfPackedPath>%(DocumentationProjectOutputGroupOutput.Identity)</_XbfPackedPath>
+      </DocumentationProjectOutputGroupOutput>
+      <DocumentationProjectOutputGroupOutput>
+        <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(DocumentationProjectOutputGroupOutput._XbfPackedPath)'))</_XbfPackedExtension>
+      </DocumentationProjectOutputGroupOutput>
+      <BuildOutputInPackage>
+        <_XbfPackedPath>%(BuildOutputInPackage.FinalOutputPath)</_XbfPackedPath>
+      </BuildOutputInPackage>
+      <BuildOutputInPackage Condition="'%(BuildOutputInPackage._XbfPackedPath)'==''">
+        <_XbfPackedPath>%(BuildOutputInPackage.Identity)</_XbfPackedPath>
+      </BuildOutputInPackage>
+      <BuildOutputInPackage>
+        <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(BuildOutputInPackage._XbfPackedPath)'))</_XbfPackedExtension>
+      </BuildOutputInPackage>
+
+      <_XbfRemovedSatelliteDllsOutput Include="@(SatelliteDllsProjectOutputGroupOutput)" Condition="'%(SatelliteDllsProjectOutputGroupOutput._XbfPackedExtension)'=='.xbf'" />
+      <_XbfRemovedBuiltProjectOutput Include="@(BuiltProjectOutputGroupOutput)" Condition="'%(BuiltProjectOutputGroupOutput._XbfPackedExtension)'=='.xbf'" />
+      <_XbfRemovedDocumentationOutput Include="@(DocumentationProjectOutputGroupOutput)" Condition="'%(DocumentationProjectOutputGroupOutput._XbfPackedExtension)'=='.xbf'" />
+      <SatelliteDllsProjectOutputGroupOutput Remove="@(SatelliteDllsProjectOutputGroupOutput)" Condition="'%(SatelliteDllsProjectOutputGroupOutput._XbfPackedExtension)'=='.xbf'" />
+      <BuiltProjectOutputGroupOutput Remove="@(BuiltProjectOutputGroupOutput)" Condition="'%(BuiltProjectOutputGroupOutput._XbfPackedExtension)'=='.xbf'" />
+      <DocumentationProjectOutputGroupOutput Remove="@(DocumentationProjectOutputGroupOutput)" Condition="'%(DocumentationProjectOutputGroupOutput._XbfPackedExtension)'=='.xbf'" />
+      <BuildOutputInPackage Remove="@(BuildOutputInPackage)" Condition="'%(BuildOutputInPackage._XbfPackedExtension)'=='.xbf'" />
+
       <_XbfOtherBuildOutputInPackage Include="@(BuildOutputInPackage)" />
-      <_XbfOtherBuildOutputInPackage>
-        <_XbfPackedPath>%(_XbfOtherBuildOutputInPackage.FinalOutputPath)</_XbfPackedPath>
-      </_XbfOtherBuildOutputInPackage>
-      <_XbfOtherBuildOutputInPackage Condition="'%(_XbfOtherBuildOutputInPackage._XbfPackedPath)'==''">
-        <_XbfPackedPath>%(_XbfOtherBuildOutputInPackage.Identity)</_XbfPackedPath>
-      </_XbfOtherBuildOutputInPackage>
-      <_XbfOtherBuildOutputInPackage>
-        <_XbfPackedExtension>$([System.IO.Path]::GetExtension('%(_XbfOtherBuildOutputInPackage._XbfPackedPath)'))</_XbfPackedExtension>
-      </_XbfOtherBuildOutputInPackage>
-      <!-- Remove batches by the metadata in the condition, so it keeps the order of the other items. -->
-      <_XbfOtherBuildOutputInPackage Remove="@(_XbfOtherBuildOutputInPackage)" Condition="'%(_XbfOtherBuildOutputInPackage._XbfPackedExtension)'=='.xbf'" />
-      <!-- NuGet keeps the first file for a package path, so the .xbf files the .pri needs go first. -->
       <BuildOutputInPackage Remove="@(BuildOutputInPackage)" />
       <BuildOutputInPackage Include="@(_XbfFileToPack)" />
       <BuildOutputInPackage Include="@(_XbfOtherBuildOutputInPackage)" />
@@ -206,18 +226,16 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
     </ItemGroup>
   </Target>
 
-  <Target Name="_RestoreOutputGroupsAfterXbfPack"
+  <Target Name="_RestoreXbfInOutputGroups"
           AfterTargets="_GetBuildOutputFilesWithTfm"
           Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
     <ItemGroup>
-      <SatelliteDllsProjectOutputGroupOutput Include="@(_XbfSavedSatelliteDllsOutput)" />
-      <BuiltProjectOutputGroupOutput Include="@(_XbfSavedBuiltProjectOutput)" />
-      <DocumentationProjectOutputGroupOutput Include="@(_XbfSavedDocumentationOutput)" />
-      <_PathToPriFile Include="@(_XbfSavedPriFile)" />
-      <_XbfSavedSatelliteDllsOutput Remove="@(_XbfSavedSatelliteDllsOutput)" />
-      <_XbfSavedBuiltProjectOutput Remove="@(_XbfSavedBuiltProjectOutput)" />
-      <_XbfSavedDocumentationOutput Remove="@(_XbfSavedDocumentationOutput)" />
-      <_XbfSavedPriFile Remove="@(_XbfSavedPriFile)" />
+      <SatelliteDllsProjectOutputGroupOutput Include="@(_XbfRemovedSatelliteDllsOutput)" />
+      <BuiltProjectOutputGroupOutput Include="@(_XbfRemovedBuiltProjectOutput)" />
+      <DocumentationProjectOutputGroupOutput Include="@(_XbfRemovedDocumentationOutput)" />
+      <_XbfRemovedSatelliteDllsOutput Remove="@(_XbfRemovedSatelliteDllsOutput)" />
+      <_XbfRemovedBuiltProjectOutput Remove="@(_XbfRemovedBuiltProjectOutput)" />
+      <_XbfRemovedDocumentationOutput Remove="@(_XbfRemovedDocumentationOutput)" />
     </ItemGroup>
   </Target>
 

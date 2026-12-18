@@ -531,6 +531,30 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_LaterHookChangesOutputGroup_IsRespected()
+        {
+            // Another BeforeTargets="_GetBuildOutputFilesWithTfm" hook that runs after the pack hook still controls the output
+            // groups (here it drops the French satellite assembly).
+            var files = PackWithProjectXml(
+                "<ItemGroup>" +
+                "<SatelliteDllsProjectOutputGroupOutput Include='$(XamlGeneratedOutputPath)fr\\PackLib.resources.dll' TargetPath='fr\\PackLib.resources.dll' " +
+                "FinalOutputPath='$(XamlGeneratedOutputPath)fr\\PackLib.resources.dll' Culture='fr' />" +
+                "<SatelliteDllsProjectOutputGroupOutput Include='$(XamlGeneratedOutputPath)de\\PackLib.resources.dll' TargetPath='de\\PackLib.resources.dll' " +
+                "FinalOutputPath='$(XamlGeneratedOutputPath)de\\PackLib.resources.dll' Culture='de' />" +
+                "</ItemGroup>" +
+                "<Target Name='ExcludeFrenchSatellite' BeforeTargets='_GetBuildOutputFilesWithTfm'><ItemGroup>" +
+                "<SatelliteDllsProjectOutputGroupOutput Remove='@(SatelliteDllsProjectOutputGroupOutput)' Condition=\"'%(SatelliteDllsProjectOutputGroupOutput.Culture)'=='fr'\" />" +
+                "</ItemGroup></Target>",
+                new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true", "AllowedOutputExtensionsInPackageBuildOutputFolder=.dll" },
+                new[] { @"Themes\Generic.xbf", @"fr\PackLib.resources.dll", @"de\PackLib.resources.dll" },
+                @"Themes\Generic.xaml");
+
+            AssertNotPacked(files, @"fr\PackLib.resources.dll");
+            AssertPacked(files, @"de\PackLib.resources.dll", @"obj\gen\de\PackLib.resources.dll");
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+        }
+
+        [TestMethod]
         public void Pack_IncludeXamlFilesInNugetPackageFalse_DoesNotPackXbf()
         {
             var files = Pack(new[] { "IncludeXamlFilesInNugetPackage=false", "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
