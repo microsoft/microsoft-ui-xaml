@@ -93,26 +93,24 @@ namespace MUXControlsTestApp.Utilities
             }
         }
 
-        public static void WaitForTick()
+        // Call either overload off the UI thread so it can raise CompositionTarget.Rendering.
+        public static void WaitForTick() => WaitForTick(Timeout.Infinite);
+
+        public static bool WaitForTick(int timeoutInMilliseconds)
         {
-            var renderingEvent = new ManualResetEvent(false);
-
-            EventHandler<object> renderingHandler = (object sender, object args) =>
+            using (var renderingEvent = new ManualResetEvent(false))
             {
-                renderingEvent.Set();
-            };
-
-            RunOnUIThread.Execute(() =>
-            {
-                CompositionTarget.Rendering += renderingHandler;
-            });
-
-            renderingEvent.WaitOne();
-
-            RunOnUIThread.Execute(() =>
-            {
-                CompositionTarget.Rendering -= renderingHandler;
-            });
+                EventHandler<object> renderingHandler = (sender, args) => renderingEvent.Set();
+                Execute(() => CompositionTarget.Rendering += renderingHandler);
+                try
+                {
+                    return renderingEvent.WaitOne(timeoutInMilliseconds);
+                }
+                finally
+                {
+                    Execute(() => CompositionTarget.Rendering -= renderingHandler);
+                }
+            }
         }
 
     }
