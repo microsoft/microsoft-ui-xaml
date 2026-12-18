@@ -623,6 +623,46 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: override CheckBoxSize in an ancestor's resources (lightweight styling) and load a CheckBox.
+        // Expected: the check box square uses the overridden size instead of the default 20.
+        // A failure means: the CheckBox template looks up CheckBoxSize with StaticResource again, which can't be
+        //                  overridden from app resources (#10370).
+        [TestMethod]
+        public void VerifyCheckBoxLightweightStyling()
+        {
+            StackPanel root = null;
+            CheckBox checkBox = null;
+            ManualResetEvent checkBoxLoadedEvent = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                root = (StackPanel)XamlReader.Load(
+                    @"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                        xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                            <StackPanel.Resources>
+                                <x:Double x:Key='CheckBoxSize'>14</x:Double>
+                                <x:Double x:Key='CheckBoxGlyphSize'>8</x:Double>
+                            </StackPanel.Resources>
+                            <CheckBox x:Name='TestCheckBox' Content='Test label'/>
+                      </StackPanel>");
+                checkBox = (CheckBox)root.FindName("TestCheckBox");
+                checkBox.Loaded += (sender, args) => { checkBoxLoadedEvent.Set(); };
+                Content = root;
+                Content.UpdateLayout();
+            });
+
+            checkBoxLoadedEvent.WaitOne();
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var normalRectangle = (Microsoft.UI.Xaml.Shapes.Rectangle)GetVisualChildByName(checkBox, "NormalRectangle");
+
+                Verify.AreEqual(14.0, normalRectangle.Width);
+                Verify.AreEqual(14.0, normalRectangle.Height);
+            });
+        }
+
         [TestMethod]
         public void VerifyAppBarButtonChevronMarginsDoNotCollide()
         {
