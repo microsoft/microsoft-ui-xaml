@@ -34,6 +34,10 @@ parameters: # parameters are shown up in ADO UI at build queue time
   displayName: 'Source monobuild Build Id (run id of the producing build) - required'
   type: string
   default: ''
+- name: upstreamArtifactBuildId
+  displayName: 'Source build id for upstream Component-*-Final artifacts (defaults to sourceBuildId)'
+  type: string
+  default: ''
 # WinUI-PR parity knobs (the trigger only POSTs sourcePipeline + sourceBuildId, so
 # triggered runs use these defaults - matching a default standalone WinUI-PR run).
 - name: MUXFinalRelease
@@ -150,6 +154,7 @@ extends:
         internalFeedVariableGroup: WinUI-InternalFeed
         # Pull the WinUI product from the parent mono-build instead of rebuilding it.
         consumeProductFromBuildId: ${{ parameters.sourceBuildId }}
+        consumeUpstreamFromBuildId: ${{ coalesce(parameters.upstreamArtifactBuildId, parameters.sourceBuildId) }}
         consumeProductFromPipeline: $(sourcePipelineId)
         # Non-Official mono-builds sign component .nupkgs with a test certificate (NU3018).
         allowTestSignedMonoBuildPackages: ${{ ne(parameters.sourcePipeline, 'Monobuild-Official') }}
