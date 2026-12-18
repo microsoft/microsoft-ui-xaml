@@ -66,6 +66,7 @@
     <Compile Include="CodegenTests.cs" />
     <Compile Include="ConditionalsTests.cs" />
     <Compile Include="EnableWin32CodegenTests.cs" />
+    <Compile Include="ErrorAttributionTests.cs" />
     <Compile Include="BindPathParserTests.cs" />
     <Compile Include="CodeCoverage.cs" />
     <Compile Include="CodeGeneratorProjectContext.cs" />
