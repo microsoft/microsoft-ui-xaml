@@ -1613,6 +1613,7 @@ namespace BindTestbed
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         private partial class Templates_obj12_Bindings :
             global::Microsoft.UI.Xaml.IDataTemplateExtension,
+            global::Microsoft.UI.Xaml.Markup.IDataTemplateDataContextObserver,
             global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
             global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
             global::Microsoft.UI.Xaml.Markup.IComponentConnector,
@@ -1826,12 +1827,21 @@ namespace BindTestbed
                 }
             }
 
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
+            // IDataTemplateDataContextObserver
+
+            public bool OnDataContextChanged(global::System.Object newDataContext)
             {
-                 if (this.SetDataRoot(args.NewValue))
-                 {
+                // Once a host drives the bindings through ProcessBindings (ListView, ItemsRepeater), data context
+                // changes no longer update them, and the framework stops sending them.
+                if (removedDataContextHandler)
+                {
+                    return false;
+                }
+                if (this.SetDataRoot(newDataContext))
+                {
                     this.Update();
-                 }
+                }
+                return true;
             }
 
             // IDataTemplateExtension
@@ -1863,15 +1873,7 @@ namespace BindTestbed
                     case 0:
                         nextPhase = -1;
                         this.SetDataRoot(item);
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj12.Target as global::Microsoft.UI.Xaml.Controls.Grid);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
+                        removedDataContextHandler = true;
                         this.initialized = true;
                         break;
                 }
@@ -2134,6 +2136,7 @@ namespace BindTestbed
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         private partial class Templates_obj26_Bindings :
             global::Microsoft.UI.Xaml.IDataTemplateExtension,
+            global::Microsoft.UI.Xaml.Markup.IDataTemplateDataContextObserver,
             global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
             global::Microsoft.UI.Xaml.Markup.IXamlBindScopeDiagnostics,
             global::Microsoft.UI.Xaml.Markup.IComponentConnector,
@@ -2187,12 +2190,21 @@ namespace BindTestbed
                             return null;
                         }
 
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
+            // IDataTemplateDataContextObserver
+
+            public bool OnDataContextChanged(global::System.Object newDataContext)
             {
-                 if (this.SetDataRoot(args.NewValue))
-                 {
+                // Once a host drives the bindings through ProcessBindings (ListView, ItemsRepeater), data context
+                // changes no longer update them, and the framework stops sending them.
+                if (removedDataContextHandler)
+                {
+                    return false;
+                }
+                if (this.SetDataRoot(newDataContext))
+                {
                     this.Update();
-                 }
+                }
+                return true;
             }
 
             // IDataTemplateExtension
@@ -2224,15 +2236,7 @@ namespace BindTestbed
                     case 0:
                         nextPhase = 1;
                         this.SetDataRoot(item);
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
+                        removedDataContextHandler = true;
                         this.initialized = true;
                         break;
                     case 1:
@@ -2484,7 +2488,6 @@ namespace BindTestbed
                     returnValue = bindings;
                     bindings.SetDataRoot(element12.DataContext);
                     bindings.SetConverterLookupRoot(this);
-                    element12.DataContextChanged += bindings.DataContextChangedHandler;
                     global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element12, bindings);
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element12, bindings);
                     bindings.RootWeakReference = new global::System.WeakReference<global::Microsoft.UI.Xaml.ResourceDictionary>(this);
@@ -2525,7 +2528,6 @@ namespace BindTestbed
                     Templates_obj26_Bindings bindings = new Templates_obj26_Bindings();
                     returnValue = bindings;
                     bindings.SetDataRoot(element26.DataContext);
-                    element26.DataContextChanged += bindings.DataContextChangedHandler;
                     global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element26, bindings);
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element26, bindings);
                 }

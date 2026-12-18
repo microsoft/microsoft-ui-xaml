@@ -33,6 +33,50 @@ using namespace test_infra;
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Tools {
 
+        // Stands in for the bindings object that the XAML compiler generates for an x:Bind data template.
+        ref class DataContextObserverComponent sealed : public IDataTemplateComponent, public IDataTemplateDataContextObserver
+        {
+        internal:
+            DataContextObserverComponent(std::function<void(Platform::Object^)> onDataContextChanged)
+                : m_onDataContextChanged(std::move(onDataContextChanged))
+            {
+                KeepObserving = true;
+            }
+
+        public:
+            virtual void Recycle() {}
+
+            virtual void ProcessBindings(Platform::Object^, int, int, int* nextPhase)
+            {
+                *nextPhase = -1;
+            }
+
+            virtual bool OnDataContextChanged(Platform::Object^ newDataContext)
+            {
+                m_onDataContextChanged(newDataContext);
+                return KeepObserving;
+            }
+
+            // What OnDataContextChanged returns. Generated code returns false once ListView or ItemsRepeater drives
+            // its bindings.
+            property bool KeepObserving;
+
+        private:
+            std::function<void(Platform::Object^)> m_onDataContextChanged;
+        };
+
+        // A component as an app could write it before IDataTemplateDataContextObserver existed.
+        ref class PlainDataTemplateComponent sealed : public IDataTemplateComponent
+        {
+        public:
+            virtual void Recycle() {}
+
+            virtual void ProcessBindings(Platform::Object^, int, int, int* nextPhase)
+            {
+                *nextPhase = -1;
+            }
+        };
+
         namespace
         {
             struct RenderedPixels
@@ -154,6 +198,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     }
                 });
                 return hr;
+            }
+
+            std::wstring DataContextText(Platform::Object^ value)
+            {
+                return value ? std::wstring(value->ToString()->Data()) : std::wstring(L"null");
             }
         }
 
@@ -527,6 +576,138 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     ABI::Microsoft::UI::Xaml::Markup::XamlBinaryWriterErrorInformation info = {};
                     VERIFY_ARE_EQUAL(E_INVALIDARG, writerStatics->Write(nullptr, nullptr, nullptr, &info), L"XamlBinaryWriter.Write through the factory validates its arguments.");
                 }
+            });
+        }
+
+        void XamlBindingHelperStaticsIntegrationTests::VerifyDataContextObserverReceivesDataContext()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ root = nullptr;
+            RunOnUIThread([&]()
+            {
+                root = ref new StackPanel();
+                root->DataContext = L"inherited";
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto log = std::make_shared<std::vector<std::wstring>>();
+
+                auto element = ref new Border();
+                XamlBindingHelper::SetDataTemplateComponent(element, ref new DataContextObserverComponent([log](Platform::Object^ value)
+                {
+                    log->push_back(L"observer " + DataContextText(value));
+                }));
+                element->DataContextChanged += ref new TypedEventHandler<FrameworkElement^, DataContextChangedEventArgs^>([log](FrameworkElement^, DataContextChangedEventArgs^ args)
+                {
+                    log->push_back(L"app " + DataContextText(args->NewValue));
+                });
+
+                root->Children->Append(element);
+                element->DataContext = L"local";
+                element->ClearValue(FrameworkElement::DataContextProperty);
+                root->DataContext = nullptr;
+
+                for (const auto& entry : *log)
+                {
+                    LOG_OUTPUT(L"%s", entry.c_str());
+                }
+
+                // Each change reaches the observer first and then the app's handler, with the same value.
+                VERIFY_ARE_EQUAL(8u, log->size(), L"Entering the tree, setting, clearing and the inherited change each raise one notification for each listener.");
+                for (size_t i = 0; i + 1 < log->size(); i += 2)
+                {
+                    const std::wstring& observerEntry = (*log)[i];
+                    const std::wstring& appEntry = (*log)[i + 1];
+                    VERIFY_IS_TRUE(observerEntry.rfind(L"observer ", 0) == 0, L"The observer runs before handlers added after the component.");
+                    VERIFY_IS_TRUE(appEntry.rfind(L"app ", 0) == 0);
+                    VERIFY_ARE_EQUAL(observerEntry.substr(wcslen(L"observer ")), appEntry.substr(wcslen(L"app ")), L"The observer gets the same value as DataContextChanged.");
+                }
+                if (log->size() == 8u)
+                {
+                    VERIFY_ARE_EQUAL(std::wstring(L"observer inherited"), (*log)[0]);
+                    VERIFY_ARE_EQUAL(std::wstring(L"observer local"), (*log)[2]);
+                    VERIFY_ARE_EQUAL(std::wstring(L"observer null"), (*log)[6]);
+                }
+
+                root->Children->Clear();
+            });
+        }
+
+        void XamlBindingHelperStaticsIntegrationTests::VerifyDataContextObserverFollowsTheAttachedComponent()
+        {
+            TestCleanupWrapper cleanup;
+
+            RunOnUIThread([&]()
+            {
+                auto first = std::make_shared<std::vector<std::wstring>>();
+                auto second = std::make_shared<std::vector<std::wstring>>();
+                auto firstComponent = ref new DataContextObserverComponent([first](Platform::Object^ value) { first->push_back(DataContextText(value)); });
+                auto secondComponent = ref new DataContextObserverComponent([second](Platform::Object^ value) { second->push_back(DataContextText(value)); });
+                auto element = ref new Border();
+
+                // Attaching the same component twice still delivers each change once.
+                XamlBindingHelper::SetDataTemplateComponent(element, firstComponent);
+                XamlBindingHelper::SetDataTemplateComponent(element, firstComponent);
+                element->DataContext = L"a";
+                VERIFY_ARE_EQUAL(1u, first->size());
+                VERIFY_ARE_EQUAL(std::wstring(L"a"), first->back());
+
+                // A replaced component gets nothing; the new one gets the changes.
+                XamlBindingHelper::SetDataTemplateComponent(element, secondComponent);
+                element->DataContext = L"b";
+                VERIFY_ARE_EQUAL(1u, first->size());
+                VERIFY_ARE_EQUAL(1u, second->size());
+                VERIFY_ARE_EQUAL(std::wstring(L"b"), second->back());
+
+                // Neither a cleared component nor one without IDataTemplateDataContextObserver gets anything.
+                XamlBindingHelper::SetDataTemplateComponent(element, nullptr);
+                element->DataContext = L"c";
+                XamlBindingHelper::SetDataTemplateComponent(element, ref new PlainDataTemplateComponent());
+                element->DataContext = L"d";
+                VERIFY_ARE_EQUAL(1u, first->size());
+                VERIFY_ARE_EQUAL(1u, second->size());
+
+                // Attaching an observer again resumes delivery.
+                XamlBindingHelper::SetDataTemplateComponent(element, secondComponent);
+                element->DataContext = L"e";
+                VERIFY_ARE_EQUAL(2u, second->size());
+                VERIFY_ARE_EQUAL(std::wstring(L"e"), second->back());
+            });
+        }
+
+        void XamlBindingHelperStaticsIntegrationTests::VerifyDataContextObserverStopsWhenItNoLongerNeedsChanges()
+        {
+            TestCleanupWrapper cleanup;
+
+            RunOnUIThread([&]()
+            {
+                auto log = std::make_shared<std::vector<std::wstring>>();
+                auto component = ref new DataContextObserverComponent([log](Platform::Object^ value) { log->push_back(DataContextText(value)); });
+                auto element = ref new Border();
+                XamlBindingHelper::SetDataTemplateComponent(element, component);
+
+                element->DataContext = L"a";
+                VERIFY_ARE_EQUAL(1u, log->size());
+
+                // Like generated code once a host drives its bindings: the change that returns false is the last one
+                // the observer gets.
+                component->KeepObserving = false;
+                element->DataContext = L"b";
+                element->DataContext = L"c";
+                VERIFY_ARE_EQUAL(2u, log->size());
+                VERIFY_ARE_EQUAL(std::wstring(L"b"), log->back());
+
+                // Attaching an observer again resumes delivery.
+                component->KeepObserving = true;
+                XamlBindingHelper::SetDataTemplateComponent(element, nullptr);
+                XamlBindingHelper::SetDataTemplateComponent(element, component);
+                element->DataContext = L"d";
+                VERIFY_ARE_EQUAL(3u, log->size());
+                VERIFY_ARE_EQUAL(std::wstring(L"d"), log->back());
             });
         }
 

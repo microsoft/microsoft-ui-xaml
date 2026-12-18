@@ -643,6 +643,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Interop::INotifyCollectionChangedEventArgs INotifyCollectionChangedEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Markup::IComponentConnector IComponentConnector;
     typedef ABI::Microsoft::UI::Xaml::Markup::IDataTemplateComponent IDataTemplateComponent;
+    typedef ABI::Microsoft::UI::Xaml::Markup::IDataTemplateDataContextObserver IDataTemplateDataContextObserver;
     typedef ABI::Microsoft::UI::Xaml::Markup::IProvideValueTarget IProvideValueTarget;
     typedef ABI::Microsoft::UI::Xaml::Markup::IRootObjectProvider IRootObjectProvider;
     typedef ABI::Microsoft::UI::Xaml::Markup::IUriContext IUriContext;

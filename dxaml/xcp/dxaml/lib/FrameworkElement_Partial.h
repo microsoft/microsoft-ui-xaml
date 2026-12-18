@@ -33,6 +33,7 @@ namespace DirectUI
             m_bHasOpenToolTip(FALSE),
             m_bListenForUnloaded(FALSE),
             m_fIsAutomationPeerFactorySet(FALSE),
+            m_hasDataContextObserverHandler(FALSE),
             m_pChainedGoToElementStateSourceControls(nullptr)
         {}
 
@@ -257,6 +258,9 @@ namespace DirectUI
 
         _Check_return_ HRESULT OnUnloaded(_In_ IInspectable* pSender, _In_ xaml::IRoutedEventArgs* pArgs);
 
+        _Check_return_ HRESULT OnDataTemplateComponentChanged();
+        friend class DataContextObserverHandler;
+
         // static
         static _Check_return_ HRESULT PropagateDataContextChangedInCoreTree(
             _In_ CFrameworkElement *pElementCore,
@@ -268,6 +272,7 @@ namespace DirectUI
         BOOLEAN m_bHasOpenToolTip : 1;              // Whether an automatic ToolTip is currently opened with this Control as its owner.
         BOOLEAN m_bListenForUnloaded : 1;
         BOOLEAN m_fIsAutomationPeerFactorySet : 1;
+        BOOLEAN m_hasDataContextObserverHandler : 1;
 
         // This field exists to implement the required virtual behavior of GoToElementStateCore. See InvokeGoToElementStateWithControl.
         std::vector<xaml_controls::IControl*>* m_pChainedGoToElementStateSourceControls;

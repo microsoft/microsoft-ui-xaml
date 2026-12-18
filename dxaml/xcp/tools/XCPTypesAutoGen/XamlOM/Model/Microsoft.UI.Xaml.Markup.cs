@@ -310,6 +310,19 @@ namespace Microsoft.UI.Xaml.Markup
         Windows.Foundation.Boolean Evaluate(Windows.Foundation.String argument);
     }
 
+    // Implemented by x:Bind data template components that want the framework to pass them the template
+    // root's data context, instead of subscribing to FrameworkElement.DataContextChanged themselves.
+    // OnDataContextChanged returns false when the component no longer needs the changes, for example
+    // because a host such as ListView drives its bindings; the framework then stops sending them.
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [TypeTable(IsExcludedFromNewTypeTable = true)]
+    [DXamlIdlGroup("coretypes2")]
+    public interface IDataTemplateDataContextObserver
+    {
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        Windows.Foundation.Boolean OnDataContextChanged(Windows.Foundation.Object newDataContext);
+    }
+
     [DXamlIdlGroup("coretypes2")]
     internal interface IXamlPredicate
     {
