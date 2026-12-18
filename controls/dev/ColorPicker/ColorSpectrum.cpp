@@ -540,27 +540,19 @@ void ColorSpectrum::UpdateColorFromPoint(const winrt::PointerPoint& point)
     }
 
     // Now we need to find the index into the array of HSL values at each point in the spectrum m_image.
-    int x = static_cast<int>(round(xPosition));
-    int y = static_cast<int>(round(yPosition));
+    // m_hsvValues holds round(width) * round(height) entries, and the image size can be fractional
+    // (for example 258.4). Clamp against the rounded size: comparing against the unrounded size lets
+    // x or y equal the rounded size, which reads past the end of a row or of the whole array.
     const int width = static_cast<int>(round(m_imageWidthFromLastBitmapCreation));
-
-    if (x < 0)
+    const int height = static_cast<int>(round(m_imageHeightFromLastBitmapCreation));
+    if (width <= 0 || height <= 0 ||
+        static_cast<std::vector<Hsv>::size_type>(width) * height > m_hsvValues.size())
     {
-        x = 0;
-    }
-    else if (x >= m_imageWidthFromLastBitmapCreation)
-    {
-        x = static_cast<int>(round(m_imageWidthFromLastBitmapCreation)) - 1;
+        return;
     }
 
-    if (y < 0)
-    {
-        y = 0;
-    }
-    else if (y >= m_imageHeightFromLastBitmapCreation)
-    {
-        y = static_cast<int>(round(m_imageHeightFromLastBitmapCreation)) - 1;
-    }
+    const int x = std::clamp(static_cast<int>(round(xPosition)), 0, width - 1);
+    const int y = std::clamp(static_cast<int>(round(yPosition)), 0, height - 1);
 
     // The gradient image contains two dimensions of HSL information, but not the third.
     // We should keep the third where it already was.
