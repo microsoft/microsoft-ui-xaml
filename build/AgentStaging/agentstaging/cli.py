@@ -286,15 +286,30 @@ def _ado_run_status(ado):
     return status
 
 
-def release_validation_lock(store, run_id, now):
+def release_validation_lock(store, run_id, now, reason=""):
     stored = store.get("locks", LOCK_KEY)
     if stored and stored.value.get("runId") == str(run_id):
-        store.update("locks", LOCK_KEY, lambda v: dict(v, released=True, releasedAt=utc_iso(now)))
+        store.update("locks", LOCK_KEY,
+                     lambda v: dict(v, released=True, releasedAt=utc_iso(now), releaseReason=reason))
 
 
-def holds_validation_lock(store, run_id):
+def claim_validation_lock(store, run_id, now):
+    """True when `run_id` holds the lock. A lock it released only because its own Finish failed is taken back
+    atomically, so a retried Finish of the same run can record; a run superseded by another holder is refused."""
+    from .store import ConflictError
+
     stored = store.get("locks", LOCK_KEY)
-    return bool(stored) and stored.value.get("runId") == str(run_id) and not stored.value.get("released")
+    if not stored or stored.value.get("runId") != str(run_id):
+        return False
+    if not stored.value.get("released"):
+        return True
+    if stored.value.get("releaseReason") != "finish-failed":
+        return False
+    try:
+        store.replace("locks", LOCK_KEY, {"runId": str(run_id), "at": utc_iso(now), "released": False}, stored.etag)
+        return True
+    except ConflictError:
+        return False
 
 
 def cmd_validation_plan(args):
@@ -314,7 +329,8 @@ def cmd_validation_plan(args):
             state = load_state(store)
             run, reason = controller.should_run(state, args.head, now_utc(), force=args.force)
             if run:
-                lock_run_id = str(args.run_id)
+                # Under --dry-run the lock lives in a scratch copy, so there is no lease for Finish to check.
+                lock_run_id = "" if args.dry_run else str(args.run_id)
             else:
                 release_validation_lock(store, args.run_id, now_utc())
     commits = window(state.lkgSha or fork_base(args.head), args.head) if run else []
@@ -380,7 +396,7 @@ def cmd_validation_finish(args):
     try:
         plan = _read_json(args.plan)
         lease = plan.get("lockRunId")
-        if lease and not holds_validation_lock(store, lease):
+        if lease and not claim_validation_lock(store, lease, now):
             # A retried Finish after another run took the lock must not touch state, the LKG or the lock.
             print(f"##vso[task.logissue type=error]run {lease} no longer holds the validation lock; nothing recorded")
             return 1
@@ -392,9 +408,10 @@ def cmd_validation_finish(args):
         new_state, actions = _record_validation_run(store, run, state, owners, now)
     except Exception:
         # validation-plan took the lock for this run id; never leave it held until it goes stale (6 h).
+        # "finish-failed" lets a retry of this same Finish take it back (claim_validation_lock).
         # The recording error is the one to surface, so a release failure here is only logged.
         try:
-            release_validation_lock(store, args.run_id, now)
+            release_validation_lock(store, args.run_id, now, reason="finish-failed")
         except Exception as error:  # noqa: BLE001
             print(f"##vso[task.logissue type=warning]could not release the validation lock: {error}")
         raise

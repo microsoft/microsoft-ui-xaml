@@ -242,6 +242,26 @@ class ValidationFlowTests(unittest.TestCase):
         lock = self.store.get("locks", cli.LOCK_KEY).value
         self.assertEqual((lock["runId"], lock["released"]), ("701", False))
 
+    def test_retry_of_the_same_failed_finish_can_record(self):
+        head = commit(self.repo, "src/d.cpp", "Change (#709)")
+        path = Path(self.tmp.name) / "pc.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "900")
+        with mock.patch.object(cli, "load_state", side_effect=RuntimeError("transient read")):
+            with self.assertRaises(RuntimeError):
+                self.finish(path, 900)
+        code, _ = self.finish(path, 900)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.state().lastValidatedSha, head)
+        self.assertTrue(self.store.get("locks", cli.LOCK_KEY).value["released"])
+
+    def test_dry_run_plan_has_no_lease_and_finish_records(self):
+        head = commit(self.repo, "src/e.cpp", "Change (#710)")
+        path = Path(self.tmp.name) / "pd.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "950", dry_run=True)
+        self.assertEqual(json.loads(path.read_text())["lockRunId"], "")
+        code, _ = self.finish(path, 950, dry_run=True)
+        self.assertEqual(code, 0)
+
     def test_plan_rechecks_after_taking_the_lock(self):
         head = commit(self.repo, "src/c.cpp", "Change (#708)")
         path = Path(self.tmp.name) / "pb.json"
