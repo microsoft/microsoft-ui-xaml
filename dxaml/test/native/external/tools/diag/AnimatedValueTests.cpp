@@ -15,6 +15,7 @@
 #include <CustomMetadataRegistrar.h>
 #include "RuleTesterHelper.h"
 #include "SafeEventRegistration.h"
+#include <exception>
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Media;
@@ -1865,7 +1866,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             Storyboard^ myStoryboard;
             VisualElement myControl;
 
-            auto storyboardCompletedEvent = std::make_shared<Event>();
             auto storyboardCompletedRegistration = CreateSafeEventRegistration(xaml_animation::Storyboard, Completed);
 
             Platform::String^ xamlString =
@@ -1898,24 +1898,47 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             int valBeforeAnim = std::stoi(customIntProperty.Value);
 
+            struct StoryboardCompletionResult
+            {
+                Event completed;
+                HRESULT error = S_OK;
+                std::exception_ptr failure;
+            };
+            auto storyboardCompletionResult = std::make_shared<StoryboardCompletionResult>();
+
             RunOnUIThread([&] {
                 myStoryboard = safe_cast<Storyboard^>(dictionary->Lookup(L"myStoryboard"));
 
                 storyboardCompletedRegistration.Attach(safe_cast<Storyboard^>(myStoryboard),
                     ref new ::Windows::Foundation::EventHandler<Platform::Object ^>(
-                        [this, storyboardCompletedEvent, valBeforeAnim, myControl](Platform::Object ^sender, Platform::Object ^e)
+                        [this, storyboardCompletionResult, valBeforeAnim, myControl](Platform::Object ^sender, Platform::Object ^e)
                 {
-                    wil::unique_propertychainvalue animationBaseValue = GetPropertyChainValue(myControl.Handle, L"CustomInt");
-                    VERIFY_ARE_EQUAL(valBeforeAnim, std::stoi(animationBaseValue.Value));
+                    try
+                    {
+                        wil::unique_propertychainvalue animationBaseValue = GetPropertyChainValue(myControl.Handle, L"CustomInt");
+                        VERIFY_ARE_EQUAL(valBeforeAnim, std::stoi(animationBaseValue.Value));
+                    }
+                    catch (Platform::Exception^ exception)
+                    {
+                        storyboardCompletionResult->error = exception->HResult;
+                    }
+                    catch (...)
+                    {
+                        storyboardCompletionResult->failure = std::current_exception();
+                    }
 
-                    // The waiter also uses the diagnostics tap, so let this callback finish first.
-                    storyboardCompletedEvent->Set();
+                    storyboardCompletionResult->completed.Set();
                 }));
 
                 myStoryboard->Begin();
             });
 
-            storyboardCompletedEvent->WaitForDefault();
+            storyboardCompletionResult->completed.WaitForDefault();
+            if (storyboardCompletionResult->failure)
+            {
+                std::rethrow_exception(storyboardCompletionResult->failure);
+            }
+            VERIFY_SUCCEEDED(storyboardCompletionResult->error);
 
             customIntProperty = GetPropertyChainValue(myControl.Handle, L"CustomInt", BaseValueSource::Animation);
             VERIFY_ARE_EQUAL(42, std::stoi(customIntProperty.Value), L"CustomInt did not change");
