@@ -34,9 +34,36 @@ def now_utc():
     return datetime.now(timezone.utc)
 
 
+DEFAULT_GIT_NAME = "winui-agent-staging"
+DEFAULT_GIT_EMAIL = "winui-agent-staging@users.noreply.github.com"
+
+
+def _pipeline_value(name):
+    """Env value, ignoring an unexpanded ADO macro such as `$(STAGING_GIT_NAME)` when the variable is not defined."""
+    value = os.environ.get(name, "").strip()
+    return "" if value.startswith("$(") else value
+
+
+def _git_env():
+    """Env for git: build agents have no git identity, so merge/revert commits need one (STAGING_GIT_NAME/EMAIL)."""
+    env = dict(os.environ)
+    name = _pipeline_value("STAGING_GIT_NAME") or DEFAULT_GIT_NAME
+    email = _pipeline_value("STAGING_GIT_EMAIL") or DEFAULT_GIT_EMAIL
+    for role in ("AUTHOR", "COMMITTER"):
+        if not env.get(f"GIT_{role}_NAME"):
+            env[f"GIT_{role}_NAME"] = name
+        if not env.get(f"GIT_{role}_EMAIL"):
+            env[f"GIT_{role}_EMAIL"] = email
+    return env
+
+
+def _git_dir():
+    return os.environ.get("AGENT_STAGING_GIT_DIR") or config.REPO_ROOT
+
+
 def _git(*args, cwd=None):
     # Explicit UTF-8: with the Windows console code page a non-ASCII commit message fails to decode and stdout is None.
-    return subprocess.run(["git", *args], cwd=cwd or os.environ.get("AGENT_STAGING_GIT_DIR") or config.REPO_ROOT, check=True,
+    return subprocess.run(["git", *args], cwd=cwd or _git_dir(), check=True, env=_git_env(),
                           capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
 
 
@@ -377,8 +404,8 @@ def cmd_sync_main(args):
     _git("checkout", "--quiet", "-B", f"sync/main-{stamp}", f"origin/{STAGING_BRANCH}")
     merge = subprocess.run(["git", "merge", "--no-ff", "--no-edit", "-m",
                             f"Merge main into {STAGING_BRANCH} ({behind} commits)", f"origin/{MAIN_BRANCH}"],
-                           cwd=config.REPO_ROOT, capture_output=True, text=True)
-    github, _, teams = _clients(args)
+                           cwd=_git_dir(), env=_git_env(), capture_output=True, text=True, encoding="utf-8",
+                           errors="replace")
     if merge.returncode == 0:
         if args.dry_run:
             print(f"[dry-run] push merge of {behind} main commits to {STAGING_BRANCH}")
@@ -386,7 +413,17 @@ def cmd_sync_main(args):
         _git("push", "origin", f"HEAD:refs/heads/{STAGING_BRANCH}")
         print(f"merged {behind} main commits into {STAGING_BRANCH}")
         return 0
-    subprocess.run(["git", "merge", "--abort"], cwd=config.REPO_ROOT)
+    output = (merge.stdout or "") + (merge.stderr or "")
+    in_progress = subprocess.run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd=_git_dir(),
+                                 capture_output=True).returncode == 0
+    if in_progress:
+        subprocess.run(["git", "merge", "--abort"], cwd=_git_dir(), env=_git_env(), capture_output=True)
+    if not in_progress or "CONFLICT" not in output:
+        # Not a content conflict (for example no git identity): fail the run instead of opening a conflict PR.
+        print(f"##vso[task.logissue type=error]git merge failed without conflicts:\n{output.strip()}", file=sys.stderr)
+        return 2
+    print(output.strip())
+    github, _, teams = _clients(args)
     branch = f"sync/main-{stamp}"
     actions = [{"type": "open-sync-pr", "branch": branch, "behind": behind}]
     owners = config.load_owners()

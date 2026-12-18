@@ -66,6 +66,9 @@ steps:
       ${{ each pair in parameters.extraEnv }}:
         ${{ pair.key }}: ${{ pair.value }}
       SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      # Commit identity for sync merges and revert commits (build agents have none).
+      STAGING_GIT_NAME: $(STAGING_GIT_NAME)
+      STAGING_GIT_EMAIL: $(STAGING_GIT_EMAIL)
       ${{ if eq(parameters.needsTeams, true) }}:
         TEAMS_WEBHOOK_URL: $(TEAMS_WEBHOOK_URL)
       ${{ if eq(parameters.needsGatekeeper, true) }}:
