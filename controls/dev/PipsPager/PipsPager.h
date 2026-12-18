@@ -65,7 +65,12 @@ private:
         const wstring_view& hiddenStateName,
         const wstring_view& enabledStateName,
         const wstring_view& disabledStateName);
-    winrt::Size GetDesiredPipSize(const winrt::Style& style);
+    struct PipSize
+    {
+        winrt::Size value{};
+        uint32_t revision{};
+    };
+    void MeasurePipSize(const winrt::Style& style, PipSize& pipSize);
     void ScrollToCenterOfViewport(const winrt::UIElement sender, const int index);
     double CalculateScrollViewerSize(const double defaultPipSize, const double selectedPipSize, const int numberOfPages, int maxVisualIndicators);
     void UpdateSelectedPip(const int index);
@@ -110,11 +115,12 @@ private:
     winrt::IObservableVector<int> m_pipsPagerItems{};
 
     /* Additional variables class variables*/
-    winrt::Size m_defaultPipSize{ 0.0,0.0 };
-    winrt::Size m_selectedPipSize{ 0.0, 0.0 };
+    PipSize m_defaultPipSize{};
+    PipSize m_selectedPipSize{};
     int m_lastSelectedPageIndex{ -1 };
     bool m_isPointerOver{ false };
     bool m_isFocused{ false };
+    bool m_pipSizesDirty{ false };
     winrt::weak_ref<winrt::StackLayout> m_itemsRepeaterStackLayout{ nullptr };
     bool m_cachedIsVirtualizationEnabledFlag{ true };
 };
