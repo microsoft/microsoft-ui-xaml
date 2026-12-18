@@ -3234,10 +3234,17 @@ void XamlIslandTests::DialogTabEntryFocusesFirstOrLastElement()
     });
     auto destroyNativeButton = wil::scope_exit([&]()
     {
-        RunOnIslandUIThread(ih1, [&]()
+        try
         {
-            ::DestroyWindow(nativeButtonHwnd);
-        });
+            RunOnIslandUIThread(ih1, [&]()
+            {
+                ::DestroyWindow(nativeButtonHwnd);
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Failed to destroy the native button.");
+        }
     });
     LowBudgetWaitForIdle(ih1);
 
@@ -3394,10 +3401,17 @@ void XamlIslandTests::DialogTabEntryFocusesFirstOrLastElement()
     });
     auto removeTakeFocusHandler = wil::scope_exit([&]()
     {
-        RunOnIslandUIThread(ih1, [&]()
+        try
         {
-            desktopWindowXamlSource->TakeFocusRequested -= takeFocusToken;
-        });
+            RunOnIslandUIThread(ih1, [&]()
+            {
+                desktopWindowXamlSource->TakeFocusRequested -= takeFocusToken;
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Failed to remove the TakeFocusRequested handler.");
+        }
     });
     RunOnIslandUIThread(ih1, [&]()
     {
@@ -3478,14 +3492,21 @@ void XamlIslandTests::DialogTabSkipsAdjacentEmptyIslands()
     });
     auto cleanup = wil::scope_exit([&]()
     {
-        RunOnIslandUIThread(ih1, [&]()
+        try
         {
-            ::DestroyWindow(nativeEditHwnd);
-            if (!dwxs2Closed)
+            RunOnIslandUIThread(ih1, [&]()
             {
-                CloseObject(dwxs2);
-            }
-        });
+                ::DestroyWindow(nativeEditHwnd);
+                if (!dwxs2Closed)
+                {
+                    CloseObject(dwxs2);
+                }
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Failed to clean up the native edit control and second island.");
+        }
     });
     LowBudgetWaitForIdle(ih1);
 
@@ -3584,10 +3605,17 @@ void XamlIslandTests::DialogTabEntryKeepsAppChosenFocus()
     });
     auto cleanup = wil::scope_exit([&]()
     {
-        RunOnIslandUIThread(ih1, [&]()
+        try
         {
-            ::DestroyWindow(nativeButtonHwnd);
-        });
+            RunOnIslandUIThread(ih1, [&]()
+            {
+                ::DestroyWindow(nativeButtonHwnd);
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Failed to destroy the native button.");
+        }
     });
     LowBudgetWaitForIdle(ih1);
 
@@ -3697,17 +3725,31 @@ void XamlIslandTests::DialogTabInNestedWin32Dialog()
     // Registered before setup, so a failed setup VERIFY doesn't leak the dialog or the source into later tests.
     auto cleanup = wil::scope_exit([&]()
     {
-        RunOnIslandUIThread(ih1, [&]()
+        try
         {
-            if (dwxs)
+            RunOnIslandUIThread(ih1, [&]()
             {
-                CloseObject(dwxs);
-            }
-            if (outerDialog)
-            {
-                ::DestroyWindow(outerDialog);
-            }
-        });
+                if (dwxs)
+                {
+                    try
+                    {
+                        CloseObject(dwxs);
+                    }
+                    catch (...)
+                    {
+                        LOG_OUTPUT(L"Failed to close the island.");
+                    }
+                }
+                if (outerDialog)
+                {
+                    ::DestroyWindow(outerDialog);
+                }
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Failed to clean up the nested dialog.");
+        }
     });
 
     RunOnIslandUIThread(ih1, [&]()
