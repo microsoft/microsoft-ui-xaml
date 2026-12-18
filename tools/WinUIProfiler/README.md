@@ -121,8 +121,8 @@ self-describing `AnimationActivity` events on `Microsoft-Windows-XAML-Profiler`.
 For live/incremental reads, use
 `SessionFile.OpenSnapshot(path).ReadAnimationActivities(afterSeq, sink)` and
 dispose the snapshot. Its returned cursor and `Info.CompleteFromSeq` have the
-same retention contract as `Snapshot.ReadEvents`. No additional persistent
-index or animation UI is required; the original fields remain in generic events.
+same retention contract as `Snapshot.ReadEvents`. The original fields remain in generic events;
+the Animations tab reads them through views (see below).
 
 `CurrentAttempt` describes current root/local Begin generations.
 `SuccessfulStart` uses **only** that row's `StartedRootTimelineId`,
@@ -156,6 +156,54 @@ Run the focused managed regressions from this directory:
 dotnet run --project .\WinUIProfiler.Tests -- --animation-tests
 ```
 
+## Animations tab: active storyboards
+
+The **Animations** tab lists the storyboards running now: those whose latest
+`StoryboardActivity` state is `Active`, longest running first. A storyboard
+nobody stops keeps asking the UI thread for frames, the usual cause of a "VSync
+leak": the screen looks idle but the UI thread keeps waking up. The tab reads
+only the runtime's animation bookkeeping on `Microsoft-Windows-XAML-Profiler`:
+
+| Event | Gives |
+| --- | --- |
+| `StoryboardActivity` | A storyboard's run (`RunId`), state (`NotStarted`, `Active`, `Paused`, `Filling`, `Stopped` or `Destroyed`), operation, child count and whether it has an independent animation. |
+| `AnimationActivity` | Every storyboard and timeline: its parent and root (`ParentTimelineId`, `RootTimelineId`), target and property, operation and `OmittedEvents`. |
+
+Both use one ID space, so a storyboard's timelines are the `AnimationActivity`
+rows whose parent or root is its ID. The runtime records lifecycle operations as
+they happen and observes a running storyboard about once a second. It writes at
+most 512 records a second over all timelines and 64 lifecycle records a run, and
+counts the rest in `OmittedEvents`, so a storyboard's latest state can lag when
+records were omitted.
+
+For each active storyboard the tab shows its run and the storyboard it is in,
+when its latest run was first seen `Active` (later than its start when the
+recording began after it), how long it has been active, its latest observation,
+its child count, whether it has an independent animation, and its omitted
+records. Selecting one lists its timelines and its lifecycle records. During a
+live session the tab reads the file again every 2 seconds. The summary also
+counts the storyboards destroyed while active, without being stopped: a
+recording that ends with the app's exit destroys every storyboard, and that
+count shows the ones that ran until then.
+
+The tab, the `animations` CLI command and these session file views read the same
+rows:
+
+| View | Rows |
+| --- | --- |
+| `ActiveStoryboards` | Storyboards whose latest state is `Active`, with `ActiveForMs` and `SinceObservedMs` to the end of the recording (`EndMs`). |
+| `StoryboardStates` | Every storyboard: latest run, state and operation, `ActiveSinceMs`, `LastObservedMs`, `LastLiveState` (its latest state other than `Destroyed`) and its place in the tree. |
+| `AnimationTimelines` | Every storyboard and timeline: parent, root, target, property, latest operation and omitted records. |
+| `AnimationRecords` | Every `StoryboardActivity` and `AnimationActivity` record, in recording order. |
+
+```powershell
+dotnet run --project .\WinUIProfiler.Cli -- animations session.sqlite
+dotnet run --project .\WinUIProfiler.Cli -- animations session.sqlite --storyboard 42 --json
+```
+
+To capture with WPR instead, add the provider to a profile, for example
+`<EventProvider Id="XamlProfiler" Name="b3f4d2db-9f31-4f20-a04a-b9b16d5961a1" Level="5" />`,
+then import the trace with `record`.
 ## Build and run
 
 Requires Windows 11, Visual Studio 2022 or 2026 (any edition, including Build

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using Microsoft.Data.Sqlite;
 using WinUIProfiler.Engine.Events;
 using WinUIProfiler.Engine.Storage;
 
@@ -19,6 +20,8 @@ internal static class AnimationTests
             PreservesLateStartAndFailedRestart(Path.Combine(directory, "late.sqlite"));
             LeavesUnknownAndLegacyEventsAlone(Path.Combine(directory, "unknown.sqlite"));
             ScopesSnapshotsAndProcesses(directory);
+            ListsActiveStoryboards(Path.Combine(directory, "active.sqlite"));
+            ReportsRecordingsWithoutBookkeeping(Path.Combine(directory, "none.sqlite"));
         }
         finally
         {
@@ -174,6 +177,97 @@ internal static class AnimationTests
             differentProcess.Timeline.Process.CreationTimeFileTime is null,
             "The stored PID must scope identities and missing process creation identity must remain unknown.");
         Console.WriteLine("Passed: live snapshot consistency, incremental reads and recording/process-scoped identities.");
+    }
+
+    private static void ListsActiveStoryboards(string path)
+    {
+        var events = new List<ProfilerEvent>();
+        void Add(double ms, string name, params EventField[] fields) =>
+            events.Add(new((long)Math.Round(ms * 1000), ms, 42, 7, XamlProvider.XamlProfiler, true, name, 0, fields));
+        void Storyboard(double ms, ulong id, ulong run, string operation, string state, string name, bool independent = false) =>
+            Add(ms, "StoryboardActivity", new("StoryboardId", id), new("ObjectAddress", 0x1000UL + id), new("RunId", run),
+                new("Operation", operation), new("Name", operation == "Destroyed" ? "" : name), new("State", state),
+                new("IsPaused", false), new("HasIndependentAnimation", independent), new("IsInTimeManager", true),
+                new("ChildCount", 1U));
+        void Timeline(double ms, ulong id, ulong parent, ulong root, string operation, string name = "", string target = "",
+            string property = "", uint omitted = 0) =>
+            Add(ms, "AnimationActivity", new("TimelineId", id), new("ParentTimelineId", parent), new("RootTimelineId", root),
+                new("RunGeneration", 1UL), new("Operation", operation), new("OmittedEvents", omitted), new("Name", name),
+                new("TargetName", target), new("PropertyPath", property), new("AnimationKind", "Timeline"));
+
+        // LoadingPulse (10) runs to the end, with an animation (11) and a nested storyboard Inner (12) whose animation (13)
+        // reports no parent once destroyed. The recording's times start at its first event, here at 100 ms.
+        Storyboard(100, 10, 1, "Begin", "NotStarted", "LoadingPulse", independent: true);
+        Timeline(100, 11, 10, 10, "Registered", target: "Dot", property: "Opacity");
+        Timeline(300, 12, 10, 10, "Registered", name: "Inner");
+        Timeline(350, 13, 12, 10, "Registered", target: "Bar", property: "Width");
+        foreach (var ms in new[] { 200.0, 1200, 2200, 3200 }) Storyboard(ms, 10, 1, "Observed", "Active", "LoadingPulse", true);
+        Storyboard(300, 12, 1, "Observed", "Active", "Inner");
+        Storyboard(1300, 12, 1, "Observed", "Active", "Inner");
+        Timeline(3000, 11, 10, 10, "WucCreated", target: "Dot", property: "Opacity", omitted: 3);
+        Timeline(3300, 13, 0, 0, "Destroyed", target: "Bar", property: "Width");
+        // FadeIn (20) finished; Highlight (30) was stopped, then began a second run; Busy (40) was destroyed while running.
+        Storyboard(150, 20, 1, "Observed", "Active", "FadeIn");
+        Storyboard(700, 20, 1, "Observed", "Filling", "FadeIn");
+        Storyboard(400, 30, 1, "Observed", "Active", "Highlight");
+        Storyboard(900, 30, 1, "StopRequested", "Stopped", "Highlight");
+        Storyboard(2500, 30, 2, "Begin", "NotStarted", "Highlight");
+        Storyboard(2600, 30, 2, "Observed", "Active", "Highlight");
+        Storyboard(3100, 30, 2, "Observed", "Active", "Highlight");
+        Storyboard(500, 40, 1, "Observed", "Active", "Busy");
+        Storyboard(2900, 40, 1, "Unregistered", "Active", "Busy");
+        Storyboard(2900, 40, 1, "Destroyed", "Destroyed", "Busy");
+
+        Write(path, [.. events.OrderBy(value => value.TimestampQpc)]);
+        var report = SessionFile.ReadActiveAnimations(path);
+        Expect(!report.TemporaryViews && report is { Storyboards: 5, DestroyedWhileActive: 1, Timelines: 3, OmittedEvents: 3 } &&
+            report.EndMs == 3200 && report.Active.Select(row => row.StoryboardId).SequenceEqual([10L, 12L, 30L]),
+            "Storyboards whose latest state is Active are listed, longest running first, with what the bookkeeping saw.");
+        var pulse = report.Active[0];
+        Expect(pulse is { Name: "LoadingPulse", Run: 1, State: "Active", ActiveSinceMs: 100, LastObservedMs: 3100,
+                ActiveForMs: 3100, SinceObservedMs: 100, HasIndependentAnimation: true, ParentTimelineId: null,
+                OmittedEvents: 0 } &&
+            report.Active[1] is { Name: "Inner", ParentTimelineId: 10, RootTimelineId: 10, ActiveSinceMs: 200 } &&
+            report.Active[2] is { Name: "Highlight", Run: 2, ActiveSinceMs: 2500, ActiveForMs: 700 },
+            "Activity is timed from the latest run, and a nested storyboard keeps its place in the tree.");
+
+        var timelines = SessionFile.ReadStoryboardTimelines(path, 10);
+        Expect(timelines.Select(row => row.TimelineId).SequenceEqual([11L, 12L, 13L]) &&
+            timelines[0] is { Label: "Dot.Opacity", OmittedEvents: 3, LastOperation: "WucCreated" } &&
+            timelines[2] is { Label: "Bar.Width", ParentTimelineId: 12, RootTimelineId: 10, LastOperation: "Destroyed" } &&
+            SessionFile.ReadStoryboardTimelines(path, 12).Single().TimelineId == 13,
+            "A storyboard's timelines are its tree, and a destroyed timeline keeps its last parent.");
+        Expect(SessionFile.ReadAnimationRecords(path, 30).Select(row => (row.Operation, row.State)).SequenceEqual(
+                [("Observed", "Active"), ("StopRequested", "Stopped"), ("Begin", "NotStarted"), ("Observed", "Active"),
+                    ("Observed", "Active")]),
+            "A storyboard's records are listed in recording order.");
+
+        // A file written before the views were added, or with an earlier version of them, gets the current views as TEMP
+        // views: here every view is gone but an earlier ActiveStoryboards.
+        using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                DROP VIEW ActiveStoryboards; DROP VIEW StoryboardStates; DROP VIEW AnimationTimelines;
+                DROP VIEW AnimationRecords; DROP VIEW AnimationRecordFields;
+                CREATE VIEW ActiveStoryboards AS SELECT 1 AS StoryboardId;
+                """;
+            command.ExecuteNonQuery();
+        }
+        var older = SessionFile.ReadActiveAnimations(path);
+        Expect(older.TemporaryViews && older.Active.Select(row => row.StoryboardId).SequenceEqual([10L, 12L, 30L]),
+            "An older file must be read through current TEMP views with the same results.");
+        Console.WriteLine("Passed: active storyboards, their trees, latest runs and records, and older files.");
+    }
+
+    private static void ReportsRecordingsWithoutBookkeeping(string path)
+    {
+        Write(path, new ProfilerEvent(1_000, 1, 42, 7, XamlProvider.Xaml, true, "SomethingElse", 0, []));
+        var report = SessionFile.ReadActiveAnimations(path);
+        Expect(report is { Storyboards: 0, Timelines: 0, OmittedEvents: 0, Active.Count: 0 } && report.EndMs == 0,
+            "A recording without bookkeeping records has no active storyboards.");
+        Console.WriteLine("Passed: recordings without animation bookkeeping.");
     }
 
     private static ProfilerEvent Activity(string operation, ulong run = 4, bool known = true, bool active = true) =>
