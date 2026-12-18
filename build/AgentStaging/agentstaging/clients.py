@@ -267,6 +267,7 @@ class AzureDevOps:
                      "issues": [i.get("message", "") for i in (r.get("issues") or [])]}
                     for r in self.get_timeline(build["id"]) if r.get("type") == "Job"]
             runs.append({"id": build["id"], "result": build.get("result") or build.get("status", ""),
+                         "status": build.get("status", ""), "sourceVersion": build.get("sourceVersion", ""),
                          "attempt": max([j["attempt"] for j in jobs] or [1]), "jobs": jobs,
                          "url": build.get("_links", {}).get("web", {}).get("href", "")})
         return runs
