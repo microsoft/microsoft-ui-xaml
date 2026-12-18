@@ -585,6 +585,14 @@ namespace UnitTests
 
             AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
             AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
+
+            // The same for TargetFrameworks with a single value: NuGet still creates the package in the outer instance.
+            files = Pack(new[] { "TargetFrameworks=net8.0-windows10.0.19041.0", "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf" },
+                @"Themes\Generic.xaml");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
+            AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
         }
 
         [TestMethod]
