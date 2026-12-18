@@ -25,9 +25,13 @@
     <DefineConstants>DO_NOT_USE_GENXBF</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="Microsoft.Build.Framework" />
-    <!-- EnableWin32CodegenTests evaluates the XAML compiler targets with the MSBuild engine the compiler ships with.
-         The DLL is staged into the output with the rest of the compiler's net472 dependencies. -->
+    <!-- EnableWin32CodegenTests and DesignTimeGeneratedXamlCompileItemsTests evaluate the XAML compiler targets
+         with the MSBuild engine the compiler ships with. The DLLs are staged into the output with the rest of the
+         compiler's net472 dependencies. -->
+    <Reference Include="Microsoft.Build.Framework">
+      <HintPath>$(ToolsPackageLocation)\net472\Microsoft.Build.Framework.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Microsoft.Build">
       <HintPath>$(ToolsPackageLocation)\net472\Microsoft.Build.dll</HintPath>
       <Private>false</Private>
@@ -60,11 +64,16 @@
       <Link>Targets\Microsoft.UI.Xaml.Markup.Compiler.interop.targets</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="..\..\..\..\packaging\build\Microsoft.WinUI.targets">
+      <Link>Targets\Microsoft.WinUI.targets</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="XbfGeneratorTests.cs" />
     <Compile Include="CodegenTests.cs" />
     <Compile Include="ConditionalsTests.cs" />
+    <Compile Include="DesignTimeGeneratedXamlCompileItemsTests.cs" />
     <Compile Include="EnableWin32CodegenTests.cs" />
     <Compile Include="BindPathParserTests.cs" />
     <Compile Include="CodeCoverage.cs" />
