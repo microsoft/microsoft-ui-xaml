@@ -451,13 +451,79 @@ namespace UnitTests
                 string[] fields = type.Members.OfType<FieldDeclarationSyntax>()
                     .SelectMany(field => field.Declaration.Variables)
                     .Select(variable => variable.Identifier.ValueText)
-                    .Where(name => name.EndsWith("PlacementDeferredValue", StringComparison.Ordinal))
+                    .Where(name => name.Contains("PlacementDeferredValue") && !name.EndsWith("Set", StringComparison.Ordinal))
                     .ToArray();
                 Assert.AreEqual(fields.Length, fields.Distinct(StringComparer.Ordinal).Count(),
                     "The instance and attached Placement bindings declare the same kept field in " +
                     type.Identifier.ValueText + ", making the generated class uncompilable:" +
                     Environment.NewLine + code);
             }
+        }
+
+        // Review case: widgets:StateHints.Mode and themes:StateHints.Mode share the short type and property
+        // name, so the kept field and its flag must come from something unique to each binding.
+        private void AssertSameNamedAttachedOwnersHaveDistinctKeptFields(CodeGenLanguage language)
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.Setters><Setter Target='label.Tag'><Setter.Value>" +
+                "<Border xmlns:widgets='using:LibManagedDll.Widgets' xmlns:themes='using:LibManagedDll.Themes' " +
+                "widgets:StateHints.Mode='{x:Bind StringProperty}' themes:StateHints.Mode='{x:Bind StringProperty}'/>" +
+                "</Setter.Value></Setter></VisualState.Setters>",
+                language);
+
+            string[] kept = Regex.Matches(code, @"\bobj\d+\w*ModeDeferredValue\w*")
+                .Cast<Match>().Select(m => m.Value).Where(name => !name.EndsWith("Set", StringComparison.Ordinal))
+                .Distinct().ToArray();
+            string[] flags = Regex.Matches(code, @"\bobj\d+\w*ModeDeferredValue\w*Set\b")
+                .Cast<Match>().Select(m => m.Value).Distinct().ToArray();
+            Assert.AreEqual(2, kept.Length,
+                language + " does not keep the two attached Mode values in two fields (" + string.Join(", ", kept) + "):" +
+                Environment.NewLine + code);
+            Assert.AreEqual(2, flags.Length,
+                language + " does not use two has-value flags (" + string.Join(", ", flags) + "):" + Environment.NewLine + code);
+            foreach (string name in kept.Concat(flags))
+            {
+                // One declaration per field; a second one would not compile.
+                Assert.AreEqual(1, Regex.Matches(code,
+                    @"(?m)^[ \t]*(private[ \t]+[^\r\n;]+[ \t]|Private[ \t]+|bool[ \t]+|[\w:<>^]+[ \t]+)" + name + @"([ \t]+As[ \t]|[ \t]*[;{=])").Count,
+                    language + " declares " + name + " more than once:" + Environment.NewLine + code);
+            }
+
+            if (language == CodeGenLanguage.CSharp)
+            {
+                foreach (ClassDeclarationSyntax type in CSharpSyntaxTree.ParseText(code).GetRoot()
+                    .DescendantNodes().OfType<ClassDeclarationSyntax>())
+                {
+                    string[] fields = type.Members.OfType<FieldDeclarationSyntax>()
+                        .SelectMany(field => field.Declaration.Variables).Select(variable => variable.Identifier.ValueText).ToArray();
+                    Assert.AreEqual(fields.Length, fields.Distinct(StringComparer.Ordinal).Count(),
+                        "Duplicate fields in " + type.Identifier.ValueText + ":" + Environment.NewLine + code);
+                }
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_SameNamedAttachedOwnersHaveDistinctKeptFields_CSharp()
+        {
+            AssertSameNamedAttachedOwnersHaveDistinctKeptFields(CodeGenLanguage.CSharp);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_SameNamedAttachedOwnersHaveDistinctKeptFields_VisualBasic()
+        {
+            AssertSameNamedAttachedOwnersHaveDistinctKeptFields(CodeGenLanguage.VisualBasic);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_SameNamedAttachedOwnersHaveDistinctKeptFields_CppCX()
+        {
+            AssertSameNamedAttachedOwnersHaveDistinctKeptFields(CodeGenLanguage.Cpp);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_SameNamedAttachedOwnersHaveDistinctKeptFields_CppWinRT()
+        {
+            AssertSameNamedAttachedOwnersHaveDistinctKeptFields(CodeGenLanguage.CppWinRT);
         }
 
         [TestMethod]
