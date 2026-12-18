@@ -27,6 +27,12 @@ jobs:
     steps:
     - task: NuGetAuthenticate@1
     - template: /build/AzurePipelinesTemplates/WinUI-InitializeMachineState-Steps.yml
+    # Like main's build job: init.cmd exports _BuildArch and _DotNetMoniker, which the dependency scripts need.
+    - task: CmdLine@2
+      displayName: Set up environment
+      inputs:
+        script: |
+          $(Build.SourcesDirectory)\init.cmd /pipeline x64fre
     - template: /build/AzurePipelinesTemplates/WinUI-InstallDependencies-Steps.yml
     - script: |
         call $(Build.SourcesDirectory)\init.cmd /pipeline x64fre
@@ -68,6 +74,12 @@ jobs:
     steps:
     - task: NuGetAuthenticate@1
     - template: /build/AzurePipelinesTemplates/WinUI-InitializeMachineState-Steps.yml
+    # Like main's build job: init.cmd exports _BuildArch and _DotNetMoniker, which the dependency scripts need.
+    - task: CmdLine@2
+      displayName: Set up environment
+      inputs:
+        script: |
+          $(Build.SourcesDirectory)\init.cmd /pipeline x64fre
     - template: /build/AzurePipelinesTemplates/WinUI-InstallDependencies-Steps.yml
 
     - script: |

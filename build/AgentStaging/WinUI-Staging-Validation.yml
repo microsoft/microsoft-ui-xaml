@@ -18,7 +18,9 @@ schedules:
   branches:
     include:
     - staging/agentic_signoff
-  always: false
+  # Run every hour even without new commits: a run skipped while another held the lock must not leave the head
+  # unvalidated until the next push. validation-plan still skips a head that was already validated.
+  always: true
 
 # Runs coalesce: a newer run waiting for the AgentStaging-ValidationLock exclusive lock cancels older waiting runs.
 lockBehavior: runLatest
