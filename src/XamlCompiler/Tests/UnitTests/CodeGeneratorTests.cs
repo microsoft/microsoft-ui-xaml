@@ -527,6 +527,98 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void CodeGenerator_VisualStateBindings_IndexedAttachedNamesKeepEachOwnerSourceAndReplayPaired_Cpp()
+        {
+            foreach (CodeGenLanguage language in new[] { CodeGenLanguage.Cpp, CodeGenLanguage.CppWinRT })
+            {
+                string code = GenerateVisualStatePage(
+                    "<VisualState.Setters><Setter Target='label.Tag'><Setter.Value>" +
+                    "<Border xmlns:widgets='using:LibManagedDll.Widgets' xmlns:themes='using:LibManagedDll.Themes' " +
+                    "Tag='{x:Bind NullObject}' widgets:StateHints.Mode='{x:Bind StringProperty}' " +
+                    "Opacity='{x:Bind Double3dot0}' themes:StateHints.Mode='{x:Bind StringField}'/>" +
+                    "</Setter.Value></Setter></VisualState.Setters>",
+                    language);
+
+                var fields = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var binding in new[]
+                {
+                    new { Owner = "Widgets", Source = "StringProperty" },
+                    new { Owner = "Themes", Source = "StringField" },
+                })
+                {
+                    Match replay = Regex.Match(code,
+                        @"if\s*\(\s*(?:this->)?(?<field>(?<obj>obj\d+)StateHintsModeDeferredValue_\d+)Set\s*\)\s*\{[^}]*" +
+                        @"Set_\w*" + binding.Owner + @"_StateHints_Mode\(\s*(?:this->)?\k<obj>\s*,\s*" +
+                        @"(?:this->)?\k<field>(?:\s*,[^\r\n;]*)?\);");
+                    Assert.IsTrue(replay.Success,
+                        language + " did not replay the indexed field and its flag to " + binding.Owner +
+                        ".StateHints.Mode:" + Environment.NewLine + code);
+                    string field = replay.Groups["field"].Value;
+                    Assert.IsTrue(fields.Add(field),
+                        language + " shared an indexed field between attached owners:" + Environment.NewLine + code);
+
+                    // Unrelated bindings are interleaved, so the index must stay paired with the right source.
+                    string escapedField = Regex.Escape(field);
+                    Assert.IsTrue(Regex.IsMatch(code,
+                        @"\bvoid\s+Update_" + binding.Source + @"\([^)]*\)\s*\{(?:(?!\bvoid\b)[\s\S])*?" +
+                        @"(?:this->)?" + escapedField + @"\s*=\s*obj;\s*" +
+                        @"(?:this->)?" + escapedField + @"Set\s*=\s*true;"),
+                        language + " did not keep " + binding.Source + " in " + field +
+                        " and set the matching flag:" + Environment.NewLine + code);
+                }
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_LoadDeferredBindings_CollidingAttachedNamesAgreeAcrossGeneratorPaths()
+        {
+            foreach (CodeGenLanguage language in new[]
+                { CodeGenLanguage.CSharp, CodeGenLanguage.VisualBasic, CodeGenLanguage.Cpp, CodeGenLanguage.CppWinRT })
+            {
+                string code = GenerateVisualStatePage("", language,
+                    "<Border xmlns:widgets='using:LibManagedDll.Widgets' xmlns:themes='using:LibManagedDll.Themes' " +
+                    "x:Name='deferred' x:Load='{x:Bind BoolProperty, Mode=OneWay}' " +
+                    "widgets:StateHints.Mode='{x:Bind StringProperty, Mode=OneWay}' " +
+                    "themes:StateHints.Mode='{x:Bind StringField, Mode=OneWay}'/>");
+                string[] fields = Regex.Matches(code, @"\bobj\d+StateHintsModeDeferredValue_\d+\b")
+                    .Cast<Match>().Select(match => match.Value).Distinct(StringComparer.Ordinal).ToArray();
+                Assert.AreEqual(2, fields.Length,
+                    language + " must keep both attached values separately:" + Environment.NewLine + code);
+                Assert.IsTrue(code.Contains("UpdateUnloadedElement("),
+                    language + " did not generate the bound x:Load replay path:" + Environment.NewLine + code);
+
+                var savedFields = new List<string>();
+                foreach (string owner in new[] { "Widgets", "Themes" })
+                {
+                    // Disconnect uses template interpolation; Connect uses the explicit language
+                    // projection. Both must identify the same field for this particular owner.
+                    Match save = Regex.Match(code,
+                        @"(?m)^[ \t]*(?:(?:this|Me)\.|this->)?(?<field>obj\d+StateHintsModeDeferredValue_\d+)" +
+                        @"[ \t]*=[ \t]*[^\r\n;]*" + owner + @"(?:::|\.)StateHints(?:::|\.)GetMode\(");
+                    Assert.IsTrue(save.Success,
+                        language + " does not save " + owner + ".StateHints.Mode on unload:" + Environment.NewLine + code);
+                    string field = save.Groups["field"].Value;
+                    savedFields.Add(field);
+                    Assert.AreEqual(1, Regex.Matches(code,
+                        @"(?m)^[ \t]*(private[ \t]+[^\r\n;]+[ \t]|Private[ \t]+|[\w:<>^]+[ \t]+)" +
+                        Regex.Escape(field) + @"([ \t]+As[ \t]|[ \t]*[;{=])").Count,
+                        language + " must declare the saved field exactly once: " + field + Environment.NewLine + code);
+                    Assert.IsTrue(Regex.IsMatch(code,
+                        @"Set_LibManagedDll_" + owner + @"_StateHints_Mode\([^\r\n;]*\b" + Regex.Escape(field) + @"\b"),
+                        language + " replays a different field for " + owner + ".StateHints.Mode:" + Environment.NewLine + code);
+                    Assert.IsTrue(Regex.IsMatch(code,
+                        @"(?m)^[ \t]*(?:(?:this|Me)\.|this->)?" + Regex.Escape(field) +
+                        @"[ \t]*=[ \t]*obj[ \t]*;?[ \t]*\r?$"),
+                        language + " updates a different field while unloaded: " + field + Environment.NewLine + code);
+                    Assert.IsFalse(code.Contains(field + "Set"),
+                        language + " added a visual-state validity flag to an x:Load binding:" + Environment.NewLine + code);
+                }
+                Assert.AreEqual(2, savedFields.Distinct(StringComparer.Ordinal).Count(),
+                    language + " aliases the two owners when saving target values:" + Environment.NewLine + code);
+            }
+        }
+
+        [TestMethod]
         public void CodeGenerator_NamedStateTriggerAsBindingSource_KeepsBindingSourceUpdates_CSharp()
         {
             // A named visual state element used as a binding source, also from a template scope,
