@@ -32,6 +32,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"Verify that we can set and get a value without causing a leak.")
         END_TEST_METHOD()
 
+        TEST_METHOD(SparseValuesSurviveEnterLeaveAndThemeChanges)
+
         BEGIN_TEST_METHOD(SetAndGetPropertyPath)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Verify we can set and then get a PropertyPath object in a custom DP.")

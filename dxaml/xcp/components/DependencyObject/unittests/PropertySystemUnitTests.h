@@ -38,6 +38,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             TEST_METHOD(CanResetReferenceFromChildInSparseProperty)
 
+            TEST_METHOD(SparseValueSnapshotSkipsPlainValuesAndKeepsReferencesAlive)
+
             TEST_METHOD(DependencyPropertyStoresWeakReferences)
 
             TEST_METHOD(GetDefaultValue)
