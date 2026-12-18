@@ -5,6 +5,8 @@ The contents of this directory and its subdirectories are used to build this rep
 `WinUI-PRCoverage.yml` is a **separate** GitHub-backed Azure pipeline. It builds
 x86 chk, instruments MUX and MUXC, runs DevTestSuite in 20 Win10-RS5 shards,
 and publishes corrected Cobertura plus `PRCoverage_<attempt>` snapshots.
+OneBranch publishes these artifacts automatically; a dependent snapshot job
+copies only the compact snapshot from the exact merge-attempt artifact.
 Normal PR validation is unchanged. Target-branch pushes to `main`, `winui3/main`
 and `feature/*` generate baselines; PR creation/reopening/updates generate
 candidate merge-commit measurements. Obsolete PR runs are auto-cancelled.

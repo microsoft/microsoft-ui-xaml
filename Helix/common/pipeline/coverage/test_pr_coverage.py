@@ -307,11 +307,15 @@ class ReportingTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[4]
         producer = (root / "build" / "WinUI-PRCoverage.yml").read_text()
         reporter = (root / "build" / "WinUI-PRCoverage-Report.yml").read_text()
+        merge = (root / "build" / "AzurePipelinesTemplates" / "WinUI-MergeCodeCoverage-Job.yml").read_text()
         self.assertIn("publishPrCoverageSnapshot: true", producer)
         self.assertNotIn("CoverageGitHubToken", producer)
         self.assertIn("pr: none", reporter)
         self.assertIn("environment: WinUI-PRCoverage-Reporting", reporter)
         self.assertIn("lockBehavior: sequential", reporter)
+        self.assertNotIn("task: PublishPipelineArtifact@", merge)
+        self.assertIn("ob_artifactBaseName: 'PRCoverage_$(System.JobAttempt)'", merge)
+        self.assertIn("artifactName: $(snapshotSourceArtifact)", merge)
 
 
 if __name__ == "__main__":
