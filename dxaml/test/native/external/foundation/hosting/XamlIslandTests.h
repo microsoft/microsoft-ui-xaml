@@ -225,6 +225,16 @@ public:
         TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(ValidateCachedUiaProvidersWithMtaUIThread)
+        TEST_METHOD_PROPERTY(L"Description", L"Issue #11139: cached element and Invoke providers reject calls from another MTA thread without invalidating their owner-thread use.")
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateCachedUiaProvidersDuringMtaIslandClose)
+        TEST_METHOD_PROPERTY(L"Description", L"Issue #11139: cached UIA clients reject worker-thread calls during and after MTA island closure, survive worker-thread release, and allow a new island.")
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+    END_TEST_METHOD()
+
     TEST_METHOD(ValidateDispatcherShutdownModeInIslandsApp)
     TEST_METHOD(ValidateDispatcherShutdownModeInDesktopApp)
 
