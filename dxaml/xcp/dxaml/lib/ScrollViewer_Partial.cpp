@@ -16119,8 +16119,13 @@ ScrollViewer::GetEffectiveDMOverpanMode(
     _In_ BOOLEAN isForHorizontal,
     _Out_ DMOverpanMode* pDMOverpanMode)
 {
+    // Overpan bounces the content past its edge and springs it back, so it is suppressed when OS animations are turned off.
+    if (!IsAnimationEnabled())
+    {
+        *pDMOverpanMode = DMOverpanModeNone;
+    }
     // for DMOverpanModeNone, the effective overpan mode is always DMOverpanModeNone
-    if (isForHorizontal && m_horizontalOverpanMode == DMOverpanModeNone)
+    else if (isForHorizontal && m_horizontalOverpanMode == DMOverpanModeNone)
     {
         *pDMOverpanMode = DMOverpanModeNone;
     }

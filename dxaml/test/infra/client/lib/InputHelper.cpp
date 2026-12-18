@@ -126,6 +126,20 @@ HRESULT InputHelper::LeftMouseClickOnPoint(wf::Point position)
     COM_END
 }
 
+HRESULT InputHelper::LeftMouseDoubleClick(wf::Point position)
+{
+    COM_START_GROUP(L"InputHelper::LeftMouseDoubleClick")
+    {
+        EnsureInputReady();
+
+        auto point = WindowHelper::ConvertToPhysicalDisplayLocationStatic(position);
+        POINT pt = { static_cast<LONG>(point.X), static_cast<LONG>(point.Y) };
+
+        LogThrow_IfFailed(RpcInjectPress(InputDevice::Mouse, pt, s_defaultClickDurationMs, 2 /* pressCount */, s_defaultDoubleTapDeltaMs));
+    }
+    COM_END
+}
+
 HRESULT InputHelper::Tap(_In_ xaml::IFrameworkElement* pElement)
 {
     // Tap in the center of the given element

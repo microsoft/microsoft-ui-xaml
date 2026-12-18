@@ -11,5 +11,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)CommandBarFlyoutTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)CommandBarFlyoutCoverageTests.cs" />
   </ItemGroup>
 </Project>
