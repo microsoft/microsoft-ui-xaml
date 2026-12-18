@@ -82,26 +82,6 @@ namespace
 
         return winrt::hstring{ fallback };
     }
-
-    // Names the group of a request posted out of layout as TableView::ResolveGroupArgument resolves it when it runs: a
-    // TableViewGroupInfo by its key path (else by its group object), a group object by itself, anything else as a key.
-    // Runs no app code: a key that needs its Key property read is read by a later build.
-    uint64_t AddPendingGroupRequest(TableViewRowFlattener& flattener, winrt::IInspectable const& argument, bool expand)
-    {
-        if (auto const info = argument.try_as<winrt::TableViewGroupInfo>())
-        {
-            if (auto const& identity = winrt::get_self<TableViewGroupInfo>(info)->GroupIdentityInternal(); !identity.empty())
-            {
-                return flattener.AddPendingGroupIdentityRequest(identity, expand);
-            }
-            return flattener.AddPendingGroupObjectRequest(info.Group(), expand);
-        }
-        if (flattener.TryResolveGroupForObject(argument) || argument.try_as<winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup>())
-        {
-            return flattener.AddPendingGroupObjectRequest(argument, expand);
-        }
-        return flattener.AddPendingGroupKeyRequest(argument, expand);
-    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -924,6 +904,16 @@ void TableView::SetBulkExpansion(bool expand)
     // Stamped at the request, so a per-group request made after this one - even while this one is
     // deferred - is not mistaken for an older intent.
     const uint64_t bulkGeneration = ++m_groupBulkExpansionGeneration;
+    {
+        // The requests still posted were made before this one, which supersedes them: they do nothing when they run, so
+        // they no longer hold back an initial expansion entry. Released last: a key's final release can call back in.
+        auto& pending = *m_pendingGroupRequests;
+        if (!pending.Requests.empty())
+        {
+            auto const superseded = std::exchange(pending.Requests, {});
+            ++pending.Version;
+        }
+    }
 
     if (!DeferBulkExpansionIfBusy(expand, bulkGeneration))
     {
@@ -946,13 +936,20 @@ bool TableView::DeferBulkExpansionIfBusy(bool expand, uint64_t bulkGeneration)
         return false;
     }
     ++m_deferredBulkExpansions;
-    if (!queue.TryEnqueue([weakThis = get_weak(), expand, bulkGeneration]()
+    // Until it runs, a group first shown takes an initial expansion entry only when the entry agrees with it, also in the
+    // rows of an ItemsSource set meanwhile, which it runs against.
+    auto const pendingRequest = AddPendingBulkRequest(expand);
+    if (!queue.TryEnqueue([weakThis = get_weak(), expand, bulkGeneration, pendingRequest]()
         {
             if (auto const strongThis = weakThis.get())
             {
                 --strongThis->m_deferredBulkExpansions;
-                if (!strongThis->IsReleased() && bulkGeneration == strongThis->m_groupBulkExpansionGeneration &&
-                    !strongThis->DeferBulkExpansionIfBusy(expand, bulkGeneration))
+                if (strongThis->IsReleased())
+                {
+                    return;
+                }
+                strongThis->RemovePendingGroupRequest(pendingRequest);
+                if (bulkGeneration == strongThis->m_groupBulkExpansionGeneration && !strongThis->DeferBulkExpansionIfBusy(expand, bulkGeneration))
                 {
                     strongThis->ApplyBulkExpansion(expand);
                 }
@@ -960,6 +957,7 @@ bool TableView::DeferBulkExpansionIfBusy(bool expand, uint64_t bulkGeneration)
         }))
     {
         --m_deferredBulkExpansions;
+        RemovePendingGroupRequest(pendingRequest);
         return false;
     }
     return true;
@@ -1088,6 +1086,14 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
 
 void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand, uint64_t bulkGeneration)
 {
+    // A bulk request made after this one (while it was posted or held) supersedes it. Dropped before it names any group,
+    // so it neither records an explicit request nor holds back an initial expansion entry, also in the rows of an
+    // ItemsSource set meanwhile.
+    if (bulkGeneration != m_groupBulkExpansionGeneration)
+    {
+        return;
+    }
+
     auto const provider = m_tableViewSourceRowMetadata;
     auto const flattener = m_rowFlattener;
     if (!provider || !flattener || !IsGroupedRowSource())
@@ -1101,24 +1107,21 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
         if (auto const queue = DispatcherQueue())
         {
             // Until the posted request runs, a group it names whose header is first shown takes an initial expansion entry
-            // only when the entry agrees with it (the request would change the group right after). Runs no app code.
-            auto const pendingRequest = AddPendingGroupRequest(*flattener, groupKey, expand);
-            if (queue.TryEnqueue([weakThis = get_weak(), weakFlattener = std::weak_ptr<TableViewRowFlattener>{ flattener }, pendingRequest,
-                groupKey, expand, bulkGeneration]()
+            // only when the entry agrees with it (the request would change the group right after), also in the rows of an
+            // ItemsSource set meanwhile, which it runs against. Runs no app code.
+            auto const pendingRequest = AddPendingGroupRequest(groupKey, expand);
+            if (queue.TryEnqueue([weakThis = get_weak(), pendingRequest, groupKey, expand, bulkGeneration]()
                 {
                     if (auto const strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
                     {
-                        if (auto const requestedOn = weakFlattener.lock())
-                        {
-                            requestedOn->RemovePendingGroupRequest(pendingRequest);
-                        }
+                        strongThis->RemovePendingGroupRequest(pendingRequest);
                         strongThis->SetGroupExpansionByKey(groupKey, expand, bulkGeneration);
                     }
                 }))
             {
                 return;
             }
-            flattener->RemovePendingGroupRequest(pendingRequest);
+            RemovePendingGroupRequest(pendingRequest);
         }
     }
 
@@ -1144,6 +1147,61 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
     }
 
     ApplyGroupExpansionByIdentity(expansionIdentity, expand, m_rowMetadataGeneration, bulkGeneration);
+}
+
+// As ResolveGroupArgument resolves the argument when the request runs: a TableViewGroupInfo by its key path (else by its
+// group object), an ICollectionViewGroup by itself, anything else (a key, or a group object that is not an
+// ICollectionViewGroup) as the group whose object it is while that is a group of the rows, else as a key. A key read
+// through its Key property (app code) is read by each build instead.
+uint64_t TableView::AddPendingGroupRequest(winrt::IInspectable const& argument, bool expand)
+{
+    using Target = TableViewRowFlattener::PendingGroupRequest::Target;
+    if (auto const info = argument.try_as<winrt::TableViewGroupInfo>())
+    {
+        if (auto const& identity = winrt::get_self<TableViewGroupInfo>(info)->GroupIdentityInternal(); !identity.empty())
+        {
+            return AddPendingRequest(Target::GroupIdentity, nullptr, identity, false, expand);
+        }
+        return AddPendingRequest(Target::GroupObject, info.Group(), {}, false, expand);
+    }
+    if (argument.try_as<winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup>())
+    {
+        return AddPendingRequest(Target::GroupObject, argument, {}, false, expand);
+    }
+    if (TableViewRowFlattener::KeyIdentityRunsAppCode(argument))
+    {
+        return AddPendingRequest(Target::Key, argument, {}, true, expand);
+    }
+    return AddPendingRequest(Target::Key, argument, TableViewRowFlattener::IdentityForKey(argument), false, expand);
+}
+
+uint64_t TableView::AddPendingBulkRequest(bool expand)
+{
+    return AddPendingRequest(TableViewRowFlattener::PendingGroupRequest::Target::AllGroups, nullptr, {}, false, expand);
+}
+
+uint64_t TableView::AddPendingRequest(TableViewRowFlattener::PendingGroupRequest::Target names, winrt::IInspectable const& object,
+    winrt::hstring identity, bool identityFromKeyProperty, bool expand)
+{
+    auto& pending = *m_pendingGroupRequests;
+    const uint64_t id = ++m_nextPendingGroupRequestId;
+    pending.Requests.emplace_back(this, id, names, expand, object, std::move(identity), identityFromKeyProperty);
+    ++pending.Version;
+    return id;
+}
+
+void TableView::RemovePendingGroupRequest(uint64_t id)
+{
+    auto& pending = *m_pendingGroupRequests;
+    auto const found = std::find_if(pending.Requests.begin(), pending.Requests.end(),
+        [id](TableViewRowFlattener::PendingGroupRequest const& request) { return request.Id == id; });
+    if (found != pending.Requests.end())
+    {
+        // Moved out first: the key's final release (app code that can call back in) runs once the list is consistent.
+        auto const removed = std::move(*found);
+        pending.Requests.erase(found);
+        ++pending.Version;
+    }
 }
 
 // The group ExpandGroup/CollapseGroup name. A TableViewGroupInfo names its group by key path, which survives a view that

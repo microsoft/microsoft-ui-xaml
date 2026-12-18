@@ -2179,6 +2179,8 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
         // Before the first rows are built, so the first projection honors them. Shared, not copied: entries changed by
         // app code while this adoption runs reach its rows.
         flattener->SetInitialGroupExpansion(m_initialGroupExpansion);
+        // Requests still posted run against these rows, so they take precedence over the entries here too.
+        flattener->SetPendingGroupRequests(m_pendingGroupRequests);
         m_adoptingRowFlattener = flattener;
         flattener->Start();
     }

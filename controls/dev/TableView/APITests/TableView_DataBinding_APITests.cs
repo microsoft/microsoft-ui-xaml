@@ -2956,7 +2956,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     }
 
     // An app's own view that implements ICollectionViewShaping (like a toolkit view): it sorts and filters a fixed list
-    // itself, by reflection, and announces each recompute as a Reset. It does not group, even when CanGroup is set.
+    // itself, by reflection, and announces each recompute as a Reset. It does not group by GroupDescriptions, even when
+    // CanGroup is set; it reports the Groups the app gives it.
     internal partial class AppShapingView : ICollectionView, ICollectionViewShaping
     {
         private readonly List<object> m_source;
@@ -3083,7 +3084,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // ICollectionView
-        public global::Windows.Foundation.Collections.IObservableVector<object> CollectionGroups => null;
+        // The groups the app supplies (an app view that groups its items itself); none by default.
+        public global::Windows.Foundation.Collections.IObservableVector<object> Groups { get; set; }
+        public global::Windows.Foundation.Collections.IObservableVector<object> CollectionGroups => Groups;
         public object CurrentItem => m_current >= 0 && m_current < m_items.Count ? m_items[m_current] : null;
         public int CurrentPosition => m_current;
         public bool HasMoreItems => false;

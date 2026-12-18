@@ -3198,6 +3198,557 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies ExpandGroup made inside a TableView layout callback (posted) with a key named through its Key property names, in each build, the group its Key property names then: when the Key property changes before the posted request runs, the group it names now, first shown meanwhile, does not take its disagreeing initial expansion entry.")]
+        public void VerifyDeferredRequestFollowsChangedKeyProperty()
+        {
+            TableView tableView = null;
+            InitialExpansionLayoutHookColumn column = null;
+            ShapedPerson asha = null;
+            ShapedPerson mei = null;
+            var events = new List<string>();
+            var key = new CountingGroupKey("Engineer");
+            var eventsBeforeReveal = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Studio > Designer, Platform > Engineer, Research > Architect.
+                var people = MakeShapedPeople();
+                asha = people.First(p => p.Name == "Asha");
+                mei = people.First(p => p.Name == "Mei");
+                var cvs = MakeShapingView(people, "DepartmentName");
+                cvs.GroupDescriptions.Add(new PropertyGroupDescription("Role"));
+                column = new InitialExpansionLayoutHookColumn { Header = "L", Width = new GridLength(80) };
+                tableView = CreateGroupedTable();
+                tableView.Columns.Add(column);
+                // Research starts collapsed, so the Architect header is never shown before the request.
+                tableView.SetInitialGroupExpansionByKey("Research", false);
+                tableView.SetInitialGroupExpansionByKey("Architect", false);
+                tableView.ItemsSource = cvs.View;
+                tableView.GroupExpanding += (s, e) => events.Add("expanding:" + e.GroupKey);
+                tableView.GroupCollapsed += (s, e) => events.Add("collapsed:" + e.GroupKey);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(-1, tableView.IndexOf(mei), "Precondition: Architect is hidden under collapsed Research.");
+                var posted = false;
+                var ran = RunInsideTableViewLayout(tableView, column, () =>
+                {
+                    var ashaIndex = tableView.IndexOf(asha);
+                    tableView.CollapseGroup("Designer");
+                    posted = ashaIndex >= 0 && tableView.IndexOf(asha) == ashaIndex;
+                    tableView.ExpandGroup(key);
+                });
+                Verify.IsTrue(ran, "Precondition: the requests ran inside a cell's measure.");
+                Verify.IsTrue(posted, "Precondition: the requests were posted (Designer still expanded right after CollapseGroup).");
+
+                // A build made while the requests are posted reads the key's Key property, which names Engineer then.
+                var readsBefore = key.Reads;
+                tableView.CollapseGroup("Platform");
+                Verify.IsGreaterThan(key.Reads, readsBefore, "Precondition: a build read the key's Key property while the request was posted.");
+
+                // The Key property names Architect now. Before the posted requests run, Research expands and shows the
+                // Architect header for the first time.
+                key.Key = "Architect";
+                eventsBeforeReveal = events.Count;
+                tableView.ExpandGroup("Research");
+                Verify.IsTrue(tableView.IndexOf(mei) >= 0,
+                    "The posted ExpandGroup(key), whose Key property names Architect now, wins over Architect's disagreeing entry on first reveal.");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var architectEvents = events.Skip(eventsBeforeReveal).Where(e => e.EndsWith(":Architect")).ToList();
+                Verify.AreEqual(0, architectEvents.Count, "The posted request did not change Architect again (" + string.Join(", ", architectEvents) + ").");
+                Verify.IsTrue(tableView.IndexOf(mei) >= 0, "Architect stays expanded.");
+                Verify.AreEqual(-1, tableView.IndexOf(asha), "The posted CollapseGroup(Designer) ran.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ExpandGroup made inside a TableView layout callback (posted) and superseded by CollapseAllGroups before it runs does nothing, also after ItemsSource is replaced meanwhile: a hidden subgroup of the new rows takes its initial expansion entry when its header is first shown, before or after the posted request runs.")]
+        public void VerifyDeferredRequestSupersededByBulkRequestHoldsBackNoEntry()
+        {
+            foreach (var revealBeforeDispatch in new[] { false, true })
+            {
+                var variant = revealBeforeDispatch ? "Revealed before the posted request runs" : "Revealed after the posted request runs";
+                TableView tableView = null;
+                InitialExpansionLayoutHookColumn column = null;
+                ShapedPerson asha = null;
+                ShapedPerson newAsha = null;
+                ShapedPerson newMei = null;
+                var events = new List<string>();
+                var eventsBeforeReveal = 0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    // Studio > Designer, Platform > Engineer, Research > Architect; Research starts collapsed, so the
+                    // Architect header is never shown before the request.
+                    var people = MakeShapedPeople();
+                    asha = people.First(p => p.Name == "Asha");
+                    var cvs = MakeShapingView(people, "DepartmentName");
+                    cvs.GroupDescriptions.Add(new PropertyGroupDescription("Role"));
+                    column = new InitialExpansionLayoutHookColumn { Header = "L", Width = new GridLength(80) };
+                    tableView = CreateGroupedTable();
+                    tableView.Columns.Add(column);
+                    tableView.SetInitialGroupExpansionByKey("Research", false);
+                    tableView.SetInitialGroupExpansionByKey("Architect", false);
+                    tableView.ItemsSource = cvs.View;
+                    tableView.GroupExpanding += (s, e) => events.Add("expanding:" + e.GroupKey);
+                    LoadContent(tableView);
+                });
+
+                SettleLayout(tableView);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var posted = false;
+                    var ran = RunInsideTableViewLayout(tableView, column, () =>
+                    {
+                        var ashaIndex = tableView.IndexOf(asha);
+                        tableView.CollapseGroup("Designer");
+                        posted = ashaIndex >= 0 && tableView.IndexOf(asha) == ashaIndex;
+                        tableView.ExpandGroup("Architect");
+                    });
+                    Verify.IsTrue(ran, variant + ": precondition: the requests ran inside a cell's measure.");
+                    Verify.IsTrue(posted, variant + ": precondition: the requests were posted (Designer still expanded right after CollapseGroup).");
+
+                    // Supersedes both posted requests. Then another ItemsSource, whose Research and Architect take their entries.
+                    tableView.CollapseAllGroups();
+                    var newPeople = MakeShapedPeople();
+                    newAsha = newPeople.First(p => p.Name == "Asha");
+                    newMei = newPeople.First(p => p.Name == "Mei");
+                    var newCvs = MakeShapingView(newPeople, "DepartmentName");
+                    newCvs.GroupDescriptions.Add(new PropertyGroupDescription("Role"));
+                    tableView.ItemsSource = newCvs.View;
+                    Verify.AreEqual(-1, tableView.IndexOf(newMei), variant + ": precondition: Architect is hidden under collapsed Research in the new rows.");
+
+                    if (revealBeforeDispatch)
+                    {
+                        eventsBeforeReveal = events.Count;
+                        tableView.ExpandGroup("Research");
+                        Verify.AreEqual(-1, tableView.IndexOf(newMei),
+                            variant + ": Architect takes its entry on first reveal: the superseded ExpandGroup(Architect) does not hold it back.");
+                    }
+                });
+
+                SettleLayout(tableView);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    if (!revealBeforeDispatch)
+                    {
+                        eventsBeforeReveal = events.Count;
+                        tableView.ExpandGroup("Research");
+                    }
+                    Verify.AreEqual(-1, tableView.IndexOf(newMei),
+                        variant + ": Architect takes its entry on first reveal: the superseded ExpandGroup(Architect) did not mark it as requested.");
+                    Verify.IsTrue(tableView.IndexOf(newAsha) >= 0, variant + ": the superseded CollapseGroup(Designer) did nothing in the new rows.");
+                    Verify.IsFalse(events.Skip(eventsBeforeReveal).Contains("expanding:Architect"), variant + ": nothing expanded Architect.");
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ExpandGroup made inside a TableView layout callback (posted) holds back a disagreeing initial expansion entry in the first projection of an ItemsSource set before it runs, which it then runs against, whether it names the group by key or by a TableViewGroupInfo of the previous rows: the group is not shown collapsed and then expanded.")]
+        public void VerifyDeferredRequestHoldsBackEntryInNewItemsSource()
+        {
+            foreach (var byGroupInfo in new[] { false, true })
+            {
+                var variant = byGroupInfo ? "By TableViewGroupInfo" : "By key";
+                TableView tableView = null;
+                InitialExpansionLayoutHookColumn column = null;
+                ShapedPerson asha = null;
+                ShapedPerson newAsha = null;
+                ShapedPerson newDiego = null;
+                var events = new List<string>();
+                var eventsBeforeSwap = 0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    // Designer, Engineer, Architect.
+                    var people = MakeShapedPeople();
+                    asha = people.First(p => p.Name == "Asha");
+                    column = new InitialExpansionLayoutHookColumn { Header = "L", Width = new GridLength(80) };
+                    tableView = CreateGroupedTable(MakeShapingView(people, "Role").View);
+                    tableView.Columns.Add(column);
+                    tableView.GroupExpanding += (s, e) => events.Add("expanding:" + e.GroupKey);
+                    tableView.GroupCollapsed += (s, e) => events.Add("collapsed:" + e.GroupKey);
+                    LoadContent(tableView);
+                });
+
+                SettleLayout(tableView);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    object engineer = byGroupInfo ? GetGroupInfoByKey(tableView, "Engineer") : "Engineer";
+                    Verify.IsNotNull(engineer, variant + ": precondition: the Engineer header is realized.");
+                    var posted = false;
+                    var ran = RunInsideTableViewLayout(tableView, column, () =>
+                    {
+                        var ashaIndex = tableView.IndexOf(asha);
+                        tableView.CollapseGroup("Designer");
+                        posted = ashaIndex >= 0 && tableView.IndexOf(asha) == ashaIndex;
+                        tableView.ExpandGroup(engineer);
+                    });
+                    Verify.IsTrue(ran, variant + ": precondition: the requests ran inside a cell's measure.");
+                    Verify.IsTrue(posted, variant + ": precondition: the requests were posted (Designer still expanded right after CollapseGroup).");
+
+                    // Before the posted requests run: an entry for Engineer, then another ItemsSource.
+                    tableView.SetInitialGroupExpansionByKey("Engineer", false);
+                    var newPeople = MakeShapedPeople();
+                    newAsha = newPeople.First(p => p.Name == "Asha");
+                    newDiego = newPeople.First(p => p.Name == "Diego");
+                    eventsBeforeSwap = events.Count;
+                    tableView.ItemsSource = MakeShapingView(newPeople, "Role").View;
+                    Verify.IsTrue(tableView.IndexOf(newDiego) >= 0,
+                        variant + ": the posted ExpandGroup, which runs against the new rows, wins over Engineer's disagreeing entry in their first projection.");
+                });
+
+                SettleLayout(tableView);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsFalse(events.Skip(eventsBeforeSwap).Contains("expanding:Engineer"), variant + ": the posted ExpandGroup did not change Engineer again.");
+                    Verify.IsTrue(tableView.IndexOf(newDiego) >= 0, variant + ": Engineer stays expanded.");
+                    Verify.AreEqual(-1, tableView.IndexOf(newAsha), variant + ": the posted CollapseGroup(Designer) ran against the new rows.");
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ExpandAllGroups or CollapseAllGroups made inside a TableView layout callback (posted), and still posted when ItemsSource is replaced, holds back only the initial expansion entries that disagree with it in the first projection of the new rows, which it runs against: an agreeing entry applies, and no group is shown in an entry's state and then changed by the request.")]
+        public void VerifyPostedBulkRequestHoldsBackOnlyDisagreeingEntriesInNewItemsSource()
+        {
+            foreach (var expand in new[] { true, false })
+            {
+                var variant = expand ? "ExpandAllGroups, disagreeing entry" : "CollapseAllGroups, agreeing entry";
+                TableView tableView = null;
+                InitialExpansionLayoutHookColumn column = null;
+                ShapedPerson asha = null;
+                ShapedPerson newAsha = null;
+                ShapedPerson newDiego = null;
+                var events = new List<string>();
+                var eventsBeforeSwap = 0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    // Designer, Engineer, Architect.
+                    var people = MakeShapedPeople();
+                    asha = people.First(p => p.Name == "Asha");
+                    column = new InitialExpansionLayoutHookColumn { Header = "L", Width = new GridLength(80) };
+                    tableView = CreateGroupedTable(MakeShapingView(people, "Role").View);
+                    tableView.Columns.Add(column);
+                    tableView.GroupExpanding += (s, e) => events.Add("expanding:" + e.GroupKey);
+                    tableView.GroupCollapsed += (s, e) => events.Add("collapsed:" + e.GroupKey);
+                    LoadContent(tableView);
+                });
+
+                SettleLayout(tableView);
+
+                if (expand)
+                {
+                    // So ExpandAllGroups has a group to change: it is posted if Designer is still collapsed right after it.
+                    RunOnUIThread.Execute(() => tableView.CollapseGroup("Designer"));
+                    SettleLayout(tableView);
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(expand, tableView.IndexOf(asha) < 0, variant + ": precondition: Designer is " + (expand ? "collapsed." : "expanded."));
+                    var posted = false;
+                    var ran = RunInsideTableViewLayout(tableView, column, () =>
+                    {
+                        if (expand)
+                        {
+                            tableView.ExpandAllGroups();
+                        }
+                        else
+                        {
+                            tableView.CollapseAllGroups();
+                        }
+                        posted = expand ? tableView.IndexOf(asha) < 0 : tableView.IndexOf(asha) >= 0;
+                    });
+                    Verify.IsTrue(ran, variant + ": precondition: the request ran inside a cell's measure.");
+                    Verify.IsTrue(posted, variant + ": precondition: the request was posted (Designer unchanged right after it).");
+
+                    // Before the posted request runs: an entry for Engineer, then another ItemsSource.
+                    tableView.SetInitialGroupExpansionByKey("Engineer", false);
+                    var newPeople = MakeShapedPeople();
+                    newAsha = newPeople.First(p => p.Name == "Asha");
+                    newDiego = newPeople.First(p => p.Name == "Diego");
+                    eventsBeforeSwap = events.Count;
+                    tableView.ItemsSource = MakeShapingView(newPeople, "Role").View;
+                    if (expand)
+                    {
+                        Verify.IsTrue(tableView.IndexOf(newDiego) >= 0,
+                            variant + ": the posted ExpandAllGroups, which runs against the new rows, wins over Engineer's disagreeing entry in their first projection.");
+                    }
+                    else
+                    {
+                        Verify.AreEqual(-1, tableView.IndexOf(newDiego),
+                            variant + ": Engineer's entry, which agrees with the posted CollapseAllGroups, applies to the first projection of the new rows.");
+                    }
+                });
+
+                SettleLayout(tableView);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var engineerEvents = events.Skip(eventsBeforeSwap).Where(e => e.EndsWith(":Engineer")).ToList();
+                    Verify.AreEqual(0, engineerEvents.Count, variant + ": the posted request did not change Engineer (" + string.Join(", ", engineerEvents) + ").");
+                    Verify.AreEqual(expand, tableView.IndexOf(newDiego) >= 0, variant + ": Engineer keeps its first state.");
+                    if (!expand)
+                    {
+                        Verify.AreEqual(-1, tableView.IndexOf(newAsha), variant + ": the posted CollapseAllGroups ran against the new rows.");
+                    }
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that when several requests made inside a TableView layout callback (posted) name one group (ExpandAllGroups then CollapseGroup, or ExpandGroup then CollapseGroup), its initial expansion entry in the first projection of an ItemsSource set before they run must agree with the one that runs first: an entry that agrees only with the later one is held back, so the requests change the group once.")]
+        public void VerifyFirstOfSeveralPostedRequestsDecidesWhetherEntryApplies()
+        {
+            foreach (var bulkFirst in new[] { true, false })
+            {
+                var variant = bulkFirst ? "ExpandAllGroups, then CollapseGroup(Engineer)" : "ExpandGroup(Engineer), then CollapseGroup(Engineer)";
+                TableView tableView = null;
+                InitialExpansionLayoutHookColumn column = null;
+                ShapedPerson asha = null;
+                ShapedPerson diego = null;
+                ShapedPerson newDiego = null;
+                var events = new List<string>();
+                var eventsBeforeSwap = 0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    // Designer, Engineer, Architect.
+                    var people = MakeShapedPeople();
+                    asha = people.First(p => p.Name == "Asha");
+                    diego = people.First(p => p.Name == "Diego");
+                    column = new InitialExpansionLayoutHookColumn { Header = "L", Width = new GridLength(80) };
+                    tableView = CreateGroupedTable(MakeShapingView(people, "Role").View);
+                    tableView.Columns.Add(column);
+                    tableView.GroupExpanding += (s, e) => events.Add("expanding:" + e.GroupKey);
+                    tableView.GroupCollapsed += (s, e) => events.Add("collapsed:" + e.GroupKey);
+                    LoadContent(tableView);
+                });
+
+                SettleLayout(tableView);
+
+                // So ExpandAllGroups has a group to change: it is posted if Designer is still collapsed right after it.
+                RunOnUIThread.Execute(() => tableView.CollapseGroup("Designer"));
+                SettleLayout(tableView);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var posted = false;
+                    var ran = RunInsideTableViewLayout(tableView, column, () =>
+                    {
+                        if (bulkFirst)
+                        {
+                            tableView.ExpandAllGroups();
+                        }
+                        else
+                        {
+                            tableView.ExpandGroup("Engineer");
+                        }
+                        tableView.CollapseGroup("Engineer");
+                        posted = tableView.IndexOf(asha) < 0 && tableView.IndexOf(diego) >= 0;
+                    });
+                    Verify.IsTrue(ran, variant + ": precondition: the requests ran inside a cell's measure.");
+                    Verify.IsTrue(posted, variant + ": precondition: the requests were posted (no group changed right after them).");
+
+                    // Before the posted requests run: an entry for Engineer that agrees only with the later request, then
+                    // another ItemsSource.
+                    tableView.SetInitialGroupExpansionByKey("Engineer", false);
+                    var newPeople = MakeShapedPeople();
+                    newDiego = newPeople.First(p => p.Name == "Diego");
+                    eventsBeforeSwap = events.Count;
+                    tableView.ItemsSource = MakeShapingView(newPeople, "Role").View;
+                    Verify.IsTrue(tableView.IndexOf(newDiego) >= 0,
+                        variant + ": Engineer's entry, which disagrees with the request that runs first, is held back in the new rows' first projection.");
+                });
+
+                SettleLayout(tableView);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifySequence(new[] { "collapsed:Engineer" }, events.Skip(eventsBeforeSwap).Where(e => e.EndsWith(":Engineer")).ToList(),
+                        variant + ": the requests changed Engineer once");
+                    Verify.AreEqual(-1, tableView.IndexOf(newDiego), variant + ": the posted CollapseGroup(Engineer) ran last.");
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ExpandGroup made inside a TableView layout callback (posted) with a group object of the rows that is not an ICollectionViewGroup (a vector with a Key property) names, in the rows of an ItemsSource set before it runs, the group its Key property names, as the request does when it runs there: it holds back that group's disagreeing initial expansion entry in their first projection.")]
+        public void VerifyDeferredRequestWithKeyedGroupObjectFollowsItsKeyInNewItemsSource()
+        {
+            TableView tableView = null;
+            InitialExpansionLayoutHookColumn column = null;
+            ShapedPerson asha = null;
+            ShapedPerson newAsha = null;
+            ShapedPerson newDiego = null;
+            KeyedVectorGroup engineer = null;
+            var events = new List<string>();
+            var eventsBeforeSwap = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Designer, Engineer, Architect: each group a vector of its people with a Key property.
+                var people = MakeShapedPeople();
+                asha = people.First(p => p.Name == "Asha");
+                var groups = KeyedVectorGroup.ByRole(people);
+                engineer = groups.Cast<KeyedVectorGroup>().First(g => g.Key == "Engineer");
+                column = new InitialExpansionLayoutHookColumn { Header = "L", Width = new GridLength(80) };
+                tableView = CreateGroupedTable(new AppCollectionView(people, groups));
+                tableView.Columns.Add(column);
+                tableView.GroupExpanding += (s, e) => events.Add("expanding:" + e.GroupKey);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var posted = false;
+                var ran = RunInsideTableViewLayout(tableView, column, () =>
+                {
+                    var ashaIndex = tableView.IndexOf(asha);
+                    tableView.CollapseGroup("Designer");
+                    posted = ashaIndex >= 0 && tableView.IndexOf(asha) == ashaIndex;
+                    tableView.ExpandGroup(engineer);
+                });
+                Verify.IsTrue(ran, "Precondition: the requests ran inside a cell's measure.");
+                Verify.IsTrue(posted, "Precondition: the requests were posted (Designer still expanded right after CollapseGroup).");
+
+                // Before the posted requests run: an entry for Engineer, then another ItemsSource with new group objects.
+                tableView.SetInitialGroupExpansionByKey("Engineer", false);
+                var newPeople = MakeShapedPeople();
+                newAsha = newPeople.First(p => p.Name == "Asha");
+                newDiego = newPeople.First(p => p.Name == "Diego");
+                eventsBeforeSwap = events.Count;
+                tableView.ItemsSource = new AppCollectionView(newPeople, KeyedVectorGroup.ByRole(newPeople));
+                Verify.IsTrue(tableView.IndexOf(newDiego) >= 0,
+                    "The posted ExpandGroup with the previous rows' Engineer group, which names the new Engineer group by its Key when it runs, wins over Engineer's disagreeing entry in their first projection.");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(events.Skip(eventsBeforeSwap).Contains("expanding:Engineer"), "The posted ExpandGroup did not change Engineer again.");
+                Verify.IsTrue(tableView.IndexOf(newDiego) >= 0, "Engineer stays expanded.");
+                Verify.AreEqual(-1, tableView.IndexOf(newAsha), "The posted CollapseGroup(Designer) ran against the new rows.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ExpandGroup posted by app code that an ItemsSource adoption runs after the new rows were built (the previous source's SortDescriptions remove accessor, while a superseded bulk request made inside a TableView layout callback is still posted) holds back the group's disagreeing initial expansion entry in the rows the adoption shows, which it runs against.")]
+        public void VerifyRequestPostedAfterAdoptedRowsWereBuiltHoldsBackEntry()
+        {
+            TableView tableView = null;
+            InitialExpansionLayoutHookColumn column = null;
+            AppShapingView previous = null;
+            ShapedPerson asha = null;
+            ShapedPerson newDiego = null;
+            var events = new List<string>();
+            var eventsBeforeSwap = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                // A previous source the table follows through its SortDescriptions, grouped by the app (Designer, Engineer,
+                // Architect): adopting the next source revokes that handler, which runs the app's remove accessor after the
+                // next source's rows were built.
+                var people = MakeShapedPeople();
+                asha = people.First(p => p.Name == "Asha");
+                var roles = new AppObservableVector<object>();
+                foreach (var role in people.GroupBy(person => person.Role))
+                {
+                    roles.Add(AppViewGroup.WithItems(role.Key, role));
+                }
+                previous = new AppShapingView(people.Cast<object>()) { Groups = roles };
+                column = new InitialExpansionLayoutHookColumn { Header = "L", Width = new GridLength(80) };
+                tableView = CreateGroupedTable(previous);
+                tableView.Columns.Add(column);
+                tableView.GroupExpanding += (s, e) => events.Add("expanding:" + e.GroupKey);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                // A bulk request posted from layout and superseded at once: no request is pending, but a per-group request
+                // made before it runs is posted behind it.
+                var posted = false;
+                var ran = RunInsideTableViewLayout(tableView, column, () =>
+                {
+                    tableView.CollapseAllGroups();
+                    posted = tableView.IndexOf(asha) >= 0;
+                });
+                Verify.IsTrue(ran, "Precondition: CollapseAllGroups ran inside a cell's measure.");
+                Verify.IsTrue(posted, "Precondition: CollapseAllGroups was posted (Designer still expanded right after it).");
+                tableView.ExpandAllGroups();
+
+                var removes = 0;
+                ((AppObservableVector<SortDescription>)previous.SortDescriptions).VectorChangedRemoved = () =>
+                {
+                    if (removes++ == 0)
+                    {
+                        tableView.ExpandGroup("Engineer");
+                    }
+                };
+                tableView.SetInitialGroupExpansionByKey("Engineer", false);
+                var newPeople = MakeShapedPeople();
+                newDiego = newPeople.First(p => p.Name == "Diego");
+                eventsBeforeSwap = events.Count;
+                tableView.ItemsSource = MakeShapingView(newPeople, "Role").View;
+                Verify.IsTrue(removes > 0, "Precondition: the previous source's remove accessor ran while the ItemsSource was adopted.");
+                Verify.IsTrue(tableView.IndexOf(newDiego) >= 0,
+                    "ExpandGroup(Engineer), posted after the new rows were built and run against them, wins over Engineer's disagreeing entry in the rows the adoption shows.");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(events.Skip(eventsBeforeSwap).Contains("expanding:Engineer"), "The posted ExpandGroup(Engineer) did not change Engineer again.");
+                Verify.IsTrue(tableView.IndexOf(newDiego) >= 0, "Engineer stays expanded.");
+            });
+        }
+
+        // Runs action inside a TableView layout callback: the measure of the first realized row's hook cell (the third
+        // column), measured from inside its row's measure. False when no row is realized or the cell was not measured.
+        private static bool RunInsideTableViewLayout(TableView tableView, InitialExpansionLayoutHookColumn column, Action action)
+        {
+            var rows = GetRealizedRows(tableView);
+            if (rows.Count == 0)
+            {
+                return false;
+            }
+
+            var ran = false;
+            column.OnNextMeasure = () =>
+            {
+                ran = true;
+                action();
+            };
+            ((FrameworkElement)GetCellContent(GetRowCell(rows[0], 2))).InvalidateMeasure();
+            // The row too, so the cell is measured from inside the row's measure: a TableView layout callback.
+            rows[0].InvalidateMeasure();
+            tableView.UpdateLayout();
+            return ran;
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies initial expansion entries changed by app code that an ItemsSource adoption runs after its rows were built (the previous source's SortDescriptions remove accessor) apply to the rows the adoption shows.")]
         public void VerifyInitialGroupExpansionChangedAfterAdoptedRowsWereBuiltApplies()
         {
@@ -3878,12 +4429,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     }
 
     // A key named through its Key property (ICustomPropertyProvider, the IGrouping idiom): app code that runs each time the
-    // table reads it, counted in Reads.
+    // table reads it, counted in Reads. The test can change what it names.
     internal sealed partial class CountingGroupKey : ICustomPropertyProvider
     {
         public CountingGroupKey(string key) { Key = key; }
 
-        public string Key { get; }
+        public string Key { get; set; }
 
         public int Reads { get; private set; }
 
@@ -3919,6 +4470,76 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public bool CanRead => true;
         public bool CanWrite => false;
         public object GetValue(object target) => _owner.ReadKey();
+        public void SetValue(object target, object value) => throw new NotSupportedException();
+        public object GetIndexedValue(object target, object index) => throw new NotSupportedException();
+        public void SetIndexedValue(object target, object value, object index) => throw new NotSupportedException();
+    }
+
+    // An app's group that is not an ICollectionViewGroup: a vector of its items whose Key property (ICustomPropertyProvider)
+    // names it. Its items never change.
+    internal sealed partial class KeyedVectorGroup : global::Windows.Foundation.Collections.IObservableVector<object>, ICustomPropertyProvider
+    {
+        private readonly List<object> _items;
+
+        public KeyedVectorGroup(string key, IEnumerable<object> items)
+        {
+            Key = key;
+            _items = items.ToList();
+        }
+
+        public string Key { get; }
+
+        // One group per role, in the order the roles first appear.
+        internal static global::Windows.Foundation.Collections.IObservableVector<object> ByRole(IEnumerable<ShapedPerson> people)
+        {
+            var groups = new AppObservableVector<object>();
+            foreach (var role in people.GroupBy(person => person.Role))
+            {
+                groups.Add(new KeyedVectorGroup(role.Key, role));
+            }
+            return groups;
+        }
+
+        public override string ToString() => Key;
+
+        public Type Type => typeof(KeyedVectorGroup);
+        public ICustomProperty GetCustomProperty(string name) => name == "Key" ? new KeyedVectorGroupKeyProperty(this) : null;
+        public ICustomProperty GetIndexedProperty(string name, Type type) => null;
+        public string GetStringRepresentation() => Key;
+
+        public event global::Windows.Foundation.Collections.VectorChangedEventHandler<object> VectorChanged { add { } remove { } }
+
+        public object this[int index]
+        {
+            get => _items[index];
+            set => throw new NotSupportedException();
+        }
+
+        public int Count => _items.Count;
+        public bool IsReadOnly => true;
+        public int IndexOf(object item) => _items.IndexOf(item);
+        public bool Contains(object item) => _items.Contains(item);
+        public void CopyTo(object[] array, int arrayIndex) => _items.CopyTo(array, arrayIndex);
+        public IEnumerator<object> GetEnumerator() => _items.GetEnumerator();
+        global::System.Collections.IEnumerator global::System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+        public void Insert(int index, object item) => throw new NotSupportedException();
+        public void RemoveAt(int index) => throw new NotSupportedException();
+        public void Add(object item) => throw new NotSupportedException();
+        public void Clear() => throw new NotSupportedException();
+        public bool Remove(object item) => throw new NotSupportedException();
+    }
+
+    internal sealed partial class KeyedVectorGroupKeyProperty : ICustomProperty
+    {
+        private readonly KeyedVectorGroup _owner;
+
+        public KeyedVectorGroupKeyProperty(KeyedVectorGroup owner) { _owner = owner; }
+
+        public Type Type => typeof(string);
+        public string Name => "Key";
+        public bool CanRead => true;
+        public bool CanWrite => false;
+        public object GetValue(object target) => _owner.Key;
         public void SetValue(object target, object value) => throw new NotSupportedException();
         public object GetIndexedValue(object target, object index) => throw new NotSupportedException();
         public void SetIndexedValue(object target, object value, object index) => throw new NotSupportedException();
