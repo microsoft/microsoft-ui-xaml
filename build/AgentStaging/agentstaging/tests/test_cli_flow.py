@@ -227,6 +227,18 @@ class ValidationFlowTests(unittest.TestCase):
         self.cli("validation-plan", "--head", head, "--out", str(other), "--run-id", "201", "--force")
         self.assertTrue(json.loads(other.read_text())["run"])
 
+    def test_build_failure_plans_no_test_probes(self):
+        head = commit(self.repo, "src/a.cpp", "Change (#706)")
+        plan_path, _ = self.plan(head)
+        self.finish(plan_path, 600, x64={"build": "fail"})
+        incident_id = self.store.list("incidents")[0][0]
+        out = Path(self.tmp.name) / "probe.json"
+        code, _ = self.cli("probe-plan", "--incident", incident_id, "--out", str(out))
+        self.assertEqual(code, 0)
+        plan = json.loads(out.read_text())
+        self.assertEqual(plan["probes"], [])
+        self.assertIn("no failing tests", plan["skipped"])
+
     def test_lock_is_released_when_reading_state_fails(self):
         head = commit(self.repo, "docs/b.md", "Docs (#703)")
         path = Path(self.tmp.name) / "p1.json"
@@ -254,6 +266,50 @@ class ValidationFlowTests(unittest.TestCase):
                 mock.patch.object(cli, "release_validation_lock", side_effect=RuntimeError("release")):
             with self.assertRaisesRegex(ValueError, "record"):
                 self.finish(path, 500)
+
+
+class ValidationLockTests(unittest.TestCase):
+    """Taking over the validation lock depends on whether the holder's ADO run is still active."""
+
+    def setUp(self):
+        from datetime import datetime, timezone
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.store = FileStore(self.tmp.name)
+        self.start = datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)
+        self.assertTrue(cli.acquire_validation_lock(self.store, "100", self.start)[0])
+
+    def later(self, hours):
+        from datetime import timedelta
+
+        return self.start + timedelta(hours=hours)
+
+    def test_running_holder_keeps_the_lock_past_the_stale_age(self):
+        locked, why = cli.acquire_validation_lock(self.store, "101", self.later(9), lambda _: "running")
+        self.assertFalse(locked)
+        self.assertIn("100", why)
+
+    def test_finished_holder_that_never_released_gives_the_lock_up_at_once(self):
+        locked, why = cli.acquire_validation_lock(self.store, "101", self.later(1), lambda _: "completed")
+        self.assertTrue(locked)
+        self.assertIn("finished run 100", why)
+
+    def test_unknown_holder_status_falls_back_to_the_stale_age(self):
+        def unknown(_):
+            raise RuntimeError("ADO unavailable")
+
+        self.assertFalse(cli.acquire_validation_lock(self.store, "101", self.later(1), unknown)[0])
+        self.assertTrue(cli.acquire_validation_lock(self.store, "101", self.later(7), unknown)[0])
+
+    def test_ado_status_maps_build_states(self):
+        class Ado:
+            def get_build(self, build_id):
+                return {"status": {1: "inProgress", 2: "completed", 3: "notStarted"}[build_id]}
+
+        status = cli._ado_run_status(Ado())
+        self.assertEqual([status("1"), status("2"), status("3"), status("x")], ["running", "completed", "running", None])
+        self.assertIsNone(cli._ado_run_status(None))
 
 
 class PromotionReviewerTests(unittest.TestCase):

@@ -60,7 +60,9 @@ Concurrency: `lockBehavior: runLatest` plus an **Exclusive Lock** check on varia
 `AgentStaging-ValidationLock`, which only the Plan job references in scheduled mode. A newer run waiting for the lock
 cancels older waiting runs, so runs coalesce instead of queueing. ADO holds the lock per stage, so the authoritative
 one-run-at-a-time guard is the store lock taken by `validation-plan` (it returns `run: false` while another run holds
-it) and released by `validation-finish`.
+it) and released by `validation-finish`, also when recording the run fails. An unreleased lock is taken over at once
+when the holder's ADO run has completed; it is never taken over while that run is still active, however long it takes;
+and only when ADO can't be asked does it fall back to expiring after 6 hours.
 
 Plan contract read by `Set-PlanOutputs.ps1`:
 `{ "run": bool, "reason": str, "head": sha, "lkgSha": sha, "selectors": [str], "window": [StagingCommit] }`.

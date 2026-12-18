@@ -232,8 +232,13 @@ LOCK_KEY = "validation"
 LOCK_STALE_HOURS = 6
 
 
-def acquire_validation_lock(store, run_id, now):
-    """One validation run at a time across stages (ADO exclusive locks are released between stages)."""
+def acquire_validation_lock(store, run_id, now, holder_status=None):
+    """One validation run at a time across stages (ADO exclusive locks are released between stages).
+
+    `holder_status(run_id)` returns "running", "completed" or None (unknown). A running holder keeps the lock however
+    old it is (a long build must not be validated twice); a completed holder that never released (crashed) gives it up
+    at once. Unknown falls back to the LOCK_STALE_HOURS age.
+    """
     from datetime import timedelta
     from .models import parse_iso
     from .store import ConflictError
@@ -247,14 +252,38 @@ def acquire_validation_lock(store, run_id, now):
         except ConflictError:
             return False, "another validation run took the lock"
     held = stored.value
-    stale = parse_iso(held["at"]) + timedelta(hours=LOCK_STALE_HOURS) < now
-    if held.get("released") or stale or held.get("runId") == str(run_id):
+    holder = held.get("runId")
+    status = None
+    if not held.get("released") and holder != str(run_id) and holder_status is not None:
+        try:
+            status = holder_status(holder)
+        except Exception:  # noqa: BLE001 - unknown status falls back to the age rule
+            status = None
+    aged = parse_iso(held["at"]) + timedelta(hours=LOCK_STALE_HOURS) < now
+    stale = status == "completed" or (status is None and aged)
+    if held.get("released") or stale or holder == str(run_id):
         try:
             store.replace("locks", LOCK_KEY, record, stored.etag)
-            return True, "took over a stale lock" if stale and not held.get("released") else ""
+            return True, f"took over the lock of finished run {holder}" if stale and not held.get("released") else ""
         except ConflictError:
             return False, "another validation run took the lock"
-    return False, f"validation run {held.get('runId')} is in progress"
+    return False, f"validation run {holder} is in progress"
+
+
+def _ado_run_status(ado):
+    """holder_status for acquire_validation_lock, backed by the ADO build API."""
+    if ado is None:
+        return None
+
+    def status(run_id):
+        if not str(run_id).isdigit():
+            return None
+        build = ado.get_build(int(run_id)) or {}
+        state = str(build.get("status", "")).lower()
+        if not state:
+            return None
+        return "completed" if state == "completed" else "running"
+    return status
 
 
 def release_validation_lock(store, run_id, now):
@@ -270,7 +299,8 @@ def cmd_validation_plan(args):
     state = load_state(store)
     run, reason = controller.should_run(state, args.head, now_utc(), force=args.force)
     if run and args.run_id:
-        locked, why = acquire_validation_lock(store, args.run_id, now_utc())
+        _, ado, _ = _clients(args)
+        locked, why = acquire_validation_lock(store, args.run_id, now_utc(), _ado_run_status(ado))
         if not locked:
             run, reason = False, why
     commits = window(state.lkgSha or fork_base(args.head), args.head) if run else []
@@ -795,6 +825,15 @@ def cmd_probe_plan(args):
         or ["x64fre"]
     first = [n for n in culprit.probe_plan(commits, incident.suspects) if n in by_pr]
     next_sha = culprit.next_bisect(commits, results)
+    if not failing:
+        # A build or repository-check failure has no test to re-run; a probe can't reproduce it.
+        plan = {"incident": incident.id, "probeFirst": first, "nextBisect": None, "results": results, "probes": [],
+                "skipped": "the run has no failing tests (build or check failure); no probe can reproduce it, "
+                           "so the ranked suspects need a human"}
+        print(f"##vso[task.logissue type=warning]{incident.id}: {plan['skipped']}")
+        _write_json(args.out, plan)
+        print(json.dumps(plan, indent=2))
+        return 0
     targets = [by_pr[n].sha for n in first[:3] if by_pr[n].sha not in results]
     if next_sha and next_sha not in targets and next_sha not in results:
         targets.append(next_sha)
