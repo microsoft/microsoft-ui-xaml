@@ -12,5 +12,8 @@
     <BinplaceItem Include="$(MSBuildThisFileDirectory)\componentConnector\MainPage.xaml">
       <Destination>$(TestBinplaceResourcesDestinationPath)\managed\framework\componentconnector</Destination>
     </BinplaceItem>
+    <BinplaceItem Include="$(MSBuildThisFileDirectory)\templateBindingValues\TemplateBindingValuesPage.xaml">
+      <Destination>$(TestBinplaceResourcesDestinationPath)\managed\framework\templatebindingvalues</Destination>
+    </BinplaceItem>
   </ItemGroup>
 </Project>

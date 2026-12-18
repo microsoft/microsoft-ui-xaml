@@ -36,6 +36,7 @@ class CXamlIslandRoot;
 class VisualStateToken;
 class VisualTree;
 class XamlServiceProviderContext;
+struct TemplateBindingValuesSource;
 enum class DeferredElementStateChange;
 enum class KnownEventIndex : UINT16;
 enum PixelFormat;
@@ -400,6 +401,8 @@ namespace FxCallbacks
     _Check_return_ HRESULT XamlManagedRuntimeRPInvokes_SetConnectionId(_In_ XamlQualifiedObject* qoComponentConnector, _In_ XamlQualifiedObject* qoConnectionId, _In_ XamlQualifiedObject* qoTarget);
 
     _Check_return_ HRESULT XamlManagedRuntimeRPInvokes_GetXBindConnector(_In_ XamlQualifiedObject* qoComponentConnector, _In_ XamlQualifiedObject* qoConnectionId, _In_ XamlQualifiedObject* qoTarget, _In_ XamlQualifiedObject* qoReturnConnector);
+
+    _Check_return_ HRESULT XamlManagedRuntimeRPInvokes_GetTemplateBindingValues(_In_ XamlQualifiedObject* qoEventRoot, _In_ int32_t rootConnectionId, _Inout_ TemplateBindingValuesSource& source);
 
     _Check_return_ HRESULT ApplicationBarService_GetAppBarStatus(_In_ CDependencyObject* object, _Out_ bool* pbIsOpenTop, _Out_ bool* pbIsStickyTop, _Out_ XFLOAT* pWidthTop, _Out_ XFLOAT* pHeightTop, _Out_ bool* pbIsOpenBottom, _Out_ bool* pbIsStickyBottom, _Out_ XFLOAT* pWidthBottom, _Out_ XFLOAT* pHeightBottom);
 

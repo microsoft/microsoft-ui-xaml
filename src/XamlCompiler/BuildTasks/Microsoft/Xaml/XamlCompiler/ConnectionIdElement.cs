@@ -102,6 +102,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
             this.CanBeInstantiatedLater = DomHelper.CanBeInstantiatedLater(domObject);
             this.IsUnloadableRoot = DomHelper.HasLoadOrDeferLoadStrategyMember(domObject);
+            this.SetsDataContext = domObject.MemberNodes.Any(mem => mem.Member.Name == KnownMembers.DataContext);
         }
 
         public ConnectionIdElement(
@@ -177,6 +178,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public BindUniverse BindUniverse { get; set; }
         public bool HasEventAssignments { get { return this.eventAssignments != null && this.eventAssignments.Count > 0; } }
         public bool CanBeInstantiatedLater { get; private set; } // Does this node or any ancestors have x:DeferLoadStrategy or x:Load?
+        public bool SetsDataContext { get; private set; } // Does the markup set this element's DataContext?
         public bool IsUnloadableRoot { get; private set; } // Does this node have the x:DeferLoadStrategy or x:Load?
         public string DefaultBindMode { get; private set; } //The default bind mode for this element - could be inherited from an ancestor.
         public IList<ConnectionIdElement> Children { get; }

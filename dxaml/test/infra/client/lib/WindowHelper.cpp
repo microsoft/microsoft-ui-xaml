@@ -2129,6 +2129,14 @@ std::vector<std::pair<xaml_settings::XamlChangeId, bool>> GetXamlOptionalChanges
             {
                 changeId = xaml_settings::XamlChangeId_SymbolIconNoGridOptimization;
             }
+            else if (_wcsicmp(name.c_str(), L"CollectPagesAfterNavigation") == 0)
+            {
+                changeId = xaml_settings::XamlChangeId_CollectPagesAfterNavigation;
+            }
+            else if (_wcsicmp(name.c_str(), L"NativeXBindTemplateValues") == 0)
+            {
+                changeId = xaml_settings::XamlChangeId_NativeXBindTemplateValues;
+            }
 
             if (changeId == xaml_settings::XamlChangeId__Reserved)
             {
@@ -2212,6 +2220,8 @@ void WindowHelper::InitializeXamlCore(_In_ xaml_markup::IXamlMetadataProvider* c
         optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_GamepadKeyRouting, &mutated);
         optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_CollectionMoveNotifications, &mutated);
         optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_SymbolIconNoGridOptimization, &mutated);
+        optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_CollectPagesAfterNavigation, &mutated);
+        optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_NativeXBindTemplateValues, &mutated);
 
         // Apply per-test overrides from XamlOptionalChanges test data.
         for (const auto& [changeId, enabled] : changeOverrides)

@@ -21,6 +21,7 @@
 #include "XamlTelemetry.h"
 #include "resources\inc\ResourceResolver.h"
 #include "ErrorService.h"
+#include "TemplateBindingValues.h"
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -540,6 +541,90 @@ _Check_return_ HRESULT FrameworkElement::GetStringFromObject(
     return S_OK;
 }
 
+// The framework applies x:Bind values to a data template's elements when the page provides them through
+// IDataTemplateBindingValues (see TemplateBindingValues.h). This replaces the generated DataContextChanged handler on
+// the template root: it runs whenever the root's data context changes, with the same value, and like the generated
+// handler it leaves the values unchanged when the new data context is null.
+static _Check_return_ HRESULT ApplyTemplateBindingValues(_In_ CFrameworkElement* root, _In_opt_ IInspectable* dataContext)
+{
+    if (!dataContext)
+    {
+        return S_OK;
+    }
+
+    TemplateBindingValues& bindings = *root->GetTemplateBindingValues();
+    const TemplateBindingValuesSource& source = *bindings.source;
+
+    UINT32 count = 0;
+    IInspectable** values = nullptr;
+    IFC_RETURN(source.values->GetValues(dataContext, &count, &values));
+    auto freeValues = wil::scope_exit([&]
+    {
+        for (UINT32 i = 0; i < count; ++i)
+        {
+            ReleaseInterface(values[i]);
+        }
+        CoTaskMemFree(values);
+    });
+    IFCEXPECT_RETURN(count == source.properties.size());
+
+    for (UINT32 i = 0; i < count; ++i)
+    {
+        auto target = bindings.targets[i].lock();
+        if (!target)
+        {
+            continue;
+        }
+
+        // UnsetValue means the binding leaves its target unchanged, as generated x:Bind code does when a step of the
+        // binding's path is null.
+        BOOLEAN isUnsetValue = FALSE;
+        IFC_RETURN(DependencyPropertyFactory::IsUnsetValue(values[i], isUnsetValue));
+        if (isUnsetValue)
+        {
+            continue;
+        }
+
+        const CDependencyProperty* dp = source.properties[i];
+
+        // An element that app code has reached has a peer, which may hold a {Binding} on the property. Set the value
+        // through the peer, as the generated setter does, so the binding is cleared the same way.
+        ctl::ComPtr<DependencyObject> peer;
+        IFC_RETURN(DXamlCore::GetCurrent()->TryGetPeer(target.get(), &peer));
+        if (peer)
+        {
+            IFC_RETURN(peer->SetValueCore(dp, values[i]));
+            continue;
+        }
+
+        CValue boxedValue;
+        BoxerBuffer buffer;
+        ctl::ComPtr<DependencyObject> mor;
+        IFC_RETURN(CValueBoxer::BoxObjectValue(&boxedValue, dp->GetPropertyType(), values[i], &buffer, &mor));
+        IFC_RETURN(CoreImports::DependencyObject_SetValue(target.get(), SetValueParams(dp, boxedValue, ::BaseValueSourceUnknown, values[i])));
+    }
+
+    return S_OK;
+}
+
+// A template root without a peer inherits its data context from the closest ancestor that has one.
+static _Check_return_ HRESULT GetInheritedDataContext(_In_ CFrameworkElement* element, _COM_Outptr_result_maybenull_ IInspectable** dataContext)
+{
+    *dataContext = nullptr;
+
+    for (CDependencyObject* parent = element->GetParentInternal(false /* publicParentOnly */); parent; parent = parent->GetParentInternal(false))
+    {
+        ctl::ComPtr<DependencyObject> peer;
+        IFC_RETURN(DXamlCore::GetCurrent()->TryGetPeer(parent, &peer));
+        if (auto parentAsFE = peer.AsOrNull<FrameworkElement>())
+        {
+            return parentAsFE->get_DataContext(dataContext);
+        }
+    }
+
+    return S_OK;
+}
+
 void FrameworkElement::NotifyOfDataContextChange(_In_ const DataContextChangedParams& args)
 {
     HRESULT hr = S_OK; // WARNING_IGNORES_FAILURES
@@ -569,6 +654,20 @@ void FrameworkElement::NotifyOfDataContextChange(_In_ const DataContextChangedPa
             tempArgs.m_pNewDataContext = &newDataContext;
             tempArgs.m_fResolvedNewDataContext = TRUE;
             pArgsToForward = &tempArgs;
+        }
+
+        if (static_cast<CFrameworkElement*>(GetHandle())->GetTemplateBindingValues())
+        {
+            ctl::ComPtr<IInspectable> dataContext;
+            if (pArgsToForward->m_fResolvedNewDataContext)
+            {
+                IFC(pArgsToForward->GetNewDataContext(&dataContext));
+            }
+            else
+            {
+                IFC(get_DataContext(&dataContext));
+            }
+            IFC(ApplyTemplateBindingValues(static_cast<CFrameworkElement*>(GetHandle()), dataContext.Get()));
         }
 
         // Raise the public DataContextChanged event if there are listeners.
@@ -811,6 +910,20 @@ FrameworkElement::PropagateDataContextChangedInCoreTree(
     CUIElement* pChildCore = NULL;
     DependencyObject* pChild = NULL;
     DXamlCore* pCore = DXamlCore::GetCurrent();
+
+    if (pElementCore->GetTemplateBindingValues())
+    {
+        ctl::ComPtr<IInspectable> dataContext;
+        if (args.m_fResolvedNewDataContext)
+        {
+            IFC(args.GetNewDataContext(&dataContext));
+        }
+        else
+        {
+            IFC(GetInheritedDataContext(pElementCore, &dataContext));
+        }
+        IFC(ApplyTemplateBindingValues(pElementCore, dataContext.Get()));
+    }
 
     pChildrenCoreNoRef = pElementCore->GetChildren();
     if (pChildrenCoreNoRef)

@@ -19,6 +19,7 @@
 #include "RootScale.h"
 #include "XamlTelemetry.h"
 #include <OptionalChangeState.h>
+#include "TemplateBindingValues.h"
 
 using namespace Theming;
 using namespace DirectUI;
@@ -37,6 +38,7 @@ CFrameworkElement::CFrameworkElement(_In_ CCoreServices *pCore)
     , m_strClassName()
     , m_firedLoadingEvent(false)
     , m_hasLocalResources(false)
+    , m_hasTemplateBindingValues(false)
 {
     ASSERT(0 == m_setByStyle.bits);
     SetCachedFrameworkElementBit();
@@ -70,6 +72,12 @@ CFrameworkElement::~CFrameworkElement()
     }
 
     IGNOREHR(DisconnectFromTemplatedParent());
+
+    if (m_hasTemplateBindingValues)
+    {
+        GetContext()->RemoveTemplateBindingValues(this);
+    }
+
     if(IsBitFieldValidPointer())
     {
         delete [] m_setByStyle.pointer;
@@ -3149,6 +3157,17 @@ _Check_return_ HRESULT CFrameworkElement::DisconnectFromTemplatedParent()
     }
 
     return S_OK;
+}
+
+void CFrameworkElement::SetTemplateBindingValues(std::shared_ptr<TemplateBindingValues> values)
+{
+    GetContext()->SetTemplateBindingValues(this, std::move(values));
+    m_hasTemplateBindingValues = true;
+}
+
+TemplateBindingValues* CFrameworkElement::GetTemplateBindingValuesFromCore() const
+{
+    return GetContext()->GetTemplateBindingValues(this);
 }
 
 

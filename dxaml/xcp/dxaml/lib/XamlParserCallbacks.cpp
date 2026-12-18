@@ -14,6 +14,8 @@
 #include "XamlQualifiedObject.h"
 #include "MarkupExtension.g.h"
 #include "ParserServiceProvider.g.h"
+#include "DependencyPropertyHandle.h"
+#include "TemplateBindingValues.h"
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -474,6 +476,73 @@ _Check_return_ HRESULT XamlParserCallbacks::XamlManagedRuntimeRPInvokes_GetXBind
         }
     }
 
+    return S_OK;
+}
+
+// Asks the template's event root (the page) whether the framework should apply the template's x:Bind values. If the
+// page doesn't provide them, or they target properties that need a peer to set, source.values stays null and the
+// template uses its x:Bind connector as usual.
+_Check_return_ HRESULT XamlParserCallbacks::XamlManagedRuntimeRPInvokes_GetTemplateBindingValues(
+    _In_ ::XamlQualifiedObject* qoEventRoot,
+    _In_ int32_t rootConnectionId,
+    _Inout_ TemplateBindingValuesSource& source)
+{
+    ctl::ComPtr<IInspectable> eventRoot;
+    IFC_RETURN(reinterpret_cast<DirectUI::XamlQualifiedObject*>(qoEventRoot)->GetValue(&eventRoot, FALSE /*fPegNoRef*/));
+
+    auto provider = eventRoot.AsOrNull<xaml_markup::IDataTemplateBindingValuesProvider>();
+    if (!provider)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<xaml_markup::IDataTemplateBindingValues> values;
+    IFC_RETURN(provider->GetDataTemplateBindingValues(rootConnectionId, &values));
+    if (!values)
+    {
+        return S_OK;
+    }
+
+    UINT32 idCount = 0;
+    INT32* ids = nullptr;
+    IFC_RETURN(values->GetTargetConnectionIds(&idCount, &ids));
+    auto freeIds = wil::scope_exit([&] { CoTaskMemFree(ids); });
+
+    UINT32 propertyCount = 0;
+    xaml::IDependencyProperty** properties = nullptr;
+    IFC_RETURN(values->GetTargetProperties(&propertyCount, &properties));
+    auto freeProperties = wil::scope_exit([&]
+    {
+        for (UINT32 i = 0; i < propertyCount; ++i)
+        {
+            ReleaseInterface(properties[i]);
+        }
+        CoTaskMemFree(properties);
+    });
+
+    if (idCount == 0 || idCount != propertyCount)
+    {
+        return S_OK;
+    }
+
+    std::vector<const CDependencyProperty*> dps;
+    dps.reserve(propertyCount);
+    for (UINT32 i = 0; i < propertyCount; ++i)
+    {
+        const CDependencyProperty* dp = properties[i] ? static_cast<DependencyPropertyHandle*>(properties[i])->GetDP() : nullptr;
+
+        // Custom properties and properties that hold objects are set through the target's peer, which these
+        // targets don't have.
+        if (!dp || dp->Is<CCustomDependencyProperty>() || dp->AllowsObjects())
+        {
+            return S_OK;
+        }
+        dps.push_back(dp);
+    }
+
+    source.connectionIds.assign(ids, ids + idCount);
+    source.properties = std::move(dps);
+    source.values = values.Get();
     return S_OK;
 }
 

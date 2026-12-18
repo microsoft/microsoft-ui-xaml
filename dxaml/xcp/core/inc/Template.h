@@ -8,6 +8,7 @@
 
 class CType;
 struct XamlQualifiedObject;
+struct TemplateBindingValuesSource;
 
 class CFrameworkTemplate : public CNoParentShareableDependencyObject
 {
@@ -73,6 +74,9 @@ private:
 protected:
     KnownTypeIndex m_targetTypeIndex : 16;
     wrl::ComPtr<IWeakReference> m_spParentXBindConnector;
+
+    // For data templates: whether the event root applies this template's x:Bind values natively, and what it applies.
+    std::shared_ptr<TemplateBindingValuesSource> m_templateBindingValuesSource;
 
 public:
     CTemplateContent * m_pTemplateContent = nullptr;

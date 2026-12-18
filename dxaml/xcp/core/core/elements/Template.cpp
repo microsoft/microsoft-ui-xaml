@@ -14,6 +14,8 @@
 #include "Value.h"
 #include "DXamlServices.h"
 #include "CValueBoxer.h"
+#include "TemplateBindingValues.h"
+#include <OptionalChangeState.h>
 
 CFrameworkTemplate::~CFrameworkTemplate()
 {
@@ -72,6 +74,22 @@ CFrameworkTemplate::LoadContent(_Outptr_result_maybenull_ CDependencyObject** pp
 
 
         cEventRoot.SetObjectNoRef(pEventRoot.detach());
+
+        // A data template's x:Bind values may be applied by the framework (see TemplateBindingValues.h). The first
+        // load finds out, from the root's connection ID; later loads only collect elements if they are.
+        std::shared_ptr<TemplateBindingValuesLoad> templateBindingValuesLoad;
+        if (OptionalChangeState::IsNativeXBindTemplateValuesEnabled() &&
+            OfTypeByIndex<KnownTypeIndex::DataTemplate>() && !xBindConnector &&
+            (!m_templateBindingValuesSource || m_templateBindingValuesSource->values))
+        {
+            if (!m_templateBindingValuesSource)
+            {
+                m_templateBindingValuesSource = std::make_shared<TemplateBindingValuesSource>();
+            }
+            templateBindingValuesLoad = std::make_shared<TemplateBindingValuesLoad>();
+            templateBindingValuesLoad->source = m_templateBindingValuesSource;
+            objectWriterSettings.set_TemplateBindingValuesLoad(templateBindingValuesLoad);
+        }
 
         if (m_spParentXBindConnector)
         {
@@ -133,6 +151,35 @@ CFrameworkTemplate::LoadContent(_Outptr_result_maybenull_ CDependencyObject** pp
         }
 
         IFC(m_pTemplateContent->Load(objectWriterSettings, TRUE /* bTryOptimizeContent */, &pResult));
+
+        if (templateBindingValuesLoad)
+        {
+            // A template whose root has no connection ID doesn't use x:Bind.
+            m_templateBindingValuesSource->resolved = true;
+
+            auto root = do_pointer_cast<CFrameworkElement>(pResult);
+            if (root && !templateBindingValuesLoad->elements.empty())
+            {
+                const auto& source = *m_templateBindingValuesSource;
+                auto values = std::make_shared<TemplateBindingValues>();
+                values->source = m_templateBindingValuesSource;
+                values->targets.reserve(source.connectionIds.size());
+                for (int32_t connectionId : source.connectionIds)
+                {
+                    CDependencyObject* target = nullptr;
+                    for (const auto& element : templateBindingValuesLoad->elements)
+                    {
+                        if (element.first == connectionId)
+                        {
+                            target = element.second;
+                            break;
+                        }
+                    }
+                    values->targets.push_back(xref::get_weakref(target));
+                }
+                root->SetTemplateBindingValues(std::move(values));
+            }
+        }
 
         // Addref the core that the DO points to, since this fragment is not in the tree..
         if (pResult)

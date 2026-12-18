@@ -3,6 +3,8 @@
 
 #pragma once
 
+struct TemplateBindingValuesSource;
+
 namespace DirectUI
 {
     // RPInvoke callbacks for the XAML parser and a few helpers to implement
@@ -84,6 +86,11 @@ namespace DirectUI
             _In_ ::XamlQualifiedObject* qoConnectionId,
             _In_ ::XamlQualifiedObject* qoTarget,
             _In_ ::XamlQualifiedObject* qoReturnConnector);
+
+        static _Check_return_ HRESULT XamlManagedRuntimeRPInvokes_GetTemplateBindingValues(
+            _In_ ::XamlQualifiedObject* qoEventRoot,
+            _In_ int32_t rootConnectionId,
+            _Inout_ TemplateBindingValuesSource& source);
 
         static _Check_return_ HRESULT FrameworkCallbacks_CheckPeerType(
             _In_ CDependencyObject* nativeRoot, 

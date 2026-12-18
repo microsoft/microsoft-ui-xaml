@@ -13,6 +13,7 @@ struct FrameworkElementGroupStorage;
 class CRectangleGeometry;
 class CControlTemplate;
 struct TemplateBindingData;
+struct TemplateBindingValues;
 class CStyle;
 struct AcceleratedBrushParams;
 
@@ -209,6 +210,14 @@ public:
     IPALUri* GetBaseUri() final;
 
     void ClearTemplateBindingData();
+
+    // Set on a data template's root when the framework applies the template's x:Bind values (see TemplateBindingValues.h).
+    // The values live in a table on the core, so other elements only pay for a bit.
+    TemplateBindingValues* GetTemplateBindingValues() const
+    {
+        return m_hasTemplateBindingValues ? GetTemplateBindingValuesFromCore() : nullptr;
+    }
+    void SetTemplateBindingValues(std::shared_ptr<TemplateBindingValues> values);
 
     virtual _Check_return_ HRESULT OnApplyTemplate();
 
@@ -423,7 +432,8 @@ private:
     bool                  m_initialStyleApplied    : 1;
     bool                  m_firedLoadingEvent      : 1;
     bool                  m_hasLocalResources      : 1;
-    // unsigned int                                : 25;    // 8 - 32 Unused on amd64
+    bool                  m_hasTemplateBindingValues : 1;
+    // unsigned int                                : 24;    // 9 - 32 Unused on amd64
 
     // Maintained by CFrameworkElement::OnPropertyChanged when FrameworkElement.Resources changes.
     void SetHasLocalResources(bool value) { m_hasLocalResources = value; }
@@ -462,6 +472,8 @@ private:
     static const FrameworkElementGroupStorage DefaultLayoutProperties;
 
     std::unique_ptr<TemplateBindingData> m_pTemplateBindingData;
+
+    TemplateBindingValues* GetTemplateBindingValuesFromCore() const;
 
     xref_ptr<CStyle> m_pImplicitStyle;
 

@@ -143,6 +143,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         // Xaml.Markup
         public const string ContentPropertyAttribute = KnownNamespaces.XamlMarkup + ".ContentPropertyAttribute";
         public const string IComponentConnector = KnownNamespaces.XamlMarkup + ".IComponentConnector";
+        public const string IDataTemplateBindingValues = KnownNamespaces.XamlMarkup + ".IDataTemplateBindingValues";
+        public const string IDataTemplateBindingValuesProvider = KnownNamespaces.XamlMarkup + ".IDataTemplateBindingValuesProvider";
         public const string IDataTemplateComponent = KnownNamespaces.XamlMarkup + ".IDataTemplateComponent";
         public const string IXamlBindScopeDiagnostics = KnownNamespaces.XamlMarkup + ".IXamlBindScopeDiagnostics";
         public const string IXamlMember = KnownNamespaces.XamlMarkup + ".IXamlMember";
@@ -239,6 +241,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public const String Language = "Language";
         public const String Name = "Name";
         public const String Text = "Text";
+        public const String DataContext = "DataContext";
     }
 
     /// <summary>

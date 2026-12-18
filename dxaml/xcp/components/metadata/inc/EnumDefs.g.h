@@ -2233,6 +2233,8 @@ namespace DirectUI
         GamepadKeyRouting = 63117108,
         CollectionMoveNotifications = 1503,
         SymbolIconNoGridOptimization = 66119899,
+        CollectPagesAfterNavigation = 61543341,
+        NativeXBindTemplateValues = 61543339,
     };
     DEFINE_ENUM_FLAG_OPERATORS(XamlChangeId);
 

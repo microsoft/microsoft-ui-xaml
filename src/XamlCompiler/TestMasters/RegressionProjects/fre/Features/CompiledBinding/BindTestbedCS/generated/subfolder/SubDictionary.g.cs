@@ -12,6 +12,7 @@ namespace BindTestbed.subfolder
 {
     partial class SubDictionary : 
         global::Microsoft.UI.Xaml.ResourceDictionary, 
+        global::Microsoft.UI.Xaml.Markup.IDataTemplateBindingValuesProvider,
         global::Microsoft.UI.Xaml.Markup.IComponentConnector
     {
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
@@ -25,6 +26,19 @@ namespace BindTestbed.subfolder
                     value = targetNullValue;
                 }
                 obj.Text = value ?? global::System.String.Empty;
+            }
+        };
+        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        private static class XamlBindingValues
+        {
+            public static object Get_Microsoft_UI_Xaml_Controls_TextBlock_Text(global::System.String value, string targetNullValue)
+            {
+                if (value == null && targetNullValue != null)
+                {
+                    value = targetNullValue;
+                }
+                return value ?? global::System.String.Empty;
             }
         };
 
@@ -41,6 +55,7 @@ namespace BindTestbed.subfolder
             private const int NOT_PHASED = (1 << 31);
             private const int DATA_CHANGED = (1 << 30);
             private bool removedDataContextHandler = false;
+            internal object[] capturedValues;
 
             // Fields for each control that has bindings.
             private global::System.WeakReference obj3;
@@ -180,8 +195,53 @@ namespace BindTestbed.subfolder
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // subfolder\SubDictionary.xaml line 14
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj4, obj, null);
+                    if (this.capturedValues != null)
+                    {
+                        this.capturedValues[0] = XamlBindingValues.Get_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj, null);
+                    }
+                    else
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj4, obj, null);
+                    }
                 }
+            }
+        }
+
+        // Computes the template's values with its bindings class, which captures them instead of setting them.
+        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        private sealed partial class SubDictionary_obj3_BindingsValues : global::Microsoft.UI.Xaml.Markup.IDataTemplateBindingValues
+        {
+            internal static readonly SubDictionary_obj3_BindingsValues Instance = new SubDictionary_obj3_BindingsValues();
+            private static readonly object UnsetValue = global::Microsoft.UI.Xaml.DependencyProperty.UnsetValue;
+
+            public int[] GetTargetConnectionIds()
+            {
+                return new int[] { 4 };
+            }
+
+            public global::Microsoft.UI.Xaml.DependencyProperty[] GetTargetProperties()
+            {
+                return new global::Microsoft.UI.Xaml.DependencyProperty[]
+                {
+                    global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty,
+                };
+            }
+
+            public object[] GetValues(object dataItem)
+            {
+                object[] values = new object[1];
+                for (int i = 0; i < values.Length; i++)
+                {
+                    values[i] = UnsetValue;
+                }
+                var bindings = new SubDictionary_obj3_Bindings();
+                bindings.capturedValues = values;
+                if (bindings.SetDataRoot(dataItem))
+                {
+                    bindings.Update();
+                }
+                return values;
             }
         }
 
@@ -219,6 +279,21 @@ namespace BindTestbed.subfolder
                 break;
             }
             return returnValue;
+        }
+
+        /// <summary>
+        /// GetDataTemplateBindingValues(int connectionId)
+        /// </summary>
+        [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        public global::Microsoft.UI.Xaml.Markup.IDataTemplateBindingValues GetDataTemplateBindingValues(int connectionId)
+        {
+            switch(connectionId)
+            {
+            case 3: // subfolder\SubDictionary.xaml line 11
+                return SubDictionary_obj3_BindingsValues.Instance;
+            }
+            return null;
         }
     }
 }

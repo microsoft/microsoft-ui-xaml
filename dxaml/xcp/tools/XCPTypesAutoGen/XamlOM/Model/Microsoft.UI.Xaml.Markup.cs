@@ -310,6 +310,43 @@ namespace Microsoft.UI.Xaml.Markup
         Windows.Foundation.Boolean Evaluate(Windows.Foundation.String argument);
     }
 
+    // Produces the values of a data template's x:Bind bindings from the template's data item. The framework sets them
+    // on the template's own elements, so the elements are never handed to managed code. One instance serves every
+    // instance of the template.
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [TypeTable(IsExcludedFromNewTypeTable = true)]
+    [DXamlIdlGroup("coretypes2")]
+    public interface IDataTemplateBindingValues
+    {
+        // The connection ID of each bound element, one entry per value that GetValues returns.
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [ReturnTypeParameterName("connectionIds")]
+        [CountParameterName("length")]
+        Windows.Foundation.Int32[] GetTargetConnectionIds();
+
+        // The property each value is set on, in the same order.
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [ReturnTypeParameterName("properties")]
+        [CountParameterName("length")]
+        DependencyProperty[] GetTargetProperties();
+
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [ReturnTypeParameterName("values")]
+        [CountParameterName("length")]
+        Windows.Foundation.Object[] GetValues(Windows.Foundation.Object dataItem);
+    }
+
+    // Implemented by a page or control whose data templates have bindings the framework can apply itself.
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [TypeTable(IsExcludedFromNewTypeTable = true)]
+    [DXamlIdlGroup("coretypes2")]
+    public interface IDataTemplateBindingValuesProvider
+    {
+        // Returns null when the template with this root connection ID uses the regular x:Bind connector.
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        IDataTemplateBindingValues GetDataTemplateBindingValues(Windows.Foundation.Int32 connectionId);
+    }
+
     [DXamlIdlGroup("coretypes2")]
     internal interface IXamlPredicate
     {
