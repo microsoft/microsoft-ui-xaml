@@ -369,7 +369,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             int hr = NativeMap.ViewSizeHResult(view, out uint size);
             if (hr < 0)
             {
-                Log.Comment($"{context}: the view is invalidated (HRESULT 0x{hr:X8}); reacquiring a view.");
+                Log.Comment($"{context}: the view is invalidated (HRESULT 0x{hr:X8}); checking that its other operations fail too, then reacquiring a view.");
+                // An invalidated view fails every subsequent operation, not only Size; a view that still answers HasKey,
+                // Lookup or Split after a failing Size is broken, not invalidated.
+                string probeKey = keysAtGetView[0];
+                int hasKeyHr = NativeMap.ViewHasKeyHResult(view, probeKey);
+                int lookupHr = NativeMap.ViewLookupHResult(view, probeKey);
+                int splitHr = NativeMap.ViewSplit(view, out IntPtr first, out IntPtr second);
+                NativeMap.ReleaseAll(new[] { first, second });
+                Log.Comment($"{context}: invalidated view HasKey 0x{hasKeyHr:X8}, Lookup 0x{lookupHr:X8}, Split 0x{splitHr:X8}");
+                Verify.IsTrue(hasKeyHr < 0, context + ": IMapView.HasKey fails on the invalidated view");
+                Verify.IsTrue(lookupHr < 0, context + ": IMapView.Lookup fails on the invalidated view");
+                Verify.IsTrue(splitHr < 0, context + ": IMapView.Split fails on the invalidated view");
+
                 NativeMap.Release(view);
                 view = IntPtr.Zero;
                 Verify.AreEqual(S_OK, NativeMap.MapGetView(map, out view), context + ": IMap.GetView HRESULT");
@@ -633,6 +645,38 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     int hr = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, byte*, int>)Slot(view, 8))(view, hstring, &found);
                     Verify.AreEqual(S_OK, hr, "IMapView.HasKey HRESULT");
                     return found != 0;
+                }
+                finally
+                {
+                    WinRT.MarshalString.DisposeAbi(hstring);
+                }
+            }
+
+            // IMapView.HasKey (slot 8), returning only the HRESULT.
+            public static int ViewHasKeyHResult(IntPtr view, string key)
+            {
+                IntPtr hstring = WinRT.MarshalString.FromManaged(key);
+                try
+                {
+                    byte found = 0;
+                    return ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, byte*, int>)Slot(view, 8))(view, hstring, &found);
+                }
+                finally
+                {
+                    WinRT.MarshalString.DisposeAbi(hstring);
+                }
+            }
+
+            // IMapView.Lookup (slot 6), returning only the HRESULT; a returned value is released.
+            public static int ViewLookupHResult(IntPtr view, string key)
+            {
+                IntPtr hstring = WinRT.MarshalString.FromManaged(key);
+                try
+                {
+                    IntPtr value = IntPtr.Zero;
+                    int hr = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr*, int>)Slot(view, 6))(view, hstring, &value);
+                    Release(value);
+                    return hr;
                 }
                 finally
                 {
