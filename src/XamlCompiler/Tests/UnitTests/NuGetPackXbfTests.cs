@@ -244,6 +244,50 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_ForwardSlashLink_PacksCompilerXbfAtLinkPath()
+        {
+            // The compiler takes the folder from a forward-slash Link and the file name from the source file.
+            var files = Pack(new[] { "DisableEmbeddedXbf=True", "_SupportEmbedFileResources=TRUE" },
+                new[] { @"Views\Shared.X.xbf" },
+                @"Shared.X.xaml|Link=Views/Alias.X.xaml");
+
+            PackedFile file = files.FirstOrDefault(f => string.Equals(f.TargetPath.Replace('/', '\\'),
+                AssemblyName + @"\Views\Alias.X.xbf", StringComparison.OrdinalIgnoreCase));
+            Assert.IsNotNull(file, @"Package is missing PackLib\Views\Alias.X.xbf. Packed: " + Describe(files));
+            StringAssert.EndsWith(file.Source, @"obj\gen\Views\Shared.X.xbf", "Wrong source for Views\\Alias.X.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_XbfFromOtherBuildOutput_IsNotPacked()
+        {
+            // .xbf is now an allowed lib\ extension, but only for the files the pack hook adds. An .xbf that something else
+            // puts in the build output was dropped before and still is.
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf", @"Other\Stale.xbf", @"Other\Extra.xbf" },
+                @"Themes\Generic.xaml",
+                @"$(XamlGeneratedOutputPath)Other\Stale.xbf|ItemType=BuiltProjectOutputGroupOutput|TargetPath=PackLib\Other\Stale.xbf",
+                @"$(XamlGeneratedOutputPath)Other\Extra.xbf|ItemType=BuildOutputInPackage|TargetPath=PackLib\Other\Extra.xbf");
+
+            AssertNotPacked(files, AssemblyName + @"\Other\Stale.xbf");
+            AssertNotPacked(files, AssemblyName + @"\Other\Extra.xbf");
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfGenerationDisabled_XbfFromOtherBuildOutput_IsNotPacked()
+        {
+            // With XBF generation disabled the .pri points to the .xaml files; a stale .xbf that something else puts in the
+            // build output must not be packed.
+            var files = Pack(new[] { "DisableXbfGeneration=true", "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Themes\Generic.xbf" },
+                @"Themes\Generic.xaml",
+                @"$(XamlGeneratedOutputPath)Themes\Generic.xbf|ItemType=BuiltProjectOutputGroupOutput|TargetPath=PackLib\Themes\Generic.xbf");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
+            AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
+        }
+
+        [TestMethod]
         public void Pack_XbfNotEmbeddedInPri_PageWithPackFalse_PacksXbfButNotXaml()
         {
             // Pack=false keeps the source .xaml out of the package, as before. The page is still compiled into the .pri,

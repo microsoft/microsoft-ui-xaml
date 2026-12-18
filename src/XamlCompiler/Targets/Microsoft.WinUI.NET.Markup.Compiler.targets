@@ -82,17 +82,27 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
     points to loose $(PriInitialPath)\...\*.xbf files (the assembly name, unless the project changes PriInitialPath).
     Pack them there, so an app that references the package can copy them to its output. The check matches
     _SupportXbfAsEmbedFileResources in the MRT Core targets, which only a build computes, not the pack's call to
-    _GetBuildOutputFilesWithTfm.
+    _GetBuildOutputFilesWithTfm. With XBF generation disabled the .pri points to the .xaml files, which are already packed.
   -->
   <Target Name="AddXbfFilesToNugetPackage"
-          Condition="'$(IncludeXamlFilesInNugetPackage)'=='true' and '$(DisableXbfGeneration)'!='true'">
+          Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">
+    <!--
+      .xbf is an allowed lib\ extension only for the files added below. Keep leaving out an .xbf that something else adds
+      to the build output (main dropped it through AllowedOutputExtensionsInPackageBuildOutputFolder): this target runs
+      after BuiltProjectOutputGroup and before _GetBuildOutputFilesWithTfm copies its output to BuildOutputInPackage.
+    -->
+    <ItemGroup>
+      <BuiltProjectOutputGroupOutput Remove="@(BuiltProjectOutputGroupOutput)" Condition="'%(Extension)'=='.xbf'" />
+      <BuildOutputInPackage Remove="@(BuildOutputInPackage)" Condition="'%(Extension)'=='.xbf'" />
+    </ItemGroup>
     <PropertyGroup>
-      <_XbfIsEmbeddedInPri>false</_XbfIsEmbeddedInPri>
-      <_XbfIsEmbeddedInPri Condition="'$(_SupportEmbedFileResources)'=='true' and '$(DisableEmbeddedXbf)'!='true'">true</_XbfIsEmbeddedInPri>
+      <_XbfPackLooseXbf>true</_XbfPackLooseXbf>
+      <_XbfPackLooseXbf Condition="'$(DisableXbfGeneration)'=='true'">false</_XbfPackLooseXbf>
+      <_XbfPackLooseXbf Condition="'$(_SupportEmbedFileResources)'=='true' and '$(DisableEmbeddedXbf)'!='true'">false</_XbfPackLooseXbf>
       <_XbfPackageFolder>$(PriInitialPath)</_XbfPackageFolder>
       <_XbfPackageFolder Condition="'$(_XbfPackageFolder)'==''">$(AssemblyName)</_XbfPackageFolder>
     </PropertyGroup>
-    <ItemGroup Condition="'$(_XbfIsEmbeddedInPri)'!='true'">
+    <ItemGroup Condition="'$(_XbfPackLooseXbf)'=='true'">
       <!--
         The same items Prep_ComputeProcessXamlFiles compiles into the .pri. Pack=false only keeps the source .xaml out
         of the package; the compiled page is still in the .pri.
@@ -141,7 +151,7 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
     <!-- Skip an XBF that isn't there, so a path this target gets wrong can't fail the pack. -->
     <Message Importance="low" Condition="'@(_XbfPageToPack)'!='' and !Exists('%(_XbfPageToPack.XbfSourcePath)')"
              Text="Not packing %(_XbfPageToPack.XbfSourcePath) for %(_XbfPageToPack.Identity): the file doesn't exist." />
-    <ItemGroup Condition="'$(_XbfIsEmbeddedInPri)'!='true'">
+    <ItemGroup Condition="'$(_XbfPackLooseXbf)'=='true'">
       <BuildOutputInPackage Include="%(_XbfPageToPack.XbfSourcePath)"
                             Condition="Exists('%(_XbfPageToPack.XbfSourcePath)')"
                             TargetPath="$(_XbfPackageFolder)\%(_XbfPageToPack.XbfPackageRelativePath)"
