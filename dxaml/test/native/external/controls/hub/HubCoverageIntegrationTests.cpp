@@ -912,4 +912,153 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void HubCoverageIntegrationTests::ArrowKeysSkipSectionWithoutHeader()
+    {
+        TestCleanupWrapper cleanup;
+        // Focus assertions require the test window to be the foreground window.
+        if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
+        {
+            TestServices::WindowHelper->RestoreForegroundWindow();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+        // The middle section has neither a Header nor a HeaderTemplate, so its header button cannot take focus.
+        auto hub = LoadHub(ref new Platform::String(
+            L"<Grid " XAML_NAMESPACES L" Width='500' Height='700' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"  <Hub x:Name='hub' Width='480' Height='300' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"    <HubSection Header='s0' Width='150'><HubSection.HeaderTemplate><DataTemplate><Button Content='h0'/></DataTemplate></HubSection.HeaderTemplate></HubSection>"
+            L"    <HubSection Width='150'/>"
+            L"    <HubSection Header='s2' Width='150'><HubSection.HeaderTemplate><DataTemplate><Button Content='h2'/></DataTemplate></HubSection.HeaderTemplate></HubSection>"
+            L"  </Hub>"
+            L"</Grid>"));
+        auto gotFocusEvent = std::make_shared<Event>();
+        auto gotFocusRegistration = CreateSafeEventRegistration(xaml_controls::HubSection, GotFocus);
+
+        // Returns the index of the section that contains the focused element, or -1.
+        auto focusedSection = [&]()
+        {
+            int result = -1;
+            RunOnUIThread([&]()
+            {
+                auto focused = dynamic_cast<xaml::DependencyObject^>(xaml_input::FocusManager::GetFocusedElement(hub->XamlRoot));
+                for (auto node = focused; node && result < 0; node = xaml_media::VisualTreeHelper::GetParent(node))
+                {
+                    for (unsigned int i = 0; i < hub->Sections->Size; ++i)
+                    {
+                        if (ControlHelper::AreSameObject(node, hub->Sections->GetAt(i)))
+                        {
+                            result = static_cast<int>(i);
+                        }
+                    }
+                }
+            });
+            return result;
+        };
+        auto press = [&](const wchar_t* key, int expectedSection)
+        {
+            TestServices::KeyboardHelper->PressKeySequence(ref new Platform::String((std::wstring(L"$d$_") + key + L"#$u$_" + key).c_str()));
+            TestServices::WindowHelper->WaitForIdle();
+            const int actual = focusedSection();
+            LOG_OUTPUT(L"After '%s': focus in section %d (expected %d)", key, actual, expectedSection);
+            VERIFY_ARE_EQUAL(expectedSection, actual);
+        };
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(3u, hub->Sections->Size);
+            VERIFY_IS_NULL(hub->Sections->GetAt(1)->Header);
+            gotFocusRegistration.Attach(hub->Sections->GetAt(0), [gotFocusEvent]() { gotFocusEvent->Set(); });
+            hub->Sections->GetAt(0)->Focus(xaml::FocusState::Keyboard);
+        });
+        VERIFY_IS_TRUE(gotFocusEvent->WaitForNoThrow(std::chrono::milliseconds(5000)));
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(0, focusedSection());
+
+        press(L"right", 2);
+        press(L"left", 0);
+    }
+
+    void HubCoverageIntegrationTests::DefaultSectionIndexOutOfRangeFailsPanelLoad()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard errorGuard;
+        auto unhandledCount = std::make_shared<int>(0);
+        wf::EventRegistrationToken unhandledToken{};
+        auto removeUnhandledHandler = wil::scope_exit([&unhandledToken]()
+        {
+            try
+            {
+                RunOnUIThread([&unhandledToken]()
+                {
+                    if (unhandledToken.Value != 0)
+                    {
+                        xaml::Application::Current->UnhandledException -= unhandledToken;
+                    }
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Failed to remove the UnhandledException handler.");
+            }
+        });
+        auto unexpectedCount = std::make_shared<int>(0);
+        auto lastUnexpectedHr = std::make_shared<HRESULT>(S_OK);
+        // Hub::OnPanelLoaded originates E_INVALIDARG for the out-of-range index. Whether it reaches
+        // Application.UnhandledException depends on the test host, so only that HRESULT is handled and its count is logged;
+        // any other error is left unhandled and recorded so that it fails the test.
+        RunOnUIThread([&]()
+        {
+            unhandledToken = xaml::Application::Current->UnhandledException += ref new xaml::UnhandledExceptionEventHandler(
+                [unhandledCount, unexpectedCount, lastUnexpectedHr](Platform::Object^, xaml::UnhandledExceptionEventArgs^ args)
+                {
+                    const HRESULT hr = args->Exception.Value;
+                    if (hr == E_INVALIDARG)
+                    {
+                        ++*unhandledCount;
+                        args->Handled = true;
+                    }
+                    else
+                    {
+                        ++*unexpectedCount;
+                        *lastUnexpectedHr = hr;
+                    }
+                });
+        });
+
+        xaml::FrameworkElement^ root = nullptr;
+        auto hub = LoadHub(ref new Platform::String(
+            L"<Grid " XAML_NAMESPACES L" Width='500' Height='700' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"  <Button x:Name='other' Content='other' HorizontalAlignment='Right' VerticalAlignment='Bottom'/>"
+            L"  <Hub x:Name='hub' DefaultSectionIndex='2' Width='400' Height='300' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"    <HubSection Header='s0' Width='300'/>"
+            L"    <HubSection Header='s1' Width='300'/>"
+            L"  </Hub>"
+            L"</Grid>"), &root);
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NOT_NULL(hub);
+            if (!hub)
+            {
+                return;
+            }
+            LOG_OUTPUT(L"Application.UnhandledException was raised %d time(s) with E_INVALIDARG.", *unhandledCount);
+            if (*unexpectedCount != 0)
+            {
+                LOG_OUTPUT(L"Unexpected unhandled error(s): %d, last HRESULT 0x%08X.", *unexpectedCount, static_cast<unsigned int>(*lastUnexpectedHr));
+            }
+            VERIFY_ARE_EQUAL(0, *unexpectedCount);
+            VERIFY_ARE_EQUAL(2, hub->DefaultSectionIndex);
+            VERIFY_ARE_EQUAL(2u, hub->Sections->Size);
+            auto scrollViewer = dynamic_cast<xaml_controls::ScrollViewer^>(TreeHelper::GetVisualChildByName(hub, L"ScrollViewer"));
+            VERIFY_IS_NOT_NULL(scrollViewer);
+            if (scrollViewer)
+            {
+                VERIFY_ARE_EQUAL(0.0, scrollViewer->HorizontalOffset);
+            }
+            for (unsigned int i = 0; i < hub->Sections->Size; ++i)
+            {
+                VERIFY_IS_TRUE(hub->Sections->GetAt(i)->FocusState == xaml::FocusState::Unfocused);
+            }
+        });
+    }
+
 } } } } } }

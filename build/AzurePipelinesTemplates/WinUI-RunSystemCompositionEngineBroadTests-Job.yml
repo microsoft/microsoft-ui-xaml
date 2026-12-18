@@ -14,6 +14,9 @@ jobs:
     rerunPassesRequiredToAvoidFailure: 1
     testPayloadArtifactName: SystemCompositionEngineTestPayload
     imageOverride: ge_current-vhdx_enterprise
+    # 90 broad WPF work items (~83-91m total compute, ~12.6m fixed overhead per shard).
+    # 5 shards keep wall time around ~30m while saving 15 test VMs (+ postRun VMs) per run.
+    parallelJobs: 5
     workItemsProjNameFilter: 'RunTestsInHelix-SystemCompositionEngineBroad-WPF-*.proj'
     compositionEngineLafToken: '$(CompositionSwitcherLafToken)'
     # The image override resolves only when this job starts. Discover the broad eligible set

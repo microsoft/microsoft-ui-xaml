@@ -10,6 +10,7 @@ jobs:
   dependsOn: ${{ parameters.dependsOn }}
   condition: not(failed())
   continueOnError: true
+  timeoutInMinutes: 120
   pool:
     type: windows
   variables:

@@ -292,6 +292,11 @@ IUnknown* HWCompTreeNode::GetSharedPrimaryContentTransform() const
     return m_spDManipData ? m_spDManipData->GetSharedPrimaryContentTransform() : nullptr;
 }
 
+IUnknown* HWCompTreeNode::GetSharedSecondaryContentTransform() const
+{
+    return m_spDManipData ? m_spDManipData->GetSharedSecondaryContentTransform() : nullptr;
+}
+
 float HWCompTreeNode::GetDirectManipulationContentOffsetX() const
 {
     return m_spDManipData ? m_spDManipData->GetDirectManipulationContentOffsetX() : 0;

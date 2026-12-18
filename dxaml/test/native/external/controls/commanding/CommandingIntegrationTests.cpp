@@ -458,6 +458,110 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 customDescription);
         });
     }
+
+    void CommandingIntegrationTests::ValidateStandardUICommandCedesAcceleratorOwnership()
+    {
+        TestCleanupWrapper cleanup;
+        using xaml_input::StandardUICommand;
+        using xaml_input::StandardUICommandKind;
+
+        // "<key>/<modifiers>;" for each keyboard accelerator, in order.
+        auto describeAccelerators = [](StandardUICommand^ command)
+        {
+            std::wstring text;
+            for (unsigned int i = 0; i < command->KeyboardAccelerators->Size; ++i)
+            {
+                auto accelerator = command->KeyboardAccelerators->GetAt(i);
+                text += std::to_wstring(static_cast<int>(accelerator->Key)) + L"/" + std::to_wstring(static_cast<unsigned int>(accelerator->Modifiers)) + L";";
+            }
+            return text;
+        };
+        auto labelText = [](Platform::String^ value) { return value == nullptr ? std::wstring() : std::wstring(value->Data()); };
+
+        struct Results
+        {
+            std::wstring cutAccelerators, copyAccelerators, pasteAccelerators, copyLabel, pasteLabel;
+            std::wstring untouchedAccelerators;
+            std::wstring clearedAccelerators, clearedLabel, clearedAcceleratorsAfterPaste, clearedLabelAfterPaste;
+            std::wstring extendedAccelerators, extendedLabel, extendedAcceleratorsAfterPaste;
+            std::wstring clearedReaddedAccelerators, extendedTrimmedAccelerators;
+        } results;
+        const std::wstring f5 = std::to_wstring(static_cast<int>(::Windows::System::VirtualKey::F5)) + L"/0;";
+
+        RunOnUIThread([&]()
+        {
+            // The localized accelerators and labels of each kind, from commands nobody changed.
+            auto cutReference = ref new StandardUICommand(StandardUICommandKind::Cut);
+            results.cutAccelerators = describeAccelerators(cutReference);
+            auto copyReference = ref new StandardUICommand(StandardUICommandKind::Copy);
+            results.copyAccelerators = describeAccelerators(copyReference);
+            results.copyLabel = labelText(copyReference->Label);
+            auto pasteReference = ref new StandardUICommand(StandardUICommandKind::Paste);
+            results.pasteAccelerators = describeAccelerators(pasteReference);
+            results.pasteLabel = labelText(pasteReference->Label);
+
+            auto untouched = ref new StandardUICommand(StandardUICommandKind::Cut);
+            untouched->Kind = StandardUICommandKind::Copy;
+            results.untouchedAccelerators = describeAccelerators(untouched);
+
+            auto cleared = ref new StandardUICommand(StandardUICommandKind::Cut);
+            cleared->KeyboardAccelerators->Clear();
+            cleared->Kind = StandardUICommandKind::Copy;
+            results.clearedAccelerators = describeAccelerators(cleared);
+            results.clearedLabel = labelText(cleared->Label);
+            cleared->Kind = StandardUICommandKind::Paste;
+            results.clearedAcceleratorsAfterPaste = describeAccelerators(cleared);
+            results.clearedLabelAfterPaste = labelText(cleared->Label);
+            // The app now adds back an accelerator equal to the one the command had set (Cut's): it is still the app's.
+            auto readded = ref new xaml_input::KeyboardAccelerator();
+            readded->Key = cutReference->KeyboardAccelerators->GetAt(0)->Key;
+            readded->Modifiers = cutReference->KeyboardAccelerators->GetAt(0)->Modifiers;
+            cleared->KeyboardAccelerators->Append(readded);
+            cleared->Kind = StandardUICommandKind::Copy;
+            results.clearedReaddedAccelerators = describeAccelerators(cleared);
+
+            auto extended = ref new StandardUICommand(StandardUICommandKind::Cut);
+            auto extraAccelerator = ref new xaml_input::KeyboardAccelerator();
+            extraAccelerator->Key = ::Windows::System::VirtualKey::F5;
+            extended->KeyboardAccelerators->Append(extraAccelerator);
+            extended->Kind = StandardUICommandKind::Copy;
+            results.extendedAccelerators = describeAccelerators(extended);
+            results.extendedLabel = labelText(extended->Label);
+            extended->Kind = StandardUICommandKind::Paste;
+            results.extendedAcceleratorsAfterPaste = describeAccelerators(extended);
+            // Removing the app's extra accelerator leaves exactly Cut's: the command does not take ownership back.
+            extended->KeyboardAccelerators->RemoveAt(1);
+            extended->Kind = StandardUICommandKind::Copy;
+            results.extendedTrimmedAccelerators = describeAccelerators(extended);
+        });
+
+        LOG_OUTPUT(L"Cut: %s Copy: %s Paste: %s", results.cutAccelerators.c_str(), results.copyAccelerators.c_str(), results.pasteAccelerators.c_str());
+        // Each kind has exactly one accelerator, and they differ.
+        VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(std::count(results.cutAccelerators.begin(), results.cutAccelerators.end(), L';')));
+        VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(std::count(results.copyAccelerators.begin(), results.copyAccelerators.end(), L';')));
+        VERIFY_ARE_NOT_EQUAL(results.cutAccelerators, results.copyAccelerators);
+        VERIFY_ARE_NOT_EQUAL(results.copyAccelerators, results.pasteAccelerators);
+        VERIFY_ARE_NOT_EQUAL(results.copyLabel, results.pasteLabel);
+
+        // Accelerators the app did not touch follow the kind.
+        VERIFY_ARE_EQUAL(results.copyAccelerators, results.untouchedAccelerators);
+
+        // Accelerators the app cleared stay cleared, also on a later Kind change; the label still follows the kind.
+        VERIFY_ARE_EQUAL(std::wstring(), results.clearedAccelerators);
+        VERIFY_ARE_EQUAL(results.copyLabel, results.clearedLabel);
+        VERIFY_ARE_EQUAL(std::wstring(), results.clearedAcceleratorsAfterPaste);
+        VERIFY_ARE_EQUAL(results.pasteLabel, results.clearedLabelAfterPaste);
+        // An accelerator the app adds back after clearing is kept on a later Kind change, even if it equals the one the
+        // command had set itself.
+        VERIFY_ARE_EQUAL(results.cutAccelerators, results.clearedReaddedAccelerators);
+
+        // With a second accelerator added by the app, both accelerators are kept.
+        VERIFY_ARE_EQUAL(results.cutAccelerators + f5, results.extendedAccelerators);
+        VERIFY_ARE_EQUAL(results.copyLabel, results.extendedLabel);
+        VERIFY_ARE_EQUAL(results.cutAccelerators + f5, results.extendedAcceleratorsAfterPaste);
+        // After the app removes its extra accelerator, the remaining one (Cut's) is still kept on a Kind change.
+        VERIFY_ARE_EQUAL(results.cutAccelerators, results.extendedTrimmedAccelerators);
+    }
     
     void CommandingIntegrationTests::ValidateKeyboardAcceleratorsFromCommands()
     {

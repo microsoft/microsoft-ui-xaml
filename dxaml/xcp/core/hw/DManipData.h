@@ -31,6 +31,7 @@ public:
     void ResetClipContent() { m_spClipContent.reset(); }
 
     IUnknown* GetSharedPrimaryContentTransform() const { return m_spSharedPrimaryContentTransform; }
+    IUnknown* GetSharedSecondaryContentTransform() const { return m_spSharedSecondaryContentTransform; }
     IUnknown* GetSharedClipTransform() const { return m_spSharedClipTransform; }
 
     BOOL HasManipulationData() const { return m_spDMService != nullptr; }
