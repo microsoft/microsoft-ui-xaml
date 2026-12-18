@@ -74,7 +74,6 @@ private:
     void ConnectBackingSurface(_In_ DCompTreeHost* pDCompTreeHostNoRef);
 
     static _Ret_notnull_ DCompTreeHost* GetDCompTreeHostNoRef(_In_ CDependencyObject* pDO);
-    static _Ret_notnull_ CD2DFactory* GetSharedD2DFactoryNoRef(_In_ CDependencyObject* pDO);
 
     // Indicates whether the backing surface is connected to the composition brush
     bool m_connected = false;
@@ -386,7 +385,12 @@ void AlphaMask::Impl::ConnectBackingSurface(_In_ DCompTreeHost* pDCompTreeHostNo
         CD3D11SharedDeviceGuard guard;
         IFC_RETURN_DEVICE_LOST_OTHERWISE_FAIL_FAST(pDeviceNoRef->TakeLockAndCheckDeviceLost(&guard));
 
-        pD2DFactory = GetSharedD2DFactoryNoRef(pUIElement);
+        // The device can be lost after the check above, while the D2D resources are being created.
+        // Return the error so the caller can start device lost recovery.
+        IFC_RETURN_DEVICE_LOST_OTHERWISE_FAIL_FAST(pDeviceNoRef->EnsureD2DResources());
+
+        pD2DFactory = pDeviceNoRef->GetD2DFactory();
+        FAIL_FAST_ASSERT(pD2DFactory != nullptr);
 
         ID2D1DeviceContext* pSharedD2DDeviceContextNoRef = pDeviceNoRef->GetD2DDeviceContext(&guard);
         FAIL_FAST_ASSERT(pSharedD2DDeviceContextNoRef != nullptr);
@@ -510,22 +514,4 @@ _Ret_notnull_ DCompTreeHost* AlphaMask::Impl::GetDCompTreeHostNoRef(
     FAIL_FAST_ASSERT(pDCompTreeHostNoRef != nullptr);
 
     return pDCompTreeHostNoRef;
-}
-
-_Ret_notnull_ CD2DFactory* AlphaMask::Impl::GetSharedD2DFactoryNoRef(
-    _In_ CDependencyObject* pDO
-    )
-{
-    CWindowRenderTarget* pRenderTargetNoRef = pDO->GetContext()->NWGetWindowRenderTarget();
-    FAIL_FAST_ASSERT(pRenderTargetNoRef != nullptr);
-
-    CD3D11Device *pDeviceNoRef = pRenderTargetNoRef->GetGraphicsDeviceManager()->GetGraphicsDevice();
-    FAIL_FAST_ASSERT(pDeviceNoRef != nullptr);
-
-    IFCFAILFAST(pDeviceNoRef->EnsureD2DResources());
-
-    CD2DFactory *pSharedD2DFactoryNoRef = pDeviceNoRef->GetD2DFactory();
-    FAIL_FAST_ASSERT(pSharedD2DFactoryNoRef != nullptr);
-
-    return pSharedD2DFactoryNoRef;
 }
