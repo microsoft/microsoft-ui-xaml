@@ -684,10 +684,11 @@ void CommandBarFlyoutCommandBar::UpdateVisualState(
 
             // The owning flyout drops its shadow when the overflow opens, and the Collapsed->Expanded storyboards put it
             // back when they complete (see AttachEventsToSecondaryStoryboards). Without a transition those storyboards
-            // don't run, so put the shadow back here, unless the flyout dropped it to play its close animation.
+            // don't run, so put a missing shadow back here, unless the flyout dropped it to play its close animation.
             const auto closingStoryboard = m_closingStoryboard.get();
             const bool isPlayingCloseAnimation = closingStoryboard && closingStoryboard.GetCurrentState() == winrt::ClockState::Active;
-            if (!useExpandTransition && !isPlayingCloseAnimation && SharedHelpers::IsAnimationsEnabled())
+            const auto presenter = m_flyoutPresenter.get();
+            if (!useExpandTransition && !isPlayingCloseAnimation && presenter && !presenter.Shadow() && SharedHelpers::IsAnimationsEnabled())
             {
                 if (const auto owningFlyout = m_owningFlyout.get())
                 {
