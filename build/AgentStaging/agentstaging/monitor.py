@@ -13,6 +13,8 @@ from .models import parse_iso
 MAX_RERUNS = 2
 REMIND_AFTER = timedelta(hours=8)
 ESCALATE_AFTER = timedelta(hours=24)
+VALIDATION_QUEUE_TIMEOUT = timedelta(minutes=30)
+MAX_VALIDATION_REQUESTS = 3
 
 
 def _failed(job):
@@ -24,6 +26,30 @@ def _is_build(job):
     if kind:
         return kind == "build"
     return "build" in str(job.get("name", "")).lower() and not job.get("failedTests")
+
+
+def _validation_request(number, candidate, record, now, notes):
+    """`/azp run` for a candidate with no run; retry if no run appears in time, then tell the owner."""
+    if record.get("validationRequestedFor") != candidate:
+        notes.append("Pipeline run requested.")
+        return [{"type": "request-pr-validation", "pr": number, "candidate": candidate, "attempt": 1}]
+    requested_at = record.get("validationRequestedAt")
+    if requested_at and now - parse_iso(requested_at) < VALIDATION_QUEUE_TIMEOUT:
+        notes.append("Waiting for the requested run to queue.")
+        return []
+    attempts = int(record.get("validationRequests") or 1)
+    if attempts < MAX_VALIDATION_REQUESTS:
+        notes.append(f"No run queued after the request; requesting again ({attempts + 1}/{MAX_VALIDATION_REQUESTS}).")
+        return [{"type": "request-pr-validation", "pr": number, "candidate": candidate, "attempt": attempts + 1}]
+    if record.get("validationEscalatedFor") == candidate:
+        notes.append("No run queued for this candidate; pipeline owner notified.")
+        return []
+    notes.append("No run queued after repeated requests; pipeline owner notified.")
+    return [{"type": "notify", "pr": number, "recipients": ["pipeline-owner"], "severity": "high",
+             "reason": "pr-validation-not-queued", "candidate": candidate,
+             "body": f"WinUI-GitHub-PR did not start for promotion PR #{number} (merge candidate {candidate}) after "
+                     f"{MAX_VALIDATION_REQUESTS} `/azp run` requests. Start the run manually or check the trigger."},
+            {"type": "record-validation-escalation", "pr": number, "candidate": candidate}]
 
 
 def monitor_step(pr, runs, record, now):
@@ -46,15 +72,17 @@ def monitor_step(pr, runs, record, now):
         return finish()
 
     candidate = pr.get("mergeCommitSha")
-    # Only runs of the live merge candidate count; after main moves, older runs are stale.
-    current = [r for r in runs if r.get("sourceVersion") == candidate] if candidate else list(runs)
+    # Only runs of the live merge candidate count; after main moves, older runs are stale. Until GitHub reports a
+    # candidate no run is attributable, so nothing run-based happens.
+    current = [r for r in runs if candidate and r.get("sourceVersion") == candidate]
     run = max(current, key=lambda r: r.get("id", 0)) if current else None
     run_failed = run is not None and str(run.get("result", "")).lower() in promotion.FAILED_RESULTS
-    if run is None:
-        notes.append("No pipeline run for the current merge candidate yet.")
-        if candidate and record.get("validationRequestedFor") != candidate:
-            actions.append({"type": "request-pr-validation", "pr": number, "candidate": candidate})
-            notes.append("Pipeline run requested.")
+    run_actions = len(actions)
+    if not candidate:
+        notes.append("GitHub has not computed a merge candidate yet; waiting.")
+    elif run is None:
+        notes.append(f"No pipeline run for merge candidate {candidate} yet.")
+        actions.extend(_validation_request(number, candidate, record, now, notes))
     elif not run_failed:
         notes.append(f"Build {run.get('id')} attempt {run.get('attempt', 1)}: {run.get('result')}.")
     else:
@@ -79,6 +107,11 @@ def monitor_step(pr, runs, record, now):
                             "classification": kind, "record": rec})
             notes.append(f"Build {build_id} failed after {reruns + 1} attempt(s): {kind}; state {rec.get('state')}.")
 
+    if run_failed:
+        # Failure handling is bound to the candidate the failed run built; the executor drops it if main moved.
+        for action in actions[run_actions:]:
+            action.setdefault("candidate", candidate)
+
     if len(approvals) < required and pr.get("openedAt"):
         age = now - parse_iso(pr["openedAt"])
         if age >= ESCALATE_AFTER and not record.get("escalated"):
@@ -96,7 +129,9 @@ def monitor_step(pr, runs, record, now):
                  and str(run.get("status", "completed")).lower() == "completed"
                  and bool(candidate) and run.get("sourceVersion") == candidate)
     if green and validated and len(approvals) >= required and pr.get("mergeable") is not False:
-        actions.append({"type": "merge", "pr": number, "method": "merge", "expectedHeadSha": expected or pr.get("headSha")})
+        # `candidate` lets the executor re-read the PR and defer if main moved since this read.
+        actions.append({"type": "merge", "pr": number, "method": "merge", "candidate": candidate,
+                        "expectedHeadSha": expected or pr.get("headSha")})
         notes.append("All checks green; merge requested.")
     else:
         if run is not None and not run_failed and not validated:

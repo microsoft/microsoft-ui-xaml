@@ -60,6 +60,8 @@ class Executor:
             handler = getattr(self, "_" + kind.replace("-", "_"), None)
             if handler is None:
                 raise UnknownActionError(kind)
+            if not self._candidate_is_live(action):
+                continue
             self.executed.append(action)
             if self.dry_run and kind not in self.STATE_ONLY:
                 self.log(f"[dry-run] {kind}: {json.dumps(action, sort_keys=True, default=str)}")
@@ -69,7 +71,18 @@ class Executor:
     # Actions that only touch the state store still run in dry-run mode (the store is a scratch copy).
     STATE_ONLY = {"freeze", "disable-schedule", "pause-promotion", "update-promotion-record", "stop-monitoring",
                   "record-staging-escape", "recut-promotion", "requeue-when-main-green", "resolve-incidents",
-                  "mark-lkgs-not-promotable"}
+                  "mark-lkgs-not-promotable", "record-validation-escalation"}
+
+    def _candidate_is_live(self, action):
+        """Actions bound to a promotion merge candidate run only if the PR still has that candidate."""
+        candidate, pr = action.get("candidate"), action.get("pr")
+        if not candidate or not pr or self.github is None:
+            return True
+        live = (self.github.get_pr(pr) or {}).get("merge_commit_sha")
+        if live == candidate:
+            return True
+        self.log(f"skipping {action.get('type')} for PR {pr}: merge candidate moved from {candidate} to {live}")
+        return False
 
     def _state(self, mutate):
         if self.store is not None:
@@ -234,10 +247,14 @@ class Executor:
         self.github.update_branch(action["pr"], action["sha"])
 
     def _request_pr_validation(self, action):
-        # The PR pipeline requires an /azp run comment for in-repo PRs; ask once per merge candidate.
+        # The PR pipeline requires an /azp run comment for in-repo PRs. The monitor retries if no run appears.
         self.github.create_comment(action["pr"], "/azp run")
-        candidate = action.get("candidate", "")
-        self._promotion(action["pr"], lambda v: dict(v, validationRequestedFor=candidate))
+        candidate, attempt, at = action.get("candidate", ""), int(action.get("attempt") or 1), utc_iso(self.now)
+        self._promotion(action["pr"], lambda v: dict(v, validationRequestedFor=candidate, validationRequests=attempt,
+                                                     validationRequestedAt=at))
+
+    def _record_validation_escalation(self, action):
+        self._promotion(action["pr"], lambda v: dict(v, validationEscalatedFor=action.get("candidate", "")))
 
     def _add_label(self, action):
         self.github.add_labels(action["pr"], [action["label"]] if "label" in action else action["labels"])

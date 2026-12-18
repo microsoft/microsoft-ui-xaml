@@ -514,10 +514,11 @@ def cmd_promotion_monitor(args):
                                    "lkgSha": record.get("lkgSha", "")}
         deferred = record.get("deferred", [])
         due = [a for a in deferred if a.get("notBefore", "") <= utc_iso(now)]
-        if due and runs:
+        candidate_runs = [r for r in runs if pr_view["mergeCommitSha"] and r.get("sourceVersion") == pr_view["mergeCommitSha"]]
+        if due and candidate_runs:
             store.update("promotions", key, lambda v: dict(v, deferred=[a for a in deferred if a not in due]))
-            latest = max(runs, key=lambda r: r.get("id", 0))
-            executor.run([dict(a, buildId=latest["id"], notBefore="") for a in due])
+            latest = max(candidate_runs, key=lambda r: r.get("id", 0))
+            executor.run([dict(a, buildId=latest["id"], notBefore="", candidate=pr_view["mergeCommitSha"]) for a in due])
             record = store.get("promotions", key).value
         executor.run(monitor.monitor_step(pr_view, runs, record, now))
         store.update("promotions", key, lambda v: dict(v, lastCheckedAt=utc_iso(now)))
