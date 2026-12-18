@@ -234,6 +234,9 @@ function Get-IncompleteRunReason
 # listener. Each module's collector setup is wrapped in its own try/catch so one module's
 # failure doesn't prevent the other module's collector from starting (fail-open per module).
 $covSessions = @()
+$coverageRequested = $CollectCodeCoverage.IsPresent
+$coverageErrors = @()
+$coverageWorkItemsCompleted = $false
 if ($CollectCodeCoverage -and -not $testSliceHasWork)
 {
     $CollectCodeCoverage = $false
@@ -243,6 +246,7 @@ if ($CollectCodeCoverage)
     $sidFiles = @(Get-ChildItem -Path $TestPayloadDir -Filter '_coverage-session-id-*.txt' -ErrorAction SilentlyContinue)
     if ($sidFiles.Count -eq 0)
     {
+        $coverageErrors += 'No instrumented modules were discovered.'
         Write-Host "##vso[task.logissue type=warning]CollectCodeCoverage set but no per-module session id files found under $TestPayloadDir; skipping coverage for this slice."
         $CollectCodeCoverage = $false
     }
@@ -257,6 +261,7 @@ if ($CollectCodeCoverage)
         $sessionId = (Get-Content $sidFile.FullName -Raw).Trim()
         if (-not $sessionId)
         {
+            $coverageErrors += "Empty session id for $moduleStem."
             Write-Host "##vso[task.logissue type=warning]Session id file '$($sidFile.Name)' was empty; skipping coverage for module '$moduleStem' on this slice."
             continue
         }
@@ -323,6 +328,7 @@ if ($CollectCodeCoverage)
         }
         catch
         {
+            $coverageErrors += "Collector setup failed for ${moduleStem}: $($_.Exception.Message)"
             if ($covLog -and (Test-Path $covLog)) { Get-Content $covLog | ForEach-Object { Write-Host "    $_" } }
             if ($covErrLog -and (Test-Path $covErrLog)) { Get-Content $covErrLog | ForEach-Object { Write-Host "    $_" } }
             Write-Host "##vso[task.logissue type=warning]Code coverage collector setup failed for module '$moduleStem'; skipping coverage for this module on this slice. $($_.Exception.Message)"
@@ -521,6 +527,7 @@ try
     {
         Throw "$($sliceFailures -join ' ') The errors above say why."
     }
+    $coverageWorkItemsCompleted = $true
 }
 finally
 {
@@ -554,6 +561,7 @@ finally
                     }
                     if ($shutdownExitCode -ne 0)
                     {
+                        $coverageErrors += "Collector shutdown failed for $($session.ModuleStem): $shutdownExitCode."
                         Write-Host "##vso[task.logissue type=warning]Coverage collector shutdown failed for '$($session.ModuleStem)' with exit code $shutdownExitCode (session=$($session.SessionId))."
                     }
                     Start-Sleep -Seconds 5
@@ -564,11 +572,13 @@ finally
                     }
                     else
                     {
+                        $coverageErrors += "No coverage data for $($session.ModuleStem)."
                         Write-Host "##vso[task.logissue type=warning]No coverage data produced for module '$($session.ModuleStem)' on this slice (session=$($session.SessionId))."
                     }
                 }
                 catch
                 {
+                    $coverageErrors += "Collector shutdown threw for $($session.ModuleStem): $($_.Exception.Message)"
                     # Fail-open per module: log and keep going so the remaining collectors are
                     # still shut down and flushed.
                     Write-Host "##vso[task.logissue type=warning]Coverage collector shutdown for '$($session.ModuleStem)' threw (session=$($session.SessionId)); continuing with the remaining modules. $($_.Exception.Message)"
@@ -627,4 +637,24 @@ finally
             }
         }
     }
+}
+
+if ($coverageRequested)
+{
+    $receiptDir = Join-Path $UploadRoot "CodeCoverage\Attempt$env:SYSTEM_JOBATTEMPT"
+    New-Item -ItemType Directory -Force -Path $receiptDir | Out-Null
+    @{
+        buildId = $env:BUILD_BUILDID
+        jobId = $env:SYSTEM_JOBID
+        slice = $JobPositionInPhase
+        slices = $TotalJobsInPhase
+        attempt = [int]$env:SYSTEM_JOBATTEMPT
+        workItems = @($workItemsToRun | ForEach-Object { $_.Include })
+        completed = $coverageWorkItemsCompleted
+        errors = @($coverageErrors)
+        osVersion = '{0};UBR={1}' -f [Environment]::OSVersion.Version,
+            (Get-ItemPropertyValue -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -Name UBR)
+        toolVersion = if ($CoverageToolPath) { (Get-Item $CoverageToolPath).VersionInfo.FileVersion } else { '' }
+        modules = @($covSessions | ForEach-Object { $_.ModuleStem })
+    } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $receiptDir 'receipt.json') -Encoding UTF8
 }

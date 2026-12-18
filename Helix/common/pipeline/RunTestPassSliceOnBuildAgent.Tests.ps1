@@ -207,13 +207,15 @@ $($xmlItems -join "`r`n")
             [double]$TeHangTimeoutMinutes = 0.03,
             [int]$MaxConsecutiveHangs = 2,
             [double]$ListTimeoutSeconds = 3,
-            [string]$PidDir
+            [string]$PidDir,
+            [switch]$CollectCodeCoverage
         )
 
         $psExe = Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\v1.0\powershell.exe'
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $psExe
         $psi.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$sliceRunner`" -WorkItemProjDir `"$($Harness.ProjDir)`" -WorkItemProjFileNameFilter `"*.proj`" -TestPayloadDir `"$($Harness.PayloadDir)`" -UploadRoot `"$($Harness.UploadDir)`" -DumpsDir `"$($Harness.DumpsDir)`" -JobPositionInPhase 1 -TotalJobsInPhase 1 -TeHangTimeoutMinutes $TeHangTimeoutMinutes -MaxConsecutiveHangs $MaxConsecutiveHangs"
+        if ($CollectCodeCoverage) { $psi.Arguments += ' -CollectCodeCoverage' }
         $psi.WorkingDirectory = $Harness.WorkDir
         $psi.UseShellExecute = $false
         $psi.CreateNoWindow = $true
@@ -224,6 +226,9 @@ $($xmlItems -join "`r`n")
         $psi.EnvironmentVariables['WINUI_TEST_PICTURES_DIR'] = $Harness.PicturesDir
         $psi.EnvironmentVariables['WINUI_TE_HANG_GRACE_SECONDS'] = '0.5'
         $psi.EnvironmentVariables['WINUI_TE_LIST_TIMEOUT_SECONDS'] = $ListTimeoutSeconds.ToString([Globalization.CultureInfo]::InvariantCulture)
+        $psi.EnvironmentVariables['BUILD_BUILDID'] = '123'
+        $psi.EnvironmentVariables['SYSTEM_JOBID'] = 'coverage-test-job'
+        $psi.EnvironmentVariables['SYSTEM_JOBATTEMPT'] = '1'
 
         $proc = [System.Diagnostics.Process]::Start($psi)
         $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
@@ -257,6 +262,36 @@ $($xmlItems -join "`r`n")
                 }
             }
         }
+    }
+
+    It 'records an explicitly empty coverage shard without starting a collector' {
+        $root = Join-Path $TestDrive 'coverage-empty'
+        $harness = New-FakeTestHarness -Root $root
+        '<Project><ItemGroup /></Project>' |
+            Set-Content -LiteralPath (Join-Path $harness.ProjDir 'items.proj') -Encoding UTF8
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -CollectCodeCoverage -PidDir $root
+        $run.ExitCode | Should Be 0
+        $receipt = Get-Content (Join-Path $harness.UploadDir 'CodeCoverage\Attempt1\receipt.json') -Raw | ConvertFrom-Json
+        $receipt.completed | Should Be $true
+        $receipt.buildId | Should Be '123'
+        $receipt.jobId | Should Be 'coverage-test-job'
+        $receipt.workItems.Count | Should Be 0
+        $receipt.modules.Count | Should Be 0
+        $receipt.errors.Count | Should Be 0
+    }
+
+    It 'records missing instrumentation as unavailable evidence rather than a successful collector' {
+        $root = Join-Path $TestDrive 'coverage-missing-session'
+        $harness = New-FakeTestHarness -Root $root
+        Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
+            @{ Name = 'WI_Pass'; Mode = 'MODE_PASS' }
+        )
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -CollectCodeCoverage -PidDir $root
+        $run.ExitCode | Should Be 0
+        $receipt = Get-Content (Join-Path $harness.UploadDir 'CodeCoverage\Attempt1\receipt.json') -Raw | ConvertFrom-Json
+        $receipt.completed | Should Be $true
+        $receipt.modules.Count | Should Be 0
+        $receipt.errors[0] | Should Match 'No instrumented modules'
     }
 
     It 'does not hang on orphaned child stdout handles after watchdog fire or normal work-item exit' {

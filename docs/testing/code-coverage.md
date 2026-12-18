@@ -21,6 +21,37 @@ test job both follow it.
 
 ## Run it
 
+### GitHub Actions-native PR proof (separate, narrow scope)
+
+`.github/workflows/pr-native-coverage-proof.yml` runs on PR creation, reopening, and
+every source-branch push targeting `main`. It builds the **exact event base SHA and
+head SHA**, not the merge ref, on separate `windows-2025-vs2026` hosted runners.
+Both use the same head-revision harness, Debug x64 build, Visual Studio native
+coverage tool, and existing `Microsoft.UI.Xaml.Tests.Isolated.Associative` tests.
+
+The test DLL instantiates real header-only WinUI production code. Static
+instrumentation and a real TAEF run measure the tracked production headers under
+`dxaml/xcp/components/associative/inc`, deduplicated by file and line.
+**This is not MUX/MUXC runtime, graphical control, or full-suite coverage.**
+It requires no Hyper-V VM, dedicated DevBox, long-lived credential, or collector
+pipe ACL changes.
+
+The comparison job writes an Actions summary with exact SHAs, covered/executable
+counts, test counts, and percentage-point movement. Missing instrumentation,
+zero/failed tests, empty executed production coverage, mismatched images/tools/test
+counts, or missing artifacts make coverage **unavailable**, not zero or passing.
+`native-coverage-base` and `native-coverage-head` artifacts retain raw `.coverage`,
+Cobertura, per-production-line data, build/collector/test logs and provenance for
+seven days.
+
+All jobs have read-only permissions and checkout without persisted credentials.
+The workflow **does not automatically comment on the PR**. Safe automatic comments
+require a separately reviewed, trusted default-branch `workflow_run` reporter
+that validates run/PR/revision identity and rejects stale/untrusted artifacts.
+An agent-side manual evidence comment is not verification of that automation.
+
+### Azure focused runtime pass
+
 Queue the **WinUI-CodeCoverage** pipeline (`build\WinUI-CodeCoverage.yml`). The YAML has no schedule;
 a recurring run (e.g. daily on `main`) is configured on the pipeline definition's Triggers
 settings, as for Nightly. It extends the shared stages below with `collectCodeCoverage: true`; nothing

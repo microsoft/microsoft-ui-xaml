@@ -13,6 +13,7 @@ parameters:
   #   PerModuleFolders - one top-level folder per DLL (MUX / MUXC), overview = all DLLs.
   #   Combined         - real source paths, all DLLs merged into one tree.
   coverageTabLayout: 'PerModuleFolders'
+  publishPrCoverageSnapshot: false
 
 # Merges the per-slice .coverage files from the coverage RunTests job into one report covering
 # every instrumented DLL, then (see Merge-CodeCoverage.ps1):
@@ -100,3 +101,57 @@ jobs:
     continueOnError: true
     inputs:
       summaryFileLocation: '$(coverageOutRoot)\published.cobertura.xml'
+
+  - ${{ if eq(parameters.publishPrCoverageSnapshot, true) }}:
+    - task: DownloadPipelineArtifact@2
+      displayName: Download coverage completeness receipts
+      inputs:
+        buildType: current
+        itemPattern: '**/CodeCoverage/Attempt*/receipt.json'
+        targetPath: '$(Build.SourcesDirectory)\coverageReceipts'
+
+    - task: PowerShell@2
+      displayName: Export PR coverage snapshot
+      env:
+        COVERAGE_TAEF_QUERY: $(taefQuery)
+        COVERAGE_TEST_MULTIPLIER: $(_testExecutionMultiplier)
+        COVERAGE_RUN_IGNORED: $(_runIgnoredTests)
+      inputs:
+        targetType: filePath
+        filePath: Helix\common\pipeline\coverage\New-CoverageSnapshot.ps1
+        arguments: -ReportDir "$(coverageOutRoot)" -ReceiptDir "$(Build.SourcesDirectory)\coverageReceipts" -OutputDir "$(Build.SourcesDirectory)\out\PRCoverage" -Modules ${{ join(',', parameters.coverageModuleStems) }}
+
+    - task: PowerShell@2
+      name: SnapshotMetadata
+      displayName: Identify the merge artifact for snapshot publication
+      inputs:
+        targetType: inline
+        script: |
+          Write-Host "##vso[task.setvariable variable=artifactName;isOutput=true]$(ob_artifactBaseName)"
+
+- ${{ if eq(parameters.publishPrCoverageSnapshot, true) }}:
+  - job: ${{ parameters.runTestJobName }}Snapshot
+    dependsOn: ${{ parameters.runTestJobName }}
+    timeoutInMinutes: 20
+    pool:
+      type: windows
+    variables:
+      snapshotSourceArtifact: $[ dependencies.${{ parameters.runTestJobName }}.outputs['SnapshotMetadata.artifactName'] ]
+      ob_outputDirectory: '$(Build.SourcesDirectory)\out\PRCoverage'
+      ob_artifactBaseName: 'PRCoverage_$(System.JobAttempt)'
+    steps:
+    - task: DownloadPipelineArtifact@2
+      displayName: Download only the compact snapshot from the merge artifact
+      inputs:
+        buildType: current
+        artifactName: $(snapshotSourceArtifact)
+        itemPattern: 'PRCoverage/**'
+        targetPath: '$(Build.SourcesDirectory)\out'
+    - task: PowerShell@2
+      displayName: Require a complete snapshot before OneBranch publishes it
+      inputs:
+        targetType: inline
+        script: |
+          if (-not (Test-Path -LiteralPath "$(ob_outputDirectory)\snapshot.json")) {
+            throw 'The merge artifact did not contain a PR coverage snapshot.'
+          }

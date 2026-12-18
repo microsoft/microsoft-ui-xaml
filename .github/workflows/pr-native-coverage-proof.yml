@@ -1,0 +1,90 @@
+name: PR native coverage proof
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - dxaml/xcp/components/associative/**
+      - .github/workflows/pr-native-coverage-proof.yml
+      - .github/scripts/measure-native-coverage.ps1
+      - .github/scripts/summarize-native-coverage.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-coverage-proof-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    name: AssociativeStorage (${{ matrix.revision }})
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [base, head]
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      REVISION: ${{ matrix.revision }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      CL: /MP2
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      # Keep the same harness for both revisions; base does not contain this script.
+      - name: Checkout comparison harness
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: harness
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Checkout exact revision (not the merge ref)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ matrix.revision == 'base' && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - name: Build and collect real native unit-test coverage
+        shell: pwsh
+        run: |
+          & .\harness\.github\scripts\measure-native-coverage.ps1 `
+            -RepoRoot "$env:GITHUB_WORKSPACE\candidate" `
+            -OutputDir "$env:GITHUB_WORKSPACE\evidence"
+      - name: Upload diagnostics and coverage evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: native-coverage-${{ matrix.revision }}
+          path: evidence/**
+          if-no-files-found: error
+          retention-days: 7
+
+  compare:
+    name: Compare exact target and source
+    needs: coverage
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Checkout read-only summary harness
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Download base/head data from this run only
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: native-coverage-*
+          path: evidence
+      - name: Compare equivalent nonempty measurements
+        run: python .github/scripts/summarize-native-coverage.py evidence
