@@ -1063,6 +1063,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 Log.Comment("First, write a completely invalid string, and make sure that it's reverted after focus is lost.");
                 WriteInTextBox(RedTextBoxAutomationId, "foo");
+
+                Log.Comment("Letters are rejected as they're typed, so the text box never holds them.");
+                Verify.AreEqual("255", (new Edit(FindElement.ById(RedTextBoxAutomationId))).Value);
+
                 KeyboardHelper.PressKey(Key.Tab);
 
                 Verify.AreEqual("255", (new Edit(FindElement.ById(RedTextBoxAutomationId))).Value);
@@ -1077,6 +1081,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 Log.Comment("Now we'll do the same with the HSV text boxes.");
                 WriteInTextBox(HueTextBoxAutomationId, "foo");
+                Verify.AreEqual("0", (new Edit(FindElement.ById(HueTextBoxAutomationId))).Value);
                 KeyboardHelper.PressKey(Key.Tab);
 
                 Verify.AreEqual("0", (new Edit(FindElement.ById(HueTextBoxAutomationId))).Value);
