@@ -781,6 +781,39 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
         }
 
+        void PropertySystemIntegrationTests::CustomDependencyPropertyWithEmptyTypeNameDoesNotBreakOtherProperties()
+        {
+            RunOnUIThread([&]()
+            {
+                // C# passes a TypeName with an empty Name for property types that have no WinRT name, such as
+                // typeof(Uri[]) (GitHub issue #9447).
+                auto boolProperty = DependencyProperty::RegisterAttached(
+                    L"BoolProperty",
+                    bool::typeid,
+                    Border::typeid,
+                    ref new PropertyMetadata(false));
+
+                wxaml_interop::TypeName emptyTypeName = { nullptr, wxaml_interop::TypeKind::Metadata };
+                auto defaultUri = ref new Uri(L"http://default/");
+                auto emptyTypeProperty = DependencyProperty::RegisterAttached(
+                    L"EmptyTypeProperty",
+                    emptyTypeName,
+                    Border::typeid,
+                    ref new PropertyMetadata(defaultUri));
+
+                auto border = ref new Border;
+
+                border->SetValue(boolProperty, true);
+                VERIFY_IS_TRUE(safe_cast<bool>(border->GetValue(boolProperty)));
+
+                VERIFY_ARE_EQUAL(defaultUri->AbsoluteUri, safe_cast<Uri^>(border->GetValue(emptyTypeProperty))->AbsoluteUri);
+
+                auto uri = ref new Uri(L"http://value/");
+                border->SetValue(emptyTypeProperty, uri);
+                VERIFY_ARE_EQUAL(uri->AbsoluteUri, safe_cast<Uri^>(border->GetValue(emptyTypeProperty))->AbsoluteUri);
+            });
+        }
+
         void PropertySystemIntegrationTests::CanUseCustomDependencyPropertyWithBadDefaultValue()
         {
             RunOnUIThread([&]()

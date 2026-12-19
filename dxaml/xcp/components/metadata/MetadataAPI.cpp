@@ -1042,6 +1042,14 @@ _Check_return_ HRESULT MetadataAPI::ProcessRegistrations()
             IFC_RETURN(GetClassInfoByTypeName(propertyType, &pPropertyType));
             IFC_RETURN(GetClassInfoByTypeName(declaringType, &pDeclaringType));
 
+            // A property type with an empty name doesn't resolve to a type. C# passes one for types that have no
+            // WinRT type name, such as typeof(Uri[]). Treat the property as Object-typed, like ImportPropertyInfo
+            // does for a member without a type.
+            if (pPropertyType == nullptr)
+            {
+                pPropertyType = GetClassInfoByIndex(KnownTypeIndex::Object);
+            }
+
             // Update the property info.
             pDP->UpdateTypeInfo(
                 pPropertyType->GetIndex(),
