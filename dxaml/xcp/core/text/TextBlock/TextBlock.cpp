@@ -1622,6 +1622,32 @@ _Check_return_ HRESULT CTextBlock::GetLineHeight(_Out_ float* baseline, _Out_ fl
 }
 
 
+// A RichTextBlock places a TextBlock hosted in an InlineUIContainer by the baseline it cached when it formatted the line,
+// and formats the line again only when the TextBlock's desired size changes. A Padding, LineStackingStrategy, TextLineBounds or
+// FontFamily change can move the baseline and keep the size, so tell the RichTextBlock when the baseline no longer matches.
+static _Check_return_ HRESULT NotifyHostWhenBaselineMoved(_In_ CTextBlock* textBlock)
+{
+    CUIElement* parent = textBlock->GetUIElementParentInternal();
+    if (parent && !textBlock->GetIsMeasureDuringArrange()
+        && (parent->OfTypeByIndex<KnownTypeIndex::RichTextBlock>() || parent->OfTypeByIndex<KnownTypeIndex::RichTextBlockOverflow>()))
+    {
+        if (CInlineUIContainer* container = do_pointer_cast<CInlineUIContainer>(textBlock->GetLogicalParentNoRef()))
+        {
+            float cachedWidth;
+            float cachedHeight;
+            float cachedBaseline;
+            float baseline;
+            container->GetChildLayoutCache(&cachedWidth, &cachedHeight, &cachedBaseline);
+            IFC_RETURN(textBlock->GetBaselineOffset(&baseline));
+            if (baseline != cachedBaseline)
+            {
+                parent->OnChildDesiredSizeChanged(textBlock);
+            }
+        }
+    }
+    return S_OK;
+}
+
 //------------------------------------------------------------------------
 //
 //  Method:   CTextBlock::MeasureOverride
@@ -1659,6 +1685,7 @@ _Check_return_ HRESULT CTextBlock::MeasureOverride(
             IFC_RETURN(GetLineStackingOffset(1, &lineStackingOffset)); // Empty TextBlock is always formatted into 1 line.
             desiredSize.width = m_padding.left + m_padding.right;
             desiredSize.height = lineAdvance - lineStackingOffset + m_padding.top + m_padding.bottom;
+            IFC_RETURN(NotifyHostWhenBaselineMoved(this));
             return S_OK;
         }
 
@@ -1762,6 +1789,8 @@ _Check_return_ HRESULT CTextBlock::MeasureOverride(
             IFC_RETURN(currentChild->Measure(availableSize));
         }
     }
+
+    IFC_RETURN(NotifyHostWhenBaselineMoved(this));
     return S_OK;
 }
 
