@@ -18,6 +18,7 @@ using SuccinctCollectionSyntax;
 namespace Microsoft.UI.Xaml.Markup.Compiler
 {
     using DirectUI;
+    using Lmr;
     using Utilities;
     using XamlDom;
 
@@ -38,6 +39,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         };
 
         public bool IsPass1 { get; set; }
+
+        // True when the project has an ApplicationDefinition item (normally App.xaml).
+        public bool ProjectHasApplicationDefinition { get; set; }
+
+        // True when the project builds a class library or WinMD, which has no ApplicationDefinition.
+        public bool IsLibrary { get; set; }
 
         public bool HasUnknownChildren { get; set; }
 
@@ -483,6 +490,52 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 {
                     Warnings.Add(new XamlXClassDerivedFromXClassWarning(domRoot, className, domRoot.Type.UnderlyingType.FullName));
                 }
+
+                // An app gets its entry point and XAML type information only from the ApplicationDefinition item. If the
+                // app project has none and its Application XAML is a Page instead (for example App.xaml moved out of the
+                // project folder, which the default items then add as a Page), the build succeeds but the app fails at
+                // startup. When the project does have an ApplicationDefinition, an Application-rooted Page isn't the app's
+                // startup class (for example it's a base class of the real App, which WMC1508 reports), and a library can
+                // provide such a base class too. An Application that already implements IXamlMetadataProvider itself (or
+                // through its base class) supplies the type information by hand and, with its own Main, can start.
+                if (!ProjectHasApplicationDefinition && !IsLibrary
+                    && _schemaContext.DirectUISystem.Application.IsAssignableFrom(domRoot.Type.UnderlyingType)
+                    && !ImplementsXamlMetadataProvider(domRoot.Type.UnderlyingType)
+                    && !ImplementsXamlMetadataProvider(GetLocalClassType(className)))
+                {
+                    Warnings.Add(new XamlApplicationNotApplicationDefinitionWarning(domRoot, className));
+                }
+            }
+        }
+
+        private static bool ImplementsXamlMetadataProvider(Type type)
+        {
+            if (type == null)
+            {
+                return false;
+            }
+            try
+            {
+                return type.GetInterfaceLmr(KnownTypes.IXamlMetadataProvider) != null;
+            }
+            catch (Exception)
+            {
+                // Interfaces that can't be resolved can't be IXamlMetadataProvider.
+                return false;
+            }
+        }
+
+        // The x:Class type from the project's own assembly, or null when it can't be resolved (for example in pass 1).
+        private Type GetLocalClassType(string className)
+        {
+            try
+            {
+                XamlType classType = _schemaContext.GetXamlType(XamlSchemaCodeInfo.GetXamlTypeNameFromFullName(className));
+                return (classType == null || classType.IsUnknown) ? null : classType.UnderlyingType;
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 

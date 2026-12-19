@@ -2762,6 +2762,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             var validator = new XamlDomValidator();
 
             validator.IsPass1 = IsPass1;
+            validator.ProjectHasApplicationDefinition = ProjectHasApplicationDefinition;
+            validator.IsLibrary = _projectInfo.IsLibrary;
             validator.TargetPlatformMinVersion = _projectInfo.TargetPlatformMinVersion;
             validator.XamlPlatform = this.XamlPlatform;
             validator.Validate(domRoot);
@@ -2805,6 +2807,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 LogWarning(warning);
             }
             return !validator.Errors.Any();
+        }
+
+        private bool ProjectHasApplicationDefinition
+        {
+            get { return XamlApplications != null && XamlApplications.Any(); }
         }
 
         private bool IsOutputTypeLibrary
