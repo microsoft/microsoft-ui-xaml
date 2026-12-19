@@ -1007,6 +1007,9 @@ namespace Parser
         KnownTypeIndex::PropertyGroupDescription,
         KnownTypeIndex::CollectionViewSortDirection,
         KnownTypeIndex::CollectionViewStringComparison,
+        KnownTypeIndex::HierarchyDescription,
+        KnownTypeIndex::UnknownType,
+        KnownTypeIndex::ChildrenHierarchyDescription,
     };
 
     // Map known type indexes to stable Xbf type indexes
@@ -1172,6 +1175,7 @@ namespace Parser
         StableXbfTypeIndex::GroupDescription,
         StableXbfTypeIndex::GroupStyle,
         StableXbfTypeIndex::UnknownType,
+        StableXbfTypeIndex::HierarchyDescription,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::HWCompNode,
         StableXbfTypeIndex::IconSource,
@@ -1364,6 +1368,7 @@ namespace Parser
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::CalendarViewHeaderAutomationPeer,
         StableXbfTypeIndex::UnknownType,
+        StableXbfTypeIndex::ChildrenHierarchyDescription,
         StableXbfTypeIndex::CircleEase,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::ColorAnimation,
@@ -4514,6 +4519,10 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::CollectionViewSource_HierarchyDescription,
+        KnownPropertyIndex::UnknownType_UnknownProperty,
+        KnownPropertyIndex::UnknownType_UnknownProperty,
+        KnownPropertyIndex::ChildrenHierarchyDescription_ChildrenPath,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -4668,6 +4677,7 @@ namespace Parser
         StableXbfPropertyIndex::CalendarViewTemplateSettings_WeekDay7,
         StableXbfPropertyIndex::CollectionViewSource_Culture,
         StableXbfPropertyIndex::CollectionViewSource_GroupDescriptions,
+        StableXbfPropertyIndex::CollectionViewSource_HierarchyDescription,
         StableXbfPropertyIndex::CollectionViewSource_IsLiveFilteringRequested,
         StableXbfPropertyIndex::CollectionViewSource_IsLiveGroupingRequested,
         StableXbfPropertyIndex::CollectionViewSource_IsLiveSortingRequested,
@@ -5035,6 +5045,7 @@ namespace Parser
         StableXbfPropertyIndex::Block_TextAlignment,
         StableXbfPropertyIndex::BounceEase_Bounces,
         StableXbfPropertyIndex::BounceEase_Bounciness,
+        StableXbfPropertyIndex::ChildrenHierarchyDescription_ChildrenPath,
         StableXbfPropertyIndex::ColorAnimation_By,
         StableXbfPropertyIndex::ColorAnimation_EasingFunction,
         StableXbfPropertyIndex::ColorAnimation_EnableDependentAnimation,
@@ -6838,6 +6849,7 @@ namespace Parser
         KnownEventIndex::WindowsXamlManager_XamlShutdownCompletedOnThread,
         KnownEventIndex::CollectionViewSource_Filter,
         KnownEventIndex::GroupDescription_PropertyChanged,
+        KnownEventIndex::HierarchyDescription_PropertyChanged,
     };
 
     // Map known event indexes to stable event indexes
@@ -7122,6 +7134,7 @@ namespace Parser
         StableEventIndex::CollectionView_PropertyChanged,
         StableEventIndex::CollectionViewSource_Filter,
         StableEventIndex::GroupDescription_PropertyChanged,
+        StableEventIndex::HierarchyDescription_PropertyChanged,
         StableEventIndex::UnknownType_UnknownEvent,
         StableEventIndex::UnknownType_UnknownEvent,
         StableEventIndex::PrintDocument_Paginate,

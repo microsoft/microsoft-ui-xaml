@@ -414,7 +414,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                source = TableViewShapingTestHelpers.MakeShapingView(items, "Role");
+                source = TableViewTreeTestHelpers.MakeShapingView(items, "Role");
                 CreateAndLoadTable(source.View, tracked);
             });
             SettleAfterLoad();
@@ -536,6 +536,120 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var rowTemplate = selector.SelectTemplate(((IList<Person>)tableView.ItemsSource)[0]);
             return rowTemplate != null && Microsoft.UI.Xaml.Controls.RecyclePool.GetPoolInstance(rowTemplate) != null;
         }
+        [TestMethod]
+        [TestProperty("Description", "Verifies a page holding a TableView over a hierarchical CollectionViewSource, whose items and CustomSort refer back to the page, is collected with its table, view and items once unloaded, with rows expanded and realized.")]
+        public void VerifyHierarchicalTableWhoseItemsHoldThePageIsCollected()
+        {
+            var tracked = new Dictionary<string, WeakReference>();
+
+            RunOnUIThread.Execute(() => CreateAndLoadHierarchicalPage(tracked));
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() => Content = null);
+
+            AssertCollected(tracked);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies bounded collection during hierarchy edits, Children replacement and description detach/reattach releases retired observed collections while the view and source remain alive.")]
+        public void VerifyHierarchyObserverChangesSurviveGarbageCollection()
+        {
+            CollectionViewSource cvs = null;
+            ObservableCollection<LiveRow> roots = null;
+            LiveRow root = null;
+            ChildrenHierarchyDescription description = null;
+            var tracked = new Dictionary<string, WeakReference>();
+            var collectionsDuringNotification = 0;
+            RunOnUIThread.Execute(() =>
+            {
+                root = new LiveRow { Name = "Root" };
+                root.Children.Add(new LiveRow { Name = "Initial" });
+                roots = new ObservableCollection<LiveRow> { root };
+                description = new ChildrenHierarchyDescription { ChildrenPath = "Children" };
+                cvs = new CollectionViewSource { Source = roots, HierarchyDescription = description };
+                cvs.View.VectorChanged += (sender, args) =>
+                {
+                    collectionsDuringNotification++;
+                    GC.Collect();
+                };
+            });
+
+            for (var cycle = 0; cycle < 4; cycle++)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    root.Children.Add(new LiveRow { Name = "Temporary" });
+                    Verify.IsTrue(CollectionViewHierarchyTests.Flat(cvs.View).EndsWith(" Temporary"));
+                    root.Children.RemoveAt(root.Children.Count - 1);
+                    tracked[$"Retired Children {cycle}"] = new WeakReference(root.Children);
+                    root.Children = new ObservableCollection<LiveRow>
+                    {
+                        new LiveRow { Name = $"Survivor{cycle}" }
+                    };
+                    Verify.AreEqual($"Root Survivor{cycle}", CollectionViewHierarchyTests.Flat(cvs.View));
+
+                    cvs.HierarchyDescription = null;
+                    root.Children.Add(new LiveRow { Name = "DetachedEdit" });
+                    Verify.AreEqual("Root", CollectionViewHierarchyTests.Flat(cvs.View), "Detached child edits cannot change the flat roots.");
+                    cvs.HierarchyDescription = description;
+                    Verify.AreEqual($"Root Survivor{cycle} DetachedEdit", CollectionViewHierarchyTests.Flat(cvs.View));
+                    root.Children.RemoveAt(1);
+                    Verify.AreEqual($"Root Survivor{cycle}", CollectionViewHierarchyTests.Flat(cvs.View), "Reattached observers process child edits.");
+                });
+                CollectGarbage(passes: 1);
+            }
+
+            AssertCollected(tracked);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsGreaterThan(collectionsDuringNotification, 4, "Collection ran inside native change publication callbacks.");
+                Verify.AreEqual("Root Survivor3", CollectionViewHierarchyTests.Flat(cvs.View));
+            });
+            GC.KeepAlive(cvs);
+            GC.KeepAlive(roots);
+        }
+
+        // A page (Grid) whose items and the CollectionViewSource's CustomSort refer to it; every tree row is expanded and
+        // shown, so the table holds the items, nodes and Children lists of its tree rows and has stamped realized rows.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CreateAndLoadHierarchicalPage(Dictionary<string, WeakReference> tracked)
+        {
+            var page = new Grid();
+            var items = new ObservableCollection<PageBoundNode>();
+            for (var i = 1; i <= 30; i++)
+            {
+                var node = new PageBoundNode { Id = i, Name = $"N{i}", Page = page };
+                if (i <= 3)
+                {
+                    items.Add(node);
+                }
+                else
+                {
+                    items[i % 3].Children.Add(node);
+                }
+            }
+
+            var cvs = new CollectionViewSource
+            {
+                Source = items,
+                HierarchyDescription = new ChildrenHierarchyDescription { ChildrenPath = "Children" },
+            };
+            cvs.CustomSort = (left, right) => page == null ? 0 : ((PageBoundNode)left).Id.CompareTo(((PageBoundNode)right).Id);
+
+            var tableView = CreateTableView(cvs.View, headers: new[] { "Name" }, width: 400, height: 300);
+            page.Children.Add(tableView);
+            LoadContent(page);
+            tableView.ExpandAllRows();
+            tableView.UpdateLayout();
+            Verify.IsGreaterThan(GetRealizedRows(tableView).Count, 3, "Precondition: tree rows are realized.");
+            Verify.IsTrue(Microsoft.UI.Private.Controls.TableViewTestHooks.IsTreeRow(GetRealizedRows(tableView)[0]), "Precondition: the rows are tree rows.");
+
+            tracked["Page"] = new WeakReference(page);
+            tracked["TableView"] = new WeakReference(tableView);
+            tracked["View"] = new WeakReference(cvs.View);
+            tracked["Item"] = new WeakReference(items[0]);
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void CreateAndLoadTable(object itemsSource, Dictionary<string, WeakReference> tracked)
         {
@@ -699,6 +813,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             add { base.CollectionChanged += value; Subscribers++; }
             remove { base.CollectionChanged -= value; Subscribers--; }
         }
+    }
+
+    // A tree item that refers to the page holding its table, as a view model's item can.
+    internal sealed class PageBoundNode
+    {
+        public int Id { get; set; }
+        public int? ParentId { get; set; }
+        public ObservableCollection<PageBoundNode> Children { get; } = new ObservableCollection<PageBoundNode>();
+        public string Name { get; set; } = "";
+        public object Page { get; set; }
     }
 
     internal sealed class NotifyingPerson : INotifyPropertyChanged
