@@ -92,10 +92,12 @@ namespace Focus {
             : wasMoved(copy.wasMoved),
             wasProcessed(copy.wasProcessed),
             wasCanceled(copy.wasCanceled),
+            wasNoOp(copy.wasNoOp),
             hResult(copy.hResult) {}
-        FocusMovementResult(bool wasMoved, bool wasCanceled, HRESULT hResult)
+        FocusMovementResult(bool wasMoved, bool wasCanceled, HRESULT hResult, bool wasNoOp = false)
             : wasMoved(wasMoved),
             wasCanceled(wasCanceled),
+            wasNoOp(wasNoOp),
             hResult(hResult) {}
 
     public:
@@ -109,6 +111,11 @@ namespace Focus {
             return wasCanceled;
         }
 
+        bool WasNoOp() const
+        {
+            return wasNoOp;
+        }
+
         _Check_return_ HRESULT GetHResult() const
         {
             return hResult;
@@ -118,6 +125,7 @@ namespace Focus {
         bool wasMoved = false;
         bool wasProcessed = false;
         bool wasCanceled = false;
+        bool wasNoOp = false;
         HRESULT hResult = S_OK;
     };
 

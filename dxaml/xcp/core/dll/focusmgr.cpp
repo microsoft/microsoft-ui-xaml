@@ -1839,6 +1839,7 @@ CFocusManager::UpdateFocus(_In_ const FocusMovement& movement)
     const DirectUI::FocusState coercedFocusState = CoerceFocusState(nonCoercedFocusState);
 
     bool success = false;
+    bool focusWasUnchanged = false;
 
     bool focusCancelled = false;
     bool shouldCompleteAsyncOperation = movement.shouldCompleteAsyncOperation;
@@ -1902,10 +1903,12 @@ CFocusManager::UpdateFocus(_In_ const FocusMovement& movement)
 
     if (pNewFocus == m_pFocusedElement)
     {
+        focusWasUnchanged = true;
         CUIElement* newFocusAsElement = do_pointer_cast<CUIElement>(pNewFocus);
 
         if (newFocusAsElement && newFocusAsElement->GetFocusState() != coercedFocusState)
         {
+            focusWasUnchanged = false;
             // We do not raise GettingFocus here since the OldFocusedElement and NewFocusedElement
             // would be the same element.
             IFC(RaiseGotFocusEvent(m_pFocusedElement, correlationId));
@@ -1921,6 +1924,7 @@ CFocusManager::UpdateFocus(_In_ const FocusMovement& movement)
 
             if (coercedFocusState != static_cast<DirectUI::FocusState>(value.AsEnum()))
             {
+                focusWasUnchanged = false;
                 IFC(RaiseGotFocusEvent(m_pFocusedElement, correlationId));
 
                 value.ReleaseAndReset();
@@ -1929,6 +1933,7 @@ CFocusManager::UpdateFocus(_In_ const FocusMovement& movement)
                 IFC(pNewFocus->SetValueByIndex(newFocusAsIFocusable->GetFocusStatePropertyIndex(), value));
             }
 
+            focusWasUnchanged = focusWasUnchanged && m_realFocusStateForFocusedElement == nonCoercedFocusState;
             m_realFocusStateForFocusedElement = nonCoercedFocusState;
         }
         
@@ -1952,6 +1957,10 @@ CFocusManager::UpdateFocus(_In_ const FocusMovement& movement)
         // allow us to notify the control that it has lost focus.
         if (ShouldSetWindowFocus(movement))
         {
+            const auto islandRoot = m_contentRoot.GetXamlIslandRootNoRef();
+            const bool hostHasFocus = islandRoot ? islandRoot->HasFocus() : IsPluginFocused();
+            focusWasUnchanged = focusWasUnchanged && hostHasFocus;
+
             // Note: This ultimately calls IInputKeyboardSource2::TrySetFocus, which may re-entrantly call back into
             // this function.
             m_contentRoot.GetFocusAdapter().SetFocus();
@@ -2156,7 +2165,7 @@ Cleanup:
         hr = S_OK;
     }
 
-    const FocusMovementResult result = FocusMovementResult(success, focusCancelled, hr);
+    const FocusMovementResult result = FocusMovementResult(success, focusCancelled, hr, focusWasUnchanged);
 
     if (m_asyncOperation != nullptr)
     {
