@@ -532,8 +532,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Scenario: read the window's caption-button insets and the TitleBar's left/right padding columns in
         //           left-to-right and right-to-left layout.
         // Expected: the padding columns equal the caption insets converted to effective pixels, and they swap sides in
-        //           RTL. The validation VM runs at 100% scale; at other scales this test is expected to expose product
-        //           bug PC-2.
+        //           RTL. The validation VM runs at 100% scale, but the expectation holds at any scale (#10344).
         // A failure means: TitleBar content overlaps, or leaves a gap next to, the system caption buttons
         //                  (minimize/maximize/close).
         [TestMethod]
@@ -547,8 +546,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     var appTitleBar = host.Window.AppWindow.TitleBar;
 
                     // Caption insets are reported in physical pixels; grid columns are measured in effective pixels.
-                    // Note: the validation VM runs at RasterizationScale 1.0, so this only covers scale 1. At other
-                    // scales this oracle is expected to expose PC-2 (UpdatePadding does not convert the insets).
+                    // UpdatePadding divides the insets by RasterizationScale (#10344). The validation VM runs at
+                    // RasterizationScale 1.0, so this run only exercises scale 1.
                     double scale = titleBar.XamlRoot.RasterizationScale;
                     double leftInset = appTitleBar.LeftInset / scale;
                     double rightInset = appTitleBar.RightInset / scale;

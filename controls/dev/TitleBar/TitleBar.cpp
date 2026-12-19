@@ -188,6 +188,9 @@ void TitleBar::OnSizeChanged(const winrt::IInspectable& sender, const winrt::Siz
         }
     }
 
+    // The insets are in physical pixels, so the padding columns change when the window moves
+    // to a monitor with a different scale, which also raises SizeChanged.
+    UpdatePadding();
     UpdateDragRegion();
     UpdateIconRegion();
 }
@@ -446,14 +449,26 @@ void TitleBar::UpdatePadding()
         // TODO 50724421: Bind to appTitleBar Left and Right inset changed event.
         if (const auto appTitleBar = appWindow.TitleBar())
         {
+            // AppWindowTitleBar's LeftInset and RightInset are in physical pixels, but column widths
+            // are in DIPs. Convert them, or the padding is too wide on displays scaled above 100%.
+            double scale = 1.0;
+            if (const auto xamlRoot = XamlRoot())
+            {
+                const double rasterizationScale = xamlRoot.RasterizationScale();
+                if (rasterizationScale > 0.0)
+                {
+                    scale = rasterizationScale;
+                }
+            }
+
             if (const auto leftColumn = m_leftPaddingColumn.get())
             {
                 const auto leftColumnInset =
-                    FlowDirection() == winrt::FlowDirection::LeftToRight ?
+                    (FlowDirection() == winrt::FlowDirection::LeftToRight ?
                     appTitleBar.LeftInset() :
-                    appTitleBar.RightInset();
+                    appTitleBar.RightInset()) / scale;
 
-                TITLEBAR_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this,
+                TITLEBAR_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_DBL, METH_NAME, this,
                     L"LeftColumn width:",
                     leftColumnInset);
                 
@@ -463,11 +478,11 @@ void TitleBar::UpdatePadding()
             if (const auto rightColumn = m_rightPaddingColumn.get())
             {
                 const auto rightColumnInset =
-                    FlowDirection() == winrt::FlowDirection::LeftToRight ?
+                    (FlowDirection() == winrt::FlowDirection::LeftToRight ?
                     appTitleBar.RightInset() :
-                    appTitleBar.LeftInset();
+                    appTitleBar.LeftInset()) / scale;
 
-                TITLEBAR_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this,
+                TITLEBAR_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_DBL, METH_NAME, this,
                     L"RightColumn width:",
                     rightColumnInset);
               
