@@ -479,12 +479,18 @@ public:
 <#+     if (element.CanBeInstantiatedLater && (element.HasBindAssignments || element.HasBoundEventAssignments))#>
 <#+     {#>
 <#+         // In Connect() we update non-load assignments first, #>
+<#+         // Visual state content can connect before the initial update; its kept value is applied only after it. #>
+<#+         bool replayAfterInitialize = !element.IsLoadDeferred; #>
+<#+         if (replayAfterInitialize) { PushIndent(Indent.TwoTabs); Write("        if (this->IsInitialized())\r\n        {\r\n"); PushIndent(); } #>
 <#+         foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) #>
 <#+         { #>
+<#+ if (replayAfterInitialize) { Write("        if (this->" + ba.ObjectDeferredAssignmentCodeName.CppCXName() + "Set)\r\n        {\r\n"); PushIndent(); } #>
 <#+             PushIndent(Indent.TwoTabs); #>
 <#+             Output_Binding_SetValue_Non_Function_Call(ba, "this->" + ba.ObjectDeferredAssignmentCodeName.CppCXName(), false); #>
 <#+             PopIndent(); #>
+<#+ if (replayAfterInitialize) { PopIndent(); Write("        }\r\n"); } #>
 <#+         } #>
+<#+         if (replayAfterInitialize) { PopIndent(); Write("        }\r\n"); PopIndent(); } #>
 <#+     }#>
 <#+     foreach (var ba in element.BindAssignments.Where(bindAssignment => bindAssignment.IsTrackingTarget)) { #>
 <#+         PushIndent();#>
@@ -504,7 +510,7 @@ public:
             }
 <#+         } #>
 <#+     } #>
-<#+     if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { #>
+<#+     if (element.IsLoadDeferred && element.HasRootNamedElementStep) { #>
                 this->UnloadableBindingSourcesToUpdate.push_back([this]()
                 {
 <#+         PushIndent(Indent.TwoTabs); #>
@@ -790,6 +796,7 @@ public:
 <#+    {#>
         ReleaseAllListeners();
 <#+    } #>
+<#+ foreach (var keptBinding in bindUniverse.BoundElements.SelectMany(e => e.BindAssignments).Where(b => b.HasVisualStateKeptValue)) { Write("        this->" + keptBinding.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = false;\r\n"); } #>
 <#+ foreach(KeyValuePair<int, List<PhaseAssignment>> kvp in bindUniverse.PhaseAssignments.Where(kvp => kvp.Key != 0).OrderBy(kvp => kvp.Key)) #>
 <#+ { #>
 <#+     foreach(PhaseAssignment phase in kvp.Value) #>
@@ -917,6 +924,7 @@ private:
 <#+                     foreach (var bindAssignment in bindElement.BindAssignments)#>
 <#+                     {#>
     <#=bindAssignment.MemberType#> <#=bindAssignment.ObjectDeferredAssignmentCodeName#>;
+<#+ if (bindAssignment.HasVisualStateKeptValue) { Write("    bool " + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = false;\r\n"); } #>
 <#+                     }#>
 <#+                 }#>
 <#+             }#>
@@ -1380,6 +1388,10 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
                         if (this->IsInitialized())
                         {
                             // Update Two Way binding
+<#+                     if (ba.HasVisualStateKeptValue) { #>
+                            this-><#=ba.ObjectDeferredAssignmentCodeName#> = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba)#>;
+<#+ Write("                            this->" + ba.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = true;\r\n"); #>
+<#+                     } #>
 <#+                     MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+                     if (bindBackStep != null)#>
 <#+                     {#>
@@ -1546,6 +1558,11 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+         }#>
         }
 <#+     } else { #>
+<#+         if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { #>
+        this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
+<#+ Write("        this->" + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = true;\r\n"); #>
+<#+             value = "this->" + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName();#>
+<#+         }#>
 <#+         if (element.NeedsNullCheckBeforeSetValue) {#>
         if (this-><#=element.ObjectCodeName#> != nullptr)
         {
@@ -1560,7 +1577,7 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+         if (element.NeedsNullCheckBeforeSetValue) {#>
 <#+             PopIndent();#>
         }
-<#+             if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
+<#+             if (includeDeferredSet && element.IsLoadDeferred) { #>
         else
         {
             this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;

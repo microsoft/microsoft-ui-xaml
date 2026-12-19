@@ -860,12 +860,18 @@ this.Write("                });\r\n");
      if (element.CanBeInstantiatedLater && (element.HasBindAssignments || element.HasBoundEventAssignments))
      {
          // In Connect() we update non-load assignments first, 
+         // Visual state content can connect before the initial update; its kept value is applied only after it.
+         bool replayAfterInitialize = !element.IsLoadDeferred;
+         if (replayAfterInitialize) { PushIndent(Indent.TwoTabs); Write("        if (this->IsInitialized())\r\n        {\r\n"); PushIndent(); }
          foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) 
          { 
+             if (replayAfterInitialize) { Write("        if (this->" + ba.ObjectDeferredAssignmentCodeName.CppCXName() + "Set)\r\n        {\r\n"); PushIndent(); }
              PushIndent(Indent.TwoTabs); 
              Output_Binding_SetValue_Non_Function_Call(ba, "this->" + ba.ObjectDeferredAssignmentCodeName.CppCXName(), false); 
              PopIndent(); 
+             if (replayAfterInitialize) { PopIndent(); Write("        }\r\n"); }
          } 
+         if (replayAfterInitialize) { PopIndent(); Write("        }\r\n"); PopIndent(); }
      }
      foreach (var ba in element.BindAssignments.Where(bindAssignment => bindAssignment.IsTrackingTarget)) { 
          PushIndent();
@@ -893,7 +899,7 @@ this.Write(");\r\n            }\r\n");
 
          } 
      } 
-     if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
+     if (element.IsLoadDeferred && element.HasRootNamedElementStep) { 
 this.Write("                this->UnloadableBindingSourcesToUpdate.push_back([this]()\r\n      " +
         "          {\r\n");
 
@@ -1332,6 +1338,7 @@ this.Write("\r\n    void Recycle()\r\n    {\r\n");
 this.Write("        ReleaseAllListeners();\r\n");
 
     } 
+             foreach (var keptBinding in bindUniverse.BoundElements.SelectMany(e => e.BindAssignments).Where(b => b.HasVisualStateKeptValue)) { Write("        this->" + keptBinding.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = false;\r\n"); }
  foreach(KeyValuePair<int, List<PhaseAssignment>> kvp in bindUniverse.PhaseAssignments.Where(kvp => kvp.Key != 0).OrderBy(kvp => kvp.Key)) 
  { 
      foreach(PhaseAssignment phase in kvp.Value) 
@@ -1536,6 +1543,7 @@ this.Write(" ");
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
 
 this.Write(";\r\n");
+             if (bindAssignment.HasVisualStateKeptValue) { Write("    bool " + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = false;\r\n"); }
 
                      }
                  }
@@ -2231,6 +2239,19 @@ this.Write("::DependencyProperty^ prop)\r\n                    {\r\n");
 this.Write("                        if (this->IsInitialized())\r\n                        {\r\n  " +
         "                          // Update Two Way binding\r\n");
 
+                     if (ba.HasVisualStateKeptValue) { 
+this.Write("                            this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba)));
+
+this.Write(";\r\n");
+             Write("                            this->" + ba.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = true;\r\n");
+
+                     } 
                      MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
                      if (bindBackStep != null)
                      {
@@ -2598,6 +2619,20 @@ this.Write(");\r\n");
 this.Write("        }\r\n");
 
      } else { 
+         if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { 
+this.Write("        this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(";\r\n");
+             Write("        this->" + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = true;\r\n");
+
+             value = "this->" + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName();
+         }
          if (element.NeedsNullCheckBeforeSetValue) {
 this.Write("        if (this->");
 
@@ -2655,7 +2690,7 @@ this.Write(");\r\n");
              PopIndent();
 this.Write("        }\r\n");
 
-             if (includeDeferredSet && element.CanBeInstantiatedLater) { 
+             if (includeDeferredSet && element.IsLoadDeferred) { 
 this.Write("        else\r\n        {\r\n            this->");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));

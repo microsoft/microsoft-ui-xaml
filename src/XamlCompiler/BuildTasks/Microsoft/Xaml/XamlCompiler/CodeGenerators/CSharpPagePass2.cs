@@ -849,6 +849,7 @@ this.Write(" ");
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
 
 this.Write(";\r\n");
+             if (bindAssignment.HasVisualStateKeptValue) { Write("            private bool " + bindAssignment.ObjectDeferredAssignmentCodeName.CSharpName() + "Set;\r\n"); }
 
                      }
                  }
@@ -1149,12 +1150,18 @@ this.Write(";\r\n");
                  if (element.CanBeInstantiatedLater && (element.HasBindAssignments || element.HasBoundEventAssignments))
                  {
                      // In Connect() we update non-load assignments first, 
+                     // Visual state content can connect before the initial update; its kept value is applied only after it.
+                     bool replayAfterInitialize = !element.IsLoadDeferred;
+                     if (replayAfterInitialize) { PushIndent(Indent.TwoTabs); Write("                if (this.initialized)\r\n                {\r\n"); PushIndent(); }
                      foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) 
                      { 
+             if (replayAfterInitialize) { Write("                if (this." + ba.ObjectDeferredAssignmentCodeName.CSharpName() + "Set)\r\n                {\r\n"); PushIndent(); }
                          PushIndent(Indent.TwoTabs); 
                          Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false); 
                          PopIndent(); 
+             if (replayAfterInitialize) { PopIndent(); Write("                }\r\n"); }
                      } 
+                     if (replayAfterInitialize) { PopIndent(); Write("                }\r\n"); PopIndent(); }
                  }
                  if (element.TwoWayBindAssignments.Any()) { 
 this.Write("                        this.bindingsTracking.RegisterTwoWayListener_");
@@ -1188,7 +1195,7 @@ this.Write(");\r\n                        }\r\n");
 
                      } 
                  } 
-                 if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
+                 if (element.IsLoadDeferred && element.HasRootNamedElementStep) { 
 this.Write("                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global:" +
         ":System.Action(() =>\r\n                        {\r\n");
 
@@ -1571,6 +1578,7 @@ this.Write(", 1 << phase);\r\n            }\r\n\r\n            public void Recyc
 this.Write("                this.bindingsTracking.ReleaseAllListeners();\r\n");
 
              }
+             foreach (var keptBinding in bindUniverse.BoundElements.SelectMany(e => e.BindAssignments).Where(b => b.HasVisualStateKeptValue)) { Write("                this." + keptBinding.ObjectDeferredAssignmentCodeName.CSharpName() + "Set = false;\r\n"); }
  foreach(KeyValuePair<int, List<PhaseAssignment>> kvp in bindUniverse.PhaseAssignments.Where(kvp => kvp.Key != 0).OrderBy(kvp => kvp.Key)) 
  { 
      foreach(PhaseAssignment phase in kvp.Value) 
@@ -2726,6 +2734,19 @@ this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
 
 this.Write("()\r\n            {\r\n                if (this.initialized)\r\n                {\r\n");
 
+             if (ba.HasVisualStateKeptValue) { 
+this.Write("                    this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba)));
+
+this.Write(";\r\n");
+             Write("                    this." + ba.ObjectDeferredAssignmentCodeName.CSharpName() + "Set = true;\r\n");
+
+             } 
              MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
              if (bindBackStep != null)
              {
@@ -3250,6 +3271,20 @@ this.Write(");\r\n");
 this.Write("                }\r\n");
 
          } else { 
+             if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { 
+this.Write("                this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(";\r\n");
+             Write("                this." + bindAssignment.ObjectDeferredAssignmentCodeName.CSharpName() + "Set = true;\r\n");
+
+                 value = "this." + bindAssignment.ObjectDeferredAssignmentCodeName.CSharpName();
+             }
              if (element.NeedsNullCheckBeforeSetValue) { 
 this.Write("                if (");
 
@@ -3306,7 +3341,7 @@ this.Write(");\r\n");
                  PopIndent();
 this.Write("                }\r\n");
 
-                 if (includeDeferredSet && element.CanBeInstantiatedLater) { 
+                 if (includeDeferredSet && element.IsLoadDeferred) { 
 this.Write("                else\r\n                {\r\n                    this.");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
