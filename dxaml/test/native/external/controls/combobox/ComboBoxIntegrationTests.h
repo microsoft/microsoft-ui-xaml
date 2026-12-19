@@ -433,8 +433,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validate that it's possible to disable the shadow on ComboBox.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateEditableCancelKeepsSelectedItemAfterInsertWhileOpen)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Escape preserves the selected item when an item is inserted before it while the editable ComboBox drop-down is open.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateCancelKeepsSelectedItemAfterInsertWhileOpen)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Escape preserves the selected item when an item is inserted before it while the non-editable ComboBox drop-down is open.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableCancelAfterClearWhileOpen)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Escape doesn't select the stale pre-reset index after the items of an open editable ComboBox are cleared.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateCancelAfterReplaceAllWithFewerItemsWhileOpen)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Escape doesn't select the stale pre-reset index after the items of an open non-editable ComboBox are replaced with fewer items.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateRestoreOnCancelIndexResetOnClose)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that opening a ComboBox, picking an item, opening it again, and then closing without selecting anything doesn't revert the selection back to the first index.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableCancelKeepsSelectedItemAfterInsertAndEscape)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing Escape on an editable ComboBox's drop-down keeps the selected item after an item was inserted before it (GitHub issue #9654).")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableCancelKeepsSelectedItemAfterInsertAndClickOutside)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that clicking outside an editable ComboBox's drop-down keeps the selected item after an item was inserted before it (GitHub issue #9654).")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableCancelKeepsSelectedItemAfterRemoveAndEscape)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing Escape on an editable ComboBox's drop-down keeps the selected item after an item was removed before it (GitHub issue #9654).")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ValidateEditableComboBoxHasLightDismissLayer)
@@ -451,6 +479,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         void CanNavigateAscendingComboBoxes(InputDevice device);
 
         xaml_controls::ComboBox^ SetupBasicComboBoxTest(UINT numberOfItems = 5, bool adjustMargin = true, bool isEditable = false);
+        void ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
+            std::function<void(Platform::Collections::Vector<Platform::String^>^)> changeItems,
+            int expectedIndex,
+            ComboBoxHelper::CloseMethod closeMethod);
+        void ValidateCancelKeepsSelectedItemAfterInsertWhileOpenHelper(bool isEditable);
+        void ValidateCancelAfterResetWhileOpenHelper(
+            bool isEditable,
+            std::function<void(Platform::Collections::Vector<Platform::String^>^)> resetItems);
         xaml_controls::ComboBox^ SetupAscendingComboBoxTest(UINT numberOfItems = 50);
 
         void EventsContinuallyHandledOnPressAndHold(Platform::String^ keyDownSequence, Platform::String^ keyUpSequence);
