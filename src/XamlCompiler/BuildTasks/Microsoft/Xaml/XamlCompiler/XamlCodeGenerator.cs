@@ -16,6 +16,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
         XamlSchemaCodeInfo _schemaInfo;
 
         internal bool? GenerateTypeInfoOverride { get; set; }
+        internal bool AppDeclaresNonPublicAccessibility { get; set; }
 
         public XamlCodeGenerator(Language language, bool isPass1, XamlProjectInfo projectInfo, XamlSchemaCodeInfo schemaInfo)
         {
@@ -159,7 +160,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                 new TypeInfoDefinition(_projectInfo, _schemaInfo) {
                     AppXamlInfo = appXamlInfo,
                     IsPass1 = _isPass1,
-                    GenerateTypeInfoOverride = GenerateTypeInfoOverride
+                    GenerateTypeInfoOverride = GenerateTypeInfoOverride,
+                    AppDeclaresNonPublicAccessibility = AppDeclaresNonPublicAccessibility
                 });
             return codeGenerator.TransformText();
         }

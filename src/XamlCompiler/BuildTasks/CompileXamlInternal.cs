@@ -62,6 +62,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         private string _xamlPlatformString = null;
 
         private XamlCodeGenerator _codeGenerator;
+        private bool _appDeclaresNonPublicAccessibility;
         internal IList<string> _generatedCodeFiles = new List<string>();
         internal IList<string> _generatedXamlFiles = new List<string>();
         internal IList<string> _generatedXbfFiles = new List<string>();
@@ -716,8 +717,52 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 // if we can't restore a saved XamlTypeInfo backup file then return false.
                 bool ret = FileHelpers.RestoreBackupFile(xamlTypeInfoFile);
                 PerformanceUtility.FireCodeMarker(CodeMarkerEvent.perfXC_RestoredTypeInfoBackup);
-                return ret;
+                return ret && IsRestoredAppAccessibilityCurrent(xamlTypeInfoFile);
             }
+        }
+
+        // Changing App.xaml.cs between 'partial class App' and 'internal partial class App' doesn't change the
+        // compiled metadata, so the assembly fingerprint can't see it. Regenerate when the restored App partial no
+        // longer matches the code-behind.
+        private bool IsRestoredAppAccessibilityCurrent(string xamlTypeInfoFile)
+        {
+            bool isVisualBasic = Language.Name == ProgrammingLanguage.VB;
+            if (!isVisualBasic && Language.Name != ProgrammingLanguage.CSharp)
+            {
+                return true;
+            }
+
+            TaskItemFilename appItem = SourceFileManager.ProjectXamlTaskItems.FirstOrDefault(tif => tif.IsApplication);
+            if (appItem == null)
+            {
+                return true;
+            }
+
+            string contents;
+            try
+            {
+                contents = File.ReadAllText(xamlTypeInfoFile);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return false;
+            }
+
+            if (!AppCodeBehindAccessibility.TryReadGeneratedAppDeclaration(contents, isVisualBasic, out string appShortName, out bool generatedIsPublic))
+            {
+                return true;
+            }
+            return generatedIsPublic != AppCodeBehindDeclaresNonPublicAccessibility(appItem, appShortName);
+        }
+
+        private bool AppCodeBehindDeclaresNonPublicAccessibility(TaskItemFilename appItem, string appShortName)
+        {
+            bool isVisualBasic = Language.Name == ProgrammingLanguage.VB;
+            if (IsPass1 || (!isVisualBasic && Language.Name != ProgrammingLanguage.CSharp))
+            {
+                return false;
+            }
+            return AppCodeBehindAccessibility.CodeBehindDeclaresNonPublicApp(appItem.SourceXamlFullPath, LanguageSourceExtension, appShortName, isVisualBasic);
         }
 
         internal void UpdateGeneratedFilesLists()
@@ -1666,6 +1711,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             }
             else
             {
+                _codeGenerator.AppDeclaresNonPublicAccessibility = _appDeclaresNonPublicAccessibility;
                 codeFiles = _codeGenerator.GenerateTypeInfo(_typeInfoCollector.AppXamlInfo);
             }
             PerformanceUtility.FireCodeMarker(CodeMarkerEvent.perfXC_GenerateTypeInfoEnd);
@@ -2083,6 +2129,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 {
                     // store the Application class name which is required later for TypeInfoCodeGen
                     _typeInfoCollector.AppXamlInfo = new ClassName(classFullName);
+                    _appDeclaresNonPublicAccessibility = AppCodeBehindDeclaresNonPublicAccessibility(tif, _typeInfoCollector.AppXamlInfo.ShortName);
                 }
                 else
                 {
