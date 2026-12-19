@@ -542,6 +542,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(BindingWritesDoubleBackToNullableSingleSource)
+                TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} from a double Value property writes a new value back to a float? (IReference<Single>) property of an ICustomPropertyProvider source as a float, as it does for a double? property; a second Value bound to the same float? property follows it.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingWritesDoubleBackToNullableSingleDependencyProperty)
+                TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} from a double Value property writes a new value back to an IReference<Single> dependency property as a float.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingWriteBackToNullableSourceKeepsConverterTargetTypeAndNull)
+                TEST_METHOD_PROPERTY(L"Description", L"For a float? property of an ICustomPropertyProvider source, a user converter's ConvertBack still gets the target type Object and its double is written back as a float; null is still written back.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingWriteBackToNullableIntSkipsNaNAndOutOfRange)
+                TEST_METHOD_PROPERTY(L"Description", L"NaN and 1e12 written back from a double property are not written to an int? (IReference<Int32>) source, through ICustomPropertyProvider or a dependency property; a double that fits is written as an int.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingWriteBackToNullableIntRejectsOutOfRangeInt64)
+                TEST_METHOD_PROPERTY(L"Description", L"An Int64 value above Int32.MaxValue written back from an object property (Tag) is not written to an int? property of an ICustomPropertyProvider source; an Int32 value is.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingWriteBackUInt64ToNullableInt64IsExact)
+                TEST_METHOD_PROPERTY(L"Description", L"A UInt64 of 2^53 + 1 written back from an object property (Tag) to a long? property (ICustomPropertyProvider and IReference<Int64> dependency property) is stored exactly, not rounded through double.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingWriteBackInt64ToNullableInt64IsExact)
+                TEST_METHOD_PROPERTY(L"Description", L"An Int64 of 2^53 + 1 written back from Tag to a long? property of an ICustomPropertyProvider source is stored exactly.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingWriteBackUInt64AboveInt64MaxToNullableInt64KeepsValue)
+                TEST_METHOD_PROPERTY(L"Description", L"A UInt64 above Int64.MaxValue written back from Tag to a long? property of an ICustomPropertyProvider source is not written; the property keeps its value.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingWritesDoubleBackToNullableSourceWithoutMetadata)
+                TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} writes a double back to a short? (IReference<Int16>) property of an ICustomPropertyProvider source as a short when the app's metadata provider has no entry for IReference<Int16>.")
+            END_TEST_METHOD()
+
         private:
         };
 

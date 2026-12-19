@@ -219,6 +219,56 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("Description", "A TwoWay {Binding} of NumberBox.Value to a float? property of a C# view model (no [Bindable], no XAML entry for float?) writes the new value back, so a second NumberBox bound to it follows. Clearing a NumberBox bound to an int? property (Value NaN) leaves the property unchanged.")]
+        public void VerifyTwoWayBindingWritesValueToNullableProperties()
+        {
+            var viewModel = new NullableNumbersViewModel { Rate = 3f, Count = 4 };
+            NumberBox rateBox1 = null;
+            NumberBox rateBox2 = null;
+            NumberBox countBox = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                NumberBox MakeBox(string path)
+                {
+                    var box = new NumberBox();
+                    box.SetBinding(NumberBox.ValueProperty, new Data.Binding
+                    {
+                        Path = new PropertyPath(path),
+                        Mode = Data.BindingMode.TwoWay,
+                        UpdateSourceTrigger = Data.UpdateSourceTrigger.PropertyChanged,
+                    });
+                    return box;
+                }
+
+                rateBox1 = MakeBox(nameof(NullableNumbersViewModel.Rate));
+                rateBox2 = MakeBox(nameof(NullableNumbersViewModel.Rate));
+                countBox = MakeBox(nameof(NullableNumbersViewModel.Count));
+                var panel = new StackPanel { DataContext = viewModel };
+                panel.Children.Add(rateBox1);
+                panel.Children.Add(rateBox2);
+                panel.Children.Add(countBox);
+                Content = panel;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(3.0, rateBox1.Value, "The float? value reaches NumberBox.Value.");
+
+                rateBox1.Value = 5;
+                Verify.IsTrue(viewModel.Rate == 5f, $"NumberBox.Value 5 is written back to the float? property (actual {viewModel.Rate}).");
+                Verify.AreEqual(5.0, rateBox2.Value, "The second NumberBox bound to the float? property follows it.");
+
+                countBox.Value = double.NaN;
+                Verify.IsTrue(viewModel.Count == 4, $"A cleared NumberBox (NaN) leaves the int? property unchanged (actual {viewModel.Count}).");
+
+                countBox.Value = 9;
+                Verify.IsTrue(viewModel.Count == 9, $"NumberBox.Value 9 is written back to the int? property (actual {viewModel.Count}).");
+            });
+        }
+
         private NumberBox SetupNumberBox()
         {
             NumberBox numberBox = null;
@@ -230,5 +280,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             return numberBox;
         }
+    }
+
+    // A plain C# view model, as in the report: no [Bindable], so {Binding} reaches it through ICustomPropertyProvider.
+    public sealed class NullableNumbersViewModel : global::System.ComponentModel.INotifyPropertyChanged
+    {
+        private float? _rate;
+        private int? _count;
+
+        public event global::System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+        public float? Rate { get => _rate; set { _rate = value; Raise(nameof(Rate)); } }
+        public int? Count { get => _count; set { _count = value; Raise(nameof(Count)); } }
+
+        private void Raise(string name) => PropertyChanged?.Invoke(this, new global::System.ComponentModel.PropertyChangedEventArgs(name));
     }
 }

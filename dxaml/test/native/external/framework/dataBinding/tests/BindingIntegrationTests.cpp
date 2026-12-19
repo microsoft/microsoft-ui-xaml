@@ -22,6 +22,10 @@
 #include <DataStructureHolder.h>
 #include <CustomTypeMetadataProvider.h>
 #include <Converter.h>
+#include <XamlMetadataProviderOverrider.h>
+#include <NullablePropertiesButton.h>
+#include <functional>
+#include "CustomTypes.XamlTypeInfo.g.h"
 #include "..\..\FrameworkTestHelpers.h"
 
 using namespace Platform;
@@ -7746,6 +7750,394 @@ namespace Framework { namespace DataBinding {
         VERIFY_IS_TRUE(targetTagWasSet);
         VERIFY_IS_TRUE(tagIsBindingValue);
         VERIFY_IS_TRUE(hasBindingExpression);
+    }
+
+    // A view model reached through ICustomPropertyProvider, like a C# object without [Bindable]. Rate is a float?
+    // (IReference<Single>), Price a double? (IReference<Double>), Count an int?, Small a short? and Id a long?. Like a typed C#
+    // setter, each setter takes only null or a box of exactly its type.
+    ref class NullableNumbersSource sealed : public ICustomPropertyProvider, public INotifyPropertyChanged
+    {
+    public:
+        property IBox<float>^ Rate;
+        property IBox<double>^ Price;
+        property IBox<int>^ Count;
+        property IBox<int16>^ Small;
+        property IBox<int64>^ Id;
+
+        virtual event PropertyChangedEventHandler^ PropertyChanged;
+
+        void Raise(String^ name)
+        {
+            PropertyChanged(this, ref new PropertyChangedEventArgs(name));
+        }
+
+        virtual ICustomProperty^ GetCustomProperty(String^ name)
+        {
+            if (name == L"Rate")
+            {
+                return ref new CustomProperty(ref new PropertyInfo(name, ReferenceTypeName(L"Windows.Foundation.IReference`1<Single>"),
+                    ref new PropertyGetValue([](Object^ target) -> Object^ { return safe_cast<NullableNumbersSource^>(target)->Rate; }),
+                    ref new PropertySetValue([](Object^ target, Object^ value) { safe_cast<NullableNumbersSource^>(target)->Rate = safe_cast<IBox<float>^>(value); })));
+            }
+            if (name == L"Price")
+            {
+                return ref new CustomProperty(ref new PropertyInfo(name, ReferenceTypeName(L"Windows.Foundation.IReference`1<Double>"),
+                    ref new PropertyGetValue([](Object^ target) -> Object^ { return safe_cast<NullableNumbersSource^>(target)->Price; }),
+                    ref new PropertySetValue([](Object^ target, Object^ value) { safe_cast<NullableNumbersSource^>(target)->Price = safe_cast<IBox<double>^>(value); })));
+            }
+            if (name == L"Count")
+            {
+                return ref new CustomProperty(ref new PropertyInfo(name, ReferenceTypeName(L"Windows.Foundation.IReference`1<Int32>"),
+                    ref new PropertyGetValue([](Object^ target) -> Object^ { return safe_cast<NullableNumbersSource^>(target)->Count; }),
+                    ref new PropertySetValue([](Object^ target, Object^ value) { safe_cast<NullableNumbersSource^>(target)->Count = safe_cast<IBox<int>^>(value); })));
+            }
+            if (name == L"Small")
+            {
+                return ref new CustomProperty(ref new PropertyInfo(name, ReferenceTypeName(L"Windows.Foundation.IReference`1<Int16>"),
+                    ref new PropertyGetValue([](Object^ target) -> Object^ { return safe_cast<NullableNumbersSource^>(target)->Small; }),
+                    ref new PropertySetValue([](Object^ target, Object^ value) { safe_cast<NullableNumbersSource^>(target)->Small = safe_cast<IBox<int16>^>(value); })));
+            }
+            if (name == L"Id")
+            {
+                return ref new CustomProperty(ref new PropertyInfo(name, ReferenceTypeName(L"Windows.Foundation.IReference`1<Int64>"),
+                    ref new PropertyGetValue([](Object^ target) -> Object^ { return safe_cast<NullableNumbersSource^>(target)->Id; }),
+                    ref new PropertySetValue([](Object^ target, Object^ value) { safe_cast<NullableNumbersSource^>(target)->Id = safe_cast<IBox<int64>^>(value); })));
+            }
+            return nullptr;
+        }
+
+        virtual ICustomProperty^ GetIndexedProperty(String^, wxaml_interop::TypeName)
+        {
+            return nullptr;
+        }
+
+        virtual String^ GetStringRepresentation()
+        {
+            return L"NullableNumbersSource";
+        }
+
+        virtual property wxaml_interop::TypeName Type
+        {
+            wxaml_interop::TypeName get()
+            {
+                wxaml_interop::TypeName typeName = { L"Object", wxaml_interop::TypeKind::Primitive };
+                return typeName;
+            }
+        }
+
+    private:
+        static wxaml_interop::TypeName ReferenceTypeName(String^ name)
+        {
+            wxaml_interop::TypeName typeName = { name, wxaml_interop::TypeKind::Metadata };
+            return typeName;
+        }
+    };
+
+    // Passes values through and records the target type of the last ConvertBack call.
+    ref class TargetTypeRecordingConverter sealed : public IValueConverter
+    {
+    public:
+        property String^ LastConvertBackTargetType;
+
+        virtual Object^ Convert(Object^ value, wxaml_interop::TypeName, Object^, String^)
+        {
+            return value;
+        }
+
+        virtual Object^ ConvertBack(Object^ value, wxaml_interop::TypeName targetType, Object^, String^)
+        {
+            LastConvertBackTargetType = targetType.Name;
+            return value;
+        }
+    };
+
+    // Installs the test metadata provider (it describes IReference<Single>/IReference<Int32> as boxed Single/Int32, as
+    // the XAML compiler does for float?/int?), creates a NullableNumbersSource and a NullablePropertiesButton as
+    // sources, and runs body on the UI thread with them and a StackPanel in the window.
+    static void RunNullableWriteBackScenario(std::function<void(NullableNumbersSource^, NullablePropertiesButton^, StackPanel^)> body)
+    {
+        std::unique_ptr<XamlMetadataProviderOverrider> provider;
+        NullableNumbersSource^ viewModel = nullptr;
+        NullablePropertiesButton^ dependencySource = nullptr;
+        StackPanel^ root = nullptr;
+        auto resetDPs = wil::scope_exit([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                viewModel = nullptr;
+                dependencySource = nullptr;
+                root = nullptr;
+                NullablePropertiesButton::ResetDPs();
+                provider.reset();
+            });
+        });
+
+        RunOnUIThread([&]()
+        {
+            provider.reset(new XamlMetadataProviderOverrider(ref new MetadataProvider));
+            NullablePropertiesButton::InitDPs();
+            viewModel = ref new NullableNumbersSource();
+            dependencySource = ref new NullablePropertiesButton();
+            root = ref new StackPanel();
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            body(viewModel, dependencySource, root);
+        });
+    }
+
+    // Returns a new element of type T with property bound TwoWay to path on source (UpdateSourceTrigger PropertyChanged).
+    template <typename T>
+    static T^ MakeTwoWayTarget(DependencyProperty^ property, String^ path, Object^ source, IValueConverter^ converter = nullptr)
+    {
+        auto target = ref new T();
+        auto binding = ref new Binding();
+        binding->Path = ref new PropertyPath(path);
+        binding->Mode = BindingMode::TwoWay;
+        binding->UpdateSourceTrigger = UpdateSourceTrigger::PropertyChanged;
+        binding->Source = source;
+        binding->Converter = converter;
+        target->SetBinding(property, binding);
+        return target;
+    }
+
+    void BindingIntegrationTests::BindingWritesDoubleBackToNullableSingleSource()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^ root)
+        {
+            viewModel->Rate = 3.0f;
+            viewModel->Price = 3.0;
+            auto rateSlider = MakeTwoWayTarget<Slider>(RangeBase::ValueProperty, L"Rate", viewModel);
+            auto rateSlider2 = MakeTwoWayTarget<Slider>(RangeBase::ValueProperty, L"Rate", viewModel);
+            auto priceSlider = MakeTwoWayTarget<Slider>(RangeBase::ValueProperty, L"Price", viewModel);
+            root->Children->Append(rateSlider);
+            root->Children->Append(rateSlider2);
+            root->Children->Append(priceSlider);
+
+            LOG_OUTPUT(L"Source to target: the float? and double? values reach the double Value property.");
+            VERIFY_ARE_EQUAL(3.0, rateSlider->Value);
+            VERIFY_ARE_EQUAL(3.0, priceSlider->Value);
+
+            LOG_OUTPUT(L"Target to source: a double written back to a double? source property.");
+            priceSlider->Value = 6;
+            VERIFY_IS_NOT_NULL(viewModel->Price);
+            VERIFY_ARE_EQUAL(6.0, viewModel->Price->Value);
+
+            LOG_OUTPUT(L"Target to source: a double written back to a float? property of an ICustomPropertyProvider is converted to float.");
+            rateSlider->Value = 5;
+            VERIFY_IS_NOT_NULL(viewModel->Rate);
+            VERIFY_ARE_EQUAL(5.0f, viewModel->Rate->Value);
+
+            LOG_OUTPUT(L"The other Value bound to the same float? property follows the source.");
+            viewModel->Raise(L"Rate");
+            VERIFY_ARE_EQUAL(5.0, rateSlider2->Value);
+        });
+    }
+
+    void BindingIntegrationTests::BindingWritesDoubleBackToNullableSingleDependencyProperty()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^, NullablePropertiesButton^ dependencySource, StackPanel^ root)
+        {
+            dependencySource->NullableSingle = 3.0f;
+            auto slider = MakeTwoWayTarget<Slider>(RangeBase::ValueProperty, L"NullableSingle", dependencySource);
+            root->Children->Append(slider);
+            VERIFY_ARE_EQUAL(3.0, slider->Value);
+
+            LOG_OUTPUT(L"Target to source: a double written back to an IReference<Single> dependency property is converted to float.");
+            slider->Value = 7;
+            VERIFY_IS_NOT_NULL(dependencySource->NullableSingle);
+            VERIFY_ARE_EQUAL(7.0f, dependencySource->NullableSingle->Value);
+        });
+    }
+
+    void BindingIntegrationTests::BindingWriteBackToNullableSourceKeepsConverterTargetTypeAndNull()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^ root)
+        {
+            viewModel->Rate = 3.0f;
+            auto converter = ref new TargetTypeRecordingConverter();
+            auto slider = MakeTwoWayTarget<Slider>(RangeBase::ValueProperty, L"Rate", viewModel, converter);
+            root->Children->Append(slider);
+
+            LOG_OUTPUT(L"With a pass-through converter, ConvertBack gets the target type Object and its double is converted to float.");
+            slider->Value = 8;
+            VERIFY_ARE_EQUAL(0, String::CompareOrdinal(L"Object", converter->LastConvertBackTargetType));
+            VERIFY_IS_NOT_NULL(viewModel->Rate);
+            VERIFY_ARE_EQUAL(8.0f, viewModel->Rate->Value);
+
+            LOG_OUTPUT(L"Null is still written back to a float? property.");
+            auto tagHolder = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Rate", viewModel);
+            tagHolder->Tag = nullptr;
+            VERIFY_IS_NULL(viewModel->Rate);
+        });
+    }
+
+    void BindingIntegrationTests::BindingWriteBackToNullableIntSkipsNaNAndOutOfRange()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^ dependencySource, StackPanel^ root)
+        {
+            // Width is a double that accepts NaN, like NumberBox.Value when the box is cleared.
+            viewModel->Count = 4;
+            dependencySource->NullableInt32 = 4;
+            auto countTarget = MakeTwoWayTarget<Button>(FrameworkElement::WidthProperty, L"Count", viewModel);
+            auto int32DPTarget = MakeTwoWayTarget<Button>(FrameworkElement::WidthProperty, L"NullableInt32", dependencySource);
+            root->Children->Append(countTarget);
+            root->Children->Append(int32DPTarget);
+            VERIFY_ARE_EQUAL(4.0, countTarget->Width);
+            VERIFY_ARE_EQUAL(4.0, int32DPTarget->Width);
+
+            LOG_OUTPUT(L"NaN and 1e12 can't be an int, so an int? (IReference<Int32>) source keeps its value.");
+            for (double value : { std::numeric_limits<double>::quiet_NaN(), 1e12 })
+            {
+                countTarget->Width = value;
+                int32DPTarget->Width = value;
+                VERIFY_IS_NOT_NULL(viewModel->Count);
+                VERIFY_ARE_EQUAL(4, viewModel->Count->Value);
+                VERIFY_IS_NOT_NULL(dependencySource->NullableInt32);
+                VERIFY_ARE_EQUAL(4, dependencySource->NullableInt32->Value);
+            }
+
+            LOG_OUTPUT(L"A double that fits is written back to the int? source as an int.");
+            countTarget->Width = 9;
+            int32DPTarget->Width = 9;
+            VERIFY_IS_NOT_NULL(viewModel->Count);
+            VERIFY_ARE_EQUAL(9, viewModel->Count->Value);
+            VERIFY_IS_NOT_NULL(dependencySource->NullableInt32);
+            VERIFY_ARE_EQUAL(9, dependencySource->NullableInt32->Value);
+        });
+    }
+
+    void BindingIntegrationTests::BindingWriteBackToNullableIntRejectsOutOfRangeInt64()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^)
+        {
+            // Tag is an object property, so it can hold an Int64. (The dependency property path uses the same
+            // IsRepresentableAsNullableValue check and is covered with NaN/1e12 by BindingWriteBackToNullableIntSkipsNaNAndOutOfRange.)
+            viewModel->Count = 4;
+            auto countTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Count", viewModel);
+
+            LOG_OUTPUT(L"Positive control: a correctly typed Int32 writes back to the int? source.");
+            countTarget->Tag = 7;
+            VERIFY_IS_NOT_NULL(viewModel->Count);
+            VERIFY_ARE_EQUAL(7, viewModel->Count->Value);
+
+            LOG_OUTPUT(L"An Int64 above Int32.MaxValue is not written to the int? source.");
+            countTarget->Tag = static_cast<int64>(2147483648LL);
+            VERIFY_IS_NOT_NULL(viewModel->Count);
+            VERIFY_ARE_EQUAL(7, viewModel->Count->Value);
+
+            // The targets stay out of the visual tree: a Button in the tree whose Tag held a 64-bit integer box left the
+            // test host unable to finish its next render tick in suite runs (all assertions passed; the same
+            // ICustomPropertyProvider code path as on main).
+            countTarget->ClearValue(FrameworkElement::TagProperty);
+        });
+    }
+
+    // 2^53 + 1: the smallest positive integer a double can't hold.
+    static const int64 c_twoPow53PlusOne = 9007199254740993LL;
+
+    void BindingIntegrationTests::BindingWriteBackUInt64ToNullableInt64IsExact()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^ dependencySource, StackPanel^)
+        {
+            viewModel->Id = 1LL;
+            dependencySource->NullableInt64 = 1LL;
+            auto idTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Id", viewModel);
+            auto int64DPTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"NullableInt64", dependencySource);
+
+            LOG_OUTPUT(L"A UInt64 of 2^53 + 1 is written back to a long? property exactly (not rounded through double).");
+            idTarget->Tag = static_cast<uint64>(c_twoPow53PlusOne);
+            int64DPTarget->Tag = static_cast<uint64>(c_twoPow53PlusOne);
+            VERIFY_IS_NOT_NULL(viewModel->Id);
+            VERIFY_ARE_EQUAL(c_twoPow53PlusOne, viewModel->Id->Value);
+            VERIFY_IS_NOT_NULL(dependencySource->NullableInt64);
+            VERIFY_ARE_EQUAL(c_twoPow53PlusOne, dependencySource->NullableInt64->Value);
+
+            // The targets stay out of the visual tree: a Button in the tree whose Tag held a 64-bit integer box left the
+            // test host unable to finish its next render tick in suite runs (all assertions passed; the same
+            // ICustomPropertyProvider code path as on main).
+            idTarget->ClearValue(FrameworkElement::TagProperty);
+            int64DPTarget->ClearValue(FrameworkElement::TagProperty);
+        });
+    }
+
+    void BindingIntegrationTests::BindingWriteBackInt64ToNullableInt64IsExact()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^)
+        {
+            // ICustomPropertyProvider path only; the dependency property path is covered by
+            // BindingWriteBackUInt64ToNullableInt64IsExact (see BindingWriteBackToNullableIntRejectsOutOfRangeInt64).
+            viewModel->Id = 1LL;
+            auto idTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Id", viewModel);
+
+            LOG_OUTPUT(L"An Int64 of 2^53 + 1 is written back to a long? property exactly.");
+            idTarget->Tag = c_twoPow53PlusOne;
+            VERIFY_IS_NOT_NULL(viewModel->Id);
+            VERIFY_ARE_EQUAL(c_twoPow53PlusOne, viewModel->Id->Value);
+
+            // The targets stay out of the visual tree: a Button in the tree whose Tag held a 64-bit integer box left the
+            // test host unable to finish its next render tick in suite runs (all assertions passed; the same
+            // ICustomPropertyProvider code path as on main).
+            idTarget->ClearValue(FrameworkElement::TagProperty);
+        });
+    }
+
+    void BindingIntegrationTests::BindingWriteBackUInt64AboveInt64MaxToNullableInt64KeepsValue()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^)
+        {
+            // ICustomPropertyProvider path only; see BindingWriteBackToNullableIntRejectsOutOfRangeInt64.
+            viewModel->Id = 5LL;
+            auto idTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Id", viewModel);
+
+            LOG_OUTPUT(L"A UInt64 above Int64.MaxValue is not written to a long? property; it keeps its value.");
+            idTarget->Tag = static_cast<uint64>(9223372036854775808ULL);
+            VERIFY_IS_NOT_NULL(viewModel->Id);
+            VERIFY_ARE_EQUAL(5LL, viewModel->Id->Value);
+
+            // The targets stay out of the visual tree: a Button in the tree whose Tag held a 64-bit integer box left the
+            // test host unable to finish its next render tick in suite runs (all assertions passed; the same
+            // ICustomPropertyProvider code path as on main).
+            idTarget->ClearValue(FrameworkElement::TagProperty);
+        });
+    }
+
+    void BindingIntegrationTests::BindingWritesDoubleBackToNullableSourceWithoutMetadata()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^ root)
+        {
+            // The metadata provider has no IReference<Int16> entry, like an app whose XAML uses no short? property.
+            viewModel->Small = static_cast<int16>(3);
+            auto slider = MakeTwoWayTarget<Slider>(RangeBase::ValueProperty, L"Small", viewModel);
+            root->Children->Append(slider);
+            VERIFY_ARE_EQUAL(3.0, slider->Value);
+
+            LOG_OUTPUT(L"Target to source: a double written back to a short? (IReference<Int16>) property unknown to the metadata provider is converted to short.");
+            slider->Value = 5;
+            VERIFY_IS_NOT_NULL(viewModel->Small);
+            VERIFY_ARE_EQUAL(static_cast<int16>(5), viewModel->Small->Value);
+        });
     }
 
 } } } } } }
