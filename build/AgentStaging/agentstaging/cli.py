@@ -232,8 +232,13 @@ LOCK_KEY = "validation"
 LOCK_STALE_HOURS = 6
 
 
-def acquire_validation_lock(store, run_id, now):
-    """One validation run at a time across stages (ADO exclusive locks are released between stages)."""
+def acquire_validation_lock(store, run_id, now, holder_status=None):
+    """One validation run at a time across stages (ADO exclusive locks are released between stages).
+
+    `holder_status(run_id)` returns "running", "completed" or None (unknown). A running holder keeps the lock however
+    old it is (a long build must not be validated twice); a completed holder that never released (crashed) gives it up
+    at once. Unknown falls back to the LOCK_STALE_HOURS age.
+    """
     from datetime import timedelta
     from .models import parse_iso
     from .store import ConflictError
@@ -247,20 +252,81 @@ def acquire_validation_lock(store, run_id, now):
         except ConflictError:
             return False, "another validation run took the lock"
     held = stored.value
-    stale = parse_iso(held["at"]) + timedelta(hours=LOCK_STALE_HOURS) < now
-    if held.get("released") or stale or held.get("runId") == str(run_id):
+    holder = held.get("runId")
+    status = None
+    if not held.get("released") and holder != str(run_id) and holder_status is not None:
+        try:
+            status = holder_status(holder)
+        except Exception:  # noqa: BLE001 - unknown status falls back to the age rule
+            status = None
+    aged = parse_iso(held["at"]) + timedelta(hours=LOCK_STALE_HOURS) < now
+    stale = status == "completed" or (status is None and aged)
+    if held.get("released") or stale or holder == str(run_id):
         try:
             store.replace("locks", LOCK_KEY, record, stored.etag)
-            return True, "took over a stale lock" if stale and not held.get("released") else ""
+            return True, f"took over the lock of finished run {holder}" if stale and not held.get("released") else ""
         except ConflictError:
             return False, "another validation run took the lock"
-    return False, f"validation run {held.get('runId')} is in progress"
+    return False, f"validation run {holder} is in progress"
 
 
-def release_validation_lock(store, run_id, now):
+def _ado_run_status(ado):
+    """holder_status for acquire_validation_lock, backed by the ADO build API."""
+    if ado is None:
+        return None
+
+    def status(run_id):
+        if not str(run_id).isdigit():
+            return None
+        build = ado.get_build(int(run_id)) or {}
+        state = str(build.get("status", "")).lower()
+        if not state:
+            return None
+        return "completed" if state == "completed" else "running"
+    return status
+
+
+def release_validation_lock(store, run_id, now, reason=""):
+    """Release the lock only while it still names `run_id`; the ETag write never touches another run's lock."""
+    from .store import ConflictError
+
+    for _ in range(3):
+        stored = store.get("locks", LOCK_KEY)
+        if not stored or stored.value.get("runId") != str(run_id):
+            return
+        released = dict(stored.value, released=True, releasedAt=utc_iso(now), releaseReason=reason)
+        try:
+            store.replace("locks", LOCK_KEY, released, stored.etag)
+            return
+        except ConflictError:
+            continue  # reread: someone else wrote the lock; release only if it is still ours
+    raise RuntimeError(f"could not release the validation lock for run {run_id}")
+
+
+def claim_validation_lock(store, run_id, now, last_recorded=lambda: ""):
+    """Returns how `run_id` (re)took the lock for its Finish ("named" or "after-skip"), or "" when refused, as one
+    ETag write that competes atomically with a Plan's takeover; a refusal writes nothing. "named": the lock still
+    names this run (released or not: any other run that validated since would have taken it). "after-skip": the lock
+    is released by another run and `last_recorded()` (read after the lock) still names this run, so that run took
+    the lock and skipped (a run records before it releases). The claim refreshes `at`, so it is never stale.
+    """
+    from .store import ConflictError
+
     stored = store.get("locks", LOCK_KEY)
-    if stored and stored.value.get("runId") == str(run_id):
-        store.update("locks", LOCK_KEY, lambda v: dict(v, released=True, releasedAt=utc_iso(now)))
+    if not stored:
+        return ""
+    named = stored.value.get("runId") == str(run_id)
+    after_skip = (not named and stored.value.get("releaseReason") == "plan-skip"
+                  and last_recorded() == str(run_id))
+    if not (named or after_skip):
+        return ""
+    claimed = {"runId": str(run_id), "at": utc_iso(now), "released": False,
+               "claims": int(stored.value.get("claims") or 0) + 1}
+    try:
+        store.replace("locks", LOCK_KEY, claimed, stored.etag)
+        return "named" if named else "after-skip"
+    except ConflictError:
+        return ""
 
 
 def cmd_validation_plan(args):
@@ -269,10 +335,29 @@ def cmd_validation_plan(args):
     store = _store(args)
     state = load_state(store)
     run, reason = controller.should_run(state, args.head, now_utc(), force=args.force)
+    lock_run_id = ""
     if run and args.run_id:
-        locked, why = acquire_validation_lock(store, args.run_id, now_utc())
+        _, ado, _ = _clients(args)
+        locked, why = acquire_validation_lock(store, args.run_id, now_utc(), _ado_run_status(ado))
         if not locked:
             run, reason = False, why
+        else:
+            try:
+                state = load_state(store)
+                # Actions a failed Finish left for the last recorded run still match the current state: run them now,
+                # so taking over its lock never loses them (they are dropped one by one as they run).
+                if state.lastRunId and state.lastRunId != str(args.run_id):
+                    _drain_pending_actions(store, _executor(args, store), state.lastRunId)
+                # A Finish may have recorded this head between the first read and taking the lock: decide again.
+                run, reason = controller.should_run(state, args.head, now_utc(), force=args.force)
+            except Exception:
+                release_validation_lock(store, args.run_id, now_utc(), reason="plan-failed")
+                raise
+            if run:
+                # Under --dry-run the lock lives in a scratch copy, so there is no lease for Finish to check.
+                lock_run_id = "" if args.dry_run else str(args.run_id)
+            else:
+                release_validation_lock(store, args.run_id, now_utc(), reason="plan-skip")
     commits = window(state.lkgSha or fork_base(args.head), args.head) if run else []
     selectors = set()
     if commits:
@@ -285,7 +370,7 @@ def cmd_validation_plan(args):
 
     plan = {"run": run, "reason": reason, "headSha": args.head, "lkgSha": state.lkgSha,
             "window": [c.to_dict() for c in commits], "selectors": sorted(selectors),
-            "bvtQuery": bvt_query(config.load_bvt_manifest())}
+            "bvtQuery": bvt_query(config.load_bvt_manifest()), "lockRunId": lock_run_id}
     _write_json(args.out, plan)
     print(f"##vso[task.setvariable variable=StagingRun;isOutput=true]{'true' if run else 'false'}")
     print(f"plan: run={run} reason={reason} window={len(commits)} selectors={len(selectors)}")
@@ -335,27 +420,76 @@ def cmd_validation_finish(args):
     now = now_utc()
     try:
         plan = _read_json(args.plan)
+        lease = plan.get("lockRunId")
+        claim = claim_validation_lock(store, lease, now, lambda: load_state(store).lastRunId) if lease else "unleased"
+        if not claim:
+            # A retried Finish after another run took the lock (or recorded since) must not touch state, the LKG or
+            # the lock.
+            print(f"##vso[task.logissue type=error]run {lease} no longer holds the validation lock; nothing recorded")
+            return 1
         run = build_validation_run(plan, args.results, args.run_id, args.url, now)
-        if run.result == RESULT_FAIL:
-            run.failureType = classifier.classify_run(run, classifier.DEFAULT_INFRA_SIGNATURES)
         owners = config.load_owners()
         state = load_state(store)
-        new_state, actions = _record_validation_run(store, run, state, owners, now)
-    except Exception:
-        # validation-plan took the lock for this run id; never leave it held until it goes stale (6 h).
-        # The recording error is the one to surface, so a release failure here is only logged.
-        try:
+        saved = store.get("runs", run.runId)
+        recorded = state.lastRunId == str(run.runId) and saved is not None
+        if recorded and _results_key(saved.value) != _results_key(run.to_dict()):
+            # Replacing a recorded result would have to revoke an LKG or tag and keep undelivered notifications;
+            # new results get a new run instead.
+            print(f"##vso[task.logissue type=error]run {run.runId} is already recorded with other results (jobs were "
+                  "rerun); nothing recorded. Queue a new validation run (`/staging run-now`) instead.")
             release_validation_lock(store, args.run_id, now)
+            return 1
+        if recorded:
+            # This Finish already recorded these results; only actions that have not run yet are left.
+            print(f"run {run.runId} is already recorded with these results; resuming its remaining actions")
+            run.result, run.failureType = saved.value.get("result", run.result), saved.value.get("failureType")
+            new_state, actions = state, list(saved.value.get("pendingActions") or [])
+        else:
+            if run.result == RESULT_FAIL:
+                run.failureType = classifier.classify_run(run, classifier.DEFAULT_INFRA_SIGNATURES)
+            new_state, actions = _record_validation_run(store, run, state, owners, now)
+        _write_json(args.out, run.to_dict())
+        _run_actions(store, _executor(args, store, owners, now), run.runId, actions)
+    except Exception:
+        # Never leave the lock held until it goes stale (6 h); a retry of this same Finish can take it back
+        # (claim_validation_lock) unless another run has taken it since. The original error is the one to surface,
+        # so a release failure here is only logged.
+        try:
+            release_validation_lock(store, args.run_id, now, reason="finish-failed")
         except Exception as error:  # noqa: BLE001
             print(f"##vso[task.logissue type=warning]could not release the validation lock: {error}")
         raise
     release_validation_lock(store, args.run_id, now)
-    actions.append({"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if new_state.frozen else "false"})
-    _write_json(args.out, run.to_dict())
-    _executor(args, store, owners, now).run(actions)
     print(f"run {run.runId}: {run.result} ({run.failureType or 'ok'}); "
           f"consecutiveFailures={new_state.consecutiveFailures} stalled={new_state.stalled}")
     return 0 if run.result == RESULT_PASS else 1
+
+
+def _results_key(run_dict):
+    """What a run measured; equal keys mean a retry of the same Finish rather than new job results."""
+    return json.dumps({k: run_dict.get(k) for k in ("result", "legs", "failures", "buildErrors", "infraReason")},
+                      sort_keys=True)
+
+
+def _run_actions(store, executor, run_id, actions):
+    """Run a recorded run's actions in order, dropping each from its `pendingActions` once it ran."""
+    for done, action in enumerate(actions, 1):
+        executor.run([action])
+        store.update("runs", str(run_id), lambda v, rest=actions[done:]: dict(v, pendingActions=rest), default={})
+
+
+def _drain_pending_actions(store, executor, run_id):
+    saved = store.get("runs", str(run_id))
+    pending = list((saved.value.get("pendingActions") or []) if saved else [])
+    if not pending:
+        return
+    if not executor.dry_run and None in (executor.github, executor.ado, executor.teams):
+        # Some actions are no-ops without their client, and once a newer run is recorded nothing would come back to
+        # these: stop instead of validating past them.
+        raise RuntimeError(f"{len(pending)} action(s) of run {run_id} are still pending and this step lacks the "
+                           "GitHub, ADO or Teams client to run them")
+    print(f"running {len(pending)} action(s) left pending by run {run_id}")
+    _run_actions(store, executor, run_id, pending)
 
 
 def _record_validation_run(store, run, state, owners, now):
@@ -387,7 +521,11 @@ def _record_validation_run(store, run, state, owners, now):
                                 "incident": incident.id})
             store.update("incidents", incident.id,
                          lambda v, k=note.dedupeKey: dict(v, notifications=sorted(set(v.get("notifications", []) + [k]))))
-    store.update("runs", run.runId, lambda _: run.to_dict(), default={})
+    actions.append({"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if new_state.frozen else "false"})
+    # Durable identity per action (run id and index) and the time it was recorded, so queueing is idempotent.
+    actions = [dict(a, actionKey=f"{run.runId}:{i}", actionAt=utc_iso(now)) for i, a in enumerate(actions)]
+    # The run record keeps the actions until they all ran, so a retried Finish can resume them without recording again.
+    store.update("runs", run.runId, lambda _: dict(run.to_dict(), pendingActions=actions), default={})
     save_state(store, new_state)
     return new_state, actions
 

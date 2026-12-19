@@ -240,6 +240,229 @@ class ValidationFlowTests(unittest.TestCase):
         self.cli("validation-plan", "--head", head, "--out", str(other), "--run-id", "201", "--force")
         self.assertTrue(json.loads(other.read_text())["run"])
 
+    def test_retried_finish_after_takeover_records_nothing(self):
+        head = commit(self.repo, "src/b.cpp", "Change (#707)")
+        path = Path(self.tmp.name) / "pa.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "700")
+        self.assertEqual(json.loads(path.read_text())["lockRunId"], "700")
+        before = self.store.get("state", "pipeline").value
+        locked, _ = cli.acquire_validation_lock(self.store, "701", cli.now_utc(), lambda _: "completed")
+        self.assertTrue(locked)
+        code, _ = self.finish(path, 700)
+        self.assertEqual(code, 1)
+        self.assertEqual(self.store.get("state", "pipeline").value, before)
+        self.assertEqual(self.store.list("runs"), [])
+        lock = self.store.get("locks", cli.LOCK_KEY).value
+        self.assertEqual((lock["runId"], lock["released"]), ("701", False))
+
+    def test_retry_of_the_same_failed_finish_can_record(self):
+        head = commit(self.repo, "src/d.cpp", "Change (#709)")
+        path = Path(self.tmp.name) / "pc.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "900")
+        with mock.patch.object(cli, "load_state", side_effect=RuntimeError("transient read")):
+            with self.assertRaises(RuntimeError):
+                self.finish(path, 900)
+        code, _ = self.finish(path, 900)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.state().lastValidatedSha, head)
+        self.assertTrue(self.store.get("locks", cli.LOCK_KEY).value["released"])
+
+    def test_dry_run_plan_has_no_lease_and_finish_records(self):
+        head = commit(self.repo, "src/e.cpp", "Change (#710)")
+        path = Path(self.tmp.name) / "pd.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "950", dry_run=True)
+        self.assertEqual(json.loads(path.read_text())["lockRunId"], "")
+        code, _ = self.finish(path, 950, dry_run=True)
+        self.assertEqual(code, 0)
+
+    def test_retry_after_actions_fail_resumes_only_the_remaining_actions(self):
+        head = commit(self.repo, "src/f.cpp", "Change (#711)")
+        path = Path(self.tmp.name) / "pf.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "960")
+        from agentstaging import executor as executor_module
+        original = executor_module.Executor.run
+        ran, failed = [], {"once": False}
+
+        def flaky(self_, actions):
+            for action in actions:
+                if action["type"] == "set-variable" and not failed["once"]:
+                    failed["once"] = True
+                    raise RuntimeError("GitHub 502 while setting the variable")
+                ran.append(action["type"])
+            return original(self_, actions)
+
+        with mock.patch.object(executor_module.Executor, "run", flaky):
+            with self.assertRaises(RuntimeError):
+                self.finish(path, 960)
+            recorded = self.state()
+            self.assertEqual((recorded.lastRunId, recorded.lastValidatedSha), ("960", head))
+            before_retry = list(ran)
+            self.assertIn("tag-lkg", before_retry)
+            self.assertEqual([a["type"] for a in self.store.get("runs", "960").value["pendingActions"]],
+                             ["set-variable"])
+            with mock.patch.object(cli, "_record_validation_run", side_effect=AssertionError("recorded twice")):
+                code, _ = self.finish(path, 960)
+        self.assertEqual(code, 0)
+        self.assertEqual(ran[len(before_retry):], ["set-variable"])
+        self.assertEqual(self.store.get("runs", "960").value["pendingActions"], [])
+        self.assertTrue(self.store.get("locks", cli.LOCK_KEY).value["released"])
+
+    def test_rerun_jobs_with_new_results_are_refused_for_a_recorded_run(self):
+        head = commit(self.repo, "src/h.cpp", "Change (#713)")
+        path = Path(self.tmp.name) / "ph.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "980")
+        failure = [{"test": "T.flaky", "signature": "boom"}]
+        code, _ = self.finish(path, 980, x64={"bvt": "fail", "failures": failure})
+        self.assertEqual((code, self.state().consecutiveFailures), (1, 1))
+        lkg_before = self.state().lkgSha
+        code, _ = self.finish(path, 980)
+        self.assertEqual(code, 1)
+        state = self.state()
+        self.assertEqual((state.consecutiveFailures, state.lastResult, state.lkgSha), (1, "fail", lkg_before))
+        self.assertTrue(self.store.get("locks", cli.LOCK_KEY).value["released"])
+
+    def test_finish_retry_reclaims_after_a_plan_took_the_lock_and_skipped(self):
+        head = commit(self.repo, "src/i.cpp", "Change (#714)")
+        path = Path(self.tmp.name) / "pi.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "990")
+        from agentstaging import executor as executor_module
+        original, failed, ran = executor_module.Executor.run, {"once": False}, []
+
+        def flaky(self_, actions):
+            if actions and actions[0]["type"] == "set-variable" and not failed["once"]:
+                failed["once"] = True
+                raise RuntimeError("GitHub 502")
+            ran.extend(a["type"] for a in actions)
+            return original(self_, actions)
+
+        with mock.patch.object(executor_module.Executor, "run", flaky):
+            with self.assertRaises(RuntimeError):
+                self.finish(path, 990)
+            self.assertEqual([a["type"] for a in self.store.get("runs", "990").value["pendingActions"]],
+                             ["set-variable"])
+            # Plan 991 first decides to run, takes the lock, then skips on the re-check under the lock.
+            other = Path(self.tmp.name) / "pj.json"
+            decisions = iter([(True, "new commits"), (False, "head already validated")])
+            with mock.patch("agentstaging.controller.should_run", side_effect=lambda *a, **k: next(decisions)):
+                self.cli("validation-plan", "--head", head, "--out", str(other), "--run-id", "991")
+            self.assertFalse(json.loads(other.read_text())["run"])
+            lock = self.store.get("locks", cli.LOCK_KEY).value
+            self.assertEqual((lock["runId"], lock["released"], lock["releaseReason"]), ("991", True, "plan-skip"))
+            # Taking the lock drained run 990's pending action instead of losing it.
+            self.assertEqual(ran[-1], "set-variable")
+            self.assertEqual(self.store.get("runs", "990").value["pendingActions"], [])
+            code, _ = self.finish(path, 990)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.store.get("locks", cli.LOCK_KEY).value["runId"], "990")
+
+    def test_after_skip_claim_needs_a_plan_skip_release(self):
+        self.assertTrue(cli.acquire_validation_lock(self.store, "1300", cli.now_utc())[0])
+        cli.release_validation_lock(self.store, "1300", cli.now_utc(), reason="finish-failed")
+        self.assertEqual(cli.claim_validation_lock(self.store, "1299", cli.now_utc(), lambda: "1299"), "")
+        self.assertEqual(self.store.get("locks", cli.LOCK_KEY).value["runId"], "1300")
+
+    def test_stale_retry_cannot_overwrite_a_newer_recorded_run(self):
+        head_a = commit(self.repo, "src/l.cpp", "Change (#717)")
+        path_a = Path(self.tmp.name) / "pm.json"
+        self.cli("validation-plan", "--head", head_a, "--out", str(path_a), "--run-id", "1100")
+        self.assertEqual(self.finish(path_a, 1100)[0], 0)
+        head_b = commit(self.repo, "src/m.cpp", "Change (#718)")
+        path_b = Path(self.tmp.name) / "pn.json"
+        self.cli("validation-plan", "--head", head_b, "--out", str(path_b), "--run-id", "1101")
+        self.assertEqual(self.finish(path_b, 1101)[0], 0)
+        lock_before = self.store.get("locks", cli.LOCK_KEY).value
+        for _ in range(2):  # a refused claim writes nothing, so a second retry is refused the same way
+            code, _ = self.finish(path_a, 1100)
+            self.assertEqual(code, 1)
+            self.assertEqual(self.store.get("locks", cli.LOCK_KEY).value, lock_before)
+        state = self.state()
+        self.assertEqual((state.lastRunId, state.lkgSha), ("1101", head_b))
+
+    def test_after_skip_claim_needs_the_state_to_name_the_run(self):
+        self.assertTrue(cli.acquire_validation_lock(self.store, "1200", cli.now_utc())[0])
+        cli.release_validation_lock(self.store, "1200", cli.now_utc(), reason="plan-skip")
+        self.assertEqual(cli.claim_validation_lock(self.store, "1198", cli.now_utc(), lambda: "1199"), "")
+        self.assertEqual(self.store.get("locks", cli.LOCK_KEY).value["runId"], "1200")
+        self.assertEqual(cli.claim_validation_lock(self.store, "1199", cli.now_utc(), lambda: "1199"), "after-skip")
+
+    def test_release_never_touches_another_runs_lock(self):
+        head = commit(self.repo, "src/j.cpp", "Change (#715)")
+        path = Path(self.tmp.name) / "pk.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "1000")
+        self.assertTrue(cli.acquire_validation_lock(self.store, "1001", cli.now_utc(), lambda _: "completed")[0])
+        cli.release_validation_lock(self.store, "1000", cli.now_utc())
+        lock = self.store.get("locks", cli.LOCK_KEY).value
+        self.assertEqual((lock["runId"], lock["released"]), ("1001", False))
+
+    def test_claim_refreshes_the_lock_age(self):
+        from datetime import timedelta
+
+        head = commit(self.repo, "src/k.cpp", "Change (#716)")
+        path = Path(self.tmp.name) / "pl.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "1010")
+        later = cli.now_utc() + timedelta(hours=7)
+        self.assertTrue(cli.claim_validation_lock(self.store, "1010", later))
+        self.assertFalse(cli.acquire_validation_lock(self.store, "1011", later, None)[0])
+
+    def test_claim_and_takeover_compete_on_the_lock_etag(self):
+        head = commit(self.repo, "src/g.cpp", "Change (#712)")
+        path = Path(self.tmp.name) / "pg.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "970")
+        seen = self.store.get("locks", cli.LOCK_KEY)
+        self.assertTrue(cli.claim_validation_lock(self.store, "970", cli.now_utc()))
+        from agentstaging.store import ConflictError
+        with self.assertRaises(ConflictError):
+            self.store.replace("locks", cli.LOCK_KEY, {"runId": "971", "at": "x", "released": False}, seen.etag)
+
+    def test_plan_rechecks_after_taking_the_lock(self):
+        head = commit(self.repo, "src/c.cpp", "Change (#708)")
+        path = Path(self.tmp.name) / "pb.json"
+        decisions = iter([(True, "new commits"), (False, "head already validated")])
+        with mock.patch("agentstaging.controller.should_run", side_effect=lambda *a, **k: next(decisions)):
+            self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "800")
+        plan = json.loads(path.read_text())
+        self.assertEqual((plan["run"], plan["lockRunId"]), (False, ""))
+        self.assertTrue(self.store.get("locks", cli.LOCK_KEY).value["released"])
+
+    def test_build_failure_plans_no_test_probes(self):
+        head = commit(self.repo, "src/a.cpp", "Change (#706)")
+        plan_path, _ = self.plan(head)
+        self.finish(plan_path, 600, x64={"build": "fail"})
+        incident_id = self.store.list("incidents")[0][0]
+        out = Path(self.tmp.name) / "probe.json"
+        code, _ = self.cli("probe-plan", "--incident", incident_id, "--out", str(out))
+        self.assertEqual(code, 0)
+        plan = json.loads(out.read_text())
+        self.assertEqual(plan["probes"], [])
+        self.assertIn("no failing tests", plan["skipped"])
+        self.assertEqual(self.store.get("incidents", incident_id).value["state"], "unconfirmed")
+
+    def test_pending_actions_stop_the_plan_without_the_clients_to_run_them(self):
+        from agentstaging.executor import Executor
+
+        self.store.create("runs", "1400", {"pendingActions": [{"type": "set-variable", "name": "STAGING_FROZEN",
+                                                               "value": "true"}]})
+        executor = Executor(False, None, Recorder(), Recorder(), self.store, {}, cli.now_utc())
+        with self.assertRaises(RuntimeError):
+            cli._drain_pending_actions(self.store, executor, "1400")
+        self.assertEqual(len(self.store.get("runs", "1400").value["pendingActions"]), 1)
+        executor.github = Recorder()
+        cli._drain_pending_actions(self.store, executor, "1400")
+        self.assertEqual(self.store.get("runs", "1400").value["pendingActions"], [])
+        self.assertIn("set_actions_variable", [c[0] for c in executor.github.calls])
+
+    def test_plan_fails_and_releases_when_pending_actions_cannot_run(self):
+        head = commit(self.repo, "src/n.cpp", "Change (#719)")
+        self.store.update("state", "pipeline", lambda v: dict(v, lastRunId="1500"), default={})
+        self.store.create("runs", "1500", {"pendingActions": [{"type": "set-variable", "name": "X", "value": "1"}]})
+        path = Path(self.tmp.name) / "po.json"
+        with mock.patch.object(cli, "_clients", return_value=(None, Recorder(), Recorder())):
+            with self.assertRaises(RuntimeError):
+                self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "1501")
+        lock = self.store.get("locks", cli.LOCK_KEY).value
+        self.assertEqual((lock["runId"], lock["released"], lock["releaseReason"]), ("1501", True, "plan-failed"))
+        self.assertEqual(len(self.store.get("runs", "1500").value["pendingActions"]), 1)
+
     def test_lock_is_released_when_reading_state_fails(self):
         head = commit(self.repo, "docs/b.md", "Docs (#703)")
         path = Path(self.tmp.name) / "p1.json"
@@ -267,6 +490,50 @@ class ValidationFlowTests(unittest.TestCase):
                 mock.patch.object(cli, "release_validation_lock", side_effect=RuntimeError("release")):
             with self.assertRaisesRegex(ValueError, "record"):
                 self.finish(path, 500)
+
+
+class ValidationLockTests(unittest.TestCase):
+    """Taking over the validation lock depends on whether the holder's ADO run is still active."""
+
+    def setUp(self):
+        from datetime import datetime, timezone
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.store = FileStore(self.tmp.name)
+        self.start = datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)
+        self.assertTrue(cli.acquire_validation_lock(self.store, "100", self.start)[0])
+
+    def later(self, hours):
+        from datetime import timedelta
+
+        return self.start + timedelta(hours=hours)
+
+    def test_running_holder_keeps_the_lock_past_the_stale_age(self):
+        locked, why = cli.acquire_validation_lock(self.store, "101", self.later(9), lambda _: "running")
+        self.assertFalse(locked)
+        self.assertIn("100", why)
+
+    def test_finished_holder_that_never_released_gives_the_lock_up_at_once(self):
+        locked, why = cli.acquire_validation_lock(self.store, "101", self.later(1), lambda _: "completed")
+        self.assertTrue(locked)
+        self.assertIn("finished run 100", why)
+
+    def test_unknown_holder_status_falls_back_to_the_stale_age(self):
+        def unknown(_):
+            raise RuntimeError("ADO unavailable")
+
+        self.assertFalse(cli.acquire_validation_lock(self.store, "101", self.later(1), unknown)[0])
+        self.assertTrue(cli.acquire_validation_lock(self.store, "101", self.later(7), unknown)[0])
+
+    def test_ado_status_maps_build_states(self):
+        class Ado:
+            def get_build(self, build_id):
+                return {"status": {1: "inProgress", 2: "completed", 3: "notStarted"}[build_id]}
+
+        status = cli._ado_run_status(Ado())
+        self.assertEqual([status("1"), status("2"), status("3"), status("x")], ["running", "completed", "running", None])
+        self.assertIsNone(cli._ado_run_status(None))
 
 
 class PromotionReviewerTests(unittest.TestCase):

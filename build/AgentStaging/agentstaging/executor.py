@@ -161,7 +161,13 @@ class Executor:
     # ---------------------------------------------------------------- staging pipeline
 
     def _tag_lkg(self, action):
-        self.github.create_ref(f"refs/tags/{action['tag']}", action["sha"])
+        try:
+            self.github.create_ref(f"refs/tags/{action['tag']}", action["sha"])
+        except Exception:
+            # A resumed Finish may have created the tag already; only a tag on another commit is an error.
+            existing = (self.github.get_ref(f"tags/{action['tag']}") or {}).get("object", {}).get("sha")
+            if existing != action["sha"]:
+                raise
         try:
             self.github.update_ref(f"tags/{LKG_POINTER_TAG}", action["sha"], force=True)
         except Exception:  # first LKG: pointer tag does not exist yet
@@ -199,9 +205,24 @@ class Executor:
         params = {k: str(v) for k, v in (("incidentId", action.get("incident")), ("promotionPr", action.get("pr")),
                                          ("lkgSha", action.get("lkgSha")), ("runId", action.get("runId"))) if v}
         if definition and self.ado:
-            self.ado.queue_build(definition, STAGING_BRANCH, params)
+            self._queue_once(definition, params, action)
         else:
             self.log(f"culprit search requested but no culprit pipeline configured: {params}")
+
+    def _queue_once(self, definition, params, action):
+        """Queue a staging pipeline for a recorded validation action at most once. The action's durable `actionKey`
+        (run id and action index) goes in as the `actionKey` parameter, and every run queued since the action was
+        recorded (`actionAt`) is checked for it, so a resumed action never queues twice while a new action always
+        queues."""
+        key, since = action.get("actionKey"), action.get("actionAt")
+        if key and since:
+            params = dict(params, actionKey=key)
+            builds = self.ado.list_builds_since(definition, since)
+            for build in builds if isinstance(builds, list) else []:
+                if str((build.get("templateParameters") or {}).get("actionKey", "")) == key:
+                    self.log(f"run {build.get('id')} of pipeline {definition} already serves action {key}")
+                    return build
+        return self.ado.queue_build(definition, STAGING_BRANCH, params)
 
     def _revert(self, action):
         from . import incidents
@@ -219,7 +240,7 @@ class Executor:
                               body=f"Staging is still red. A pipeline owner must approve the revert with "
                                    f"`/approve-revert {incident}` (incident {incident})."))
         elif self.ado and self.pipelines.get("revert"):
-            self.ado.queue_build(self.pipelines["revert"], STAGING_BRANCH, {"incidentId": incident or ""})
+            self._queue_once(self.pipelines["revert"], {"incidentId": incident or ""}, action)
 
     # ---------------------------------------------------------------- promotion
 
