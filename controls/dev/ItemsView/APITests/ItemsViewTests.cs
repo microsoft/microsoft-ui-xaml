@@ -2245,6 +2245,147 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return weakRef;
         }
 
+        // Scenario (GitHub #10341): an ItemsView bound to an app-owned collection is removed from the tree (like an
+        //           uncached Page after Frame.GoBack), becomes GC-unreachable, and the app then mutates the collection.
+        //           Covers a plain ObservableCollection, an ObservableCollection with a selected item, and an
+        //           app-rooted ItemsSourceView passed as ItemsView.ItemsSource, with and without a selected item.
+        // Expected: Clear/RemoveAt/Insert do not throw E_FAIL (0x80004005) and a rooted ItemsSourceView still tracks
+        //           collection updates.
+        // A failure means: ItemsView (or its ItemsRepeater/SelectionModel) handled CollectionChanged through a raw-this
+        //                  delegate after the ItemsView peer was marked unreachable by GC.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that mutating an ItemsSource after an ItemsView is unloaded and garbage collected does not throw E_FAIL.")]
+        public void VerifyDetachedItemsViewItemsSourceChangesAfterGCDoNotThrow()
+        {
+            Log.Comment("Case 1: ObservableCollection.Clear()");
+            var items = new ObservableCollection<string>(Enumerable.Range(0, 10).Select(k => "Item " + k));
+            var weakItemsView = LoadUnloadAndReturnWeakItemsView(items, selectFirstItem: false);
+            RunOnUIThread.Execute(() =>
+            {
+                CollectUntilCollected(weakItemsView);
+                Verify.IsFalse(weakItemsView.IsAlive, "Unloaded ItemsView must not be kept alive by collection-change subscriptions.");
+                Verify.AreEqual(0, CaptureHResult(() => items.Clear()),
+                    "Clear() after unloading ItemsView and running GC must not throw E_FAIL.");
+            });
+            IdleSynchronizer.Wait();
+
+            Log.Comment("Case 2: ObservableCollection with a selected item, RemoveAt(0) then Clear()");
+            var selectedItems = new ObservableCollection<string>(Enumerable.Range(0, 10).Select(k => "Item " + k));
+            weakItemsView = LoadUnloadAndReturnWeakItemsView(selectedItems, selectFirstItem: true);
+            RunOnUIThread.Execute(() =>
+            {
+                CollectUntilCollected(weakItemsView);
+                Verify.IsFalse(weakItemsView.IsAlive, "Unloaded ItemsView must not be kept alive by collection-change subscriptions.");
+                Verify.AreEqual(0, CaptureHResult(() => selectedItems.RemoveAt(0)),
+                    "RemoveAt(0) of the selected item after unloading ItemsView and running GC must not throw E_FAIL.");
+                Verify.AreEqual(0, CaptureHResult(() => selectedItems.Clear()),
+                    "Clear() after unloading ItemsView and running GC must not throw E_FAIL.");
+            });
+            IdleSynchronizer.Wait();
+
+            Log.Comment("Case 3: app-rooted ItemsSourceView as ItemsSource, Clear() then Insert(0)");
+            var sharedItems = new ObservableCollection<string>(Enumerable.Range(0, 10).Select(k => "Item " + k));
+            ItemsSourceView sharedView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                sharedView = new ItemsSourceView(sharedItems);
+            });
+            weakItemsView = LoadUnloadAndReturnWeakItemsView(sharedView, selectFirstItem: false);
+            RunOnUIThread.Execute(() =>
+            {
+                CollectUntilCollected(weakItemsView);
+                Verify.IsFalse(weakItemsView.IsAlive, "Unloaded ItemsView must not be kept alive by collection-change subscriptions.");
+                Verify.AreEqual(0, CaptureHResult(() => sharedItems.Clear()),
+                    "Clear() with a rooted ItemsSourceView after unloading ItemsView and running GC must not throw E_FAIL.");
+                Verify.AreEqual(0, sharedView.Count, "Rooted ItemsSourceView must still observe collection updates.");
+                Verify.AreEqual(0, CaptureHResult(() => sharedItems.Insert(0, "Inserted")),
+                    "Insert(0) with a rooted ItemsSourceView after unloading ItemsView and running GC must not throw E_FAIL.");
+                Verify.AreEqual(1, sharedView.Count, "Rooted ItemsSourceView must still observe collection updates.");
+            });
+            IdleSynchronizer.Wait();
+            GC.KeepAlive(sharedView);
+
+            Log.Comment("Case 4: app-rooted ItemsSourceView with a selected item, RemoveAt(0) then Clear()");
+            var sharedSelectedItems = new ObservableCollection<string>(Enumerable.Range(0, 10).Select(k => "Item " + k));
+            ItemsSourceView sharedSelectedView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                sharedSelectedView = new ItemsSourceView(sharedSelectedItems);
+            });
+            weakItemsView = LoadUnloadAndReturnWeakItemsView(sharedSelectedView, selectFirstItem: true);
+            RunOnUIThread.Execute(() =>
+            {
+                CollectUntilCollected(weakItemsView);
+                Verify.IsFalse(weakItemsView.IsAlive, "Unloaded ItemsView must not be kept alive by collection-change subscriptions.");
+                Verify.AreEqual(0, CaptureHResult(() => sharedSelectedItems.RemoveAt(0)),
+                    "RemoveAt(0) of the selected item with a rooted ItemsSourceView after unloading ItemsView and running GC must not throw E_FAIL.");
+                Verify.AreEqual(0, CaptureHResult(() => sharedSelectedItems.Clear()),
+                    "Clear() with a rooted ItemsSourceView after unloading ItemsView and running GC must not throw E_FAIL.");
+                Verify.AreEqual(0, sharedSelectedView.Count, "Rooted ItemsSourceView must still observe collection updates.");
+            });
+            IdleSynchronizer.Wait();
+            GC.KeepAlive(sharedSelectedView);
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private WeakReference LoadUnloadAndReturnWeakItemsView(object itemsSource, bool selectFirstItem)
+        {
+            WeakReference weakItemsView = null;
+            AutoResetEvent itemsViewLoadedEvent = new AutoResetEvent(false);
+            AutoResetEvent itemsViewUnloadedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var itemsView = new ItemsView() { ItemsSource = itemsSource };
+                weakItemsView = new WeakReference(itemsView);
+                SetupDefaultUI(itemsView, itemsViewLoadedEvent, itemsViewUnloadedEvent);
+            });
+
+            WaitForEvent("Waiting for Loaded event", itemsViewLoadedEvent);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var itemsView = (ItemsView)Content;
+                Verify.IsNotNull(ItemsViewTestHooks.GetItemsRepeaterPart(itemsView).TryGetElement(0), "Initial items should be realized before unloading.");
+                if (selectFirstItem)
+                {
+                    itemsView.Select(0);
+                    Verify.AreEqual(1, itemsView.SelectedItems.Count);
+                }
+                Content = null;
+            });
+
+            WaitForEvent("Waiting for Unloaded event", itemsViewUnloadedEvent);
+            IdleSynchronizer.Wait();
+
+            return weakItemsView;
+        }
+
+        private static void CollectUntilCollected(WeakReference target)
+        {
+            for (int attempt = 0; attempt < 5 && target.IsAlive; ++attempt)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            }
+        }
+
+        private static int CaptureHResult(Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception e)
+            {
+                Log.Comment($"Caught {e.GetType().Name}: HResult=0x{e.HResult:X8} '{e.Message}'");
+                return e.HResult;
+            }
+            return 0;
+        }
+
         // Snaps the provided value to a power of valuePower.
         // Example: value=3.75 snaps to 1.1^14 = 3.7975, valuePower being 1.1.
         private double SnapToPower(double value)
