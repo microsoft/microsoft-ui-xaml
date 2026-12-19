@@ -2614,6 +2614,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             // Facades are enabled. The translation and zoom factor animations are expected to be interrupted momentarily.
             Verify.IsNotNull(expressionAnimationStatusChanges);
+
+            if (expressionAnimationStatusChanges.Count == 5 &&
+                expressionAnimationStatusChanges[0].IsExpressionAnimationStarted &&
+                expressionAnimationStatusChanges[0].PropertyName == "Scale")
+            {
+                // The Scale animation is only started on the first zoom factor change when the ScrollPresenter could not zoom before.
+                expressionAnimationStatusChanges = expressionAnimationStatusChanges.GetRange(1, 4);
+            }
+
             Verify.AreEqual(4, expressionAnimationStatusChanges.Count);
 
             Verify.IsFalse(expressionAnimationStatusChanges[0].IsExpressionAnimationStarted);

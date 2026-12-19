@@ -3414,17 +3414,17 @@ void ScrollPresenter::StartTransformExpressionAnimations(
 {
     if (content)
     {
-        auto const zoomFactorPropertyName = GetVisualTargetedPropertyName(ScrollPresenterDimension::ZoomFactor);
         auto const scrollPropertyName = GetVisualTargetedPropertyName(ScrollPresenterDimension::Scroll);
 
         m_translationExpressionAnimation.Target(scrollPropertyName);
-        m_zoomFactorExpressionAnimation.Target(zoomFactorPropertyName);
 
         content.StartAnimation(m_translationExpressionAnimation);
         RaiseExpressionAnimationStatusChanged(true /*isExpressionAnimationStarted*/, scrollPropertyName /*propertyName*/);
 
-        content.StartAnimation(m_zoomFactorExpressionAnimation);
-        RaiseExpressionAnimationStatusChanged(true /*isExpressionAnimationStarted*/, zoomFactorPropertyName /*propertyName*/);
+        if (IsZoomFactorExpressionAnimationNeeded(content))
+        {
+            StartZoomFactorExpressionAnimation(content);
+        }
     }
 }
 
@@ -3438,11 +3438,78 @@ void ScrollPresenter::StopTransformExpressionAnimations(
         RaiseExpressionAnimationStatusChanged(false /*isExpressionAnimationStarted*/, GetVisualTargetedPropertyName(ScrollPresenterDimension::Scroll) /*propertyName*/);
 #endif
 
-        content.StopAnimation(m_zoomFactorExpressionAnimation);
+        if (m_isZoomFactorExpressionAnimationStarted)
+        {
+            content.StopAnimation(m_zoomFactorExpressionAnimation);
+            m_isZoomFactorExpressionAnimationStarted = false;
 #ifdef DBG
-        RaiseExpressionAnimationStatusChanged(false /*isExpressionAnimationStarted*/, GetVisualTargetedPropertyName(ScrollPresenterDimension::ZoomFactor) /*propertyName*/);
+            RaiseExpressionAnimationStatusChanged(false /*isExpressionAnimationStarted*/, GetVisualTargetedPropertyName(ScrollPresenterDimension::ZoomFactor) /*propertyName*/);
 #endif
+        }
     }
+}
+
+// The Scale facade is a strict-only UIElement property: animating it puts the Content in strict mode, where non-strict-only
+// APIs like ElementCompositionPreview::GetElementVisual fail with E_ACCESSDENIED. So the Content's Scale is only animated
+// once the zoom factor can differ from 1, or when the app already set the Content's Scale.
+bool ScrollPresenter::IsZoomFactorExpressionAnimationNeeded(
+    const winrt::UIElement& content)
+{
+    if (!m_isZoomFactorExpressionAnimationNeeded)
+    {
+        m_isZoomFactorExpressionAnimationNeeded =
+            ZoomMode() == winrt::ScrollingZoomMode::Enabled ||
+            m_zoomFactor != 1.0f ||
+            MinZoomFactor() > 1.0 ||
+            MaxZoomFactor() < 1.0;
+    }
+
+    if (m_isZoomFactorExpressionAnimationNeeded)
+    {
+        return true;
+    }
+
+    // UIElement.Scale can be read without a strictness check. A Scale other than 1 was set through its strict-only setter, so the
+    // Content is already in strict mode: the Scale animation then overrides the app's Scale with the zoom factor 1, as it always did.
+    const winrt::float3 contentScale = content.Scale();
+
+    return contentScale.x != 1.0f || contentScale.y != 1.0f || contentScale.z != 1.0f;
+}
+
+// Starts the Scale animation on the Content when it is needed and was not started yet, while the Translation animation is running.
+void ScrollPresenter::EnsureZoomFactorExpressionAnimationStarted()
+{
+    if (!m_isZoomFactorExpressionAnimationStarted &&
+        m_interactionTracker &&
+        m_zoomFactorExpressionAnimation &&
+        m_translationAndZoomFactorAnimationsRestartTicksCountdown == 0)
+    {
+        if (const winrt::UIElement content = Content())
+        {
+            if (IsZoomFactorExpressionAnimationNeeded(content))
+            {
+                StartZoomFactorExpressionAnimation(content);
+            }
+        }
+    }
+}
+
+void ScrollPresenter::StartZoomFactorExpressionAnimation(
+    const winrt::UIElement& content)
+{
+    MUX_ASSERT(content);
+    MUX_ASSERT(m_zoomFactorExpressionAnimation);
+
+    auto const zoomFactorPropertyName = GetVisualTargetedPropertyName(ScrollPresenterDimension::ZoomFactor);
+
+    m_zoomFactorExpressionAnimation.Target(zoomFactorPropertyName);
+
+    // Throws E_ACCESSDENIED when the Content is in non-strict mode, for example because the app called
+    // ElementCompositionPreview::GetElementVisual on it. Zooming such Content is not supported, as before.
+    content.StartAnimation(m_zoomFactorExpressionAnimation);
+
+    m_isZoomFactorExpressionAnimationStarted = true;
+    RaiseExpressionAnimationStatusChanged(true /*isExpressionAnimationStarted*/, zoomFactorPropertyName /*propertyName*/);
 }
 
 // Returns True when ScrollPresenter::OnCompositionTargetRendering calls are not needed for restarting the Translation and Scale animations.
@@ -4038,6 +4105,7 @@ void ScrollPresenter::OnPropertyChanged(
             SetupInteractionTrackerZoomFactorBoundaries(
                 MinZoomFactor(),
                 MaxZoomFactor());
+            EnsureZoomFactorExpressionAnimationStarted();
         }
     }
     else if (dependencyProperty == s_ContentOrientationProperty)
@@ -4106,6 +4174,8 @@ void ScrollPresenter::OnPropertyChanged(
         }
         else if (dependencyProperty == s_ZoomModeProperty)
         {
+            EnsureZoomFactorExpressionAnimationStarted();
+
             // Updating the horizontal and vertical scroll modes because GetComputedScrollMode is function of ZoomMode.
             UpdateVisualInteractionSourceMode(
                 ScrollPresenterDimension::HorizontalScroll);
@@ -6624,6 +6694,9 @@ void ScrollPresenter::ProcessZoomFactorChange(
     MUX_ASSERT(m_interactionTracker);
     MUX_ASSERT(zoomFactorChange);
 
+    m_isZoomFactorExpressionAnimationNeeded = true;
+    EnsureZoomFactorExpressionAnimationStarted();
+
     float zoomFactor = zoomFactorChange->ZoomFactor();
     const winrt::IReference<winrt::float2> nullableCenterPoint = zoomFactorChange->CenterPoint();
     const ScrollPresenterViewKind viewKind = zoomFactorChange->ViewKind();
@@ -6736,6 +6809,9 @@ void ScrollPresenter::ProcessZoomFactorChange(
 {
     MUX_ASSERT(m_interactionTracker);
     MUX_ASSERT(zoomFactorChangeWithAdditionalVelocity);
+
+    m_isZoomFactorExpressionAnimationNeeded = true;
+    EnsureZoomFactorExpressionAnimationStarted();
 
     float zoomFactorVelocity = zoomFactorChangeWithAdditionalVelocity->ZoomFactorVelocity();
     winrt::IReference<float> inertiaDecayRate = zoomFactorChangeWithAdditionalVelocity->InertiaDecayRate();

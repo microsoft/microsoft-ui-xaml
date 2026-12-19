@@ -5,11 +5,13 @@ using Common;
 using Microsoft.UI.Private.Controls;
 using MUXControlsTestApp.Utilities;
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using Windows.Foundation;
 using Windows.UI.ViewManagement;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Shapes;
 using Microsoft.UI.Xaml.Media;
@@ -792,6 +794,108 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsNull(scrollView.CurrentAnchor);
                     Verify.AreEqual(scrollView.CurrentAnchor, scrollPresenter.CurrentAnchor);
                 });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "GH #10974 repro: calls ElementCompositionPreview.GetElementVisual on a Grid inside a loaded ScrollView and verifies it succeeds and the ScrollView still scrolls.")]
+        public void GetElementVisualOnGridInsideLoadedScrollView()
+        {
+            VerifyGetElementVisualOnGridInsideScrollView(callBeforeLoad: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "GH #10974 repro: calls ElementCompositionPreview.GetElementVisual on a Grid inside a ScrollView before the window content is shown (as in a window constructor) and verifies the ScrollView loads and scrolls without error.")]
+        public void GetElementVisualOnGridInsideScrollViewBeforeLoad()
+        {
+            VerifyGetElementVisualOnGridInsideScrollView(callBeforeLoad: true);
+        }
+
+        private void VerifyGetElementVisualOnGridInsideScrollView(bool callBeforeLoad)
+        {
+            ScrollView scrollView = null;
+            Grid compositionHost = null;
+            AutoResetEvent scrollViewLoadedEvent = new AutoResetEvent(false);
+            AutoResetEvent scrollCompletedEvent = new AutoResetEvent(false);
+            List<string> unhandledErrors = new List<string>();
+            Microsoft.UI.Xaml.UnhandledExceptionEventHandler unhandledExceptionHandler = (s, e) =>
+            {
+                lock (unhandledErrors)
+                {
+                    unhandledErrors.Add(e.Message);
+                }
+                e.Handled = true;
+            };
+
+            RunOnUIThread.Execute(() => Application.Current.UnhandledException += unhandledExceptionHandler);
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    compositionHost = new Grid() { Width = 400, Height = 800 };
+                    scrollView = new ScrollView() { Content = compositionHost };
+
+                    if (callBeforeLoad)
+                    {
+                        Verify.IsNotNull(ElementCompositionPreview.GetElementVisual(compositionHost));
+                    }
+
+                    SetupDefaultUI(scrollView, null /*rectangleScrollViewContent*/, scrollViewLoadedEvent);
+                });
+
+                Log.Comment("Waiting for Loaded event");
+                bool loaded = scrollViewLoadedEvent.WaitOne(TimeSpan.FromMilliseconds(c_MaxWaitDuration));
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    if (!callBeforeLoad)
+                    {
+                        string error = null;
+
+                        try
+                        {
+                            Verify.IsNotNull(ElementCompositionPreview.GetElementVisual(compositionHost));
+                        }
+                        catch (Exception ex)
+                        {
+                            error = ex.Message;
+                        }
+
+                        Verify.IsNull(error, "ElementCompositionPreview.GetElementVisual on the Grid inside the loaded ScrollView succeeds. Error: " + error);
+                    }
+                });
+
+                lock (unhandledErrors)
+                {
+                    Verify.AreEqual(0, unhandledErrors.Count, "No unhandled error is raised. Errors: " + string.Join(" | ", unhandledErrors));
+                }
+
+                Verify.IsTrue(loaded, "The ScrollView Loaded event is raised.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    scrollView.ScrollCompleted += (sender, args) => scrollCompletedEvent.Set();
+                    scrollView.ScrollTo(0.0, 100.0, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled));
+                });
+
+                WaitForEvent("Waiting for ScrollCompleted event", scrollCompletedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(100.0, scrollView.VerticalOffset, "The ScrollView scrolls its content.");
+                });
+
+                lock (unhandledErrors)
+                {
+                    Verify.AreEqual(0, unhandledErrors.Count, "No unhandled error is raised while scrolling. Errors: " + string.Join(" | ", unhandledErrors));
+                }
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Application.Current.UnhandledException -= unhandledExceptionHandler);
             }
         }
 
