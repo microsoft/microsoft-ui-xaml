@@ -437,6 +437,23 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertIn("no failing tests", plan["skipped"])
         self.assertEqual(self.store.get("incidents", incident_id).value["state"], "unconfirmed")
 
+    def test_replayed_actions_keep_an_operator_resume(self):
+        from agentstaging.executor import Executor
+
+        # The failed Finish recorded a stall, then an operator ran /staging resume (stalled=false) before the drain.
+        self.store.update("state", "pipeline", lambda v: dict(v, lastRunId="1600", stalled=False, frozen=True),
+                          default={})
+        self.store.create("runs", "1600", {"pendingActions": [
+            {"type": "disable-schedule"}, {"type": "notify", "stage": "stalled", "title": "Stalled"},
+            {"type": "set-variable", "name": "STAGING_FROZEN", "value": "true"}]})
+        github = Recorder()
+        executor = Executor(False, github, Recorder(), Recorder(), self.store, {}, cli.now_utc())
+        cli._drain_pending_actions(self.store, executor, "1600")
+        self.assertFalse(self.state().stalled)
+        self.assertEqual(self.store.get("runs", "1600").value["pendingActions"], [])
+        variables = [c[1] for c in github.calls if c[0] == "set_actions_variable"]
+        self.assertEqual(variables, [("STAGING_FROZEN", "true")])
+
     def test_pending_actions_stop_the_plan_without_the_clients_to_run_them(self):
         from agentstaging.executor import Executor
 
