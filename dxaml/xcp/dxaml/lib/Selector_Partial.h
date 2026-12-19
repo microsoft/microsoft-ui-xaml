@@ -366,6 +366,11 @@ namespace DirectUI
 
         _Check_return_ HRESULT CoerceSelectedValueToNull();
 
+        // Selects the item that matches a SelectedValue set while there were no items.
+        _Check_return_ HRESULT SelectItemForPendingSelectedValue(
+            _In_ wfc::CollectionChange action,
+            _In_ UINT index);
+
         /// Returns the selected value of an item using a path.
         _Check_return_ HRESULT GetSelectedValue(
             _In_ IInspectable* pItem,
@@ -498,6 +503,8 @@ namespace DirectUI
         // nullable int. keeps old selected index
         INT* m_pOldSelectedIndexToReport;
         int m_selectedIndexValueSetBeforeItemsAvailable{ -1 };
+        // SelectedValue was set while there were no items; select the matching item once it is added.
+        bool m_selectedValueSetBeforeItemsAvailable{ false };
 
         _Check_return_ HRESULT SelectJustThisItemInternal(
             _In_ const INT oldIndex,

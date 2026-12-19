@@ -239,6 +239,9 @@ _Check_return_ HRESULT Selector::OnSelectedValueChanged(
     {
         ctl::ComPtr<IInspectable> spItemWithValue;
 
+        // A new SelectedValue, including one set by a selection change, replaces a value that was waiting for items.
+        m_selectedValueSetBeforeItemsAvailable = false;
+
         // Avoid recursion.  If we are updating item in response to a change in the index then don't do any additional processing.  Also side-exit when parsing XAML because we defer processing the selection until after all the content has been loaded.
         if (!IsSelectionReentrancyAllowed() || IsInit())
         {
@@ -258,6 +261,12 @@ _Check_return_ HRESULT Selector::OnSelectedValueChanged(
         {
             IFC(CoerceSelectedValueToNull());
         }
+        else if (pNewValue && indexOfItemWithValue == -1)
+        {
+            // There are no items and no ItemsSource yet (for example x:Bind set SelectedValue before ItemsSource), so keep the value
+            // and select the matching item in OnItemsChanged.
+            m_selectedValueSetBeforeItemsAvailable = true;
+        }
     }
 
 Cleanup:
@@ -273,6 +282,56 @@ _Check_return_ HRESULT Selector::CoerceSelectedValueToNull()
 Cleanup:
     m_bCoercingSelectedeValueToNull = false;
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT Selector::SelectItemForPendingSelectedValue(
+    _In_ wfc::CollectionChange action,
+    _In_ UINT index)
+{
+    if (!m_selectedValueSetBeforeItemsAvailable || IsInit() || action == wfc::CollectionChange_ItemRemoved)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<IInspectable> selectedValue;
+    IFC_RETURN(get_SelectedValue(&selectedValue));
+    if (!selectedValue)
+    {
+        m_selectedValueSetBeforeItemsAvailable = false;
+        return S_OK;
+    }
+
+    INT indexOfItemWithValue = -1;
+    if (action == wfc::CollectionChange_Reset)
+    {
+        ctl::ComPtr<IInspectable> itemWithValue;
+        IFC_RETURN(FindIndexOfItemWithValue(selectedValue.Get(), indexOfItemWithValue, &itemWithValue));
+    }
+    else
+    {
+        // Earlier items were checked when they were added, so only the new item can match.
+        ctl::ComPtr<wfc::IObservableVector<IInspectable*>> items;
+        ctl::ComPtr<IInspectable> item;
+        ctl::ComPtr<IInspectable> itemValue;
+        bool areValuesEqual = false;
+
+        IFC_RETURN(get_Items(&items));
+        IFC_RETURN(items.Cast<ItemCollection>()->GetAt(index, &item));
+        IFC_RETURN(GetSelectedValue(item.Get(), &itemValue));
+        IFC_RETURN(PropertyValue::AreEqual(itemValue.Get(), selectedValue.Get(), &areValuesEqual));
+        if (areValuesEqual)
+        {
+            indexOfItemWithValue = static_cast<INT>(index);
+        }
+    }
+
+    if (indexOfItemWithValue >= 0)
+    {
+        m_selectedValueSetBeforeItemsAvailable = false;
+        IFC_RETURN(put_SelectedIndex(indexOfItemWithValue));
+    }
+
+    return S_OK;
 }
 
 _Check_return_ HRESULT Selector::OnItemsHostChanged()
@@ -410,13 +469,18 @@ _Check_return_ HRESULT Selector::OnItemsSourceChanged(
 
     // Evaluate before OnItemsSourceChanged since the value can be modified during the call.
     bool hasPendingSelectedIndex = m_selectedIndexValueSetBeforeItemsAvailable >= 0;
+    bool hadPendingSelectedValue = m_selectedValueSetBeforeItemsAvailable;
+    bool selectedPendingValue = false;
 
     IFC(SelectorGenerated::OnItemsSourceChanged(pNewValue));
+
+    // The pending SelectedValue was consumed during the call (OnItemsChanged selected its item); don't clear that selection below.
+    selectedPendingValue = hadPendingSelectedValue && !m_selectedValueSetBeforeItemsAvailable;
 
     IFC(BeginChange(&pSelectionChanger));
 
     // If we do not have a pending selected index, clear selection
-    if (!hasPendingSelectedIndex)
+    if (!hasPendingSelectedIndex && !selectedPendingValue)
     {
         IFC(m_selection.GetNumItemsSelected(nSelectedCount));
         for (UINT i = 0; i < nSelectedCount; ++i)
@@ -1413,6 +1477,10 @@ _Check_return_ HRESULT
             IFC(put_SelectedIndex(m_selectedIndexValueSetBeforeItemsAvailable));
         }
     }
+    else
+    {
+        IFC(SelectItemForPendingSelectedValue(action, index));
+    }
 
 Cleanup:
     if (pSelectionChanger != NULL)
@@ -1984,6 +2052,13 @@ _Check_return_
     if (!areValuesEqual && !m_bSelectionChangeCausedBySelectedValuePathPropertyChange)
     {
         IFC_RETURN(put_SelectedValue(spInternalSelectedValue.Get()));
+    }
+
+    // An item is selected now (by SelectedIndex, SelectedItem, a SelectedValuePath change or the pending value itself),
+    // so a SelectedValue that was waiting for items is no longer pending, even when it was not rewritten above.
+    if (newSelectedIndex >= 0)
+    {
+        m_selectedValueSetBeforeItemsAvailable = false;
     }
 
     // If the ItemCollection contains an ICollectionView sync the selected index
@@ -4595,6 +4670,10 @@ _Check_return_
 
                 IFC(get_SelectedItem(&spNewSelectedItem));
                 IFC(OnSelectionChanged(currentSelectedIndex, newSelectedIndex, spCurrentSelectedItem.Get(), spNewSelectedItem.Get()));
+
+                // Same rule as UpdatePublicSelectionProperties: an item is selected, so a SelectedValue that was
+                // waiting for items is no longer pending.
+                m_selectedValueSetBeforeItemsAvailable = false;
 
                 selectedPropertiesUpdated = true;
             }
