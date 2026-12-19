@@ -443,7 +443,7 @@ def cmd_validation_finish(args):
             # This Finish already recorded these results; only actions that have not run yet are left.
             print(f"run {run.runId} is already recorded with these results; resuming its remaining actions")
             run.result, run.failureType = saved.value.get("result", run.result), saved.value.get("failureType")
-            new_state, actions = state, list(saved.value.get("pendingActions") or [])
+            new_state, actions = state, _replayable(list(saved.value.get("pendingActions") or []), state)
         else:
             if run.result == RESULT_FAIL:
                 run.failureType = classifier.classify_run(run, classifier.DEFAULT_INFRA_SIGNATURES)
@@ -489,7 +489,22 @@ def _drain_pending_actions(store, executor, run_id):
         raise RuntimeError(f"{len(pending)} action(s) of run {run_id} are still pending and this step lacks the "
                            "GitHub, ADO or Teams client to run them")
     print(f"running {len(pending)} action(s) left pending by run {run_id}")
-    _run_actions(store, executor, run_id, pending)
+    _run_actions(store, executor, run_id, _replayable(pending, load_state(store)))
+
+
+# Actions that only re-apply what the recorded validation state already holds (frozen, stalled).
+STATE_ACTIONS = {"freeze", "disable-schedule", "set-variable"}
+
+
+def _replayable(pending, state):
+    """Pending actions as they may run later: the state may have changed since they were recorded (an operator's
+    `/staging resume` or unfreeze), so actions that only re-apply recorded state are dropped and the frozen variable
+    is synced from the current state instead."""
+    kept = [a for a in pending if a.get("type") not in STATE_ACTIONS]
+    if len(kept) != len(pending):
+        # First, so intake sees the current freeze even if a later notification or queue call fails.
+        kept.insert(0, {"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if state.frozen else "false"})
+    return kept
 
 
 def _record_validation_run(store, run, state, owners, now):
