@@ -336,25 +336,24 @@ class ValidationFlowTests(unittest.TestCase):
         path_a = Path(self.tmp.name) / "pm.json"
         self.cli("validation-plan", "--head", head_a, "--out", str(path_a), "--run-id", "1100")
         self.assertEqual(self.finish(path_a, 1100)[0], 0)
-        stale = self.state()
         head_b = commit(self.repo, "src/m.cpp", "Change (#718)")
         path_b = Path(self.tmp.name) / "pn.json"
         self.cli("validation-plan", "--head", head_b, "--out", str(path_b), "--run-id", "1101")
         self.assertEqual(self.finish(path_b, 1101)[0], 0)
-        real_load = cli.load_state
-        reads = {"n": 0}
-
-        def first_read_is_stale(store):
-            reads["n"] += 1
-            return stale if reads["n"] == 1 else real_load(store)
-
-        with mock.patch.object(cli, "load_state", side_effect=first_read_is_stale):
+        lock_before = self.store.get("locks", cli.LOCK_KEY).value
+        for _ in range(2):  # a refused claim writes nothing, so a second retry is refused the same way
             code, _ = self.finish(path_a, 1100)
-        self.assertEqual(code, 1)
+            self.assertEqual(code, 1)
+            self.assertEqual(self.store.get("locks", cli.LOCK_KEY).value, lock_before)
         state = self.state()
         self.assertEqual((state.lastRunId, state.lkgSha), ("1101", head_b))
-        lock = self.store.get("locks", cli.LOCK_KEY).value
-        self.assertTrue(lock["released"])
+
+    def test_after_skip_claim_needs_the_state_to_name_the_run(self):
+        self.assertTrue(cli.acquire_validation_lock(self.store, "1200", cli.now_utc())[0])
+        cli.release_validation_lock(self.store, "1200", cli.now_utc())
+        self.assertEqual(cli.claim_validation_lock(self.store, "1198", cli.now_utc(), lambda: "1199"), "")
+        self.assertEqual(self.store.get("locks", cli.LOCK_KEY).value["runId"], "1200")
+        self.assertEqual(cli.claim_validation_lock(self.store, "1199", cli.now_utc(), lambda: "1199"), "after-skip")
 
     def test_release_never_touches_another_runs_lock(self):
         head = commit(self.repo, "src/j.cpp", "Change (#715)")

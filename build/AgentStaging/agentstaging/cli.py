@@ -303,12 +303,12 @@ def release_validation_lock(store, run_id, now, reason=""):
     raise RuntimeError(f"could not release the validation lock for run {run_id}")
 
 
-def claim_validation_lock(store, run_id, now, last_recorded_run_id=""):
-    """Returns how `run_id` (re)took the lock for its Finish ("named" or "after-skip"), or "" when refused. One ETag
-    write competes atomically with a Plan's takeover. "named": the lock still names this run (released or not: any
-    other run that validated since would have taken it). "after-skip": it is released and the state still showed this
-    run as the last one recorded (a Plan took it and skipped); the caller must re-read the state under the claim.
-    The claim refreshes `at`, so a just-claimed lock is never stale.
+def claim_validation_lock(store, run_id, now, last_recorded=lambda: ""):
+    """Returns how `run_id` (re)took the lock for its Finish ("named" or "after-skip"), or "" when refused, as one
+    ETag write that competes atomically with a Plan's takeover; a refusal writes nothing. "named": the lock still
+    names this run (released or not: any other run that validated since would have taken it). "after-skip": the lock
+    is released by another run and `last_recorded()` (read after the lock) still names this run, so that run took
+    the lock and skipped (a run records before it releases). The claim refreshes `at`, so it is never stale.
     """
     from .store import ConflictError
 
@@ -316,7 +316,7 @@ def claim_validation_lock(store, run_id, now, last_recorded_run_id=""):
     if not stored:
         return ""
     named = stored.value.get("runId") == str(run_id)
-    after_skip = bool(stored.value.get("released")) and last_recorded_run_id == str(run_id)
+    after_skip = not named and bool(stored.value.get("released")) and last_recorded() == str(run_id)
     if not (named or after_skip):
         return ""
     claimed = {"runId": str(run_id), "at": utc_iso(now), "released": False,
@@ -412,15 +412,11 @@ def cmd_validation_finish(args):
     try:
         plan = _read_json(args.plan)
         lease = plan.get("lockRunId")
-        claim = claim_validation_lock(store, lease, now, load_state(store).lastRunId) if lease else "unleased"
+        claim = claim_validation_lock(store, lease, now, lambda: load_state(store).lastRunId) if lease else "unleased"
         if not claim:
-            # A retried Finish after another run took the lock must not touch state, the LKG or the lock.
+            # A retried Finish after another run took the lock (or recorded since) must not touch state, the LKG or
+            # the lock.
             print(f"##vso[task.logissue type=error]run {lease} no longer holds the validation lock; nothing recorded")
-            return 1
-        if claim == "after-skip" and load_state(store).lastRunId != str(lease):
-            # Under the claim, another run turned out to have recorded since the earlier read: this run is superseded.
-            release_validation_lock(store, lease, now)
-            print(f"##vso[task.logissue type=error]a newer run was recorded after run {lease}; nothing recorded")
             return 1
         run = build_validation_run(plan, args.results, args.run_id, args.url, now)
         owners = config.load_owners()
