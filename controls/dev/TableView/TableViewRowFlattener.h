@@ -83,6 +83,89 @@ public:
 
     // A row's identity: the item's COM identity, unique among live objects.
     static winrt::hstring ObjectIdentity(winrt::IInspectable const& item);
+    // A group key's value identity, as ExpandGroup matches keys: a scalar by type and value, null, an IGrouping-style
+    // Key property's value, else the object's identity.
+    static winrt::hstring IdentityForKey(winrt::IInspectable const& key);
+    // As above; identityObject receives the object whose address the identity is taken from (the key, or the value of
+    // its Key property), or null for a scalar or null key. It must stay alive while the identity is kept.
+    static winrt::hstring IdentityForKey(winrt::IInspectable const& key, winrt::IInspectable& identityObject);
+
+    // Startup-only initial expansion, keyed by IdentityForKey. The owner bumps Version on every change.
+    struct InitialGroupExpansionEntries
+    {
+        std::unordered_map<winrt::hstring, bool> Entries;
+        uint64_t Version{ 0 };
+    };
+    // Shared with the owner, which edits the entries in place, so every build reads the current ones (also a build in
+    // progress while app code runs). Applied silently (no Changed, no extra Reset) while the grouped rows are built, to a
+    // group the first time its header is shown in this flattener's published rows, unless a bulk expansion was requested.
+    // Headers already shown are not changed. Triggers no rebuild.
+    void SetInitialGroupExpansion(std::shared_ptr<InitialGroupExpansionEntries const> entries) { m_initialGroupExpansion = std::move(entries); }
+    // A bulk expansion was accepted for these rows (even one still deferred): initial expansion no longer applies.
+    void SuppressInitialGroupExpansion() { m_bulkExpansionRequested = true; }
+    // A bulk expansion requested for rows not published yet: they take that state silently before they are shown, also
+    // when they are not grouped yet (it is applied when they are, and dropped if they are still flat when published).
+    void RequestBulkExpansion(bool isExpanded);
+    // An explicit request named this live group (even one that changes nothing, e.g. for a subgroup hidden under a
+    // collapsed group): initial expansion never applies to it afterwards.
+    void RecordExplicitGroupRequest(winrt::hstring const& groupIdentity) { m_seenGroupIdentities.insert(groupIdentity); }
+    // An ExpandGroup/CollapseGroup or ExpandAllGroups/CollapseAllGroups posted to a later turn that has not run yet. Until
+    // it runs, a group it names whose header is first shown takes an initial expansion entry only when the entry agrees
+    // with it (with the first of them, when several name the group: it runs first), so the entry never puts the group in a
+    // state the request then reverses. It names a group as the request does when it runs, in the rows current then.
+    struct PendingGroupRequest
+    {
+        enum class Target
+        {
+            // A key, or a group object that is not an ICollectionViewGroup: the group whose object it is while that is a
+            // group of the rows, else the group the key names in each build.
+            Key,
+            // An ICollectionViewGroup (or the group object of a TableViewGroupInfo without a key path): only the group whose
+            // object it is.
+            GroupObject,
+            // A TableViewGroupInfo's key path.
+            GroupIdentity,
+            // ExpandAllGroups/CollapseAllGroups: every group.
+            AllGroups,
+        };
+
+        PendingGroupRequest(ITrackerHandleManager const* owner, uint64_t id, Target names, bool isExpanded,
+            winrt::IInspectable const& object, winrt::hstring identity, bool identityFromKeyProperty) :
+            Id(id), Names(names), IsExpanded(isExpanded), Object(owner, object), Identity(std::move(identity)),
+            IdentityFromKeyProperty(identityFromKeyProperty)
+        {
+        }
+
+        uint64_t Id{ 0 };
+        Target Names{ Target::Key };
+        bool IsExpanded{ false };
+        // The key or group object, kept alive: an identity or address taken from it names it only while it lives.
+        tracker_ref<winrt::IInspectable> Object;
+        // A TableViewGroupInfo's identity, or a key's identity when reading it runs no app code.
+        winrt::hstring Identity;
+        // The key's identity is read through its Key property (app code): each build that could apply an entry reads it
+        // again, as the request reads it when it runs.
+        bool IdentityFromKeyProperty{ false };
+    };
+    // The owner adds a request when it posts it, removes it when it runs and drops the requests a bulk request supersedes.
+    // Shared with every flattener the owner creates, so the rows of an ItemsSource set before a request runs (it runs
+    // against them) honor it too.
+    struct PendingGroupRequests
+    {
+        // In the order made.
+        std::vector<PendingGroupRequest> Requests;
+        // Bumped by the owner on every change, so an adoption can tell the requests changed after its rows were built.
+        uint64_t Version{ 0 };
+    };
+    void SetPendingGroupRequests(std::shared_ptr<PendingGroupRequests const> requests) { m_pendingGroupRequests = std::move(requests); }
+    // True when IdentityForKey runs app code for this key: it reads the key's Key property.
+    static bool KeyIdentityRunsAppCode(winrt::IInspectable const& key);
+    // The owner shows these rows from now on. Until then each build is private (Start can build more than once, when
+    // app code replaces the view's groups): it applies the current entries again and shows no header yet. The rows are
+    // built again (privately) if the entries or the pending requests changed since the last build; its initial states and
+    // headers are committed.
+    void PublishRows();
+    bool RowsPublished() const noexcept { return m_rowsPublished; }
 
     // --- Group headers (grouped rows) ---
 
@@ -161,7 +244,6 @@ private:
     // Updates the live groups and header rows of the top-level groups at these indexes of m_groups, whose group objects
     // were replaced over the same identity and items.
     void RefreshGroupObjects(std::vector<size_t> const& indexes);
-    static winrt::hstring IdentityForKey(winrt::IInspectable const& key);
 
     // --- Grouped rows ---
 
@@ -197,6 +279,28 @@ private:
     std::vector<GroupSlice> ReadGroupSlices(ObserveGroupVector const& observe = {}) const;
     std::vector<winrt::IInspectable> ReadGroupItems(winrt::hstring const& groupIdentity) const;
     void RebuildGroupRows();
+    // Recomputes m_seenGroupIdentities for the groups of this build (slices) from those of the previous one
+    // (m_liveGroups, not replaced yet). Runs no app code.
+    void UpdateGroupHistory(std::vector<GroupSlice> const& slices);
+    // Entries are set and no bulk expansion was requested.
+    bool CanApplyInitialGroupExpansion() const noexcept;
+    // A pending request's key identity as read for one build, with the object it is taken from, kept alive while the
+    // build compares it.
+    struct PendingKeyIdentity
+    {
+        uint64_t Id{ 0 };
+        winrt::hstring Identity;
+        winrt::IInspectable IdentityObject{ nullptr };
+    };
+    // Reads the identities of the pending requests' keys that are read through their Key properties (app code), when an
+    // entry could apply. readVersion: the version of the requests they cover (a request a Key getter adds in the last pass
+    // is not read, and PublishRows builds the rows again for it).
+    std::vector<PendingKeyIdentity> ReadPendingGroupKeyIdentities(uint64_t& readVersion) const;
+    // The initial expansion of each slice whose header was never shown, matching keys over all the slices as
+    // TryResolveGroupForKey does; empty when none applies.
+    std::vector<std::optional<bool>> InitialGroupExpansionFor(
+        std::vector<GroupSlice> const& slices, std::vector<PendingKeyIdentity> const& pendingKeyIdentities);
+    void SetAllGroupsExpanded(bool isExpanded);
     void OnGroupExpansionChanged(ShapingHelpers::RowExpansionModel::Change const& change);
     // Splices one group's rows in or out; false when the rows are not shaped as expected (Rebuild then).
     bool TryApplyGroupExpansionSplice(winrt::hstring const& intentKey, bool expand);
@@ -278,4 +382,30 @@ private:
     bool m_groupRowsPending{ false };
     bool m_groupRowsProfiled{ false };
 
+    // Initial expansion by key identity (strings only: the owner keeps the keys), shared with the owner.
+    std::shared_ptr<InitialGroupExpansionEntries const> m_initialGroupExpansion;
+    // The groups whose header the published rows have shown, or that were requested explicitly. A group keeps its own
+    // history while it stays in the rows, also when it moves to another identity (one of several groups with a key,
+    // after an earlier one left) or the view re-creates its group object; a group that takes an identity from another
+    // group does not. A group that left keeps it only when its key path has no object key and no key shared by a
+    // sibling, so it is not appearing for the first time when it comes back: an object key's address, or a shared key's
+    // slot, can name another group by then. A subgroup hidden under a collapsed group is not in it until its header is
+    // shown.
+    std::unordered_set<winrt::hstring> m_seenGroupIdentities;
+    // ExpandAllGroups/CollapseAllGroups was requested: initial expansion no longer applies.
+    bool m_bulkExpansionRequested{ false };
+    // A bulk state requested before PublishRows while the rows were not grouped: the grouped rows start in it.
+    std::optional<bool> m_stagedBulkExpansion;
+    // PublishRows was called. Before it, the last build's initial states (not in m_groupExpansion), shown headers and the
+    // versions of the entries and the pending requests it read.
+    bool m_rowsPublished{ false };
+    std::vector<std::pair<winrt::hstring, bool>> m_privateInitialStates;
+    std::vector<winrt::hstring> m_privateShownGroups;
+    uint64_t m_privateBuildVersion{ 0 };
+    uint64_t m_privatePendingVersion{ 0 };
+    // PublishRows builds the rows again at most this many times: app code each build runs can change the entries again.
+    static constexpr int c_maxPublishRebuilds = 3;
+
+    // Requests posted out of layout and not run yet, shared with the owner.
+    std::shared_ptr<PendingGroupRequests const> m_pendingGroupRequests;
 };
