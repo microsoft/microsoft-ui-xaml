@@ -1408,6 +1408,72 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: open a tip that has a Subtitle but no Title (GitHub issue #9601), change the Subtitle, then set a
+        //           Title.
+        // Expected: the popup's name falls back to the Subtitle while there is no Title, follows Subtitle changes, and
+        //           the Title wins once it is set.
+        // A failure means: screen readers announce a tip without a Title as an unnamed "Popup".
+        [TestMethod]
+        public void PopupNameFallsBackToSubtitleWhenThereIsNoTitle()
+        {
+            var tip = CreateUntargetedTip(t =>
+            {
+                t.Title = string.Empty;
+                t.Subtitle = "First subtitle";
+            });
+            OpenTip(tip);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var popup = TeachingTipTestHooks.GetPopup(tip);
+                Verify.AreEqual("First subtitle", AutomationProperties.GetName(popup), "Popup name falls back to the subtitle");
+
+                tip.Subtitle = "Second subtitle";
+                Verify.AreEqual("Second subtitle", AutomationProperties.GetName(popup), "Popup name tracks the subtitle");
+
+                tip.Title = "Title";
+                Verify.AreEqual("Title", AutomationProperties.GetName(popup), "The title wins over the subtitle");
+            });
+        }
+
+        // Scenario: open a light-dismiss tip with only a Subtitle (no Title, content or buttons, so nothing in it can
+        //           take focus), as in GitHub issue #9601.
+        // Expected: the opening tip takes focus and the focused element is inside the tip; the tip stays open.
+        // A failure means: focus lands on the tip's empty light-dismiss indicator popup instead, which screen readers
+        //                  announce as an empty "Popup" window, so Narrator cannot reach the tip's text.
+        [TestMethod]
+        public void LightDismissTipWithNothingFocusableTakesFocusInsideTip()
+        {
+            var tip = CreateUntargetedTip(t =>
+            {
+                t.Title = string.Empty;
+                t.Content = null;
+                t.Subtitle = "Subtitle text";
+                t.IsLightDismissEnabled = true;
+            });
+            OpenTip(tip);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var tipRoot = TeachingTipTestHooks.GetPopup(tip).Child;
+                var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(tip.XamlRoot) as DependencyObject;
+                string focusedDescription = focused == null ? "nothing" : $"{focused.GetType().Name} '{(focused as FrameworkElement)?.Name}'";
+
+                bool isInsideTip = false;
+                for (var current = focused; current != null; current = VisualTreeHelper.GetParent(current))
+                {
+                    if (current == tipRoot)
+                    {
+                        isInsideTip = true;
+                        break;
+                    }
+                }
+
+                Verify.IsTrue(isInsideTip, $"Focus should be inside the opened light-dismiss tip, but is on {focusedDescription}");
+                Verify.IsTrue(tip.IsOpen, "Taking focus must not dismiss the tip");
+            });
+        }
+
         // ------------------------------------------------------------------------------------------------
         // Tail center point, placement boundaries and opening state
         // ------------------------------------------------------------------------------------------------
