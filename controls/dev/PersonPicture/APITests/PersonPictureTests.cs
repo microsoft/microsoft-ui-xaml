@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using System;
+using System.IO;
 using System.Reflection;
 using System.Threading;
 using Windows.ApplicationModel.Contacts;
@@ -182,6 +183,163 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(initialsTextBlock.FontFamily.Source, "Segoe Fluent Icons,Segoe MDL2 Assets");
                 Verify.AreEqual(initialsTextBlock.Text, "\xE716");
             });
+        }
+
+        [TestMethod]
+        public void VerifyInitialsHiddenWhenProfilePictureSet()
+        {
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var personPicture = new PersonPicture
+                    {
+                        Initials = "TT",
+                        Opacity = 0.5,
+                        ProfilePicture = new WriteableBitmap(16, 16)
+                    };
+                    Content = personPicture;
+                    Content.UpdateLayout();
+
+                    var initialsTextBlock = (TextBlock)VisualTreeUtils.FindVisualChildByName(personPicture, "InitialsTextBlock");
+                    Verify.IsNotNull(initialsTextBlock, "Expected InitialsTextBlock template part.");
+                    Verify.AreEqual(Visibility.Collapsed, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should be collapsed in Photo state so initials do not show behind the photo.");
+
+                    personPicture.ProfilePicture = null;
+                    Content.UpdateLayout();
+                    Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should be visible after clearing ProfilePicture.");
+                    Verify.AreEqual("TT", initialsTextBlock.Text);
+
+                    personPicture.ProfilePicture = new WriteableBitmap(16, 16);
+                    Content.UpdateLayout();
+                    Verify.AreEqual(Visibility.Collapsed, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should collapse again when ProfilePicture is re-applied.");
+
+                    personPicture.IsGroup = true;
+                    Content.UpdateLayout();
+                    Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should be visible in Group state.");
+                    Verify.AreEqual("\xE716", initialsTextBlock.Text);
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        [TestMethod]
+        public void VerifyInitialsVisibilityForAsyncAndFailedProfilePicture()
+        {
+            var validOpened = new ManualResetEvent(false);
+            var invalidFailed = new ManualResetEvent(false);
+            PersonPicture personPicture = null;
+            TextBlock initialsTextBlock = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var invalidBitmap = new BitmapImage();
+                    invalidBitmap.ImageFailed += (_, _) => invalidFailed.Set();
+                    invalidBitmap.UriSource = new Uri("ms-appx:///Assets/NonExistentPersonPicture.png");
+
+                    personPicture = new PersonPicture
+                    {
+                        Initials = "TT",
+                        Opacity = 0.5,
+                        ProfilePicture = invalidBitmap
+                    };
+                    Content = personPicture;
+                    Content.UpdateLayout();
+
+                    initialsTextBlock = (TextBlock)VisualTreeUtils.FindVisualChildByName(personPicture, "InitialsTextBlock");
+                    Verify.IsNotNull(initialsTextBlock, "Expected InitialsTextBlock template part.");
+                    Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should stay visible while an unloaded ProfilePicture URI is pending.");
+                });
+
+                Verify.IsTrue(invalidFailed.WaitOne(TimeSpan.FromSeconds(10)), "Invalid ProfilePicture URI should raise ImageFailed.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should remain visible when ProfilePicture fails to load.");
+                    Verify.AreEqual("TT", initialsTextBlock.Text);
+
+                    var validAssetPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Assets", "rating_set.png"));
+                    Verify.IsTrue(File.Exists(validAssetPath), $"Expected test asset at {validAssetPath}.");
+                    var validBitmap = new BitmapImage { DecodePixelWidth = 32 };
+                    validBitmap.ImageOpened += (_, _) => validOpened.Set();
+                    validBitmap.UriSource = new Uri(validAssetPath);
+                    personPicture.ProfilePicture = validBitmap;
+                    Content.UpdateLayout();
+                });
+
+                Verify.IsTrue(validOpened.WaitOne(TimeSpan.FromSeconds(10)), "Valid ProfilePicture URI should raise ImageOpened.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(Visibility.Collapsed, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should collapse once the ProfilePicture URI opens.");
+
+                    invalidFailed.Reset();
+                    var secondInvalidBitmap = new BitmapImage();
+                    secondInvalidBitmap.ImageFailed += (_, _) => invalidFailed.Set();
+                    secondInvalidBitmap.UriSource = new Uri("ms-appx:///Assets/NonExistentPersonPicture2.png");
+                    personPicture.ProfilePicture = secondInvalidBitmap;
+                    Content.UpdateLayout();
+
+                    Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should immediately restore when switching from a loaded photo to an unloaded URI.");
+                });
+
+                Verify.IsTrue(invalidFailed.WaitOne(TimeSpan.FromSeconds(10)), "Second invalid ProfilePicture URI should raise ImageFailed.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should remain visible after switching to a failed ProfilePicture URI.");
+                    Verify.AreEqual("TT", initialsTextBlock.Text);
+
+                    // Updating text properties after ImageFailed must not misclassify the failed source as loaded.
+                    personPicture.Initials = "AB";
+                    Content.UpdateLayout();
+                    Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should remain visible when Initials changes after ProfilePicture fails.");
+                    Verify.AreEqual("AB", initialsTextBlock.Text);
+                });
+
+                // Verify a custom template that keeps InitialsTextBlock collapsed is not forced visible.
+                RunOnUIThread.Execute(() =>
+                {
+                    var customTemplate = (ControlTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                        @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                           xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                           TargetType='PersonPicture'>
+                            <Grid>
+                              <TextBlock x:Name='InitialsTextBlock' Visibility='Collapsed' Text='CT' />
+                            </Grid>
+                          </ControlTemplate>");
+                    var customPersonPicture = new PersonPicture
+                    {
+                        Initials = "CT",
+                        Template = customTemplate
+                    };
+                    Content = customPersonPicture;
+                    Content.UpdateLayout();
+                    var customInitials = (TextBlock)VisualTreeUtils.FindVisualChildByName(customPersonPicture, "InitialsTextBlock");
+                    Verify.IsNotNull(customInitials);
+                    Verify.AreEqual(Visibility.Collapsed, customInitials.Visibility,
+                        "Custom template keeping InitialsTextBlock collapsed must not be forced visible.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
         }
 
         [TestMethod]
