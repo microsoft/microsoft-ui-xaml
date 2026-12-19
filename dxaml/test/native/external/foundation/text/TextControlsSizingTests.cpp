@@ -298,5 +298,91 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TestServices::KeyboardHelper->PressKeySequence(L"x");
             TestServices::WindowHelper->WaitForIdle();
         }
+
+        void TextControlsSizingTests::ValidateWrappingTextBoxResizesInStackPanel()
+        {
+            ValidateWrappingTextBoxResizes(true);
+        }
+
+        void TextControlsSizingTests::ValidateWrappingTextBoxResizesInGrid()
+        {
+            ValidateWrappingTextBoxResizes(false);
+        }
+
+        void TextControlsSizingTests::ValidateWrappingTextBoxResizes(bool useStackPanel)
+        {
+            TestCleanupWrapper cleanup([]()
+            {
+                TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+            });
+
+            Grid^ root = nullptr;
+            Panel^ subjectHost = nullptr;
+            TextBox^ subject = nullptr;
+            TextBox^ narrowReference = nullptr;
+            TextBox^ wideReference = nullptr;
+            double narrowHeight = 0;
+            double wideHeight = 0;
+            auto text = L"Wrapping text must resize when its available width changes. "
+                L"The same words occupy more lines in a narrow container than in a wide container. "
+                L"Changing only the ancestor width must update the height without changing focus or text.";
+
+            auto createHost = [&](double width, TextBox^& textBox) -> Panel^
+            {
+                Panel^ host = useStackPanel ? static_cast<Panel^>(ref new StackPanel) : ref new Grid;
+                host->Width = width;
+                host->VerticalAlignment = VerticalAlignment::Top;
+                textBox = ref new TextBox;
+                textBox->TextWrapping = TextWrapping::Wrap;
+                textBox->Text = ref new Platform::String(text);
+                host->Children->Append(textBox);
+                return host;
+            };
+
+            RunOnUIThread([&]()
+            {
+                root = ref new Grid;
+                root->Width = 700;
+                root->Children->Append(createHost(240, narrowReference));
+                root->Children->Append(createHost(640, wideReference));
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Settle both reference layouts before introducing the subject.
+            RunOnUIThread([&]()
+            {
+                narrowHeight = narrowReference->ActualHeight;
+                wideHeight = wideReference->ActualHeight;
+                VERIFY_IS_TRUE(narrowHeight > wideHeight + 1.0);
+                subjectHost = createHost(240, subject);
+                root->Children->Append(subjectHost);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(fabs(subject->ActualWidth - narrowReference->ActualWidth) <= 1.0);
+                VERIFY_IS_TRUE(fabs(subject->ActualHeight - narrowHeight) <= 1.0);
+            });
+
+            for (double width : { 640.0, 240.0, 640.0, 240.0 })
+            {
+                RunOnUIThread([&]()
+                {
+                    // Leave TextBox.Width unset to retain the default stretch measurement path.
+                    subjectHost->Width = width;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    auto reference = width == 240 ? narrowReference : wideReference;
+                    double expectedHeight = width == 240 ? narrowHeight : wideHeight;
+                    VERIFY_IS_TRUE(fabs(subject->ActualWidth - reference->ActualWidth) <= 1.0);
+                    VERIFY_IS_TRUE(fabs(subject->ActualHeight - expectedHeight) <= 1.0);
+                });
+            }
+        }
     } }
 } } } }
