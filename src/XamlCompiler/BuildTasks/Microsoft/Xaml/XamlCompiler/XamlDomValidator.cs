@@ -734,7 +734,207 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 {
                     Errors.Add(new XamlValidationErrorAssignment(domChildObject, member, memberType));
                 }
+                else if (!IsPass1)
+                {
+                    CheckStaticResourceValueType(domMember, domChildObject);
+                }
             }
+        }
+
+        private static readonly HashSet<string> s_numericTypeNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "System.Byte", "System.SByte", "System.Int16", "System.UInt16", "System.Int32", "System.UInt32",
+            "System.Int64", "System.UInt64", "System.Single", "System.Double", "System.Decimal",
+        };
+
+        private static bool IsNumericOrEnumType(XamlType xamlType)
+        {
+            return xamlType.UnderlyingType != null &&
+                (s_numericTypeNames.Contains(xamlType.UnderlyingType.FullName) || xamlType.UnderlyingType.IsEnum);
+        }
+
+        // Warn when "{StaticResource key}" on a value-type property resolves, in this file, to a resource
+        // whose type the runtime cannot assign to the property. At runtime the parser rejects such a value
+        // (XamlNativeRuntime::CheckAssignableForSafety) and loading fails with a generic XamlParseException.
+        // Only report when the compiler is sure which resource the runtime uses; any doubt means no warning.
+        private void CheckStaticResourceValueType(XamlDomMember domMember, XamlDomObject domStaticResource)
+        {
+            if (domStaticResource.Type != _schemaContext.DirectUIXamlLanguage.StaticResourceExtension)
+            {
+                return;
+            }
+
+            XamlMember member = domMember.Member;
+            DirectUIXamlType memberType = member.Type as DirectUIXamlType;
+            if (member.IsUnknown || member.IsDirective || memberType == null || memberType.IsUnknown ||
+                !memberType.IsValueType || memberType.IsNullableGeneric(out _))
+            {
+                return;
+            }
+
+            string keyString = DomHelper.GetStaticResource_ResourceKey(domStaticResource);
+            if (keyString == null)
+            {
+                return;
+            }
+
+            XamlDomObject domResource = ResolveStaticResourceForTypeCheck(domMember, keyString);
+            if (domResource == null || domResource.IsGetObject)
+            {
+                return;
+            }
+
+            XamlType resourceType = domResource.Type;
+            if (resourceType == null || resourceType.IsUnknown || resourceType.IsMarkupExtension ||
+                resourceType == _schemaContext.DirectUIXamlLanguage.String ||
+                resourceType == _schemaContext.DirectUIXamlLanguage.Object ||
+                resourceType.UnderlyingType == null)
+            {
+                return;
+            }
+
+            // Leave number and enum pairs alone: generated setters for app and library properties
+            // unbox an integer into an enum (and back), so only clearly incompatible kinds are reported.
+            if (IsNumericOrEnumType(resourceType) && IsNumericOrEnumType(memberType))
+            {
+                return;
+            }
+
+            if (resourceType.CanAssignTo(memberType))
+            {
+                return;
+            }
+
+            Warnings.Add(new XamlValidationWarningStaticResourceTypeMismatch(domStaticResource, keyString, resourceType, member, memberType));
+        }
+
+        // Stricter variant of ResolveStaticResource. Returns null unless the key resolves to one
+        // unconditional entry in an ancestor's inline Resources that the runtime is sure to pick first.
+        private XamlDomObject ResolveStaticResourceForTypeCheck(XamlDomMember domPropertyMember, string keyString)
+        {
+            Type fe = _schemaContext.DirectUISystem.FrameworkElement;
+            Type resourceDictionaryType = _schemaContext.DirectUISystem.ResourceDictionary;
+            XamlDomMember arrivedThrough = domPropertyMember;
+            XamlDomObject current = domPropertyMember.Parent;
+            XamlDomObject dictionaryEntry = null;
+
+            while (current != null)
+            {
+                DirectUIXamlType currentType = current.Type as DirectUIXamlType;
+                if (currentType == null || currentType.IsUnknown)
+                {
+                    return null;
+                }
+
+                // Template content resolves its resources when the template is applied.
+                if (currentType.IsDerivedFromFrameworkTemplate)
+                {
+                    return null;
+                }
+
+                // x:Load / x:DeferLoadStrategy content is created later, after app code may have replaced the resource.
+                if (DomHelper.HasLoadOrDeferLoadStrategyMember(current))
+                {
+                    return null;
+                }
+
+                // A use inside a merged, theme or root dictionary is first looked up in that dictionary.
+                if (resourceDictionaryType.IsAssignableFrom(currentType.UnderlyingType) &&
+                    (current.Parent == null || current.Parent.Member.Name != "Resources"))
+                {
+                    return null;
+                }
+
+                if (fe.IsAssignableFrom(currentType.UnderlyingType))
+                {
+                    XamlDomMember resources = current.GetMemberNode("Resources");
+                    if (resources != null)
+                    {
+                        XamlDomObject dictionary = resources.Item as XamlDomObject;
+                        if (dictionary == null || !resourceDictionaryType.Equals(dictionary.Type.UnderlyingType) ||
+                            resources.ApiInformation != null || dictionary.ApiInformation != null)
+                        {
+                            return null;
+                        }
+
+                        // Resources written after the use site are not in scope yet when it is parsed.
+                        bool inScope = current.MemberNodes.IndexOf(resources) <= current.MemberNodes.IndexOf(arrivedThrough);
+
+                        XamlDomObject found = null;
+                        bool foundAtOrAfterEntry = false;
+                        bool reachedEntry = false;
+                        XamlDomMember itemsMember = dictionary.GetMemberNode(XamlLanguage.Items);
+                        if (itemsMember != null)
+                        {
+                            foreach (XamlDomItem item in itemsMember.Items)
+                            {
+                                XamlDomObject domObj = item as XamlDomObject;
+                                if (domObj == null)
+                                {
+                                    continue;
+                                }
+                                if (domObj == dictionaryEntry)
+                                {
+                                    reachedEntry = true;
+                                }
+                                XamlDomMember domKey = domObj.GetMemberNode(XamlLanguage.Key, allowPropertyAliasing: false)
+                                    ?? domObj.GetMemberNode(XamlLanguage.Name, allowPropertyAliasing: false);
+                                if (domKey == null || !String.Equals(DomHelper.GetStringValueOfProperty(domKey), keyString, StringComparison.Ordinal))
+                                {
+                                    continue;
+                                }
+                                if (found != null || foundAtOrAfterEntry || domObj.ApiInformation != null)
+                                {
+                                    return null;  // Duplicate or conditional entries.
+                                }
+                                if (reachedEntry)
+                                {
+                                    foundAtOrAfterEntry = true;
+                                }
+                                else
+                                {
+                                    found = domObj;
+                                }
+                            }
+                        }
+
+                        bool hasOtherSources = dictionary.MemberNodes.Any(m => m.Member != XamlLanguage.Items);
+                        if (!inScope)
+                        {
+                            if (found != null || foundAtOrAfterEntry || hasOtherSources)
+                            {
+                                return null;
+                            }
+                        }
+                        else if (foundAtOrAfterEntry)
+                        {
+                            return null;
+                        }
+                        else if (found != null)
+                        {
+                            return found;
+                        }
+                        else if (hasOtherSources)
+                        {
+                            return null;  // MergedDictionaries, ThemeDictionaries or Source may define the key.
+                        }
+                    }
+                }
+
+                XamlDomMember parentMember = current.Parent;
+                if (parentMember == null)
+                {
+                    break;
+                }
+                if (IsAnItemInAResourceDictionary(current))
+                {
+                    dictionaryEntry = current;
+                }
+                arrivedThrough = parentMember;
+                current = parentMember.Parent;
+            }
+
+            return null;
         }
 
         private void ProcessItemsNode(XamlDomObject domCollectionObject, XamlDomMember domItemsMember)
