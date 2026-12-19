@@ -569,7 +569,7 @@ namespace UnitTests
             return xamlEditor;
         }
 
-        public List<FileNameAndContentPair> GenerateCodeBehind(CodeGeneratorProjectContext cpx, List<string> xamlStrings, DirectUISchemaContext schema, CodeGenLanguage lang, IList<string> rewrittenXaml = null)
+        public List<FileNameAndContentPair> GenerateCodeBehind(CodeGeneratorProjectContext cpx, List<string> xamlStrings, DirectUISchemaContext schema, CodeGenLanguage lang, IList<string> rewrittenXaml = null, Action<XamlFileCodeInfo> configureFileInfo = null)
         {
             XamlProjectInfo projectInfo = cpx.ProjectInfo;
             XamlClassCodeInfo sharedCodeInfo = null;
@@ -600,6 +600,7 @@ namespace UnitTests
                 fileInfo.FullPathToXamlFile = dummyFilePath;
                 fileInfo.RelativePathFromGeneratedCodeToXamlFile = dummyFileName;
                 fileInfo.SourceXamlGivenPath = dummyFilePath;
+                configureFileInfo?.Invoke(fileInfo);
                 sharedCodeInfo.AddXamlFileInfo(fileInfo);
                 fileInfos.Add(fileInfo);
             }

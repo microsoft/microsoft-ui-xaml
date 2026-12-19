@@ -415,6 +415,109 @@ namespace UnitTests
             Assert.IsFalse(pairs[0].Contents.Contains("target == null ? null :"));
         }
 
+        [TestMethod]
+        public void CodeGenerator_CSharpXStringDataTypeIsGloballyQualified()
+        {
+            // GH #6088: a project namespace such as 'WinUIExtensions.System' must not capture the
+            // System.String that x:DataType="x:String" produces in the generated x:Bind code.
+            string xaml = @"
+<Page x:Class='LibManagedDll.BindPathParserClass'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+    <ListView x:Name='ListViewCtrl'>
+        <ListView.ItemTemplate>
+            <DataTemplate x:DataType='x:String'>
+                <TextBlock Text='{x:Bind}' />
+            </DataTemplate>
+        </ListView.ItemTemplate>
+    </ListView>
+</Page>";
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime | SchemaMode.LoadUserDll);
+            foreach (bool usingCSWinRT in new[] { true, false })
+            {
+                var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "WinUIExtensions");
+                context.ProjectInfo.UsingCSWinRT = usingCSWinRT;
+                string code = string.Join(Environment.NewLine, _testHelper.GenerateCodeBehind(
+                    context, new List<string> { xaml }, schema, CodeGenLanguage.CSharp).Select(p => p.Contents));
+
+                StringAssert.Contains(code, "private global::System.String dataRoot;");
+                StringAssert.Contains(code, "private void Update_(global::System.String obj, int phase)");
+
+                AssertNoNamespaceCapturableNames(code, $"UsingCSWinRT={usingCSWinRT}");
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpXPropertyNamesAreGloballyQualified()
+        {
+            // An x:Property's changed event was declared with a bare System.ComponentModel/Microsoft.UI.Xaml.Data
+            // name, which a project namespace such as 'App1.System' captures (CS0234, same failure as GH #6088).
+            foreach (bool usingCSWinRT in new[] { true, false })
+            {
+                string code = GenerateXPropertyPass1(CodeGenLanguage.CSharp, usingCSWinRT);
+
+                string eventArgsType = usingCSWinRT
+                    ? "global::System.ComponentModel.PropertyChangedEventArgs"
+                    : "global::Microsoft.UI.Xaml.Data.PropertyChangedEventArgs";
+                StringAssert.Contains(code, "public global::System.String Title");
+                StringAssert.Contains(code, "public event " + eventArgsType.Replace("EventArgs", "EventHandler") + " TitleChanged;");
+                StringAssert.Contains(code, "TitleChanged(this, new " + eventArgsType + "(\"Title\"));");
+                AssertNoNamespaceCapturableNames(code, $"UsingCSWinRT={usingCSWinRT}");
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualBasicXPropertyNamesAreGloballyQualified()
+        {
+            string code = GenerateXPropertyPass1(CodeGenLanguage.VisualBasic, false);
+
+            StringAssert.Contains(code, "Public Property Title() As Global.System.String");
+            StringAssert.Contains(code, "Public Event TitleChanged As Global.Microsoft.UI.Xaml.Data.PropertyChangedEventHandler");
+            StringAssert.Contains(code, "RaiseEvent TitleChanged(Me, New Global.Microsoft.UI.Xaml.Data.PropertyChangedEventArgs(\"Title\"))");
+        }
+
+        private string GenerateXPropertyPass1(CodeGenLanguage language, bool usingCSWinRT)
+        {
+            string xaml = @"
+<Page x:Class='App1.MainPage'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+    <Grid />
+</Page>";
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime);
+            var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "App1");
+            context.IsPass1 = true;
+            context.ProjectInfo.UsingCSWinRT = usingCSWinRT;
+
+            // <x:Property Name="Title" Type="x:String" /> and <x:Property Name="Count" Type="x:Int32" IsReadOnly="True" />
+            List<FileNameAndContentPair> pairs = _testHelper.GenerateCodeBehind(
+                context, new List<string> { xaml }, schema, language,
+                configureFileInfo: fileInfo =>
+                {
+                    fileInfo.AddXProperty("Title", "System.String");
+                    fileInfo.AddXProperty("Count", "System.Int32", isReadOnly: true);
+                });
+            return string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
+        }
+
+        // Generated code sits inside the project's namespaces, so C# looks up the first identifier of a
+        // qualified name there before the global namespace: 'System.String' binds to 'App1.System' if the
+        // project has one. Names written into generated code must therefore start with 'global::'.
+        private static void AssertNoNamespaceCapturableNames(string code, string context)
+        {
+            var roots = new HashSet<string> { "System", "Microsoft", "Windows", "WinRT" };
+            string[] unqualified = CSharpSyntaxTree.ParseText(code).GetRoot().DescendantNodes()
+                .OfType<IdentifierNameSyntax>()
+                .Where(id => roots.Contains(id.Identifier.ValueText)
+                    && !id.Ancestors().OfType<UsingDirectiveSyntax>().Any()
+                    && ((id.Parent is QualifiedNameSyntax qn && qn.Left == id)
+                        || (id.Parent is MemberAccessExpressionSyntax ma && ma.Expression == id)))
+                .Select(id => id.Parent.Parent.ToString())
+                .ToArray();
+            Assert.AreEqual(0, unqualified.Length,
+                $"{context}: names not qualified with global:: : " + string.Join(" | ", unqualified));
+        }
+
         private void AssertCppWinRTNamedStrings(string content, string projectName)
         {
             // Check field declarations in pass 1 and connection callbacks in pass 2.
