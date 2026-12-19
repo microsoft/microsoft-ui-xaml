@@ -260,6 +260,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         {
             var lineNumberInfo = element.LineNumberInfo;
 
+            // Stripping a conditional parent also blanks its conditional descendants.
+            // Their original source positions must not scan into a surviving sibling.
+            if (this.xamlLines[lineNumberInfo.StartLineNumber - 1][lineNumberInfo.StartLinePosition - 2] != '<')
+            {
+                return;
+            }
+
             FixedSourceInfo srcInfo = XamlSourceInfoFixer.GetFixedSourceInfo(element, this.xamlLines);
             ReplaceWithSpaces(srcInfo.StartOpeningTag, srcInfo.EndClosingTag);
         }
