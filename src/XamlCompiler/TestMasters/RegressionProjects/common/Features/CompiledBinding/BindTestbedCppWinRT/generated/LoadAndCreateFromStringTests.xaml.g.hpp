@@ -1004,7 +1004,7 @@ namespace winrt::BindTestbed::implementation
                 {
                     this->UnloadableBindingSourcesToUpdate.push_back([this]()
                     {
-                        Update_innerMostNestedPanelStaticText(GetDataRoot().innerMostNestedPanelStaticText(), NOT_PHASED);
+                        Update_innerMostNestedPanelStaticText(::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->innerMostNestedPanelStaticText(), NOT_PHASED);
                     });
                 }
                 break;
