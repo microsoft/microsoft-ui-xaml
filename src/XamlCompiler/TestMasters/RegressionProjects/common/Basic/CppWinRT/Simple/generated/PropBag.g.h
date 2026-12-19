@@ -1,7 +1,12 @@
 // WARNING: Please don't edit this file...
 
 #pragma once
+#ifdef WINRT_IMPORT_MODULE
+#include "winrt/base_macros.h"
+import winrt.Simple;
+#else // WINRT_IMPORT_MODULE
 #include "winrt/Simple.h"
+#endif // WINRT_IMPORT_MODULE
 namespace winrt::Simple::implementation
 {
     template <typename D, typename... I>
@@ -12,7 +17,7 @@ namespace winrt::Simple::implementation
         using implements_type = typename PropBag_base::implements_type;
         using implements_type::implements_type;
         
-        hstring GetRuntimeClassName() const
+        hstring GetRuntimeClassName() const override
         {
             return L"Simple.PropBag";
         }

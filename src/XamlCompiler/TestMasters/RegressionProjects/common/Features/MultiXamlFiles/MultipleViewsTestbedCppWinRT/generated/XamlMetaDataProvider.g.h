@@ -1,8 +1,14 @@
 // WARNING: Please don't edit this file...
 
 #pragma once
+#ifdef WINRT_IMPORT_MODULE
+#include "winrt/base_macros.h"
+import winrt.Microsoft.UI.Xaml.Markup;
+import winrt.MultipleViewsTestbedCppWinRT;
+#else // WINRT_IMPORT_MODULE
 #include "winrt/Microsoft.UI.Xaml.Markup.h"
 #include "winrt/MultipleViewsTestbedCppWinRT.h"
+#endif // WINRT_IMPORT_MODULE
 namespace winrt::MultipleViewsTestbedCppWinRT::implementation
 {
     template <typename D, typename... I>
@@ -13,7 +19,7 @@ namespace winrt::MultipleViewsTestbedCppWinRT::implementation
         using implements_type = typename XamlMetaDataProvider_base::implements_type;
         using implements_type::implements_type;
         
-        hstring GetRuntimeClassName() const
+        hstring GetRuntimeClassName() const override
         {
             return L"MultipleViewsTestbedCppWinRT.XamlMetaDataProvider";
         }

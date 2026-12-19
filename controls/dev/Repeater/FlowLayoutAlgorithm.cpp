@@ -27,7 +27,7 @@ void FlowLayoutAlgorithm::UninitializeForContext(
         // being held and remove the layout state from the context.
         m_elementManager.ClearRealizedRange();
     }
-    context.LayoutStateCore(nullptr);
+    context.as<winrt::ILayoutContextOverrides>().LayoutStateCore(nullptr);
 }
 
 winrt::Size FlowLayoutAlgorithm::Measure(
@@ -208,7 +208,7 @@ int FlowLayoutAlgorithm::GetAnchorIndex(
     if (!IsVirtualizingContext() || !isVirtualizationEnabled)
     {
         // Non virtualizing host, start generating from the element 0
-        if (context.ItemCountCore() > 0)
+        if (context.as<winrt::IVirtualizingLayoutContextOverrides>().ItemCountCore() > 0)
         {
             anchorIndex = 0;
         }

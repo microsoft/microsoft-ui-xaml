@@ -577,7 +577,7 @@ void ItemsRepeater::OnDataSourcePropertyChanged(const winrt::ItemsSourceView& ol
             // After a data source change, reset the potential cache buffer so that the realization window regrows from scratch.
             m_viewportManager.ResetLayoutRealizationWindowCacheBuffer();
 
-            virtualLayout.OnItemsChangedCore(GetLayoutContext(), newValue, args);
+            virtualLayout.as<winrt::IVirtualizingLayoutOverrides>().OnItemsChangedCore(GetLayoutContext(), newValue, args);
         }
         else if (auto const nonVirtualLayout = layout.try_as<winrt::NonVirtualizingLayout>())
         {
@@ -638,7 +638,7 @@ void ItemsRepeater::OnItemTemplateChanged(const winrt::IElementFactory& oldValue
 
         if (auto const virtualLayout = layout.try_as<winrt::VirtualizingLayout>())
         {
-            virtualLayout.OnItemsChangedCore(GetLayoutContext(), newValue, args);
+            virtualLayout.as<winrt::IVirtualizingLayoutOverrides>().OnItemsChangedCore(GetLayoutContext(), newValue, args);
         }
         else if (auto const nonVirtualLayout = layout.try_as<winrt::NonVirtualizingLayout>())
         {
@@ -773,7 +773,7 @@ void ItemsRepeater::OnLayoutChanged(winrt::Layout oldValue, winrt::Layout newVal
 
         if (m_ownsTransitionProvider)
         {
-            m_transitionManager.OnTransitionProviderChanged(newValue.CreateDefaultItemTransitionProvider());
+            m_transitionManager.OnTransitionProviderChanged(newValue.as<winrt::ILayoutOverrides>().CreateDefaultItemTransitionProvider());
         }
     }
 
@@ -814,7 +814,7 @@ void ItemsRepeater::OnItemsSourceViewChanged(const winrt::IInspectable& sender, 
     {
         if (auto virtualLayout = layout.try_as<winrt::VirtualizingLayout>())
         {
-            virtualLayout.OnItemsChangedCore(GetLayoutContext(), sender, args);
+            virtualLayout.as<winrt::IVirtualizingLayoutOverrides>().OnItemsChangedCore(GetLayoutContext(), sender, args);
         }
         else
         {

@@ -125,7 +125,7 @@ winrt::IVector<winrt::AutomationPeer> ExpanderAutomationPeer::GetChildrenCore()
         else
         {
             // If it is ExpanderToggleButton, we want to exclude it but add its children into the peer 
-            auto expanderToggleButtonChildrenPeers = peer.GetChildrenCore();
+            auto expanderToggleButtonChildrenPeers = peer.as<winrt::IAutomationPeerOverrides>().GetChildrenCore();
             for (const auto& expanderHeaderPeer : expanderToggleButtonChildrenPeers)
             {
                 peers.Append(expanderHeaderPeer);

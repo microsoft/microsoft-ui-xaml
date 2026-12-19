@@ -1,9 +1,16 @@
 // WARNING: Please don't edit this file...
 
 #pragma once
+#ifdef WINRT_IMPORT_MODULE
+#include "winrt/base_macros.h"
+import winrt.BindTestbed;
+import winrt.Microsoft.UI.Xaml;
+import winrt.Microsoft.UI.Xaml.Data;
+#else // WINRT_IMPORT_MODULE
 #include "winrt/BindTestbed.h"
 #include "winrt/Microsoft.UI.Xaml.h"
 #include "winrt/Microsoft.UI.Xaml.Data.h"
+#endif // WINRT_IMPORT_MODULE
 namespace winrt::BindTestbed::implementation
 {
     template <typename D, typename... I>
@@ -16,7 +23,7 @@ namespace winrt::BindTestbed::implementation
         using implements_type = typename MyItem_base::implements_type;
         using implements_type::implements_type;
         using composable_base = winrt::Microsoft::UI::Xaml::DependencyObject;
-        hstring GetRuntimeClassName() const
+        hstring GetRuntimeClassName() const override
         {
             return L"BindTestbed.MyItem";
         }

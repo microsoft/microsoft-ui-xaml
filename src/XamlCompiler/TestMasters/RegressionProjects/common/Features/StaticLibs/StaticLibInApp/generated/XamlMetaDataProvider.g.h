@@ -1,8 +1,14 @@
 // WARNING: Please don't edit this file...
 
 #pragma once
+#ifdef WINRT_IMPORT_MODULE
+#include "winrt/base_macros.h"
+import winrt.Microsoft.UI.Xaml.Markup;
+import winrt.StaticLibInApp;
+#else // WINRT_IMPORT_MODULE
 #include "winrt/Microsoft.UI.Xaml.Markup.h"
 #include "winrt/StaticLibInApp.h"
+#endif // WINRT_IMPORT_MODULE
 namespace winrt::StaticLibInApp::implementation
 {
     template <typename D, typename... I>
@@ -13,7 +19,7 @@ namespace winrt::StaticLibInApp::implementation
         using implements_type = typename XamlMetaDataProvider_base::implements_type;
         using implements_type::implements_type;
         
-        hstring GetRuntimeClassName() const
+        hstring GetRuntimeClassName() const override
         {
             return L"StaticLibInApp.XamlMetaDataProvider";
         }
