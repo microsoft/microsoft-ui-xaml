@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
+#include <cstdint>
 #include "CDependencyObject.h"
 #include "Request.h"
 #include "ConnectedAnimationCoreConfiguration.h"
@@ -14,6 +15,7 @@ class CConnectedAnimationRoot;
 class CXamlIslandRoot;
 interface IUnknown;
 class CEasingFunctionBase;
+enum class XamlAnimationOperation : uint32_t;
 
 enum class ConnectedAnimationState
 {
@@ -104,9 +106,12 @@ public:
         return true;
     }
     _Check_return_ HRESULT TimeoutIfNecessary(_Out_ UINT64* requestTickInverval);
+    void CacheProfilerContext(uint64_t serviceId);
+    void TraceAnimationActivity(XamlAnimationOperation operation, HRESULT result = S_OK, const wchar_t* propertyName = nullptr, uint64_t requestedDelay = 0);
 
 private:
-    _Check_return_ HRESULT Reset();
+    _Check_return_ HRESULT Reset(bool traceActivity = true);
+    void TraceCompositionStart(HRESULT result, const wchar_t* propertyName, bool& nativeStarted);
     _Check_return_ HRESULT ClearElementInfo(_In_ ConnectedAnimationElementInfo & info);
     _Check_return_ HRESULT CreateSnapshotBrush(_In_ ConnectedAnimationElementInfo & info, bool createClippedBrush, bool freezeBrush) noexcept;
     _Check_return_ HRESULT StartSpriteAnimations();
@@ -129,7 +134,8 @@ private:
         _In_ float to,
         _In_ wf::TimeSpan ts,
         _In_ WUComp::ICompositionEasingFunction * easingFunction,
-        _In_ WUComp::ICompositor * compositor);
+        _In_ WUComp::ICompositor * compositor,
+        bool& nativeStarted);
 
     _Check_return_ HRESULT StartScalarAnimation(
         _In_ WUComp::ICompositionObject * compositionObject,
@@ -138,7 +144,8 @@ private:
         _In_ float to,
         _In_ wf::TimeSpan ts,
         _In_ WUComp::ICompositionEasingFunction * easingFunction,
-        _In_ WUComp::ICompositor * compositor);
+        _In_ WUComp::ICompositor * compositor,
+        bool& nativeStarted);
 
     _Check_return_ HRESULT StartVector3Animation(
         _In_ WUComp::ICompositionObject * compositionObject,
@@ -147,7 +154,8 @@ private:
         _In_ wfn::Vector3 to,
         _In_ wf::TimeSpan ts,
         _In_ WUComp::ICompositionEasingFunction * easingFunction,
-        _In_ WUComp::ICompositor * compositor);
+        _In_ WUComp::ICompositor * compositor,
+        bool& nativeStarted);
 
     CConnectedAnimationRoot* GetConnectedAnimationRootNoRef();
     CXamlIslandRoot* GetXamlIslandRootNoRef();

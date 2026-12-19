@@ -1,0 +1,229 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+using System.Diagnostics;
+using System.Globalization;
+using Microsoft.Data.Sqlite;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using WinUIProfiler.App.ViewModels;
+using WinUIProfiler.Engine.Storage;
+
+namespace WinUIProfiler.App.Views;
+
+public sealed record ActiveStoryboardRow(StoryboardState Source, string Storyboard, string Parent, string ActiveSince,
+    string ActiveFor, string LastObserved, string Children, string Independent, string Omitted);
+
+public sealed record AnimationTimelineRow(string Timeline, string Kind, string LastOperation, string Omitted);
+
+public sealed record AnimationRecordRow(string Time, string Source, string Operation, string State);
+
+// The storyboards running now, from the runtime's animation bookkeeping (the ActiveStoryboards view).
+public sealed partial class AnimationsView : UserControl
+{
+    // Room for the summary and a few rows of each list.
+    private const double MinimumContentHeight = 640;
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
+
+    private readonly Microsoft.Windows.ApplicationModel.Resources.ResourceLoader strings = new();
+    private readonly DispatcherQueueTimer timer;
+    private SessionSource? source;
+    private string? path;
+    private ActiveAnimationsReport? displayed;
+    private (long Id, IReadOnlyList<AnimationTimeline> Timelines, IReadOnlyList<AnimationRecord> Records)? displayedDetails;
+    private int revision;
+    private bool loaded;
+    private bool reading;
+    private bool readAgain;
+    private long? selectedStoryboard;
+
+    public AnimationsView()
+    {
+        InitializeComponent();
+        timer = DispatcherQueue.CreateTimer();
+        timer.Interval = PollInterval;
+        // A poll that finds a read running is dropped rather than queued, so the recording gets idle time to checkpoint.
+        timer.Tick += (_, _) =>
+        {
+            if (!reading) _ = RefreshAsync();
+        };
+        Loaded += (_, _) =>
+        {
+            loaded = true;
+            Update();
+        };
+        Unloaded += (_, _) =>
+        {
+            loaded = false;
+            timer.Stop();
+        };
+    }
+
+    internal void SetSource(SessionSource value)
+    {
+        if (source is not null) source.Changed -= SourceChanged;
+        source = value;
+        source.Changed += SourceChanged;
+        Update();
+    }
+
+    private void SourceChanged(object? sender, EventArgs args) => Update();
+
+    private void Scroller_SizeChanged(object sender, SizeChangedEventArgs args) =>
+        Root.Height = Math.Max(args.NewSize.Height, MinimumContentHeight);
+
+    private void Update()
+    {
+        if (path != source?.Path)
+        {
+            path = source?.Path;
+            revision++;
+            displayed = null;
+            displayedDetails = null;
+            selectedStoryboard = null;
+            Clear();
+        }
+
+        if (!loaded) return;
+        if (source?.Live is true)
+        {
+            if (!timer.IsRunning) timer.Start();
+        }
+        else
+        {
+            timer.Stop();
+        }
+
+        if (path is null) Status.Text = strings.GetString("AnimationsNoSession");
+        else _ = RefreshAsync();
+    }
+
+    private void Clear()
+    {
+        Status.Text = "";
+        Summary.Text = "";
+        ActiveHeader.Text = "";
+        TimelinesHeader.Text = strings.GetString("AnimationsTimelinesHeader");
+        HistoryHeader.Text = strings.GetString("AnimationsHistoryHeader");
+        ActiveList.ItemsSource = null;
+        TimelineList.ItemsSource = null;
+        HistoryList.ItemsSource = null;
+        ReadError.IsOpen = false;
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (!loaded || path is not { } file) return;
+        if (reading)
+        {
+            readAgain = true;
+            return;
+        }
+
+        reading = true;
+        var current = revision;
+        var selected = selectedStoryboard;
+        var started = Stopwatch.GetTimestamp();
+        try
+        {
+            var (report, details) = await Task.Run(() =>
+            {
+                var report = SessionFile.ReadActiveAnimations(file);
+                (long, IReadOnlyList<AnimationTimeline>, IReadOnlyList<AnimationRecord>)? details = selected is { } id
+                    ? (id, SessionFile.ReadStoryboardTimelines(file, id), SessionFile.ReadAnimationRecords(file, id))
+                    : null;
+                return (report, details);
+            });
+            if (current != revision) return;
+            ReadError.IsOpen = false;
+            if (displayed is null || !SameReport(displayed, report)) Show(report);
+            displayed = report;
+            if (selected == selectedStoryboard && details is { } shown && !SameDetails(displayedDetails, shown))
+            {
+                ShowDetails(shown);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SqliteException or InvalidDataException)
+        {
+            if (current != revision) return;
+            ReadError.Message = error.Message;
+            ReadError.IsOpen = true;
+        }
+        finally
+        {
+            reading = false;
+            // A live read holds a snapshot that keeps the recording from checkpointing its write-ahead log, so the next
+            // poll waits at least as long as this read took.
+            var elapsed = Stopwatch.GetElapsedTime(started);
+            timer.Interval = elapsed > PollInterval ? elapsed : PollInterval;
+            if (readAgain || selected != selectedStoryboard)
+            {
+                readAgain = false;
+                _ = RefreshAsync();
+            }
+        }
+    }
+
+    private static bool SameReport(ActiveAnimationsReport a, ActiveAnimationsReport b) =>
+        a with { Session = b.Session, Active = b.Active } == b && a.Active.SequenceEqual(b.Active);
+
+    private static bool SameDetails(
+        (long Id, IReadOnlyList<AnimationTimeline> Timelines, IReadOnlyList<AnimationRecord> Records)? a,
+        (long Id, IReadOnlyList<AnimationTimeline> Timelines, IReadOnlyList<AnimationRecord> Records) b) =>
+        a is { } value && value.Id == b.Id && value.Timelines.SequenceEqual(b.Timelines) && value.Records.SequenceEqual(b.Records);
+
+    private void Show(ActiveAnimationsReport report)
+    {
+        Status.Text = report.Storyboards == 0 && report.Timelines == 0 ? strings.GetString("AnimationsNoRecords") : "";
+        Summary.Text = string.Format(CultureInfo.CurrentCulture, strings.GetString("AnimationsSummary"), report.Active.Count,
+            report.Storyboards, Ms(report.EndMs), report.DestroyedWhileActive, report.Timelines, report.OmittedEvents);
+        ActiveHeader.Text = string.Format(CultureInfo.CurrentCulture, strings.GetString("AnimationsActiveHeader"),
+            report.Active.Count);
+
+        var names = report.Active.ToDictionary(row => row.StoryboardId, row => row.Label);
+        var rows = report.Active.Select(row => new ActiveStoryboardRow(row,
+            string.Create(CultureInfo.CurrentCulture,
+                $"{row.Label} (#{row.StoryboardId}, {strings.GetString("AnimationsRun")} {row.Run})"),
+            row.ParentTimelineId is not { } parent ? "-" : names.GetValueOrDefault(parent, $"#{parent}"),
+            Ms(row.ActiveSinceMs), Seconds(row.ActiveForMs),
+            row.SinceObservedMs is { } since
+                ? string.Format(CultureInfo.CurrentCulture, strings.GetString("AnimationsAgo"), Seconds(since))
+                : "-",
+            row.ChildCount?.ToString(CultureInfo.CurrentCulture) ?? "-",
+            row.HasIndependentAnimation is { } independent ? strings.GetString(independent ? "AnimationsYes" : "AnimationsNo") : "-",
+            row.OmittedEvents.ToString("N0", CultureInfo.CurrentCulture))).ToArray();
+        ActiveList.ItemsSource = rows;
+        if (selectedStoryboard is { } id)
+        {
+            ActiveList.SelectedItem = rows.FirstOrDefault(row => row.Source.StoryboardId == id);
+        }
+    }
+
+    private void ShowDetails((long Id, IReadOnlyList<AnimationTimeline> Timelines, IReadOnlyList<AnimationRecord> Records) details)
+    {
+        displayedDetails = details;
+        var label = displayed?.Active.FirstOrDefault(row => row.StoryboardId == details.Id)?.Label ?? $"#{details.Id}";
+        TimelinesHeader.Text = string.Format(CultureInfo.CurrentCulture, strings.GetString("AnimationsTimelinesFor"), label);
+        HistoryHeader.Text = string.Format(CultureInfo.CurrentCulture, strings.GetString("AnimationsHistoryFor"), label);
+        TimelineList.ItemsSource = details.Timelines.Select(row => new AnimationTimelineRow(
+            string.Create(CultureInfo.CurrentCulture, $"{row.Label} (#{row.TimelineId})"), row.AnimationKind ?? "-",
+            string.Create(CultureInfo.CurrentCulture, $"{row.LastOperation} at {Ms(row.LastMs)}"),
+            row.OmittedEvents.ToString("N0", CultureInfo.CurrentCulture))).ToArray();
+        HistoryList.ItemsSource = details.Records.Select(row => new AnimationRecordRow(Ms(row.Milliseconds),
+            row.Source, row.Operation ?? "-", row.State ?? "-")).ToArray();
+    }
+
+    private static string Ms(double? value) => value?.ToString("N1", CultureInfo.CurrentCulture) ?? "-";
+
+    private static string Seconds(double? ms) => ms is not { } value ? "-"
+        : string.Create(CultureInfo.CurrentCulture, $"{value / 1000:N1} s");
+
+    private void ActiveList_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (ActiveList.SelectedItem is not ActiveStoryboardRow row || row.Source.StoryboardId == selectedStoryboard) return;
+        selectedStoryboard = row.Source.StoryboardId;
+        displayedDetails = null;
+        _ = RefreshAsync();
+    }
+}

@@ -7,6 +7,7 @@
 #include "CDependencyObject.h"
 #include <vector_map.h>
 #include <array>
+#include <cstdint>
 #include <unordered_set>
 #include <weakref_ptr.h>
 #include <NamespaceAliases.h>
@@ -246,6 +247,8 @@ public:
     static bool ShouldFailFast();
 
 private:
+    void TraceActiveWUCAnimations();
+
     CTimeManager(_In_ CCoreServices *pCore, _In_ RefreshAlignedClock* pClock);
     ~CTimeManager() override;
 
@@ -457,6 +460,8 @@ private:
     // children of each storyboard and mark the storyboard as "DComp animation complete" when each of its children has completed its
     // DComp animations (or doesn't have one).
     std::unordered_map<xref_ptr<WUComp::ICompositionScopedBatch>, xref_ptr<CTimeline>> m_activeWUCAnimations;
+    uint64_t m_lastProfilerAnimationObservationSecond = 0;
+    size_t m_profilerAnimationObservationOffset = 0;
 
     // A list of all DOs that are targeted by WUC animations. Since we depend on the WUC completed event, we need to make sure we
     // attach and start all the WUC animations that we created. Sometimes the target of an animation is in a collapsed part of the
