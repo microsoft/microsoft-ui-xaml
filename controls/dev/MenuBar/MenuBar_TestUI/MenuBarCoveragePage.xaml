@@ -26,6 +26,30 @@
                     <MenuFlyoutItem Text="Third two"/>
                 </muxc:MenuBarItem>
             </muxc:MenuBar>
+
+            <TextBlock Text="Submenu arrow navigation menu bar" Style="{ThemeResource StandardGroupHeader}" Margin="0,12,0,0"/>
+            <muxc:MenuBar x:Name="SubMenuNavMenuBar" AutomationProperties.AutomationId="SubMenuNavMenuBar">
+                <muxc:MenuBarItem x:Name="Menu1Item" AutomationProperties.AutomationId="Menu1Item" Title="Menu 1">
+                    <MenuFlyoutItem Text="Menu 1 leaf"/>
+                </muxc:MenuBarItem>
+                <muxc:MenuBarItem x:Name="Menu2Item" AutomationProperties.AutomationId="Menu2Item" Title="Menu 2">
+                    <MenuFlyoutSubItem Text="Menu 2 sub">
+                        <MenuFlyoutItem Text="Sub leaf"/>
+                        <MenuFlyoutSubItem Text="Nested sub">
+                            <MenuFlyoutItem Text="Nested leaf"/>
+                        </MenuFlyoutSubItem>
+                    </MenuFlyoutSubItem>
+                    <MenuFlyoutSubItem Text="Empty sub"/>
+                    <SplitMenuFlyoutItem Text="Split sub">
+                        <MenuFlyoutItem Text="Split leaf"/>
+                    </SplitMenuFlyoutItem>
+                </muxc:MenuBarItem>
+                <muxc:MenuBarItem x:Name="Menu3Item" AutomationProperties.AutomationId="Menu3Item" Title="Menu 3">
+                    <MenuFlyoutSubItem Text="Menu 3 sub">
+                        <MenuFlyoutItem Text="Menu 3 sub leaf"/>
+                    </MenuFlyoutSubItem>
+                </muxc:MenuBarItem>
+            </muxc:MenuBar>
         </StackPanel>
     </Grid>
 </local:TestPage>
