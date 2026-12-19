@@ -356,7 +356,8 @@ bool XamlProfilerTracing::TryGetAnimationTraceState(const void* animation, const
         return false;
     }
     const bool lifecycle = !destroying && !activeObservation && operation != XamlAnimationOperation::Observed;
-    if ((lifecycle && state->lifecycleEvents >= XamlAnimationEventBudget::MaxLifecycleEventsPerRun) ||
+    // eventCost is the physical records written (2 for a storyboard), so both limits count records, not operations.
+    if ((lifecycle && eventCost > XamlAnimationEventBudget::MaxLifecycleEventsPerRun - state->lifecycleEvents) ||
         !g_animationBudget.TryAcquire(now / 1000, eventCost))
     {
         RecordAnimationOmission(*state, eventCost);
@@ -364,7 +365,7 @@ bool XamlProfilerTracing::TryGetAnimationTraceState(const void* animation, const
     }
     if (lifecycle)
     {
-        ++state->lifecycleEvents;
+        state->lifecycleEvents += eventCost;
     }
     if (activeObservation)
     {

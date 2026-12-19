@@ -31,12 +31,12 @@ public sealed partial class AnimationsView : UserControl
     private SessionSource? source;
     private string? path;
     private ActiveAnimationsReport? displayed;
-    private (long Id, IReadOnlyList<AnimationTimeline> Timelines, IReadOnlyList<AnimationRecord> Records)? displayedDetails;
+    private (ulong Id, IReadOnlyList<AnimationTimeline> Timelines, IReadOnlyList<AnimationRecord> Records)? displayedDetails;
     private int revision;
     private bool loaded;
     private bool reading;
     private bool readAgain;
-    private long? selectedStoryboard;
+    private ulong? selectedStoryboard;
 
     public AnimationsView()
     {
@@ -130,7 +130,7 @@ public sealed partial class AnimationsView : UserControl
             var (report, details) = await Task.Run(() =>
             {
                 var report = SessionFile.ReadActiveAnimations(file);
-                (long, IReadOnlyList<AnimationTimeline>, IReadOnlyList<AnimationRecord>)? details = selected is { } id
+                (ulong, IReadOnlyList<AnimationTimeline>, IReadOnlyList<AnimationRecord>)? details = selected is { } id
                     ? (id, SessionFile.ReadStoryboardTimelines(file, id), SessionFile.ReadAnimationRecords(file, id))
                     : null;
                 return (report, details);
@@ -169,8 +169,8 @@ public sealed partial class AnimationsView : UserControl
         a with { Session = b.Session, Active = b.Active } == b && a.Active.SequenceEqual(b.Active);
 
     private static bool SameDetails(
-        (long Id, IReadOnlyList<AnimationTimeline> Timelines, IReadOnlyList<AnimationRecord> Records)? a,
-        (long Id, IReadOnlyList<AnimationTimeline> Timelines, IReadOnlyList<AnimationRecord> Records) b) =>
+        (ulong Id, IReadOnlyList<AnimationTimeline> Timelines, IReadOnlyList<AnimationRecord> Records)? a,
+        (ulong Id, IReadOnlyList<AnimationTimeline> Timelines, IReadOnlyList<AnimationRecord> Records) b) =>
         a is { } value && value.Id == b.Id && value.Timelines.SequenceEqual(b.Timelines) && value.Records.SequenceEqual(b.Records);
 
     private void Show(ActiveAnimationsReport report)
@@ -200,7 +200,7 @@ public sealed partial class AnimationsView : UserControl
         }
     }
 
-    private void ShowDetails((long Id, IReadOnlyList<AnimationTimeline> Timelines, IReadOnlyList<AnimationRecord> Records) details)
+    private void ShowDetails((ulong Id, IReadOnlyList<AnimationTimeline> Timelines, IReadOnlyList<AnimationRecord> Records) details)
     {
         displayedDetails = details;
         var label = displayed?.Active.FirstOrDefault(row => row.StoryboardId == details.Id)?.Label ?? $"#{details.Id}";

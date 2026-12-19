@@ -27,6 +27,14 @@ void CTimeline::StartProfilerAnimationHandoff()
 {
 }
 
+void CTimeline::BeginProfilerAnimationRun()
+{
+}
+
+void CTimeline::CacheProfilerAnimationTarget()
+{
+}
+
 KnownTypeIndex CTimeline::GetTypeIndex() const
 {
     return KnownTypeIndex::Timeline;

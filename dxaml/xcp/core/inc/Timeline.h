@@ -158,6 +158,8 @@ public:
     CTimeline* GetRootTimingParent() const;
     bool TraceAnimationActivity(XamlAnimationOperation operation, HRESULT result = S_OK, uint32_t eventCost = 1);
     void StartProfilerAnimationHandoff();
+    void BeginProfilerAnimationRun();
+    void CacheProfilerAnimationTarget();
     _Check_return_ HRESULT CheckCanBeModified();
     bool CanBeModified() const;
 

@@ -231,6 +231,25 @@ void StoryboardUnitTests::ProfilerBoundsEventsAndReportsOmissions()
         &identity, nullptr, &identity, XamlAnimationOperation::BeginRequested, state));
     VERIFY_ARE_EQUAL(2u, state.omittedEvents);
     VERIFY_ARE_EQUAL(1ull, state.startedRun);
+
+    // A storyboard's lifecycle record costs 2 (AnimationActivity and StoryboardActivity) against the same per-run limit.
+    XamlProfilerTracing::BeginStoryboard(&identity);
+    for (uint32_t count = 0; count < XamlAnimationEventBudget::MaxLifecycleEventsPerRun / 2 - 1; ++count)
+    {
+        VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+            &identity, nullptr, &identity, XamlAnimationOperation::PauseRequested, state, 2));
+    }
+    VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &identity, nullptr, &identity, XamlAnimationOperation::ResumeRequested, state));
+    VERIFY_IS_FALSE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &identity, nullptr, &identity, XamlAnimationOperation::PauseRequested, state, 2));
+    VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &identity, nullptr, &identity, XamlAnimationOperation::ResumeRequested, state));
+    VERIFY_IS_FALSE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &identity, nullptr, &identity, XamlAnimationOperation::ResumeRequested, state));
+    VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &identity, nullptr, &identity, XamlAnimationOperation::Observed, state));
+    VERIFY_ARE_EQUAL(5u, state.omittedEvents);
 }
 
 void StoryboardUnitTests::ProfilerBoundsAndReplacesTargetMetadata()

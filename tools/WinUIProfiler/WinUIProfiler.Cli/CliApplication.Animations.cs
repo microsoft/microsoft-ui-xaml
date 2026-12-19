@@ -18,7 +18,7 @@ internal static partial class CliApplication
 
         CommandArguments options;
         string path;
-        long? storyboard;
+        ulong? storyboard;
         try
         {
             options = CommandArguments.Parse(args.Skip(1), ["--storyboard"], ["--json"]);
@@ -26,7 +26,10 @@ internal static partial class CliApplication
             path = Path.GetFullPath(options.Positionals[0]);
             if (!path.EndsWith(".sqlite", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("animations reads a session file (.sqlite); use 'record' to import an ETL.");
-            storyboard = PositiveLong(options, "--storyboard");
+            // Animation IDs are unsigned 64-bit values.
+            storyboard = options.Get("--storyboard") is not { } text ? null
+                : ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0
+                    ? id : throw new ArgumentException("--storyboard must be a positive integer.");
         }
         catch (ArgumentException exception)
         {

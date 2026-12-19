@@ -11,27 +11,31 @@ namespace WinUIProfiler.Engine.Storage;
 /// record of its latest run that saw it Active; ActiveForMs and SinceObservedMs run from it and from LastObservedMs to the
 /// end of the recording.
 /// </summary>
-public sealed record StoryboardState(long StoryboardId, string? Name, long? Run, string? State, string? Operation,
+public sealed record StoryboardState(ulong StoryboardId, string? Name, ulong? Run, string? State, string? Operation,
     double StateMs, bool? IsPaused, bool? HasIndependentAnimation, bool? IsInTimeManager, long? ChildCount, double FirstMs,
-    double? ActiveSinceMs, double? LastObservedMs, long? ParentTimelineId, long? RootTimelineId, long OmittedEvents,
+    double? ActiveSinceMs, double? LastObservedMs, ulong? ParentTimelineId, ulong? RootTimelineId, long OmittedEvents,
     double? ActiveForMs, double? SinceObservedMs)
 {
     public string Label => Name ?? $"Storyboard #{StoryboardId}";
 }
 
 /// <summary>A storyboard or timeline in AnimationActivity (a row of AnimationTimelines).</summary>
-public sealed record AnimationTimeline(long TimelineId, long? ParentTimelineId, long? RootTimelineId, string? Name,
+public sealed record AnimationTimeline(ulong TimelineId, ulong? ParentTimelineId, ulong? RootTimelineId, string? Name,
     string? TargetName, string? PropertyPath, string? AnimationKind, string? LastOperation, double FirstMs, double LastMs,
     long Records, long OmittedEvents)
 {
     /// <summary>Its name, else its target and property, else its ID.</summary>
-    public string Label => Name ?? ((TargetName ?? PropertyPath) is null
-        ? $"Timeline #{TimelineId}"
-        : $"{TargetName}{(PropertyPath is null ? "" : "." + PropertyPath)}");
+    public string Label => Name ?? (TargetName, PropertyPath) switch
+    {
+        (null, null) => $"Timeline #{TimelineId}",
+        (null, { } property) => property,
+        ({ } target, null) => target,
+        ({ } target, { } property) => $"{target}.{property}",
+    };
 }
 
 /// <summary>One StoryboardActivity or AnimationActivity record (a row of AnimationRecords).</summary>
-public sealed record AnimationRecord(long Sequence, double Milliseconds, string Source, long TimelineId, string? Operation,
+public sealed record AnimationRecord(long Sequence, double Milliseconds, string Source, ulong TimelineId, string? Operation,
     string? State, string? Name);
 
 /// <summary>
@@ -114,7 +118,7 @@ public static partial class SessionFile
     /// <summary>
     /// Reads the timelines under a storyboard: its children, and for a root storyboard everything in its tree.
     /// </summary>
-    public static IReadOnlyList<AnimationTimeline> ReadStoryboardTimelines(string path, long storyboardId)
+    public static IReadOnlyList<AnimationTimeline> ReadStoryboardTimelines(string path, ulong storyboardId)
     {
         using var connection = Open(path);
         EnsureAnimationViews(connection);
@@ -124,12 +128,12 @@ public static partial class SessionFile
             FROM AnimationTimelines
             WHERE TimelineId <> $storyboard AND (ParentTimelineId = $storyboard OR RootTimelineId = $storyboard)
             ORDER BY FirstMs, TimelineId
-            """, ("$storyboard", storyboardId));
+            """, ("$storyboard", StoredId(storyboardId)));
         using var reader = command.ExecuteReader();
         var rows = new List<AnimationTimeline>();
         while (reader.Read())
         {
-            rows.Add(new(reader.GetInt64(0), NullableInt64(reader, 1), NullableInt64(reader, 2), NullableString(reader, 3),
+            rows.Add(new(AnimationId(reader, 0), NullableAnimationId(reader, 1), NullableAnimationId(reader, 2), NullableString(reader, 3),
                 NullableString(reader, 4), NullableString(reader, 5), NullableString(reader, 6), NullableString(reader, 7),
                 reader.GetDouble(8), reader.GetDouble(9), reader.GetInt64(10), reader.GetInt64(11)));
         }
@@ -138,7 +142,7 @@ public static partial class SessionFile
     }
 
     /// <summary>Reads the latest <paramref name="limit"/> bookkeeping records of a storyboard or timeline, in order.</summary>
-    public static IReadOnlyList<AnimationRecord> ReadAnimationRecords(string path, long timelineId, int limit = 500)
+    public static IReadOnlyList<AnimationRecord> ReadAnimationRecords(string path, ulong timelineId, int limit = 500)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         using var connection = Open(path);
@@ -146,12 +150,12 @@ public static partial class SessionFile
         using var command = Command(connection, null, """
             SELECT Seq, Ms, Source, TimelineId, Operation, State, Name FROM AnimationRecords
             WHERE TimelineId = $timeline ORDER BY Seq DESC LIMIT $limit
-            """, ("$timeline", timelineId), ("$limit", limit));
+            """, ("$timeline", StoredId(timelineId)), ("$limit", limit));
         using var reader = command.ExecuteReader();
         var rows = new List<AnimationRecord>();
         while (reader.Read())
         {
-            rows.Add(new(reader.GetInt64(0), reader.GetDouble(1), reader.GetString(2), reader.GetInt64(3),
+            rows.Add(new(reader.GetInt64(0), reader.GetDouble(1), reader.GetString(2), AnimationId(reader, 3),
                 NullableString(reader, 4), NullableString(reader, 5), NullableString(reader, 6)));
         }
         SessionQueries.Report(command, rows.Count);
@@ -199,10 +203,18 @@ public static partial class SessionFile
 
     private static string Squeeze(string sql) => string.Concat(sql.Where(character => !char.IsWhiteSpace(character)));
 
+    // The animation views store a UInt64 ID above long.MaxValue as its two's-complement INTEGER (SessionSchema.ExactId).
+    private static long StoredId(ulong id) => unchecked((long)id);
+
+    private static ulong AnimationId(SqliteDataReader reader, int ordinal) => unchecked((ulong)reader.GetInt64(ordinal));
+
+    private static ulong? NullableAnimationId(SqliteDataReader reader, int ordinal) =>
+        reader.IsDBNull(ordinal) ? null : AnimationId(reader, ordinal);
+
     private static StoryboardState ReadStoryboard(SqliteDataReader reader) => new(
-        reader.GetInt64(0), NullableString(reader, 1), NullableInt64(reader, 2), NullableString(reader, 3),
+        AnimationId(reader, 0), NullableString(reader, 1), NullableAnimationId(reader, 2), NullableString(reader, 3),
         NullableString(reader, 4), reader.GetDouble(5), NullableBoolean(reader, 6), NullableBoolean(reader, 7),
         NullableBoolean(reader, 8), NullableInt64(reader, 9), reader.GetDouble(10), NullableDouble(reader, 11),
-        NullableDouble(reader, 12), NullableInt64(reader, 13), NullableInt64(reader, 14), reader.GetInt64(15),
+        NullableDouble(reader, 12), NullableAnimationId(reader, 13), NullableAnimationId(reader, 14), reader.GetInt64(15),
         NullableDouble(reader, 16), NullableDouble(reader, 17));
 }

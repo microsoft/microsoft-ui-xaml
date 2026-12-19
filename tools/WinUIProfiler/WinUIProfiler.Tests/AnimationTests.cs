@@ -21,6 +21,7 @@ internal static class AnimationTests
             LeavesUnknownAndLegacyEventsAlone(Path.Combine(directory, "unknown.sqlite"));
             ScopesSnapshotsAndProcesses(directory);
             ListsActiveStoryboards(Path.Combine(directory, "active.sqlite"));
+            KeepsExactIdsAndLatestTimelineContext(Path.Combine(directory, "exact.sqlite"));
             ReportsRecordingsWithoutBookkeeping(Path.Combine(directory, "none.sqlite"));
         }
         finally
@@ -182,18 +183,11 @@ internal static class AnimationTests
     private static void ListsActiveStoryboards(string path)
     {
         var events = new List<ProfilerEvent>();
-        void Add(double ms, string name, params EventField[] fields) =>
-            events.Add(new((long)Math.Round(ms * 1000), ms, 42, 7, XamlProvider.XamlProfiler, true, name, 0, fields));
         void Storyboard(double ms, ulong id, ulong run, string operation, string state, string name, bool independent = false) =>
-            Add(ms, "StoryboardActivity", new("StoryboardId", id), new("ObjectAddress", 0x1000UL + id), new("RunId", run),
-                new("Operation", operation), new("Name", operation == "Destroyed" ? "" : name), new("State", state),
-                new("IsPaused", false), new("HasIndependentAnimation", independent), new("IsInTimeManager", true),
-                new("ChildCount", 1U));
+            events.Add(StoryboardRecord(ms, id, run, operation, state, name, independent));
         void Timeline(double ms, ulong id, ulong parent, ulong root, string operation, string name = "", string target = "",
             string property = "", uint omitted = 0) =>
-            Add(ms, "AnimationActivity", new("TimelineId", id), new("ParentTimelineId", parent), new("RootTimelineId", root),
-                new("RunGeneration", 1UL), new("Operation", operation), new("OmittedEvents", omitted), new("Name", name),
-                new("TargetName", target), new("PropertyPath", property), new("AnimationKind", "Timeline"));
+            events.Add(TimelineRecord(ms, id, parent, root, operation, name, target, property, omitted));
 
         // LoadingPulse (10) runs to the end, with an animation (11) and a nested storyboard Inner (12) whose animation (13)
         // reports no parent once destroyed. The recording's times start at its first event, here at 100 ms.
@@ -221,7 +215,7 @@ internal static class AnimationTests
         Write(path, [.. events.OrderBy(value => value.TimestampQpc)]);
         var report = SessionFile.ReadActiveAnimations(path);
         Expect(!report.TemporaryViews && report is { Storyboards: 5, DestroyedWhileActive: 1, Timelines: 3, OmittedEvents: 3 } &&
-            report.EndMs == 3200 && report.Active.Select(row => row.StoryboardId).SequenceEqual([10L, 12L, 30L]),
+            report.EndMs == 3200 && report.Active.Select(row => row.StoryboardId).SequenceEqual([10UL, 12UL, 30UL]),
             "Storyboards whose latest state is Active are listed, longest running first, with what the bookkeeping saw.");
         var pulse = report.Active[0];
         Expect(pulse is { Name: "LoadingPulse", Run: 1, State: "Active", ActiveSinceMs: 100, LastObservedMs: 3100,
@@ -232,7 +226,7 @@ internal static class AnimationTests
             "Activity is timed from the latest run, and a nested storyboard keeps its place in the tree.");
 
         var timelines = SessionFile.ReadStoryboardTimelines(path, 10);
-        Expect(timelines.Select(row => row.TimelineId).SequenceEqual([11L, 12L, 13L]) &&
+        Expect(timelines.Select(row => row.TimelineId).SequenceEqual([11UL, 12UL, 13UL]) &&
             timelines[0] is { Label: "Dot.Opacity", OmittedEvents: 3, LastOperation: "WucCreated" } &&
             timelines[2] is { Label: "Bar.Width", ParentTimelineId: 12, RootTimelineId: 10, LastOperation: "Destroyed" } &&
             SessionFile.ReadStoryboardTimelines(path, 12).Single().TimelineId == 13,
@@ -256,9 +250,44 @@ internal static class AnimationTests
             command.ExecuteNonQuery();
         }
         var older = SessionFile.ReadActiveAnimations(path);
-        Expect(older.TemporaryViews && older.Active.Select(row => row.StoryboardId).SequenceEqual([10L, 12L, 30L]),
+        Expect(older.TemporaryViews && older.Active.Select(row => row.StoryboardId).SequenceEqual([10UL, 12UL, 30UL]),
             "An older file must be read through current TEMP views with the same results.");
         Console.WriteLine("Passed: active storyboards, their trees, latest runs and records, and older files.");
+    }
+
+    private static void KeepsExactIdsAndLatestTimelineContext(string path)
+    {
+        // ->> alone reads both of these IDs as the same rounded REAL.
+        const ulong Outer = ulong.MaxValue - 1, Nested = ulong.MaxValue;
+        Write(path,
+            StoryboardRecord(100, Outer, 1, "Observed", "Active", "Outer"),
+            TimelineRecord(100, Outer, 0, Outer, "Observed", name: "Outer"),
+            StoryboardRecord(110, Nested, 1, "Observed", "Active", "Nested"),
+            TimelineRecord(110, Nested, Outer, Outer, "Observed", name: "Nested"),
+            TimelineRecord(200, 5, Nested, Outer, "Registered", target: "OldTarget", property: "Opacity"),
+            // Retargeted to an unnamed element's Width.
+            TimelineRecord(300, 5, Nested, Outer, "WucCreated", property: "Width"),
+            // Nested is then started on its own, with no parent.
+            StoryboardRecord(500, Nested, 2, "Begin", "NotStarted", "Nested"),
+            TimelineRecord(500, Nested, 0, Nested, "Observed", name: "Nested"),
+            StoryboardRecord(600, Nested, 2, "Observed", "Active", "Nested"),
+            // Teardown reports no parent, root or labels.
+            TimelineRecord(700, 5, 0, 0, "Destroyed"));
+
+        var report = SessionFile.ReadActiveAnimations(path);
+        Expect(report is { Storyboards: 2, Timelines: 3 } &&
+            report.Active.Select(row => row.StoryboardId).Order().SequenceEqual([Outer, Nested]) &&
+            SessionFile.ReadAnimationRecords(path, Nested).Count == 5,
+            "IDs above long.MaxValue must stay distinct and exact through the views and readers.");
+        Expect(report.Active.Single(row => row.StoryboardId == Nested) is
+                { Run: 2, ParentTimelineId: null, RootTimelineId: Nested } &&
+            SessionFile.ReadStoryboardTimelines(path, Outer).Select(row => row.TimelineId).SequenceEqual([5UL]),
+            "A nested storyboard started on its own must leave its former parent's tree.");
+        Expect(SessionFile.ReadStoryboardTimelines(path, Nested).Single() is
+                { TimelineId: 5, TargetName: null, PropertyPath: "Width", Label: "Width", ParentTimelineId: Nested,
+                    RootTimelineId: Outer, LastOperation: "Destroyed" },
+            "A cleared target name must stay cleared, and teardown must keep the latest parent, root and labels.");
+        Console.WriteLine("Passed: exact IDs, latest parents and roots, and cleared target names.");
     }
 
     private static void ReportsRecordingsWithoutBookkeeping(string path)
@@ -269,6 +298,22 @@ internal static class AnimationTests
             "A recording without bookkeeping records has no active storyboards.");
         Console.WriteLine("Passed: recordings without animation bookkeeping.");
     }
+
+    private static ProfilerEvent Record(double ms, string name, params EventField[] fields) =>
+        new((long)Math.Round(ms * 1000), ms, 42, 7, XamlProvider.XamlProfiler, true, name, 0, fields);
+
+    private static ProfilerEvent StoryboardRecord(double ms, ulong id, ulong run, string operation, string state, string name,
+        bool independent = false) =>
+        Record(ms, "StoryboardActivity", new("StoryboardId", id), new("ObjectAddress", 0x1000UL + id), new("RunId", run),
+            new("Operation", operation), new("Name", operation == "Destroyed" ? "" : name), new("State", state),
+            new("IsPaused", false), new("HasIndependentAnimation", independent), new("IsInTimeManager", true),
+            new("ChildCount", 1U));
+
+    private static ProfilerEvent TimelineRecord(double ms, ulong id, ulong parent, ulong root, string operation,
+        string name = "", string target = "", string property = "", uint omitted = 0) =>
+        Record(ms, "AnimationActivity", new("TimelineId", id), new("ParentTimelineId", parent), new("RootTimelineId", root),
+            new("RunGeneration", 1UL), new("Operation", operation), new("OmittedEvents", omitted), new("Name", name),
+            new("TargetName", target), new("PropertyPath", property), new("AnimationKind", "Timeline"));
 
     private static ProfilerEvent Activity(string operation, ulong run = 4, bool known = true, bool active = true) =>
         new(1_000, 1, 42, 7, XamlProvider.XamlProfiler, true, "AnimationActivity", 0,

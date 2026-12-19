@@ -93,6 +93,35 @@ void CTimeline::StartProfilerAnimationHandoff()
     XamlProfilerTracing::StartAnimationHandoff(this, parent, GetRootTimingParent());
 }
 
+// Starts this timeline's next local Begin generation, including for an attempt that then fails. Storyboards
+// (BeginPrivate) and connected animations start their own.
+void CTimeline::BeginProfilerAnimationRun()
+{
+    XamlProfilerTracing::BeginStoryboard(this);
+}
+
+// Caches the resolved target's name and property, which this timeline's later records and its teardown report.
+void CTimeline::CacheProfilerAnimationTarget()
+{
+    if (!XamlProfilerTracing::IsProfilerEnabled())
+    {
+        return;
+    }
+
+    xstring_ptr targetName;
+    xstring_ptr property;
+    if (const auto target = GetTargetObjectWeakRef().lock())
+    {
+        targetName = target->m_strName;
+    }
+    if (m_pTargetDependencyProperty)
+    {
+        property = m_pTargetDependencyProperty->GetName();
+    }
+    XamlProfilerTracing::CacheAnimationTarget(
+        this, targetName.GetBuffer(), targetName.GetCount(), property.GetBuffer(), property.GetCount());
+}
+
 bool CTimeline::TraceAnimationActivity(XamlAnimationOperation operation, HRESULT result, uint32_t eventCost)
 {
     if (!XamlProfilerTracing::IsProfilerEnabled())
@@ -148,18 +177,7 @@ bool CTimeline::TraceAnimationActivity(XamlAnimationOperation operation, HRESULT
         // A collector can attach after resolution. Read the current resolved target without resolving names again.
         if (operation != XamlAnimationOperation::BeginRequested && targetName[0] == L'\0' && property[0] == L'\0')
         {
-            xstring_ptr traceTargetName;
-            xstring_ptr traceProperty;
-            if (const auto target = GetTargetObjectWeakRef().lock())
-            {
-                traceTargetName = target->m_strName;
-            }
-            if (m_pTargetDependencyProperty)
-            {
-                traceProperty = m_pTargetDependencyProperty->GetName();
-            }
-            XamlProfilerTracing::CacheAnimationTarget(
-                this, traceTargetName.GetBuffer(), traceTargetName.GetCount(), traceProperty.GetBuffer(), traceProperty.GetCount());
+            CacheProfilerAnimationTarget();
             truncated |= XamlProfilerTracing::GetAnimationTarget(this, targetName, property);
         }
     }

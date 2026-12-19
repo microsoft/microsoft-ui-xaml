@@ -124,7 +124,9 @@ dispose the snapshot. Its returned cursor and `Info.CompleteFromSeq` have the
 same retention contract as `Snapshot.ReadEvents`. The original fields remain in generic events;
 the Animations tab reads them through views (see below).
 
-`CurrentAttempt` describes current root/local Begin generations.
+`CurrentAttempt` describes current root/local Begin generations. Each Begin
+attempt of a storyboard, animation or connected animation, including one that
+fails, starts its next local generation.
 `SuccessfulStart` uses **only** that row's `StartedRootTimelineId`,
 `StartedRunGeneration`, and `StartedTimelineRunGeneration`, gated by
 `IsStartKnown`. A late capture can therefore report current run 4 with successful
@@ -179,9 +181,10 @@ a candidate, check whether the ticks stop when it's stopped.
 Both use one ID space, so a storyboard's timelines are the `AnimationActivity`
 rows whose parent or root is its ID. The runtime records lifecycle operations as
 they happen and observes a running storyboard about once a second. It writes at
-most 512 records a second over all timelines and 64 lifecycle records a run, and
-counts the rest in `OmittedEvents`, so a storyboard's latest state can lag when
-records were omitted.
+most 512 records a second over all timelines and 64 lifecycle records a run (a
+storyboard's lifecycle operation is two records: `AnimationActivity` and
+`StoryboardActivity`), and counts the rest in `OmittedEvents`, so a storyboard's
+latest state can lag when records were omitted.
 
 For each active storyboard the tab shows its run and the storyboard it is in,
 when its latest run was first seen `Active` (later than its start when the
@@ -200,8 +203,12 @@ rows:
 | --- | --- |
 | `ActiveStoryboards` | Storyboards whose latest state is `Active`, with `ActiveForMs` and `SinceObservedMs` to the end of the recording (`EndMs`). |
 | `StoryboardStates` | Every storyboard: latest run, state and operation, `ActiveSinceMs`, `LastObservedMs`, `LastLiveState` (its latest state other than `Destroyed`) and its place in the tree. |
-| `AnimationTimelines` | Every storyboard and timeline: parent, root, target, property, latest operation and omitted records. |
+| `AnimationTimelines` | Every storyboard and timeline: parent, root, target, property, latest operation and omitted records. Parent and root are its latest record's other than at teardown (`Destroyed` and `WucStopped` report none), so a nested storyboard later started on its own leaves its former parent's tree. Target and property come together from its latest record that names either, so a target name cleared on retargeting stays cleared. |
 | `AnimationRecords` | Every `StoryboardActivity` and `AnimationActivity` record, in recording order. |
+
+IDs and runs are unsigned 64-bit values. The views keep them exact, storing one
+above 2^63-1 as its two's-complement `INTEGER`, as the GPU views store pointers;
+the readers and the CLI return them as `ulong`.
 
 ```powershell
 dotnet run --project .\WinUIProfiler.Cli -- animations session.sqlite

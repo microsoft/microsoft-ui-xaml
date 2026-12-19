@@ -1226,27 +1226,56 @@ internal static class SessionSchema
             MAX(CASE f.value WHEN 'TargetName' THEN f.key END) AS TargetNameAt,
             MAX(CASE f.value WHEN 'PropertyPath' THEN f.key END) AS PropertyPathAt,
             MAX(CASE f.value WHEN 'AnimationKind' THEN f.key END) AS AnimationKindAt,
-            MAX(CASE f.value WHEN 'OmittedEvents' THEN f.key END) AS OmittedEventsAt
+            MAX(CASE f.value WHEN 'OmittedEvents' THEN f.key END) AS OmittedEventsAt,
+            -- A StoryboardActivity has StoryboardId and RunId; an AnimationActivity TimelineId and RunGeneration.
+            COALESCE(MAX(CASE f.value WHEN 'StoryboardId' THEN f.key END), MAX(CASE f.value WHEN 'TimelineId' THEN f.key END))
+                AS IdAt,
+            COALESCE(MAX(CASE f.value WHEN 'RunId' THEN f.key END), MAX(CASE f.value WHEN 'RunGeneration' THEN f.key END))
+                AS RunAt
         FROM EventTypes t, json_each('["' || replace(t.FieldNames, ',', '","') || '"]') f
         WHERE t.Provider = 'XamlProfiler' AND t.TraceLogging AND NOT t.Launcher
             AND t.Name IN ('StoryboardActivity', 'AnimationActivity')
         GROUP BY t.TypeId
         """;
 
-    private const string AnimationRecordsView = """
+    // A UInt64 field of an animation record at full precision. ->> returns one above long.MaxValue as a rounded REAL, which
+    // would merge distinct IDs, so only then is it read with ExactField: as its two's-complement INTEGER, as the GPU views
+    // store pointers. The readers return it as ulong.
+    private const string ExactId = $"""
+        CASE WHEN typeof(e.Payload ->> p.IdAt) = 'real'
+            THEN (SELECT {ExactField} FROM json_each(e.Payload) f WHERE f.key = p.IdAt) ELSE e.Payload ->> p.IdAt END
+        """;
+
+    private const string ExactParentTimelineId = $"""
+        CASE WHEN typeof(e.Payload ->> p.ParentTimelineIdAt) = 'real'
+            THEN (SELECT {ExactField} FROM json_each(e.Payload) f WHERE f.key = p.ParentTimelineIdAt)
+            ELSE e.Payload ->> p.ParentTimelineIdAt END
+        """;
+
+    private const string ExactRootTimelineId = $"""
+        CASE WHEN typeof(e.Payload ->> p.RootTimelineIdAt) = 'real'
+            THEN (SELECT {ExactField} FROM json_each(e.Payload) f WHERE f.key = p.RootTimelineIdAt)
+            ELSE e.Payload ->> p.RootTimelineIdAt END
+        """;
+
+    private const string ExactRun = $"""
+        CASE WHEN typeof(e.Payload ->> p.RunAt) = 'real'
+            THEN (SELECT {ExactField} FROM json_each(e.Payload) f WHERE f.key = p.RunAt) ELSE e.Payload ->> p.RunAt END
+        """;
+
+    private const string AnimationRecordsView = $"""
         CREATE VIEW AnimationRecords AS
         -- One row per StoryboardActivity and AnimationActivity record: the runtime's bookkeeping of storyboards and the
         -- timelines in them. Storyboards and timelines share one ID space (TimelineId); ParentTimelineId and RootTimelineId
-        -- place a timeline in its storyboard tree (0 for none, and after it was destroyed). Run is a storyboard's run (RunId)
-        -- or the run generation of a timeline's root (RunGeneration). State is a storyboard's: NotStarted, Active, Paused,
-        -- Filling, Stopped or Destroyed. A running storyboard reports an Observed record about once a second. OmittedEvents
-        -- counts the records of the timeline the runtime's limits dropped so far (512 a second over all timelines, 64
-        -- lifecycle records a run).
+        -- place a timeline in its storyboard tree (0 for none, and after it was destroyed). IDs and Run are unsigned 64-bit
+        -- values, exact: one above 2^63-1 is its two's-complement INTEGER. Run is a storyboard's run (RunId) or the run
+        -- generation of a timeline's root (RunGeneration). State is a storyboard's: NotStarted, Active, Paused, Filling,
+        -- Stopped or Destroyed. A running storyboard reports an Observed record about once a second. OmittedEvents counts the
+        -- records of the timeline the runtime's limits dropped so far (512 a second over all timelines, 64 lifecycle records
+        -- a run).
         SELECT e.Seq, (e.Qpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS Ms, p.Name AS Source,
-            CASE p.Name WHEN 'StoryboardActivity' THEN e.Payload ->> p.StoryboardIdAt ELSE e.Payload ->> p.TimelineIdAt END
-                AS TimelineId,
-            e.Payload ->> p.ParentTimelineIdAt AS ParentTimelineId, e.Payload ->> p.RootTimelineIdAt AS RootTimelineId,
-            CASE p.Name WHEN 'StoryboardActivity' THEN e.Payload ->> p.RunIdAt ELSE e.Payload ->> p.RunGenerationAt END AS Run,
+            {ExactId} AS TimelineId, {ExactParentTimelineId} AS ParentTimelineId, {ExactRootTimelineId} AS RootTimelineId,
+            {ExactRun} AS Run,
             e.Payload ->> p.OperationAt AS Operation, e.Payload ->> p.StateAt AS State, e.Payload ->> p.IsPausedAt AS IsPaused,
             e.Payload ->> p.HasIndependentAnimationAt AS HasIndependentAnimation,
             e.Payload ->> p.IsInTimeManagerAt AS IsInTimeManager, e.Payload ->> p.ChildCountAt AS ChildCount,
@@ -1258,22 +1287,28 @@ internal static class SessionSchema
 
     private const string AnimationTimelinesView = """
         CREATE VIEW AnimationTimelines AS
-        -- One row per storyboard or timeline in AnimationActivity: its place in its storyboard tree (the latest parent and
-        -- root it reported; null for a root's parent), its name, what it animates (TargetName, PropertyPath), its kind, its
-        -- first and latest records and the latest operation, and OmittedEvents, its records the runtime's limits dropped.
-        SELECT TimelineId, ParentTimelineId, RootTimelineId, Name, TargetName, PropertyPath, AnimationKind,
-            Operation AS LastOperation, FirstMs, Ms AS LastMs, Records, OmittedEvents
+        -- One row per storyboard or timeline in AnimationActivity: its place in its storyboard tree, its name, what it
+        -- animates (TargetName, PropertyPath), its kind, its first and latest records and the latest operation, and
+        -- OmittedEvents, its records the runtime's limits dropped. Parent and root are its latest record's other than at
+        -- teardown (Destroyed and WucStopped report none), so a later 0, as for a nested storyboard then started on its own,
+        -- clears them; null for none. Target and property come together from its latest record that names either, so a
+        -- target name cleared on retargeting stays cleared.
+        SELECT TimelineId, NULLIF(ParentTimelineId, 0) AS ParentTimelineId, NULLIF(RootTimelineId, 0) AS RootTimelineId, Name,
+            TargetName, PropertyPath, AnimationKind, Operation AS LastOperation, FirstMs, Ms AS LastMs, Records, OmittedEvents
         FROM (
             SELECT TimelineId, Operation, Ms, AnimationKind,
                 ROW_NUMBER() OVER (PARTITION BY TimelineId ORDER BY Seq DESC) AS Position,
-                FIRST_VALUE(NULLIF(ParentTimelineId, 0)) OVER (PARTITION BY TimelineId
-                    ORDER BY COALESCE(ParentTimelineId, 0) = 0, Seq DESC) AS ParentTimelineId,
-                FIRST_VALUE(NULLIF(RootTimelineId, 0)) OVER (PARTITION BY TimelineId
-                    ORDER BY COALESCE(RootTimelineId, 0) = 0, Seq DESC) AS RootTimelineId,
+                FIRST_VALUE(ParentTimelineId) OVER (PARTITION BY TimelineId
+                    ORDER BY COALESCE(Operation IN ('Destroyed', 'WucStopped'), 0) OR ParentTimelineId IS NULL, Seq DESC)
+                    AS ParentTimelineId,
+                FIRST_VALUE(RootTimelineId) OVER (PARTITION BY TimelineId
+                    ORDER BY COALESCE(Operation IN ('Destroyed', 'WucStopped'), 0) OR RootTimelineId IS NULL, Seq DESC)
+                    AS RootTimelineId,
                 FIRST_VALUE(Name) OVER (PARTITION BY TimelineId ORDER BY Name IS NULL, Seq DESC) AS Name,
-                FIRST_VALUE(TargetName) OVER (PARTITION BY TimelineId ORDER BY TargetName IS NULL, Seq DESC) AS TargetName,
-                FIRST_VALUE(PropertyPath) OVER (PARTITION BY TimelineId ORDER BY PropertyPath IS NULL, Seq DESC)
-                    AS PropertyPath,
+                FIRST_VALUE(TargetName) OVER (PARTITION BY TimelineId
+                    ORDER BY TargetName IS NULL AND PropertyPath IS NULL, Seq DESC) AS TargetName,
+                FIRST_VALUE(PropertyPath) OVER (PARTITION BY TimelineId
+                    ORDER BY TargetName IS NULL AND PropertyPath IS NULL, Seq DESC) AS PropertyPath,
                 MIN(Ms) OVER (PARTITION BY TimelineId) AS FirstMs, COUNT(*) OVER (PARTITION BY TimelineId) AS Records,
                 COALESCE(MAX(OmittedEvents) OVER (PARTITION BY TimelineId), 0) AS OmittedEvents
             FROM AnimationRecords WHERE Source = 'AnimationActivity')
