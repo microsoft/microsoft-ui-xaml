@@ -38,6 +38,71 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     }
     class SpecialTreeViewNode : TreeViewNode { }
 
+    // Picks TemplateA or TemplateB from the first letter of a TreeViewItemSource's Content ("A.12" -> TemplateA).
+    partial class TreeViewKindTemplateSelector : DataTemplateSelector
+    {
+        public DataTemplate TemplateA { get; set; }
+        public DataTemplate TemplateB { get; set; }
+
+        protected override DataTemplate SelectTemplateCore(object item)
+        {
+            var source = item as TreeViewItemSource;
+            if (source == null) return null;
+            return source.Content.StartsWith("A") ? TemplateA : TemplateB;
+        }
+
+        protected override DataTemplate SelectTemplateCore(object item, DependencyObject container)
+        {
+            return SelectTemplateCore(item);
+        }
+    }
+
+    // Picks GroupTemplate for items whose Content starts with "Group" and MemberTemplate for the others.
+    partial class TreeViewGroupMemberTemplateSelector : DataTemplateSelector
+    {
+        public DataTemplate GroupTemplate { get; set; }
+        public DataTemplate MemberTemplate { get; set; }
+
+        protected override DataTemplate SelectTemplateCore(object item)
+        {
+            if (item is XBindGroup) return GroupTemplate;
+            if (item is XBindMember) return MemberTemplate;
+            var source = item as TreeViewItemSource;
+            if (source == null) return null;
+            return source.Content.StartsWith("Group") ? GroupTemplate : MemberTemplate;
+        }
+
+        protected override DataTemplate SelectTemplateCore(object item, DependencyObject container)
+        {
+            return SelectTemplateCore(item);
+        }
+    }
+
+    // Selects a template with a function supplied by the test.
+    partial class TreeViewDelegateTemplateSelector : DataTemplateSelector
+    {
+        private readonly Func<object, DataTemplate> m_select;
+        public TreeViewDelegateTemplateSelector(Func<object, DataTemplate> select) { m_select = select; }
+        protected override DataTemplate SelectTemplateCore(object item) { return m_select(item); }
+        protected override DataTemplate SelectTemplateCore(object item, DependencyObject container) { return m_select(item); }
+    }
+    // Returns a new DataTemplate (TreeViewItem root, same markup) on every call.
+    partial class TreeViewNewTemplatePerCallSelector : DataTemplateSelector
+    {
+        protected override DataTemplate SelectTemplateCore(object item)
+        {
+            return (DataTemplate)XamlReader.Load(
+                @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                      <TreeViewItem ItemsSource='{Binding Children}' Content='{Binding Content}'/>
+                  </DataTemplate>");
+        }
+
+        protected override DataTemplate SelectTemplateCore(object item, DependencyObject container)
+        {
+            return SelectTemplateCore(item);
+        }
+    }
+
     [TestClass]
     public partial class TreeViewTests : ApiTestBase
     {
@@ -4454,6 +4519,626 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 items.Add(item);
             }
             return items;
+        }
+
+        // Scenario: Content mode; 100 "A" items followed by 100 "B" items; ItemTemplateSelector returns a DataTemplate
+        //   whose root is a TreeViewItem tagged "A" or "B" (the pattern apps use to bind TreeViewItem.ItemsSource per
+        //   data type). Jump to the end and back, then scroll down step by step, so the panel recycles containers built from
+        //   one template for items that select the other (GitHub #9440, #9189).
+        // Expected: every realized container is the root of the template selected for its item (Tag matches the item's
+        //   kind) and shows that item's content.
+        // Failure means: TreeViewList reused a TreeViewItem created as the root of one DataTemplate for an item that
+        //   selects another template. That container keeps the other template's content and bindings, which show wrong
+        //   data or, with x:Bind, throw an invalid cast and crash the app.
+        [TestMethod]
+        public void TreeViewTemplateSelectorWithTreeViewItemRootsUsesMatchingContainers()
+        {
+            VerifyTemplateSelectorContainersMatchItemsWhileScrolling(rootIsTreeViewItemA: true, rootIsTreeViewItemB: true);
+        }
+
+        // Scenario: Same as above, but the selected DataTemplates hold a TextBlock (not a TreeViewItem), so TreeViewList
+        //   generates the TreeViewItem containers and applies the selected template as their ContentTemplate.
+        // Expected: every realized container's ContentTemplateRoot comes from the template selected for its item.
+        // Failure means: container recycling no longer re-applies the selected template to recycled TreeViewItems.
+        [TestMethod]
+        public void TreeViewTemplateSelectorWithContentTemplatesUsesMatchingTemplates()
+        {
+            VerifyTemplateSelectorContainersMatchItemsWhileScrolling(rootIsTreeViewItemA: false, rootIsTreeViewItemB: false);
+        }
+
+        // Scenario: Same as above, but only template A has a TreeViewItem root; template B holds a TextBlock, so B items
+        //   get containers generated by TreeViewList with B as their ContentTemplate.
+        // Expected: A items always get a template A root; B items always get a generated container (no Tag) whose
+        //   ContentTemplateRoot comes from template B.
+        // Failure means: TreeViewList handed a template A root to a B item (it keeps A's content), or put a generated
+        //   container where a template A root is needed.
+        [TestMethod]
+        public void TreeViewTemplateSelectorMixingTreeViewItemAndContentRootsUsesMatchingContainers()
+        {
+            VerifyTemplateSelectorContainersMatchItemsWhileScrolling(rootIsTreeViewItemA: true, rootIsTreeViewItemB: false);
+        }
+
+        // Scenario: Same as the mixed test, but the TreeView is re-templated to use DerivedContainerTreeViewList, whose
+        //   GetContainerForItemOverride returns DerivedContainerTreeViewItem.
+        // Expected: every B item (plain template) gets a DerivedContainerTreeViewItem, including containers that
+        //   TreeViewList creates itself when it rejects a template A root suggested for a B item.
+        // Failure means: TreeViewList created a base TreeViewItem for a replacement container instead of calling the
+        //   (overridden) GetContainerForItemOverride, so a derived list that expects its own container type gets another.
+        [TestMethod]
+        public void TreeViewTemplateSelectorReplacementContainersComeFromGetContainerForItemOverride()
+        {
+            VerifyTemplateSelectorContainersMatchItemsWhileScrolling(rootIsTreeViewItemA: true, rootIsTreeViewItemB: false, useDerivedListControl: true);
+        }
+
+        // Scenario: A derived TreeViewList returns false from IsItemItsOwnContainerOverride, opting out of using
+        //   TreeViewItem template roots as containers. Its selector returns two such templates, while
+        //   GetContainerForItemOverride supplies DerivedContainerTreeViewItem containers.
+        // Expected: both items get generated derived containers, with the selected TreeViewItem roots as content.
+        // Failure means: template-root matching bypassed IsItemItsOwnContainerOverride and supplied a template root
+        //   as the outer container even though the derived list explicitly rejected that use.
+        [TestMethod]
+        public void TreeViewTemplateSelectorTryToBreakIsItemItsOwnContainerOverride()
+        {
+            TreeViewList listControl = null;
+            RunOnUIThread.Execute(() =>
+            {
+                Func<string, DataTemplate> makeTemplate = (kind) => (DataTemplate)XamlReader.Load(
+                    $@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                           <TreeViewItem Tag='{kind}' Content='{{Binding Content}}'/>
+                       </DataTemplate>");
+                var resources = new TreeViewItemTemplateSelectorTestPage().Resources;
+                var treeView = new TreeView()
+                {
+                    Width = 400,
+                    Height = 400,
+                    Template = (ControlTemplate)resources["TreeViewWithNonContainerTemplateRootsTemplate"],
+                    ItemTemplateSelector = new TreeViewKindTemplateSelector()
+                    {
+                        TemplateA = makeTemplate("A"),
+                        TemplateB = makeTemplate("B")
+                    },
+                    ItemsSource = new ObservableCollection<TreeViewItemSource>()
+                    {
+                        new TreeViewItemSource() { Content = "A.0" },
+                        new TreeViewItemSource() { Content = "B.0" }
+                    }
+                };
+                Content = treeView;
+                Content.UpdateLayout();
+                listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+                Verify.IsTrue(listControl is NonContainerTemplateRootTreeViewList,
+                    "the list opts out of treating template roots as containers");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(2, listControl.Items.Count);
+                for (int i = 0; i < listControl.Items.Count; i++)
+                {
+                    var item = (TreeViewItemSource)listControl.Items[i];
+                    var container = listControl.ContainerFromIndex(i) as TreeViewItem;
+                    Verify.IsNotNull(container, $"item {i} is realized");
+                    Verify.IsTrue(container is DerivedContainerTreeViewItem,
+                        $"item {i} must use GetContainerForItemOverride, not the rejected template root");
+                    Verify.IsNull(container.Tag, $"item {i}: the outer container is not the selected template root");
+                    var root = container.ContentTemplateRoot as TreeViewItem;
+                    Verify.IsNotNull(root, $"item {i}: the TreeViewItem template root is the container's content");
+                    Verify.AreEqual(item.Content.Substring(0, 1), root.Tag as string,
+                        $"item {i}: the selected template is applied inside the generated container");
+                    Verify.AreEqual(item.Content, root.Content as string, $"item {i}: the template shows its item");
+                }
+            });
+        }
+
+        private void VerifyTemplateSelectorContainersMatchItemsWhileScrolling(bool rootIsTreeViewItemA, bool rootIsTreeViewItemB, bool useDerivedListControl = false)
+        {
+            Func<string, bool> rootIsTreeViewItem = (kind) => kind == "A" ? rootIsTreeViewItemA : rootIsTreeViewItemB;
+            const int itemsPerKind = 100;
+            TreeViewList listControl = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                Func<string, DataTemplate> makeTemplate = (kind) => (DataTemplate)XamlReader.Load(rootIsTreeViewItem(kind) ?
+                    $@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                           <TreeViewItem Tag='{kind}' ItemsSource='{{Binding Children}}' Content='{{Binding Content}}'/>
+                       </DataTemplate>" :
+                    $@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                           <TextBlock Tag='{kind}' Text='{{Binding Content}}'/>
+                       </DataTemplate>");
+
+                var items = new ObservableCollection<TreeViewItemSource>();
+                foreach (var kind in new[] { "A", "B" })
+                {
+                    for (int i = 0; i < itemsPerKind; i++)
+                    {
+                        items.Add(new TreeViewItemSource() { Content = $"{kind}.{i}" });
+                    }
+                }
+
+                var treeView = new TreeView() {
+                    Width = 400,
+                    Height = 400,
+                    ItemTemplateSelector = new TreeViewKindTemplateSelector() { TemplateA = makeTemplate("A"), TemplateB = makeTemplate("B") },
+                    ItemsSource = items
+                };
+                if (useDerivedListControl)
+                {
+                    treeView.Template = (ControlTemplate)XamlReader.Load(
+                        @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                           xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                           xmlns:muxcontrols='using:Microsoft.UI.Xaml.Controls'
+                                           xmlns:local='using:MUXControlsTestApp'
+                                           TargetType='muxcontrols:TreeView'>
+                              <local:DerivedContainerTreeViewList x:Name='ListControl' ItemTemplateSelector='{TemplateBinding ItemTemplateSelector}'/>
+                          </ControlTemplate>");
+                }
+                Content = treeView;
+                Content.UpdateLayout();
+                listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+                Verify.AreEqual(useDerivedListControl, listControl is DerivedContainerTreeViewList, "the TreeView uses the expected list control");
+            });
+            IdleSynchronizer.Wait();
+
+            Action<string> verifyRealizedContainers = (step) =>
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    int realizedCount = 0;
+                    for (int i = 0; i < listControl.Items.Count; i++)
+                    {
+                        var container = listControl.ContainerFromIndex(i) as TreeViewItem;
+                        if (container == null) continue;
+                        realizedCount++;
+
+                        var item = (TreeViewItemSource)listControl.Items[i];
+                        var expectedKind = item.Content.Substring(0, 1);
+                        var templateRoot = rootIsTreeViewItem(expectedKind) ? container : container.ContentTemplateRoot as FrameworkElement;
+                        Verify.AreEqual(expectedKind, templateRoot?.Tag as string,
+                            $"{step}: the container of item '{item.Content}' (index {i}) must come from template {expectedKind}");
+                        if (rootIsTreeViewItem(expectedKind))
+                        {
+                            Verify.AreEqual(item.Content, container.Content as string, $"{step}: content of item at index {i}");
+                        }
+                        else
+                        {
+                            Verify.IsNull(container.Tag, $"{step}: item '{item.Content}' (index {i}) must not get a template root container");
+                            if (useDerivedListControl)
+                            {
+                                Verify.IsTrue(container is DerivedContainerTreeViewItem,
+                                    $"{step}: the container of item '{item.Content}' (index {i}) must come from GetContainerForItemOverride, got {container.GetType().Name}");
+                            }
+                        }
+                    }
+                    Verify.IsGreaterThan(realizedCount, 0, $"{step}: some containers are realized");
+                });
+            };
+
+            Action<Func<ScrollViewer, double>, string> scrollTo = (getOffset, step) =>
+            {
+                double expectedOffset = 0;
+                RunOnUIThread.Execute(() =>
+                {
+                    var scrollViewer = VisualTreeUtils.FindVisualChildByType<ScrollViewer>(listControl);
+                    expectedOffset = getOffset(scrollViewer);
+                    scrollViewer.ChangeView(null, expectedOffset, null, true /* disableAnimation */);
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    var scrollViewer = VisualTreeUtils.FindVisualChildByType<ScrollViewer>(listControl);
+                    Verify.IsLessThan(Math.Abs(scrollViewer.VerticalOffset - expectedOffset), 1.0, $"{step}: the list scrolled");
+                });
+                verifyRealizedContainers(step);
+            };
+
+            verifyRealizedContainers("initial");
+            // Jump from the A block to the end of the B block and back, then walk down one viewport at a time.
+            scrollTo((sv) => sv.ScrollableHeight, "after jumping to the end");
+            scrollTo((sv) => 0, "after jumping back to the top");
+            for (int step = 1; step <= 12; step++)
+            {
+                scrollTo((sv) => Math.Min(sv.ScrollableHeight, sv.VerticalOffset + 300), $"after scrolling down step {step}");
+            }
+        }
+
+        // Scenario: Content mode, 100 "A" + 100 "B" items. First the ItemTemplateSelector creates a new TreeViewItem-rooted
+        //   template per call (more than 16 in the first layout, so TreeViewList stops matching containers). Then the app sets
+        //   a selector with two shared TreeViewItem-rooted templates (tagged A/B), scrolls, replaces ItemsSource with B items
+        //   followed by A items and scrolls again. The app also handles the inner list's ChoosingItemContainer and leaves it alone.
+        // Expected: after the selector change every realized container comes from its item's template, also after the
+        //   ItemsSource change, and the app's ChoosingItemContainer handler still runs.
+        // Failure means: TreeViewList kept its "stopped" state (or its template count) from the previous selector, so the
+        //   items panel hands containers of one template to items of the other again (GitHub #9440).
+        [TestMethod]
+        public void TreeViewTemplateSelectorMatchingRestartsWhenSelectorOrItemsSourceChanges()
+        {
+            TreeView treeView = null;
+            TreeViewList listControl = null;
+            int appChoosingItemContainerCalls = 0;
+            Func<bool, ObservableCollection<TreeViewItemSource>> makeItems = (aFirst) =>
+            {
+                var items = new ObservableCollection<TreeViewItemSource>();
+                foreach (var kind in aFirst ? new[] { "A", "B" } : new[] { "B", "A" })
+                {
+                    for (int i = 0; i < 100; i++) items.Add(new TreeViewItemSource() { Content = $"{kind}.{i}" });
+                }
+                return items;
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                treeView = new TreeView() {
+                    Width = 400,
+                    Height = 400,
+                    ItemTemplateSelector = new TreeViewNewTemplatePerCallSelector(),
+                    ItemsSource = makeItems(true)
+                };
+                Content = treeView;
+                Content.UpdateLayout();
+                listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+                listControl.ChoosingItemContainer += (s, e) => { appChoosingItemContainerCalls++; };
+            });
+            IdleSynchronizer.Wait();
+
+            Action<string> verify = (step) =>
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    for (int i = 0; i < listControl.Items.Count; i++)
+                    {
+                        if (listControl.ContainerFromIndex(i) is TreeViewItem container)
+                        {
+                            var item = (TreeViewItemSource)listControl.Items[i];
+                            var expectedKind = item.Content.Substring(0, 1);
+                            Verify.AreEqual(expectedKind, container.Tag as string,
+                                $"{step}: the container of item '{item.Content}' (index {i}) must come from template {expectedKind}");
+                            Verify.AreEqual(item.Content, container.Content as string, $"{step}: content of item at index {i}");
+                        }
+                    }
+                });
+            };
+            Action<string> scrollAround = (phase) =>
+            {
+                var offsets = new List<Func<ScrollViewer, double>>() { (sv) => sv.ScrollableHeight, (sv) => 0 };
+                for (int step = 1; step <= 12; step++) offsets.Add((sv) => Math.Min(sv.ScrollableHeight, sv.VerticalOffset + 300));
+                for (int k = 0; k < offsets.Count; k++)
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var scrollViewer = VisualTreeUtils.FindVisualChildByType<ScrollViewer>(listControl);
+                        scrollViewer.ChangeView(null, offsets[k](scrollViewer), null, true /* disableAnimation */);
+                    });
+                    IdleSynchronizer.Wait();
+                    verify($"{phase}, scroll step {k}");
+                }
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                Func<string, DataTemplate> makeTemplate = (kind) => (DataTemplate)XamlReader.Load(
+                    $@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                           <TreeViewItem Tag='{kind}' ItemsSource='{{Binding Children}}' Content='{{Binding Content}}'/>
+                       </DataTemplate>");
+                treeView.ItemTemplateSelector = new TreeViewKindTemplateSelector() { TemplateA = makeTemplate("A"), TemplateB = makeTemplate("B") };
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            verify("after changing the selector");
+            scrollAround("after changing the selector");
+
+            RunOnUIThread.Execute(() =>
+            {
+                treeView.ItemsSource = makeItems(false);
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            verify("after changing ItemsSource");
+            scrollAround("after changing ItemsSource");
+
+            Verify.IsGreaterThan(appChoosingItemContainerCalls, 0, "the app's ChoosingItemContainer handler on the inner list still runs");
+        }
+
+        // Scenario: Content mode, 100 "A" + 100 "B" items, plus 4 "C" items spread through the list. The selector returns
+        //   two shared TreeViewItem-rooted templates (A, B) and a NEW TreeViewItem-rooted template (Tag C) on every call for
+        //   C items. The test forces garbage collection before every scroll step, so TreeViewList's list of known templates
+        //   holds expired entries mixed with the live A and B templates. Scroll down one viewport at a time and back.
+        // Expected: every realized container comes from its item's template (Tag A, B or C) and shows its item.
+        // Failure means: pruning expired templates dropped or confused the live ones, so A/B containers were mixed up again.
+        [TestMethod]
+        public void TreeViewTemplateSelectorWithExpiredAndLiveTemplatesUsesMatchingContainers()
+        {
+            TreeViewList listControl = null;
+            RunOnUIThread.Execute(() =>
+            {
+                Func<string, DataTemplate> makeTemplate = (kind) => (DataTemplate)XamlReader.Load(
+                    $@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                           <TreeViewItem Tag='{kind}' ItemsSource='{{Binding Children}}' Content='{{Binding Content}}'/>
+                       </DataTemplate>");
+                var items = new ObservableCollection<TreeViewItemSource>();
+                foreach (var kind in new[] { "A", "B" })
+                {
+                    for (int i = 0; i < 100; i++)
+                    {
+                        items.Add(new TreeViewItemSource() { Content = (i % 50 == 25) ? $"C.{kind}{i}" : $"{kind}.{i}" });
+                    }
+                }
+                var templateA = makeTemplate("A");
+                var templateB = makeTemplate("B");
+                var treeView = new TreeView() {
+                    Width = 400,
+                    Height = 400,
+                    ItemTemplateSelector = new TreeViewDelegateTemplateSelector((item) =>
+                    {
+                        var content = ((TreeViewItemSource)item).Content;
+                        return content.StartsWith("C") ? makeTemplate("C") : content.StartsWith("A") ? templateA : templateB;
+                    }),
+                    ItemsSource = items
+                };
+                Content = treeView;
+                Content.UpdateLayout();
+                listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+            });
+            IdleSynchronizer.Wait();
+
+            Action<string> verify = (step) =>
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    for (int i = 0; i < listControl.Items.Count; i++)
+                    {
+                        if (listControl.ContainerFromIndex(i) is TreeViewItem container)
+                        {
+                            var item = (TreeViewItemSource)listControl.Items[i];
+                            var expectedKind = item.Content.Substring(0, 1);
+                            Verify.AreEqual(expectedKind, container.Tag as string,
+                                $"{step}: the container of item '{item.Content}' (index {i}) must come from template {expectedKind}");
+                            Verify.AreEqual(item.Content, container.Content as string, $"{step}: content of item at index {i}");
+                        }
+                    }
+                });
+            };
+
+            verify("initial");
+            var offsets = new List<Func<ScrollViewer, double>>();
+            for (int step = 1; step <= 18; step++) offsets.Add((sv) => Math.Min(sv.ScrollableHeight, sv.VerticalOffset + 400));
+            offsets.Add((sv) => 0);
+            for (int k = 0; k < offsets.Count; k++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                RunOnUIThread.Execute(() =>
+                {
+                    var scrollViewer = VisualTreeUtils.FindVisualChildByType<ScrollViewer>(listControl);
+                    scrollViewer.ChangeView(null, offsets[k](scrollViewer), null, true /* disableAnimation */);
+                });
+                IdleSynchronizer.Wait();
+                verify($"scroll step {k}");
+            }
+        }
+        // Scenario: Content mode; 200 items in a TreeView one row high; the ItemTemplateSelector creates a NEW DataTemplate
+        //   (TreeViewItem root, same markup) on every call. The test scrolls one row at a time and forces garbage
+        //   collection before each step, so only a few selected templates are alive at once (like a C++ selector, which
+        //   releases them right away). The short viewport keeps the first layout under 16 templates. Scroll through the
+        //   list four times.
+        // Expected: the number of TreeViewItems in the items panel levels off well below the item count, as on main (the
+        //   panel reuses queued containers once 30 are waiting), and every row shows its item.
+        // Failure means: TreeViewList keeps rejecting the suggested container (it was built from an older template object)
+        //   and creating a new one. The panel keeps each rejected container as a child, so containers pile up while the
+        //   user scrolls.
+        [TestMethod]
+        public void TreeViewTemplateSelectorCreatingTemplatesPerCallKeepsContainerCountBounded()
+        {
+            const int itemCount = 200;
+            TreeViewList listControl = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var items = new ObservableCollection<TreeViewItemSource>();
+                for (int i = 0; i < itemCount; i++)
+                {
+                    items.Add(new TreeViewItemSource() { Content = $"Item.{i}" });
+                }
+
+                var treeView = new TreeView() {
+                    Width = 400,
+                    Height = 40,
+                    ItemTemplateSelector = new TreeViewNewTemplatePerCallSelector(),
+                    ItemsSource = items
+                };
+                Content = treeView;
+                Content.UpdateLayout();
+                listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+            });
+            IdleSynchronizer.Wait();
+
+            Func<string, int> verifyAndCountContainers = (step) =>
+            {
+                int panelChildren = 0;
+                RunOnUIThread.Execute(() =>
+                {
+                    for (int i = 0; i < listControl.Items.Count; i++)
+                    {
+                        if (listControl.ContainerFromIndex(i) is TreeViewItem container)
+                        {
+                            var item = (TreeViewItemSource)listControl.Items[i];
+                            Verify.AreEqual(item.Content, container.Content as string, $"{step}: content of item at index {i}");
+                        }
+                    }
+                    panelChildren = listControl.ItemsPanelRoot.Children.OfType<TreeViewItem>().Count();
+                    Log.Comment($"{step}: {panelChildren} TreeViewItems in the items panel");
+                });
+                return panelChildren;
+            };
+
+            // Scrolls down one row at a time to the end, then jumps back to the top.
+            Action scrollThroughList = () =>
+            {
+                for (bool atEnd = false; !atEnd;)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var scrollViewer = VisualTreeUtils.FindVisualChildByType<ScrollViewer>(listControl);
+                        atEnd = scrollViewer.VerticalOffset >= scrollViewer.ScrollableHeight - 1;
+                        scrollViewer.ChangeView(null, atEnd ? 0 : scrollViewer.VerticalOffset + 32, null, true /* disableAnimation */);
+                    });
+                    IdleSynchronizer.Wait();
+                }
+            };
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            verifyAndCountContainers("initial");
+            scrollThroughList();
+            scrollThroughList();
+            scrollThroughList();
+            int afterThreePasses = verifyAndCountContainers("after three passes");
+            scrollThroughList();
+            int afterFourPasses = verifyAndCountContainers("after four passes");
+
+            // A leak adds about one container per realized row, i.e. about itemCount per pass.
+            Verify.IsLessThan(afterFourPasses, itemCount / 2, "far fewer containers than items after four passes");
+            Verify.IsLessThanOrEqual(afterFourPasses - afterThreePasses, 20, "another pass doesn't keep adding containers");
+        }
+
+        // Scenario: GitHub #10248. Content mode; 7 groups of 20 members, all expanded by ItemContainerStyle; the
+        //   ItemTemplateSelector returns a group or member DataTemplate whose root is a TreeViewItem (tagged "Group" or
+        //   "Member"; the group root binds ItemsSource, the member root is 40px high). The 500px TreeView is scrolled
+        //   rapidly between the top and the bottom, like dragging the scrollbar thumb up and down.
+        // Expected: every realized container is the root of the template selected for its item and shows that item.
+        // Failure means: TreeViewList reused a TreeViewItem built from the other template's root. With x:Bind templates
+        //   that template's compiled bindings run against the wrong item type and the app crashes.
+        [TestMethod]
+        public void TreeViewTemplateSelectorWithTreeViewItemRootsSurvivesRapidScrolling()
+        {
+            VerifyGroupMemberTemplatesSurviveRapidScrolling(useXBind: false);
+        }
+
+        private void VerifyGroupMemberTemplatesSurviveRapidScrolling(bool useXBind)
+        {
+            const int groupCount = 7;
+            const int membersPerGroup = 20;
+            TreeViewList listControl = null;
+            Func<object, string> contentOf = (item) =>
+                item is XBindGroup g ? g.GroupName : item is XBindMember m ? m.MemberName : ((TreeViewItemSource)item).Content;
+            var unhandled = new List<string>();
+            Microsoft.UI.Xaml.UnhandledExceptionEventHandler onUnhandled = (s, e) => { lock (unhandled) { unhandled.Add(e.Exception.ToString()); } e.Handled = true; };
+
+            RunOnUIThread.Execute(() =>
+            {
+                Application.Current.UnhandledException += onUnhandled;
+                Func<string, string, DataTemplate> makeTemplate = (tag, extra) => (DataTemplate)XamlReader.Load(
+                    $@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                           <TreeViewItem Tag='{tag}' Content='{{Binding Content}}' {extra}/>
+                       </DataTemplate>");
+
+                var groups = new ObservableCollection<object>();
+                for (int g = 0; g < groupCount; g++)
+                {
+                    if (useXBind)
+                    {
+                        var group = new XBindGroup() { GroupName = $"Group {g}" };
+                        for (int m = 0; m < membersPerGroup; m++) group.Children.Add(new XBindMember() { MemberName = $"Member {g}.{m}" });
+                        groups.Add(group);
+                    }
+                    else
+                    {
+                        var group = new TreeViewItemSource() { Content = $"Group {g}", Children = new ObservableCollection<TreeViewItemSource>() };
+                        for (int m = 0; m < membersPerGroup; m++) group.Children.Add(new TreeViewItemSource() { Content = $"Member {g}.{m}" });
+                        groups.Add(group);
+                    }
+                }
+                var resources = useXBind ? new TreeViewItemTemplateSelectorTestPage().Resources : null;
+
+                var containerStyle = new Style(typeof(TreeViewItem));
+                containerStyle.Setters.Add(new Setter(TreeViewItem.IsExpandedProperty, true));
+
+                var treeView = new TreeView() {
+                    Width = 200,
+                    Height = 500,
+                    ItemContainerStyle = containerStyle,
+                    ItemTemplateSelector = new TreeViewGroupMemberTemplateSelector() {
+                        GroupTemplate = useXBind ? (DataTemplate)resources["XBindGroupTemplate"] : makeTemplate("Group", "ItemsSource='{Binding Children}'"),
+                        MemberTemplate = useXBind ? (DataTemplate)resources["XBindMemberTemplate"] : makeTemplate("Member", "Height='40'")
+                    },
+                    ItemsSource = groups
+                };
+                Content = treeView;
+                Content.UpdateLayout();
+                listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+            });
+            IdleSynchronizer.Wait();
+
+            Action<string> verifyRealizedContainers = (step) =>
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    lock (unhandled)
+                    {
+                        Verify.AreEqual(0, unhandled.Count, $"{step}: no exception from the item templates' bindings: {string.Join(" | ", unhandled)}");
+                    }
+                    Verify.AreEqual(groupCount * (membersPerGroup + 1), listControl.Items.Count, $"{step}: all groups are expanded");
+                    int realizedCount = 0;
+                    for (int i = 0; i < listControl.Items.Count; i++)
+                    {
+                        var container = listControl.ContainerFromIndex(i) as TreeViewItem;
+                        if (container == null) continue;
+                        realizedCount++;
+
+                        var content = contentOf(listControl.Items[i]);
+                        var expectedTag = content.StartsWith("Group") ? "Group" : "Member";
+                        Verify.AreEqual(expectedTag, container.Tag as string,
+                            $"{step}: the container of item '{content}' (index {i}) must come from the {expectedTag} template");
+                        Verify.AreEqual(content, container.Content as string, $"{step}: content of item at index {i}");
+                    }
+                    Verify.IsGreaterThan(realizedCount, 0, $"{step}: some containers are realized");
+                });
+            };
+
+            Action<Func<ScrollViewer, double>, string> scrollTo = (getOffset, step) =>
+            {
+                double expectedOffset = 0;
+                RunOnUIThread.Execute(() =>
+                {
+                    var scrollViewer = VisualTreeUtils.FindVisualChildByType<ScrollViewer>(listControl);
+                    expectedOffset = getOffset(scrollViewer);
+                    scrollViewer.ChangeView(null, expectedOffset, null, true /* disableAnimation */);
+                });
+                IdleSynchronizer.Wait();
+                verifyRealizedContainers(step);
+                RunOnUIThread.Execute(() =>
+                {
+                    // Rows have different heights (members are 40px), so the panel may correct its estimated offset
+                    // by a few pixels; only check that the list moved to about the requested position.
+                    var scrollViewer = VisualTreeUtils.FindVisualChildByType<ScrollViewer>(listControl);
+                    Verify.IsLessThan(Math.Abs(scrollViewer.VerticalOffset - expectedOffset), 100.0, $"{step}: the list scrolled");
+                });
+            };
+
+            try
+            {
+                verifyRealizedContainers("initial");
+                // Like dragging the scrollbar thumb: down and up in eighths of the scrollable height, then jumps between the ends.
+                for (int pass = 1; pass <= 4; pass++)
+                {
+                    for (int k = 1; k <= 8; k++)
+                    {
+                        scrollTo((sv) => sv.ScrollableHeight * k / 8, $"pass {pass}: after dragging down to {k}/8");
+                    }
+                    for (int k = 7; k >= 0; k--)
+                    {
+                        scrollTo((sv) => sv.ScrollableHeight * k / 8, $"pass {pass}: after dragging up to {k}/8");
+                    }
+                    scrollTo((sv) => sv.ScrollableHeight, $"pass {pass}: after jumping to the bottom");
+                    scrollTo((sv) => 0, $"pass {pass}: after jumping to the top");
+                }
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => { Application.Current.UnhandledException -= onUnhandled; });
+            }
         }
 
         private bool IsMultiSelectCheckBoxChecked(TreeView tree, TreeViewNode node)
