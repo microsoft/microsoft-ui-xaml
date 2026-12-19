@@ -294,17 +294,61 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertEqual(self.store.get("runs", "960").value["pendingActions"], [])
         self.assertTrue(self.store.get("locks", cli.LOCK_KEY).value["released"])
 
-    def test_rerun_jobs_after_a_recorded_failure_replace_its_result(self):
+    def test_rerun_jobs_with_new_results_are_refused_for_a_recorded_run(self):
         head = commit(self.repo, "src/h.cpp", "Change (#713)")
         path = Path(self.tmp.name) / "ph.json"
         self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "980")
         failure = [{"test": "T.flaky", "signature": "boom"}]
         code, _ = self.finish(path, 980, x64={"bvt": "fail", "failures": failure})
         self.assertEqual((code, self.state().consecutiveFailures), (1, 1))
+        lkg_before = self.state().lkgSha
         code, _ = self.finish(path, 980)
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 1)
         state = self.state()
-        self.assertEqual((state.consecutiveFailures, state.lastResult, state.lkgSha), (0, "pass", head))
+        self.assertEqual((state.consecutiveFailures, state.lastResult, state.lkgSha), (1, "fail", lkg_before))
+        self.assertTrue(self.store.get("locks", cli.LOCK_KEY).value["released"])
+
+    def test_finish_retry_reclaims_after_a_plan_took_the_lock_and_skipped(self):
+        head = commit(self.repo, "src/i.cpp", "Change (#714)")
+        path = Path(self.tmp.name) / "pi.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "990")
+        from agentstaging import executor as executor_module
+        original, failed = executor_module.Executor.run, {"once": False}
+
+        def flaky(self_, actions):
+            if actions and actions[0]["type"] == "set-variable" and not failed["once"]:
+                failed["once"] = True
+                raise RuntimeError("GitHub 502")
+            return original(self_, actions)
+
+        with mock.patch.object(executor_module.Executor, "run", flaky):
+            with self.assertRaises(RuntimeError):
+                self.finish(path, 990)
+            other = Path(self.tmp.name) / "pj.json"
+            self.cli("validation-plan", "--head", head, "--out", str(other), "--run-id", "991")
+            self.assertFalse(json.loads(other.read_text())["run"])
+            code, _ = self.finish(path, 990)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.store.get("runs", "990").value["pendingActions"], [])
+
+    def test_release_never_touches_another_runs_lock(self):
+        head = commit(self.repo, "src/j.cpp", "Change (#715)")
+        path = Path(self.tmp.name) / "pk.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "1000")
+        self.assertTrue(cli.acquire_validation_lock(self.store, "1001", cli.now_utc(), lambda _: "completed")[0])
+        cli.release_validation_lock(self.store, "1000", cli.now_utc())
+        lock = self.store.get("locks", cli.LOCK_KEY).value
+        self.assertEqual((lock["runId"], lock["released"]), ("1001", False))
+
+    def test_claim_refreshes_the_lock_age(self):
+        from datetime import timedelta
+
+        head = commit(self.repo, "src/k.cpp", "Change (#716)")
+        path = Path(self.tmp.name) / "pl.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "1010")
+        later = cli.now_utc() + timedelta(hours=7)
+        self.assertTrue(cli.claim_validation_lock(self.store, "1010", later))
+        self.assertFalse(cli.acquire_validation_lock(self.store, "1011", later, None)[0])
 
     def test_claim_and_takeover_compete_on_the_lock_etag(self):
         head = commit(self.repo, "src/g.cpp", "Change (#712)")

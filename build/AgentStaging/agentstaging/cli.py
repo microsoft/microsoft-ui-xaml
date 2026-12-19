@@ -287,24 +287,39 @@ def _ado_run_status(ado):
 
 
 def release_validation_lock(store, run_id, now, reason=""):
-    stored = store.get("locks", LOCK_KEY)
-    if stored and stored.value.get("runId") == str(run_id):
-        store.update("locks", LOCK_KEY,
-                     lambda v: dict(v, released=True, releasedAt=utc_iso(now), releaseReason=reason))
+    """Release the lock only while it still names `run_id`; the ETag write never touches another run's lock."""
+    from .store import ConflictError
+
+    for _ in range(3):
+        stored = store.get("locks", LOCK_KEY)
+        if not stored or stored.value.get("runId") != str(run_id):
+            return
+        released = dict(stored.value, released=True, releasedAt=utc_iso(now), releaseReason=reason)
+        try:
+            store.replace("locks", LOCK_KEY, released, stored.etag)
+            return
+        except ConflictError:
+            continue  # reread: someone else wrote the lock; release only if it is still ours
+    raise RuntimeError(f"could not release the validation lock for run {run_id}")
 
 
-def claim_validation_lock(store, run_id, now):
-    """True when `run_id` holds the lock or is still its last holder. Every claim rewrites the lock under its ETag, so
-    it competes atomically with a Plan's takeover: only one of the two writes wins. Any other run that validated since
-    would have had to take the lock, so a lock still naming this run (released or not) means nothing superseded it:
-    a retried Finish, or a Finish after rerun jobs, may take it back. A different holder is refused."""
+def claim_validation_lock(store, run_id, now, last_recorded_run_id=""):
+    """True when `run_id` may (re)take the lock for its Finish, as one ETag write that competes atomically with a
+    Plan's takeover. Allowed when the lock still names this run (released or not: any other run that validated since
+    would have taken it), or when it is released and the state still shows this run as the last one recorded (a Plan
+    that took it and then skipped). The claim refreshes `at`, so a just-claimed lock is never stale. Otherwise refused.
+    """
     from .store import ConflictError
 
     stored = store.get("locks", LOCK_KEY)
-    if not stored or stored.value.get("runId") != str(run_id):
+    if not stored:
         return False
-    claimed = {"runId": str(run_id), "at": stored.value.get("at") or utc_iso(now), "released": False,
-               "claimedAt": utc_iso(now), "claims": int(stored.value.get("claims") or 0) + 1}
+    named = stored.value.get("runId") == str(run_id)
+    after_skip = bool(stored.value.get("released")) and last_recorded_run_id == str(run_id)
+    if not (named or after_skip):
+        return False
+    claimed = {"runId": str(run_id), "at": utc_iso(now), "released": False,
+               "claims": int(stored.value.get("claims") or 0) + 1}
     try:
         store.replace("locks", LOCK_KEY, claimed, stored.etag)
         return True
@@ -396,7 +411,7 @@ def cmd_validation_finish(args):
     try:
         plan = _read_json(args.plan)
         lease = plan.get("lockRunId")
-        if lease and not claim_validation_lock(store, lease, now):
+        if lease and not claim_validation_lock(store, lease, now, load_state(store).lastRunId):
             # A retried Finish after another run took the lock must not touch state, the LKG or the lock.
             print(f"##vso[task.logissue type=error]run {lease} no longer holds the validation lock; nothing recorded")
             return 1
@@ -404,16 +419,20 @@ def cmd_validation_finish(args):
         owners = config.load_owners()
         state = load_state(store)
         saved = store.get("runs", run.runId)
-        if state.lastRunId == str(run.runId) and saved and _results_key(saved.value) == _results_key(run.to_dict()):
+        recorded = state.lastRunId == str(run.runId) and saved is not None
+        if recorded and _results_key(saved.value) != _results_key(run.to_dict()):
+            # Replacing a recorded result would have to revoke an LKG or tag and keep undelivered notifications;
+            # new results get a new run instead.
+            print(f"##vso[task.logissue type=error]run {run.runId} is already recorded with other results (jobs were "
+                  "rerun); nothing recorded. Queue a new validation run (`/staging run-now`) instead.")
+            release_validation_lock(store, args.run_id, now)
+            return 1
+        if recorded:
             # This Finish already recorded these results; only actions that have not run yet are left.
             print(f"run {run.runId} is already recorded with these results; resuming its remaining actions")
             run.result, run.failureType = saved.value.get("result", run.result), saved.value.get("failureType")
             new_state, actions = state, list(saved.value.get("pendingActions") or [])
         else:
-            if state.lastRunId == str(run.runId) and saved and saved.value.get("stateBefore"):
-                # Rerun jobs produced new results for a recorded run: record them in place of the earlier ones.
-                print(f"run {run.runId} has new results; recording them instead of the earlier attempt")
-                state = PipelineState.from_dict(saved.value["stateBefore"])
             if run.result == RESULT_FAIL:
                 run.failureType = classifier.classify_run(run, classifier.DEFAULT_INFRA_SIGNATURES)
             new_state, actions = _record_validation_run(store, run, state, owners, now)
@@ -474,10 +493,8 @@ def _record_validation_run(store, run, state, owners, now):
             store.update("incidents", incident.id,
                          lambda v, k=note.dedupeKey: dict(v, notifications=sorted(set(v.get("notifications", []) + [k]))))
     actions.append({"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if new_state.frozen else "false"})
-    # The run record keeps the actions until they all ran, so a retried Finish can resume them without recording again,
-    # and the state before this run, so new results from rerun jobs replace this attempt instead of adding to it.
-    store.update("runs", run.runId, lambda _: dict(run.to_dict(), pendingActions=actions,
-                                                   stateBefore=state.to_dict()), default={})
+    # The run record keeps the actions until they all ran, so a retried Finish can resume them without recording again.
+    store.update("runs", run.runId, lambda _: dict(run.to_dict(), pendingActions=actions), default={})
     save_state(store, new_state)
     return new_state, actions
 
