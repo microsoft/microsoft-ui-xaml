@@ -16,7 +16,7 @@ jobs:
   - job: RegenCheck
     displayName: 'Regenerate and diff (x64fre)'
     dependsOn: ${{ parameters.dependsOn }}
-    timeoutInMinutes: 120
+    timeoutInMinutes: 180  # +60m for cold container pulls of the pinned image (main #13392)
     pool:
       type: windows
     variables:
@@ -63,7 +63,7 @@ jobs:
   - job: NonTaefTests
     displayName: 'Non-TAEF tests (x64fre)'
     dependsOn: ${{ parameters.dependsOn }}
-    timeoutInMinutes: 120
+    timeoutInMinutes: 180  # +60m for cold container pulls of the pinned image (main #13392)
     pool:
       type: windows
     variables:
