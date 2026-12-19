@@ -2232,6 +2232,7 @@ namespace DirectUI
         DeferContextFlyoutInit = 61098986,
         GamepadKeyRouting = 63117108,
         CollectionMoveNotifications = 1503,
+        LineHeightTextScaling = 66050354,
     };
     DEFINE_ENUM_FLAG_OPERATORS(XamlChangeId);
 

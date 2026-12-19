@@ -465,6 +465,7 @@ public:
     }
 
     XFLOAT GetScaledFontSize(XFLOAT fontScale) const;
+    XFLOAT GetScaledLineHeight(XFLOAT lineHeight, XFLOAT fontScale) const;
 
     _Check_return_ HRESULT SetFontFamily(
         _In_ CDependencyObject *pdo,

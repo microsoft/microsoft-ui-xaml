@@ -250,6 +250,7 @@ descriptions evolve.
 |------------|----------|----------------------------------------|----------|
 | `Perf2026` | 60952725 | Breaking perf changes shipped in 2026. | Disabled |
 | `CollectionMoveNotifications` | 1503 | Adapt collection Move notifications without resetting the entire list. | Disabled |
+| `LineHeightTextScaling` | 66050354 | Scale explicit display-text line heights with accessibility text scaling. | Disabled |
 
 _Spec note: The team will add new values here as future optional changes
 are introduced.  When a value is promoted to default-on it will be marked
@@ -276,6 +277,36 @@ reference becomes a compile error._
 * When a change becomes **permanent**, its `XamlChangeId` value is
   removed from the enum.  Any remaining reference is a compile error —
   no special annotation is needed.
+
+### LineHeightTextScaling
+
+This value is available starting with WinUIContract 12 (WinAppSDK 3.0).
+Enable it before XAML initialization:
+
+```csharp
+XamlOptionalChanges.EnableChange(XamlChangeId.LineHeightTextScaling);
+```
+
+By default, explicit `LineHeight` values do not grow with accessibility text
+scaling. This preserves existing layout, but can cause overlapping lines when
+text grows. With this change enabled, TextBlock and RichTextBlock multiply
+explicit line heights by the effective font enlargement of the paragraph:
+the scaled font size divided by its size at 100% text scaling. Text scaling
+is nonlinear, so this ratio is not necessarily the system text scale factor.
+Paragraph-local LineHeight and LineStackingStrategy retain their precedence;
+paragraph font and text-scaling settings determine the enlargement.
+
+The authored LineHeight value is unchanged. Zero (automatic) line height,
+disabled text scaling, and all three line stacking strategies retain their
+existing semantics. In particular, BlockLineHeight may still deliberately
+place lines closer together than the glyph height, and mixed-size or
+independently scaled runs are not guaranteed to fit that explicit height.
+TextBox and RichEditBox are unaffected.
+
+Opting in can increase desired height and therefore cause clipping inside
+fixed-height ancestors. Use auto-sized layouts, or review height constraints
+and scrolling, before enabling this change. Without the opt-in, legacy
+line-height layout is preserved.
 
 ### CollectionMoveNotifications
 

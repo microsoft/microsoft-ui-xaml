@@ -16,6 +16,8 @@
 #include <WUCRenderingScopeGuard.h>
 #include <ChangeDPI.h>
 #include <TestComparisonGuards.h>
+#include <algorithm>
+#include <cmath>
 
 using namespace ::Windows::UI;
 using namespace Microsoft::UI::Text;
@@ -1241,7 +1243,216 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         void TextBlockTests::LineHeightScaleWithFontScale()
         {
-            DCompValidationHelper(L"TextBlockLineScale.xaml", 1.0f, MockDComp::SurfaceComparison::NoComparison, 3.5f);
+            VerifyLineHeightScaling(true);
+        }
+
+        void TextBlockTests::LegacyLineHeightWithFontScale()
+        {
+            VerifyLineHeightScaling(false);
+        }
+
+        void TextBlockTests::VerifyLineHeightScaling(bool enabled)
+        {
+            TestCleanupWrapper cleanup;
+            VERIFY_ARE_EQUAL(enabled, (bool)xaml_settings::XamlOptionalChanges::IsChangeEnabled(
+                xaml_settings::XamlChangeId::LineHeightTextScaling));
+
+            const LineStackingStrategy strategies[] = {
+                LineStackingStrategy::BlockLineHeight,
+                LineStackingStrategy::MaxHeight,
+                LineStackingStrategy::BaselineToBaseline
+            };
+
+            // CharacterSpacing forces TextBlock's block-layout engine; the other two cases
+            // cover RichTextBlock's owner values and independently overridden paragraph values.
+            for (int engine = 0; engine < 4; ++engine)
+            {
+                for (auto strategy : strategies)
+                {
+                    LOG_OUTPUT(L"Line height scaling: engine %d, strategy %d, opt-in %d",
+                        engine, static_cast<int>(strategy), enabled);
+                    TextBlock^ reference = nullptr;
+                    FrameworkElement^ twoLines = nullptr;
+                    FrameworkElement^ threeLines = nullptr;
+                    FrameworkElement^ autoHeight = nullptr;
+                    const double lineHeight = strategy == LineStackingStrategy::MaxHeight ? 40.0 : 13.0;
+                    double unscaledBaseline = 0;
+                    double unscaledNaturalHeight = 0;
+                    bool textScalingEnabled = true;
+
+                    auto createText = [&](Platform::String^ text, double height) -> FrameworkElement^
+                    {
+                        if (engine < 2)
+                        {
+                            auto block = ref new TextBlock();
+                            block->Text = text;
+                            block->FontFamily = ref new FontFamily(L"Segoe UI");
+                            block->FontSize = 12;
+                            block->LineHeight = height;
+                            block->LineStackingStrategy = strategy;
+                            block->TextWrapping = TextWrapping::Wrap;
+                            block->CharacterSpacing = engine == 1 ? 1 : 0;
+                            block->IsTextScaleFactorEnabled = true;
+                            return block;
+                        }
+
+                        auto block = ref new RichTextBlock();
+                        block->FontFamily = ref new FontFamily(L"Segoe UI");
+                        block->FontSize = 12;
+                        block->LineHeight = engine == 3 ? 73 : height;
+                        block->LineStackingStrategy = LineStackingStrategy::MaxHeight;
+                        block->IsTextScaleFactorEnabled = true;
+                        auto paragraph = ref new Paragraph();
+                        if (engine == 3)
+                        {
+                            paragraph->FontSize = 24;
+                            paragraph->LineHeight = height; // Includes local zero overriding the owner's nonzero height.
+                            paragraph->LineStackingStrategy = strategy;
+                        }
+                        else
+                        {
+                            block->LineStackingStrategy = strategy;
+                        }
+                        auto run = ref new Run();
+                        run->Text = text;
+                        paragraph->Inlines->Append(run);
+                        block->Blocks->Append(paragraph);
+                        return block;
+                    };
+
+                    auto setText = [&](FrameworkElement^ element, Platform::String^ text)
+                    {
+                        if (engine < 2)
+                        {
+                            safe_cast<TextBlock^>(element)->Text = text;
+                        }
+                        else
+                        {
+                            auto paragraph = safe_cast<Paragraph^>(safe_cast<RichTextBlock^>(element)->Blocks->GetAt(0));
+                            safe_cast<Run^>(paragraph->Inlines->GetAt(0))->Text = text;
+                        }
+                    };
+
+                    RunOnUIThread([&]()
+                    {
+                        reference = ref new TextBlock();
+                        reference->FontFamily = ref new FontFamily(L"Segoe UI");
+                        reference->FontSize = engine == 3 ? 24 : 12;
+                        reference->IsTextScaleFactorEnabled = true;
+                        reference->Text = L"Ag";
+                        twoLines = createText(L"Ag\nAg", lineHeight);
+                        threeLines = createText(L"Ag\nAg\nAg", lineHeight);
+                        autoHeight = createText(L"Ag", 0);
+                        auto root = ref new StackPanel();
+                        root->HorizontalAlignment = HorizontalAlignment::Left;
+                        root->VerticalAlignment = VerticalAlignment::Top;
+                        for (auto element : { static_cast<FrameworkElement^>(reference), twoLines, threeLines, autoHeight })
+                        {
+                            element->UseLayoutRounding = false;
+                            root->Children->Append(element);
+                        }
+                        TestServices::WindowHelper->WindowContent = root;
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+                    RunOnUIThread([&]()
+                    {
+                        unscaledBaseline = reference->BaselineOffset;
+                        unscaledNaturalHeight = reference->ActualHeight;
+                        VERIFY_IS_GREATER_THAN(unscaledBaseline, 0.0);
+                    });
+
+                    auto verifyMetrics = [&]()
+                    {
+                        RunOnUIThread([&]()
+                        {
+                            // Natural font metrics provide an independent oracle for nonlinear font enlargement.
+                            const double ratio = enabled && textScalingEnabled ?
+                                reference->BaselineOffset / unscaledBaseline : 1.0;
+                            const double effectiveHeight = lineHeight * ratio;
+                            const double naturalHeight = reference->ActualHeight;
+                            const double advance = strategy == LineStackingStrategy::MaxHeight ?
+                                std::max(effectiveHeight, naturalHeight) : effectiveHeight;
+                            const double expectedTwoLineHeight = strategy == LineStackingStrategy::BaselineToBaseline ?
+                                effectiveHeight + naturalHeight : 2 * advance;
+                            const double expectedBaseline = strategy == LineStackingStrategy::BlockLineHeight ?
+                                unscaledBaseline / unscaledNaturalHeight * effectiveHeight : reference->BaselineOffset;
+                            const double actualBaseline = engine < 2 ?
+                                safe_cast<TextBlock^>(twoLines)->BaselineOffset :
+                                safe_cast<RichTextBlock^>(twoLines)->BaselineOffset;
+                            VERIFY_IS_TRUE(std::abs(advance - (threeLines->DesiredSize.Height - twoLines->DesiredSize.Height)) < 0.5);
+                            VERIFY_IS_TRUE(std::abs(expectedTwoLineHeight - twoLines->DesiredSize.Height) < 0.5);
+                            VERIFY_IS_TRUE(std::abs(expectedBaseline - actualBaseline) < 0.5);
+                            VERIFY_IS_TRUE(std::abs(naturalHeight - autoHeight->ActualHeight) < 0.5);
+                            VERIFY_ARE_EQUAL(lineHeight, engine < 2 ?
+                                safe_cast<TextBlock^>(twoLines)->LineHeight :
+                                engine == 3 ?
+                                    safe_cast<Paragraph^>(safe_cast<RichTextBlock^>(twoLines)->Blocks->GetAt(0))->LineHeight :
+                                    safe_cast<RichTextBlock^>(twoLines)->LineHeight);
+                        });
+                    };
+                    verifyMetrics();
+
+                    {
+                        FontScaleOverride fontScaleOverride(2.0f);
+                        TestServices::WindowHelper->WaitForIdle();
+                        verifyMetrics();
+
+                        RunOnUIThread([&]()
+                        {
+                            // Reflow the same controls into two/three wrapped lines at the enlarged font size.
+                            twoLines->Width = reference->ActualWidth + 1;
+                            threeLines->Width = reference->ActualWidth + 1;
+                            setText(twoLines, L"Ag Ag");
+                            setText(threeLines, L"Ag Ag Ag");
+                        });
+                        TestServices::WindowHelper->WaitForIdle();
+                        verifyMetrics();
+
+                        RunOnUIThread([&]()
+                        {
+                            textScalingEnabled = false;
+                            reference->IsTextScaleFactorEnabled = false;
+                            for (auto element : { twoLines, threeLines, autoHeight })
+                            {
+                                if (engine < 2)
+                                {
+                                    safe_cast<TextBlock^>(element)->IsTextScaleFactorEnabled = false;
+                                }
+                                else
+                                {
+                                    safe_cast<RichTextBlock^>(element)->IsTextScaleFactorEnabled = false;
+                                }
+                            }
+                            setText(twoLines, L"Ag\nAg");
+                            setText(threeLines, L"Ag\nAg\nAg");
+                            twoLines->Width = threeLines->Width = 400;
+                        });
+                        TestServices::WindowHelper->WaitForIdle();
+                        verifyMetrics();
+
+                        RunOnUIThread([&]()
+                        {
+                            textScalingEnabled = true;
+                            reference->IsTextScaleFactorEnabled = true;
+                            for (auto element : { twoLines, threeLines, autoHeight })
+                            {
+                                if (engine < 2)
+                                {
+                                    safe_cast<TextBlock^>(element)->IsTextScaleFactorEnabled = true;
+                                }
+                                else
+                                {
+                                    safe_cast<RichTextBlock^>(element)->IsTextScaleFactorEnabled = true;
+                                }
+                            }
+                        });
+                        TestServices::WindowHelper->WaitForIdle();
+                        verifyMetrics();
+                    }
+                    TestServices::WindowHelper->WaitForIdle();
+                    verifyMetrics();
+                }
+            }
         }
 
         void TextBlockTests::MixedFontFamily()
