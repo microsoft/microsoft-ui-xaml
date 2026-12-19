@@ -173,11 +173,11 @@ Cleanup:
 static void UpdateReorderTrackedIndex(
     _In_ wfc::CollectionChange action,
     _In_ UINT changedIndex,
-    _Inout_ INT* pTrackedIndex)
+    _Inout_ INT& trackedIndex)
 {
     const INT index = static_cast<INT>(changedIndex);
 
-    if (*pTrackedIndex < 0)
+    if (trackedIndex < 0)
     {
         return;
     }
@@ -185,32 +185,32 @@ static void UpdateReorderTrackedIndex(
     switch (action)
     {
         case wfc::CollectionChange_ItemInserted:
-            if (index <= *pTrackedIndex)
+            if (index <= trackedIndex)
             {
-                ++(*pTrackedIndex);
+                ++trackedIndex;
             }
             break;
 
         case wfc::CollectionChange_ItemRemoved:
-            if (index == *pTrackedIndex)
+            if (index == trackedIndex)
             {
-                *pTrackedIndex = -1;
+                trackedIndex = -1;
             }
-            else if (index < *pTrackedIndex)
+            else if (index < trackedIndex)
             {
-                --(*pTrackedIndex);
+                --trackedIndex;
             }
             break;
 
         case wfc::CollectionChange_ItemChanged:
-            if (index == *pTrackedIndex)
+            if (index == trackedIndex)
             {
-                *pTrackedIndex = -1;
+                trackedIndex = -1;
             }
             break;
 
         default:
-            *pTrackedIndex = -1;
+            trackedIndex = -1;
             break;
     }
 }
@@ -243,7 +243,7 @@ _Check_return_ HRESULT ListViewBase::OnItemsChanged(
         }
         for (INT* pTrackedIndex : m_reorderTrackedIndexes)
         {
-            UpdateReorderTrackedIndex(action, index, pTrackedIndex);
+            UpdateReorderTrackedIndex(action, index, *pTrackedIndex);
         }
     }
 
