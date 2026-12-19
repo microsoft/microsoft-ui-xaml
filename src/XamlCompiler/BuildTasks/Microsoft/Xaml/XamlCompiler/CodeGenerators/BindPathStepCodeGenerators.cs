@@ -183,9 +183,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                     // there. The element root it hangs off stands in for that namescope and has no
                     // expression of its own to reach the element through.
                     string bindingsField = Instance.UpdateCallParamOverride;
+                    // In C++/WinRT the root element of the file is the data root itself.
+                    string cppWinRTElement = Instance.IsDataRootElement ? "GetDataRoot()" : bindingsField;
                     return new LanguageSpecificString(
                         () => $"this->{bindingsField}",
-                        () => bindingsField,
+                        () => cppWinRTElement,
                         () => $"this.{bindingsField}",
                         () => $"Me.{bindingsField}");
                 }
@@ -214,9 +216,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                     // object code name (e.g. 'obj5') and we use that with the bindings variable which
                     // should exist wherever this step is used (so instead of 'obj.MyField' we use
                     // 'bindings.obj5').
+                    string cppWinRTElement = Instance.IsDataRootElement ? "GetDataRoot()" : Instance.UpdateCallParamOverride;
                     return new LanguageSpecificString(
                         () => $"{Instance.UpdateCallParamOverride}",
-                        () => $"{Instance.UpdateCallParamOverride}",
+                        () => cppWinRTElement,
                         () => $"{KnownStrings.UpdateParamBindingsName}.{Instance.UpdateCallParamOverride}",
                         () => $"{KnownStrings.UpdateParamBindingsName}.{Instance.UpdateCallParamOverride}");
                 }

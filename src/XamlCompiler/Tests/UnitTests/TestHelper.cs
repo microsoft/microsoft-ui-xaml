@@ -520,16 +520,16 @@ namespace UnitTests
         }
 
         public XamlClassCodeInfo HarvestClassCodeInfo(string projectPath, CompilerDomRootToken domRootToken,
-                                         bool isPass1, bool isApplication)
+                                         bool isPass1, bool isApplication, bool skipRootNameField = false)
         {
-            var harvester = new XamlHarvester(projectPath, isPass1);
+            var harvester = new XamlHarvester(projectPath, isPass1) { SkipNameFieldsForRootElements = skipRootNameField };
             var classFullName = harvester.GetClassFullName(domRootToken);
             return harvester.HarvestClassInfo(classFullName, domRootToken, isPass1, isApplication);
         }
 
-        public XamlFileCodeInfo HarvestFileCodeInfo(string projectPath, bool isPass1, XamlClassCodeInfo classCodeInfo, CompilerDomRootToken domRootToken)
+        public XamlFileCodeInfo HarvestFileCodeInfo(string projectPath, bool isPass1, XamlClassCodeInfo classCodeInfo, CompilerDomRootToken domRootToken, bool skipRootNameField = false)
         {
-            var harvester = new XamlHarvester(projectPath, isPass1);
+            var harvester = new XamlHarvester(projectPath, isPass1) { SkipNameFieldsForRootElements = skipRootNameField };
             return harvester.HarvestXamlFileInfo(classCodeInfo, domRootToken);
         }
 
@@ -575,6 +575,8 @@ namespace UnitTests
             XamlClassCodeInfo sharedCodeInfo = null;
             var fileInfos = new List<XamlFileCodeInfo>();
 
+            // Mirror CompileXamlInternal: native code gets no field for an x:Name on the root element.
+            bool skipRootNameField = lang == CodeGenLanguage.Cpp || lang == CodeGenLanguage.CppWinRT;
             string dummyFileName = "DummyFile.xaml";
             string dummyFilePath = Path.Combine(cpx.ProjectPath, dummyFileName);
             File.WriteAllText(dummyFilePath, "");
@@ -584,7 +586,7 @@ namespace UnitTests
                 CompilerDomRootToken domRoot = this.LoadXamlDom(xamlString, schema);
                 XamlDomValidator validator = this.ValidateXamlDom(domRoot, cpx.IsPass1);
                 Assert.AreEqual(validator.Errors.Count, 0);
-                XamlClassCodeInfo codeInfo = this.HarvestClassCodeInfo(cpx.ProjectPath, domRoot, cpx.IsPass1, cpx.IsApplication);
+                XamlClassCodeInfo codeInfo = this.HarvestClassCodeInfo(cpx.ProjectPath, domRoot, cpx.IsPass1, cpx.IsApplication, skipRootNameField);
 
                 if (sharedCodeInfo == null)
                 {
@@ -595,7 +597,7 @@ namespace UnitTests
                     Assert.AreEqual(sharedCodeInfo.ClassName.FullName, codeInfo.ClassName.FullName);
                 }
 
-                XamlFileCodeInfo fileInfo = this.HarvestFileCodeInfo(cpx.ProjectPath, cpx.IsPass1, sharedCodeInfo, domRoot);
+                XamlFileCodeInfo fileInfo = this.HarvestFileCodeInfo(cpx.ProjectPath, cpx.IsPass1, sharedCodeInfo, domRoot, skipRootNameField);
                 fileInfo.ApparentRelativePath = dummyFileName;
                 fileInfo.FullPathToXamlFile = dummyFilePath;
                 fileInfo.RelativePathFromGeneratedCodeToXamlFile = dummyFileName;
