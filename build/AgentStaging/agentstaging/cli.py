@@ -484,10 +484,10 @@ def _drain_pending_actions(store, executor, run_id):
     if not pending:
         return
     if not executor.dry_run and None in (executor.github, executor.ado, executor.teams):
-        # Some actions are no-ops without their client; leave them pending rather than mark them done unrun.
-        print(f"##vso[task.logissue type=warning]{len(pending)} action(s) of run {run_id} stay pending: "
-              "this step lacks the GitHub, ADO or Teams client to run them")
-        return
+        # Some actions are no-ops without their client, and once a newer run is recorded nothing would come back to
+        # these: stop instead of validating past them.
+        raise RuntimeError(f"{len(pending)} action(s) of run {run_id} are still pending and this step lacks the "
+                           "GitHub, ADO or Teams client to run them")
     print(f"running {len(pending)} action(s) left pending by run {run_id}")
     _run_actions(store, executor, run_id, pending)
 

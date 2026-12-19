@@ -424,18 +424,31 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertIn("no failing tests", plan["skipped"])
         self.assertEqual(self.store.get("incidents", incident_id).value["state"], "unconfirmed")
 
-    def test_pending_actions_stay_pending_without_the_clients_to_run_them(self):
+    def test_pending_actions_stop_the_plan_without_the_clients_to_run_them(self):
         from agentstaging.executor import Executor
 
         self.store.create("runs", "1400", {"pendingActions": [{"type": "set-variable", "name": "STAGING_FROZEN",
                                                                "value": "true"}]})
         executor = Executor(False, None, Recorder(), Recorder(), self.store, {}, cli.now_utc())
-        cli._drain_pending_actions(self.store, executor, "1400")
+        with self.assertRaises(RuntimeError):
+            cli._drain_pending_actions(self.store, executor, "1400")
         self.assertEqual(len(self.store.get("runs", "1400").value["pendingActions"]), 1)
         executor.github = Recorder()
         cli._drain_pending_actions(self.store, executor, "1400")
         self.assertEqual(self.store.get("runs", "1400").value["pendingActions"], [])
         self.assertIn("set_actions_variable", [c[0] for c in executor.github.calls])
+
+    def test_plan_fails_and_releases_when_pending_actions_cannot_run(self):
+        head = commit(self.repo, "src/n.cpp", "Change (#719)")
+        self.store.update("state", "pipeline", lambda v: dict(v, lastRunId="1500"), default={})
+        self.store.create("runs", "1500", {"pendingActions": [{"type": "set-variable", "name": "X", "value": "1"}]})
+        path = Path(self.tmp.name) / "po.json"
+        with mock.patch.object(cli, "_clients", return_value=(None, Recorder(), Recorder())):
+            with self.assertRaises(RuntimeError):
+                self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "1501")
+        lock = self.store.get("locks", cli.LOCK_KEY).value
+        self.assertEqual((lock["runId"], lock["released"], lock["releaseReason"]), ("1501", True, "plan-failed"))
+        self.assertEqual(len(self.store.get("runs", "1500").value["pendingActions"]), 1)
 
     def test_lock_is_released_when_reading_state_fails(self):
         head = commit(self.repo, "docs/b.md", "Docs (#703)")
