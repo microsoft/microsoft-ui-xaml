@@ -27,6 +27,12 @@ public:
     // winrt::make doesn't support ITrackerHandleManager* as first argument).
     void EnableTracking(const ITrackerHandleManager* owner);
 
+    // Loads the DataTemplate's content once and keeps it so the next GetElement call
+    // returns it instead of loading the template again. Returns false when the
+    // template has no content. Only valid for a wrapper around a single DataTemplate.
+    bool PrefetchElement();
+    void ReleasePrefetchedElement();
+
 #pragma region IElementFactory
     winrt::UIElement GetElement(winrt::ElementFactoryGetArgs const& args);
     void RecycleElement(winrt::ElementFactoryRecycleArgs const& args);
@@ -43,4 +49,7 @@ private:
     winrt::DataTemplate GetDataTemplate() const;
 
     winrt::DataTemplateSelector m_dataTemplateSelector{ nullptr };
+
+    // Set by PrefetchElement and held only for the duration of one ItemsRepeater measure pass.
+    winrt::UIElement m_prefetchedElement{ nullptr };
 };

@@ -26,6 +26,22 @@ void ItemTemplateWrapper::EnableTracking(const ITrackerHandleManager* owner)
     }
 }
 
+bool ItemTemplateWrapper::PrefetchElement()
+{
+    auto dataTemplate = GetDataTemplate();
+    MUX_ASSERT(dataTemplate);
+    MUX_ASSERT(!m_prefetchedElement);
+
+    // GetElement associates the element with its template when it hands the element out.
+    m_prefetchedElement = dataTemplate.LoadContent().as<winrt::FrameworkElement>();
+    return m_prefetchedElement != nullptr;
+}
+
+void ItemTemplateWrapper::ReleasePrefetchedElement()
+{
+    m_prefetchedElement = nullptr;
+}
+
 winrt::DataTemplate ItemTemplateWrapper::GetDataTemplate() const
 {
     return m_isTracking ? m_trackedDataTemplate->get() : m_dataTemplate;
@@ -99,8 +115,16 @@ winrt::UIElement ItemTemplateWrapper::GetElement(winrt::ElementFactoryGetArgs co
 
     if (!element)
     {
-        // no element was found in recycle pool, create a new element
-        element = selectedTemplate.LoadContent().as<winrt::FrameworkElement>();
+        // no element was found in recycle pool; reuse the element ItemsRepeater loaded to check
+        // whether the template is empty, or create a new element
+        if (m_prefetchedElement)
+        {
+            element = std::exchange(m_prefetchedElement, nullptr);
+        }
+        else
+        {
+            element = selectedTemplate.LoadContent().as<winrt::FrameworkElement>();
+        }
 
         // Template returned null, so insert empty element to render nothing
         if (!element) {
