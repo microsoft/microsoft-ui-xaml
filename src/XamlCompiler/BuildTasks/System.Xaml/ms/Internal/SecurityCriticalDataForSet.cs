@@ -28,14 +28,14 @@ using System.Security ;
     using MS.Internal.PresentationUI;
 #elif DRT
     using MS.Internal.Drt;
-#elif SYSTEM_XAML
+#elif SYSTEM_XAML || NETCOREAPP
     using MS.Internal.WindowsBase;
 #else
 #error Attempt to use FriendAccessAllowedAttribute from an unknown assembly.
 using MS.Internal.YourAssemblyName;
 #endif
 
-#if SYSTEM_XAML
+#if SYSTEM_XAML || NETCOREAPP
 namespace MS.Internal.Xaml
 #else
 namespace MS.Internal

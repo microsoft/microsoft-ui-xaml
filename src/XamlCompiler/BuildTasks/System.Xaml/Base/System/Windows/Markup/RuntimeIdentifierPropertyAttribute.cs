@@ -51,7 +51,7 @@ namespace System.Windows.Markup
     }
 #endif
 
-#if !SYSTEM_XAML
+#if !SYSTEM_XAML && !NETCOREAPP
     /// <summary>
     ///     The string used in RuntimeNameProperty is expected to follow certain
     /// rules.  IsValidIdentifierName checks the given string against the rules.
