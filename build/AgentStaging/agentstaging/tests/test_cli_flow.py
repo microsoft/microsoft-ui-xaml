@@ -454,6 +454,29 @@ class ValidationFlowTests(unittest.TestCase):
         variables = [c[1] for c in github.calls if c[0] == "set_actions_variable"]
         self.assertEqual(variables, [("STAGING_FROZEN", "true")])
 
+    def test_replay_publishes_the_freeze_before_a_failing_action(self):
+        from agentstaging.executor import Executor
+
+        self.store.update("state", "pipeline", lambda v: dict(v, lastRunId="1700", frozen=True), default={})
+        self.store.create("runs", "1700", {"pendingActions": [
+            {"type": "freeze"}, {"type": "culprit-search", "incident": "INC-1"},
+            {"type": "set-variable", "name": "STAGING_FROZEN", "value": "true"}]})
+
+        class BrokenAdo(Recorder):
+            def list_builds_since(self, *a, **k):
+                raise RuntimeError("ADO 503")
+
+            def queue_build(self, *a, **k):
+                raise RuntimeError("ADO 503")
+
+        github = Recorder()
+        executor = Executor(False, github, BrokenAdo(), Recorder(), self.store, {}, cli.now_utc(), {"culprit": 7})
+        with self.assertRaises(RuntimeError):
+            cli._drain_pending_actions(self.store, executor, "1700")
+        self.assertIn(("STAGING_FROZEN", "true"), [c[1] for c in github.calls if c[0] == "set_actions_variable"])
+        self.assertEqual([a["type"] for a in self.store.get("runs", "1700").value["pendingActions"]],
+                         ["culprit-search"])
+
     def test_pending_actions_stop_the_plan_without_the_clients_to_run_them(self):
         from agentstaging.executor import Executor
 

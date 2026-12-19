@@ -502,7 +502,8 @@ def _replayable(pending, state):
     is synced from the current state instead."""
     kept = [a for a in pending if a.get("type") not in STATE_ACTIONS]
     if len(kept) != len(pending):
-        kept.append({"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if state.frozen else "false"})
+        # First, so intake sees the current freeze even if a later notification or queue call fails.
+        kept.insert(0, {"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if state.frozen else "false"})
     return kept
 
 
