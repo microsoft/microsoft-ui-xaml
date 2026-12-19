@@ -84,6 +84,7 @@ namespace DirectUI
         typedef std::function<HRESULT()> DeferralCompletionHandler;
 
         DeferralManager() :
+            m_deferralGeneration(1),
             m_deferralCount(0)
         { }
 
@@ -92,7 +93,7 @@ namespace DirectUI
             _Out_ ULONG* pDeferralGeneration,
             _Out_ boolean* pIsGenerationAlreadyInProgress)
         {
-            *pDeferralGeneration = DeferralManager<TDeferral>::s_deferralGeneration;
+            *pDeferralGeneration = m_deferralGeneration;
             *pIsGenerationAlreadyInProgress = false;
 
             if (m_deferralCount != 0)
@@ -134,12 +135,12 @@ namespace DirectUI
             HRESULT hr = S_OK;
             ctl::ComPtr<TDeferral> spDeferral;
 
-            if (m_deferralCount == 0 || generation != DeferralManager<TDeferral>::s_deferralGeneration)
+            if (m_deferralCount == 0 || generation != m_deferralGeneration)
             {
                 IFC(ErrorHelper::OriginateErrorUsingResourceID(E_FAIL, ERROR_DEFERRAL_COMPLETED));
             }
 
-            IFC(ctl::make(this, DeferralManager<TDeferral>::s_deferralGeneration, &spDeferral));
+            IFC(ctl::make(this, m_deferralGeneration, &spDeferral));
             IncrementDeferralCount();
             IFC(spDeferral.CopyTo(ppDeferral));
 
@@ -152,7 +153,7 @@ namespace DirectUI
         {
             HRESULT hr = S_OK;
 
-            if (m_deferralCount == 0 || generation != DeferralManager<TDeferral>::s_deferralGeneration)
+            if (m_deferralCount == 0 || generation != m_deferralGeneration)
             {
                 IFC(ErrorHelper::OriginateErrorUsingResourceID(E_FAIL, ERROR_DEFERRAL_COMPLETED));
             }
@@ -177,7 +178,7 @@ namespace DirectUI
             {
                 DeferralCompletionHandler callback = m_callback;
                 m_callback = nullptr;
-                ::InterlockedIncrement(&DeferralManager<TDeferral>::s_deferralGeneration);
+                ++m_deferralGeneration;
 
                 if (callback)
                 {
@@ -189,13 +190,14 @@ namespace DirectUI
             RRETURN(hr);
         }
 
-        static ULONG s_deferralGeneration;
+        // Per instance so that completing a deferral on one manager (e.g. one ContentDialog)
+        // doesn't invalidate deferrals that are outstanding on another. Callers that need a
+        // stale deferral to stay inert across uses (e.g. ContentDialog, which creates a new
+        // manager for each close) retire the manager rather than relying on the generation.
+        ULONG m_deferralGeneration;
 
         DeferralCompletionHandler m_callback;
         UINT32 m_deferralCount;
     };
-
-    template<typename TDeferral>
-    ULONG DeferralManager<TDeferral>::s_deferralGeneration = 1;
 
 }

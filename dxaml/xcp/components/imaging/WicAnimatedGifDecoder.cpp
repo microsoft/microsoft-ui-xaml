@@ -89,8 +89,17 @@ _Check_return_ HRESULT WicAnimatedGifDecoder::DecodeFrame(
             m_currentDeltaFrameInfo.bounds = WICRect{ 0, 0, (INT)imageMetadata.width, (INT)imageMetadata.height };
         }
 
-        wrl::ComPtr<IWICBitmapDecoder> spBitmapDecoder;
-        IFC_RETURN(encodedImageData.CreateWicBitmapDecoder(spBitmapDecoder));
+        wrl::ComPtr<IWICBitmapDecoder> spBitmapDecoder = m_spBitmapDecoder;
+        if (spBitmapDecoder == nullptr)
+        {
+            IFC_RETURN(encodedImageData.CreateWicBitmapDecoder(spBitmapDecoder));
+
+            // Still GIFs never decode another frame, so only animated GIFs keep the native decoder.
+            if (imageMetadata.IsAnimatedImage())
+            {
+                m_spBitmapDecoder = spBitmapDecoder;
+            }
+        }
 
         // TODO: All wic operations should be mutexed through the service and never provide direct
         //                 access to the factory.

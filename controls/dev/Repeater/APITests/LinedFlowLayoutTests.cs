@@ -3271,7 +3271,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 });
 
                 Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged after scrolling back.");
-                SettleLayoutGuarded();
+                // The first measure pass after the jump can still get the scroll anchor from before it. LinedFlowLayout then keeps the
+                // lines around that anchor realized for a few more measure passes, which it schedules itself.
+                SettleLayoutGuardedUntil(() => repeater.TryGetElement(0) != null);
 
                 VerifyNoHandlerFailure("ItemsInfoRequested handler (whole collection)");
                 RunGuarded("Whole collection", () =>

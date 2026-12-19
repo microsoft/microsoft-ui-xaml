@@ -31,6 +31,157 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     public class CommonStylesApiTests : ApiTestBase
     {
         [TestMethod]
+        public void VerifyListViewLightweightStylingOnPopupReopen()
+        {
+            ToggleButton toggle = null;
+            Popup popup = null;
+            ListView listView = null;
+            WeakReference<ListViewItem> firstContainer = null;
+            WeakReference<ListViewItemPresenter> firstPresenter = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var root = (StackPanel)XamlReader.Load(
+                    @"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                        <StackPanel.Resources>
+                            <SolidColorBrush x:Key='ListViewItemBackground' Color='Blue'/>
+                            <SolidColorBrush x:Key='ListViewItemBackgroundPointerOver' Color='Red'/>
+                            <SolidColorBrush x:Key='ListViewItemBackgroundPressed' Color='Yellow'/>
+                        </StackPanel.Resources>
+                        <ToggleButton x:Name='Toggle' Content='Open'/>
+                        <Popup x:Name='Popup'>
+                            <ListView x:Name='List' Width='200' Height='120' SelectionMode='None'/>
+                        </Popup>
+                    </StackPanel>");
+                toggle = (ToggleButton)root.FindName("Toggle");
+                popup = (Popup)root.FindName("Popup");
+                listView = (ListView)root.FindName("List");
+                listView.ItemsSource = new[] { "First", "Second" };
+                toggle.Checked += (sender, args) => popup.IsOpen = true;
+                toggle.Unchecked += (sender, args) => popup.IsOpen = false;
+                Content = root;
+            });
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                for (int opening = 0; opening < 3; opening++)
+                {
+                    RunOnUIThread.Execute(() => toggle.IsChecked = true);
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsTrue(popup.IsOpen);
+                        var container = listView.ContainerFromIndex(1) as ListViewItem;
+                        Verify.IsNotNull(container);
+                        var presenter = GetVisualChildByName(container, "Root") as ListViewItemPresenter;
+                        Verify.IsNotNull(presenter);
+
+                        if (opening == 0)
+                        {
+                            firstContainer = new WeakReference<ListViewItem>(container);
+                            firstPresenter = new WeakReference<ListViewItemPresenter>(presenter);
+                        }
+                        else
+                        {
+                            Verify.IsTrue(firstContainer.TryGetTarget(out var originalContainer));
+                            Verify.IsTrue(firstPresenter.TryGetTarget(out var originalPresenter));
+                            Verify.AreSame(originalContainer, container, "Reopening must exercise the retained container.");
+                            Verify.AreSame(originalPresenter, presenter, "Reopening must exercise the retained template.");
+                        }
+
+                        Verify.AreEqual(Colors.Blue, ((SolidColorBrush)container.Background).Color);
+                        Verify.AreEqual(Colors.Red, ((SolidColorBrush)presenter.PointerOverBackground).Color);
+                        Verify.AreEqual(Colors.Yellow, ((SolidColorBrush)presenter.PressedBackground).Color);
+                        toggle.IsChecked = false;
+                    });
+                    IdleSynchronizer.Wait();
+                }
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => toggle.IsChecked = false);
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        [TestMethod]
+        public void VerifyEditableComboBoxLightweightStylingOnReopen()
+        {
+            ComboBox comboBox = null;
+            WeakReference<ComboBoxItem> firstContainer = null;
+            WeakReference<Border> firstPopupBorder = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var root = (StackPanel)XamlReader.Load(
+                    @"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                        <StackPanel.Resources>
+                            <SolidColorBrush x:Key='ComboBoxDropDownBackground' Color='Blue'/>
+                            <SolidColorBrush x:Key='ComboBoxItemBackground' Color='Yellow'/>
+                            <SolidColorBrush x:Key='ComboBoxItemBackgroundPointerOver' Color='Red'/>
+                        </StackPanel.Resources>
+                        <ComboBox x:Name='ComboBox' Width='200' IsEditable='True'/>
+                    </StackPanel>");
+                comboBox = (ComboBox)root.FindName("ComboBox");
+                comboBox.ItemsSource = new[] { "First", "Second" };
+                Content = root;
+            });
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                for (int opening = 0; opening < 3; opening++)
+                {
+                    RunOnUIThread.Execute(() => comboBox.IsDropDownOpen = true);
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsTrue(comboBox.IsDropDownOpen);
+                        var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(comboBox.XamlRoot).Single();
+                        var popupBorder = GetVisualChildByName(popup.Child, "PopupBorder") as Border;
+                        Verify.IsNotNull(popupBorder);
+                        var container = comboBox.ContainerFromIndex(1) as ComboBoxItem;
+                        Verify.IsNotNull(container);
+                        Verify.IsFalse(container.IsSelected);
+                        var layoutRoot = GetVisualChildByName(container, "LayoutRoot") as Grid;
+                        Verify.IsNotNull(layoutRoot);
+
+                        if (opening == 0)
+                        {
+                            firstContainer = new WeakReference<ComboBoxItem>(container);
+                            firstPopupBorder = new WeakReference<Border>(popupBorder);
+                        }
+                        else
+                        {
+                            Verify.IsTrue(firstContainer.TryGetTarget(out var originalContainer));
+                            Verify.IsTrue(firstPopupBorder.TryGetTarget(out var originalPopupBorder));
+                            Verify.AreSame(originalContainer, container, "Reopening must exercise the retained container.");
+                            Verify.AreSame(originalPopupBorder, popupBorder, "Reopening must exercise the retained popup template.");
+                        }
+
+                        Verify.IsTrue(VisualStateManager.GoToState(container, "Normal", false));
+                        Verify.AreEqual(Colors.Yellow, ((SolidColorBrush)layoutRoot.Background).Color);
+                        Verify.IsTrue(VisualStateManager.GoToState(container, "PointerOver", false));
+                        Verify.AreEqual(Colors.Red, ((SolidColorBrush)layoutRoot.Background).Color);
+                        Verify.IsTrue(VisualStateManager.GoToState(container, "Normal", false));
+                        comboBox.IsDropDownOpen = false;
+                    });
+                    IdleSynchronizer.Wait();
+                }
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => comboBox.IsDropDownOpen = false);
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        [TestMethod]
         public void VerifyAllThemesContainSameResourceKeys()
         {
             bool dictionariesContainSameElements = true;
