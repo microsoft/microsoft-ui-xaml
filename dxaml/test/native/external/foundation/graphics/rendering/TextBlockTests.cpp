@@ -1698,6 +1698,110 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             IsTextTrimmedBindingHelper(L"textBlockSlowPath");
         }
 
+        void TextBlockTests::IsTextTrimmedClearsWhenMaxLinesStopsCutting()
+        {
+            TestCleanupWrapper cleanup;
+
+            const wchar_t* longText = L"The quick brown fox jumps over the lazy dog again and again";
+            const wchar_t* threeLineText = L"Hi&#x0a;fox jumps over the lazy dog again";
+
+            struct Step
+            {
+                const wchar_t* name;
+                bool alsoFresh;
+                std::function<void(TextBlock^)> apply;
+            };
+
+            struct Case
+            {
+                const wchar_t* name;
+                const wchar_t* text;
+                const wchar_t* blockAttributes;
+                std::vector<Step> steps;
+                const wchar_t* freshAttributes = L"";
+                bool expectTrimmed = false;
+            };
+
+            const std::vector<Case> cases = {
+                { L"MaxLines cleared", longText, L"MaxLines='2'", {
+                    { L"MaxLines 0", false, [](TextBlock^ block) { block->MaxLines = 0; } } } },
+                { L"MaxLines raised", longText, L"MaxLines='2'", {
+                    { L"MaxLines 4", false, [](TextBlock^ block) { block->MaxLines = 4; } } } },
+                { L"Width round trip", threeLineText, L"MaxLines='4'", {
+                    { L"Width 60", true, [](TextBlock^ block) { block->Width = 60; } },
+                    { L"Width 120", true, [](TextBlock^ block) { block->Width = 120; } } } },
+                { L"TextTrimming cleared", longText, L"TextTrimming='CharacterEllipsis'", {
+                    { L"TextTrimming None", false, [](TextBlock^ block) { block->TextTrimming = TextTrimming::None; } } } },
+                // MaxLines still cuts: a later measure must lay out MaxLines lines, as the first does, not only the lines that fit the slot.
+                { L"MaxLines still cuts", threeLineText, L"MaxLines='4'", {
+                    { L"Width 60", false, [](TextBlock^ block) { block->Width = 60; } },
+                    { L"Width 61", true, [](TextBlock^ block) { block->Width = 61; } } },
+                    L"MaxLines='4'", true },
+            };
+
+            for (const auto& testCase : cases)
+            {
+                // Block starts with the case's attributes; Fresh gets only freshAttributes and shows what Block should report at the end.
+                std::wstring style =
+                    L" Width='120' Height='40' FontFamily='Segoe UI' FontSize='14' TextWrapping='Wrap' LineHeight='20' LineStackingStrategy='BlockLineHeight'"
+                    L" Text='" + std::wstring(testCase.text) + L"'";
+                std::wstring xaml =
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"<TextBlock x:Name='Block' " + std::wstring(testCase.blockAttributes) + style + L" />"
+                    L"<TextBlock x:Name='Fresh' " + std::wstring(testCase.freshAttributes) + style + L" />"
+                    L"</StackPanel>";
+
+                TextBlock^ block = nullptr;
+                TextBlock^ fresh = nullptr;
+                auto events = std::make_shared<int>(0);
+                RunOnUIThread([&]()
+                {
+                    auto root = safe_cast<StackPanel^>(XamlReader::Load(ref new Platform::String(xaml.c_str())));
+                    block = safe_cast<TextBlock^>(root->FindName(L"Block"));
+                    fresh = safe_cast<TextBlock^>(root->FindName(L"Fresh"));
+                    TestServices::WindowHelper->WindowContent = root;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    block->IsTextTrimmedChanged += ref new ::Windows::Foundation::TypedEventHandler<TextBlock^, IsTextTrimmedChangedEventArgs^>(
+                        [events](TextBlock^, IsTextTrimmedChangedEventArgs^) { (*events)++; });
+                });
+
+                for (const auto& step : testCase.steps)
+                {
+                    RunOnUIThread([&]()
+                    {
+                        LOG_OUTPUT(L"%s, before %s: Block %d (%g), Fresh %d (%g)", testCase.name, step.name,
+                            block->IsTextTrimmed, block->ActualHeight, fresh->IsTextTrimmed, fresh->ActualHeight);
+                        if (&step == &testCase.steps.back())
+                        {
+                            // The text must be cut before the last step, or the case checks nothing.
+                            VERIFY_IS_TRUE(block->IsTextTrimmed);
+                        }
+                        *events = 0;
+                        step.apply(block);
+                        if (step.alsoFresh)
+                        {
+                            step.apply(fresh);
+                        }
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+                }
+
+                RunOnUIThread([&]()
+                {
+                    LOG_OUTPUT(L"%s, end: Block %d (%g), Fresh %d (%g), Block IsTextTrimmedChanged in the last step %d", testCase.name,
+                        block->IsTextTrimmed, block->ActualHeight, fresh->IsTextTrimmed, fresh->ActualHeight, *events);
+                    VERIFY_ARE_EQUAL(testCase.expectTrimmed, static_cast<bool>(fresh->IsTextTrimmed));
+                    VERIFY_ARE_EQUAL(fresh->IsTextTrimmed, block->IsTextTrimmed);
+                    VERIFY_ARE_EQUAL(fresh->ActualHeight, block->ActualHeight);
+                    VERIFY_ARE_EQUAL(testCase.expectTrimmed ? 0 : 1, *events);
+                });
+            }
+        }
+
         void TextBlockTests::RasterizationScale()
         {
             WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
