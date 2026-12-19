@@ -692,6 +692,280 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Content mode, Multiple selection; select an item, then (1) set ItemsSource to a new collection,
+        //   (2) set ItemsSource to null, (3) clear the source collection (Reset) (GitHub #7044).
+        // Expected: SelectedNodes and SelectedItems are empty each time and SelectionChanged reports the old item as
+        //   removed, as Single mode does when ItemsSource is cleared.
+        // Failure means: the old nodes that TreeViewNode::SyncChildrenNodesWithItemsSource dropped stay in
+        //   SelectedNodes/SelectedItems, because in Multiple mode only the inner ListView's selection was cleared.
+        [TestMethod]
+        public void TreeViewMultipleSelectionIsClearedWhenItemsSourceChanges()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var removedItems = new List<object>();
+                treeView.SelectionChanged += (s, e) => removedItems.AddRange(e.RemovedItems);
+                Content = treeView;
+
+                var steps = new (string Name, Action<ObservableCollection<TreeViewItemSource>> Change)[] {
+                    ("ItemsSource replaced", items => treeView.ItemsSource = CreateTreeViewItemsSource()),
+                    ("ItemsSource set to null", items => treeView.ItemsSource = null),
+                    ("source collection cleared", items => items.Clear()),
+                };
+
+                foreach (var step in steps)
+                {
+                    var items = CreateTreeViewItemsSource();
+                    treeView.ItemsSource = items;
+                    Content.UpdateLayout();
+
+                    var selectedItem = items[1];
+                    treeView.SelectedItems.Add(selectedItem);
+                    Verify.AreEqual(1, treeView.SelectedNodes.Count, step.Name + ": precondition SelectedNodes");
+                    Verify.AreEqual(1, treeView.SelectedItems.Count, step.Name + ": precondition SelectedItems");
+                    removedItems.Clear();
+
+                    step.Change(items);
+                    Content.UpdateLayout();
+
+                    Verify.AreEqual(0, treeView.SelectedNodes.Count, step.Name + ": SelectedNodes");
+                    Verify.AreEqual(0, treeView.SelectedItems.Count, step.Name + ": SelectedItems");
+                    Verify.AreEqual(1, removedItems.Count, step.Name + ": SelectionChanged RemovedItems count");
+                    Verify.IsTrue(removedItems.Contains(selectedItem), step.Name + ": SelectionChanged RemovedItems has the old item");
+                }
+            });
+        }
+
+        // Scenario: Content mode, Multiple selection; select item "2", then replace the ItemsSource of the realized
+        //   TreeViewItem of item "1" twice, so that node "1" drops its child nodes for new ones (negative control for
+        //   TreeViewMultipleSelectionIsClearedWhenItemsSourceChanges).
+        // Expected: item "2" stays selected in SelectedNodes and SelectedItems.
+        // Failure means: TreeView drops selected nodes that are still in the tree when another node's children are
+        //   rebuilt from its ItemsSource.
+        [TestMethod]
+        public void TreeViewMultipleSelectionIsKeptWhenAnotherNodesItemsSourceChanges()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var items = CreateTreeViewItemsSource();
+                treeView.ItemsSource = items;
+                Content = treeView;
+                Content.UpdateLayout();
+
+                var selectedItem = items[1];
+                treeView.SelectedItems.Add(selectedItem);
+
+                var node1 = treeView.RootNodes[0];
+                var tvi1 = (TreeViewItem)treeView.ContainerFromNode(node1);
+                tvi1.ItemsSource = new ObservableCollection<TreeViewItemSource>() { new TreeViewItemSource() { Content = "1.a" } };
+                Verify.AreEqual(1, node1.Children.Count, "node 1 has a child");
+                tvi1.ItemsSource = new ObservableCollection<TreeViewItemSource>() { new TreeViewItemSource() { Content = "1.b" } };
+                Content.UpdateLayout();
+
+                Verify.AreEqual("1.b", ((TreeViewItemSource)node1.Children[0].Content).Content, "node 1's child was rebuilt");
+                Verify.AreEqual(1, treeView.SelectedNodes.Count, "SelectedNodes");
+                Verify.AreEqual(selectedItem, treeView.SelectedNodes[0].Content, "SelectedNodes[0]");
+                Verify.AreEqual(1, treeView.SelectedItems.Count, "SelectedItems");
+                Verify.AreEqual(selectedItem, treeView.SelectedItems[0], "SelectedItems[0]");
+            });
+        }
+
+        // Scenario: Content mode, Multiple selection; select an item, then replace ItemsSource. The SelectionChanged
+        //   raised for the dropped item sets ItemsSource to a third collection.
+        // Expected: RootNodes match the last ItemsSource once, with no duplicated nodes.
+        // Failure means: TreeViewNode::SyncChildrenNodesWithItemsSource added the new source's nodes again after the
+        //   nested ItemsSource change had already added them.
+        [TestMethod]
+        public void TreeViewItemsSourceSetInSelectionChangedDuringItemsSourceChange()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var items = CreateTreeViewItemsSource();
+                treeView.ItemsSource = items;
+                Content = treeView;
+                Content.UpdateLayout();
+                treeView.SelectedItems.Add(items[1]);
+
+                var lastItems = new ObservableCollection<TreeViewItemSource>() {
+                    new TreeViewItemSource() { Content = "c1" },
+                    new TreeViewItemSource() { Content = "c2" },
+                    new TreeViewItemSource() { Content = "c3" },
+                };
+                bool setItemsSource = true;
+                treeView.SelectionChanged += (s, e) =>
+                {
+                    if (setItemsSource && e.RemovedItems.Count > 0)
+                    {
+                        setItemsSource = false;
+                        treeView.ItemsSource = lastItems;
+                    }
+                };
+
+                treeView.ItemsSource = CreateTreeViewItemsSource();
+                Content.UpdateLayout();
+                Verify.IsFalse(setItemsSource, "SelectionChanged reported the dropped item");
+
+                var expected = (IList<TreeViewItemSource>)treeView.ItemsSource;
+                var actual = String.Join(",", treeView.RootNodes.Select(n => ((TreeViewItemSource)n.Content).Content));
+                Log.Comment("RootNodes: " + actual);
+                Verify.AreEqual(expected.Count, treeView.RootNodes.Count, "RootNodes count (actual: " + actual + ")");
+                for (int i = 0; i < expected.Count; i++)
+                {
+                    Verify.AreEqual(expected[i], treeView.RootNodes[i].Content, "RootNodes[" + i + "]");
+                }
+            });
+        }
+
+        // Scenario: Content mode, Multiple selection; ItemsSource with items 0 (0.0 (0.0.0, 0.0.1), 0.1) and 1, the item
+        //   template binds TreeViewItem.ItemsSource to Children. Expand 0 and 0.0, select 0.0.0 (0.0 and 0 are partly
+        //   selected), then clear 0.0's Children collection and add a new item to it.
+        // Expected: 0.0.0 is no longer selected, 0.0 and 0 are unselected (check boxes unchecked).
+        // Failure means: after the dropped child left SelectedNodes, ViewModel didn't update the state of the node whose
+        //   children were rebuilt and of its ancestors, so they keep showing a partly checked box.
+        [TestMethod]
+        public void TreeViewMultipleSelectionUpdatesParentsWhenChildrenAreRebuiltFromItemsSource()
+        {
+            TreeView treeView = null;
+            ObservableCollection<TreeViewItemSource> items = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var template = (DataTemplate)XamlReader.Load(
+                    @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                          <TreeViewItem ItemsSource='{Binding Children}' Content='{Binding Content}'/>
+                      </DataTemplate>");
+                items = CreateItems(2, 3);
+                treeView = new TreeView { Width = 400, Height = 600, SelectionMode = TreeViewSelectionMode.Multiple, ItemTemplate = template, ItemsSource = items };
+                Content = treeView;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                treeView.RootNodes[0].IsExpanded = true;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                treeView.RootNodes[0].Children[0].IsExpanded = true;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var node0 = treeView.RootNodes[0];
+                var node00 = node0.Children[0];
+                Verify.AreEqual(2, node00.Children.Count, "precondition: node 0.0 has its children");
+                treeView.SelectedNodes.Add(node00.Children[0]);
+                Content.UpdateLayout();
+                Verify.IsNull(GetMultiSelectCheckBox((TreeViewItem)treeView.ContainerFromNode(node00)).IsChecked, "precondition: 0.0 is partly selected");
+                Verify.IsNull(GetMultiSelectCheckBox((TreeViewItem)treeView.ContainerFromNode(node0)).IsChecked, "precondition: 0 is partly selected");
+
+                items[0].Children[0].Children.Clear();
+                items[0].Children[0].Children.Add(new TreeViewItemSource() { Content = "0.0.new" });
+                Content.UpdateLayout();
+
+                Verify.AreEqual(0, treeView.SelectedNodes.Count, "SelectedNodes");
+                Verify.AreEqual(0, treeView.SelectedItems.Count, "SelectedItems");
+                Verify.AreEqual(false, GetMultiSelectCheckBox((TreeViewItem)treeView.ContainerFromNode(node00)).IsChecked, "0.0 is unselected");
+                Verify.AreEqual(false, GetMultiSelectCheckBox((TreeViewItem)treeView.ContainerFromNode(node0)).IsChecked, "0 is unselected");
+            });
+        }
+
+        // Scenario: Content mode, Multiple selection; select an item, then replace ItemsSource. The SelectionChanged
+        //   raised for the dropped item adds an item to the new collection.
+        // Expected: no exception; RootNodes match the new collection, including the added item, once.
+        // Failure means: TreeViewNode::OnItemsSourceChanged handled the Add while SyncChildrenNodesWithItemsSource had
+        //   cleared the old children but not built the new ones, and inserted at an index past the end.
+        [TestMethod]
+        public void TreeViewItemsSourceChangedInSelectionChangedDuringItemsSourceChange()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var items = CreateTreeViewItemsSource();
+                treeView.ItemsSource = items;
+                Content = treeView;
+                Content.UpdateLayout();
+                treeView.SelectedItems.Add(items[1]);
+
+                var newItems = CreateTreeViewItemsSource();
+                bool addItem = true;
+                treeView.SelectionChanged += (s, e) =>
+                {
+                    if (addItem && e.RemovedItems.Count > 0)
+                    {
+                        addItem = false;
+                        newItems.Add(new TreeViewItemSource() { Content = "3" });
+                    }
+                };
+
+                treeView.ItemsSource = newItems;
+                Content.UpdateLayout();
+                Verify.IsFalse(addItem, "SelectionChanged reported the dropped item");
+
+                var actual = String.Join(",", treeView.RootNodes.Select(n => ((TreeViewItemSource)n.Content).Content));
+                Log.Comment("RootNodes: " + actual);
+                Verify.AreEqual(newItems.Count, treeView.RootNodes.Count, "RootNodes count (actual: " + actual + ")");
+                for (int i = 0; i < newItems.Count; i++)
+                {
+                    Verify.AreEqual(newItems[i], treeView.RootNodes[i].Content, "RootNodes[" + i + "]");
+                }
+            });
+        }
+
+        // Scenario: Content mode, Multiple selection; the item template binds TreeViewItem.ItemsSource to Children.
+        //   Expand 0, select its child 0.1, then put the same child nodes back in reverse order with
+        //   Children.ReplaceAll, which detaches them and attaches them again.
+        // Expected: node 0.1 stays in SelectedNodes and its item in SelectedItems.
+        // Failure means: the Reset raised by ReplaceAll was treated like an ItemsSource rebuild and dropped a selected
+        //   node that is still in the tree.
+        [TestMethod]
+        public void TreeViewMultipleSelectionKeepsNodeReattachedByChildrenReplaceAll()
+        {
+            TreeView treeView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var template = (DataTemplate)XamlReader.Load(
+                    @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                          <TreeViewItem ItemsSource='{Binding Children}' Content='{Binding Content}'/>
+                      </DataTemplate>");
+                treeView = new TreeView { Width = 400, Height = 600, SelectionMode = TreeViewSelectionMode.Multiple, ItemTemplate = template, ItemsSource = CreateItems(2, 2) };
+                Content = treeView;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                treeView.RootNodes[0].IsExpanded = true;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            TreeViewNode node01 = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var node0 = treeView.RootNodes[0];
+                var node00 = node0.Children[0];
+                node01 = node0.Children[1];
+                treeView.SelectedNodes.Add(node01);
+
+                Verify.AreEqual(0, NativeTreeViewNodeVector.ReplaceAll(node0.Children, node01, node00), "ReplaceAll HRESULT");
+                Content.UpdateLayout();
+                Verify.AreEqual(node01, node0.Children[0], "ReplaceAll put the same node back");
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, treeView.SelectedNodes.Count, "SelectedNodes count");
+                Verify.AreEqual(node01, treeView.SelectedNodes[0], "SelectedNodes[0]");
+                Verify.AreEqual(1, treeView.SelectedItems.Count, "SelectedItems count");
+                Verify.AreEqual(node01.Content, treeView.SelectedItems[0], "SelectedItems[0]");
+            });
+        }
+
         // Scenario: Single selection (Node mode including null-Content node and reentrant veto, Content mode
         //   with nested items, VectorChanged/SelectedItemProperty reentrant redirects, cyclic callback cap,
         //   ItemRemoved fallback, node removal, and child removal/replacement under a selected parent) plus
