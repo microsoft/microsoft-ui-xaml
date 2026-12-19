@@ -469,7 +469,7 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::GetPatternProvider(_In_ PATTERNID patternI
 // Gets custom properties.
 HRESULT STDMETHODCALLTYPE CUIAWindow::GetPropertyValue(_In_ PROPERTYID propertyId, _Out_ VARIANT* pRetVal)
 {
-    if (!m_fInitialized)
+    if (!IsOnOwnerThread() || !m_fInitialized)
     {
         IFC_NOTRACE_RETURN(static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
     }
@@ -502,6 +502,11 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::get_HostRawElementProvider(_Out_ IRawEleme
 {
     if (pRetVal == nullptr) IFC_RETURN(E_INVALIDARG);
     *pRetVal = nullptr;
+
+    if (!IsOnOwnerThread())
+    {
+        return UIA_E_ELEMENTNOTAVAILABLE;
+    }
 
     // This is the UWP case.
     if (m_uiaHostEnvironmentInfo.IsHwndBased())
@@ -541,7 +546,7 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::get_BoundingRectangle(_Out_ UiaRect * pRet
     if (pRetVal == nullptr) return E_INVALIDARG;
 
     // Reject the call if the island this provider belongs to has been torn down.
-    if (!m_pUIAWindowValidator || !m_pUIAWindowValidator->IsValid())
+    if (!IsOnOwnerThread() || !m_pUIAWindowValidator || !m_pUIAWindowValidator->IsValid())
     {
         return E_FAIL;
     }
@@ -601,7 +606,7 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::get_FragmentRoot(_Out_ IRawElementProvider
     UIA_TRACE(L"CUIAWindow::get_FragmentRoot");
     if (pRetVal == nullptr) return E_INVALIDARG;
 
-    if (!m_pUIAWindowValidator || !m_pUIAWindowValidator->IsValid())
+    if (!IsOnOwnerThread() || !m_pUIAWindowValidator || !m_pUIAWindowValidator->IsValid())
     {
         return E_FAIL;
     }
@@ -687,7 +692,7 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::Navigate(_In_ NavigateDirection direction,
 
     HRESULT hr = S_OK;
 
-    if (!m_fInitialized)
+    if (!IsOnOwnerThread() || !m_fInitialized)
     {
         IFC_NOTRACE(static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
     }
@@ -849,7 +854,7 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::SetFocus()
 // Gets the Provider at a given point
 HRESULT STDMETHODCALLTYPE CUIAWindow::ElementProviderFromPoint(_In_ double x, _In_ double y, _Out_ IRawElementProviderFragment** pRetVal)
 {
-    if (!m_fInitialized)
+    if (!IsOnOwnerThread() || !m_fInitialized)
     {
         IFC_NOTRACE_RETURN(static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
     }
@@ -1157,7 +1162,7 @@ Cleanup:
 // Gets the Provider currently focused on
 HRESULT STDMETHODCALLTYPE CUIAWindow::GetFocus(_Out_ IRawElementProviderFragment** pRetVal)
 {
-    if (!m_fInitialized)
+    if (!IsOnOwnerThread() || !m_fInitialized)
     {
         IFC_NOTRACE_RETURN(static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
     }
@@ -1270,7 +1275,7 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::GetFocusImpl(_Out_ IRawElementProviderFrag
 // Notifies the UI Automation provider when a UI Automation client begins listening for a specific event, including a property-changed event
 HRESULT STDMETHODCALLTYPE CUIAWindow::AdviseEventAdded(_In_ EVENTID eventId, _Out_ SAFEARRAY *propertyIDs)
 {
-    if (!m_fInitialized)
+    if (!IsOnOwnerThread() || !m_fInitialized)
     {
         IFC_NOTRACE_RETURN(static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
     }
@@ -1407,7 +1412,7 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::AdviseEventAdded(_In_ EVENTID eventId, _Ou
 // Notifies the UI Automation provider when a UI Automation client stops listening for a specific event, including a property-changed event
 HRESULT STDMETHODCALLTYPE CUIAWindow::AdviseEventRemoved(_In_ EVENTID eventId, _Out_ SAFEARRAY *propertyIDs)
 {
-    if (!m_fInitialized)
+    if (!IsOnOwnerThread() || !m_fInitialized)
     {
         IFC_NOTRACE_RETURN(static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
     }
@@ -2893,7 +2898,7 @@ void CUIAWindow::FlushUiaBridgeEventTable()
 //------------------------------------------------------------------------
 HRESULT STDMETHODCALLTYPE CUIAWindow::GetOverrideProviderForHwnd(_In_ HWND hwnd, _Outptr_result_maybenull_ IRawElementProviderSimple **pRetVal)
 {
-    if (!m_fInitialized)
+    if (!IsOnOwnerThread() || !m_fInitialized)
     {
         IFC_NOTRACE_RETURN(static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
     }
@@ -3166,7 +3171,7 @@ HRESULT CUIAWindow::ConvertToVariant(_In_ CAutomationPeerCollection* pAutomation
     xref_ptr<IUnknown> spUnk;
     LONG safeArrayCount = 0;
     XUINT32 count = 0;
-    if (!m_pUIAWindowValidator || !m_pUIAWindowValidator->IsValid())
+    if (!IsOnOwnerThread() || !m_pUIAWindowValidator || !m_pUIAWindowValidator->IsValid())
     {
         return E_FAIL;
     }

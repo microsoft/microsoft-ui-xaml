@@ -228,6 +228,26 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Regression test: a UIA query racing with XamlIsland::Close must not AV inside CXamlIslandRoot::GetScreenOffset / CUIAWindow::get_BoundingRectangle.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(ValidateCrossThreadUiaBoundsWithStaUIThread)
+        TEST_METHOD_PROPERTY(L"Description", L"Issue #11139: with an STA island UI thread, UIA BoundingRectangle and ElementFromPoint from an MTA client thread are marshaled to the UI thread and succeed.")
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateCrossThreadUiaBoundsWithMtaUIThread)
+        TEST_METHOD_PROPERTY(L"Description", L"Issue #11139: with an MTA island UI thread, the same UIA queries arrive on the client thread; XAML must fail them cleanly instead of failing fast.")
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateCachedUiaProvidersWithMtaUIThread)
+        TEST_METHOD_PROPERTY(L"Description", L"Issue #11139: cached element and Invoke providers reject calls from another MTA thread without invalidating their owner-thread use.")
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateCachedUiaProvidersDuringMtaIslandClose)
+        TEST_METHOD_PROPERTY(L"Description", L"Issue #11139: cached UIA clients reject worker-thread calls during and after MTA island closure, survive worker-thread release, and allow a new island.")
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+    END_TEST_METHOD()
+
     TEST_METHOD(ValidateDispatcherShutdownModeInIslandsApp)
     BEGIN_TEST_METHOD(ValidateDispatcherShutdownModeInDesktopApp)
         TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method") // Creates its own desktop Application instead of using the shared island Application.
