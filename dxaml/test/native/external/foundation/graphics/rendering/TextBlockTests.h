@@ -285,6 +285,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TrimmedEllipsisFollowsCutInMixedDirectionText)
+                TEST_METHOD_PROPERTY(L"Description", L"In a trimmed line that mixes directions, the block layout puts the ellipsis where the line is cut, as plain Text does.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TrimmedEllipsisStaysAtLineEndForSingleDirectionText)
+                TEST_METHOD_PROPERTY(L"Description", L"When the replaced character has the paragraph's direction, the ellipsis stays at the end of the line.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TrimmedEllipsisMovesTextPositions)
+                TEST_METHOD_PROPERTY(L"Description", L"When the ellipsis stands inside a trimmed line, inline objects, text bounds and hit testing follow the text that makes room for it.")
+            END_TEST_METHOD()
+
         private:
             void TextBlockSelectionInternal(
                 Microsoft::UI::Xaml::Tests::Common::DCompRendering rendering);

@@ -5,6 +5,7 @@
 #include "LineServicesCallbacks.h"
 #include "TextSource.h"
 #include "LsTextFormatter.h"
+#include "LsTextLine.h"
 #include "TextRun.h"
 #include "TextRunProperties.h"
 #include "TxMath.h"
@@ -22,6 +23,31 @@ using namespace Ptls6;
 using namespace RichTextServices;
 using namespace RichTextServices::Internal;
 
+
+//---------------------------------------------------------------------------
+//
+//  Function:
+//      GetDisplayX
+//
+//  Synopsis:
+//      Gets the x at which to draw a run that LS places at ppt. Runs past a
+//      collapsing symbol that stands inside the line make room for it.
+//
+//---------------------------------------------------------------------------
+
+static XINT32 GetDisplayX(
+    _In_ const LsHostContext *pLsHostContext,
+    _In_ const LsRun *pLsRun,
+    _In_ PCLSPOINT ppt
+    )
+{
+    XINT32 x = ppt->x;
+    if (pLsHostContext->pDisplayedLine != NULL)
+    {
+        x += pLsHostContext->pDisplayedLine->GetCollapsingSymbolDisplayOffset(pLsRun->GetCharacterIndex(), ppt->x);
+    }
+    return x;
+}
 
 //---------------------------------------------------------------------------
 //
@@ -904,7 +930,7 @@ LSERR RichTextServices::LineServicesDrawUnderline(
     ASSERT(pLsRun->GetTextRun()->GetType() == TextRunType::Text);
     pTextRun = reinterpret_cast<const TextCharactersRun *>(pLsRun->GetTextRun());
 
-    position.x = TextDpi::FromTextDpi(pptStart->x);
+    position.x = TextDpi::FromTextDpi(GetDisplayX(pLsHostContext, pLsRun, pptStart));
     position.y = TextDpi::FromTextDpi(pptStart->y);
 
     IFCTEXT(pLsHostContext->pDrawingContext->DrawLine(
@@ -1103,7 +1129,7 @@ LSERR RichTextServices::LineServicesDrawTextRun(
         pGlyphIndices  = NULL;
         pGlyphAdvances = NULL;
 
-        position.x = TextDpi::FromTextDpi(pptText->x);
+        position.x = TextDpi::FromTextDpi(GetDisplayX(pLsHostContext, pLsRun, pptText));
         position.y = TextDpi::FromTextDpi(pptText->y);
 
         IFC_FROM_HRESULT_RTS(pLsHostContext->pDrawingContext->DrawGlyphRun(
@@ -1594,7 +1620,7 @@ LSERR RichTextServices::LineServicesDrawGlyphs(
         pGlyphAdvances = NULL;
         pGlyphOffsets  = NULL;
 
-        position.x = TextDpi::FromTextDpi(pptRun->x);
+        position.x = TextDpi::FromTextDpi(GetDisplayX(pLsHostContext, pLsRun, pptRun));
         position.y = TextDpi::FromTextDpi(pptRun->y);
 
         IFC(pLsHostContext->pDrawingContext->DrawGlyphRun(position, TextDpi::FromTextDpi(dupRun), pGlyphRun, pTextRun->GetProperties()->GetPropertiesSource()));
@@ -1631,7 +1657,7 @@ Cleanup:
 
         ASSERT(pLsRun->GetTextRun()->GetType() == TextRunType::Text);
 
-        position.x = pptRun->x;
+        position.x = GetDisplayX(pLsHostContext, pLsRun, pptRun);
         position.y = pptRun->y;
 
         IFC_FROM_HRESULT_RTS(pLsHostContext->pDrawingContext->DrawGlyphs(
