@@ -4229,22 +4229,24 @@ _Check_return_ HRESULT ComboBox::TryGetStringValue(_In_ IInspectable* object, _I
     ctl::ComPtr<xaml_data::ICustomPropertyProvider> spObjectPropertyAccessor;
     ctl::ComPtr<wf::IStringable> spStringable;
 
-    if( SUCCEEDED(spObject.As(&spObjectPropertyAccessor)) )
+    const bool isCustomPropertyProvider = SUCCEEDED(spObject.As(&spObjectPropertyAccessor));
+
+    // A UIElement item is displayed as it is, without DisplayMemberPath, so only read data items through the path. The listener
+    // resolves the path like the binding that displays the item, so it also reads items that do not implement ICustomPropertyProvider,
+    // such as C++/WinRT [bindable] objects described by the app's XAML metadata provider.
+    if (pathListener != nullptr && (isCustomPropertyProvider || !ctl::is<xaml::IUIElement>(spObject.Get())))
     {
-        if (pathListener != nullptr)
-        {
-            // Our caller has provided us with a PropertyPathListener. By setting the source of the listener, we can pull a value out.
-            // This is our boxedValue, which we effectively ToString below.
-            IFC_RETURN(pathListener->SetSource(spObject.Get()));
-            IFC_RETURN(pathListener->GetValue(&spBoxedValue));
-        }
-        else
-        {
-            // No PathListener specified, but this object implements
-            // ICustomPropertyProvider. Call .ToString on the object:
-            IFC_RETURN(spObjectPropertyAccessor->GetStringRepresentation(value));
-            return S_OK;
-        }
+        // Our caller has provided us with a PropertyPathListener. By setting the source of the listener, we can pull a value out.
+        // This is our boxedValue, which we effectively ToString below.
+        IFC_RETURN(pathListener->SetSource(spObject.Get()));
+        IFC_RETURN(pathListener->GetValue(&spBoxedValue));
+    }
+    else if (isCustomPropertyProvider)
+    {
+        // No PathListener specified, but this object implements
+        // ICustomPropertyProvider. Call .ToString on the object:
+        IFC_RETURN(spObjectPropertyAccessor->GetStringRepresentation(value));
+        return S_OK;
     }
     else
     {
