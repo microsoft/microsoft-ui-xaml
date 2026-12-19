@@ -69,7 +69,7 @@
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
             <Property Name="ActualHeight" Value="32" />
             <Property Name="ActualWidth" Value="296" />
-            <Property Name="AutomationProperties.Name" Value="Rest ‎December‎ ‎31‎, ‎1990 date picker" />
+            <Property Name="AutomationProperties.Name" Value="‎December‎ ‎31‎, ‎1990 date picker" />
             <Property Name="Background" Value="#0FFFFFFF" />
             <Property Name="BackgroundSizing" Value="1" />
             <Property Name="BorderBrush" Value="[Microsoft.UI.Xaml.Media.LinearGradientBrush]" />
@@ -265,7 +265,7 @@
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
             <Property Name="ActualHeight" Value="32" />
             <Property Name="ActualWidth" Value="296" />
-            <Property Name="AutomationProperties.Name" Value="Hover ‎December‎ ‎31‎, ‎1990 date picker" />
+            <Property Name="AutomationProperties.Name" Value="‎December‎ ‎31‎, ‎1990 date picker" />
             <Property Name="Background" Value="#0FFFFFFF" />
             <Property Name="BackgroundSizing" Value="1" />
             <Property Name="BorderBrush" Value="[Microsoft.UI.Xaml.Media.LinearGradientBrush]" />
@@ -461,7 +461,7 @@
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
             <Property Name="ActualHeight" Value="32" />
             <Property Name="ActualWidth" Value="296" />
-            <Property Name="AutomationProperties.Name" Value="Pressed ‎December‎ ‎31‎, ‎1990 date picker" />
+            <Property Name="AutomationProperties.Name" Value="‎December‎ ‎31‎, ‎1990 date picker" />
             <Property Name="Background" Value="#0FFFFFFF" />
             <Property Name="BackgroundSizing" Value="1" />
             <Property Name="BorderBrush" Value="[Microsoft.UI.Xaml.Media.LinearGradientBrush]" />
@@ -658,7 +658,7 @@
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
             <Property Name="ActualHeight" Value="32" />
             <Property Name="ActualWidth" Value="296" />
-            <Property Name="AutomationProperties.Name" Value="Disabled ‎December‎ ‎31‎, ‎1990 date picker" />
+            <Property Name="AutomationProperties.Name" Value="‎December‎ ‎31‎, ‎1990 date picker" />
             <Property Name="Background" Value="#0FFFFFFF" />
             <Property Name="BackgroundSizing" Value="1" />
             <Property Name="BorderBrush" Value="[Microsoft.UI.Xaml.Media.LinearGradientBrush]" />
@@ -856,7 +856,7 @@
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
             <Property Name="ActualHeight" Value="32" />
             <Property Name="ActualWidth" Value="296" />
-            <Property Name="AutomationProperties.Name" Value="Focused ‎December‎ ‎31‎, ‎1990 date picker" />
+            <Property Name="AutomationProperties.Name" Value="‎December‎ ‎31‎, ‎1990 date picker" />
             <Property Name="Background" Value="#0FFFFFFF" />
             <Property Name="BackgroundSizing" Value="1" />
             <Property Name="BorderBrush" Value="[Microsoft.UI.Xaml.Media.LinearGradientBrush]" />
@@ -1052,7 +1052,7 @@
           <Element Type="Microsoft.UI.Xaml.Controls.Button">
             <Property Name="ActualHeight" Value="32" />
             <Property Name="ActualWidth" Value="296" />
-            <Property Name="AutomationProperties.Name" Value="Focused Hover ‎December‎ ‎31‎, ‎1990 date picker" />
+            <Property Name="AutomationProperties.Name" Value="‎December‎ ‎31‎, ‎1990 date picker" />
             <Property Name="Background" Value="#0FFFFFFF" />
             <Property Name="BackgroundSizing" Value="1" />
             <Property Name="BorderBrush" Value="[Microsoft.UI.Xaml.Media.LinearGradientBrush]" />
