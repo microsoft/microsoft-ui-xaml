@@ -1,0 +1,264 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra;
+using WEX.Logging.Interop;
+using WEX.TestExecution;
+using WEX.TestExecution.Markup;
+
+namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
+{
+    [TestClass]
+    public class ApplicationLaunchRecoveryTests
+    {
+        [ClassInitialize]
+        [TestProperty("RunAs", "User")]
+        [TestProperty("Classification", "Integration")]
+        [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
+        public static void ClassInitialize(TestContext testContext)
+        {
+            Log.Comment("ApplicationLaunchRecoveryTests initialized.");
+        }
+
+        [TestMethod]
+        [Description("TrackedWindowProcess.TryTerminate leaves an identity-mismatched process alive and terminates an identity-matched process.")]
+        public void TrackedWindowProcessRefusesIdentityMismatchAndTerminatesMatch()
+        {
+            Process helper = null;
+
+            try
+            {
+                helper = StartIdleHelperProcess();
+                using var tracked = Application.TrackedWindowProcess.TryOpenByPid((uint)helper.Id);
+                Verify.IsNotNull(tracked, "TrackedWindowProcess.TryOpenByPid should open the running helper process.");
+
+                Verify.IsFalse(
+                    tracked.TryTerminate(expectedPackageFamilyName: null, expectedProcessName: "UnrelatedProcessName"),
+                    "TryTerminate must reject a mismatched executable name.");
+                Verify.IsFalse(helper.HasExited, "Process with mismatched executable name must remain alive.");
+
+                Verify.IsFalse(
+                    tracked.TryTerminate(expectedPackageFamilyName: "Unexpected.PackageFamily_12345", expectedProcessName: "ping"),
+                    "TryTerminate must reject an unpackaged process when a package family name is required.");
+                Verify.IsFalse(helper.HasExited, "Process with mismatched package family must remain alive.");
+
+                Verify.IsFalse(
+                    tracked.TryTerminate(expectedPackageFamilyName: null, expectedProcessName: null),
+                    "TryTerminate must refuse when neither package nor executable identity is configured.");
+                Verify.IsFalse(helper.HasExited, "Process must remain alive when no expected identity is provided.");
+
+                Verify.IsTrue(
+                    tracked.TryTerminate(expectedPackageFamilyName: null, expectedProcessName: "ping"),
+                    "TryTerminate should terminate a process matching expectedProcessName.");
+                Verify.IsTrue(helper.WaitForExit(5000), "Helper process should exit after identity-verified termination.");
+            }
+            finally
+            {
+                CleanupHelperProcess(helper);
+            }
+        }
+
+        [TestMethod]
+        [Description("TryTerminateUnhealthyWindow refuses cleanup when no handle and no identity are configured, leaves mismatched processes alive, and resolves missing-handle fallback processes by identity.")]
+        public void TryTerminateUnhealthyWindowEnforcesVerifiedProcessExit()
+        {
+            Process mismatchedHelper = null;
+            Process fallbackHelper = null;
+
+            try
+            {
+                // 1. Neither handle nor identity -> must not falsely report cleanup succeeded.
+                var unconfiguredApp = CreateUnpackagedApplication(processName: string.Empty);
+                bool waitCalled = false;
+                Verify.IsFalse(
+                    unconfiguredApp.TryTerminateUnhealthyWindow(trackedProcess: null, waitForWindowClose: () => { waitCalled = true; return true; }),
+                    "TryTerminateUnhealthyWindow must return false when no handle and no identity are available.");
+                Verify.IsFalse(waitCalled, "Window-close wait should not run when process termination could not be verified.");
+
+                // 2. Tracked handle whose identity mismatches -> must leave process alive and return false.
+                mismatchedHelper = StartIdleHelperProcess();
+                using (var mismatchedTracked = Application.TrackedWindowProcess.TryOpenByPid((uint)mismatchedHelper.Id))
+                {
+                    Verify.IsNotNull(mismatchedTracked);
+                    var mismatchedApp = CreateUnpackagedApplication(processName: "ExpectedDifferentApp.exe");
+                    Verify.IsFalse(
+                        mismatchedApp.TryTerminateUnhealthyWindow(mismatchedTracked, waitForWindowClose: () => true),
+                        "TryTerminateUnhealthyWindow must fail when the tracked process fails identity verification.");
+                    Verify.IsFalse(mismatchedHelper.HasExited, "Identity-mismatched process must remain alive.");
+                }
+                CleanupHelperProcess(mismatchedHelper);
+                mismatchedHelper = null;
+
+                // 3. No window handle (e.g. UWP frame with missing CoreWindow), configured identity matches live helper -> resolves and kills fallback.
+                fallbackHelper = StartIdleHelperProcess();
+                var fallbackApp = CreateUnpackagedApplication(processName: "ping.exe");
+                Verify.IsTrue(
+                    fallbackApp.TryTerminateUnhealthyWindow(trackedProcess: null, waitForWindowClose: () => true),
+                    "TryTerminateUnhealthyWindow should resolve and terminate a live matching process when CoreWindow handle is unavailable.");
+                Verify.IsTrue(fallbackHelper.WaitForExit(5000), "Fallback matching process should be terminated.");
+
+                // 4. Configured identity with no live process -> requires window closure confirmation.
+                var exitedApp = CreateUnpackagedApplication(processName: "MUXTestInfra_NonExistent_" + Guid.NewGuid().ToString("N"));
+                Verify.IsFalse(
+                    exitedApp.TryTerminateUnhealthyWindow(trackedProcess: null, waitForWindowClose: () => false),
+                    "TryTerminateUnhealthyWindow must fail if the window never closes.");
+                Verify.IsTrue(
+                    exitedApp.TryTerminateUnhealthyWindow(trackedProcess: null, waitForWindowClose: () => true),
+                    "TryTerminateUnhealthyWindow should succeed once no matching process remains and the window closes.");
+            }
+            finally
+            {
+                CleanupHelperProcess(mismatchedHelper);
+                CleanupHelperProcess(fallbackHelper);
+            }
+        }
+
+        [TestMethod]
+        [Description("CaptureExistingProcessIds snapshots all PIDs when only a package family name is configured (directory-installed packaged apps).")]
+        public void CaptureExistingProcessIdsSupportsDirectoryInstalledAppsWithoutProcessName()
+        {
+            Verify.IsNull(
+                Application.CaptureExistingProcessIds(expectedProcessName: null, expectedPackageFamilyName: null),
+                "CaptureExistingProcessIds should return null when neither process name nor package family is configured.");
+
+            using var current = Process.GetCurrentProcess();
+            HashSet<uint> snapshot = Application.CaptureExistingProcessIds(
+                expectedProcessName: null,
+                expectedPackageFamilyName: "DirectoryInstalled.App_8wekyb3d8bbwe");
+
+            Verify.IsNotNull(snapshot, "Directory-installed packaged apps with empty process name should still receive a PID snapshot.");
+            Verify.IsTrue(snapshot.Contains((uint)current.Id), "Snapshot should include currently running processes.");
+        }
+
+        [TestMethod]
+        [Description("Pre-existing PID snapshots isolate newly started unpackaged processes from pre-existing instances.")]
+        public void TryFindMatchingProcessIsolatesNewlyLaunchedUnpackagedProcessFromPreExistingInstances()
+        {
+            Process preExisting = null;
+            Process newlyLaunched = null;
+
+            try
+            {
+                preExisting = StartIdleHelperProcess();
+                HashSet<uint> preExistingPids = Application.CaptureExistingProcessIds("ping", expectedPackageFamilyName: null);
+                Verify.IsNotNull(preExistingPids);
+                Verify.IsTrue(preExistingPids.Contains((uint)preExisting.Id), "Pre-existing helper PID should be captured in snapshot.");
+
+                newlyLaunched = StartIdleHelperProcess();
+                using var found = Application.TryFindMatchingProcess(
+                    expectedPackageFamilyName: null,
+                    expectedProcessName: "ping",
+                    excludedProcessIds: preExistingPids);
+
+                Verify.IsNotNull(found, "TryFindMatchingProcess should locate the newly spawned unpackaged process.");
+                Verify.AreEqual((uint)newlyLaunched.Id, found.ProcessId, "TryFindMatchingProcess must skip pre-existing PIDs and return only the newly started process.");
+
+                Verify.IsTrue(found.TryTerminate(expectedPackageFamilyName: null, expectedProcessName: "ping"));
+                Verify.IsTrue(newlyLaunched.WaitForExit(5000), "Newly started process should exit after cleanup.");
+                Verify.IsFalse(preExisting.HasExited, "Pre-existing process must remain untouched.");
+            }
+            finally
+            {
+                CleanupHelperProcess(newlyLaunched);
+                CleanupHelperProcess(preExisting);
+            }
+        }
+
+        [TestMethod]
+        [Description("WaitForWindowOrProcessExit preserves slow-starting launches until the window appears and aborts immediately when the process exits early.")]
+        public void WaitForWindowOrProcessExitHandlesSlowStartupAndEarlyProcessExit()
+        {
+            // Slow-starting app produces its window on poll #3.
+            int slowPolls = 0;
+            object expectedWindow = new object();
+            object foundWindow = Application.WaitForWindowOrProcessExit<object>(
+                tryFindWindow: () => ++slowPolls >= 3 ? expectedWindow : null,
+                hasProcessExited: () => false,
+                timeout: TimeSpan.FromSeconds(5),
+                pollInterval: TimeSpan.FromMilliseconds(10));
+            Verify.AreSame(expectedWindow, foundWindow, "Slow-starting window should be returned without premature termination.");
+            Verify.AreEqual(3, slowPolls, "Polling should stop as soon as the window appears.");
+
+            // Crashed app exits immediately -> abort on first poll instead of waiting out the full timeout.
+            int exitPolls = 0;
+            Stopwatch exitSw = Stopwatch.StartNew();
+            object crashedResult = Application.WaitForWindowOrProcessExit<object>(
+                tryFindWindow: () => { ++exitPolls; return null; },
+                hasProcessExited: () => true,
+                timeout: TimeSpan.FromSeconds(10),
+                pollInterval: TimeSpan.FromMilliseconds(50));
+            exitSw.Stop();
+            Verify.IsNull(crashedResult, "Crashed process should return null.");
+            Verify.AreEqual(1, exitPolls, "Should stop immediately once process exit is detected.");
+            Verify.IsLessThan(exitSw.ElapsedMilliseconds, 2000L, "Early exit should not wait out the full startup timeout.");
+
+            // Hung app never creates a window -> returns null after bounded timeout.
+            object hungResult = Application.WaitForWindowOrProcessExit<object>(
+                tryFindWindow: () => null,
+                hasProcessExited: () => false,
+                timeout: TimeSpan.FromMilliseconds(40),
+                pollInterval: TimeSpan.FromMilliseconds(10));
+            Verify.IsNull(hungResult, "Hung launch should return null once the bounded grace timeout expires.");
+        }
+
+        private static Application CreateUnpackagedApplication(string processName)
+        {
+            return new Application(
+                packageName: string.Empty,
+                packageFamilyName: string.Empty,
+                appName: string.Empty,
+                testAppMainWindowTitle: "MUXTestInfra_ApplicationLaunchRecoveryTests_" + Guid.NewGuid().ToString("N"),
+                testAppProcessName: processName,
+                testAppInstallerName: string.Empty,
+                certSerialNumber: string.Empty,
+                baseAppxDir: string.Empty,
+                isUWPApp: false,
+                unpackagedExePath: string.Empty,
+                isPackaged: false);
+        }
+
+        private static Process StartIdleHelperProcess()
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "ping.exe",
+                Arguments = "-n 30 127.0.0.1",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+
+            Process proc = Process.Start(startInfo);
+            Verify.IsNotNull(proc, "Failed to start idle helper process.");
+            return proc;
+        }
+
+        private static void CleanupHelperProcess(Process proc)
+        {
+            if (proc == null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (!proc.HasExited)
+                {
+                    proc.Kill();
+                    proc.WaitForExit(5000);
+                }
+            }
+            catch
+            {
+            }
+            finally
+            {
+                proc.Dispose();
+            }
+        }
+    }
+}
