@@ -478,7 +478,9 @@ bool XamlProfilerTracing::CopyAnimationLabel(const wchar_t* source, uint32_t len
 void XamlProfilerTracing::CacheAnimationTarget(const void* animation, const wchar_t* name, uint32_t nameLength, const wchar_t* property,
                                                uint32_t propertyLength)
 {
-    if (!IsProfilerEnabled())
+    // While disabled, an already-tracked lifetime's labels stay current (its later records and teardown report them), but
+    // nothing new is enrolled.
+    if (!IsProfilerEnabled() && !g_hasStoryboardStates.load(std::memory_order_acquire))
     {
         return;
     }
@@ -487,18 +489,18 @@ void XamlProfilerTracing::CacheAnimationTarget(const void* animation, const wcha
     const bool nameTruncated = CopyAnimationLabel(name, nameLength, boundedName);
     const bool propertyTruncated = CopyAnimationLabel(property, propertyLength, boundedProperty);
     auto lock = g_storyboardLock.lock_exclusive();
-    if (!IsProfilerEnabled())
+    auto* state = FindAnimationState(animation, IsProfilerEnabled());
+    if (state == nullptr)
     {
         return;
     }
-    auto& state = GetOrCreateStoryboardState(animation);
-    if (state.target == nullptr)
+    if (state->target == nullptr)
     {
-        state.target = std::make_unique<AnimationTarget>();
+        state->target = std::make_unique<AnimationTarget>();
     }
-    memcpy(state.target->name, boundedName, sizeof(boundedName));
-    memcpy(state.target->property, boundedProperty, sizeof(boundedProperty));
-    state.target->truncated = nameTruncated || propertyTruncated;
+    memcpy(state->target->name, boundedName, sizeof(boundedName));
+    memcpy(state->target->property, boundedProperty, sizeof(boundedProperty));
+    state->target->truncated = nameTruncated || propertyTruncated;
 }
 
 bool XamlProfilerTracing::GetAnimationTarget(const void* animation, wchar_t (&name)[257], wchar_t (&property)[257])

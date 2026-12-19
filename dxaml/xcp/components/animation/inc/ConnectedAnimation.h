@@ -110,6 +110,7 @@ public:
     void TraceAnimationActivity(XamlAnimationOperation operation, HRESULT result = S_OK, const wchar_t* propertyName = nullptr, uint64_t requestedDelay = 0);
 
 private:
+    _Check_return_ HRESULT PrepareImpl(_In_ CUIElement* source, _Out_ bool& canceled);
     _Check_return_ HRESULT Reset(bool traceActivity = true);
     void TraceCompositionStart(HRESULT result, const wchar_t* propertyName, bool& nativeStarted);
     _Check_return_ HRESULT ClearElementInfo(_In_ ConnectedAnimationElementInfo & info);

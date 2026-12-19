@@ -115,13 +115,14 @@ void CConnectedAnimation::TraceAnimationActivity(
     uint32_t flags = 1 | 2 | 8;
     uint64_t location = 0;
     bool truncated = XamlProfilerTracing::GetAnimationTarget(this, targetName, property);
-    if (!destroying && targetName[0] == L'\0')
+    // An active observation reads the effective target again, as a collector can attach after Prepare or TryStart.
+    if (!destroying && (targetName[0] == L'\0' || operation == XamlAnimationOperation::ObservedActive))
     {
         const auto& target = m_destination.element ? m_destination.element : m_source.element;
         if (target)
         {
             XamlProfilerTracing::CacheAnimationTarget(this, target->m_strName.GetBuffer(), target->m_strName.GetCount(), nullptr, 0);
-            truncated |= XamlProfilerTracing::GetAnimationTarget(this, targetName, property);
+            truncated = XamlProfilerTracing::GetAnimationTarget(this, targetName, property);
         }
     }
     truncated |= XamlProfilerTracing::CopyAnimationLabel(m_key.GetBuffer(), m_key.GetCount(), name);
@@ -186,11 +187,21 @@ KnownTypeIndex CConnectedAnimation::GetTypeIndex() const
 _Check_return_ HRESULT CConnectedAnimation::Prepare(_In_ CUIElement* source)
 {
     XamlProfilerTracing::BeginStoryboard(this);
-    if (XamlProfilerTracing::IsProfilerEnabled())
-    {
-        XamlProfilerTracing::CacheAnimationTarget(this, source->m_strName.GetBuffer(), source->m_strName.GetCount(), nullptr, 0);
-    }
+    XamlProfilerTracing::CacheAnimationTarget(this, source->m_strName.GetBuffer(), source->m_strName.GetCount(), nullptr, 0);
     TraceAnimationActivity(XamlAnimationOperation::BeginRequested);
+    bool canceled = false;
+    const HRESULT result = PrepareImpl(source, canceled);
+    // A successful cancellation already recorded Canceled as this attempt's outcome.
+    if (FAILED(result) || !canceled)
+    {
+        TraceAnimationActivity(SUCCEEDED(result) ? XamlAnimationOperation::Begin : XamlAnimationOperation::BeginFailed, result);
+    }
+    return result;
+}
+
+_Check_return_ HRESULT CConnectedAnimation::PrepareImpl(_In_ CUIElement* source, _Out_ bool& canceled)
+{
+    canceled = false;
     m_preparedTimestamp = gps->GetCPUMilliseconds();
 
     IFC_RETURN(Reset());
@@ -201,7 +212,6 @@ _Check_return_ HRESULT CConnectedAnimation::Prepare(_In_ CUIElement* source)
     // We throw an error here so the application can catch.
     if (!source->IsActive())
     {
-        TraceAnimationActivity(XamlAnimationOperation::BeginFailed, E_INVALIDARG);
         ::RoOriginateError(E_INVALIDARG, wrl_wrappers::HStringReference(L"Cannot start animation - the source element is not in the element tree.").Get());
         IFC_RETURN(E_INVALIDARG);
     }
@@ -211,6 +221,7 @@ _Check_return_ HRESULT CConnectedAnimation::Prepare(_In_ CUIElement* source)
         // Element is already used in a connected animation.  In the future, we may allow a source element
         // to be used for multiple animations (such as being able to reveal other items while the element
         // is moving).  However, for now, we just don't start the animation, and TryStart() will return false.
+        canceled = true;
         return Cancel();
     }
 
@@ -229,9 +240,7 @@ _Check_return_ HRESULT CConnectedAnimation::Prepare(_In_ CUIElement* source)
 
    // Get the transform info now since the user may modify the tree.
 
-    const HRESULT result = GetSnapshotTransformInfo(m_source);
-    TraceAnimationActivity(SUCCEEDED(result) ? XamlAnimationOperation::Begin : XamlAnimationOperation::BeginFailed, result);
-    IFC_RETURN(result);
+    IFC_RETURN(GetSnapshotTransformInfo(m_source));
 
     return S_OK;
 }
@@ -267,10 +276,7 @@ _Check_return_ HRESULT CConnectedAnimation::TryStart(_In_ CUIElement* destinatio
     IFC_RETURN(destination->SetRequiresComposition(CompositionRequirement::HasConnectedAnimation, IndependentAnimationType::None));
     CUIElement::NWSetContentDirty(destination, DirtyFlags::Render); // Force dirty the render to make sure the comp node is created.
     m_destination.element = destination;
-    if (XamlProfilerTracing::IsProfilerEnabled())
-    {
-        XamlProfilerTracing::CacheAnimationTarget(this, destination->m_strName.GetBuffer(), destination->m_strName.GetCount(), nullptr, 0);
-    }
+    XamlProfilerTracing::CacheAnimationTarget(this, destination->m_strName.GetBuffer(), destination->m_strName.GetCount(), nullptr, 0);
     m_state = ConnectedAnimationState::Started;
     TraceAnimationActivity(XamlAnimationOperation::StartRequested);
 

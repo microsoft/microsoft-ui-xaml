@@ -276,6 +276,15 @@ void StoryboardUnitTests::ProfilerBoundsAndReplacesTargetMetadata()
     VERIFY_IS_FALSE(XamlProfilerTracing::GetAnimationTarget(&identity, target, property));
     VERIFY_ARE_EQUAL(size_t{0}, wcslen(target));
     VERIFY_ARE_EQUAL(size_t{0}, wcslen(property));
+
+    // A tracked lifetime retargeted and begun while profiling is disabled must not keep reporting its old target.
+    XamlProfilerTracing::CacheAnimationTarget(&identity, L"OldTarget", 9, L"Opacity", 7);
+    XamlProfilerTracing::SetProfilerEnabled(false);
+    XamlProfilerTracing::CacheAnimationTarget(&identity, L"NewTarget", 9, L"Width", 5);
+    XamlProfilerTracing::SetProfilerEnabled(true);
+    VERIFY_IS_FALSE(XamlProfilerTracing::GetAnimationTarget(&identity, target, property));
+    VERIFY_ARE_EQUAL(0, wcscmp(L"NewTarget", target));
+    VERIFY_ARE_EQUAL(0, wcscmp(L"Width", property));
 }
 
 void StoryboardUnitTests::SimpleStoryboards()

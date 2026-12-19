@@ -208,7 +208,12 @@ rows:
 
 IDs and runs are unsigned 64-bit values. The views keep them exact, storing one
 above 2^63-1 as its two's-complement `INTEGER`, as the GPU views store pointers;
-the readers and the CLI return them as `ulong`.
+the readers and the CLI return them as `ulong`. Each `Ms` column has a raw QPC
+timestamp beside it (`Qpc`, `FirstQpc`, `LastQpc`, `StateQpc`, `ActiveSinceQpc`,
+`LastObservedQpc`, `EndQpc`). A short recording can end before its QPC frequency
+is known, which leaves the `Ms` columns null; the readers, the tab and the CLI
+then convert the timestamps with this machine's frequency, as other session
+readers do.
 
 ```powershell
 dotnet run --project .\WinUIProfiler.Cli -- animations session.sqlite

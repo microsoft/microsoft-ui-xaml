@@ -22,6 +22,7 @@ internal static class AnimationTests
             ScopesSnapshotsAndProcesses(directory);
             ListsActiveStoryboards(Path.Combine(directory, "active.sqlite"));
             KeepsExactIdsAndLatestTimelineContext(Path.Combine(directory, "exact.sqlite"));
+            ReadsTimesWithoutAStoredFrequency(Path.Combine(directory, "frequency.sqlite"));
             ReportsRecordingsWithoutBookkeeping(Path.Combine(directory, "none.sqlite"));
         }
         finally
@@ -288,6 +289,36 @@ internal static class AnimationTests
                     RootTimelineId: Outer, LastOperation: "Destroyed" },
             "A cleared target name must stay cleared, and teardown must keep the latest parent, root and labels.");
         Console.WriteLine("Passed: exact IDs, latest parents and roots, and cleared target names.");
+    }
+
+    private static void ReadsTimesWithoutAStoredFrequency(string path)
+    {
+        Write(path,
+            StoryboardRecord(100, 1, 1, "Observed", "Active", "Pulse"),
+            TimelineRecord(100, 2, 1, 1, "Registered", target: "Bar", property: "Width"),
+            StoryboardRecord(400, 1, 1, "Observed", "Active", "Pulse"));
+        // A short import can end before its QPC frequency is known; readers then use this machine's, as ReadSession does.
+        long start;
+        using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE SessionInfo SET QpcFrequency = NULL; SELECT COALESCE(StartQpc, 0) FROM SessionInfo";
+            start = (long)command.ExecuteScalar()!;
+        }
+        var frequency = System.Diagnostics.Stopwatch.Frequency;
+        double Ms(long qpc) => (qpc - start) * 1000.0 / frequency;
+
+        var report = SessionFile.ReadActiveAnimations(path);
+        Expect(report.EndMs == Ms(400_000) && report.Active.Single() is var pulse &&
+            pulse.StateMs == Ms(400_000) && pulse.FirstMs == Ms(100_000) && pulse.ActiveSinceMs == Ms(100_000) &&
+            pulse.LastObservedMs == Ms(400_000) && pulse.ActiveForMs == 300_000 * 1000.0 / frequency &&
+            pulse.SinceObservedMs == 0 &&
+            SessionFile.ReadStoryboardTimelines(path, 1).Single() is { FirstMs: var first, LastMs: var last } &&
+            first == Ms(100_000) && last == Ms(100_000) &&
+            SessionFile.ReadAnimationRecords(path, 1).Select(row => row.Milliseconds).SequenceEqual([Ms(100_000), Ms(400_000)]),
+            "Without a stored QPC frequency, animation times must use ReadSession's fallback frequency.");
+        Console.WriteLine("Passed: animation times without a stored QPC frequency.");
     }
 
     private static void ReportsRecordingsWithoutBookkeeping(string path)

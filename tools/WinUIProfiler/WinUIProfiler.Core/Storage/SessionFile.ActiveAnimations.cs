@@ -49,9 +49,11 @@ public sealed record ActiveAnimationsReport(SessionFileInfo Session, double? End
 
 public static partial class SessionFile
 {
+    // Times are read as QPC timestamps and converted with ReadSession's frequency, which falls back to this machine's when
+    // the recording didn't store one: the views' Ms columns are null then.
     private const string StoryboardColumns = """
-        StoryboardId, Name, Run, State, Operation, StateMs, IsPaused, HasIndependentAnimation, IsInTimeManager, ChildCount,
-        FirstMs, ActiveSinceMs, LastObservedMs, ParentTimelineId, RootTimelineId, OmittedEvents
+        StoryboardId, Name, Run, State, Operation, StateQpc, IsPaused, HasIndependentAnimation, IsInTimeManager, ChildCount,
+        FirstQpc, ActiveSinceQpc, LastObservedQpc, ParentTimelineId, RootTimelineId, OmittedEvents
         """;
 
     /// <summary>
@@ -69,19 +71,18 @@ public static partial class SessionFile
         raw.sqlite3_progress_handler(connection.Handle, 1000, _ => cancellationToken.IsCancellationRequested ? 1 : 0, null);
         try
         {
-            var (info, _, _) = ReadSession(connection, transaction);
+            var (info, frequency, startQpc) = ReadSession(connection, transaction);
+            var clock = new AnimationClock(frequency, startQpc.GetValueOrDefault());
             var active = new List<StoryboardState>();
-            double? endMs = null;
+            // Longest running first: every one runs to the end of the recording.
             using (var command = Command(connection, transaction, $"""
-                SELECT {StoryboardColumns}, ActiveForMs, SinceObservedMs, EndMs FROM ActiveStoryboards
-                ORDER BY ActiveForMs DESC, StoryboardId
+                SELECT {StoryboardColumns}, EndQpc FROM ActiveStoryboards ORDER BY ActiveSinceQpc, StoryboardId
                 """))
             {
                 using var reader = command.ExecuteReader();
                 while (reader.Read())
                 {
-                    active.Add(ReadStoryboard(reader));
-                    endMs = reader.GetDouble(18);
+                    active.Add(ReadStoryboard(reader, clock));
                 }
                 SessionQueries.Report(command, active.Count);
             }
@@ -89,9 +90,7 @@ public static partial class SessionFile
             using (var command = Command(connection, transaction, """
                 SELECT (SELECT COUNT(*) FROM StoryboardStates),
                     (SELECT COUNT(*) FROM StoryboardStates WHERE State = 'Destroyed' AND LastLiveState = 'Active'),
-                    COUNT(*), COALESCE(SUM(OmittedEvents), 0),
-                    (SELECT (e.Qpc - s.StartQpc) * 1000.0 / s.QpcFrequency FROM Events e CROSS JOIN SessionInfo s
-                        ORDER BY e.Seq DESC LIMIT 1)
+                    COUNT(*), COALESCE(SUM(OmittedEvents), 0), (SELECT Qpc FROM Events ORDER BY Seq DESC LIMIT 1)
                 FROM AnimationTimelines
                 """))
             {
@@ -100,8 +99,8 @@ public static partial class SessionFile
                 SessionQueries.Report(command, 1);
                 // A cancel since SQLite last asked would otherwise return the report.
                 cancellationToken.ThrowIfCancellationRequested();
-                return new(info, endMs ?? NullableDouble(reader, 4), reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2),
-                    reader.GetInt64(3), active, created.Count > 0);
+                return new(info, clock.Ms(NullableInt64(reader, 4)), reader.GetInt64(0), reader.GetInt64(1),
+                    reader.GetInt64(2), reader.GetInt64(3), active, created.Count > 0);
             }
         }
         catch (SqliteException error) when (error.SqliteErrorCode == raw.SQLITE_INTERRUPT &&
@@ -122,12 +121,15 @@ public static partial class SessionFile
     {
         using var connection = Open(path);
         EnsureAnimationViews(connection);
-        using var command = Command(connection, null, """
+        using var transaction = connection.BeginTransaction(deferred: true);
+        var (_, frequency, startQpc) = ReadSession(connection, transaction);
+        var clock = new AnimationClock(frequency, startQpc.GetValueOrDefault());
+        using var command = Command(connection, transaction, """
             SELECT TimelineId, ParentTimelineId, RootTimelineId, Name, TargetName, PropertyPath, AnimationKind, LastOperation,
-                FirstMs, LastMs, Records, OmittedEvents
+                FirstQpc, LastQpc, Records, OmittedEvents
             FROM AnimationTimelines
             WHERE TimelineId <> $storyboard AND (ParentTimelineId = $storyboard OR RootTimelineId = $storyboard)
-            ORDER BY FirstMs, TimelineId
+            ORDER BY FirstQpc, TimelineId
             """, ("$storyboard", StoredId(storyboardId)));
         using var reader = command.ExecuteReader();
         var rows = new List<AnimationTimeline>();
@@ -135,7 +137,7 @@ public static partial class SessionFile
         {
             rows.Add(new(AnimationId(reader, 0), NullableAnimationId(reader, 1), NullableAnimationId(reader, 2), NullableString(reader, 3),
                 NullableString(reader, 4), NullableString(reader, 5), NullableString(reader, 6), NullableString(reader, 7),
-                reader.GetDouble(8), reader.GetDouble(9), reader.GetInt64(10), reader.GetInt64(11)));
+                clock.Ms(reader.GetInt64(8)), clock.Ms(reader.GetInt64(9)), reader.GetInt64(10), reader.GetInt64(11)));
         }
         SessionQueries.Report(command, rows.Count);
         return rows;
@@ -147,15 +149,18 @@ public static partial class SessionFile
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         using var connection = Open(path);
         EnsureAnimationViews(connection);
-        using var command = Command(connection, null, """
-            SELECT Seq, Ms, Source, TimelineId, Operation, State, Name FROM AnimationRecords
+        using var transaction = connection.BeginTransaction(deferred: true);
+        var (_, frequency, startQpc) = ReadSession(connection, transaction);
+        var clock = new AnimationClock(frequency, startQpc.GetValueOrDefault());
+        using var command = Command(connection, transaction, """
+            SELECT Seq, Qpc, Source, TimelineId, Operation, State, Name FROM AnimationRecords
             WHERE TimelineId = $timeline ORDER BY Seq DESC LIMIT $limit
             """, ("$timeline", StoredId(timelineId)), ("$limit", limit));
         using var reader = command.ExecuteReader();
         var rows = new List<AnimationRecord>();
         while (reader.Read())
         {
-            rows.Add(new(reader.GetInt64(0), reader.GetDouble(1), reader.GetString(2), AnimationId(reader, 3),
+            rows.Add(new(reader.GetInt64(0), clock.Ms(reader.GetInt64(1)), reader.GetString(2), AnimationId(reader, 3),
                 NullableString(reader, 4), NullableString(reader, 5), NullableString(reader, 6)));
         }
         SessionQueries.Report(command, rows.Count);
@@ -211,10 +216,25 @@ public static partial class SessionFile
     private static ulong? NullableAnimationId(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : AnimationId(reader, ordinal);
 
-    private static StoryboardState ReadStoryboard(SqliteDataReader reader) => new(
-        AnimationId(reader, 0), NullableString(reader, 1), NullableAnimationId(reader, 2), NullableString(reader, 3),
-        NullableString(reader, 4), reader.GetDouble(5), NullableBoolean(reader, 6), NullableBoolean(reader, 7),
-        NullableBoolean(reader, 8), NullableInt64(reader, 9), reader.GetDouble(10), NullableDouble(reader, 11),
-        NullableDouble(reader, 12), NullableAnimationId(reader, 13), NullableAnimationId(reader, 14), reader.GetInt64(15),
-        NullableDouble(reader, 16), NullableDouble(reader, 17));
+    // Milliseconds from the start of the recording, as ReadObjects computes them.
+    private readonly record struct AnimationClock(long Frequency, long StartQpc)
+    {
+        public double Ms(long qpc) => (qpc - StartQpc) * 1000.0 / Frequency;
+
+        public double? Ms(long? qpc) => qpc is { } value ? Ms(value) : null;
+
+        public double? Span(long? from, long? to) => from is { } start && to is { } end ? (end - start) * 1000.0 / Frequency : null;
+    }
+
+    private static StoryboardState ReadStoryboard(SqliteDataReader reader, AnimationClock clock)
+    {
+        var activeSince = NullableInt64(reader, 11);
+        var lastObserved = NullableInt64(reader, 12);
+        var end = NullableInt64(reader, 16);
+        return new(AnimationId(reader, 0), NullableString(reader, 1), NullableAnimationId(reader, 2), NullableString(reader, 3),
+            NullableString(reader, 4), clock.Ms(reader.GetInt64(5)), NullableBoolean(reader, 6), NullableBoolean(reader, 7),
+            NullableBoolean(reader, 8), NullableInt64(reader, 9), clock.Ms(reader.GetInt64(10)), clock.Ms(activeSince),
+            clock.Ms(lastObserved), NullableAnimationId(reader, 13), NullableAnimationId(reader, 14), reader.GetInt64(15),
+            clock.Span(activeSince, end), clock.Span(lastObserved, end));
+    }
 }

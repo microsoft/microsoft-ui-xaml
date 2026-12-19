@@ -100,10 +100,11 @@ void CTimeline::BeginProfilerAnimationRun()
     XamlProfilerTracing::BeginStoryboard(this);
 }
 
-// Caches the resolved target's name and property, which this timeline's later records and its teardown report.
+// Caches the resolved target's name and property, which this timeline's later records and its teardown report. A
+// tracked timeline's labels are kept current while profiling is disabled. When neither resolves, the cached labels stay.
 void CTimeline::CacheProfilerAnimationTarget()
 {
-    if (!XamlProfilerTracing::IsProfilerEnabled())
+    if (!XamlProfilerTracing::IsProfilerEnabled() && !XamlProfilerTracing::HasAnimationState(this))
     {
         return;
     }
@@ -117,6 +118,10 @@ void CTimeline::CacheProfilerAnimationTarget()
     if (m_pTargetDependencyProperty)
     {
         property = m_pTargetDependencyProperty->GetName();
+    }
+    if (targetName.IsNullOrEmpty() && property.IsNullOrEmpty())
+    {
+        return;
     }
     XamlProfilerTracing::CacheAnimationTarget(
         this, targetName.GetBuffer(), targetName.GetCount(), property.GetBuffer(), property.GetCount());
@@ -169,6 +174,11 @@ bool CTimeline::TraceAnimationActivity(XamlAnimationOperation operation, HRESULT
     {
         XamlProfilerTracing::CacheAnimationTarget(
             this, m_strTargetName.GetBuffer(), m_strTargetName.GetCount(), m_strTargetProperty.GetBuffer(), m_strTargetProperty.GetCount());
+    }
+    else if (operation == XamlAnimationOperation::ObservedActive)
+    {
+        // Re-read the target the running animation resolved, as a collector can attach after its Begin.
+        CacheProfilerAnimationTarget();
     }
     bool truncated = XamlProfilerTracing::GetAnimationTarget(this, targetName, property);
     if (!teardown)
