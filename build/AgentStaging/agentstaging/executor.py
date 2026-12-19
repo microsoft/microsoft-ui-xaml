@@ -161,7 +161,13 @@ class Executor:
     # ---------------------------------------------------------------- staging pipeline
 
     def _tag_lkg(self, action):
-        self.github.create_ref(f"refs/tags/{action['tag']}", action["sha"])
+        try:
+            self.github.create_ref(f"refs/tags/{action['tag']}", action["sha"])
+        except Exception:
+            # A resumed Finish may have created the tag already; only a tag on another commit is an error.
+            existing = (self.github.get_ref(f"tags/{action['tag']}") or {}).get("object", {}).get("sha")
+            if existing != action["sha"]:
+                raise
         try:
             self.github.update_ref(f"tags/{LKG_POINTER_TAG}", action["sha"], force=True)
         except Exception:  # first LKG: pointer tag does not exist yet

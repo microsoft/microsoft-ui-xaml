@@ -53,6 +53,23 @@ class ExecutorTests(unittest.TestCase):
         self.executor.run(actions)
         self.assertTrue(PipelineState.from_dict(self.store.get("state", "pipeline").value).promotionPaused)
 
+    def test_lkg_tag_that_already_exists_on_the_same_commit_is_accepted(self):
+        class Github(Recorder):
+            def create_ref(self, ref, sha):
+                self.calls.append(("create_ref", (ref, sha), {}))
+                if ref.startswith("refs/tags/staging-lkg/2"):
+                    raise RuntimeError("Reference already exists")
+
+            def get_ref(self, ref):
+                return {"object": {"sha": "abc"}}
+
+        github = Github()
+        self.executor.github = github
+        self.executor.run([{"type": "tag-lkg", "tag": "staging-lkg/20261219-0100", "sha": "abc"}])
+        self.assertIn("update_ref", github.names())
+        with self.assertRaises(RuntimeError):
+            self.executor.run([{"type": "tag-lkg", "tag": "staging-lkg/20261219-0100", "sha": "other"}])
+
     def test_unknown_action_is_rejected(self):
         with self.assertRaises(UnknownActionError):
             self.executor.run([{"type": "push-to-promotion-pr"}])

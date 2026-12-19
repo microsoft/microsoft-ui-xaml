@@ -262,6 +262,44 @@ class ValidationFlowTests(unittest.TestCase):
         code, _ = self.finish(path, 950, dry_run=True)
         self.assertEqual(code, 0)
 
+    def test_retry_after_actions_fail_resumes_without_recording_again(self):
+        head = commit(self.repo, "src/f.cpp", "Change (#711)")
+        path = Path(self.tmp.name) / "pf.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "960")
+        from agentstaging import executor as executor_module
+        original = executor_module.Executor.run
+        calls = {"n": 0}
+
+        def flaky(self_, actions):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise RuntimeError("GitHub 502 while tagging")
+            return original(self_, actions)
+
+        with mock.patch.object(executor_module.Executor, "run", flaky):
+            with self.assertRaises(RuntimeError):
+                self.finish(path, 960)
+            recorded = self.state()
+            self.assertEqual((recorded.lastRunId, recorded.lastValidatedSha), ("960", head))
+            lock = self.store.get("locks", cli.LOCK_KEY).value
+            self.assertEqual(lock["releaseReason"], "finish-failed")
+            with mock.patch.object(cli, "_record_validation_run", side_effect=AssertionError("recorded twice")):
+                code, _ = self.finish(path, 960)
+        self.assertEqual(code, 0)
+        self.assertEqual(calls["n"], 2)
+        self.assertEqual(self.store.get("runs", "960").value["pendingActions"], [])
+        self.assertTrue(self.store.get("locks", cli.LOCK_KEY).value["released"])
+
+    def test_claim_and_takeover_compete_on_the_lock_etag(self):
+        head = commit(self.repo, "src/g.cpp", "Change (#712)")
+        path = Path(self.tmp.name) / "pg.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "970")
+        seen = self.store.get("locks", cli.LOCK_KEY)
+        self.assertTrue(cli.claim_validation_lock(self.store, "970", cli.now_utc()))
+        from agentstaging.store import ConflictError
+        with self.assertRaises(ConflictError):
+            self.store.replace("locks", cli.LOCK_KEY, {"runId": "971", "at": "x", "released": False}, seen.etag)
+
     def test_plan_rechecks_after_taking_the_lock(self):
         head = commit(self.repo, "src/c.cpp", "Change (#708)")
         path = Path(self.tmp.name) / "pb.json"
