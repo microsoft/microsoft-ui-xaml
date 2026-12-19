@@ -74,7 +74,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"Description",
                     L"After the app was suspended long enough for XAML to release the Direct2D scratch resources and was resumed, "
                     L"Shape.GetAlphaMask still rasterizes the shape's fill through a new D2D solid color brush wrapper (counted by "
-                    L"GetResourceSnapShot while the profiler provider is enabled) and the shape renders its fill.")
+                    L"GetResourceSnapShot while the profiler provider is enabled), the shape renders its fill, and the returned mask "
+                    L"holds the shape's coverage: a sprite visual that shows a blue brush through it renders opaque blue.")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(SnapshotCountsMediaPlayerElementVideoVisual)
