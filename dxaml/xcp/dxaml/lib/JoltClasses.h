@@ -334,6 +334,15 @@ namespace DirectUI
             return m_delegates.Size() > 0;
         }
 
+        // Return True if the requested handler is available in the delegate list.
+        BOOLEAN HasHandler(_In_ THANDLER* pHandler)
+        {
+            auto itrHandler = std::find_if(m_delegates.Begin(), m_delegates.End(),
+                [pHandler](const TrackerPtr<THANDLER>& tracker) { return tracker.Get() == pHandler; });
+
+            return itrHandler != m_delegates.End();
+        }
+
     protected:
         // This class is marked novtable, so must not be instantiated directly.
         CEventSourceBase( )
@@ -392,6 +401,7 @@ namespace DirectUI
             m_hEventId = nEventIndex;
             m_pTarget = pTarget;
             m_bUseEventManager = bUseEventManager;
+            m_isConnectedToCore = false;
 
             #if DBG
             m_bStatic = bStatic;
@@ -410,9 +420,13 @@ namespace DirectUI
             // Only register our event source when we're adding the first handler.
             // Our target may not be alive anymore when we're shutting down, and our target has been disconnected
             // from its core object.
-            if (!this->HasHandlers())
+            if (!this->HasHandlers() && !m_isConnectedToCore)
             {
                 IFC(RegisterUntypedEventSourceInCore(this, m_bUseEventManager));
+                if (hr == S_OK && m_bUseEventManager)
+                {
+                    m_isConnectedToCore = true;
+                }
             }
 
             IFC(base_type::AddHandler(pHandler));
@@ -425,7 +439,7 @@ namespace DirectUI
         {
             HRESULT hr = S_OK;
 
-            if (this->m_delegates.Size() == 1)
+            if (this->m_delegates.Size() == 1 && this->HasHandler(pHandler))
             {
                 IFC(Disconnect());
             }
@@ -440,8 +454,12 @@ namespace DirectUI
         {
             HRESULT hr = S_OK;
 
-            if (this->HasHandlers())
+            // DisconnectFrameworkPeerCore disconnects all event sources before ClearPeerReferences(),
+            // which can trigger outer peer destructors (e.g. event revokers) to call RemoveHandler()
+            // while m_pDO is still non-null. Track core registration so Disconnect() is idempotent.
+            if (m_isConnectedToCore)
             {
+                m_isConnectedToCore = false;
                 IFC(UnregisterUntypedEventSourceInCore(this, m_bUseEventManager));
             }
 
@@ -475,6 +493,7 @@ namespace DirectUI
         ctl::ComBase* m_pTarget;
         KnownEventIndex m_hEventId;
         bool m_bUseEventManager; // Whether the event is a core event that requires AddEventListener/RemoveEventListener registration.
+        bool m_isConnectedToCore{};
     };
 
     template <class TEVENT, class THANDLER, class TSOURCE, class TARGS>
@@ -1078,15 +1097,20 @@ namespace DirectUI
             m_hEventId = nEventIndex;
             m_pTarget = pTarget;
             m_bUseEventManager = bUseEventManager;
+            m_isConnectedToCore = false;
         }
 
         _Check_return_ HRESULT AddHandler(_In_ THANDLER* pHandler) final
         {
             HRESULT hr = S_OK;
 
-            if (!this->HasHandlers())
+            if (!this->HasHandlers() && !m_isConnectedToCore)
             {
                 IFC(RegisterUntypedEventSourceInCore(this, m_bUseEventManager));
+                if (hr == S_OK && m_bUseEventManager)
+                {
+                    m_isConnectedToCore = true;
+                }
             }
 
             IFC(base_type::AddHandler(pHandler, FALSE));
@@ -1099,9 +1123,13 @@ namespace DirectUI
         {
             HRESULT hr = S_OK;
 
-            if (!this->HasHandlers())
+            if (!this->HasHandlers() && !m_isConnectedToCore)
             {
                 IFC(RegisterUntypedEventSourceInCore(this, m_bUseEventManager));
+                if (hr == S_OK && m_bUseEventManager)
+                {
+                    m_isConnectedToCore = true;
+                }
             }
 
             IFC(base_type::AddHandler(pHandler, bHandledToo));
@@ -1131,8 +1159,9 @@ namespace DirectUI
         {
             HRESULT hr = S_OK;
 
-            if (this->HasHandlers())
+            if (m_isConnectedToCore)
             {
+                m_isConnectedToCore = false;
                 IFC(UnregisterUntypedEventSourceInCore(this, m_bUseEventManager));
             }
 
@@ -1165,6 +1194,7 @@ namespace DirectUI
         ctl::ComBase* m_pTarget;
         KnownEventIndex m_hEventId;
         bool m_bUseEventManager{}; // Whether the event is an event that uses CEventManager.
+        bool m_isConnectedToCore{};
     };
 
     template<class THANDLER, class TSENDER, class TARGS>

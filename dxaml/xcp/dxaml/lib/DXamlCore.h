@@ -657,6 +657,19 @@ namespace DirectUI
         static bool ShouldUseDynamicScrollbars_CheckRegistryKey();
 
         ctl::ComPtr<DxamlCoreTestHooks> GetTestHooks();
+
+        void SetCoreEventListenerCountingTarget_TestHook(_In_opt_ CDependencyObject* target)
+        {
+            m_coreEventListenerCountTarget_TestHook = target;
+            m_coreEventListenerAddCount_TestHook = 0;
+            m_coreEventListenerRemoveCount_TestHook = 0;
+        }
+
+        void GetCoreEventListenerCounts_TestHook(_Out_ UINT32* addCount, _Out_ UINT32* removeCount) const
+        {
+            *addCount = m_coreEventListenerAddCount_TestHook;
+            *removeCount = m_coreEventListenerRemoveCount_TestHook;
+        }
 #pragma endregion
 
         static void DisableNotifyEndOfReferenceTrackingOnThread()
@@ -833,6 +846,9 @@ namespace DirectUI
 
         // Data for xaml test hooks
         bool m_forceIsFullScreen {false};
+        CDependencyObject* m_coreEventListenerCountTarget_TestHook {nullptr};
+        UINT32 m_coreEventListenerAddCount_TestHook {0};
+        UINT32 m_coreEventListenerRemoveCount_TestHook {0};
 
         // Cached pointer to keyboard capabilities object.
         ctl::ComPtr<wdei::IKeyboardCapabilities> m_keyboardCapabilities;
