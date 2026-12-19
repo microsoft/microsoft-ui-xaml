@@ -24,11 +24,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     ref class InvalidateViewportHelper : public xaml::FrameworkElement
     {
         public:
-        // InvalidateViewport is protected. So in order to call it we create a subclass
-        // of FrameworkElement and invoke InvalidateViewport from there
+        // Exercise the original protected ABI through its projection alias.
         static void InvalidateViewport(xaml::FrameworkElement^ element)
         {
-            element->InvalidateViewport();
+            element->InvalidateViewportProtected();
         }
     };
     bool LayoutManagerIntegrationTests::ClassSetup()
@@ -660,12 +659,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             // registered as a scroller should succeed.
             ViewportUserControl^ scroller = ref new ViewportUserControl;
             InvalidateViewportHelper::InvalidateViewport(scroller);
+            scroller->InvalidateViewport();
 
             // Calling InvalidateViewport on an element that has *not* been
             // registered as a scroller should throw an exception.
             Border^ nonScroller = ref new Border;
             VERIFY_THROWS_WINRT(
                 InvalidateViewportHelper::InvalidateViewport(nonScroller),
+                Platform::Exception^);
+            VERIFY_THROWS_WINRT(
+                nonScroller->InvalidateViewport(),
                 Platform::Exception^);
         });
     }

@@ -9,6 +9,7 @@ using XamlOM;
 
 namespace Microsoft.UI.Xaml
 {
+    [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     partial class FrameworkElement
     {
         [NativeMethod("CFrameworkElement", "ActualTheme")]
@@ -30,7 +31,20 @@ namespace Microsoft.UI.Xaml
         internal event Windows.Foundation.TypedEventHandler<FrameworkElement, Windows.Foundation.Object> HighContrastChanged;
 
         [CodeGen(CodeGenLevel.IdlAndStub)]
+        [DXamlName("InvalidateViewport")]
+        [DXamlOverloadName("InvalidateViewportProtected")]
         protected void InvalidateViewport()
+        {
+        }
+
+        // Preserve the shipped protected ABI name, but give its projection an alias
+        // to avoid a same-signature collision in C#/WinRT. The new public projection
+        // keeps the natural name and has a distinct ABI name on version 2.
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndStub)]
+        [DXamlName("InvalidateViewportPublic")]
+        [DXamlOverloadName("InvalidateViewport")]
+        public void InvalidateViewportPublic()
         {
         }
     }
