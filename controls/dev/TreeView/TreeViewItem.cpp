@@ -122,13 +122,58 @@ void TreeViewItem::OnDrop(winrt::DragEventArgs const& args)
         }
     }
 
+    // ListViewItem's OnDragOver made this item the TreeView list's dragged-over item, which shows the PointerOver visual
+    // state. Normally the list's OnDrop or this item's OnDragLeave clears that, but neither runs when the list doesn't
+    // get the Drop (TreeView.AllowDrop is false, or a handler below the list marks the Drop handled). For a drag the
+    // TreeView didn't start, check after the drop has been routed whether the list got it; see
+    // LeaveDragOverIfDropMissedList. When the list does get the Drop, its own cleanup keeps PointerOver if the pointer is
+    // on the item.
+    if (!IsDragFromOwningTreeView())
+    {
+        if (const auto treeView = AncestorTreeView())
+        {
+            if (const auto treeViewList = treeView->MutableListControl())
+            {
+                treeViewList->SetExternalDropItem(*this);
+
+                DispatcherQueue().TryEnqueue(winrt::Microsoft::UI::Dispatching::DispatcherQueueHandler(
+                    [weakThis = winrt::make_weak(static_cast<winrt::TreeViewItem>(*this)), weakList = treeViewList->get_weak(), args]()
+                    {
+                        // The TreeView may be gone by now (a Drop handler can tear it down), so use the list directly.
+                        const auto strongThis = weakThis.get();
+                        const auto strongList = weakList.get();
+                        if (strongThis && strongList)
+                        {
+                            winrt::get_self<TreeViewItem>(strongThis)->LeaveDragOverIfDropMissedList(*strongList, args);
+                        }
+                    }));
+            }
+        }
+    }
+
     __super::OnDrop(args);
+}
+
+void TreeViewItem::LeaveDragOverIfDropMissedList(TreeViewList& treeViewList, winrt::DragEventArgs const& args)
+{
+    const winrt::TreeViewItem self = *this;
+    if (treeViewList.TakeExternalDropItem() == self)
+    {
+        // The list hasn't got the Drop yet. Clear only if it never will: it gets no drag events (AllowDrop false), or
+        // routing stopped below it (the Drop is handled). Otherwise routing is paused by a deferral taken by a Drop
+        // handler on this item, and the list's OnDrop does the cleanup when it resumes, as without this item-side clear.
+        if (!treeViewList.AllowDrop() || args.Handled())
+        {
+            __super::OnDragLeave(args);
+        }
+    }
 }
 
 void TreeViewItem::OnDragOver(winrt::DragEventArgs const& args)
 {
+    const bool wasHandled = args.Handled();
     const auto treeView = AncestorTreeView();
-    if (treeView && !args.Handled())
+    if (treeView && !wasHandled)
     {
         const auto treeViewList = treeView->ListControl();
         winrt::TreeViewItem draggedOverItem = *this;
@@ -171,6 +216,31 @@ void TreeViewItem::OnDragOver(winrt::DragEventArgs const& args)
     }
 
     __super::OnDragOver(args);
+
+    // ListViewItem's OnDragOver marks the event handled while the drag is over the middle of the item, so the TreeView
+    // doesn't reorder there. That runs before the app's own DragOver handlers on this item and would skip them. For a drag
+    // the TreeView didn't start, leave the event unhandled for the app's handlers on this item;
+    // OnDragOverAfterItemHandlers marks it handled again after them, so the TreeView list and the item's ancestors still
+    // see it handled, as before.
+    if (!wasHandled && args.Handled() && treeView && !IsDragFromOwningTreeView())
+    {
+        args.Handled(false);
+        m_dragOverUnhandledForItemHandlers = winrt::make_weak(args);
+    }
+}
+
+// Added in OnApplyTemplate, after the handlers set on this item in markup, so it runs after them.
+void TreeViewItem::OnDragOverAfterItemHandlers(winrt::IInspectable const& sender, winrt::DragEventArgs const& args)
+{
+    auto item = winrt::get_self<TreeViewItem>(sender.as<winrt::TreeViewItem>());
+    if (const auto unhandledArgs = item->m_dragOverUnhandledForItemHandlers.get())
+    {
+        item->m_dragOverUnhandledForItemHandlers = nullptr;
+        if (unhandledArgs.as<winrt::IInspectable>() == args.as<winrt::IInspectable>())
+        {
+            args.Handled(true);
+        }
+    }
 }
 
 void TreeViewItem::OnDragEnter(winrt::DragEventArgs const& args)
@@ -259,6 +329,12 @@ void TreeViewItem::OnApplyTemplate()
 {
     RecycleEvents();
 
+    if (!m_dragOverAfterItemHandlersAdded)
+    {
+        m_dragOverAfterItemHandlersAdded = true;
+        AddHandler(winrt::UIElement::DragOverEvent(), winrt::box_value(winrt::DragEventHandler(&TreeViewItem::OnDragOverAfterItemHandlers)), false);
+    }
+
     winrt::IControlProtected controlProtected = *this;
     m_selectionBox.set(GetTemplateChildT<winrt::CheckBox>(c_multiSelectCheckBoxName, controlProtected));
     RegisterPropertyChangedCallback(winrt::SelectorItem::IsSelectedProperty(), { this, &TreeViewItem::OnIsSelectedChanged });
@@ -312,6 +388,19 @@ com_ptr<TreeView> TreeViewItem::AncestorTreeView()
         m_ancestorTreeView = winrt::make_weak<winrt::TreeView>(GetAncestorView<winrt::TreeView>());
     }
     return winrt::get_self<TreeView>(m_ancestorTreeView.get())->get_strong();
+}
+
+// True while the TreeView that owns this item is dragging one of its own nodes (a reorder or a move into an item).
+bool TreeViewItem::IsDragFromOwningTreeView()
+{
+    if (const auto treeView = AncestorTreeView())
+    {
+        if (const auto treeViewList = treeView->ListControl())
+        {
+            return treeViewList->DraggedTreeViewNode() != nullptr;
+        }
+    }
+    return false;
 }
 
 void TreeViewItem::OnPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
