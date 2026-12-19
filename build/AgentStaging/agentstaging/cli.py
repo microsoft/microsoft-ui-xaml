@@ -316,7 +316,8 @@ def claim_validation_lock(store, run_id, now, last_recorded=lambda: ""):
     if not stored:
         return ""
     named = stored.value.get("runId") == str(run_id)
-    after_skip = not named and bool(stored.value.get("released")) and last_recorded() == str(run_id)
+    after_skip = (not named and stored.value.get("releaseReason") == "plan-skip"
+                  and last_recorded() == str(run_id))
     if not (named or after_skip):
         return ""
     claimed = {"runId": str(run_id), "at": utc_iso(now), "released": False,
@@ -341,14 +342,22 @@ def cmd_validation_plan(args):
         if not locked:
             run, reason = False, why
         else:
-            # A Finish may have recorded this head between the first read and taking the lock: decide again.
-            state = load_state(store)
-            run, reason = controller.should_run(state, args.head, now_utc(), force=args.force)
+            try:
+                state = load_state(store)
+                # Actions a failed Finish left for the last recorded run still match the current state: run them now,
+                # so taking over its lock never loses them (they are dropped one by one as they run).
+                if state.lastRunId and state.lastRunId != str(args.run_id):
+                    _drain_pending_actions(store, _executor(args, store), state.lastRunId)
+                # A Finish may have recorded this head between the first read and taking the lock: decide again.
+                run, reason = controller.should_run(state, args.head, now_utc(), force=args.force)
+            except Exception:
+                release_validation_lock(store, args.run_id, now_utc(), reason="plan-failed")
+                raise
             if run:
                 # Under --dry-run the lock lives in a scratch copy, so there is no lease for Finish to check.
                 lock_run_id = "" if args.dry_run else str(args.run_id)
             else:
-                release_validation_lock(store, args.run_id, now_utc())
+                release_validation_lock(store, args.run_id, now_utc(), reason="plan-skip")
     commits = window(state.lkgSha or fork_base(args.head), args.head) if run else []
     selectors = set()
     if commits:
@@ -440,11 +449,7 @@ def cmd_validation_finish(args):
                 run.failureType = classifier.classify_run(run, classifier.DEFAULT_INFRA_SIGNATURES)
             new_state, actions = _record_validation_run(store, run, state, owners, now)
         _write_json(args.out, run.to_dict())
-        executor = _executor(args, store, owners, now)
-        for done, action in enumerate(actions, 1):
-            executor.run([action])
-            # Drop each action once it ran, so a retry resumes only the remainder.
-            store.update("runs", run.runId, lambda v, rest=actions[done:]: dict(v, pendingActions=rest), default={})
+        _run_actions(store, _executor(args, store, owners, now), run.runId, actions)
     except Exception:
         # Never leave the lock held until it goes stale (6 h); a retry of this same Finish can take it back
         # (claim_validation_lock) unless another run has taken it since. The original error is the one to surface,
@@ -464,6 +469,21 @@ def _results_key(run_dict):
     """What a run measured; equal keys mean a retry of the same Finish rather than new job results."""
     return json.dumps({k: run_dict.get(k) for k in ("result", "legs", "failures", "buildErrors", "infraReason")},
                       sort_keys=True)
+
+
+def _run_actions(store, executor, run_id, actions):
+    """Run a recorded run's actions in order, dropping each from its `pendingActions` once it ran."""
+    for done, action in enumerate(actions, 1):
+        executor.run([action])
+        store.update("runs", str(run_id), lambda v, rest=actions[done:]: dict(v, pendingActions=rest), default={})
+
+
+def _drain_pending_actions(store, executor, run_id):
+    saved = store.get("runs", str(run_id))
+    pending = list((saved.value.get("pendingActions") or []) if saved else [])
+    if pending:
+        print(f"running {len(pending)} action(s) left pending by run {run_id}")
+        _run_actions(store, executor, run_id, pending)
 
 
 def _record_validation_run(store, run, state, owners, now):
@@ -496,6 +516,8 @@ def _record_validation_run(store, run, state, owners, now):
             store.update("incidents", incident.id,
                          lambda v, k=note.dedupeKey: dict(v, notifications=sorted(set(v.get("notifications", []) + [k]))))
     actions.append({"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if new_state.frozen else "false"})
+    # Durable identity per action (run id and index) and the time it was recorded, so queueing is idempotent.
+    actions = [dict(a, actionKey=f"{run.runId}:{i}", actionAt=utc_iso(now)) for i, a in enumerate(actions)]
     # The run record keeps the actions until they all ran, so a retried Finish can resume them without recording again.
     store.update("runs", run.runId, lambda _: dict(run.to_dict(), pendingActions=actions), default={})
     save_state(store, new_state)

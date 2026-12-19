@@ -53,17 +53,24 @@ class ExecutorTests(unittest.TestCase):
         self.executor.run(actions)
         self.assertTrue(PipelineState.from_dict(self.store.get("state", "pipeline").value).promotionPaused)
 
-    def test_queue_actions_are_not_repeated_when_the_run_already_exists(self):
+    def test_queue_actions_are_not_repeated_for_the_same_action(self):
+        seen = {}
+
         class Ado(Recorder):
-            def list_builds(self, definition, branch, top=10):
-                self.calls.append(("list_builds", (definition,), {}))
-                return [{"id": 5, "templateParameters": {"incidentId": "INC-9", "runId": "r1", "maxProbes": "3"}}]
+            def list_builds_since(self, definition, min_time, top=1000):
+                seen["since"] = min_time
+                return [{"id": 5, "templateParameters": {"incidentId": "INC-9", "actionKey": "r1:3"}}]
 
         self.executor.ado = Ado()
-        self.executor.run([{"type": "culprit-search", "incident": "INC-9", "runId": "r1"}])
+        action = {"type": "culprit-search", "incident": "INC-9", "runId": "r1", "actionKey": "r1:3",
+                  "actionAt": "2026-12-19T01:00:00Z"}
+        self.executor.run([action])
         self.assertNotIn("queue_build", self.executor.ado.names())
-        self.executor.run([{"type": "culprit-search", "incident": "INC-9", "runId": "r2"}])
-        self.assertIn("queue_build", self.executor.ado.names())
+        self.assertEqual(seen["since"], "2026-12-19T01:00:00Z")
+        # A later action for the same incident (say a new auto-revert after a failed one) still queues.
+        self.executor.run([dict(action, actionKey="r2:3")])
+        queued = [c for c in self.executor.ado.calls if c[0] == "queue_build"]
+        self.assertEqual(queued[0][1][2]["actionKey"], "r2:3")
 
     def test_lkg_tag_that_already_exists_on_the_same_commit_is_accepted(self):
         class Github(Recorder):

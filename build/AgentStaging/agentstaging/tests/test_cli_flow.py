@@ -313,23 +313,40 @@ class ValidationFlowTests(unittest.TestCase):
         path = Path(self.tmp.name) / "pi.json"
         self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "990")
         from agentstaging import executor as executor_module
-        original, failed = executor_module.Executor.run, {"once": False}
+        original, failed, ran = executor_module.Executor.run, {"once": False}, []
 
         def flaky(self_, actions):
             if actions and actions[0]["type"] == "set-variable" and not failed["once"]:
                 failed["once"] = True
                 raise RuntimeError("GitHub 502")
+            ran.extend(a["type"] for a in actions)
             return original(self_, actions)
 
         with mock.patch.object(executor_module.Executor, "run", flaky):
             with self.assertRaises(RuntimeError):
                 self.finish(path, 990)
+            self.assertEqual([a["type"] for a in self.store.get("runs", "990").value["pendingActions"]],
+                             ["set-variable"])
+            # Plan 991 first decides to run, takes the lock, then skips on the re-check under the lock.
             other = Path(self.tmp.name) / "pj.json"
-            self.cli("validation-plan", "--head", head, "--out", str(other), "--run-id", "991")
+            decisions = iter([(True, "new commits"), (False, "head already validated")])
+            with mock.patch("agentstaging.controller.should_run", side_effect=lambda *a, **k: next(decisions)):
+                self.cli("validation-plan", "--head", head, "--out", str(other), "--run-id", "991")
             self.assertFalse(json.loads(other.read_text())["run"])
+            lock = self.store.get("locks", cli.LOCK_KEY).value
+            self.assertEqual((lock["runId"], lock["released"], lock["releaseReason"]), ("991", True, "plan-skip"))
+            # Taking the lock drained run 990's pending action instead of losing it.
+            self.assertEqual(ran[-1], "set-variable")
+            self.assertEqual(self.store.get("runs", "990").value["pendingActions"], [])
             code, _ = self.finish(path, 990)
         self.assertEqual(code, 0)
-        self.assertEqual(self.store.get("runs", "990").value["pendingActions"], [])
+        self.assertEqual(self.store.get("locks", cli.LOCK_KEY).value["runId"], "990")
+
+    def test_after_skip_claim_needs_a_plan_skip_release(self):
+        self.assertTrue(cli.acquire_validation_lock(self.store, "1300", cli.now_utc())[0])
+        cli.release_validation_lock(self.store, "1300", cli.now_utc(), reason="finish-failed")
+        self.assertEqual(cli.claim_validation_lock(self.store, "1299", cli.now_utc(), lambda: "1299"), "")
+        self.assertEqual(self.store.get("locks", cli.LOCK_KEY).value["runId"], "1300")
 
     def test_stale_retry_cannot_overwrite_a_newer_recorded_run(self):
         head_a = commit(self.repo, "src/l.cpp", "Change (#717)")
@@ -350,7 +367,7 @@ class ValidationFlowTests(unittest.TestCase):
 
     def test_after_skip_claim_needs_the_state_to_name_the_run(self):
         self.assertTrue(cli.acquire_validation_lock(self.store, "1200", cli.now_utc())[0])
-        cli.release_validation_lock(self.store, "1200", cli.now_utc())
+        cli.release_validation_lock(self.store, "1200", cli.now_utc(), reason="plan-skip")
         self.assertEqual(cli.claim_validation_lock(self.store, "1198", cli.now_utc(), lambda: "1199"), "")
         self.assertEqual(self.store.get("locks", cli.LOCK_KEY).value["runId"], "1200")
         self.assertEqual(cli.claim_validation_lock(self.store, "1199", cli.now_utc(), lambda: "1199"), "after-skip")

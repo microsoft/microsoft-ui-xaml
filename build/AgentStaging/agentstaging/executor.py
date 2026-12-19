@@ -205,19 +205,23 @@ class Executor:
         params = {k: str(v) for k, v in (("incidentId", action.get("incident")), ("promotionPr", action.get("pr")),
                                          ("lkgSha", action.get("lkgSha")), ("runId", action.get("runId"))) if v}
         if definition and self.ado:
-            self._queue_once(definition, params)
+            self._queue_once(definition, params, action)
         else:
             self.log(f"culprit search requested but no culprit pipeline configured: {params}")
 
-    def _queue_once(self, definition, params):
-        """Queue a staging pipeline unless a run with the same parameters already exists, so a resumed Finish whose
-        checkpoint failed after the queue succeeded does not queue it twice."""
-        builds = self.ado.list_builds(definition, STAGING_BRANCH, top=20)
-        for build in builds if isinstance(builds, list) else []:
-            existing = build.get("templateParameters") or {}
-            if all(str(existing.get(k, "")) == str(v) for k, v in params.items()):
-                self.log(f"run {build.get('id')} of pipeline {definition} already has {params}; not queued again")
-                return build
+    def _queue_once(self, definition, params, action):
+        """Queue a staging pipeline for a recorded validation action at most once. The action's durable `actionKey`
+        (run id and action index) goes in as the `actionKey` parameter, and every run queued since the action was
+        recorded (`actionAt`) is checked for it, so a resumed action never queues twice while a new action always
+        queues."""
+        key, since = action.get("actionKey"), action.get("actionAt")
+        if key and since:
+            params = dict(params, actionKey=key)
+            builds = self.ado.list_builds_since(definition, since)
+            for build in builds if isinstance(builds, list) else []:
+                if str((build.get("templateParameters") or {}).get("actionKey", "")) == key:
+                    self.log(f"run {build.get('id')} of pipeline {definition} already serves action {key}")
+                    return build
         return self.ado.queue_build(definition, STAGING_BRANCH, params)
 
     def _revert(self, action):
@@ -236,7 +240,7 @@ class Executor:
                               body=f"Staging is still red. A pipeline owner must approve the revert with "
                                    f"`/approve-revert {incident}` (incident {incident})."))
         elif self.ado and self.pipelines.get("revert"):
-            self._queue_once(self.pipelines["revert"], {"incidentId": incident or ""})
+            self._queue_once(self.pipelines["revert"], {"incidentId": incident or ""}, action)
 
     # ---------------------------------------------------------------- promotion
 
