@@ -95,12 +95,9 @@ public static partial class SessionFile
             var (info, frequency, startQpc) = ReadSession(connection, transaction);
             var clock = new AnimationClock(frequency, startQpc.GetValueOrDefault());
             var report = ReadReport(connection, transaction, info, clock, created.Count > 0);
-            var timelines = new Dictionary<ulong, IReadOnlyList<AnimationTimeline>>();
-            var owners = activeTimelines ? report.Active.Select(row => row.StoryboardId) : [];
-            foreach (var owner in storyboard is { } selected ? owners.Prepend(selected) : owners)
-            {
-                if (!timelines.ContainsKey(owner)) timelines[owner] = ReadTimelines(connection, transaction, clock, owner);
-            }
+            var owners = (activeTimelines ? report.Active.Select(row => row.StoryboardId) : []).ToList();
+            if (storyboard is { } selected) owners.Insert(0, selected);
+            var timelines = ReadTimelines(connection, transaction, clock, owners);
             IReadOnlyList<AnimationRecord> records = storyboard is { } id
                 ? ReadRecords(connection, transaction, clock, id, recordLimit)
                 : [];
@@ -129,7 +126,7 @@ public static partial class SessionFile
         EnsureAnimationViews(connection);
         using var transaction = connection.BeginTransaction(deferred: true);
         var (_, frequency, startQpc) = ReadSession(connection, transaction);
-        return ReadTimelines(connection, transaction, new(frequency, startQpc.GetValueOrDefault()), storyboardId);
+        return ReadTimelines(connection, transaction, new(frequency, startQpc.GetValueOrDefault()), [storyboardId])[storyboardId];
     }
 
     /// <summary>Reads the latest <paramref name="limit"/> bookkeeping records of a storyboard or timeline, in order.</summary>
@@ -175,30 +172,37 @@ public static partial class SessionFile
         }
     }
 
-    private static List<AnimationTimeline> ReadTimelines(SqliteConnection connection, SqliteTransaction transaction,
-        AnimationClock clock, ulong storyboardId)
+    // One statement for all the owners: each statement over AnimationTimelines computes it from the whole history again.
+    private static Dictionary<ulong, IReadOnlyList<AnimationTimeline>> ReadTimelines(SqliteConnection connection,
+        SqliteTransaction transaction, AnimationClock clock, IReadOnlyCollection<ulong> owners)
     {
-        // A timeline is in the storyboard's current run when both last recorded the same run of their root.
+        var timelines = owners.Distinct().ToDictionary(owner => owner, _ => new List<AnimationTimeline>());
+        if (timelines.Count == 0) return [];
+
+        // A timeline is in a storyboard's current run when both last recorded the same run of their root.
         using var command = Command(connection, transaction, """
-            WITH Timelines AS MATERIALIZED (SELECT * FROM AnimationTimelines)
-            SELECT t.TimelineId, t.ParentTimelineId, t.RootTimelineId, t.Name, t.TargetName, t.PropertyPath, t.AnimationKind,
-                t.LastOperation, t.FirstQpc, t.LastQpc, t.Records, t.OmittedEvents,
+            WITH Timelines AS MATERIALIZED (SELECT * FROM AnimationTimelines),
+            Owners(Id) AS (SELECT value FROM json_each($owners))
+            SELECT o.Id, t.TimelineId, t.ParentTimelineId, t.RootTimelineId, t.Name, t.TargetName, t.PropertyPath,
+                t.AnimationKind, t.LastOperation, t.FirstQpc, t.LastQpc, t.Records, t.OmittedEvents,
                 s.LastRun IS NULL OR t.LastRun IS s.LastRun AS InCurrentRun
-            FROM Timelines t LEFT JOIN Timelines s ON s.TimelineId = $storyboard
-            WHERE t.TimelineId <> $storyboard AND (t.ParentTimelineId = $storyboard OR t.RootTimelineId = $storyboard)
-            ORDER BY InCurrentRun DESC, t.FirstQpc, t.TimelineId
-            """, ("$storyboard", StoredId(storyboardId)));
+            FROM Owners o
+            JOIN Timelines t ON t.TimelineId <> o.Id AND (t.ParentTimelineId = o.Id OR t.RootTimelineId = o.Id)
+            LEFT JOIN Timelines s ON s.TimelineId = o.Id
+            ORDER BY o.Id, InCurrentRun DESC, t.FirstQpc, t.TimelineId
+            """, ("$owners", $"[{string.Join(',', timelines.Keys.Select(StoredId))}]"));
         using var reader = command.ExecuteReader();
-        var rows = new List<AnimationTimeline>();
+        var count = 0;
         while (reader.Read())
         {
-            rows.Add(new(AnimationId(reader, 0), NullableAnimationId(reader, 1), NullableAnimationId(reader, 2), NullableString(reader, 3),
-                NullableString(reader, 4), NullableString(reader, 5), NullableString(reader, 6), NullableString(reader, 7),
-                clock.Ms(reader.GetInt64(8)), clock.Ms(reader.GetInt64(9)), reader.GetInt64(10), reader.GetInt64(11),
-                reader.GetBoolean(12)));
+            timelines[AnimationId(reader, 0)].Add(new(AnimationId(reader, 1), NullableAnimationId(reader, 2),
+                NullableAnimationId(reader, 3), NullableString(reader, 4), NullableString(reader, 5), NullableString(reader, 6),
+                NullableString(reader, 7), NullableString(reader, 8), clock.Ms(reader.GetInt64(9)), clock.Ms(reader.GetInt64(10)),
+                reader.GetInt64(11), reader.GetInt64(12), reader.GetBoolean(13)));
+            count++;
         }
-        SessionQueries.Report(command, rows.Count);
-        return rows;
+        SessionQueries.Report(command, count);
+        return timelines.ToDictionary(entry => entry.Key, entry => (IReadOnlyList<AnimationTimeline>)entry.Value);
     }
 
     private static List<AnimationRecord> ReadRecords(SqliteConnection connection, SqliteTransaction transaction,

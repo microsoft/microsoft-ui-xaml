@@ -237,6 +237,10 @@ internal static class AnimationTests
                 [("Observed", "Active"), ("StopRequested", "Stopped"), ("Begin", "NotStarted"), ("Observed", "Active"),
                     ("Observed", "Active")]),
             "A storyboard's records are listed in recording order.");
+        var batch = SessionFile.ReadAnimationSnapshot(path, null, activeTimelines: true);
+        Expect(batch.Timelines.Keys.Order().SequenceEqual([10UL, 12UL, 30UL]) &&
+            batch.Timelines.All(entry => entry.Value.SequenceEqual(SessionFile.ReadStoryboardTimelines(path, entry.Key))),
+            "One batch must read each running storyboard's timelines as the separate reads do.");
 
         // A file written before the views were added, or with an earlier version of them, gets the current views as TEMP
         // views: here every view is gone but an earlier ActiveStoryboards.
