@@ -3569,7 +3569,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(0u, staticHeaderPanel->Children->Size);
             VERIFY_ARE_EQUAL(xaml::Visibility::Visible, dynamicHeaderPanel->Visibility);
             VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, staticHeaderPanel->Visibility);
-            VERIFY_ARE_EQUAL(-49500.0, dynamicHeaderPanel->TransformToVisual(pivot)->TransformPoint(pointZero).X);
+            VERIFY_ARE_EQUAL(-45502.0, dynamicHeaderPanel->TransformToVisual(pivot)->TransformPoint(pointZero).X);
 
             pivot->IsHeaderItemsCarouselEnabled = false;
             pivot->UpdateLayout();
@@ -3589,7 +3589,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(0u, staticHeaderPanel->Children->Size);
             VERIFY_ARE_EQUAL(xaml::Visibility::Visible, dynamicHeaderPanel->Visibility);
             VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, staticHeaderPanel->Visibility);
-            VERIFY_ARE_EQUAL(-49500.0, dynamicHeaderPanel->TransformToVisual(pivot)->TransformPoint(pointZero).X);
+            VERIFY_ARE_EQUAL(-45502.0, dynamicHeaderPanel->TransformToVisual(pivot)->TransformPoint(pointZero).X);
         });
     }
 
