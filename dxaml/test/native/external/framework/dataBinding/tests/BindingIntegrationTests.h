@@ -533,6 +533,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Verify that a RelativeSource TemplatedParent binding on an element without a templated parent resolves to an empty source and uses FallbackValue, while the same binding inside a ControlTemplate reads the templated parent.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(BindingTransfersGuidToNullableGuidCustomAttachedProperty)
+                TEST_METHOD_PROPERTY(L"Description", L"A {Binding} from markup copies a Guid source value to a custom IReference<Guid> (Guid?) attached property, as it does for a Guid attached property, and copies a new source value; an Int32 box is not copied.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(BoundFlyoutPlacementIsHonoredLikeLocalPlacement)
                 TEST_METHOD_PROPERTY(L"Description", L"A Flyout whose Placement is bound to Right reports Right and opens with its content to the right of the target, overlapping it vertically, at exactly the position and size of a Flyout with a local Right placement.")
             END_TEST_METHOD()
@@ -540,6 +544,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(LocalValueSetWhileAttachingBindingIsReplacedByBindingValue)
                 TEST_METHOD_PROPERTY(L"Description", L"A converter that sets the target's Tag while a Tag binding is being set is called once and sees its local value applied; once SetBinding returns, Tag is the bound source object and the binding expression is attached.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingTransfersValuesOfNullableCustomProperties)
+                TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} between IReference<DateTime> and IReference<Boolean> dependency properties of a custom control copies the source values to the target, copies a value set on the target back to the source, and still copies null to the target; an Int32 box is copied to an IReference<Int32> property and a UInt32 box is not (the property falls back to null), while a UInt32 box is copied to an IReference<UInt32> property.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingTransfersDateTimeToCustomNullableDateTimeType)
+                TEST_METHOD_PROPERTY(L"Description", L"A {Binding} copies an IReference<DateTime> value to a dependency property whose type is a custom metadata type with boxed type DateTime (how a C# DateTimeOffset? property is registered), and copies null.")
             END_TEST_METHOD()
 
         private:
