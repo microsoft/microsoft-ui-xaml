@@ -42,6 +42,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             XamlDomMember nameMember = DomHelper.GetAliasedMemberNode(namedObject, XamlLanguage.Name);
             FieldName = DomHelper.GetStringValueOfProperty(nameMember);
 
+            SetFieldModifier(namedObject);
+        }
+
+        private void SetFieldModifier(XamlDomObject namedObject)
+        {
             XamlDomMember fieldModifierMember = namedObject.GetMemberNode(XamlLanguage.FieldModifier);
             if (fieldModifierMember != null)
             {
@@ -77,13 +82,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             XamlDomMember nameMember = DomHelper.GetAliasedMemberNode(namedObject, XamlLanguage.Name);
             FieldName = DomHelper.GetStringValueOfProperty(nameMember);
 
-            XamlDomMember fieldModifierMember = namedObject.GetMemberNode(XamlLanguage.FieldModifier);
-
-            if (fieldModifierMember != null)
-            {
-                string modifier = DomHelper.GetStringValueOfProperty(fieldModifierMember);
-                _fieldModifier = new LanguageSpecificString(() => modifier);
-            }
+            SetFieldModifier(namedObject);
         }
 
         public LanguageSpecificString FieldModifier
@@ -148,46 +147,33 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         }
 
         /// <summary>
-        /// Create a new FieldDefinition with a best common base class.
+        /// Use the common base class when both field types are resolved, or keep the first declaration.
         /// </summary>
         /// <param name="a"></param>
         /// <param name="b"></param>
         /// <returns></returns>
         public static FieldDefinition CreateMerged(FieldDefinition a, FieldDefinition b)
         {
-            FieldDefinition merged = new FieldDefinition();
-
             // Proper error for this should have been handleed by the caller.
             if(!a.CanBeMerged(b))
                 throw new InvalidOperationException("Field definitions cannot be merged");
 
+            // Local types are unresolved in pass 1. Keep the first declaration until
+            // pass 2 can determine the common base type across views.
+            if (a.FieldType == null || b.FieldType == null)
+            {
+                return a;
+            }
+
+            FieldDefinition merged = new FieldDefinition();
             merged.FieldName = a.FieldName;
             merged.FieldModifier = a.FieldModifier;
 
-            // Cannot merge the linenumber information (irreconcilably different)
-            // Merged FieldDefinitions are NOT used for code gen, just for reconciling the field types.
-            if (a.FieldType == null || b.FieldType == null)
-            {
-                merged.FieldType = new TypeForCodeGen(a.DirectUIXamlLanguage.Object);
-            }
             DirectUIXamlType baseXamlType = (DirectUIXamlType)FindCommonBaseClass(a._xamlType, b._xamlType);
 
             merged.InitFromType(baseXamlType);
 
             return merged;
-        }
-
-        private IDirectUIXamlLanguage DirectUIXamlLanguage
-        {
-            get
-            {
-                if (_xamlType == null)
-                {
-                    return null;
-                }
-                DirectUISchemaContext duiSchema = (DirectUISchemaContext)_xamlType.SchemaContext;
-                return duiSchema.DirectUIXamlLanguage;
-            }
         }
 
         private static XamlType FindCommonBaseClass(XamlType a, XamlType b)

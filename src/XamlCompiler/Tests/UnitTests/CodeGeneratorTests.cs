@@ -569,6 +569,61 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void CodeGenerator_LocalFieldModifierUsesInvariantCasing()
+        {
+            const string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:local='using:MyNamespace'
+    x:Class='MyNamespace.MyClass'>
+    <local:MyButton x:Name='button' x:FieldModifier='PRIVATE' />
+</Page>";
+
+            CultureInfo originalCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
+                var context = new CodeGeneratorProjectContext(
+                    new Version(KnownVersions.Latest), "LocalFieldModifier") { IsPass1 = true };
+                var schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime);
+                var inputs = new List<string> { xaml };
+                var csharp = _testHelper.GenerateCodeBehind(context, inputs, schema, CodeGenLanguage.CSharp);
+                StringAssert.Contains(csharp.Single().Contents, "private global::MyNamespace.MyButton button;");
+                var vb = _testHelper.GenerateCodeBehind(context, inputs, schema, CodeGenLanguage.VisualBasic);
+                StringAssert.Contains(vb.Single().Contents, "Private WithEvents button As Global.MyNamespace.MyButton");
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = originalCulture;
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_MultipleViewsDeferUnresolvedFieldTypes()
+        {
+            const string view = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:local='using:MyNamespace'
+    x:Class='MyNamespace.MyClass'>
+    <Button x:Name='button' x:FieldModifier='public' />
+</Page>";
+            string localView = view.Replace("<Button ", "<local:MyButton ");
+            var context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest), "UnresolvedFieldTypes") { IsPass1 = true };
+            var schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime);
+            var output = _testHelper.GenerateCodeBehind(
+                context, new List<string> { view, localView }, schema, CodeGenLanguage.CSharp);
+            StringAssert.Contains(output.Single().Contents, "public global::Microsoft.UI.Xaml.Controls.Button button;");
+
+            output = _testHelper.GenerateCodeBehind(
+                context, new List<string> { localView, view }, schema, CodeGenLanguage.CSharp);
+            StringAssert.Contains(output.Single().Contents, "public global::MyNamespace.MyButton button;");
+        }
+
+        [TestMethod]
         public void CodeGenerator_MultipleViewUsage()
         {
             string xaml1 = @"
