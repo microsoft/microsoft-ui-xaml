@@ -153,6 +153,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"Verify that the setters of an optimized style can be read")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(CanReadUntouchedSettersOfSealedBasedOnStyle)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verify that first reading a sealed BasedOn-only style's setters preserves inherited values and sealing")
+            TEST_METHOD_PROPERTY(L"Data:StyleOptimization", L"{false,true}")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(CanUseRegularStyleWithOptimizedBasedOnStyle)
         END_TEST_METHOD()
 

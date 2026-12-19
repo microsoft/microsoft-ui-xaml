@@ -118,6 +118,7 @@ private:
 
     winrt::Control::IsEnabledChanged_revoker m_isEnabledChangedRevoker{};
     tracker_ref<winrt::Border> m_gridLineBorder{ this };
+    tracker_ref<winrt::Border> m_interactionRoot{ this };
     tracker_ref<winrt::FrameworkElement> m_rowChrome{ this };
     tracker_ref<winrt::Border> m_contentHost{ this };
     tracker_ref<winrt::ContentPresenter> m_contentPresenter{ this };
