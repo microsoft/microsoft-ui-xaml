@@ -294,15 +294,14 @@ def release_validation_lock(store, run_id, now, reason=""):
 
 
 def claim_validation_lock(store, run_id, now):
-    """True when `run_id` holds the lock. Every claim rewrites the lock under its ETag, so it competes atomically with
-    a Plan's takeover: only one of the two writes wins. A lock this run released only because its own Finish failed
-    is taken back, so a retried Finish of the same run can record; a run superseded by another holder is refused."""
+    """True when `run_id` holds the lock or is still its last holder. Every claim rewrites the lock under its ETag, so
+    it competes atomically with a Plan's takeover: only one of the two writes wins. Any other run that validated since
+    would have had to take the lock, so a lock still naming this run (released or not) means nothing superseded it:
+    a retried Finish, or a Finish after rerun jobs, may take it back. A different holder is refused."""
     from .store import ConflictError
 
     stored = store.get("locks", LOCK_KEY)
     if not stored or stored.value.get("runId") != str(run_id):
-        return False
-    if stored.value.get("released") and stored.value.get("releaseReason") != "finish-failed":
         return False
     claimed = {"runId": str(run_id), "at": stored.value.get("at") or utc_iso(now), "released": False,
                "claimedAt": utc_iso(now), "claims": int(stored.value.get("claims") or 0) + 1}
@@ -405,22 +404,29 @@ def cmd_validation_finish(args):
         owners = config.load_owners()
         state = load_state(store)
         saved = store.get("runs", run.runId)
-        if state.lastRunId == str(run.runId) and saved and "pendingActions" in saved.value:
-            # An earlier attempt of this Finish saved the run and state; only its actions are left.
-            print(f"run {run.runId} is already recorded; resuming its actions")
+        if state.lastRunId == str(run.runId) and saved and _results_key(saved.value) == _results_key(run.to_dict()):
+            # This Finish already recorded these results; only actions that have not run yet are left.
+            print(f"run {run.runId} is already recorded with these results; resuming its remaining actions")
             run.result, run.failureType = saved.value.get("result", run.result), saved.value.get("failureType")
-            new_state, actions = state, saved.value["pendingActions"]
+            new_state, actions = state, list(saved.value.get("pendingActions") or [])
         else:
+            if state.lastRunId == str(run.runId) and saved and saved.value.get("stateBefore"):
+                # Rerun jobs produced new results for a recorded run: record them in place of the earlier ones.
+                print(f"run {run.runId} has new results; recording them instead of the earlier attempt")
+                state = PipelineState.from_dict(saved.value["stateBefore"])
             if run.result == RESULT_FAIL:
                 run.failureType = classifier.classify_run(run, classifier.DEFAULT_INFRA_SIGNATURES)
             new_state, actions = _record_validation_run(store, run, state, owners, now)
         _write_json(args.out, run.to_dict())
-        _executor(args, store, owners, now).run(actions)
-        store.update("runs", run.runId, lambda v: dict(v, pendingActions=[]), default={})
+        executor = _executor(args, store, owners, now)
+        for done, action in enumerate(actions, 1):
+            executor.run([action])
+            # Drop each action once it ran, so a retry resumes only the remainder.
+            store.update("runs", run.runId, lambda v, rest=actions[done:]: dict(v, pendingActions=rest), default={})
     except Exception:
-        # Never leave the lock held until it goes stale (6 h). "finish-failed" lets a retry of this same Finish take
-        # it back (claim_validation_lock) and record, or resume the actions if the run was already recorded.
-        # The original error is the one to surface, so a release failure here is only logged.
+        # Never leave the lock held until it goes stale (6 h); a retry of this same Finish can take it back
+        # (claim_validation_lock) unless another run has taken it since. The original error is the one to surface,
+        # so a release failure here is only logged.
         try:
             release_validation_lock(store, args.run_id, now, reason="finish-failed")
         except Exception as error:  # noqa: BLE001
@@ -430,6 +436,12 @@ def cmd_validation_finish(args):
     print(f"run {run.runId}: {run.result} ({run.failureType or 'ok'}); "
           f"consecutiveFailures={new_state.consecutiveFailures} stalled={new_state.stalled}")
     return 0 if run.result == RESULT_PASS else 1
+
+
+def _results_key(run_dict):
+    """What a run measured; equal keys mean a retry of the same Finish rather than new job results."""
+    return json.dumps({k: run_dict.get(k) for k in ("result", "legs", "failures", "buildErrors", "infraReason")},
+                      sort_keys=True)
 
 
 def _record_validation_run(store, run, state, owners, now):
@@ -462,8 +474,10 @@ def _record_validation_run(store, run, state, owners, now):
             store.update("incidents", incident.id,
                          lambda v, k=note.dedupeKey: dict(v, notifications=sorted(set(v.get("notifications", []) + [k]))))
     actions.append({"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if new_state.frozen else "false"})
-    # The run record keeps the actions until they all ran, so a retried Finish can resume them without recording again.
-    store.update("runs", run.runId, lambda _: dict(run.to_dict(), pendingActions=actions), default={})
+    # The run record keeps the actions until they all ran, so a retried Finish can resume them without recording again,
+    # and the state before this run, so new results from rerun jobs replace this attempt instead of adding to it.
+    store.update("runs", run.runId, lambda _: dict(run.to_dict(), pendingActions=actions,
+                                                   stateBefore=state.to_dict()), default={})
     save_state(store, new_state)
     return new_state, actions
 
