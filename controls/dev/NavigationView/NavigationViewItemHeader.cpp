@@ -36,7 +36,7 @@ void NavigationViewItemHeader::OnApplyTemplate()
     UpdateItemIndentation();
 
     auto visual = winrt::ElementCompositionPreview::GetElementVisual(*this);
-    NavigationView::CreateAndAttachHeaderAnimation(visual, GetNavigationView());
+    NavigationView::CreateAndAttachHeaderAnimation(visual);
 }
 
 void NavigationViewItemHeader::OnSplitViewPropertyChanged(const winrt::DependencyObject& /*sender*/, const winrt::DependencyProperty& args)
