@@ -13,6 +13,8 @@
 #include <FlyoutHelper.h>
 #include <TextControlHelper.h>
 #include <collection.h>
+#include <cmath>
+#include <limits>
 
 using namespace Platform;
 using namespace Microsoft::UI::Xaml::Tests::Common;
@@ -178,6 +180,229 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void TextBoxIntegrationTests::ClearButtonOnXBox()
     {
         ClearButtonHelper(false /*clearButtonExpected*/);
+    }
+
+    void TextBoxIntegrationTests::VerticalContentAlignmentMovesTextAndPlaceholder()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_controls::TextBox^ placeholderTextBox = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel;
+            textBox = ref new xaml_controls::TextBox;
+            placeholderTextBox = ref new xaml_controls::TextBox;
+            for (auto control : { textBox, placeholderTextBox })
+            {
+                control->Width = 240;
+                control->FontSize = 14;
+                control->Padding = xaml::Thickness({ 7, 3, 11, 5 });
+                control->BorderThickness = xaml::Thickness({ 2, 1, 2, 1 });
+                panel->Children->Append(control);
+            }
+            textBox->Text = L"Hgyp";
+            placeholderTextBox->PlaceholderText = L"Hgyp";
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(textBox->Focus(xaml::FocusState::Programmatic));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        for (double height : { 40.0, 120.0, 300.0 })
+        {
+            float textPositions[4] = {};
+            float placeholderPositions[4] = {};
+            int index = 0;
+            for (auto alignment : { xaml::VerticalAlignment::Top, xaml::VerticalAlignment::Center,
+                xaml::VerticalAlignment::Bottom, xaml::VerticalAlignment::Top })
+            {
+                RunOnUIThread([&]()
+                {
+                    for (auto control : { textBox, placeholderTextBox })
+                    {
+                        control->Height = height;
+                        control->IsReadOnly = height == 300;
+                        control->VerticalContentAlignment = alignment;
+                    }
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    auto textHost = safe_cast<xaml_controls::ScrollViewer^>(
+                        TreeHelper::GetVisualChildByName(textBox, L"ContentElement"));
+                    auto textView = safe_cast<xaml::FrameworkElement^>(textHost->Content);
+                    VERIFY_IS_NOT_NULL(textView);
+                    auto textPosition = textView->TransformToVisual(textBox)->TransformPoint(wf::Point(0, 0));
+                    VERIFY_IS_TRUE(textView->ActualHeight > 0);
+                    VERIFY_IS_TRUE(textPosition.Y >= 0 && textPosition.Y + textView->ActualHeight <= height);
+                    textPositions[index] = textPosition.Y;
+
+                    auto placeholder = TreeHelper::GetVisualChildByName(placeholderTextBox, L"PlaceholderTextContentPresenter");
+                    VERIFY_IS_NOT_NULL(placeholder);
+                    auto position = placeholder->TransformToVisual(placeholderTextBox)->TransformPoint(wf::Point(0, 0));
+                    VERIFY_IS_TRUE(placeholder->ActualHeight > 0);
+                    VERIFY_IS_TRUE(position.Y >= 0 && position.Y + placeholder->ActualHeight <= height);
+                    placeholderPositions[index] = position.Y;
+                    VERIFY_IS_TRUE(textBox->ActualHeight == height && placeholderTextBox->ActualHeight == height);
+                });
+                ++index;
+            }
+
+            for (auto positions : { textPositions, placeholderPositions })
+            {
+                VERIFY_IS_TRUE(positions[1] > positions[0] + 1);
+                VERIFY_IS_TRUE(positions[2] > positions[1] + 1);
+                VERIFY_IS_TRUE(fabs(positions[1] - (positions[0] + positions[2]) / 2) <= 1);
+                VERIFY_IS_TRUE(fabs(positions[3] - positions[0]) <= 1);
+            }
+        }
+    }
+
+    void TextBoxIntegrationTests::VerticalContentAlignmentPreservesDefaultLayout()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        xaml_controls::TextBox^ defaultTextBox = nullptr;
+        xaml_controls::TextBox^ stretchTextBox = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel;
+            defaultTextBox = ref new xaml_controls::TextBox;
+            stretchTextBox = ref new xaml_controls::TextBox;
+            for (auto control : { defaultTextBox, stretchTextBox })
+            {
+                control->Width = 240;
+                control->Padding = xaml::Thickness({ 7, 3, 11, 5 });
+                control->BorderThickness = xaml::Thickness({ 2, 1, 2, 1 });
+                control->PlaceholderText = L"Placeholder";
+                panel->Children->Append(control);
+            }
+            stretchTextBox->VerticalContentAlignment = xaml::VerticalAlignment::Stretch;
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+
+        for (double height : { std::numeric_limits<double>::quiet_NaN(), 40.0, 120.0 })
+        {
+            for (auto text : { L"", L"Hgyp" })
+            {
+                RunOnUIThread([&]()
+                {
+                    for (auto control : { defaultTextBox, stretchTextBox })
+                    {
+                        control->Height = height;
+                        control->Text = ref new Platform::String(text);
+                    }
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                auto verifyStretchedLayout = [&]()
+                {
+                    RunOnUIThread([&]()
+                    {
+                        VERIFY_IS_TRUE(fabs(defaultTextBox->ActualHeight - stretchTextBox->ActualHeight) <= 1);
+                        VERIFY_IS_TRUE(fabs(defaultTextBox->DesiredSize.Height - stretchTextBox->DesiredSize.Height) <= 1);
+                        for (auto name : { L"ContentElement", L"PlaceholderTextContentPresenter" })
+                        {
+                            auto defaultPart = TreeHelper::GetVisualChildByName(defaultTextBox, ref new Platform::String(name));
+                            auto stretchPart = TreeHelper::GetVisualChildByName(stretchTextBox, ref new Platform::String(name));
+                            VERIFY_IS_NOT_NULL(defaultPart);
+                            VERIFY_IS_NOT_NULL(stretchPart);
+                            auto defaultPosition = defaultPart->TransformToVisual(defaultTextBox)->TransformPoint(wf::Point(0, 0));
+                            auto stretchPosition = stretchPart->TransformToVisual(stretchTextBox)->TransformPoint(wf::Point(0, 0));
+                            VERIFY_IS_TRUE(fabs(defaultPosition.Y - stretchPosition.Y) <= 1);
+                            VERIFY_IS_TRUE(fabs(defaultPart->ActualHeight - stretchPart->ActualHeight) <= 1);
+                        }
+                    });
+                };
+                verifyStretchedLayout();
+
+                RunOnUIThread([&]()
+                {
+                    defaultTextBox->VerticalContentAlignment = xaml::VerticalAlignment::Center;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    VERIFY_IS_TRUE(defaultTextBox->VerticalContentAlignment == xaml::VerticalAlignment::Center);
+                    defaultTextBox->ClearValue(xaml_controls::Control::VerticalContentAlignmentProperty);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                verifyStretchedLayout();
+            }
+        }
+    }
+
+    void TextBoxIntegrationTests::VerticalContentAlignmentPreservesScrolling()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        xaml_controls::TextBox^ textBox = nullptr;
+        RunOnUIThread([&]()
+        {
+            textBox = ref new xaml_controls::TextBox;
+            textBox->Width = 240;
+            textBox->Height = 80;
+            textBox->AcceptsReturn = true;
+            textBox->TextWrapping = xaml::TextWrapping::Wrap;
+            textBox->Text = L"First line\nSecond line\nThird line\nFourth line\nFifth line\nSixth line\nLast line";
+            TestServices::WindowHelper->WindowContent = textBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(textBox->Focus(xaml::FocusState::Programmatic));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool useDefaultAlignment = true;
+        for (auto alignment : { xaml::VerticalAlignment::Stretch, xaml::VerticalAlignment::Top,
+            xaml::VerticalAlignment::Center, xaml::VerticalAlignment::Bottom, xaml::VerticalAlignment::Stretch })
+        {
+            xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+            RunOnUIThread([&]()
+            {
+                if (!useDefaultAlignment)
+                {
+                    textBox->VerticalContentAlignment = alignment;
+                }
+            });
+            useDefaultAlignment = false;
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                scrollViewer = safe_cast<xaml_controls::ScrollViewer^>(
+                    TreeHelper::GetVisualChildByName(textBox, L"ContentElement"));
+                VERIFY_IS_NOT_NULL(scrollViewer);
+                VERIFY_IS_TRUE(scrollViewer->ActualHeight <= textBox->ActualHeight);
+                VERIFY_IS_TRUE(scrollViewer->ViewportHeight > 0);
+                VERIFY_IS_TRUE(scrollViewer->ScrollableHeight > 0);
+                scrollViewer->ChangeView(nullptr, scrollViewer->ScrollableHeight, nullptr, true);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(scrollViewer->VerticalOffset > 0);
+                VERIFY_IS_TRUE(fabs(scrollViewer->VerticalOffset - scrollViewer->ScrollableHeight) <= 1);
+                scrollViewer->ChangeView(nullptr, 0.0, nullptr, true);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
     }
 
     void TextBoxIntegrationTests::ClearButtonHelper(bool clearButtonExpected) const
