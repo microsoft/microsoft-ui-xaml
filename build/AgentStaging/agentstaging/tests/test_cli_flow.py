@@ -422,6 +422,20 @@ class ValidationFlowTests(unittest.TestCase):
         plan = json.loads(out.read_text())
         self.assertEqual(plan["probes"], [])
         self.assertIn("no failing tests", plan["skipped"])
+        self.assertEqual(self.store.get("incidents", incident_id).value["state"], "unconfirmed")
+
+    def test_pending_actions_stay_pending_without_the_clients_to_run_them(self):
+        from agentstaging.executor import Executor
+
+        self.store.create("runs", "1400", {"pendingActions": [{"type": "set-variable", "name": "STAGING_FROZEN",
+                                                               "value": "true"}]})
+        executor = Executor(False, None, Recorder(), Recorder(), self.store, {}, cli.now_utc())
+        cli._drain_pending_actions(self.store, executor, "1400")
+        self.assertEqual(len(self.store.get("runs", "1400").value["pendingActions"]), 1)
+        executor.github = Recorder()
+        cli._drain_pending_actions(self.store, executor, "1400")
+        self.assertEqual(self.store.get("runs", "1400").value["pendingActions"], [])
+        self.assertIn("set_actions_variable", [c[0] for c in executor.github.calls])
 
     def test_lock_is_released_when_reading_state_fails(self):
         head = commit(self.repo, "docs/b.md", "Docs (#703)")
