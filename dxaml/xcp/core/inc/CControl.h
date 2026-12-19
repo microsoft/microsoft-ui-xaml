@@ -98,6 +98,7 @@ public:
 
     _Check_return_ HRESULT CreationComplete() override;
     _Check_return_ HRESULT ApplyTemplate(_Out_ bool& fAddedVisuals) override;
+    _Check_return_ HRESULT EnsureStylesApplied();
     _Check_return_ HRESULT CoerceIsEnabled(_In_ bool bIsEnabled, _In_ bool bCoerceChildren) final;
 
     void SuppressIsEnabled(_In_ bool bSuppress);
