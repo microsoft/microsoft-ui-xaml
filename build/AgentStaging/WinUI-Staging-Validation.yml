@@ -154,6 +154,8 @@ extends:
           fetchDepth: 0
           fetchTags: true
           submodules: false
+          # Get-GatekeeperToken falls back to this checkout's service connection credential (as in Finish).
+          persistCredentials: true
 
         - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml@self
           parameters:
