@@ -210,6 +210,27 @@ _Check_return_ HRESULT CContentPresenter::OnPropertyChanged(_In_ const PropertyC
     case KnownPropertyIndex::ContentPresenter_LineHeight:
         textBlockPropertyIndex = KnownPropertyIndex::TextBlock_LineHeight;
         break;
+    case KnownPropertyIndex::AutomationProperties_HeadingLevel:
+        // Only forward to the TextBlock we created for the default template. The template properties alone are not enough:
+        // while ContentTemplate is being cleared (e.g. a DataTemplateSelector runs) both can be null with the app's TextBlock still attached.
+        if (IsUsingDefaultTemplate() && m_pContentTemplate == nullptr && GetSelectedContentTemplate() == nullptr)
+        {
+            // While Content is null the secret TextBlock is kept collapsed for reuse (m_cachedContent), so update it too.
+            xref_ptr<CTextBlock> textBlock = GetTextBlockChildOfDefaultTemplate(m_content.IsNull() && !m_cachedContent.IsNull() /* fAllowNullContent */);
+            if (textBlock)
+            {
+                // Clear rather than set None, so a cleared presenter value leaves no local value behind on the TextBlock.
+                if (IsPropertyDefaultByIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel))
+                {
+                    IFC_RETURN(textBlock->ClearValueByIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel));
+                }
+                else
+                {
+                    IFC_RETURN(textBlock->SetValueByIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel, *args.m_pNewValue));
+                }
+            }
+        }
+        break;
     case KnownPropertyIndex::ContentPresenter_ContentTemplate:
         IFC_RETURN(OnContentTemplateChanged(args));
         break;
@@ -687,6 +708,14 @@ _Check_return_ HRESULT CContentPresenter::ApplyTemplate(_Out_ bool& fAddedVisual
                     if (contentPresentersUIAView != UIAXcp::AccessibilityView_Content)
                     {
                         IFC(pTextBlockChildOfDefaultTemplate->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_AccessibilityView, value));
+                    }
+                    // Like AccessibilityView, a HeadingLevel set on the ContentPresenter is meant for the text it shows, so forward it to the secret TextBlock.
+                    if (!IsPropertyDefaultByIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel))
+                    {
+                        CValue tempValue;
+                        VERIFYHR(GetValueByIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel, &tempValue));
+                        ASSERT(tempValue.IsEnum());
+                        IFC(pTextBlockChildOfDefaultTemplate->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel, tempValue));
                     }
                     if (!IsPropertyDefaultByIndex(KnownPropertyIndex::ContentPresenter_OpticalMarginAlignment))
                     {

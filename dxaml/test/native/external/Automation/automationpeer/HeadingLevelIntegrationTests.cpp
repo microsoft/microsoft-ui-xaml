@@ -78,6 +78,210 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ExecuteScenarios(HeadingLevelNotSet);
     }
 
+    void HeadingLevelIntegrationTests::VerifyContentPresenterForwardsHeadingLevelToDefaultTextBlock()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        xaml_controls::ContentPresenter^ headingPresenter = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                "<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                "    <ContentPresenter x:Name='HeadingPresenter' Content='PresenterHeadingText' AutomationProperties.HeadingLevel='Level2' />"
+                "    <ContentPresenter Content='PresenterPlainText' />"
+                "</StackPanel>"));
+            headingPresenter = safe_cast<xaml_controls::ContentPresenter^>(root->FindName("HeadingPresenter"));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto getHeadingLevel = [](const wchar_t* name)
+        {
+            HEADINGLEVELID headingLevel = 0;
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                Automation::AutomationClient::UIAElementInfo uiaInfo;
+                uiaInfo.m_Name = name;
+                auto automationClientManager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromInfo(uiaInfo);
+                wrl::ComPtr<IUIAutomationElement> element;
+                automationClientManager->GetCurrentUIAutomationElement(&element);
+                VERIFY_IS_NOT_NULL(element.Get());
+                if (!element) { return; }
+
+                wrl::ComPtr<IUIAutomationElement8> element8;
+                VERIFY_SUCCEEDED(element.As(&element8));
+                VERIFY_SUCCEEDED(element8->get_CurrentHeadingLevel(&headingLevel));
+            });
+            LOG_OUTPUT(L"'%s' HeadingLevel: %d", name, headingLevel);
+            return headingLevel;
+        };
+
+        // Log every sub-case instead of stopping at the first failure, so a fix-revert run shows each one.
+        WEX::TestExecution::DisableVerifyExceptions disableVerifyExceptions;
+
+        LOG_OUTPUT(L"HeadingLevel set in markup on the ContentPresenter is reported by its default TextBlock.");
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel2), getHeadingLevel(L"PresenterHeadingText"));
+
+        LOG_OUTPUT(L"A ContentPresenter without HeadingLevel does not make its default TextBlock a heading.");
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel_None), getHeadingLevel(L"PresenterPlainText"));
+
+        LOG_OUTPUT(L"Changing HeadingLevel on the ContentPresenter after its TextBlock exists updates the TextBlock.");
+        RunOnUIThread([&]()
+        {
+            xaml_automation::AutomationProperties::SetHeadingLevel(headingPresenter, xaml_automation_peers::AutomationHeadingLevel::Level3);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel3), getHeadingLevel(L"PresenterHeadingText"));
+
+        LOG_OUTPUT(L"Changing the string content keeps the heading level.");
+        RunOnUIThread([&]()
+        {
+            headingPresenter->Content = ref new Platform::String(L"PresenterNewText");
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel3), getHeadingLevel(L"PresenterNewText"));
+
+        LOG_OUTPUT(L"A HeadingLevel change while Content is null reaches the TextBlock that is reused when string content comes back.");
+        RunOnUIThread([&]()
+        {
+            headingPresenter->Content = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            xaml_automation::AutomationProperties::SetHeadingLevel(headingPresenter, xaml_automation_peers::AutomationHeadingLevel::Level4);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            headingPresenter->Content = ref new Platform::String(L"PresenterRestoredText");
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel4), getHeadingLevel(L"PresenterRestoredText"));
+
+        LOG_OUTPUT(L"Switching to UIElement content and back to a string recreates the TextBlock with the heading level.");
+        RunOnUIThread([&]()
+        {
+            headingPresenter->Content = ref new xaml_controls::Border();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            headingPresenter->Content = ref new Platform::String(L"PresenterAfterElementText");
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel4), getHeadingLevel(L"PresenterAfterElementText"));
+
+        LOG_OUTPUT(L"Non-string, non-UIElement content (a boxed int) also gets the heading level.");
+        RunOnUIThread([&]()
+        {
+            headingPresenter->Content = 4242;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel4), getHeadingLevel(L"4242"));
+
+        LOG_OUTPUT(L"Clearing HeadingLevel on the ContentPresenter makes the TextBlock a non-heading again.");
+        RunOnUIThread([&]()
+        {
+            headingPresenter->ClearValue(xaml_automation::AutomationProperties::HeadingLevelProperty);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel_None), getHeadingLevel(L"4242"));
+    }
+
+    void HeadingLevelIntegrationTests::VerifyContentPresenterDoesNotForwardHeadingLevelToAppTemplateTextBlock()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        xaml_controls::ContentPresenter^ presenter = nullptr;
+        xaml_controls::TextBlock^ appTextBlock = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                "<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                "    <ContentPresenter x:Name='TemplatedPresenter' Content='AppTemplateText' AutomationProperties.HeadingLevel='Level2'>"
+                "        <ContentPresenter.ContentTemplate>"
+                "            <DataTemplate><TextBlock Text='{Binding}' /></DataTemplate>"
+                "        </ContentPresenter.ContentTemplate>"
+                "    </ContentPresenter>"
+                "</StackPanel>"));
+            presenter = safe_cast<xaml_controls::ContentPresenter^>(root->FindName("TemplatedPresenter"));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto getAppTextBlockHeadingLevel = [&]()
+        {
+            xaml_automation_peers::AutomationHeadingLevel level = xaml_automation_peers::AutomationHeadingLevel::None;
+            RunOnUIThread([&]()
+            {
+                level = xaml_automation::AutomationProperties::GetHeadingLevel(appTextBlock);
+            });
+            LOG_OUTPUT(L"App template TextBlock HeadingLevel: %d", static_cast<int>(level));
+            return static_cast<int>(level);
+        };
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, xaml_media::VisualTreeHelper::GetChildrenCount(presenter));
+            appTextBlock = safe_cast<xaml_controls::TextBlock^>(xaml_media::VisualTreeHelper::GetChild(presenter, 0));
+        });
+
+        // Log every sub-case instead of stopping at the first failure, so a fix-revert run shows each one.
+        WEX::TestExecution::DisableVerifyExceptions disableVerifyExceptions;
+
+        LOG_OUTPUT(L"HeadingLevel on the presenter is not copied to the root TextBlock of an app ContentTemplate.");
+        VERIFY_ARE_EQUAL(static_cast<int>(xaml_automation_peers::AutomationHeadingLevel::None), getAppTextBlockHeadingLevel());
+
+        LOG_OUTPUT(L"Changing the presenter's HeadingLevel does not reach the app's TextBlock.");
+        RunOnUIThread([&]()
+        {
+            xaml_automation::AutomationProperties::SetHeadingLevel(presenter, xaml_automation_peers::AutomationHeadingLevel::Level3);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<int>(xaml_automation_peers::AutomationHeadingLevel::None), getAppTextBlockHeadingLevel());
+
+        LOG_OUTPUT(L"Clearing ContentTemplate while a template selector changes the presenter's HeadingLevel does not reach the old app TextBlock.");
+        RunOnUIThread([&]()
+        {
+            presenter->ContentTemplateSelector = ref new HeadingLevelChangingSelector();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            presenter->ContentTemplate = nullptr;
+            VERIFY_ARE_EQUAL(static_cast<int>(xaml_automation_peers::AutomationHeadingLevel::Level5), static_cast<int>(xaml_automation::AutomationProperties::GetHeadingLevel(presenter)));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<int>(xaml_automation_peers::AutomationHeadingLevel::None), getAppTextBlockHeadingLevel());
+
+        LOG_OUTPUT(L"The TextBlock created for the default template afterwards gets the presenter's HeadingLevel.");
+        HEADINGLEVELID headingLevel = 0;
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            Automation::AutomationClient::UIAElementInfo uiaInfo;
+            uiaInfo.m_Name = L"AppTemplateText";
+            auto automationClientManager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromInfo(uiaInfo);
+            wrl::ComPtr<IUIAutomationElement> element;
+            automationClientManager->GetCurrentUIAutomationElement(&element);
+            VERIFY_IS_NOT_NULL(element.Get());
+            if (!element) { return; }
+
+            wrl::ComPtr<IUIAutomationElement8> element8;
+            VERIFY_SUCCEEDED(element.As(&element8));
+            VERIFY_SUCCEEDED(element8->get_CurrentHeadingLevel(&headingLevel));
+        });
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel5), headingLevel);
+    }
+
     void HeadingLevelIntegrationTests::ExecuteScenarios(TestCase tc)
     {
         VerifyAutomationPropertiesMarkup(tc);
