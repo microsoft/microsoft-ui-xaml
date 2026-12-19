@@ -1,0 +1,795 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#include "precomp.h"
+
+#include "ModernResourceProviderUnitTests.h"
+
+#include <XamlLogging.h>
+#include <ModernResourceProvider.h>
+#include <UriXStringGetters.h>
+#include <winuri.h>
+#include <wrl.h>
+#include <algorithm>
+#include <cwctype>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Parser {
+
+namespace
+{
+    class FakeResourceContext final : public wrl::RuntimeClass<
+        wrl::RuntimeClassFlags<wrl::WinRtClassicComMix>,
+        mwar::IResourceContext>
+    {
+    public:
+        IFACEMETHODIMP get_QualifierValues(
+            __FIMap_2_HSTRING_HSTRING** /*value*/) override
+        {
+            return E_NOTIMPL;
+        }
+    };
+
+    class FakeResourceCandidate final : public wrl::RuntimeClass<
+        wrl::RuntimeClassFlags<wrl::WinRtClassicComMix>,
+        mwar::IResourceCandidate>
+    {
+    public:
+        explicit FakeResourceCandidate(std::wstring value, mwar::ResourceCandidateKind kind = mwar::ResourceCandidateKind_String)
+            : m_value(std::move(value))
+            , m_kind(kind)
+        {
+        }
+
+        IFACEMETHODIMP get_ValueAsString(HSTRING* value) override
+        {
+            return WindowsCreateString(m_value.c_str(), static_cast<UINT32>(m_value.size()), value);
+        }
+
+        IFACEMETHODIMP get_ValueAsBytes(UINT32* /*valueLength*/, BYTE** /*value*/) override
+        {
+            return E_NOTIMPL;
+        }
+
+        IFACEMETHODIMP get_Kind(mwar::ResourceCandidateKind* value) override
+        {
+            *value = m_kind;
+            return S_OK;
+        }
+
+        IFACEMETHODIMP get_QualifierValues(__FIMapView_2_HSTRING_HSTRING** /*value*/) override
+        {
+            return E_NOTIMPL;
+        }
+
+    private:
+        std::wstring m_value;
+        mwar::ResourceCandidateKind m_kind;
+    };
+
+    class FakeNamedCandidatePair final : public wrl::RuntimeClass<
+        wrl::RuntimeClassFlags<wrl::WinRtClassicComMix>,
+        wfc::IKeyValuePair<HSTRING, mwar::ResourceCandidate*>>
+    {
+    public:
+        FakeNamedCandidatePair(std::wstring key, wrl::ComPtr<mwar::IResourceCandidate> value)
+            : m_key(std::move(key))
+            , m_value(std::move(value))
+        {
+        }
+
+        IFACEMETHODIMP get_Key(HSTRING* key) override
+        {
+            return WindowsCreateString(m_key.c_str(), static_cast<UINT32>(m_key.size()), key);
+        }
+
+        IFACEMETHODIMP get_Value(mwar::IResourceCandidate** value) override
+        {
+            return m_value.CopyTo(value);
+        }
+
+    private:
+        std::wstring m_key;
+        wrl::ComPtr<mwar::IResourceCandidate> m_value;
+    };
+
+    class FakeResourceMap final : public wrl::RuntimeClass<
+        wrl::RuntimeClassFlags<wrl::WinRtClassicComMix>,
+        mwar::IResourceMap>
+    {
+    public:
+        explicit FakeResourceMap(std::wstring rootMapName = {})
+            : m_rootMapName(ToLower(std::move(rootMapName)))
+        {
+        }
+
+        void AddFile(std::wstring key, std::wstring value)
+        {
+            auto loweredKey = ToLower(std::move(key));
+            m_files.insert_or_assign(std::move(loweredKey), std::move(value));
+        }
+
+        void AddSubtree(std::wstring subtreePath, std::vector<std::pair<std::wstring, std::wstring>> entries)
+        {
+            auto loweredPath = ToLower(std::move(subtreePath));
+            m_subtrees.insert_or_assign(std::move(loweredPath), std::move(entries));
+        }
+
+        void SetExpectedContext(mwar::IResourceContext* expectedContext)
+        {
+            m_expectedContext = expectedContext;
+        }
+
+        void SetFailLookup(HRESULT hr)
+        {
+            m_failLookupHr = hr;
+        }
+
+        const std::vector<std::wstring>& QueriedKeys() const { return m_queriedKeys; }
+        const std::vector<std::wstring>& QueriedSubtrees() const { return m_queriedSubtrees; }
+
+        void ResetQueries()
+        {
+            m_queriedKeys.clear();
+            m_queriedSubtrees.clear();
+        }
+
+        IFACEMETHODIMP get_ResourceCount(UINT32* value) override
+        {
+            *value = static_cast<UINT32>(m_subtreeEntries.size());
+            return S_OK;
+        }
+
+        IFACEMETHODIMP GetSubtree(HSTRING /*reference*/, mwar::IResourceMap** /*result*/) override
+        {
+            return E_NOTIMPL;
+        }
+
+        IFACEMETHODIMP TryGetSubtree(HSTRING reference, mwar::IResourceMap** result) override
+        {
+            *result = nullptr;
+            std::wstring key(WindowsGetStringRawBuffer(reference, nullptr));
+            m_queriedSubtrees.push_back(key);
+
+            if (FAILED(m_failLookupHr))
+            {
+                return m_failLookupHr;
+            }
+
+            if (!MatchesRootMapAuthority(key))
+            {
+                return S_OK;
+            }
+
+            auto it = m_subtrees.find(ToLower(key));
+            if (it == m_subtrees.end())
+            {
+                return S_OK;
+            }
+
+            auto child = wrl::Make<FakeResourceMap>();
+            child->m_subtreeEntries = it->second;
+            child->m_expectedContext = m_expectedContext;
+            *result = child.Detach();
+            return S_OK;
+        }
+
+        IFACEMETHODIMP GetValue(HSTRING /*resource*/, mwar::IResourceCandidate** /*result*/) override
+        {
+            return E_NOTIMPL;
+        }
+
+        IFACEMETHODIMP GetValueWithContext(
+            HSTRING /*resource*/,
+            mwar::IResourceContext* /*context*/,
+            mwar::IResourceCandidate** /*result*/) override
+        {
+            return E_NOTIMPL;
+        }
+
+        IFACEMETHODIMP GetValueByIndex(
+            UINT32 /*index*/,
+            wfc::IKeyValuePair<HSTRING, mwar::ResourceCandidate*>** /*result*/) override
+        {
+            return E_NOTIMPL;
+        }
+
+        IFACEMETHODIMP GetValueByIndexWithContext(
+            UINT32 index,
+            mwar::IResourceContext* context,
+            wfc::IKeyValuePair<HSTRING, mwar::ResourceCandidate*>** result) override
+        {
+            *result = nullptr;
+            if (m_expectedContext && context != m_expectedContext)
+            {
+                return E_INVALIDARG;
+            }
+            if (index >= m_subtreeEntries.size())
+            {
+                return E_BOUNDS;
+            }
+
+            auto candidate = wrl::Make<FakeResourceCandidate>(m_subtreeEntries[index].second);
+            auto pair = wrl::Make<FakeNamedCandidatePair>(m_subtreeEntries[index].first, candidate);
+            *result = pair.Detach();
+            return S_OK;
+        }
+
+        IFACEMETHODIMP TryGetValue(HSTRING /*resource*/, mwar::IResourceCandidate** /*result*/) override
+        {
+            return E_NOTIMPL;
+        }
+
+        IFACEMETHODIMP TryGetValueWithContext(
+            HSTRING resource,
+            mwar::IResourceContext* context,
+            mwar::IResourceCandidate** result) override
+        {
+            *result = nullptr;
+            std::wstring key(WindowsGetStringRawBuffer(resource, nullptr));
+            m_queriedKeys.push_back(key);
+
+            if (m_expectedContext && context != m_expectedContext)
+            {
+                return E_INVALIDARG;
+            }
+
+            if (FAILED(m_failLookupHr))
+            {
+                return m_failLookupHr;
+            }
+
+            if (!MatchesRootMapAuthority(key))
+            {
+                return S_OK;
+            }
+
+            auto it = m_files.find(ToLower(key));
+            if (it == m_files.end())
+            {
+                return S_OK;
+            }
+
+            auto candidate = wrl::Make<FakeResourceCandidate>(it->second, mwar::ResourceCandidateKind_FilePath);
+            *result = candidate.Detach();
+            return S_OK;
+        }
+
+    private:
+        static std::wstring ToLower(std::wstring value)
+        {
+            std::transform(value.begin(), value.end(), value.begin(), [](wchar_t ch) {
+                return static_cast<wchar_t>(std::towlower(ch));
+            });
+            return value;
+        }
+
+        // Mirrors MRTCore's PriFile::GetResourceMapById: when an explicit ms-resource://<map>/...
+        // authority is supplied, only a PRI containing that root map (case-insensitively) matches.
+        bool MatchesRootMapAuthority(const std::wstring& key) const
+        {
+            if (m_rootMapName.empty())
+            {
+                return true;
+            }
+
+            constexpr wchar_t scheme[] = L"ms-resource://";
+            constexpr size_t schemeLen = ARRAYSIZE(scheme) - 1;
+            const std::wstring lowered = ToLower(key);
+            if (lowered.compare(0, schemeLen, scheme) != 0)
+            {
+                return true;
+            }
+
+            const size_t slashPos = lowered.find(L'/', schemeLen);
+            if (slashPos == std::wstring::npos || slashPos == schemeLen)
+            {
+                return true;
+            }
+
+            const std::wstring authority = lowered.substr(schemeLen, slashPos - schemeLen);
+            return authority == m_rootMapName;
+        }
+
+        std::wstring m_rootMapName;
+        std::map<std::wstring, std::wstring> m_files;
+        std::map<std::wstring, std::vector<std::pair<std::wstring, std::wstring>>> m_subtrees;
+        std::vector<std::pair<std::wstring, std::wstring>> m_subtreeEntries;
+        std::vector<std::wstring> m_queriedKeys;
+        std::vector<std::wstring> m_queriedSubtrees;
+        mwar::IResourceContext* m_expectedContext = nullptr;
+        HRESULT m_failLookupHr = S_OK;
+    };
+
+    class FakeResourceManager final : public wrl::RuntimeClass<
+        wrl::RuntimeClassFlags<wrl::WinRtClassicComMix>,
+        mwar::IResourceManager>
+    {
+    public:
+        explicit FakeResourceManager(std::wstring rootMapName = {})
+            : m_map(wrl::Make<FakeResourceMap>(std::move(rootMapName)))
+            , m_context(wrl::Make<FakeResourceContext>())
+        {
+            m_map->SetExpectedContext(m_context.Get());
+        }
+
+        FakeResourceMap* Map() const { return m_map.Get(); }
+        mwar::IResourceContext* Context() const { return m_context.Get(); }
+
+        void SetFailGetMainResourceMap(HRESULT hr)
+        {
+            m_failGetMainResourceMapHr = hr;
+        }
+
+        IFACEMETHODIMP get_MainResourceMap(mwar::IResourceMap** value) override
+        {
+            *value = nullptr;
+            if (FAILED(m_failGetMainResourceMapHr))
+            {
+                return m_failGetMainResourceMapHr;
+            }
+            return m_map.CopyTo(value);
+        }
+
+        IFACEMETHODIMP CreateResourceContext(mwar::IResourceContext** result) override
+        {
+            return m_context.CopyTo(result);
+        }
+
+        IFACEMETHODIMP add_ResourceNotFound(
+            __FITypedEventHandler_2_Microsoft__CWindows__CApplicationModel__CResources__CResourceManager_Microsoft__CWindows__CApplicationModel__CResources__CResourceNotFoundEventArgs* /*handler*/,
+            EventRegistrationToken* /*token*/) override
+        {
+            return E_NOTIMPL;
+        }
+
+        IFACEMETHODIMP remove_ResourceNotFound(EventRegistrationToken /*token*/) override
+        {
+            return E_NOTIMPL;
+        }
+
+    private:
+        wrl::ComPtr<FakeResourceMap> m_map;
+        wrl::ComPtr<FakeResourceContext> m_context;
+        HRESULT m_failGetMainResourceMapHr = S_OK;
+    };
+
+    xref_ptr<IPALUri> CreateMsResourceUri(const wchar_t* uriString)
+    {
+        xref_ptr<IPALUri> uri;
+        VERIFY_SUCCEEDED(CWinUriFactory::Create(static_cast<XUINT32>(wcslen(uriString)), uriString, uri.ReleaseAndGetAddressOf()));
+
+        xstring_ptr scheme;
+        VERIFY_SUCCEEDED(UriXStringGetters::GetScheme(uri.get(), &scheme));
+        if (scheme.Equals(XSTRING_PTR_EPHEMERAL(L"ms-appx"), xstrCompareCaseInsensitive))
+        {
+            xref_ptr<IPALUri> transformed;
+            VERIFY_SUCCEEDED(uri->TransformToMsResourceUri(transformed.ReleaseAndGetAddressOf()));
+            return transformed;
+        }
+
+        return uri;
+    }
+
+    xref_ptr<ModernResourceProvider> CreateProvider(
+        FakeResourceManager* appManager,
+        FakeResourceManager* frameworkManager = nullptr)
+    {
+        xref_ptr<ModernResourceProvider> provider;
+        VERIFY_SUCCEEDED(ModernResourceProvider::CreateForTesting(
+            appManager,
+            appManager ? appManager->Context() : nullptr,
+            frameworkManager,
+            frameworkManager ? frameworkManager->Context() : nullptr,
+            provider.ReleaseAndGetAddressOf()));
+        return provider;
+    }
+
+    std::wstring ReadResourceFilePath(IPALResource* resource)
+    {
+        VERIFY_IS_NOT_NULL(resource);
+        xstring_ptr filePath;
+        VERIFY_SUCCEEDED(resource->TryGetFilePath(&filePath));
+        return std::wstring(filePath.GetBuffer());
+    }
+}
+
+    void ModernResourceProviderUnitTests::FrameworkPackageSubcomponentFilesResolveFromFrameworkPri()
+    {
+        auto appManager = wrl::Make<FakeResourceManager>();
+        auto frameworkManager = wrl::Make<FakeResourceManager>();
+
+        const std::pair<const wchar_t*, const wchar_t*> cases[] = {
+            { L"ms-appx:///Microsoft.UI.Xaml/Themes/themeresources.xaml",
+              L"Files/Microsoft.UI.Xaml/Themes/themeresources.xaml" },
+            { L"ms-appx:///Microsoft.UI.Xaml.Controls.Charts/Themes/ThemeResources.xaml",
+              L"Files/Microsoft.UI.Xaml.Controls.Charts/Themes/ThemeResources.xaml" },
+            { L"ms-appx:///Microsoft.UI.Xaml.Controls.Charts/Themes/Generic.xaml",
+              L"Files/Microsoft.UI.Xaml.Controls.Charts/Themes/Generic.xaml" },
+            { L"ms-appx:///Microsoft.UI.Xaml.Controls.Tabular/Themes/themeresources.xaml",
+              L"Files/Microsoft.UI.Xaml.Controls.Tabular/Themes/themeresources.xaml" },
+            { L"ms-appx:///Microsoft.UI.Xaml.Controls.Tabular/Themes/generic.xaml",
+              L"Files/Microsoft.UI.Xaml.Controls.Tabular/Themes/generic.xaml" },
+            { L"ms-appx:///Microsoft.UI.Xaml.Controls.Inking/Themes/Generic.xaml",
+              L"Files/Microsoft.UI.Xaml.Controls.Inking/Themes/Generic.xaml" },
+            { L"ms-appx:///microsoft.ui.xaml.controls.charts/themes/themeresources.xaml",
+              L"Files/microsoft.ui.xaml.controls.charts/themes/themeresources.xaml" },
+        };
+
+        for (const auto& c : cases)
+        {
+            frameworkManager->Map()->AddFile(c.second, L"from-framework");
+            appManager->Map()->AddFile(c.second, L"from-app");
+        }
+
+        auto provider = CreateProvider(appManager.Get(), frameworkManager.Get());
+
+        for (const auto& c : cases)
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+
+            auto uri = CreateMsResourceUri(c.first);
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+
+            VERIFY_ARE_EQUAL(std::wstring(L"from-framework"), ReadResourceFilePath(resource.get()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedKeys().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), appManager->Map()->QueriedKeys().size());
+        }
+    }
+
+    void ModernResourceProviderUnitTests::FrameworkPackageMissFallsBackToAppPri()
+    {
+        auto appManager = wrl::Make<FakeResourceManager>();
+        auto frameworkManager = wrl::Make<FakeResourceManager>();
+
+        // Resource under Microsoft.UI.Xaml.* that only exists in the app's PRI (e.g. DXamlCore's
+        // Microsoft.UI.Xaml.Controls/Themes/generic.xaml or an extension library bundled in App.pri).
+        const wchar_t* uriStr = L"ms-appx:///Microsoft.UI.Xaml.Controls/Themes/generic.xaml";
+        const wchar_t* mrtKey = L"Files/Microsoft.UI.Xaml.Controls/Themes/generic.xaml";
+        appManager->Map()->AddFile(mrtKey, L"from-app-fallback");
+
+        auto provider = CreateProvider(appManager.Get(), frameworkManager.Get());
+
+        // Case 1: Framework PRI returns S_OK with nullptr candidate -> falls back to app PRI.
+        {
+            auto uri = CreateMsResourceUri(uriStr);
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+            VERIFY_ARE_EQUAL(std::wstring(L"from-app-fallback"), ReadResourceFilePath(resource.get()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedKeys().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
+        }
+
+        // Case 2: Framework PRI TryGetValueWithContext returns a failing HRESULT -> still falls back to app PRI.
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            frameworkManager->Map()->SetFailLookup(E_FAIL);
+
+            auto uri = CreateMsResourceUri(uriStr);
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+            VERIFY_ARE_EQUAL(std::wstring(L"from-app-fallback"), ReadResourceFilePath(resource.get()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedKeys().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
+            frameworkManager->Map()->SetFailLookup(S_OK);
+        }
+
+        // Case 3: Framework get_MainResourceMap returns a failing HRESULT -> still falls back to app PRI.
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            frameworkManager->SetFailGetMainResourceMap(E_FAIL);
+
+            auto uri = CreateMsResourceUri(uriStr);
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+            VERIFY_ARE_EQUAL(std::wstring(L"from-app-fallback"), ReadResourceFilePath(resource.get()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedKeys().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
+            frameworkManager->SetFailGetMainResourceMap(S_OK);
+        }
+    }
+
+    void ModernResourceProviderUnitTests::NonFrameworkResourcesSkipFrameworkPri()
+    {
+        auto appManager = wrl::Make<FakeResourceManager>();
+        auto frameworkManager = wrl::Make<FakeResourceManager>();
+
+        const std::pair<const wchar_t*, const wchar_t*> cases[] = {
+            { L"ms-appx:///MainPage.xaml",
+              L"Files/MainPage.xaml" },
+            { L"ms-appx:///Themes/Generic.xaml",
+              L"Files/Themes/Generic.xaml" },
+            { L"ms-appx:///Microsoft.UI.XamlExtra/Themes/Generic.xaml",
+              L"Files/Microsoft.UI.XamlExtra/Themes/Generic.xaml" },
+            { L"ms-appx:///Microsoft.UI.Xaml.",
+              L"Files/Microsoft.UI.Xaml." },
+            { L"ms-appx:///Microsoft.UI.Xaml/",
+              L"Files/Microsoft.UI.Xaml/" },
+        };
+
+        for (const auto& c : cases)
+        {
+            appManager->Map()->AddFile(c.second, L"from-app");
+            frameworkManager->Map()->AddFile(c.second, L"wrong-framework");
+        }
+
+        auto provider = CreateProvider(appManager.Get(), frameworkManager.Get());
+
+        for (const auto& c : cases)
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+
+            auto uri = CreateMsResourceUri(c.first);
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+
+            VERIFY_ARE_EQUAL(std::wstring(L"from-app"), ReadResourceFilePath(resource.get()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedKeys().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
+        }
+    }
+
+    void ModernResourceProviderUnitTests::SelfContainedUsesAppPriDirectly()
+    {
+        auto appManager = wrl::Make<FakeResourceManager>();
+        appManager->Map()->AddFile(
+            L"Files/Microsoft.UI.Xaml.Controls.Charts/Themes/ThemeResources.xaml",
+            L"from-self-contained-app");
+
+        auto provider = CreateProvider(appManager.Get());
+
+        auto uri = CreateMsResourceUri(L"ms-appx:///Microsoft.UI.Xaml.Controls.Charts/Themes/ThemeResources.xaml");
+        xref_ptr<IPALResource> resource;
+        VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+        VERIFY_ARE_EQUAL(std::wstring(L"from-self-contained-app"), ReadResourceFilePath(resource.get()));
+    }
+
+    void ModernResourceProviderUnitTests::GetPropertyBagRoutesFrameworkResourcesAndFallsBackToAppPri()
+    {
+        auto appManager = wrl::Make<FakeResourceManager>();
+        auto frameworkManager = wrl::Make<FakeResourceManager>(L"Microsoft.WindowsAppRuntime.2");
+
+        frameworkManager->Map()->AddSubtree(
+            L"ms-resource:///Microsoft.UI.Xaml/Resources/CoreUid",
+            { { L"Text", L"fw-core" } });
+        frameworkManager->Map()->AddSubtree(
+            L"ms-resource:///Microsoft.UI.Xaml.Controls.Tabular/Resources/TableUid",
+            { { L"Text", L"fw-tabular" } });
+        appManager->Map()->AddSubtree(
+            L"ms-resource:///Microsoft.UI.Xaml.Controls.Custom/Resources/AppUid",
+            { { L"Text", L"app-fallback" } });
+        appManager->Map()->AddSubtree(
+            L"ms-resource:///MyApp/Resources/PageUid",
+            { { L"Text", L"app-direct" } });
+        appManager->Map()->AddSubtree(
+            L"ms-resource://CustomLib/Microsoft.UI.Xaml/Resources/NamedUid",
+            { { L"Text", L"app-named" } });
+        appManager->Map()->AddSubtree(
+            L"ms-resource://Microsoft.UI.Xaml/Resources/NamedWinUiUid",
+            { { L"Text", L"app-named-winui" } });
+
+        auto provider = CreateProvider(appManager.Get(), frameworkManager.Get());
+
+        // 1. Core WinUI framework x:Uid resolves from framework PRI without querying app PRI.
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            auto uri = CreateMsResourceUri(L"ms-resource:///Microsoft.UI.Xaml/Resources/CoreUid");
+            PropertyBag bag;
+            VERIFY_SUCCEEDED(provider->GetPropertyBag(uri.get(), bag));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), bag.size());
+            VERIFY_ARE_EQUAL(std::wstring(L"fw-core"), std::wstring(bag[0].second.GetBuffer()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedSubtrees().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), appManager->Map()->QueriedSubtrees().size());
+        }
+
+        // 2. Split WinUI component (Tabular) x:Uid resolves from framework PRI.
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            auto uri = CreateMsResourceUri(L"ms-resource:///Microsoft.UI.Xaml.Controls.Tabular/Resources/TableUid");
+            PropertyBag bag;
+            VERIFY_SUCCEEDED(provider->GetPropertyBag(uri.get(), bag));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), bag.size());
+            VERIFY_ARE_EQUAL(std::wstring(L"fw-tabular"), std::wstring(bag[0].second.GetBuffer()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedSubtrees().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), appManager->Map()->QueriedSubtrees().size());
+        }
+
+        // 3. Miss, TryGetSubtree failure, and get_MainResourceMap failure in framework PRI fall back to app PRI.
+        {
+            auto uri = CreateMsResourceUri(L"ms-resource:///Microsoft.UI.Xaml.Controls.Custom/Resources/AppUid");
+
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            PropertyBag bag;
+            VERIFY_SUCCEEDED(provider->GetPropertyBag(uri.get(), bag));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), bag.size());
+            VERIFY_ARE_EQUAL(std::wstring(L"app-fallback"), std::wstring(bag[0].second.GetBuffer()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedSubtrees().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedSubtrees().size());
+
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            frameworkManager->Map()->SetFailLookup(E_FAIL);
+            bag.clear();
+            VERIFY_SUCCEEDED(provider->GetPropertyBag(uri.get(), bag));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), bag.size());
+            VERIFY_ARE_EQUAL(std::wstring(L"app-fallback"), std::wstring(bag[0].second.GetBuffer()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedSubtrees().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedSubtrees().size());
+            frameworkManager->Map()->SetFailLookup(S_OK);
+
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            frameworkManager->SetFailGetMainResourceMap(E_FAIL);
+            bag.clear();
+            VERIFY_SUCCEEDED(provider->GetPropertyBag(uri.get(), bag));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), bag.size());
+            VERIFY_ARE_EQUAL(std::wstring(L"app-fallback"), std::wstring(bag[0].second.GetBuffer()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedSubtrees().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedSubtrees().size());
+            frameworkManager->SetFailGetMainResourceMap(S_OK);
+        }
+
+        // 4. Non-WinUI paths skip framework PRI completely.
+        for (const auto& pair : std::vector<std::pair<const wchar_t*, const wchar_t*>>{
+                 { L"ms-resource:///MyApp/Resources/PageUid", L"app-direct" },
+                 { L"ms-resource://Microsoft.UI.Xaml/Resources/NamedWinUiUid", L"app-named-winui" },
+             })
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            auto uri = CreateMsResourceUri(pair.first);
+            PropertyBag bag;
+            VERIFY_SUCCEEDED(provider->GetPropertyBag(uri.get(), bag));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), bag.size());
+            VERIFY_ARE_EQUAL(std::wstring(pair.second), std::wstring(bag[0].second.GetBuffer()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedSubtrees().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedSubtrees().size());
+        }
+
+        // 5. Unrelated named map under Microsoft.UI.Xaml misses framework PRI authority check and falls back to app PRI.
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            auto uri = CreateMsResourceUri(L"ms-resource://CustomLib/Microsoft.UI.Xaml/Resources/NamedUid");
+            PropertyBag bag;
+            VERIFY_SUCCEEDED(provider->GetPropertyBag(uri.get(), bag));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), bag.size());
+            VERIFY_ARE_EQUAL(std::wstring(L"app-named"), std::wstring(bag[0].second.GetBuffer()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedSubtrees().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedSubtrees().size());
+        }
+    }
+
+    void ModernResourceProviderUnitTests::NamedFrameworkResourceMapResolvesAndIsolatesOtherMaps()
+    {
+        auto appManager = wrl::Make<FakeResourceManager>();
+        // Models both standard Microsoft.WindowsAppRuntime.2 and repacked CBS packages
+        // (Microsoft.WindowsAppRuntime.CBS.2 / Microsoft.WindowsAppRuntime.CBS), whose
+        // resources.pri root ResourceMap is "Microsoft.WindowsAppRuntime.2".
+        auto frameworkManager = wrl::Make<FakeResourceManager>(L"Microsoft.WindowsAppRuntime.2");
+
+        const wchar_t* fwCoreThemeKey = L"ms-resource://Microsoft.WindowsAppRuntime.2/Files/Microsoft.UI.Xaml/Themes/themeresources.xbf";
+        const wchar_t* fwCoreThemeLowerKey = L"ms-resource://microsoft.windowsappruntime.2/Files/Microsoft.UI.Xaml/Themes/themeresources.xbf";
+        const wchar_t* cbsIdentityKey = L"ms-resource://Microsoft.WindowsAppRuntime.CBS.2/Files/Microsoft.UI.Xaml/Themes/themeresources.xbf";
+        const wchar_t* otherVersionKey = L"ms-resource://Microsoft.WindowsAppRuntime.1.8/Files/Microsoft.UI.Xaml/Themes/themeresources.xbf";
+        const wchar_t* customMapKey = L"ms-resource://CustomMap/Files/Microsoft.UI.Xaml.Controls.Charts/Themes/ThemeResources.xaml";
+
+        frameworkManager->Map()->AddFile(fwCoreThemeKey, L"from-framework-named");
+        // Seed mismatched authorities in frameworkManager too so the test proves authority isolation
+        // rejects them rather than relying on an empty map.
+        frameworkManager->Map()->AddFile(cbsIdentityKey, L"wrong-cbs-authority");
+        frameworkManager->Map()->AddFile(otherVersionKey, L"wrong-framework-version");
+        frameworkManager->Map()->AddFile(customMapKey, L"wrong-framework-custom");
+
+        appManager->Map()->AddFile(cbsIdentityKey, L"from-app-cbs-authority");
+        appManager->Map()->AddFile(otherVersionKey, L"from-app-other-version");
+        appManager->Map()->AddFile(customMapKey, L"from-app-custom");
+
+        frameworkManager->Map()->AddSubtree(
+            L"ms-resource://Microsoft.WindowsAppRuntime.2/Microsoft.UI.Xaml/Resources/CoreUid",
+            { { L"Text", L"fw-named-uid" } });
+        frameworkManager->Map()->AddSubtree(
+            L"ms-resource://Microsoft.WindowsAppRuntime.1.8/Microsoft.UI.Xaml/Resources/CoreUid",
+            { { L"Text", L"wrong-other-version-uid" } });
+        appManager->Map()->AddSubtree(
+            L"ms-resource://Microsoft.WindowsAppRuntime.1.8/Microsoft.UI.Xaml/Resources/CoreUid",
+            { { L"Text", L"app-other-version-uid" } });
+
+        auto provider = CreateProvider(appManager.Get(), frameworkManager.Get());
+
+        // 1. Named framework map URIs (exact and case-insensitive) resolve from framework PRI
+        // without querying app PRI.
+        for (const wchar_t* uriStr : { fwCoreThemeKey, fwCoreThemeLowerKey })
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+
+            auto uri = CreateMsResourceUri(uriStr);
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+            VERIFY_ARE_EQUAL(std::wstring(L"from-framework-named"), ReadResourceFilePath(resource.get()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedKeys().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), appManager->Map()->QueriedKeys().size());
+        }
+
+        // 2. Mismatched named maps (other framework version, non-existent CBS authority, custom map)
+        // miss framework PRI authority check and fall back to app PRI.
+        for (const auto& c : std::vector<std::pair<const wchar_t*, const wchar_t*>>{
+                 { cbsIdentityKey, L"from-app-cbs-authority" },
+                 { otherVersionKey, L"from-app-other-version" },
+                 { customMapKey, L"from-app-custom" },
+             })
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+
+            auto uri = CreateMsResourceUri(c.first);
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+            VERIFY_ARE_EQUAL(std::wstring(c.second), ReadResourceFilePath(resource.get()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedKeys().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
+        }
+
+        // 3. GetPropertyBag resolves the framework's own named map from framework PRI while isolating other versions.
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            auto uri = CreateMsResourceUri(L"ms-resource://Microsoft.WindowsAppRuntime.2/Microsoft.UI.Xaml/Resources/CoreUid");
+            PropertyBag bag;
+            VERIFY_SUCCEEDED(provider->GetPropertyBag(uri.get(), bag));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), bag.size());
+            VERIFY_ARE_EQUAL(std::wstring(L"fw-named-uid"), std::wstring(bag[0].second.GetBuffer()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedSubtrees().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), appManager->Map()->QueriedSubtrees().size());
+        }
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            auto uri = CreateMsResourceUri(L"ms-resource://Microsoft.WindowsAppRuntime.1.8/Microsoft.UI.Xaml/Resources/CoreUid");
+            PropertyBag bag;
+            VERIFY_SUCCEEDED(provider->GetPropertyBag(uri.get(), bag));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), bag.size());
+            VERIFY_ARE_EQUAL(std::wstring(L"app-other-version-uid"), std::wstring(bag[0].second.GetBuffer()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedSubtrees().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedSubtrees().size());
+        }
+    }
+
+    void ModernResourceProviderUnitTests::CreateForTestingValidatesArgumentsAndGuardsNullCore()
+    {
+        auto appManager = wrl::Make<FakeResourceManager>();
+        auto frameworkManager = wrl::Make<FakeResourceManager>();
+        xref_ptr<ModernResourceProvider> provider;
+
+        VERIFY_ARE_EQUAL(E_POINTER, ModernResourceProvider::CreateForTesting(
+            appManager.Get(), appManager->Context(), nullptr, nullptr, nullptr));
+
+        VERIFY_ARE_EQUAL(E_INVALIDARG, ModernResourceProvider::CreateForTesting(
+            appManager.Get(), nullptr, nullptr, nullptr, provider.ReleaseAndGetAddressOf()));
+        VERIFY_IS_NULL(provider.get());
+
+        VERIFY_ARE_EQUAL(E_INVALIDARG, ModernResourceProvider::CreateForTesting(
+            nullptr, appManager->Context(), nullptr, nullptr, provider.ReleaseAndGetAddressOf()));
+        VERIFY_IS_NULL(provider.get());
+
+        VERIFY_ARE_EQUAL(E_INVALIDARG, ModernResourceProvider::CreateForTesting(
+            appManager.Get(), appManager->Context(), frameworkManager.Get(), nullptr, provider.ReleaseAndGetAddressOf()));
+        VERIFY_IS_NULL(provider.get());
+
+        VERIFY_SUCCEEDED(ModernResourceProvider::CreateForTesting(
+            appManager.Get(), appManager->Context(), nullptr, nullptr, provider.ReleaseAndGetAddressOf()));
+        VERIFY_ARE_EQUAL(E_POINTER, provider->NotifyThemeChanged());
+    }
+
+} } } } }

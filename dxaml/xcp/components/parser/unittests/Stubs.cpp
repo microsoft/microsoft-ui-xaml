@@ -29,6 +29,8 @@
 #include <XamlQualifiedObject.h>
 #include <XamlSchemaContext.h>
 #include <ObjectWriterRuntimeEncoder.h>
+#include <CommonResourceProvider.h>
+#include <FxCallbacks.h>
 
 using namespace DirectUI;
 using namespace xaml_interop;
@@ -63,6 +65,40 @@ namespace Parser
         IFC_RETURN(encoder->Initialize());
         spRuntime = std::static_pointer_cast<ObjectWriterCommonRuntime>(std::move(encoder));
         return S_OK;
+    }
+}
+
+_Check_return_ HRESULT CommonResourceProvider::Create(_Outptr_ CommonResourceProvider** ppResourceProvider)
+{
+    *ppResourceProvider = nullptr;
+    return E_NOTIMPL;
+}
+
+_Check_return_ HRESULT CommonResourceProvider::TryGetLocalResource(
+    _In_ IPALUri* /*pResourceUri*/,
+    _Outptr_result_maybenull_ IPALResource** ppResource)
+{
+    *ppResource = nullptr;
+    return E_NOTIMPL;
+}
+
+_Check_return_ HRESULT CommonResourceProvider::SetScaleFactor(XUINT32 /*ulScaleFactor*/)
+{
+    return E_NOTIMPL;
+}
+
+_Check_return_ HRESULT CommonResourceProvider::SetProcessMUILanguages()
+{
+    return E_NOTIMPL;
+}
+
+namespace FxCallbacks
+{
+    _Check_return_ HRESULT FrameworkApplication_GetResourceManagerOverrideFromApp(
+        _Out_ wrl::ComPtr<mwar::IResourceManager>& resourceManager)
+    {
+        resourceManager.Reset();
+        return E_NOTIMPL;
     }
 }
 
