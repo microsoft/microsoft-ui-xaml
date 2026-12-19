@@ -73,6 +73,69 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(comboBox.XamlRoot).Last();
                 var popupBorder = TestUtilities.FindDescendents<Border>(popup).Where(e => e.Name == "PopupBorder").Single();
                 Verify.AreEqual(new CornerRadius(0, 0, overlayCornerRadius.BottomRight, overlayCornerRadius.BottomLeft), popupBorder.CornerRadius);
+
+                // The dropdown's backdrop has its own corners; they must stay square where PopupBorder meets the text box.
+                var backdropElement = TestUtilities.FindDescendents<SystemBackdropElement>(popupBorder).Single();
+                Verify.AreEqual(popupBorder.CornerRadius, backdropElement.CornerRadius);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyComboBoxDropDownUsesSystemBackdrop()
+        {
+            var comboBox = SetupComboBox();
+            RunOnUIThread.Execute(() =>
+            {
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(comboBox.XamlRoot).Last();
+                var popupBorder = TestUtilities.FindDescendents<Border>(popup).Where(e => e.Name == "PopupBorder").Single();
+                var backdropElement = TestUtilities.FindDescendents<SystemBackdropElement>(popupBorder).Single();
+                var scrollViewer = TestUtilities.FindDescendents<ScrollViewer>(popupBorder).Where(e => e.Name == "ScrollViewer").Single();
+
+                Verify.IsTrue(scrollViewer.Background is SolidColorBrush brush && brush.Color.A == 0, "The dropdown background should be transparent so the backdrop shows through.");
+                Verify.IsTrue(backdropElement.SystemBackdrop is DesktopAcrylicBackdrop, "The dropdown backdrop should be desktop acrylic.");
+                Verify.IsTrue(backdropElement.IsLoaded, "The backdrop should be loaded in the dropdown's popup.");
+                Verify.IsNotNull(backdropElement.XamlRoot, "The backdrop should have a XamlRoot.");
+                // ComboBox finds the ScrollViewer by name now that it isn't PopupBorder's child; without it the dropdown isn't arranged.
+                Verify.IsGreaterThan(comboBox.TemplateSettings.DropDownOpenedHeight, 0.0, "The dropdown should be arranged.");
+                Verify.IsLessThan(global::System.Math.Abs(popupBorder.ActualHeight - comboBox.TemplateSettings.DropDownOpenedHeight), 1.0, "The dropdown should be as tall as its opened height.");
+                comboBox.IsDropDownOpen = false;
+            });
+        }
+
+        [TestMethod]
+        public void VerifyComboBoxDropDownBackgroundLightweightStyling()
+        {
+            ComboBox comboBox = null;
+            RunOnUIThread.Execute(() =>
+            {
+                comboBox = new ComboBox();
+                comboBox.Resources["ComboBoxDropDownBackground"] = new SolidColorBrush(Microsoft.UI.Colors.Red);
+                comboBox.Resources["ComboBoxDropDownSystemBackdrop"] = new MicaBackdrop();
+                comboBox.Items.Add("Item 1");
+                comboBox.Items.Add("Item 2");
+                Content = comboBox;
+                Content.UpdateLayout();
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(comboBox.XamlRoot).Last();
+                var scrollViewer = TestUtilities.FindDescendents<ScrollViewer>(popup).Where(e => e.Name == "ScrollViewer").Single();
+                var backdropElement = TestUtilities.FindDescendents<SystemBackdropElement>(popup).Single();
+                var panel = (Panel)VisualTreeHelper.GetParent(scrollViewer);
+                // The ScrollViewer is drawn after the SystemBackdropElement, so an app's brush covers the backdrop.
+                Verify.IsLessThan(panel.Children.IndexOf(backdropElement), panel.Children.IndexOf(scrollViewer), "The backdrop should be drawn under the ScrollViewer.");
+                Verify.IsTrue(scrollViewer.Background is SolidColorBrush brush && brush.Color == Microsoft.UI.Colors.Red, "The app's dropdown background should be drawn over the backdrop.");
+                Verify.IsTrue(backdropElement.SystemBackdrop is MicaBackdrop, "The app's dropdown backdrop should be used.");
+                comboBox.IsDropDownOpen = false;
             });
         }
 

@@ -8,6 +8,7 @@
 #include "ResourceAccessor.h"
 
 static constexpr auto c_popupBorderName = L"PopupBorder"sv;
+static constexpr auto c_popupBackdropName = L"PopupBackdrop"sv;
 static constexpr auto c_editableTextName = L"EditableText"sv;
 static constexpr auto c_editableTextBorderName = L"BorderElement"sv;
 static constexpr auto c_overlayCornerRadiusKey = L"OverlayCornerRadius"sv;
@@ -113,6 +114,11 @@ void ComboBoxHelper::UpdateCornerRadius(const winrt::ComboBox& comboBox, bool is
         if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, comboBox))
         {
             popupBorder.CornerRadius(popupRadius);
+        }
+
+        if (auto popupBackdrop = GetTemplateChildT<winrt::SystemBackdropElement>(c_popupBackdropName, comboBox))
+        {
+            popupBackdrop.CornerRadius(popupRadius);
         }
 
         if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_editableTextName, comboBox))

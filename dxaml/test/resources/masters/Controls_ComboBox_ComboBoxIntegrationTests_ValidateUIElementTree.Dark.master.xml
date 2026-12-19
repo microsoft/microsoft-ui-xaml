@@ -1641,12 +1641,12 @@
         <Element Type="Microsoft.UI.Xaml.Controls.Border">
           <Property Name="ActualHeight" Value="380" />
           <Property Name="ActualWidth" Value="285" />
-          <Property Name="Background" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+          <Property Name="Background" Value="#00FFFFFF" />
           <Property Name="BackgroundSizing" Value="0" />
           <Property Name="BorderBrush" Value="#33000000" />
           <Property Name="BorderThickness" Value="1,1,1,1" />
           <Property Name="Canvas.Top" Value="0.5" />
-          <Property Name="Child" Value="[Microsoft.UI.Xaml.Controls.ScrollViewer]" />
+          <Property Name="Child" Value="[Microsoft.UI.Xaml.Controls.Grid]" />
           <Property Name="CornerRadius" Value="8,8,8,8" />
           <Property Name="HorizontalAlignment" Value="0" />
           <Property Name="Margin" Value="0,-0.5,0,-1" />
@@ -1659,11 +1659,21 @@
           <Property Name="RenderSize" Value="285x380" />
           <Property Name="Shadow" Value="[Microsoft.UI.Xaml.Media.ThemeShadow]" />
           <Property Name="VerticalAlignment" Value="0" />
+          <Element Type="Microsoft.UI.Xaml.Controls.Grid">
+            <Property Name="ActualHeight" Value="378" />
+            <Property Name="ActualWidth" Value="283" />
+            <Property Name="RenderSize" Value="283x378" />
+            <Element Type="Microsoft.UI.Xaml.Controls.SystemBackdropElement">
+              <Property Name="ActualHeight" Value="378" />
+              <Property Name="ActualWidth" Value="283" />
+              <Property Name="Name" Value="PopupBackdrop" />
+              <Property Name="RenderSize" Value="283x378" />
+            </Element>
           <Element Type="Microsoft.UI.Xaml.Controls.ScrollViewer">
             <Property Name="ActualHeight" Value="378" />
             <Property Name="ActualWidth" Value="283" />
             <Property Name="AutomationProperties.AccessibilityView" Value="0" />
-            <Property Name="Background" Value="#00FFFFFF" />
+            <Property Name="Background" Value="#00000000" />
             <Property Name="BorderBrush" Value="#00FFFFFF" />
             <Property Name="BorderThickness" Value="0,0,0,0" />
             <Property Name="ComputedHorizontalScrollBarVisibility" Value="1" />
@@ -2544,6 +2554,7 @@
                 </Element>
               </Element>
             </Element>
+          </Element>
           </Element>
         </Element>
       </Element>
