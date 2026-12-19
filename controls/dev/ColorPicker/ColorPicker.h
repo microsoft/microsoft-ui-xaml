@@ -64,6 +64,8 @@ private:
     // General TextBox event handlers
     void OnTextBoxGotFocus(winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args);
     void OnTextBoxLostFocus(winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args);
+    void OnNumericTextBoxBeforeTextChanging(winrt::TextBox const& sender, winrt::TextBoxBeforeTextChangingEventArgs const& args);
+    void OnAlphaTextBoxBeforeTextChanging(winrt::TextBox const& sender, winrt::TextBoxBeforeTextChangingEventArgs const& args);
 
     // RGB TextBox event handlers
     void OnRgbTextChanging(winrt::TextBox const& sender, winrt::TextBoxTextChangingEventArgs const& args);

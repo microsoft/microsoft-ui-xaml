@@ -129,6 +129,7 @@ void ColorPicker::OnApplyTemplate()
     if (auto&& redTextBox = m_redTextBox.get())
     {
         redTextBox.TextChanging({ this, &ColorPicker::OnRgbTextChanging });
+        redTextBox.BeforeTextChanging({ this, &ColorPicker::OnNumericTextBoxBeforeTextChanging });
         redTextBox.GotFocus({ this, &ColorPicker::OnTextBoxGotFocus });
         redTextBox.LostFocus({ this, &ColorPicker::OnTextBoxLostFocus });
 
@@ -138,6 +139,7 @@ void ColorPicker::OnApplyTemplate()
     if (auto&& greenTextBox = m_greenTextBox.get())
     {
         greenTextBox.TextChanging({ this, &ColorPicker::OnRgbTextChanging });
+        greenTextBox.BeforeTextChanging({ this, &ColorPicker::OnNumericTextBoxBeforeTextChanging });
         greenTextBox.GotFocus({ this, &ColorPicker::OnTextBoxGotFocus });
         greenTextBox.LostFocus({ this, &ColorPicker::OnTextBoxLostFocus });
 
@@ -147,6 +149,7 @@ void ColorPicker::OnApplyTemplate()
     if (auto&& blueTextBox = m_blueTextBox.get())
     {
         blueTextBox.TextChanging({ this, &ColorPicker::OnRgbTextChanging });
+        blueTextBox.BeforeTextChanging({ this, &ColorPicker::OnNumericTextBoxBeforeTextChanging });
         blueTextBox.GotFocus({ this, &ColorPicker::OnTextBoxGotFocus });
         blueTextBox.LostFocus({ this, &ColorPicker::OnTextBoxLostFocus });
 
@@ -156,6 +159,7 @@ void ColorPicker::OnApplyTemplate()
     if (auto&& hueTextBox = m_hueTextBox.get())
     {
         hueTextBox.TextChanging({ this, &ColorPicker::OnHueTextChanging });
+        hueTextBox.BeforeTextChanging({ this, &ColorPicker::OnNumericTextBoxBeforeTextChanging });
         hueTextBox.GotFocus({ this, &ColorPicker::OnTextBoxGotFocus });
         hueTextBox.LostFocus({ this, &ColorPicker::OnTextBoxLostFocus });
 
@@ -165,6 +169,7 @@ void ColorPicker::OnApplyTemplate()
     if (auto&& saturationTextBox = m_saturationTextBox.get())
     {
         saturationTextBox.TextChanging({ this, &ColorPicker::OnSaturationTextChanging });
+        saturationTextBox.BeforeTextChanging({ this, &ColorPicker::OnNumericTextBoxBeforeTextChanging });
         saturationTextBox.GotFocus({ this, &ColorPicker::OnTextBoxGotFocus });
         saturationTextBox.LostFocus({ this, &ColorPicker::OnTextBoxLostFocus });
 
@@ -174,6 +179,7 @@ void ColorPicker::OnApplyTemplate()
     if (auto&& valueTextBox = m_valueTextBox.get())
     {
         valueTextBox.TextChanging({ this, &ColorPicker::OnValueTextChanging });
+        valueTextBox.BeforeTextChanging({ this, &ColorPicker::OnNumericTextBoxBeforeTextChanging });
         valueTextBox.GotFocus({ this, &ColorPicker::OnTextBoxGotFocus });
         valueTextBox.LostFocus({ this, &ColorPicker::OnTextBoxLostFocus });
 
@@ -183,6 +189,7 @@ void ColorPicker::OnApplyTemplate()
     if (auto&& alphaTextBox = m_alphaTextBox.get())
     {
         alphaTextBox.TextChanging({ this, &ColorPicker::OnAlphaTextChanging });
+        alphaTextBox.BeforeTextChanging({ this, &ColorPicker::OnAlphaTextBoxBeforeTextChanging });
         alphaTextBox.GotFocus({ this, &ColorPicker::OnTextBoxGotFocus });
         alphaTextBox.LostFocus({ this, &ColorPicker::OnTextBoxLostFocus });
 
@@ -815,6 +822,51 @@ void ColorPicker::OnTextBoxLostFocus(winrt::IInspectable const& sender, winrt::R
     // Now that we know that no text box is currently being edited, we'll update all of the color controls
     // in order to clear away any invalid values currently in any text box.
     UpdateColorControls(ColorUpdateReason::ColorPropertyChanged);
+}
+
+namespace
+{
+    // True if every character of the text is a digit from 0 to 9.
+    // If allowTrailingPercent is true, the text may also end in a single '%'.
+    bool ContainsOnlyDigits(std::wstring_view text, bool allowTrailingPercent)
+    {
+        if (allowTrailingPercent && !text.empty() && text.back() == L'%')
+        {
+            text.remove_suffix(1);
+        }
+
+        return std::all_of(text.begin(), text.end(), [](wchar_t ch) { return ch >= L'0' && ch <= L'9'; });
+    }
+}
+
+// The RGB and HSV text boxes only take whole numbers. Reject any other character as it's typed or pasted,
+// instead of accepting it and rolling it back on LostFocus. This way Narrator never announces a value
+// the ColorPicker is going to throw away.
+void ColorPicker::OnNumericTextBoxBeforeTextChanging(winrt::TextBox const& /*sender*/, winrt::TextBoxBeforeTextChangingEventArgs const& args)
+{
+    if (m_updatingControls)
+    {
+        return;
+    }
+
+    if (!ContainsOnlyDigits(args.NewText(), false /* allowTrailingPercent */))
+    {
+        args.Cancel(true);
+    }
+}
+
+// Same as OnNumericTextBoxBeforeTextChanging, but the alpha text box keeps a trailing '%'.
+void ColorPicker::OnAlphaTextBoxBeforeTextChanging(winrt::TextBox const& /*sender*/, winrt::TextBoxBeforeTextChangingEventArgs const& args)
+{
+    if (m_updatingControls)
+    {
+        return;
+    }
+
+    if (!ContainsOnlyDigits(args.NewText(), true /* allowTrailingPercent */))
+    {
+        args.Cancel(true);
+    }
 }
 
 void ColorPicker::OnRgbTextChanging(winrt::TextBox const& sender, winrt::TextBoxTextChangingEventArgs const& /*args*/)
