@@ -161,7 +161,8 @@ dotnet run --project .\WinUIProfiler.Tests -- --animation-tests
 ## Animations tab: active storyboards
 
 The **Animations** tab lists the storyboards running now: those whose latest
-`StoryboardActivity` state is `Active`, longest running first. A storyboard
+`StoryboardActivity` state is `Active` and that no paused, stopped or filling
+ancestor storyboard holds, longest running first. A storyboard
 nobody stops keeps asking the UI thread for frames, a common cause of a "VSync
 leak": the screen looks idle but the UI thread keeps waking up. The tab reads
 only the runtime's animation bookkeeping on `Microsoft-Windows-XAML-Profiler`:
@@ -184,14 +185,20 @@ they happen and observes a running storyboard about once a second. It writes at
 most 512 records a second over all timelines and 64 lifecycle records a run (a
 storyboard's lifecycle operation is two records: `AnimationActivity` and
 `StoryboardActivity`), and counts the rest in `OmittedEvents`, so a storyboard's
-latest state can lag when records were omitted.
+latest state can lag when records were omitted. A running storyboard's next
+observation corrects that within about a second. The operations after which a
+storyboard stops ticking (`StopRequested`, `PauseRequested`, `Unregistered`,
+`Completed` and `BeginFailed`) have no later observation to correct them, so
+the per-run limit never drops them; only the shared rate limit can.
 
 For each active storyboard the tab shows its run and the storyboard it is in,
 when its latest run was first seen `Active` (later than its start when the
 recording began after it), how long it has been active, its latest observation,
 its child count, whether it has an independent animation, and its omitted
-records. Selecting one lists its timelines and its lifecycle records. During a
-live session the tab reads the file again every 2 seconds. The summary also
+records. Selecting one lists its timelines, those last recorded in an earlier
+run (such as ones removed before it restarted) marked and listed last, and its
+lifecycle records. During a live session the tab reads the file again every 2
+seconds, each time from one snapshot, so its panes always agree. The summary also
 counts the storyboards destroyed while active, without being stopped: a
 recording that ends with the app's exit destroys every storyboard, and that
 count shows the ones that ran until then.
@@ -201,9 +208,9 @@ rows:
 
 | View | Rows |
 | --- | --- |
-| `ActiveStoryboards` | Storyboards whose latest state is `Active`, with `ActiveForMs` and `SinceObservedMs` to the end of the recording (`EndMs`). |
-| `StoryboardStates` | Every storyboard: latest run, state and operation, `ActiveSinceMs`, `LastObservedMs`, `LastLiveState` (its latest state other than `Destroyed`) and its place in the tree. |
-| `AnimationTimelines` | Every storyboard and timeline: parent, root, target, property, latest operation and omitted records. Parent and root are its latest record's other than at teardown (`Destroyed` and `WucStopped` report none), so a nested storyboard later started on its own leaves its former parent's tree. Target and property come together from its latest record that names either, so a target name cleared on retargeting stays cleared. |
+| `ActiveStoryboards` | Storyboards running: latest state `Active` and not held by an ancestor (`HeldByStoryboardId` null), with `ActiveForMs` and `SinceObservedMs` to the end of the recording (`EndMs`). |
+| `StoryboardStates` | Every storyboard: latest run, state and operation, `ActiveSinceMs`, `LastObservedMs`, `LastLiveState` (its latest state other than `Destroyed`) and its place in the tree. A nested storyboard's own state can stay `Active` while an ancestor holds its clock: `HeldByStoryboardId` is its nearest ancestor storyboard whose latest state isn't `Active`, with that `InheritedState`. |
+| `AnimationTimelines` | Every storyboard and timeline: parent, root, target, property, latest operation and omitted records. Parent and root are its latest record's other than at teardown (`Destroyed` and `WucStopped` report none), so a nested storyboard later started on its own leaves its former parent's tree. Target and property come together from its latest record that names either, so a target name cleared on retargeting stays cleared. `LastRun` is its root's run generation at that record: a timeline is in its storyboard's current run when their `LastRun` match. |
 | `AnimationRecords` | Every `StoryboardActivity` and `AnimationActivity` record, in recording order. |
 
 IDs and runs are unsigned 64-bit values. The views keep them exact, storing one

@@ -19,10 +19,13 @@ public sealed record StoryboardState(ulong StoryboardId, string? Name, ulong? Ru
     public string Label => Name ?? $"Storyboard #{StoryboardId}";
 }
 
-/// <summary>A storyboard or timeline in AnimationActivity (a row of AnimationTimelines).</summary>
+/// <summary>
+/// A storyboard or timeline in AnimationActivity (a row of AnimationTimelines). InCurrentRun is false for a timeline last
+/// recorded in an earlier run of its storyboard's root, as one removed from the storyboard before it restarted.
+/// </summary>
 public sealed record AnimationTimeline(ulong TimelineId, ulong? ParentTimelineId, ulong? RootTimelineId, string? Name,
     string? TargetName, string? PropertyPath, string? AnimationKind, string? LastOperation, double FirstMs, double LastMs,
-    long Records, long OmittedEvents)
+    long Records, long OmittedEvents, bool InCurrentRun = true)
 {
     /// <summary>Its name, else its target and property, else its ID.</summary>
     public string Label => Name ?? (TargetName, PropertyPath) switch
@@ -47,6 +50,13 @@ public sealed record AnimationRecord(long Sequence, double Milliseconds, string 
 public sealed record ActiveAnimationsReport(SessionFileInfo Session, double? EndMs, long Storyboards,
     long DestroyedWhileActive, long Timelines, long OmittedEvents, IReadOnlyList<StoryboardState> Active, bool TemporaryViews);
 
+/// <summary>
+/// A report with the timelines under some storyboards and one storyboard's records, all read from one snapshot of the file,
+/// so a live recording's later commits can't make them disagree.
+/// </summary>
+public sealed record AnimationSnapshot(ActiveAnimationsReport Report,
+    IReadOnlyDictionary<ulong, IReadOnlyList<AnimationTimeline>> Timelines, IReadOnlyList<AnimationRecord> Records);
+
 public static partial class SessionFile
 {
     // Times are read as QPC timestamps and converted with ReadSession's frequency, which falls back to this machine's when
@@ -57,14 +67,25 @@ public static partial class SessionFile
         """;
 
     /// <summary>
-    /// Reads the storyboards whose latest state is Active, longest running first, and counts of what the bookkeeping saw.
+    /// Reads the running storyboards, longest running first, and counts of what the bookkeeping saw. Cancelling throws
+    /// OperationCanceledException, also while a statement runs.
+    /// </summary>
+    public static ActiveAnimationsReport ReadActiveAnimations(string path, CancellationToken cancellationToken = default) =>
+        ReadAnimationSnapshot(path, null, cancellationToken: cancellationToken).Report;
+
+    /// <summary>
+    /// Reads, from one snapshot of the file, the running storyboards, the timelines under <paramref name="storyboard"/> (and
+    /// under every running storyboard when <paramref name="activeTimelines"/> is set), and that storyboard's latest records.
     /// Cancelling throws OperationCanceledException, also while a statement runs.
     /// </summary>
-    public static ActiveAnimationsReport ReadActiveAnimations(string path, CancellationToken cancellationToken = default)
+    public static AnimationSnapshot ReadAnimationSnapshot(string path, ulong? storyboard, bool activeTimelines = false,
+        int recordLimit = 500, CancellationToken cancellationToken = default)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(recordLimit);
         cancellationToken.ThrowIfCancellationRequested();
         using var connection = Open(path);
         var created = EnsureAnimationViews(connection);
+        // Every read below shares this deferred transaction's snapshot.
         using var transaction = connection.BeginTransaction(deferred: true);
 
         // As ReadGpu: a view's statement does its work before its first row, so SQLite's progress handler checks the token.
@@ -73,35 +94,19 @@ public static partial class SessionFile
         {
             var (info, frequency, startQpc) = ReadSession(connection, transaction);
             var clock = new AnimationClock(frequency, startQpc.GetValueOrDefault());
-            var active = new List<StoryboardState>();
-            // Longest running first: every one runs to the end of the recording.
-            using (var command = Command(connection, transaction, $"""
-                SELECT {StoryboardColumns}, EndQpc FROM ActiveStoryboards ORDER BY ActiveSinceQpc, StoryboardId
-                """))
+            var report = ReadReport(connection, transaction, info, clock, created.Count > 0);
+            var timelines = new Dictionary<ulong, IReadOnlyList<AnimationTimeline>>();
+            var owners = activeTimelines ? report.Active.Select(row => row.StoryboardId) : [];
+            foreach (var owner in storyboard is { } selected ? owners.Prepend(selected) : owners)
             {
-                using var reader = command.ExecuteReader();
-                while (reader.Read())
-                {
-                    active.Add(ReadStoryboard(reader, clock));
-                }
-                SessionQueries.Report(command, active.Count);
+                if (!timelines.ContainsKey(owner)) timelines[owner] = ReadTimelines(connection, transaction, clock, owner);
             }
-
-            using (var command = Command(connection, transaction, """
-                SELECT (SELECT COUNT(*) FROM StoryboardStates),
-                    (SELECT COUNT(*) FROM StoryboardStates WHERE State = 'Destroyed' AND LastLiveState = 'Active'),
-                    COUNT(*), COALESCE(SUM(OmittedEvents), 0), (SELECT Qpc FROM Events ORDER BY Seq DESC LIMIT 1)
-                FROM AnimationTimelines
-                """))
-            {
-                using var reader = command.ExecuteReader();
-                reader.Read();
-                SessionQueries.Report(command, 1);
-                // A cancel since SQLite last asked would otherwise return the report.
-                cancellationToken.ThrowIfCancellationRequested();
-                return new(info, clock.Ms(NullableInt64(reader, 4)), reader.GetInt64(0), reader.GetInt64(1),
-                    reader.GetInt64(2), reader.GetInt64(3), active, created.Count > 0);
-            }
+            IReadOnlyList<AnimationRecord> records = storyboard is { } id
+                ? ReadRecords(connection, transaction, clock, id, recordLimit)
+                : [];
+            // A cancel since SQLite last asked would otherwise return the snapshot.
+            cancellationToken.ThrowIfCancellationRequested();
+            return new(report, timelines, records);
         }
         catch (SqliteException error) when (error.SqliteErrorCode == raw.SQLITE_INTERRUPT &&
             cancellationToken.IsCancellationRequested)
@@ -115,7 +120,8 @@ public static partial class SessionFile
     }
 
     /// <summary>
-    /// Reads the timelines under a storyboard: its children, and for a root storyboard everything in its tree.
+    /// Reads the timelines under a storyboard: its children, and for a root storyboard everything in its tree, those of its
+    /// current run first.
     /// </summary>
     public static IReadOnlyList<AnimationTimeline> ReadStoryboardTimelines(string path, ulong storyboardId)
     {
@@ -123,24 +129,7 @@ public static partial class SessionFile
         EnsureAnimationViews(connection);
         using var transaction = connection.BeginTransaction(deferred: true);
         var (_, frequency, startQpc) = ReadSession(connection, transaction);
-        var clock = new AnimationClock(frequency, startQpc.GetValueOrDefault());
-        using var command = Command(connection, transaction, """
-            SELECT TimelineId, ParentTimelineId, RootTimelineId, Name, TargetName, PropertyPath, AnimationKind, LastOperation,
-                FirstQpc, LastQpc, Records, OmittedEvents
-            FROM AnimationTimelines
-            WHERE TimelineId <> $storyboard AND (ParentTimelineId = $storyboard OR RootTimelineId = $storyboard)
-            ORDER BY FirstQpc, TimelineId
-            """, ("$storyboard", StoredId(storyboardId)));
-        using var reader = command.ExecuteReader();
-        var rows = new List<AnimationTimeline>();
-        while (reader.Read())
-        {
-            rows.Add(new(AnimationId(reader, 0), NullableAnimationId(reader, 1), NullableAnimationId(reader, 2), NullableString(reader, 3),
-                NullableString(reader, 4), NullableString(reader, 5), NullableString(reader, 6), NullableString(reader, 7),
-                clock.Ms(reader.GetInt64(8)), clock.Ms(reader.GetInt64(9)), reader.GetInt64(10), reader.GetInt64(11)));
-        }
-        SessionQueries.Report(command, rows.Count);
-        return rows;
+        return ReadTimelines(connection, transaction, new(frequency, startQpc.GetValueOrDefault()), storyboardId);
     }
 
     /// <summary>Reads the latest <paramref name="limit"/> bookkeeping records of a storyboard or timeline, in order.</summary>
@@ -151,7 +140,70 @@ public static partial class SessionFile
         EnsureAnimationViews(connection);
         using var transaction = connection.BeginTransaction(deferred: true);
         var (_, frequency, startQpc) = ReadSession(connection, transaction);
-        var clock = new AnimationClock(frequency, startQpc.GetValueOrDefault());
+        return ReadRecords(connection, transaction, new(frequency, startQpc.GetValueOrDefault()), timelineId, limit);
+    }
+
+    private static ActiveAnimationsReport ReadReport(SqliteConnection connection, SqliteTransaction transaction,
+        SessionFileInfo info, AnimationClock clock, bool temporaryViews)
+    {
+        var active = new List<StoryboardState>();
+        // Longest running first: every one runs to the end of the recording.
+        using (var command = Command(connection, transaction, $"""
+            SELECT {StoryboardColumns}, EndQpc FROM ActiveStoryboards ORDER BY ActiveSinceQpc, StoryboardId
+            """))
+        {
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                active.Add(ReadStoryboard(reader, clock));
+            }
+            SessionQueries.Report(command, active.Count);
+        }
+
+        using (var command = Command(connection, transaction, """
+            SELECT (SELECT COUNT(*) FROM StoryboardStates),
+                (SELECT COUNT(*) FROM StoryboardStates WHERE State = 'Destroyed' AND LastLiveState = 'Active'),
+                COUNT(*), COALESCE(SUM(OmittedEvents), 0), (SELECT Qpc FROM Events ORDER BY Seq DESC LIMIT 1)
+            FROM AnimationTimelines
+            """))
+        {
+            using var reader = command.ExecuteReader();
+            reader.Read();
+            SessionQueries.Report(command, 1);
+            return new(info, clock.Ms(NullableInt64(reader, 4)), reader.GetInt64(0), reader.GetInt64(1),
+                reader.GetInt64(2), reader.GetInt64(3), active, temporaryViews);
+        }
+    }
+
+    private static List<AnimationTimeline> ReadTimelines(SqliteConnection connection, SqliteTransaction transaction,
+        AnimationClock clock, ulong storyboardId)
+    {
+        // A timeline is in the storyboard's current run when both last recorded the same run of their root.
+        using var command = Command(connection, transaction, """
+            WITH Timelines AS MATERIALIZED (SELECT * FROM AnimationTimelines)
+            SELECT t.TimelineId, t.ParentTimelineId, t.RootTimelineId, t.Name, t.TargetName, t.PropertyPath, t.AnimationKind,
+                t.LastOperation, t.FirstQpc, t.LastQpc, t.Records, t.OmittedEvents,
+                s.LastRun IS NULL OR t.LastRun IS s.LastRun AS InCurrentRun
+            FROM Timelines t LEFT JOIN Timelines s ON s.TimelineId = $storyboard
+            WHERE t.TimelineId <> $storyboard AND (t.ParentTimelineId = $storyboard OR t.RootTimelineId = $storyboard)
+            ORDER BY InCurrentRun DESC, t.FirstQpc, t.TimelineId
+            """, ("$storyboard", StoredId(storyboardId)));
+        using var reader = command.ExecuteReader();
+        var rows = new List<AnimationTimeline>();
+        while (reader.Read())
+        {
+            rows.Add(new(AnimationId(reader, 0), NullableAnimationId(reader, 1), NullableAnimationId(reader, 2), NullableString(reader, 3),
+                NullableString(reader, 4), NullableString(reader, 5), NullableString(reader, 6), NullableString(reader, 7),
+                clock.Ms(reader.GetInt64(8)), clock.Ms(reader.GetInt64(9)), reader.GetInt64(10), reader.GetInt64(11),
+                reader.GetBoolean(12)));
+        }
+        SessionQueries.Report(command, rows.Count);
+        return rows;
+    }
+
+    private static List<AnimationRecord> ReadRecords(SqliteConnection connection, SqliteTransaction transaction,
+        AnimationClock clock, ulong timelineId, int limit)
+    {
         using var command = Command(connection, transaction, """
             SELECT Seq, Qpc, Source, TimelineId, Operation, State, Name FROM AnimationRecords
             WHERE TimelineId = $timeline ORDER BY Seq DESC LIMIT $limit
@@ -167,7 +219,6 @@ public static partial class SessionFile
         rows.Reverse();
         return rows;
     }
-
     /// <summary>
     /// Gives a file written before the animation views were added, or with an earlier version of them, the current views
     /// as TEMP views that last as long as the connection (they take precedence over the stored ones). Returns the views it

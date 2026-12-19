@@ -1272,7 +1272,8 @@ internal static class SessionSchema
         -- generation of a timeline's root (RunGeneration). State is a storyboard's: NotStarted, Active, Paused, Filling,
         -- Stopped or Destroyed. A running storyboard reports an Observed record about once a second. OmittedEvents counts the
         -- records of the timeline the runtime's limits dropped so far (512 a second over all timelines, 64 lifecycle records
-        -- a run). Ms is null while the session's QPC frequency is unknown; Qpc is the record's timestamp.
+        -- a run other than those after which a storyboard stops ticking). Ms is null while the session's QPC frequency is
+        -- unknown; Qpc is the record's timestamp.
         SELECT e.Seq, e.Qpc, (e.Qpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS Ms, p.Name AS Source,
             {ExactId} AS TimelineId, {ExactParentTimelineId} AS ParentTimelineId, {ExactRootTimelineId} AS RootTimelineId,
             {ExactRun} AS Run,
@@ -1293,9 +1294,11 @@ internal static class SessionSchema
         -- teardown (Destroyed and WucStopped report none), so a later 0, as for a nested storyboard then started on its own,
         -- clears them; null for none. Target and property come together from its latest record that names either, so a
         -- target name cleared on retargeting stays cleared. FirstQpc and LastQpc are the timestamps of FirstMs and LastMs.
+        -- LastRun is its root's run generation at that latest non-teardown record: a timeline is in its storyboard's
+        -- current run when their LastRun match, and one removed before a restart keeps an earlier run's.
         SELECT TimelineId, NULLIF(ParentTimelineId, 0) AS ParentTimelineId, NULLIF(RootTimelineId, 0) AS RootTimelineId, Name,
             TargetName, PropertyPath, AnimationKind, Operation AS LastOperation, FirstMs, Ms AS LastMs, Records, OmittedEvents,
-            FirstQpc, Qpc AS LastQpc
+            FirstQpc, Qpc AS LastQpc, LastRun
         FROM (
             SELECT TimelineId, Operation, Ms, Qpc, AnimationKind,
                 ROW_NUMBER() OVER (PARTITION BY TimelineId ORDER BY Seq DESC) AS Position,
@@ -1305,6 +1308,8 @@ internal static class SessionSchema
                 FIRST_VALUE(RootTimelineId) OVER (PARTITION BY TimelineId
                     ORDER BY COALESCE(Operation IN ('Destroyed', 'WucStopped'), 0) OR RootTimelineId IS NULL, Seq DESC)
                     AS RootTimelineId,
+                FIRST_VALUE(Run) OVER (PARTITION BY TimelineId
+                    ORDER BY COALESCE(Operation IN ('Destroyed', 'WucStopped'), 0) OR Run IS NULL, Seq DESC) AS LastRun,
                 FIRST_VALUE(Name) OVER (PARTITION BY TimelineId ORDER BY Name IS NULL, Seq DESC) AS Name,
                 FIRST_VALUE(TargetName) OVER (PARTITION BY TimelineId
                     ORDER BY TargetName IS NULL AND PropertyPath IS NULL, Seq DESC) AS TargetName,
@@ -1326,7 +1331,9 @@ internal static class SessionSchema
         -- Active for a storyboard destroyed without being stopped, as when its page or the app went away while it ran.
         -- ParentTimelineId, RootTimelineId and OmittedEvents come from AnimationTimelines. StateQpc, FirstQpc, ActiveSinceQpc
         -- and LastObservedQpc are the timestamps of the Ms columns, which are null while the QPC frequency is unknown.
-        WITH
+        -- A nested storyboard's own state can stay Active while an ancestor holds its clock: HeldByStoryboardId is its
+        -- nearest ancestor storyboard whose latest state isn't Active (Paused, Stopped, Filling...), with that InheritedState.
+        WITH RECURSIVE
         Records AS MATERIALIZED (SELECT * FROM AnimationRecords WHERE Source = 'StoryboardActivity'),
         Latest AS MATERIALIZED (
             SELECT * FROM (
@@ -1345,25 +1352,42 @@ internal static class SessionSchema
             SELECT r.TimelineId, MIN(r.Ms) AS ActiveSinceMs, MIN(r.Qpc) AS ActiveSinceQpc
             FROM Records r JOIN Latest l ON l.TimelineId = r.TimelineId AND r.Run IS l.Run
             WHERE r.State = 'Active' GROUP BY r.TimelineId),
-        Timelines AS MATERIALIZED (SELECT * FROM AnimationTimelines)
+        Timelines AS MATERIALIZED (SELECT * FROM AnimationTimelines),
+        -- Each storyboard's ancestors through any timelines, nearest first (bounded, in case of inconsistent records).
+        Ancestors(StoryboardId, AncestorId, Depth) AS (
+            SELECT l.TimelineId, t.ParentTimelineId, 1
+            FROM Latest l JOIN Timelines t ON t.TimelineId = l.TimelineId WHERE t.ParentTimelineId IS NOT NULL
+            UNION ALL
+            SELECT a.StoryboardId, t.ParentTimelineId, a.Depth + 1
+            FROM Ancestors a JOIN Timelines t ON t.TimelineId = a.AncestorId
+            WHERE t.ParentTimelineId IS NOT NULL AND a.Depth < 64),
+        Held AS MATERIALIZED (
+            SELECT StoryboardId, HeldByStoryboardId, InheritedState FROM (
+                SELECT a.StoryboardId, p.TimelineId AS HeldByStoryboardId, p.State AS InheritedState,
+                    ROW_NUMBER() OVER (PARTITION BY a.StoryboardId ORDER BY a.Depth) AS Nearest
+                FROM Ancestors a JOIN Latest p ON p.TimelineId = a.AncestorId WHERE p.State IS NOT 'Active')
+            WHERE Nearest = 1)
         SELECT l.TimelineId AS StoryboardId, COALESCE(l.LatestName, t.Name) AS Name, l.Run, l.State, l.Operation,
             l.Ms AS StateMs, l.IsPaused, l.HasIndependentAnimation, l.IsInTimeManager, l.ChildCount, l.FirstMs,
             a.ActiveSinceMs, l.LastObservedMs, t.ParentTimelineId, t.RootTimelineId, COALESCE(t.OmittedEvents, 0) AS OmittedEvents,
-            l.LastLiveState, l.Qpc AS StateQpc, l.FirstQpc, a.ActiveSinceQpc, l.LastObservedQpc
+            l.LastLiveState, l.Qpc AS StateQpc, l.FirstQpc, a.ActiveSinceQpc, l.LastObservedQpc, h.HeldByStoryboardId,
+            h.InheritedState
         FROM Latest l LEFT JOIN ActiveSince a ON a.TimelineId = l.TimelineId
         LEFT JOIN Timelines t ON t.TimelineId = l.TimelineId
+        LEFT JOIN Held h ON h.StoryboardId = l.TimelineId
         """;
 
     private const string ActiveStoryboardsView = """
         CREATE VIEW ActiveStoryboards AS
-        -- The storyboards whose latest state is Active: running, so they keep asking the UI thread for frames. EndMs is the
-        -- end of the recording (its latest event, at EndQpc); ActiveForMs how long since ActiveSinceMs and SinceObservedMs how
-        -- long since its latest observation, both to EndMs. A running storyboard is observed about once a second, so a
-        -- larger SinceObservedMs means it hasn't ticked lately or its records were omitted (OmittedEvents).
+        -- The storyboards running: their latest state is Active and no ancestor storyboard holds their clock
+        -- (HeldByStoryboardId), so they keep asking the UI thread for frames. EndMs is the end of the recording (its latest
+        -- event, at EndQpc); ActiveForMs how long since ActiveSinceMs and SinceObservedMs how long since its latest
+        -- observation, both to EndMs. A running storyboard is observed about once a second, so a larger SinceObservedMs means
+        -- it hasn't ticked lately or its records were omitted (OmittedEvents).
         SELECT b.*, x.EndMs, x.EndMs - b.ActiveSinceMs AS ActiveForMs, x.EndMs - b.LastObservedMs AS SinceObservedMs, x.EndQpc
         FROM StoryboardStates b
         CROSS JOIN (SELECT (e.Qpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS EndMs, e.Qpc AS EndQpc
             FROM Events e CROSS JOIN SessionInfo s ORDER BY e.Seq DESC LIMIT 1) x
-        WHERE b.State = 'Active'
+        WHERE b.State = 'Active' AND b.HeldByStoryboardId IS NULL
         """;
 }

@@ -40,11 +40,14 @@ internal static partial class CliApplication
 
         try
         {
-            var report = SessionFile.ReadActiveAnimations(path, token);
+            // One snapshot, so a live recording's later commits can't make the report, timelines and records disagree.
+            var snapshot = SessionFile.ReadAnimationSnapshot(path, storyboard, activeTimelines: storyboard is null,
+                cancellationToken: token);
+            var report = snapshot.Report;
             if (storyboard is { } id)
             {
-                var timelines = SessionFile.ReadStoryboardTimelines(path, id);
-                var records = SessionFile.ReadAnimationRecords(path, id);
+                var timelines = snapshot.Timelines[id];
+                var records = snapshot.Records;
                 if (records.Count == 0) throw new InvalidDataException($"No bookkeeping record names storyboard {id}.");
                 var state = report.Active.FirstOrDefault(row => row.StoryboardId == id);
                 if (options.Has("--json"))
@@ -88,7 +91,7 @@ internal static partial class CliApplication
                 token.ThrowIfCancellationRequested();
                 output.WriteLine();
                 output.WriteLine(Describe(row));
-                WriteTimelines(SessionFile.ReadStoryboardTimelines(path, row.StoryboardId), output, "  ");
+                WriteTimelines(snapshot.Timelines[row.StoryboardId], output, "  ");
             }
             return 0;
         }
@@ -118,8 +121,8 @@ internal static partial class CliApplication
             {
                 output.WriteLine(string.Create(CultureInfo.InvariantCulture,
                     $"{indent}{timeline.Label} (timeline {timeline.TimelineId}, parent {timeline.ParentTimelineId}, " +
-                    $"{timeline.AnimationKind}): last {timeline.LastOperation} at {Number(timeline.LastMs)} ms; " +
-                    $"omitted records: {timeline.OmittedEvents}"));
+                    $"{timeline.AnimationKind}{(timeline.InCurrentRun ? "" : ", earlier run")}): last {timeline.LastOperation} " +
+                    $"at {Number(timeline.LastMs)} ms; omitted records: {timeline.OmittedEvents}"));
             }
         }
     }

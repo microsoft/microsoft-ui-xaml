@@ -129,11 +129,12 @@ public sealed partial class AnimationsView : UserControl
         {
             var (report, details) = await Task.Run(() =>
             {
-                var report = SessionFile.ReadActiveAnimations(file);
+                // One snapshot, so a Stop the recording commits meanwhile can't show in only some panes.
+                var snapshot = SessionFile.ReadAnimationSnapshot(file, selected);
                 (ulong, IReadOnlyList<AnimationTimeline>, IReadOnlyList<AnimationRecord>)? details = selected is { } id
-                    ? (id, SessionFile.ReadStoryboardTimelines(file, id), SessionFile.ReadAnimationRecords(file, id))
+                    ? (id, snapshot.Timelines[id], snapshot.Records)
                     : null;
-                return (report, details);
+                return (snapshot.Report, details);
             });
             if (current != revision) return;
             ReadError.IsOpen = false;
@@ -206,8 +207,11 @@ public sealed partial class AnimationsView : UserControl
         var label = displayed?.Active.FirstOrDefault(row => row.StoryboardId == details.Id)?.Label ?? $"#{details.Id}";
         TimelinesHeader.Text = string.Format(CultureInfo.CurrentCulture, strings.GetString("AnimationsTimelinesFor"), label);
         HistoryHeader.Text = string.Format(CultureInfo.CurrentCulture, strings.GetString("AnimationsHistoryFor"), label);
+        var earlier = strings.GetString("AnimationsEarlierRun");
         TimelineList.ItemsSource = details.Timelines.Select(row => new AnimationTimelineRow(
-            string.Create(CultureInfo.CurrentCulture, $"{row.Label} (#{row.TimelineId})"), row.AnimationKind ?? "-",
+            string.Create(CultureInfo.CurrentCulture,
+                $"{row.Label} (#{row.TimelineId}{(row.InCurrentRun ? "" : ", " + earlier)})"),
+            row.AnimationKind ?? "-",
             string.Create(CultureInfo.CurrentCulture, $"{row.LastOperation} at {Ms(row.LastMs)}"),
             row.OmittedEvents.ToString("N0", CultureInfo.CurrentCulture))).ToArray();
         HistoryList.ItemsSource = details.Records.Select(row => new AnimationRecordRow(Ms(row.Milliseconds),

@@ -214,10 +214,10 @@ void StoryboardUnitTests::ProfilerBoundsEventsAndReportsOmissions()
     for (uint32_t count = 0; count < XamlAnimationEventBudget::MaxLifecycleEventsPerRun; ++count)
     {
         VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
-            &identity, nullptr, &identity, XamlAnimationOperation::PauseRequested, state));
+            &identity, nullptr, &identity, XamlAnimationOperation::SeekRequested, state));
     }
     VERIFY_IS_FALSE(XamlProfilerTracing::TryGetAnimationTraceState(
-        &identity, nullptr, &identity, XamlAnimationOperation::PauseRequested, state, 2));
+        &identity, nullptr, &identity, XamlAnimationOperation::SeekRequested, state, 2));
     // Admission loss must not prevent successful-start bookkeeping or a later active observation.
     XamlProfilerTracing::StartAnimationHandoff(&identity, nullptr, &identity);
     VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
@@ -237,18 +237,25 @@ void StoryboardUnitTests::ProfilerBoundsEventsAndReportsOmissions()
     for (uint32_t count = 0; count < XamlAnimationEventBudget::MaxLifecycleEventsPerRun / 2 - 1; ++count)
     {
         VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
-            &identity, nullptr, &identity, XamlAnimationOperation::PauseRequested, state, 2));
+            &identity, nullptr, &identity, XamlAnimationOperation::SeekRequested, state, 2));
     }
     VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
         &identity, nullptr, &identity, XamlAnimationOperation::ResumeRequested, state));
     VERIFY_IS_FALSE(XamlProfilerTracing::TryGetAnimationTraceState(
-        &identity, nullptr, &identity, XamlAnimationOperation::PauseRequested, state, 2));
+        &identity, nullptr, &identity, XamlAnimationOperation::SeekRequested, state, 2));
     VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
         &identity, nullptr, &identity, XamlAnimationOperation::ResumeRequested, state));
     VERIFY_IS_FALSE(XamlProfilerTracing::TryGetAnimationTraceState(
         &identity, nullptr, &identity, XamlAnimationOperation::ResumeRequested, state));
     VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
         &identity, nullptr, &identity, XamlAnimationOperation::Observed, state));
+    VERIFY_ARE_EQUAL(5u, state.omittedEvents);
+    // A storyboard stops ticking after these, so the per-run limit must not drop them.
+    for (const auto operation : {XamlAnimationOperation::PauseRequested, XamlAnimationOperation::StopRequested,
+        XamlAnimationOperation::Unregistered, XamlAnimationOperation::Completed, XamlAnimationOperation::BeginFailed})
+    {
+        VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(&identity, nullptr, &identity, operation, state, 2));
+    }
     VERIFY_ARE_EQUAL(5u, state.omittedEvents);
 }
 

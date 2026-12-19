@@ -23,6 +23,7 @@ internal static class AnimationTests
             ListsActiveStoryboards(Path.Combine(directory, "active.sqlite"));
             KeepsExactIdsAndLatestTimelineContext(Path.Combine(directory, "exact.sqlite"));
             ReadsTimesWithoutAStoredFrequency(Path.Combine(directory, "frequency.sqlite"));
+            SeparatesRunsAndHeldStoryboards(Path.Combine(directory, "runs.sqlite"));
             ReportsRecordingsWithoutBookkeeping(Path.Combine(directory, "none.sqlite"));
         }
         finally
@@ -321,6 +322,47 @@ internal static class AnimationTests
         Console.WriteLine("Passed: animation times without a stored QPC frequency.");
     }
 
+    private static void SeparatesRunsAndHeldStoryboards(string path)
+    {
+        Write(path,
+            // Carousel (70) runs Slide (71) and Fade (72), then restarts without Fade.
+            StoryboardRecord(100, 70, 1, "Begin", "NotStarted", "Carousel"),
+            TimelineRecord(100, 70, 0, 70, "Begin", name: "Carousel", run: 1),
+            TimelineRecord(100, 71, 70, 70, "Registered", target: "Slide", property: "Offset", run: 1),
+            TimelineRecord(100, 72, 70, 70, "Registered", target: "Fade", property: "Opacity", run: 1),
+            // Outer (80) holds Inner (81), then pauses: Inner's own state stays Active.
+            StoryboardRecord(200, 80, 1, "Observed", "Active", "Outer"),
+            TimelineRecord(200, 80, 0, 80, "Observed", name: "Outer"),
+            StoryboardRecord(200, 81, 1, "Observed", "Active", "Inner"),
+            TimelineRecord(200, 81, 80, 80, "Observed", name: "Inner"),
+            StoryboardRecord(1000, 70, 2, "Begin", "NotStarted", "Carousel"),
+            TimelineRecord(1000, 70, 0, 70, "Begin", name: "Carousel", run: 2),
+            TimelineRecord(1000, 71, 70, 70, "Registered", target: "Slide", property: "Offset", run: 2),
+            StoryboardRecord(1100, 70, 2, "Observed", "Active", "Carousel"),
+            StoryboardRecord(1200, 80, 1, "PauseRequested", "Paused", "Outer"));
+
+        var snapshot = SessionFile.ReadAnimationSnapshot(path, 70);
+        Expect(snapshot.Report.Active.Select(row => row.StoryboardId).SequenceEqual([70UL]),
+            "A storyboard held by a paused ancestor must not be listed as running.");
+        using (var connection = new SqliteConnection($"Data Source={path};Pooling=False;Mode=ReadOnly"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT HeldByStoryboardId, InheritedState FROM StoryboardStates WHERE StoryboardId = 81";
+            using var reader = command.ExecuteReader();
+            Expect(reader.Read() && reader.GetInt64(0) == 80 && reader.GetString(1) == "Paused",
+                "StoryboardStates must name the ancestor holding a nested storyboard and its state.");
+        }
+        Expect(snapshot.Timelines[70].Select(row => (row.TimelineId, row.InCurrentRun)).SequenceEqual([(71UL, true), (72UL, false)]),
+            "A child removed before its storyboard restarted must be marked as from an earlier run, after the current ones.");
+        Expect(snapshot.Timelines.Keys.SequenceEqual([70UL]) &&
+            snapshot.Timelines[70].SequenceEqual(SessionFile.ReadStoryboardTimelines(path, 70)) &&
+            snapshot.Records.SequenceEqual(SessionFile.ReadAnimationRecords(path, 70)) &&
+            SessionFile.ReadAnimationSnapshot(path, null, activeTimelines: true).Timelines.Keys.SequenceEqual([70UL]),
+            "A snapshot must read the same rows as the separate readers.");
+        Console.WriteLine("Passed: current-run timelines, storyboards held by an ancestor, and snapshots.");
+    }
+
     private static void ReportsRecordingsWithoutBookkeeping(string path)
     {
         Write(path, new ProfilerEvent(1_000, 1, 42, 7, XamlProvider.Xaml, true, "SomethingElse", 0, []));
@@ -341,9 +383,9 @@ internal static class AnimationTests
             new("ChildCount", 1U));
 
     private static ProfilerEvent TimelineRecord(double ms, ulong id, ulong parent, ulong root, string operation,
-        string name = "", string target = "", string property = "", uint omitted = 0) =>
+        string name = "", string target = "", string property = "", uint omitted = 0, ulong run = 1) =>
         Record(ms, "AnimationActivity", new("TimelineId", id), new("ParentTimelineId", parent), new("RootTimelineId", root),
-            new("RunGeneration", 1UL), new("Operation", operation), new("OmittedEvents", omitted), new("Name", name),
+            new("RunGeneration", run), new("Operation", operation), new("OmittedEvents", omitted), new("Name", name),
             new("TargetName", target), new("PropertyPath", property), new("AnimationKind", "Timeline"));
 
     private static ProfilerEvent Activity(string operation, ulong run = 4, bool known = true, bool active = true) =>
