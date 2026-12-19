@@ -33,6 +33,20 @@ ToolTip::ToolTip()
     m_isSliderThumbToolTip = FALSE;
 }
 
+// Reads the "Fade or slide ToolTips into view" setting (SPI_GETTOOLTIPANIMATION).
+// The VisualStateManager already honors the system-wide "Animation effects" setting,
+// but nothing checked this ToolTip-specific one.
+bool ToolTip::AreToolTipAnimationsEnabled()
+{
+    BOOL toolTipAnimationsEnabled = TRUE;
+    if (!::SystemParametersInfo(SPI_GETTOOLTIPANIMATION, 0, &toolTipAnimationsEnabled, 0))
+    {
+        // Keep the current behavior if the setting can't be read.
+        toolTipAnimationsEnabled = TRUE;
+    }
+    return !!toolTipAnimationsEnabled;
+}
+
 ToolTip::~ToolTip()
 {
     VERIFYHR(UnhookOwnerLayoutChangedEvent());
@@ -760,7 +774,7 @@ _Check_return_ HRESULT ToolTip::PerformPlacement(
             //IFC(UpdateVisualState());
             BOOLEAN bIgnored = FALSE;
             IFC(GoToState(FALSE, L"Closed", &bIgnored));
-            IFC(GoToState(TRUE, L"Opened", &bIgnored));
+            IFC(GoToState(AreToolTipAnimationsEnabled(), L"Opened", &bIgnored));
         }
     }
 
@@ -2110,6 +2124,9 @@ _Check_return_ HRESULT ToolTip::ChangeVisualState(
     HRESULT hr = S_OK;
     BOOLEAN bIsOpen = FALSE;
     BOOLEAN bWentToState = FALSE;
+    // Don't fade the ToolTip in or out if the user turned ToolTip animations off.
+    const bool toolTipAnimationsEnabled = AreToolTipAnimationsEnabled();
+    bUseTransitions = bUseTransitions && toolTipAnimationsEnabled;
 
     IFC(get_IsOpen(&bIsOpen));
 
@@ -2137,10 +2154,10 @@ _Check_return_ HRESULT ToolTip::ChangeVisualState(
 
         IFC(GoToState(bUseTransitions, L"Closed", &bWentToState));
 
-        if (!bWentToState || alreadyInClosedState)
+        if (!bWentToState || alreadyInClosedState || !toolTipAnimationsEnabled)
         {
             // We could not go to the "Closed" state. This could happen if there is no Closed state or if we were already in
-            // the Closed state.
+            // the Closed state. If ToolTip animations are off there is no fade-out to wait for, so we close right away.
             // Ordinarily, the Storyboard Completed event will trigger the call to Close(), but if this is not going to happen,
             // we need to call it directly from here.
             m_bClosing = FALSE;

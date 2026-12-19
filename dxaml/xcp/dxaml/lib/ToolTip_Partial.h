@@ -248,6 +248,9 @@ namespace DirectUI
 
             _Check_return_ HRESULT PerformPlacementInternal();
             
+            // True unless the user turned off "Fade or slide ToolTips into view" in Windows.
+            static bool AreToolTipAnimationsEnabled();
+
             static bool IsControlKeyOnly(
                 _In_ wsy::VirtualKey key);
 
