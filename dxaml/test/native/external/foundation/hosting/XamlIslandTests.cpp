@@ -27,6 +27,9 @@
 #include <intrin.h>
 #include <utility>
 #include <GeneratedClassProbe.h>
+#include <RuntimeEnabledFeaturesEnum.h>
+// LightDismissDoesNotStealWin32FocusFromSiblingHwnd overrides a runtime feature; TestServices is not available in Win32Explicit.
+#include <HostingCoverageXamlTestHooks.h>
 
 using namespace Microsoft::UI;
 using namespace Microsoft::UI::Composition;
@@ -3559,6 +3562,854 @@ void XamlIslandTests::EnsureWin32SetOnProgrammaticFocusToFocusedElement()
         rectangle->PointerPressed -= rectanglePointerPressedToken;
     });
     LowBudgetWaitForIdle(ih1);
+}
+
+namespace
+{
+    // Sets LightDismissFocusRestoreKeepsIslandWin32Focus for the lifetime of this object. Must be created and
+    // destroyed on the Xaml UI thread.
+    // IXamlTestHooks-win.h declares its own opaque RuntimeEnabledFeature inside HostingCoverageXamlTestHooks; the
+    // value is passed through the vtable, so the product enum's value is converted to it.
+    const auto c_feature = static_cast<HostingCoverageXamlTestHooks::RuntimeFeatureBehavior::RuntimeEnabledFeature>(
+        static_cast<int>(RuntimeFeatureBehavior::RuntimeEnabledFeature::LightDismissFocusRestoreKeepsIslandWin32Focus));
+    class LightDismissFocusFeatureOverride
+    {
+    public:
+        explicit LightDismissFocusFeatureOverride(bool enabled)
+        {
+            m_hooks = HostingCoverageXamlTestHooks::GetForCurrentThread();
+            VERIFY_IS_NOT_NULL(m_hooks.Get(), L"IXamlTestHooks should be available on the Xaml UI thread.");
+            if (m_hooks)
+            {
+                m_hooks->SetRuntimeEnabledFeatureOverride(c_feature, enabled, &m_wasEnabled);
+            }
+        }
+
+        ~LightDismissFocusFeatureOverride()
+        {
+            if (m_hooks)
+            {
+                m_hooks->SetRuntimeEnabledFeatureOverride(c_feature, m_wasEnabled, nullptr);
+            }
+        }
+
+        LightDismissFocusFeatureOverride(const LightDismissFocusFeatureOverride&) = delete;
+        LightDismissFocusFeatureOverride& operator=(const LightDismissFocusFeatureOverride&) = delete;
+
+    private:
+        Microsoft::WRL::ComPtr<HostingCoverageXamlTestHooks::IXamlTestHooks> m_hooks;
+        bool m_wasEnabled = true;
+    };
+
+    // The interface XAML queries on a focused Panel's peer to find the HWND of a hosted non-XAML component (WebView2
+    // implements it). Declared here with the name, IID and method of dxaml\xcp\core\inc\IHwndComponentHost.h.
+    MIDL_INTERFACE("2EE738F4-402C-4F6E-9F93-DEDD89F09B49")
+    IHwndComponentHost : public IUnknown
+    {
+    public:
+        virtual HWND STDMETHODCALLTYPE GetComponentHwnd() = 0;
+    };
+
+    // A Panel that hosts an HWND-based component, like WebView2. It is composed over XAML's Panel (the XAML object is
+    // the inner, this object the outer), so XAML finds IHwndComponentHost on the element's peer.
+    class HwndComponentHostPanel : public wrl::RuntimeClass<wrl::RuntimeClassFlags<wrl::WinRtClassicComMix | wrl::InhibitWeakReference>, IHwndComponentHost, wrl::ComposableBase<IInspectable>>
+    {
+        InspectableClass(L"XamlIslandTests.HwndComponentHostPanel", BaseTrust);
+
+    public:
+        HRESULT RuntimeClassInitialize(HWND componentHwnd, Panel^* instance)
+        {
+            m_componentHwnd = componentHwnd;
+            try
+            {
+                Platform::Object^ factory;
+                THROW_IF_FAILED(wf::GetActivationFactory(
+                    wrl::Wrappers::HStringReference(L"Microsoft.UI.Xaml.Controls.Panel").Get(),
+                    reinterpret_cast<IInspectable**>(&factory)));
+                wrl::ComPtr<IInspectable> outerInspectable;
+                THROW_IF_FAILED(QueryInterface(IID_PPV_ARGS(&outerInspectable)));
+                Platform::Object^ inner;
+                auto panel = safe_cast<IPanelFactory^>(factory)->CreateInstance(
+                    reinterpret_cast<Platform::Object^>(outerInspectable.Get()),
+                    &inner);
+                THROW_IF_FAILED(SetComposableBasePointers(reinterpret_cast<IInspectable*>(inner)));
+                *instance = panel;
+            }
+            CATCH_RETURN();
+            return S_OK;
+        }
+
+        HWND STDMETHODCALLTYPE GetComponentHwnd() override
+        {
+            return m_componentHwnd;
+        }
+
+    private:
+        HWND m_componentHwnd = nullptr;
+    };
+}
+
+void XamlIslandTests::LightDismissDoesNotStealWin32FocusFromSiblingHwnd()
+{
+    // A DesktopWindowXamlSource is hosted next to a sibling Win32 child HWND in the same top-level window. While a
+    // light-dismiss flyout is open in the island, Win32 focus is moved out of the island and the flyout is dismissed.
+    // Restoring XAML focus to the element that had it before the flyout opened must not pull Win32 focus back into the
+    // island when focus went to the sibling HWND (the top-level window is still active, so the "inactive window" rule
+    // doesn't apply). When focus went to the top-level window itself or to no HWND, nothing else can take keyboard
+    // input, so the island must take Win32 focus back. With the servicing switch off, the old behavior is kept.
+    //  +-----------------------------------+
+    //  | island:  [ button ]               |
+    //  |-----------------------------------|
+    //  | sibling: [ EDIT                 ] |
+    //  +-----------------------------------+
+
+    enum class FlyoutKind { NonWindowedFlyout, WindowedFlyout, CommandBarFlyout, MenuFlyoutSubMenu };
+    // HiddenSiblingHwnd: Win32 focus is on a hidden HWND, where keystrokes are lost, so it's treated like no HWND.
+    enum class FocusTarget { SiblingHwnd, HiddenSiblingHwnd, TopLevelHwnd, NoHwnd };
+
+    struct Scenario
+    {
+        const wchar_t* name;
+        FlyoutKind kind;
+        FocusTarget target;
+        bool featureEnabled;
+    };
+
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
+    testHelper.StartAndPrepNewUIThreadWithWindow();
+
+    DesktopWindowXamlSource^ dwxs;
+    Button^ button;
+    HWND siblingHwnd = nullptr;
+
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        dwxs = CreateDesktopWindowXamlSource(testHelper.m_topLevelHwnd, L"button");
+        dwxs->SiteBridge->MoveAndResize({0, 0, 300, 150});
+
+        auto stackPanel = ref new StackPanel();
+        button = ref new Button();
+        button->Name = L"button";
+        button->Content = L"button";
+        stackPanel->Children->Append(button);
+        dwxs->Content = stackPanel;
+
+        siblingHwnd = ::CreateWindowExW(0, L"EDIT", L"sibling", WS_CHILD | WS_VISIBLE | WS_BORDER,
+            0, 180, 250, 30, testHelper.m_topLevelHwnd, nullptr, ::GetModuleHandleW(nullptr), nullptr);
+        VERIFY_IS_NOT_NULL(siblingHwnd);
+
+        ::SetForegroundWindow(testHelper.m_topLevelHwnd);
+    });
+
+    // Short sleep just to allow DWXS to be briefly visible.
+    ::Sleep(100);
+
+    const auto runScenario = [&](const Scenario& scenario)
+    {
+        LOG_OUTPUT(L"> Scenario: %s", scenario.name);
+
+        // Win32 focus should end up back in the island unless it was moved to the sibling HWND with the fix enabled.
+        const bool expectIslandFocus = (scenario.target != FocusTarget::SiblingHwnd) || !scenario.featureEnabled;
+
+        std::unique_ptr<LightDismissFocusFeatureOverride> featureOverride;
+        xaml_primitives::FlyoutBase^ flyout;
+        Control^ focusTargetInFlyout;
+        MenuFlyoutItem^ subMenuItem;
+        auto flyoutOpened = std::make_shared<Event>();
+        auto flyoutClosed = std::make_shared<Event>();
+        auto subMenuOpened = std::make_shared<Event>();
+        wf::EventRegistrationToken openedToken{};
+        wf::EventRegistrationToken closedToken{};
+        wf::EventRegistrationToken subMenuLoadedToken{};
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            featureOverride = std::make_unique<LightDismissFocusFeatureOverride>(scenario.featureEnabled);
+
+            switch (scenario.kind)
+            {
+            case FlyoutKind::CommandBarFlyout:
+            {
+                auto cbf = ref new CommandBarFlyout();
+                auto appBarButton = ref new xaml_controls::AppBarButton();
+                appBarButton->Label = L"Paste";
+                appBarButton->Icon = ref new xaml_controls::SymbolIcon(xaml_controls::Symbol::Paste);
+                cbf->PrimaryCommands->Append(appBarButton);
+                flyout = cbf;
+                break;
+            }
+            case FlyoutKind::MenuFlyoutSubMenu:
+            {
+                auto menuFlyout = ref new MenuFlyout();
+                auto subItem = ref new MenuFlyoutSubItem();
+                subItem->Text = L"subItem";
+                subMenuItem = ref new MenuFlyoutItem();
+                subMenuItem->Text = L"subMenuItem";
+                subItem->Items->Append(subMenuItem);
+                menuFlyout->Items->Append(subItem);
+                subMenuLoadedToken = subMenuItem->Loaded += ref new RoutedEventHandler(
+                    [subMenuOpened](Platform::Object^, RoutedEventArgs^) { subMenuOpened->Set(); });
+                focusTargetInFlyout = subItem;
+                flyout = menuFlyout;
+                break;
+            }
+            default:
+            {
+                auto plainFlyout = ref new Flyout();
+                auto buttonInFlyout = ref new Button();
+                buttonInFlyout->Content = L"buttonInFlyout";
+                plainFlyout->Content = buttonInFlyout;
+                plainFlyout->ShouldConstrainToRootBounds = (scenario.kind == FlyoutKind::NonWindowedFlyout);
+                focusTargetInFlyout = buttonInFlyout;
+                flyout = plainFlyout;
+                break;
+            }
+            }
+
+            openedToken = flyout->Opened += ref new EventHandler<Object^>([flyoutOpened](Platform::Object^, Object^) { flyoutOpened->Set(); });
+            closedToken = flyout->Closed += ref new EventHandler<Object^>([flyoutClosed](Platform::Object^, Object^) { flyoutClosed->Set(); });
+
+            LOG_OUTPUT(L"  > Focus button, then open the flyout.");
+            button->Focus(FocusState::Programmatic);
+            flyout->ShowAt(button);
+        });
+        flyoutOpened->WaitForDefault();
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        if (focusTargetInFlyout)
+        {
+            testHelper.RunOnIslandUIThread([&]()
+            {
+                focusTargetInFlyout->Focus(FocusState::Keyboard);
+            });
+            LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+        }
+
+        if (scenario.kind == FlyoutKind::MenuFlyoutSubMenu)
+        {
+            LOG_OUTPUT(L"  > Open the submenu with the Right key.");
+            SendKeyPresses({ VK_RIGHT });
+            subMenuOpened->WaitForDefault();
+            LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+            testHelper.RunOnIslandUIThread([&]()
+            {
+                LOG_OUTPUT(L"  > XAML focused element with the submenu open: %s", FocusedElementName(button->XamlRoot).c_str());
+            });
+        }
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_IS_TRUE(flyout->IsOpen);
+            LOG_OUTPUT(L"  > Foreground=%p TopLevel=%p Focus=%p", ::GetForegroundWindow(), testHelper.m_topLevelHwnd, ::GetFocus());
+            // The focus steal only happens while the top-level window is active, so the test is meaningless otherwise.
+            VERIFY_ARE_EQUAL(testHelper.m_topLevelHwnd, ::GetForegroundWindow(), L"The top-level window must be foreground.");
+            VERIFY_IS_TRUE(dwxs->HasFocus, L"The island must have Win32 focus before it is moved away.");
+
+            switch (scenario.target)
+            {
+            case FocusTarget::SiblingHwnd:
+                LOG_OUTPUT(L"  > Move Win32 focus to the sibling HWND.");
+                ::SetFocus(siblingHwnd);
+                break;
+            case FocusTarget::HiddenSiblingHwnd:
+                LOG_OUTPUT(L"  > Hide the sibling HWND, then move Win32 focus to it.");
+                ::ShowWindow(siblingHwnd, SW_HIDE);
+                ::SetFocus(siblingHwnd);
+                break;
+            case FocusTarget::TopLevelHwnd:
+                LOG_OUTPUT(L"  > Move Win32 focus to the top-level HWND.");
+                ::SetFocus(testHelper.m_topLevelHwnd);
+                break;
+            case FocusTarget::NoHwnd:
+                LOG_OUTPUT(L"  > Remove Win32 focus from every HWND.");
+                ::SetFocus(nullptr);
+                break;
+            }
+        });
+
+        // Closed fires after any close animation (e.g. CommandBarFlyout's closing storyboard) has completed.
+        flyoutClosed->WaitForDefault();
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_IS_FALSE(flyout->IsOpen);
+            LOG_OUTPUT(L"  > After dismiss: Focus=%p island HasFocus=%d XAML focus=%s",
+                ::GetFocus(), dwxs->HasFocus, FocusedElementName(button->XamlRoot).c_str());
+
+            if (expectIslandFocus)
+            {
+                VERIFY_IS_TRUE(dwxs->HasFocus, L"The island should take Win32 focus back.");
+                VERIFY_ARE_EQUAL(std::wstring(L"button"), FocusedElementName(button->XamlRoot));
+            }
+            else
+            {
+                VERIFY_ARE_EQUAL(siblingHwnd, ::GetFocus(), L"Win32 focus should stay on the sibling HWND.");
+                VERIFY_IS_FALSE(dwxs->HasFocus);
+            }
+
+            LOG_OUTPUT(L"  > Focus the button programmatically; Win32 focus should be in the island.");
+            button->Focus(FocusState::Programmatic);
+        });
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_IS_TRUE(dwxs->HasFocus);
+            VERIFY_ARE_NOT_EQUAL(siblingHwnd, ::GetFocus());
+            VERIFY_ARE_EQUAL(std::wstring(L"button"), FocusedElementName(button->XamlRoot));
+
+            flyout->Opened -= openedToken;
+            flyout->Closed -= closedToken;
+            if (subMenuItem)
+            {
+                subMenuItem->Loaded -= subMenuLoadedToken;
+            }
+            if (scenario.target == FocusTarget::HiddenSiblingHwnd)
+            {
+                ::ShowWindow(siblingHwnd, SW_SHOWNA);
+            }
+            featureOverride.reset();
+            // Release Xaml objects on the UI thread rather than when the lambda's locals go out of scope on the test thread.
+            flyout = nullptr;
+            focusTargetInFlyout = nullptr;
+            subMenuItem = nullptr;
+        });
+    };
+
+    const Scenario scenarios[] =
+    {
+        { L"Non-windowed Flyout, focus to sibling HWND",       FlyoutKind::NonWindowedFlyout, FocusTarget::SiblingHwnd,  true },
+        { L"Windowed Flyout, focus to sibling HWND",           FlyoutKind::WindowedFlyout,    FocusTarget::SiblingHwnd,  true },
+        { L"CommandBarFlyout, focus to sibling HWND",          FlyoutKind::CommandBarFlyout,  FocusTarget::SiblingHwnd,  true },
+        { L"MenuFlyout submenu, focus to sibling HWND",        FlyoutKind::MenuFlyoutSubMenu, FocusTarget::SiblingHwnd,  true },
+        { L"Windowed Flyout, focus to top-level HWND",         FlyoutKind::WindowedFlyout,    FocusTarget::TopLevelHwnd, true },
+        { L"CommandBarFlyout, focus to top-level HWND",        FlyoutKind::CommandBarFlyout,  FocusTarget::TopLevelHwnd, true },
+        { L"Non-windowed Flyout, focus to no HWND",            FlyoutKind::NonWindowedFlyout, FocusTarget::NoHwnd,       true },
+        { L"Non-windowed Flyout, focus to hidden HWND",        FlyoutKind::NonWindowedFlyout, FocusTarget::HiddenSiblingHwnd, true },
+        { L"CommandBarFlyout, focus to hidden HWND",           FlyoutKind::CommandBarFlyout,  FocusTarget::HiddenSiblingHwnd, true },
+        { L"Non-windowed Flyout, sibling HWND, switch off",    FlyoutKind::NonWindowedFlyout, FocusTarget::SiblingHwnd,  false },
+        { L"CommandBarFlyout, sibling HWND, switch off",       FlyoutKind::CommandBarFlyout,  FocusTarget::SiblingHwnd,  false },
+    };
+
+    for (const auto& scenario : scenarios)
+    {
+        runScenario(scenario);
+    }
+
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        ::DestroyWindow(siblingHwnd);
+        button = nullptr;
+        CloseObject(dwxs);
+        dwxs = nullptr;
+    });
+    ::Sleep(100);
+}
+
+void XamlIslandTests::LightDismissRestoresIslandWin32FocusWhenPopupHadFocus()
+{
+    // Counterpart to LightDismissDoesNotStealWin32FocusFromSiblingHwnd: when the flyout itself has keyboard focus and
+    // is closed programmatically, the focus restore must still take Win32 focus for the island.
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
+    testHelper.StartAndPrepNewUIThreadWithWindow();
+
+    DesktopWindowXamlSource^ dwxs;
+    Button^ button;
+
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        dwxs = CreateDesktopWindowXamlSource(testHelper.m_topLevelHwnd, L"button");
+        dwxs->SiteBridge->MoveAndResize({0, 0, 300, 150});
+
+        auto stackPanel = ref new StackPanel();
+        button = ref new Button();
+        button->Name = L"button";
+        button->Content = L"button";
+        stackPanel->Children->Append(button);
+        dwxs->Content = stackPanel;
+
+        ::SetForegroundWindow(testHelper.m_topLevelHwnd);
+    });
+
+    // Short sleep just to allow DWXS to be briefly visible.
+    ::Sleep(100);
+
+    const auto runScenario = [&](bool isWindowed, const wchar_t* name)
+    {
+        LOG_OUTPUT(L"> Scenario: %s", name);
+
+        Flyout^ flyout;
+        Button^ buttonInFlyout;
+        auto flyoutOpened = std::make_shared<Event>();
+        auto flyoutClosed = std::make_shared<Event>();
+        wf::EventRegistrationToken openedToken{};
+        wf::EventRegistrationToken closedToken{};
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            flyout = ref new Flyout();
+            buttonInFlyout = ref new Button();
+            buttonInFlyout->Name = L"buttonInFlyout";
+            buttonInFlyout->Content = L"buttonInFlyout";
+            flyout->Content = buttonInFlyout;
+            flyout->ShouldConstrainToRootBounds = !isWindowed;
+
+            openedToken = flyout->Opened += ref new EventHandler<Object^>([flyoutOpened](Platform::Object^, Object^) { flyoutOpened->Set(); });
+            closedToken = flyout->Closed += ref new EventHandler<Object^>([flyoutClosed](Platform::Object^, Object^) { flyoutClosed->Set(); });
+
+            LOG_OUTPUT(L"  > Focus button, then open the flyout.");
+            button->Focus(FocusState::Programmatic);
+            flyout->ShowAt(button);
+        });
+        flyoutOpened->WaitForDefault();
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            buttonInFlyout->Focus(FocusState::Programmatic);
+        });
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_IS_TRUE(flyout->IsOpen);
+            VERIFY_ARE_EQUAL(testHelper.m_topLevelHwnd, ::GetForegroundWindow(), L"The top-level window must be foreground.");
+            VERIFY_ARE_EQUAL(std::wstring(L"buttonInFlyout"), FocusedElementName(button->XamlRoot));
+            LOG_OUTPUT(L"  > Focus=%p island HasFocus=%d", ::GetFocus(), dwxs->HasFocus);
+
+            LOG_OUTPUT(L"  > Hide the flyout while it has focus.");
+            flyout->Hide();
+        });
+        flyoutClosed->WaitForDefault();
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_IS_FALSE(flyout->IsOpen);
+            VERIFY_IS_TRUE(dwxs->HasFocus, L"The island should have Win32 focus after the focused flyout closes.");
+            VERIFY_ARE_EQUAL(std::wstring(L"button"), FocusedElementName(button->XamlRoot));
+
+            flyout->Opened -= openedToken;
+            flyout->Closed -= closedToken;
+            flyout = nullptr;
+            buttonInFlyout = nullptr;
+        });
+    };
+
+    runScenario(false /* isWindowed */, L"Non-windowed Flyout");
+    runScenario(true /* isWindowed */, L"Windowed Flyout");
+
+    {
+        LOG_OUTPUT(L"> Scenario: MenuFlyout submenu closes while it has focus");
+
+        MenuFlyout^ menuFlyout;
+        MenuFlyoutSubItem^ subItem;
+        MenuFlyoutItem^ subMenuItem;
+        auto flyoutOpened = std::make_shared<Event>();
+        auto flyoutClosed = std::make_shared<Event>();
+        auto subMenuOpened = std::make_shared<Event>();
+        auto subMenuClosed = std::make_shared<Event>();
+        wf::EventRegistrationToken openedToken{};
+        wf::EventRegistrationToken closedToken{};
+        wf::EventRegistrationToken loadedToken{};
+        wf::EventRegistrationToken unloadedToken{};
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            menuFlyout = ref new MenuFlyout();
+            subItem = ref new MenuFlyoutSubItem();
+            subItem->Name = L"subItem";
+            subItem->Text = L"subItem";
+            subMenuItem = ref new MenuFlyoutItem();
+            subMenuItem->Name = L"subMenuItem";
+            subMenuItem->Text = L"subMenuItem";
+            subItem->Items->Append(subMenuItem);
+            menuFlyout->Items->Append(subItem);
+
+            openedToken = menuFlyout->Opened += ref new EventHandler<Object^>([flyoutOpened](Platform::Object^, Object^) { flyoutOpened->Set(); });
+            closedToken = menuFlyout->Closed += ref new EventHandler<Object^>([flyoutClosed](Platform::Object^, Object^) { flyoutClosed->Set(); });
+            loadedToken = subMenuItem->Loaded += ref new RoutedEventHandler([subMenuOpened](Platform::Object^, RoutedEventArgs^) { subMenuOpened->Set(); });
+            unloadedToken = subMenuItem->Unloaded += ref new RoutedEventHandler([subMenuClosed](Platform::Object^, RoutedEventArgs^) { subMenuClosed->Set(); });
+
+            button->Focus(FocusState::Programmatic);
+            menuFlyout->ShowAt(button);
+        });
+        flyoutOpened->WaitForDefault();
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            subItem->Focus(FocusState::Keyboard);
+        });
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        LOG_OUTPUT(L"  > Open the submenu with the Right key.");
+        SendKeyPresses({ VK_RIGHT });
+        subMenuOpened->WaitForDefault();
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(std::wstring(L"subMenuItem"), FocusedElementName(button->XamlRoot));
+            LOG_OUTPUT(L"  > Focus=%p island HasFocus=%d", ::GetFocus(), dwxs->HasFocus);
+        });
+
+        LOG_OUTPUT(L"  > Close only the submenu with the Left key.");
+        SendKeyPresses({ VK_LEFT });
+        subMenuClosed->WaitForDefault();
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+            VERIFY_ARE_EQUAL(std::wstring(L"subItem"), FocusedElementName(button->XamlRoot));
+            VERIFY_IS_TRUE(dwxs->HasFocus, L"The island should keep Win32 focus after the focused submenu closes.");
+
+            menuFlyout->Hide();
+        });
+        flyoutClosed->WaitForDefault();
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_IS_TRUE(dwxs->HasFocus);
+            VERIFY_ARE_EQUAL(std::wstring(L"button"), FocusedElementName(button->XamlRoot));
+
+            menuFlyout->Opened -= openedToken;
+            menuFlyout->Closed -= closedToken;
+            subMenuItem->Loaded -= loadedToken;
+            subMenuItem->Unloaded -= unloadedToken;
+            menuFlyout = nullptr;
+            subItem = nullptr;
+            subMenuItem = nullptr;
+        });
+    }
+
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        button = nullptr;
+        CloseObject(dwxs);
+        dwxs = nullptr;
+    });
+    ::Sleep(100);
+}
+
+void XamlIslandTests::LightDismissInXamlWindowDoesNotStealWin32FocusFromSiblingHwnd()
+{
+    // Same as LightDismissDoesNotStealWin32FocusFromSiblingHwnd, but the content is hosted in a
+    // Microsoft.UI.Xaml.Window (whose content is also a XAML island) with a sibling Win32 child HWND.
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
+    testHelper.StartAndPrepNewUIThreadWithWindow();
+
+    Window^ window;
+    Button^ button;
+    HWND windowHwnd = nullptr;
+    HWND siblingHwnd = nullptr;
+    auto buttonLoaded = std::make_shared<Event>();
+    wf::EventRegistrationToken buttonLoadedToken{};
+
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        window = ref new Window();
+        auto stackPanel = ref new StackPanel();
+        button = ref new Button();
+        button->Name = L"button";
+        button->Content = L"button";
+        buttonLoadedToken = button->Loaded += ref new RoutedEventHandler([buttonLoaded](Platform::Object^, RoutedEventArgs^) { buttonLoaded->Set(); });
+        stackPanel->Children->Append(button);
+        window->Content = stackPanel;
+        window->Activate();
+
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+            ABI::Microsoft::UI::WindowId { window->AppWindow->Id.Value }, &windowHwnd));
+        siblingHwnd = ::CreateWindowExW(0, L"EDIT", L"sibling", WS_CHILD | WS_VISIBLE | WS_BORDER,
+            0, 200, 250, 30, windowHwnd, nullptr, ::GetModuleHandleW(nullptr), nullptr);
+        VERIFY_IS_NOT_NULL(siblingHwnd);
+        ::SetWindowPos(siblingHwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+
+        ::SetForegroundWindow(windowHwnd);
+    });
+    buttonLoaded->WaitForDefault();
+    LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+    const auto runScenario = [&](bool useCommandBarFlyout, bool hideSibling, const wchar_t* name)
+    {
+        LOG_OUTPUT(L"> Scenario: %s", name);
+
+        xaml_primitives::FlyoutBase^ flyout;
+        auto flyoutOpened = std::make_shared<Event>();
+        auto flyoutClosed = std::make_shared<Event>();
+        wf::EventRegistrationToken openedToken{};
+        wf::EventRegistrationToken closedToken{};
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            LOG_OUTPUT(L"  > Creating the flyout.");
+            if (useCommandBarFlyout)
+            {
+                auto cbf = ref new CommandBarFlyout();
+                auto appBarButton = ref new xaml_controls::AppBarButton();
+                appBarButton->Label = L"Paste";
+                appBarButton->Icon = ref new xaml_controls::SymbolIcon(xaml_controls::Symbol::Paste);
+                cbf->PrimaryCommands->Append(appBarButton);
+                flyout = cbf;
+            }
+            else
+            {
+                auto plainFlyout = ref new Flyout();
+                auto buttonInFlyout = ref new Button();
+                buttonInFlyout->Content = L"buttonInFlyout";
+                plainFlyout->Content = buttonInFlyout;
+                plainFlyout->ShouldConstrainToRootBounds = true;
+                flyout = plainFlyout;
+            }
+
+            openedToken = flyout->Opened += ref new EventHandler<Object^>([flyoutOpened](Platform::Object^, Object^) { flyoutOpened->Set(); });
+            closedToken = flyout->Closed += ref new EventHandler<Object^>([flyoutClosed](Platform::Object^, Object^) { flyoutClosed->Set(); });
+
+            LOG_OUTPUT(L"  > Focus button, then open the flyout.");
+            button->Focus(FocusState::Programmatic);
+            flyout->ShowAt(button);
+            LOG_OUTPUT(L"  > ShowAt returned.");
+        });
+        flyoutOpened->WaitForDefault();
+        LOG_OUTPUT(L"  > Flyout opened.");
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_IS_TRUE(flyout->IsOpen);
+            VERIFY_ARE_EQUAL(windowHwnd, ::GetForegroundWindow(), L"The Window must be foreground.");
+            VERIFY_IS_TRUE(::IsChild(windowHwnd, ::GetFocus()) && ::GetFocus() != siblingHwnd, L"The Window's content must have Win32 focus.");
+
+            if (hideSibling)
+            {
+                LOG_OUTPUT(L"  > Hide the sibling HWND, then move Win32 focus to it.");
+                ::ShowWindow(siblingHwnd, SW_HIDE);
+            }
+            else
+            {
+                LOG_OUTPUT(L"  > Move Win32 focus to the sibling HWND.");
+            }
+            ::SetFocus(siblingHwnd);
+        });
+        flyoutClosed->WaitForDefault();
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_IS_FALSE(flyout->IsOpen);
+            const HWND focusedHwnd = ::GetFocus();
+            LOG_OUTPUT(L"  > After dismiss: Focus=%p XAML focus=%s", focusedHwnd, FocusedElementName(button->XamlRoot).c_str());
+
+            if (hideSibling)
+            {
+                VERIFY_IS_TRUE(::IsChild(windowHwnd, focusedHwnd) && focusedHwnd != siblingHwnd,
+                    L"The Window's content should take Win32 focus back from the hidden HWND.");
+                VERIFY_ARE_EQUAL(std::wstring(L"button"), FocusedElementName(button->XamlRoot));
+            }
+            else
+            {
+                VERIFY_ARE_EQUAL(siblingHwnd, focusedHwnd, L"Win32 focus should stay on the sibling HWND.");
+            }
+
+            button->Focus(FocusState::Programmatic);
+        });
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            const HWND focusedHwnd = ::GetFocus();
+            VERIFY_IS_TRUE(::IsChild(windowHwnd, focusedHwnd) && focusedHwnd != siblingHwnd,
+                L"A later Focus() should take Win32 focus into the Window's content.");
+
+            flyout->Opened -= openedToken;
+            flyout->Closed -= closedToken;
+            if (hideSibling)
+            {
+                ::ShowWindow(siblingHwnd, SW_SHOWNA);
+            }
+            flyout = nullptr;
+        });
+    };
+
+    runScenario(true /* useCommandBarFlyout */, false /* hideSibling */, L"CommandBarFlyout, focus to sibling HWND");
+    runScenario(false /* useCommandBarFlyout */, false /* hideSibling */, L"Flyout, focus to sibling HWND");
+    runScenario(false /* useCommandBarFlyout */, true /* hideSibling */, L"Flyout, focus to hidden HWND");
+
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        button->Loaded -= buttonLoadedToken;
+        button = nullptr;
+        ::DestroyWindow(siblingHwnd);
+        window->Close();
+        window = nullptr;
+    });
+    ::Sleep(100);
+}
+
+void XamlIslandTests::LightDismissRestoresIslandWin32FocusFromHostedComponentHwnd()
+{
+    // A WebView2-like element in a flyout hosts a component HWND and has XAML focus while the component HWND (or a child
+    // of it) has Win32 focus. The component hides its HWND only when it's unloaded, which is after CPopup::Close restores
+    // focus, so at restore time Win32 focus is on a visible, enabled HWND that is about to be hidden. The restore must
+    // take Win32 focus back to the island, or keystrokes would go to the hidden HWND.
+    //  +-----------------------------------+
+    //  | island:  [ button ]  flyout: [P]  |   P = hostPanel (IHwndComponentHost)
+    //  |-----------------------------------|
+    //  | component HWND: [ child EDIT ]    |   hidden when hostPanel unloads
+    //  +-----------------------------------+
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
+    testHelper.StartAndPrepNewUIThreadWithWindow();
+
+    DesktopWindowXamlSource^ dwxs;
+    Button^ button;
+
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        dwxs = CreateDesktopWindowXamlSource(testHelper.m_topLevelHwnd, L"button");
+        dwxs->SiteBridge->MoveAndResize({0, 0, 300, 150});
+
+        auto stackPanel = ref new StackPanel();
+        button = ref new Button();
+        button->Name = L"button";
+        button->Content = L"button";
+        stackPanel->Children->Append(button);
+        dwxs->Content = stackPanel;
+
+        ::SetForegroundWindow(testHelper.m_topLevelHwnd);
+    });
+
+    // Short sleep just to allow DWXS to be briefly visible.
+    ::Sleep(100);
+
+    const auto runScenario = [&](bool focusComponentChild, const wchar_t* name)
+    {
+        LOG_OUTPUT(L"> Scenario: %s", name);
+
+        Flyout^ flyout;
+        Panel^ hostPanel;
+        HWND componentHwnd = nullptr;
+        HWND componentChildHwnd = nullptr;
+        // Written by the button's GettingFocus handler on the UI thread during the focus restore; read on the UI thread.
+        auto componentVisibleAtRestore = std::make_shared<int>(-1);
+        auto flyoutOpened = std::make_shared<Event>();
+        auto flyoutClosed = std::make_shared<Event>();
+        wf::EventRegistrationToken openedToken{};
+        wf::EventRegistrationToken closedToken{};
+        wf::EventRegistrationToken unloadedToken{};
+        wf::EventRegistrationToken gettingFocusToken{};
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            componentHwnd = ::CreateWindowExW(0, L"STATIC", L"component", WS_CHILD | WS_VISIBLE,
+                0, 180, 250, 40, testHelper.m_topLevelHwnd, nullptr, ::GetModuleHandleW(nullptr), nullptr);
+            VERIFY_IS_NOT_NULL(componentHwnd);
+            componentChildHwnd = ::CreateWindowExW(0, L"EDIT", L"componentChild", WS_CHILD | WS_VISIBLE | WS_BORDER,
+                0, 0, 250, 30, componentHwnd, nullptr, ::GetModuleHandleW(nullptr), nullptr);
+            VERIFY_IS_NOT_NULL(componentChildHwnd);
+
+            wrl::ComPtr<HwndComponentHostPanel> host;
+            VERIFY_SUCCEEDED(wrl::MakeAndInitialize<HwndComponentHostPanel>(&host, componentHwnd, &hostPanel));
+            hostPanel->Name = L"hostPanel";
+            hostPanel->IsTabStop = true;
+            hostPanel->Width = 100;
+            hostPanel->Height = 40;
+
+            // Like WebView2, hide the component HWND when the element is unloaded.
+            const HWND hwndToHide = componentHwnd;
+            unloadedToken = hostPanel->Unloaded += ref new RoutedEventHandler([hwndToHide](Platform::Object^, RoutedEventArgs^)
+            {
+                ::ShowWindow(hwndToHide, SW_HIDE);
+            });
+
+            const HWND hwndToCheck = componentHwnd;
+            gettingFocusToken = button->GettingFocus += ref new TypedEventHandler<UIElement^, GettingFocusEventArgs^>(
+                [hwndToCheck, componentVisibleAtRestore](UIElement^, GettingFocusEventArgs^)
+            {
+                *componentVisibleAtRestore = ::IsWindowVisible(hwndToCheck) ? 1 : 0;
+            });
+
+            flyout = ref new Flyout();
+            flyout->Content = hostPanel;
+            flyout->ShouldConstrainToRootBounds = true;
+            openedToken = flyout->Opened += ref new EventHandler<Object^>([flyoutOpened](Platform::Object^, Object^) { flyoutOpened->Set(); });
+            closedToken = flyout->Closed += ref new EventHandler<Object^>([flyoutClosed](Platform::Object^, Object^) { flyoutClosed->Set(); });
+
+            LOG_OUTPUT(L"  > Focus button, then open the flyout.");
+            button->Focus(FocusState::Programmatic);
+            flyout->ShowAt(button);
+        });
+        flyoutOpened->WaitForDefault();
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_IS_TRUE(hostPanel->Focus(FocusState::Keyboard));
+        });
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(std::wstring(L"hostPanel"), FocusedElementName(button->XamlRoot));
+            VERIFY_ARE_EQUAL(testHelper.m_topLevelHwnd, ::GetForegroundWindow(), L"The top-level window must be foreground.");
+            VERIFY_IS_TRUE(dwxs->HasFocus, L"The island must have Win32 focus before it moves into the component.");
+
+            const HWND target = focusComponentChild ? componentChildHwnd : componentHwnd;
+            LOG_OUTPUT(L"  > Move Win32 focus into the hosted component (%p).", target);
+            ::SetFocus(target);
+            VERIFY_ARE_EQUAL(target, ::GetFocus());
+        });
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_IS_TRUE(flyout->IsOpen, L"Win32 focus moving into the focused element's hosted component must not light-dismiss the flyout.");
+            VERIFY_ARE_EQUAL(std::wstring(L"hostPanel"), FocusedElementName(button->XamlRoot));
+
+            LOG_OUTPUT(L"  > Hide the flyout while the hosted component has Win32 focus.");
+            flyout->Hide();
+        });
+        flyoutClosed->WaitForDefault();
+        LowBudgetWaitForIdle(testHelper.m_uiThreadDq);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_IS_FALSE(flyout->IsOpen);
+            LOG_OUTPUT(L"  > After close: Focus=%p island HasFocus=%d XAML focus=%s componentVisibleAtRestore=%d componentVisible=%d",
+                ::GetFocus(), dwxs->HasFocus, FocusedElementName(button->XamlRoot).c_str(),
+                *componentVisibleAtRestore, ::IsWindowVisible(componentHwnd));
+
+            VERIFY_ARE_EQUAL(1, *componentVisibleAtRestore, L"The component HWND must still be visible when focus is restored.");
+            VERIFY_IS_FALSE(::IsWindowVisible(componentHwnd), L"The component HWND should be hidden once the element unloads.");
+            VERIFY_IS_TRUE(dwxs->HasFocus, L"The island should take Win32 focus back from the hosted component.");
+            VERIFY_ARE_EQUAL(std::wstring(L"button"), FocusedElementName(button->XamlRoot));
+
+            flyout->Opened -= openedToken;
+            flyout->Closed -= closedToken;
+            hostPanel->Unloaded -= unloadedToken;
+            button->GettingFocus -= gettingFocusToken;
+            ::DestroyWindow(componentHwnd);
+            flyout = nullptr;
+            hostPanel = nullptr;
+        });
+    };
+
+    runScenario(false /* focusComponentChild */, L"Win32 focus on the component HWND");
+    runScenario(true /* focusComponentChild */, L"Win32 focus on a child of the component HWND");
+
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        button = nullptr;
+        CloseObject(dwxs);
+        dwxs = nullptr;
+    });
+    ::Sleep(100);
 }
 
 void XamlIslandTests::StagedFlyoutTest()
