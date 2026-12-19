@@ -795,6 +795,15 @@ def cmd_probe_plan(args):
         or ["x64fre"]
     first = [n for n in culprit.probe_plan(commits, incident.suspects) if n in by_pr]
     next_sha = culprit.next_bisect(commits, results)
+    if not failing:
+        # A build or repository-check failure has no test to re-run; a probe can't reproduce it.
+        plan = {"incident": incident.id, "probeFirst": first, "nextBisect": None, "results": results, "probes": [],
+                "skipped": "the run has no failing tests (build or check failure); no probe can reproduce it, "
+                           "so the ranked suspects need a human"}
+        print(f"##vso[task.logissue type=warning]{incident.id}: {plan['skipped']}")
+        _write_json(args.out, plan)
+        print(json.dumps(plan, indent=2))
+        return 0
     targets = [by_pr[n].sha for n in first[:3] if by_pr[n].sha not in results]
     if next_sha and next_sha not in targets and next_sha not in results:
         targets.append(next_sha)

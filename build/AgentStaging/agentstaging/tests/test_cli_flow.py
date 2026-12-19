@@ -204,6 +204,18 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertEqual(self.state().consecutiveFailures, 0)
 
 
+    def test_build_failure_plans_no_test_probes(self):
+        head = commit(self.repo, "src/a.cpp", "Change (#706)")
+        plan_path, _ = self.plan(head)
+        self.finish(plan_path, 600, x64={"build": "fail"})
+        incident_id = self.store.list("incidents")[0][0]
+        out = Path(self.tmp.name) / "probe.json"
+        code, _ = self.cli("probe-plan", "--incident", incident_id, "--out", str(out))
+        self.assertEqual(code, 0)
+        plan = json.loads(out.read_text())
+        self.assertEqual(plan["probes"], [])
+        self.assertIn("no failing tests", plan["skipped"])
+
     def test_concurrent_run_is_skipped_until_lock_released(self):
         head = commit(self.repo, "docs/a.md", "Docs (#701)")
         path = Path(self.tmp.name) / "p1.json"
