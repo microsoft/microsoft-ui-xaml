@@ -326,6 +326,103 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: show a CommandBarFlyout (6 primary, 3 secondary commands) once and close it, so its CommandBar and the
+        //           CommandBar's primary and overflow ItemsControls exist (GH #8359: apps that rebuild a context menu each time
+        //           it opens). Then add 20 secondary commands one at a time, insert one in the middle, remove one and
+        //           replace one.
+        // Expected: each edit changes the overflow ItemsControl's items only at the edited index (an add or an insert is one
+        //           ItemInserted, a removal is one ItemRemoved), the primary ItemsControl's items don't change, and in the end
+        //           the overflow ItemsControl holds exactly the flyout's secondary commands, in order, all in the overflow.
+        // A failure means: CommandBar rebuilds its item lists for every secondary-command change (clears and re-adds every
+        //           primary and secondary command), so adding N secondary commands does O(N^2) ItemsControl work.
+        [TestMethod]
+        [TestProperty("Description", "Verifies adding a secondary command to a CommandBarFlyout changes only that item in the CommandBar's ItemsControls.")]
+        public void VerifyAddingSecondaryCommandsDoesNotRebuildTheCommandBarItems()
+        {
+            CommandBarFlyout commandBarFlyout = null;
+            Button commandBarFlyoutTarget = null;
+            CommandBar commandBar = null;
+            ItemsControl primaryItemsControl = null;
+            ItemsControl secondaryItemsControl = null;
+
+            SetupCommandBarFlyoutTest(out commandBarFlyout, out commandBarFlyoutTarget);
+            OpenFlyout(commandBarFlyout, commandBarFlyoutTarget);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Popup flyoutPopup = VisualTreeHelper.GetOpenPopupsForXamlRoot(commandBarFlyout.XamlRoot).Last();
+                commandBar = TestUtilities.FindDescendents<CommandBar>(flyoutPopup).Single();
+                IList<ItemsControl> itemsControls = TestUtilities.FindDescendents<ItemsControl>(commandBar);
+                Verify.AreEqual(2, itemsControls.Count, "The CommandBar has a primary and an overflow ItemsControl");
+                primaryItemsControl = itemsControls[0];
+                secondaryItemsControl = itemsControls[1];
+            });
+
+            CloseFlyout(commandBarFlyout);
+
+            RunOnUIThread.Execute(() =>
+            {
+                // The ItemsControls' item changes, as "Primary:<CollectionChange>@<Index>" / "Secondary:...".
+                var itemEvents = new List<string>();
+                VectorChangedEventHandler<object> onPrimaryItemsChanged = (sender, args) => itemEvents.Add("Primary:" + args.CollectionChange + "@" + args.Index);
+                VectorChangedEventHandler<object> onSecondaryItemsChanged = (sender, args) => itemEvents.Add("Secondary:" + args.CollectionChange + "@" + args.Index);
+                primaryItemsControl.Items.VectorChanged += onPrimaryItemsChanged;
+                secondaryItemsControl.Items.VectorChanged += onSecondaryItemsChanged;
+
+                try
+                {
+                    void VerifyItemEvents(string expected, string when)
+                    {
+                        Verify.AreEqual(expected, string.Join(",", itemEvents), when + ": only this change of the CommandBar's items (" + itemEvents.Count + " changes)");
+                        itemEvents.Clear();
+                    }
+
+                    for (int i = 0; i < 20; i++)
+                    {
+                        int existingCount = commandBarFlyout.SecondaryCommands.Count;
+                        commandBarFlyout.SecondaryCommands.Add(new AppBarButton() { Label = "Added " + i });
+                        VerifyItemEvents("Secondary:ItemInserted@" + existingCount, "After adding a secondary command to " + existingCount + " secondary commands");
+                    }
+
+                    commandBarFlyout.SecondaryCommands.Insert(1, new AppBarButton() { Label = "Inserted" });
+                    VerifyItemEvents("Secondary:ItemInserted@1", "After inserting a secondary command at index 1");
+
+                    commandBarFlyout.SecondaryCommands.RemoveAt(0);
+                    VerifyItemEvents("Secondary:ItemRemoved@0", "After removing secondary command 0");
+
+                    var replacement = new AppBarButton() { Label = "Replacement" };
+                    commandBarFlyout.SecondaryCommands[2] = replacement;
+                    string replaceEvents = string.Join(",", itemEvents);
+                    Verify.IsFalse(itemEvents.Any(change => change.StartsWith("Primary:") || change.Contains(":Reset@")), "After replacing secondary command 2: the primary items don't change and nothing is reset (events: " + replaceEvents + ")");
+                    Verify.IsTrue(itemEvents.Count <= 2, "After replacing secondary command 2: at most a removal and an insertion (events: " + replaceEvents + ")");
+                    itemEvents.Clear();
+
+                    VerifyCommandsMatch(commandBarFlyout, commandBar, 6, 23, "After the edits");
+                    Verify.AreEqual(commandBarFlyout.SecondaryCommands.Count, secondaryItemsControl.Items.Count, "The overflow ItemsControl holds every secondary command");
+                    for (int i = 0; i < commandBarFlyout.SecondaryCommands.Count; i++)
+                    {
+                        Verify.AreEqual(commandBarFlyout.SecondaryCommands[i], secondaryItemsControl.Items[i], "Overflow item " + i + " is secondary command " + i);
+                        Verify.IsTrue(((AppBarButton)commandBarFlyout.SecondaryCommands[i]).IsInOverflow, "Secondary command " + i + " is in the overflow");
+                    }
+                    Verify.AreEqual(6, primaryItemsControl.Items.Count, "The primary ItemsControl still holds the 6 primary commands");
+                }
+                finally
+                {
+                    primaryItemsControl.Items.VectorChanged -= onPrimaryItemsChanged;
+                    secondaryItemsControl.Items.VectorChanged -= onSecondaryItemsChanged;
+                }
+            });
+
+            // The commands added while the flyout was closed show up in its overflow when it opens again.
+            OpenFlyout(commandBarFlyout, commandBarFlyoutTarget);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(commandBarFlyout.SecondaryCommands.Count, secondaryItemsControl.Items.Count, "After reopening: the overflow ItemsControl holds every secondary command");
+                Verify.AreEqual(commandBarFlyout.SecondaryCommands.Last(), secondaryItemsControl.Items.Last(), "After reopening: the last secondary command is the last overflow item");
+            });
+            CloseFlyout(commandBarFlyout);
+        }
+
         private static void VerifyCommandsMatch(CommandBarFlyout flyout, CommandBar commandBar, int expectedPrimaryCount, int expectedSecondaryCount, string when)
         {
             Verify.AreEqual(expectedPrimaryCount, flyout.PrimaryCommands.Count, when + ": flyout primary command count");
@@ -537,6 +634,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(9, primaryItemsControl.Items.Count);
                 Log.Comment("We expect there to be 17 items located inside the secondary ItemsControl (16 + autogenerated separator); {0} were found.", secondaryItemsControl.Items.Count);
                 Verify.AreEqual(17, secondaryItemsControl.Items.Count);
+
+                // Adding a secondary command while primary commands are in the overflow keeps them there, after the separator.
+                flyout.SecondaryCommands.Add(new AppBarButton() { Label = "Item 26" });
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Popup flyoutPopup = VisualTreeHelper.GetOpenPopupsForXamlRoot(flyoutTarget.XamlRoot).Last();
+                CommandBar commandBar = TestUtilities.FindDescendents<CommandBar>(flyoutPopup).Single();
+                IList<ItemsControl> itemsControls = TestUtilities.FindDescendents<ItemsControl>(commandBar);
+                ItemsControl primaryItemsControl = itemsControls[0];
+                ItemsControl secondaryItemsControl = itemsControls[1];
+
+                Log.Comment("After adding a secondary command: {0} primary items, {1} overflow items.", primaryItemsControl.Items.Count, secondaryItemsControl.Items.Count);
+                Verify.AreEqual(9, primaryItemsControl.Items.Count);
+                Verify.AreEqual(18, secondaryItemsControl.Items.Count);
+                Verify.AreEqual(flyout.SecondaryCommands.Last(), secondaryItemsControl.Items.Last(), "The added secondary command is the last overflow item");
+                Verify.IsTrue(secondaryItemsControl.Items[11] is AppBarSeparator, "The separator still sits between the moved primary commands and the secondary commands");
             });
 
             CloseFlyout(flyout);
