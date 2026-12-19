@@ -17,7 +17,7 @@ from pr_coverage import (Unavailable, compare, parse_diff, read_lines, render,
 from report_pr_coverage import Api, MARKER, already_reported, decision, load_snapshot, report
 
 
-MODULES = ["Microsoft.UI.Xaml.Controls", "Microsoft.ui.xaml"]
+MODULES = ["Microsoft.UI.Xaml.Controls", "Microsoft.UI.Xaml.Controls.Tabular", "Microsoft.ui.xaml"]
 
 
 def fixture():
@@ -72,7 +72,7 @@ class CoverageComparisonTests(unittest.TestCase):
             command = ("& $env:COVERAGE_EXPORTER -ReportDir \"$env:COVERAGE_FIXTURE\\reports\" "
                        "-ReceiptDir \"$env:COVERAGE_FIXTURE\\receipts\" "
                        "-OutputDir \"$env:COVERAGE_FIXTURE\\snapshot\" "
-                       "-Modules @('Microsoft.ui.xaml','Microsoft.UI.Xaml.Controls')")
+                       "-Modules @('Microsoft.ui.xaml','Microsoft.UI.Xaml.Controls','Microsoft.UI.Xaml.Controls.Tabular')")
             process = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
                                      env=env, capture_output=True, text=True, timeout=60)
             self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
@@ -206,6 +206,7 @@ diff --git a/README.md b/README.md
             lambda s, b, t, r: s["receipts"][0].update(errors=["collector shutdown failed"]),
             lambda s, b, t, r: s["receipts"][0].update(completed=False),
             lambda s, b, t, r: s["receipts"][0].update(modules=MODULES[:1]),
+            lambda s, b, t, r: s["configuration"].update(modules=MODULES[:2]),
             lambda s, b, t, r: s["receipts"][0].update(toolVersion="different"),
             lambda s, b, t, r: s["receipts"][0].update(workItems=["work-2"]),
             lambda s, b, t, r: t["records"][1].update(attempt=2),

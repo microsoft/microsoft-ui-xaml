@@ -3,10 +3,17 @@
 """Coverage comparison. Only corrected, real-source-path Cobertura is accepted."""
 
 import ast
+import html
 import io
 import math
+from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
+
+
+MODULES = ["Microsoft.ui.xaml", "Microsoft.UI.Xaml.Controls", "Microsoft.UI.Xaml.Controls.Tabular"]
+NATIVE = {".cpp", ".c", ".h", ".hpp", ".hxx", ".inl"}
+CODE = NATIVE | {".cs", ".py", ".ps1", ".js", ".mjs", ".ts", ".tt"}
 
 
 class Unavailable(ValueError):
@@ -32,7 +39,7 @@ def validate_snapshot(snapshot, build, timeline, test_runs):
         "x86chk", "Win10-RS5", "DevTestSuite", 20
     ):
         raise Unavailable("Unexpected collection configuration.")
-    if sorted(config["modules"]) != ["Microsoft.UI.Xaml.Controls", "Microsoft.ui.xaml"]:
+    if sorted(config["modules"]) != sorted(MODULES):
         raise Unavailable("Required instrumented modules are missing.")
     if config["taefQuery"] or config["multiplier"] != "1" or config["runIgnored"] != "0":
         raise Unavailable("Custom test selection is not a full coverage pass.")
@@ -96,6 +103,63 @@ def source_key(path, source_root):
     if path.startswith("/") or re.match(r"^[A-Za-z]:", path) or ".." in path.split("/"):
         raise Unavailable(f"Source path is not repository-relative: {path}")
     return path.lower()
+
+
+def plan_changes(changes):
+    modules, unsupported, native = set(), set(), set()
+    infrastructure = False
+    for change in changes:
+        for path in (change["old"], change["new"]):
+            if not path:
+                continue
+            lower = source_key(path, "")
+            extension = Path(lower).suffix
+            test_code = any(part in {"test", "tests", "unittests", "apitests", "interactiontests"}
+                            or part.endswith("tests") for part in lower.split("/")[:-1])
+            if (lower.startswith("helix/common/pipeline/coverage/")
+                    or lower.startswith(".github/scripts/measure-native-coverage")
+                    or lower.startswith(".github/workflows/pr-code-coverage")
+                    or lower.startswith("build/azurepipelinestemplates/")):
+                infrastructure = True
+            if lower.startswith(("controls/", "dxaml/")):
+                if extension in NATIVE and not test_code:
+                    native.add(lower)
+                elif extension in CODE - NATIVE and not test_code:
+                    unsupported.add(lower)
+                if lower.startswith("controls/"):
+                    modules.update(MODULES)
+                else:
+                    modules.update(MODULES[:2])
+            elif extension in CODE:
+                unsupported.add(lower)
+            elif lower.endswith((".props", ".targets", ".sln", ".proj", ".vcxproj")):
+                modules.update(MODULES)
+    if infrastructure:
+        modules.update(MODULES)
+    return {
+        "schema": 2, "modules": [m for m in MODULES if m in modules],
+        "nativeChanges": sorted(native), "unsupported": sorted(unsupported),
+        "changes": changes, "runtimeRequired": bool(modules),
+        "testSuite": "DevTestSuite", "flavor": "x86chk",
+    }
+
+
+def apply_change_scope(result, plan, baseline, candidate):
+    old_files = {p for files in baseline.values() for p in files}
+    new_files = {p for files in candidate.values() for p in files}
+    missing = []
+    for change in plan["changes"]:
+        for key, measured in (("old", old_files), ("new", new_files)):
+            path = change[key]
+            if path and source_key(path, "") in plan["nativeChanges"]:
+                if source_key(path, "") not in measured:
+                    missing.append(f"{key}: {path}")
+    result.update(unsupported=plan["unsupported"], unmeasured=sorted(set(missing)))
+    if missing or plan["unsupported"]:
+        result["measuredStatus"] = result["status"]
+        result["status"] = "unavailable"
+        result["reason"] = "Some changed source files have no supported or measured coverage."
+    return result
 
 
 def read_lines(xml_bytes, source_root):
@@ -211,6 +275,12 @@ def compare(baseline, candidate, changes, tolerance):
             "changedLines": counts(changed_lines)}
 
 
+def escape(value):
+    return html.escape(re.sub(r"[\x00-\x1f\x7f]", " ", str(value))).replace(
+        "|", "&#124;").replace("`", "&#96;").replace("@", "&#64;").replace(
+        "[", "\\[").replace("]", "\\]")
+
+
 def render(result, baseline_sha, candidate_sha, head_sha, run_url):
     def percentage(value):
         return "n/a" if value is None else f"{value:.2f}%"
@@ -224,14 +294,18 @@ def render(result, baseline_sha, candidate_sha, head_sha, run_url):
     if result.get("baselineUrl"):
         lines.extend(["", f"[Exact-base coverage run]({result['baselineUrl']})"])
     if result["status"] == "unavailable":
-        lines.extend(["", result["reason"]])
+        lines.extend(["", escape(result["reason"])])
+        for key, label in (("unsupported", "Unsupported changed code"), ("unmeasured", "Unmeasured native changes")):
+            if result.get(key):
+                paths = ", ".join(escape(path) for path in result[key][:30])
+                lines.extend(["", f"**{label}:** {paths}"])
     else:
         lines.extend(["", f"Regression tolerance: {result['tolerance']:g} percentage points.",
                       "", "| Scope | Baseline | Candidate | Delta (pp) |",
                       "|---|---:|---:|---:|"])
         for row in result["metrics"][:30] + result["files"][:30]:
             old, new = row["baseline"], row["candidate"]
-            name = row["name"].replace("|", "&#124;").replace("`", "")
+            name = escape(row["name"])
             delta = "n/a" if row["delta"] is None else f"{row['delta']:+.2f}"
             lines.append(f"| {name} | {percentage(old['percent'])} ({old['covered']}/{old['total']})"
                          f" | {percentage(new['percent'])} ({new['covered']}/{new['total']}) | {delta} |")

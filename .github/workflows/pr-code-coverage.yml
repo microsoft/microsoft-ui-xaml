@@ -20,6 +20,7 @@ env:
 
 jobs:
   plan:
+    if: vars.WINUI_COVERAGE_BACKEND == 'actions-experimental'
     name: Validate tools and resolve changed runtime modules
     runs-on: ubuntu-24.04
     timeout-minutes: 10

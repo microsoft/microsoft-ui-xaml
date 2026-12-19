@@ -81,7 +81,7 @@ extends:
             script: |
               New-Item -ItemType Directory -Force -Path "$(ob_outputDirectory)" | Out-Null
               $env:PYTHONDONTWRITEBYTECODE = '1'
-              python -m unittest discover -s .\Helix\common\pipeline\coverage -p test_pr_coverage.py -v
+              python -m unittest discover -s .\Helix\common\pipeline\coverage -p 'test_*.py' -v
               if ($LASTEXITCODE -ne 0) { throw "Coverage tool tests failed ($LASTEXITCODE)." }
               Import-Module Pester -RequiredVersion 3.4.0
               $result = Invoke-Pester -Script .\Helix\common\pipeline\RunTestPassSliceOnBuildAgent.Tests.ps1 -PassThru
@@ -102,7 +102,9 @@ extends:
         coverageModules:
         - Microsoft.ui.xaml.dll
         - Microsoft.UI.Xaml.Controls.dll
+        - Microsoft.UI.Xaml.Controls.Tabular.dll
         coverageModuleStems:
         - Microsoft.ui.xaml
         - Microsoft.UI.Xaml.Controls
+        - Microsoft.UI.Xaml.Controls.Tabular
         publishPrCoverageSnapshot: true

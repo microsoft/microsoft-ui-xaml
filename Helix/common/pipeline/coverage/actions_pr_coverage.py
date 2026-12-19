@@ -3,7 +3,6 @@
 
 import argparse
 import hashlib
-import html
 import io
 import json
 import math
@@ -15,16 +14,14 @@ import tempfile
 import urllib.error
 import zipfile
 
-from pr_coverage import Unavailable, compare, parse_diff, source_key
+from pr_coverage import (MODULES, Unavailable, apply_change_scope, compare, escape,
+                         parse_diff, plan_changes, source_key)
 from report_pr_coverage import Api, GITHUB
 
 
 WORKFLOW = ".github/workflows/pr-code-coverage.yml"
 MARKER = "<!-- winui-actions-coverage:v1"
 MAX_BYTES = 128 * 1024 * 1024
-MODULES = ["Microsoft.ui.xaml", "Microsoft.UI.Xaml.Controls", "Microsoft.UI.Xaml.Controls.Tabular"]
-NATIVE = {".cpp", ".c", ".h", ".hpp", ".hxx", ".inl"}
-CODE = NATIVE | {".cs", ".py", ".ps1", ".js", ".mjs", ".ts", ".tt"}
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -61,46 +58,6 @@ def changed_files(base, head):
             index += 1
         changes.append({"old": old, "new": new})
     return changes
-
-
-def plan_changes(changes):
-    modules, unsupported, native = set(), set(), set()
-    infrastructure = False
-    for change in changes:
-        for path in (change["old"], change["new"]):
-            if not path:
-                continue
-            lower = source_key(path, "")
-            extension = Path(lower).suffix
-            test_code = any(part in {"test", "tests", "unittests", "apitests", "interactiontests"}
-                            or part.endswith("tests") for part in lower.split("/")[:-1])
-            if (lower.startswith("helix/common/pipeline/coverage/")
-                    or lower.startswith(".github/scripts/measure-native-coverage")
-                    or lower.startswith(".github/workflows/pr-code-coverage")
-                    or lower.startswith("build/azurepipelinestemplates/")):
-                infrastructure = True
-            if lower.startswith(("controls/", "dxaml/")):
-                if extension in NATIVE and not test_code:
-                    native.add(lower)
-                elif extension in CODE - NATIVE and not test_code:
-                    unsupported.add(lower)
-                if lower.startswith("controls/"):
-                    # The full product suite covers cross-control and cross-module dependencies.
-                    modules.update(MODULES)
-                else:
-                    modules.update(MODULES[:2])
-            elif extension in CODE:
-                unsupported.add(lower)
-            elif lower.endswith((".props", ".targets", ".sln", ".proj", ".vcxproj")):
-                modules.update(MODULES)
-    if infrastructure:
-        modules.update(MODULES)
-    return {
-        "schema": 2, "modules": [m for m in MODULES if m in modules],
-        "nativeChanges": sorted(native), "unsupported": sorted(unsupported),
-        "changes": changes, "runtimeRequired": bool(modules),
-        "testSuite": "DevTestSuite", "flavor": "x86chk",
-    }
 
 
 def bounded_json(path):
@@ -169,28 +126,8 @@ def comparison(root, plan, run, attempt, tolerance, diff):
         if before[key] != after[key]:
             raise Unavailable(f"Target/source collection configuration differs: {key}.")
     result = compare(base_modules, head_modules, parse_diff(diff), tolerance)
-    old_files = {p for files in base_modules.values() for p in files}
-    new_files = {p for files in head_modules.values() for p in files}
-    missing = []
-    for change in plan["changes"]:
-        for key, measured in (("old", old_files), ("new", new_files)):
-            path = change[key]
-            if path and source_key(path, "") in plan["nativeChanges"]:
-                if source_key(path, "") not in measured:
-                    missing.append(f"{key}: {path}")
-    result.update(tests={"base": before["tests"], "head": after["tests"]},
-                  unsupported=plan["unsupported"], unmeasured=sorted(set(missing)))
-    if missing or plan["unsupported"]:
-        result["measuredStatus"] = result["status"]
-        result["status"] = "unavailable"
-        result["reason"] = "Some changed source files have no supported or measured coverage."
-    return result
-
-
-def escape(value):
-    return html.escape(re.sub(r"[\x00-\x1f\x7f]", " ", str(value))).replace(
-        "|", "&#124;").replace("`", "&#96;").replace("@", "&#64;").replace(
-        "[", "\\[").replace("]", "\\]")
+    result["tests"] = {"base": before["tests"], "head": after["tests"]}
+    return apply_change_scope(result, plan, base_modules, head_modules)
 
 
 def markdown(result, plan, run):

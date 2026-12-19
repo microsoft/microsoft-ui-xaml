@@ -16,7 +16,8 @@ import urllib.request
 import zipfile
 from xml.etree.ElementTree import ParseError
 
-from pr_coverage import Unavailable, compare, parse_diff, read_lines, render, validate_snapshot
+from pr_coverage import (Unavailable, apply_change_scope, compare, parse_diff,
+                         plan_changes, read_lines, render, validate_snapshot)
 
 
 ADO = "https://dev.azure.com/microsoft/"
@@ -84,6 +85,8 @@ def load_snapshot(ado, build):
     data = ado.request(artifact["resource"]["downloadUrl"], raw=True)[0]
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         entries = archive.infolist()
+        if len(entries) > 16 or len({e.filename for e in entries}) != len(entries):
+            raise Unavailable("Snapshot has too many entries or duplicate paths.")
         if sum(e.file_size for e in entries) > MAX_BYTES:
             raise Unavailable("Expanded snapshot exceeds the size limit.")
         names = [e.filename for e in entries if e.filename.endswith("/snapshot.json") or e.filename == "snapshot.json"]
@@ -107,14 +110,14 @@ def load_snapshot(ado, build):
 def git(*args):
     return subprocess.check_output(
         ["git", "-c", "core.hooksPath=NUL", "-c", "core.quotePath=false", *args],
-        text=True, encoding="utf-8", stderr=subprocess.PIPE)
+        text=True, encoding="utf-8", stderr=subprocess.PIPE, timeout=300)
 
 
 def diff_for(base, candidate):
     for sha in (base, candidate):
         if not re.fullmatch("[0-9a-f]{40}", sha):
             raise Unavailable("Invalid source revision.")
-        git("fetch", "--no-tags", "--no-recurse-submodules",
+        git("fetch", "--quiet", "--depth=1", "--no-tags", "--no-recurse-submodules",
             "https://github.com/microsoft/microsoft-ui-xaml.git", sha)
     header = git("cat-file", "-p", candidate).split("\n\n", 1)[0]
     parents = [line.split()[1] for line in header.splitlines() if line.startswith("parent ")]
@@ -148,6 +151,7 @@ def decision(ado, build, baseline_build, pull, tolerance):
     if head != pull["head"]["sha"]:
         raise Unavailable("Candidate merge has an unexpected head parent.")
     result = compare(old_lines, new_lines, changes, tolerance)
+    apply_change_scope(result, plan_changes(changes), old_lines, new_lines)
     result["baselineBuildId"] = baseline_build["id"]
     return result
 
@@ -199,7 +203,9 @@ def report(gh, number, build, pull, result, summary):
         if len(batch) < 100:
             break
         page += 1
-    existing_check = next((c for c in checks if c["external_id"] == str(build["id"])), None)
+    existing_check = next((c for c in checks if c["external_id"] == str(build["id"])
+                           and (own_login != "github-actions[bot]"
+                                or c.get("app", {}).get("slug") == "github-actions")), None)
     check = {
         "name": CHECK, "head_sha": head, "external_id": str(build["id"]),
         "status": "completed", "conclusion": "neutral",
@@ -222,15 +228,12 @@ def report(gh, number, build, pull, result, summary):
         gh.request(f"issues/{number}/comments", "POST", {"body": body})
 
 
-def run():
-    if os.environ.get("BUILD_SOURCEBRANCH") != "refs/heads/main" or os.environ.get("BUILD_REASON") == "PullRequest":
-        raise RuntimeError("The reporter must run from trusted main, never PR YAML.")
-    definition = int(os.environ["COVERAGE_DEFINITION_ID"])
-    tolerance = float(os.environ["COVERAGE_TOLERANCE_PP"])
+def scan(ado, gh, definition, tolerance, out, report_url):
+    """Compare Azure snapshots; the trusted caller supplies reporting identity and credentials."""
+    if type(definition) is not int or definition <= 0:
+        raise ValueError("Configure a positive coverage producer definition ID.")
     # Validate even when there are no eligible PRs.
     compare({}, {}, [], tolerance)
-    ado = Api(ADO, os.environ["SYSTEM_ACCESSTOKEN"])
-    gh = Api(GITHUB, os.environ["GITHUB_TOKEN"])
     if not os.environ["COVERAGE_REPORTER_LOGIN"]:
         raise RuntimeError("The protected reporting identity must be configured.")
     cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=7)
@@ -244,9 +247,8 @@ def run():
             number = int(match[1])
             if number not in latest or build["id"] > latest[number]["id"]:
                 latest[number] = build
-    out = Path(os.environ["COVERAGE_REPORT_DIR"])
+    out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    reporter_build = ado.get(build_path(f"builds/{os.environ['BUILD_BUILDID']}?api-version=7.1"))
     for number, item in latest.items():
         build = ado.get(build_path(f"builds/{item['id']}?api-version=7.1"))
         if build["repository"]["name"].lower() != "microsoft/microsoft-ui-xaml":
@@ -272,7 +274,7 @@ def run():
         result.update(
             baseSha=pull["base"]["sha"], candidateSha=build["sourceVersion"],
             headSha=pull["head"]["sha"], buildId=build["id"],
-            reportUrl=reporter_build["_links"]["web"]["href"] + "&view=artifacts",
+            reportUrl=report_url,
             baselineUrl=baseline["_links"]["web"]["href"] if baseline else None)
         url = build["_links"]["web"]["href"]
         summary = render(result, pull["base"]["sha"], build["sourceVersion"], pull["head"]["sha"], url)
@@ -280,6 +282,16 @@ def run():
         (out / f"pr-{number}.md").write_text(summary, encoding="utf-8")
         report(gh, number, build, pull, result, summary)
         print(f"PR {number}, build {build['id']}: {result['status']}")
+
+
+def run():
+    if os.environ.get("BUILD_SOURCEBRANCH") != "refs/heads/main" or os.environ.get("BUILD_REASON") == "PullRequest":
+        raise RuntimeError("The reporter must run from trusted main, never PR YAML.")
+    ado = Api(ADO, os.environ["SYSTEM_ACCESSTOKEN"])
+    reporter_build = ado.get(build_path(f"builds/{os.environ['BUILD_BUILDID']}?api-version=7.1"))
+    scan(ado, Api(GITHUB, os.environ["GITHUB_TOKEN"]),
+         int(os.environ["COVERAGE_DEFINITION_ID"]), float(os.environ["COVERAGE_TOLERANCE_PP"]),
+         os.environ["COVERAGE_REPORT_DIR"], reporter_build["_links"]["web"]["href"] + "&view=artifacts")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,78 @@
+name: WinUI Azure PR coverage reporter
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/30 * * * *'
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+  checks: write
+
+concurrency:
+  group: winui-azure-pr-coverage-reporting
+  cancel-in-progress: false
+
+jobs:
+  report:
+    if: >-
+      vars.WINUI_COVERAGE_BACKEND != 'actions-experimental' &&
+      github.repository == 'microsoft/microsoft-ui-xaml' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: winui-pr-coverage-reporting
+    timeout-minutes: 25
+    env:
+      AZURE_CLIENT_ID: ${{ vars.WINUI_COVERAGE_AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.WINUI_COVERAGE_AZURE_TENANT_ID }}
+      COVERAGE_DEFINITION_ID: ${{ vars.WINUI_COVERAGE_PRODUCER_DEFINITION_ID }}
+      COVERAGE_TOLERANCE_PP: ${{ vars.WINUI_COVERAGE_TOLERANCE_PP || '0' }}
+      COVERAGE_REPORT_DIR: coverage-reports
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Checkout trusted reporter only
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - name: Validate protected reporting configuration
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os, uuid
+          from pr_coverage import compare
+          for name in ("AZURE_CLIENT_ID", "AZURE_TENANT_ID"):
+              uuid.UUID(os.environ[name])
+          if int(os.environ["COVERAGE_DEFINITION_ID"]) <= 0:
+              raise ValueError("Configure the dedicated Azure coverage producer ID.")
+          compare({}, {}, [], float(os.environ["COVERAGE_TOLERANCE_PP"]))
+          PY
+        env:
+          PYTHONPATH: Helix/common/pipeline/coverage
+      - name: Test coverage reporting contracts
+        run: python -m unittest discover -s Helix/common/pipeline/coverage -p 'test_*.py' -v
+      - name: Sign in with the protected environment's federated read identity
+        uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+      - name: Validate Azure evidence and update neutral checks and bot comments
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          token="$(az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken --output tsv)"
+          test -n "$token"
+          printf '::add-mask::%s\n' "$token"
+          AZURE_DEVOPS_TOKEN="$token" python Helix/common/pipeline/coverage/report_azure_coverage_actions.py
+      - name: Retain comparison evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: azure-pr-coverage-reports-${{ github.run_attempt }}
+          path: coverage-reports
+          if-no-files-found: warn
+          retention-days: 30

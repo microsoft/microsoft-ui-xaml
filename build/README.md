@@ -3,15 +3,19 @@ The contents of this directory and its subdirectories are used to build this rep
 ## PR coverage (warning-only)
 
 `WinUI-PRCoverage.yml` is a **separate** GitHub-backed Azure pipeline. It builds
-x86 chk, instruments MUX and MUXC, runs DevTestSuite in 20 Win10-RS5 shards,
+x86 chk, instruments MUX, MUXC and Tabular, runs DevTestSuite in 20 Win10-RS5 shards
+on the prepared `WinDevPool-Test` client agents,
 and publishes corrected Cobertura plus `PRCoverage_<attempt>` snapshots.
 OneBranch publishes these artifacts automatically; a dependent snapshot job
 copies only the compact snapshot from the exact merge-attempt artifact.
 Normal PR validation is unchanged. Target-branch pushes to `main`, `winui3/main`
 and `feature/*` generate baselines; PR creation/reopening/updates generate
 candidate merge-commit measurements. Obsolete PR runs are auto-cancelled.
-Tabular, managed compiler coverage and other OS/architecture combinations are
-not measured by this initial configuration.
+Managed compiler coverage and other OS/architecture combinations are not measured.
+The selected reporting path is `pr-azure-coverage-report.yml`: a trusted GitHub
+Action reads Azure evidence and uses its short-lived `GITHUB_TOKEN` to maintain
+one bot comment and a neutral check. It polls every 30 minutes after producer
+completion, including producer builds for each PR commit.
 
 ### Required deployment and security setup
 
@@ -25,45 +29,56 @@ These are administrator-owned prerequisites, **not** properties enforced by YAML
    explicitly authorize protected resources only after reviewing fork code.
    The existing build templates use internal feeds and variable groups: do not
    assume a public fork has safe/unrestricted access to those resources.
-2. Register `WinUI-PRCoverage-Report.yml` as a second pipeline, default branch
-   `refs/heads/main`, with no UI trigger override. It polls every 30 minutes.
-   Do not add a same-repository pipeline-completion trigger: that can execute
-   the producer's PR revision of the reporter YAML.
-3. Create the secret variable group `WinUI-PRCoverage-Reporting`, authorize
-   **only the reporter definition**, and configure its protected-resource
-   **branch-control check** to allow only protected `refs/heads/main`, rejecting
-   unknown protection status. Lock down who can modify the group, pipeline
-   definition, checks and trusted source. A YAML condition is not a security
-   boundary: never authorize this group for PR producers or all pipelines.
-4. Configure an **exclusive lock check on that protected variable group**.
-   The reporter stage uses `lockBehavior: sequential`, so concurrent
-   scheduled/manual reporters cannot overwrite each other's newer results.
-   Azure supports checks on variable groups, not just environments
-   ([approvals and checks](https://learn.microsoft.com/azure/devops/pipelines/process/approvals)).
-   This keeps the reporter a supported OneBranch build job rather than an
-   unsupported native deployment job. Do not remove the lock or bypass checks.
-5. Set the following group variables:
+2. Deploy the reviewed reporter workflow and helpers to protected `main`.
+   Create GitHub environment `winui-pr-coverage-reporting`, restricting deployment
+   branches to protected `main`, and lock down environment/workflow administrators.
+   The workflow has only scheduled/manual triggers, checks out only `main`, and
+   serializes reporting runs. Never add a write-enabled PR checkout or run a
+   candidate's scripts in this job. An unreviewed PR branch cannot be used to
+   perform the first trusted automatic reporting run.
+3. Use an approved Entra application with a federated identity credential for
+   issuer `https://token.actions.githubusercontent.com`,
+   audience `api://AzureADTokenExchange`, and exact subject
+   `repo:microsoft/microsoft-ui-xaml:environment:winui-pr-coverage-reporting`.
+   Add its service principal to the WinUI Azure DevOps project with only read
+   access to producer builds, artifacts, timelines and test results. No Azure
+   subscription role, build queue/edit, repository write, client secret or
+   personal PAT is required by the reporter. Protect the environment and
+   federation before enabling it.
+4. Configure these GitHub environment variables:
 
    | Variable | Value |
    |---|---|
-   | `CoverageProducerDefinitionId` | Actual dedicated producer definition ID, not the nightly ID |
-   | `CoverageTolerancePercentagePoints` | Owner-approved finite value from 0 to 100; no implicit default |
-   | `CoverageGitHubToken` | **Secret** approved GitHub App installation token scoped to this repository, with pull request/issue comment write, checks write, and metadata/read access |
-   | `CoverageReporterLogin` | GitHub login that owns the token's comments |
+   | `WINUI_COVERAGE_AZURE_CLIENT_ID` | Approved federated application's client GUID |
+   | `WINUI_COVERAGE_AZURE_TENANT_ID` | Application's tenant GUID |
+   | `WINUI_COVERAGE_PRODUCER_DEFINITION_ID` | Actual dedicated producer definition ID, not nightly `206102` |
+   | `WINUI_COVERAGE_TOLERANCE_PP` | Defaults to the approved `0` percentage points; otherwise a finite owner-approved value from 0 to 100 |
 
-   Use an organization-approved credential lifecycle/rotation mechanism that
-   refreshes short-lived installation tokens before they expire. A personal
-   `gh` OAuth credential is not a substitute: a live Checks API probe returned
-   `403 You must authenticate via a GitHub App` despite repository maintain access.
-   Never put tokens in YAML, task descriptions or PR artifacts. The reporter receives
-   the credential only through the protected group. Its Azure job identity needs
-   read access to producer builds, artifacts, timelines and test results, not
-   build-edit or repository-write permissions. Restrict job authorization to the
-   current project. Test the chosen GitHub token type supports neutral check runs.
+   Azure login exchanges the protected workflow's OIDC identity for a short-lived
+   Azure DevOps resource token, kept only in the reporting process environment.
+   The separate short-lived `GITHUB_TOKEN` creates neutral checks and bot comments.
+   Missing configuration or authentication fails visibly; no personal credential
+   is copied to Azure or GitHub CI.
+5. Leave `WINUI_COVERAGE_BACKEND` unset for this Azure route. The unsuccessful
+   standalone hosted collector and its `workflow_run` publisher now require
+   `WINUI_COVERAGE_BACKEND=actions-experimental`; do not enable both publishers.
+   Do not register `WinUI-PRCoverage-Report.yml` for this route. That older Azure
+   publisher remains an alternative requiring its own protected, serialized
+   variable group and an approved GitHub App installation-token lifecycle; it
+   cannot use a personal `gh` OAuth token for Checks API writes.
 6. Keep these checks **non-required** in branch protection. Coverage regressions
    produce a neutral GitHub check and an updated warning comment, not a failing
    check or review requesting changes. Producer build/test failures remain visible;
    they are never suppressed to obtain a green coverage result.
+
+**Current rollout blocker:** existing coverage nightly build `168245073` failed
+before product build/tests because GitHub checkout could not authenticate
+(`could not read Username for 'https://github.com': terminal prompts disabled`).
+The approved Azure GitHub service connection/checkout access must be repaired and
+verified, not bypassed with a personal token. This failed nightly proves neither
+prepared-client test completion nor valid coverage. The dedicated producer,
+protected GitHub environment/federation, exact-base seed and live automatic
+comment/check evidence are still deployment prerequisites, not completed work.
 
 ### Baseline and comparison contract
 
@@ -103,7 +118,16 @@ New/deleted files have an unavailable before/after ratio where appropriate;
 renames are detected with Git's similarity heuristic. Added/modified executable
 line coverage intersects candidate executable lines with zero-context diff hunks,
 not old line numbers. Non-executable changes have `n/a` changed-line coverage,
-not 100%. Entirely uninstrumented files are not credited as covered.
+not 100%. The shared change planner makes unsupported changed code or changed
+native source missing from the required before/after maps **unavailable**;
+uninstrumented source cannot silently receive a no-regression result. This is
+native runtime coverage, not whole-repository coverage.
+
+Unlike the experimental standalone collector's literal source-head measurement,
+Azure tests the PR **merge revision**. Reports label the exact baseline,
+candidate merge and PR head separately. Both merge parents must match the
+current target/source SHAs; no merge measurement is relabelled as literal
+source-head coverage.
 
 The trusted reporter fetches Git objects but **never checks out or executes PR
 code**. Its JSON/Markdown artifacts contain full file details and source SHAs;
@@ -118,10 +142,10 @@ visibly rather than fabricating a coverage result.
 Run the focused comparison/reporting tests from the repository root:
 
 ```powershell
-python -m unittest discover -s .\Helix\common\pipeline\coverage -p test_pr_coverage.py -v
+python -m unittest discover -s .\Helix\common\pipeline\coverage -p 'test_*.py' -v
 ```
 
-The producer's `ValidateCoverageTools` stage runs these tests (including the
+The producer's `ValidateCoverageTools` stage and the GitHub reporter run these tests (including the
 Windows PowerShell snapshot/ZIP round trip) and the slice runner's Pester tests.
 The validation image needs Python 3.13 and Windows PowerShell with inbox Pester
 3.4.0. For the runner tests locally, use Windows PowerShell:
@@ -133,7 +157,8 @@ if ($result.FailedCount -gt 0) { throw 'Slice runner tests failed.' }
 ```
 
 Before calling the rollout complete, validate expanded YAML in Azure, seed an
-exact-base baseline, and attach real GitHub PR evidence for unchanged/increased
+exact-base baseline, manually dispatch `WinUI Azure PR coverage reporter` from
+`main`, and attach real GitHub PR evidence for unchanged/increased
 coverage, a deliberate decrease, unavailable/incomplete coverage, and a new head
 commit/rerun. Verify fork approval and reporter resource checks, concurrent-run
 serialization, normal PR matrix preservation and artifact links. Record exact
@@ -147,12 +172,15 @@ measured guarantee for this pipeline**. The first live rollout must establish
 actual end-to-end timing and designate a WinUI CI owner. No production runtime
 or capacity measurement is claimed by this documentation.
 
-## GitHub Actions PR runtime coverage
+## Experimental standalone GitHub Actions runtime coverage
 
-`pr-code-coverage.yml` adds the production runtime collection path, separate from
-the six-test AssociativeStorage smoke workflow. It runs on PR creation and
-commit updates against `main`, `winui3/main` and `feature/*`, and cancels obsolete
-runs for the same PR. Existing Azure definitions and normal PR validation are
+`pr-code-coverage.yml` contains an experimental runtime collection path, separate
+from the six-test AssociativeStorage smoke workflow. Collection and publication
+are disabled unless `WINUI_COVERAGE_BACKEND=actions-experimental`. Three full
+hosted attempts did not complete DevTestSuite; the six-test proof is not full
+coverage. When explicitly enabled, it runs on PR creation and commit updates
+against `main`, `winui3/main` and `feature/*`, cancelling obsolete runs for the
+same PR. Existing Azure definitions and normal PR validation are
 unchanged. Do not enable both Azure and Actions publishers for the same coverage
 policy without assigning a single reporting owner.
 
