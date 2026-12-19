@@ -53,7 +53,9 @@ parameters:
   # product (the mono-build publishes Release x86/x64/arm64 only), but every job restores the
   # mono-build's component packages.
   consumeProductFromBuildId: ''
+  consumeUpstreamFromBuildId: ''
   consumeProductFromPipeline: ''
+  monoBuildComponents: [Base, Foundation, InteractiveExperiences, WinUIDetails]
   pgoBuildModeMSBuildArg: '/p:PGOBuildMode=$(pgoBuildMode)'
   IsMonobuild: false
   IsOfficial: false
@@ -153,6 +155,8 @@ steps:
   # payloads (x86chk feeds every RunTests job) must exercise the mono-build's components, not the
   # eng\Versions.props fallbacks.
   - ${{ if ne(parameters.consumeProductFromBuildId, '') }}:
+    # Keep the single download for packages built alongside WinUI. The product build
+    # may also have reused components from several different, earlier builds.
     - task: DownloadPipelineArtifact@2
       displayName: 'Consume product: download mono-build component packages'
       condition: succeeded()
@@ -168,24 +172,71 @@ steps:
           Component-InteractiveExperiences-Final/**/*.nupkg
           Component-WinUIDetails-Final/**/*.nupkg
         targetPath: $(Build.ArtifactStagingDirectory)\MonobuildComponents
+    - template: Build/WindowsAppSDK/AzurePipelinesTemplates/WindowsAppSDK-ResolveArtifactSources-Steps.yml@WinAppSDK
+      parameters:
+        ConsumerSourceBuildId: ${{ parameters.consumeProductFromBuildId }}
+    # Older builds without provenance resolve every component to the product run.
+    # If any producer differs, trust the recorded mix and fail on missing packages
+    # rather than substituting a stale copy from the reference.
+    - ${{ if and(ne(parameters.consumeUpstreamFromBuildId, ''), ne(parameters.consumeUpstreamFromBuildId, parameters.consumeProductFromBuildId)) }}:
+      - task: PowerShell@2
+        displayName: 'Consume product: fall back to the reference for missing component packages'
+        env:
+          PRODUCT_BUILD_ID: ${{ parameters.consumeProductFromBuildId }}
+          REFERENCE_BUILD_ID: ${{ parameters.consumeUpstreamFromBuildId }}
+        inputs:
+          targetType: inline
+          script: |
+            Set-StrictMode -Version 2.0
+            $ErrorActionPreference = 'Stop'
+            $components = '${{ join(';', parameters.monoBuildComponents) }}'.Split(';')
+            foreach ($component in $components) {
+              if ([Environment]::GetEnvironmentVariable("SrcBuildId_Component_${component}_Final") -ne $env:PRODUCT_BUILD_ID) { return }
+            }
+            if ($env:REFERENCE_BUILD_ID -notmatch '^[1-9][0-9]*$') { throw 'Expected a numeric upstream artifact build ID.' }
+            foreach ($component in $components) {
+              $dir = "$(Build.ArtifactStagingDirectory)\MonobuildComponents\Component-$component-Final"
+              if ((Test-Path -LiteralPath $dir) -and (Get-ChildItem -LiteralPath $dir -Recurse -Filter '*.nupkg' -File)) { continue }
+              Write-Host "Using reference build $env:REFERENCE_BUILD_ID for $component."
+              Write-Host "##vso[task.setvariable variable=SrcBuildId_Component_${component}_Final]$env:REFERENCE_BUILD_ID"
+            }
+    - ${{ each component in parameters.monoBuildComponents }}:
+      - task: DownloadPipelineArtifact@2
+        displayName: 'Consume product: download inherited ${{ component }} packages'
+        condition: and(succeeded(), ne(variables['SrcBuildId_Component_${{ component }}_Final'], '${{ parameters.consumeProductFromBuildId }}'))
+        inputs:
+          source: specific
+          runVersion: specific
+          project: $(System.TeamProjectId)
+          pipeline: ${{ parameters.consumeProductFromPipeline }}
+          pipelineId: $(SrcBuildId_Component_${{ component }}_Final)
+          artifactName: Component-${{ component }}-Final
+          patterns: '**/*.nupkg'
+          targetPath: $(Build.ArtifactStagingDirectory)\MonobuildInherited\Component-${{ component }}-Final
     - task: PowerShell@2
       displayName: 'Consume product: stage component packages + pin version'
       condition: succeeded()
+      env:
+        PRODUCT_BUILD_ID: ${{ parameters.consumeProductFromBuildId }}
       inputs:
         targetType: inline
         script: |
           Set-StrictMode -Version 2.0
           $ErrorActionPreference = 'Stop'
-          $src = "$(Build.ArtifactStagingDirectory)\MonobuildComponents"
+          $nupkgs = @(foreach ($component in '${{ join(';', parameters.monoBuildComponents) }}'.Split(';')) {
+            $producer = [Environment]::GetEnvironmentVariable("SrcBuildId_Component_${component}_Final")
+            $root = if ($producer -eq $env:PRODUCT_BUILD_ID) { 'MonobuildComponents' } else { 'MonobuildInherited' }
+            $dir = "$(Build.ArtifactStagingDirectory)\$root\Component-$component-Final"
+            $packages = @(if (Test-Path -LiteralPath $dir) { Get-ChildItem -LiteralPath $dir -Recurse -Filter '*.nupkg' -File })
+            if ($packages.Count -eq 0) { throw "No packages found in Component-$component-Final from build $producer." }
+            $packages
+          })
           $store = "$(Build.SourcesDirectory)\packagestore"
           New-Item -ItemType Directory -Force -Path $store | Out-Null
-          $nupkgs = @(Get-ChildItem -Path $src -Recurse -Filter '*.nupkg' -File)
-          if ($nupkgs.Count -eq 0) { throw "No mono-build component .nupkg found under $src (expected Component-*-Final)." }
           foreach ($p in $nupkgs) { Copy-Item -Path $p.FullName -Destination $store -Force }
           Write-Host "Staged $($nupkgs.Count) mono-build component packages into $store"
-          $basePkg = Get-ChildItem -Path $store -Filter 'Microsoft.WindowsAppSDK.Base.*.nupkg' -File |
-              Where-Object { $_.BaseName -match '^Microsoft\.WindowsAppSDK\.Base\.\d' } | Select-Object -First 1
-          if (-not $basePkg) { throw "Microsoft.WindowsAppSDK.Base.<version>.nupkg not found in $store; cannot pin mono-build version." }
+          $basePkg = $nupkgs | Where-Object { $_.BaseName -match '^Microsoft\.WindowsAppSDK\.Base\.\d' } | Select-Object -First 1
+          if (-not $basePkg) { throw "Microsoft.WindowsAppSDK.Base.<version>.nupkg not found in the selected packages; cannot pin mono-build version." }
           $version = $basePkg.BaseName -replace '^Microsoft\.WindowsAppSDK\.Base\.', ''
           Write-Host "Pinning WindowsAppSDKVersionPinned to mono-build version: $version"
           Write-Host "##vso[task.setvariable variable=WindowsAppSDKVersionPinned]$version"
