@@ -283,6 +283,7 @@ private:
     XPOINTF GetContentRenderingOffset(_In_ DirectUI::FlowDirection flowDirection) const;
 
     _Check_return_ HRESULT GetLineStackingOffset(_In_ uint32_t lineCount, _Out_ float* offset);
+    _Check_return_ HRESULT GetLineStackingOffset(_In_ uint32_t lineCount, _In_ float lineHeight, _In_ float scaledFontSize, _Out_ float* offset);
 
     void SetFastPathOptOutConditions (_In_ FastPathOptOutConditions mask);
     void SetFastPathOptOutConditions (_In_ FastPathOptOutConditions mask, bool isSet);
