@@ -397,6 +397,65 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void ParsePath_FunctionOverload_SkipsGenericOverloads()
+        {
+            TestParsePathExpectSuccess("<Button IsEnabled='{x:Bind UnwrapNullable(NullableBoolProperty, x:False)}'/>");
+        }
+
+        [TestMethod]
+        public void ParsePath_FunctionGenericMethod_NotSupported()
+        {
+            TestParsePathExpectOneError("<TextBlock Text=\"{x:Bind GenericFunction('SDE')}\"/>",
+                "WMC1110", "Invalid binding path 'GenericFunction('SDE')' : Generic method 'GenericFunction' cannot be used in a binding path.");
+        }
+
+        [TestMethod]
+        public void ParsePath_Function_HidesInheritedProperty()
+        {
+            // The member lookup also returns the hidden base property, which is not a method.
+            TestParsePathExpectSuccess("<TextBlock Text='{x:Bind HidingClass.Hidden()}'/>");
+        }
+
+        [TestMethod]
+        public void ParsePath_Event_MethodHidingInheritedProperty()
+        {
+            // The hidden base property is not an overload, so the handler is not overloaded.
+            TestParsePathExpectSuccess("<Button Click='{x:Bind HidingClass.Hidden}'/>");
+        }
+
+        /// <summary>
+        /// A generic overload on a derived class hides a protected base overload, which the generated
+        /// code can't reach through the base class either. The call is left as on main, where C#
+        /// resolves it to the accessible generic overload; before, the open generic overload made
+        /// the compiler crash or, for events, reported WMC1121.
+        /// </summary>
+        [TestMethod]
+        public void ParsePath_GenericOverloadHidingProtectedOverloadIsCalledAsOnMain()
+        {
+            TestParsePathExpectSuccess("<TextBlock Text='{x:Bind ProtectedHidden.DescribeProtected(StringProperty)}'/>");
+            TestParsePathExpectSuccess("<Button Click='{x:Bind ProtectedHandlers.OnProtectedClick}'/>");
+            TestParsePathExpectSuccess("<TextBox Text='{x:Bind Rainbow[1].ToString(), BindBack=ProtectedHandlers.SetProtected, Mode=TwoWay}'/>");
+            TestParsePathExpectSuccess("<TextBlock Text='{x:Bind dll:GenericHidingProtectedStatic.DescribeStaticProtected(StringProperty)}'/>");
+        }
+
+        [TestMethod]
+        public void ParsePath_ResolvesArgumentCountBeforeReportingHiddenProtectedOverload()
+        {
+            // The first overload is a protected override hidden by the generic overload, but the
+            // two-argument binding selects the public overload instead. Main accepts this call.
+            TestParsePathExpectSuccess(
+                "<TextBlock Text='{x:Bind ProtectedArity.DescribeArity(1, 2)}'/>");
+        }
+        [TestMethod]
+        public void ParsePath_FunctionPathParameterTypeIsNotChecked()
+        {
+            // Pins main's behavior: the type of a path argument is not checked against the parameter
+            // (CreateFunctionStep tests the reflected Parameter instead of the argument), so this
+            // parses and only the generated code fails to build. Tracked as a separate follow-up.
+            TestParsePathExpectSuccess("<TextBlock Text='{x:Bind FormatTitle(IntValue)}'/>");
+        }
+
+        [TestMethod]
         public void ParsePath_FunctionParameterType_QuotedString()
         {
             TestParsePathExpectSuccess("<TextBlock Text=\"{x:Bind FormatTitle('SDE')}\"/>");
