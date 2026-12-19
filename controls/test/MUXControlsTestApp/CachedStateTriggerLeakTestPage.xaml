@@ -1,0 +1,64 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<Page
+    x:Class="MUXControlsTestApp.CachedStateTriggerLeakTestPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MUXControlsTestApp"
+    NavigationCacheMode="Required">
+
+    <Page.Resources>
+        <Style x:Key="TrackedRowStyle" TargetType="local:StateTriggerRowControl">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="local:StateTriggerRowControl">
+                        <Grid Background="Transparent">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="SpecialStates">
+                                    <VisualState x:Name="Regular" />
+                                    <VisualState x:Name="Special">
+                                        <VisualState.StateTriggers>
+                                            <local:TrackingStateTrigger IsActive="{Binding IsSpecial, RelativeSource={RelativeSource TemplatedParent}}" />
+                                        </VisualState.StateTriggers>
+                                        <VisualState.Setters>
+                                            <Setter Target="SpecialIndicator.Text" Value="Special" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="BuiltInStates">
+                                    <VisualState x:Name="BuiltInRegular" />
+                                    <VisualState x:Name="BuiltInSpecial">
+                                        <VisualState.StateTriggers>
+                                            <StateTrigger IsActive="{Binding IsSpecial, RelativeSource={RelativeSource TemplatedParent}}" />
+                                        </VisualState.StateTriggers>
+                                        <VisualState.Setters>
+                                            <Setter Target="BuiltInIndicator.Text" Value="Special" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="AdaptiveStates">
+                                    <VisualState x:Name="Narrow" />
+                                    <VisualState x:Name="Wide">
+                                        <VisualState.StateTriggers>
+                                            <AdaptiveTrigger MinWindowWidth="640" />
+                                        </VisualState.StateTriggers>
+                                        <VisualState.Setters>
+                                            <Setter Target="AdaptiveIndicator.Text" Value="Wide" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+
+                            <TextBlock x:Name="SpecialIndicator" Text="Regular" />
+                            <TextBlock x:Name="BuiltInIndicator" Text="Regular" />
+                            <TextBlock x:Name="AdaptiveIndicator" Text="Narrow" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Page.Resources>
+
+    <Grid>
+        <local:StateTriggerRowControl x:Name="_rowControl" Style="{StaticResource TrackedRowStyle}" />
+    </Grid>
+</Page>
