@@ -250,6 +250,7 @@ descriptions evolve.
 |------------|----------|----------------------------------------|----------|
 | `Perf2026` | 60952725 | Breaking perf changes shipped in 2026. | Disabled |
 | `CollectionMoveNotifications` | 1503 | Adapt collection Move notifications without resetting the entire list. | Disabled |
+| `TextReadingOrderFromAllLines` | 13074 | Take the reading direction of a TextBlock's Text from its first line with a letter. | Disabled |
 
 _Spec note: The team will add new values here as future optional changes
 are introduced.  When a value is promoted to default-on it will be marked
@@ -339,6 +340,29 @@ arguments (such as empty or mismatched ranges or negative indices) still cause
 `E_INVALIDARG`, but index bounds are not validated against a source size that
 may have changed during preparation. A getter failure still triggers recovery
 and preserves the original error.
+
+### TextReadingOrderFromAllLines
+
+This value is available starting with WinUIContract 12 (WinAppSDK 3.0).
+
+This change addresses [microsoft/microsoft-ui-xaml#13074](https://github.com/microsoft/microsoft-ui-xaml/issues/13074).
+Enable it before XAML initialization:
+
+```csharp
+XamlOptionalChanges.EnableChange(XamlChangeId.TextReadingOrderFromAllLines);
+```
+
+By default, a `TextBlock` whose `Text` spans several lines takes its content
+reading direction from the first line only. When that line has no letter (a
+number, a date, or nothing), the direction is ambiguous and the `FlowDirection`
+is used, for the reading order of the text and for
+`TextAlignment="DetectFromContent"`. The same text in `Run` elements takes the
+direction of its first letter on any line.
+
+With the change enabled, a `TextBlock` whose first line gives no direction
+goes on to the next line, and so on, until a line gives one, as `Run` content
+does. Text with no letter at all keeps the `FlowDirection`. `RichTextBlock` and
+`TextBlock` content in `Inlines` are not affected.
 
 ## XamlOptionalChanges class
 
