@@ -532,6 +532,7 @@ void ItemsRepeater::OnDataSourcePropertyChanged(const winrt::ItemsSourceView& ol
         throw winrt::hresult_error(E_FAIL, L"Cannot set ItemsSourceView during layout.");
     }
 
+    m_viewportManager.ResetLastUnfulfilledViewportShift();
     EnsureDefaultLayoutState();
 
     if (m_itemsSourceViewChanged)
@@ -800,6 +801,8 @@ void ItemsRepeater::OnItemsSourceViewChanged(const winrt::IInspectable& sender, 
     {
         throw winrt::hresult_error(E_FAIL, L"Changes in the data source are not allowed during another change in the data source.");
     }
+
+    m_viewportManager.ResetLastUnfulfilledViewportShift();
 
     m_processingItemsSourceChange.set(args);
     auto processingChange = gsl::finally([this]()

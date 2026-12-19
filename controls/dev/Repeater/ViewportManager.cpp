@@ -14,6 +14,41 @@
 // properties.
 constexpr double CacheBufferPerSideInflationPixelDelta = 40.0;
 
+// Tolerance in DIPs when comparing effective viewport edges against the previous visible window.
+constexpr float ViewportRoundingTolerance = 0.01f;
+
+// Tolerance in DIPs for ignoring sub-pixel viewport shift imprecisions and matching equal-and-opposite
+// extent oscillations on a stationary viewport axis.
+constexpr float PendingViewportShiftTolerance = 1.0f;
+
+namespace
+{
+    // Returns true if this axis needs a follow-up measure pass. When the scroller did not shift
+    // this axis and the pending shift cancels the previous unfulfilled shift (equal and opposite
+    // within PendingViewportShiftTolerance) within consecutive passes of the same layout sequence,
+    // suppress invalidation to break the 2-cycle oscillation and clear history.
+    bool ConsumeAxisPendingShift(float pending, bool shifted, float& lastUnfulfilled)
+    {
+        if (pending == 0.0f)
+        {
+            return false;
+        }
+
+        if (shifted)
+        {
+            lastUnfulfilled = 0.0f;
+            return true;
+        }
+
+        const bool reversing =
+            lastUnfulfilled != 0.0f &&
+            ((pending > 0.0f) != (lastUnfulfilled > 0.0f)) &&
+            std::abs(pending + lastUnfulfilled) <= PendingViewportShiftTolerance;
+        lastUnfulfilled = reversing ? 0.0f : pending;
+        return !reversing;
+    }
+}
+
 ViewportManager::ViewportManager(ItemsRepeater* owner) :
     m_owner(owner),
     m_scroller(owner),
@@ -157,6 +192,15 @@ void ViewportManager::SetVisibleWindow(const winrt::Rect& visibleWindow)
             GetLayoutId().data(), L"m_visibleWindow set:",
             visibleWindow.X, visibleWindow.Y, visibleWindow.Width, visibleWindow.Height);
 
+        if (std::abs(visibleWindow.X - m_visibleWindow.X) > ViewportRoundingTolerance)
+        {
+            m_lastUnfulfilledViewportShift.X = 0.0f;
+        }
+        if (std::abs(visibleWindow.Y - m_visibleWindow.Y) > ViewportRoundingTolerance)
+        {
+            m_lastUnfulfilledViewportShift.Y = 0.0f;
+        }
+
         m_visibleWindow = visibleWindow;
     }
 }
@@ -238,7 +282,7 @@ void ViewportManager::SetLayoutExtent(const winrt::Rect& layoutExtent)
     SetExpectedViewportShift(expectedViewportShiftX, expectedViewportShiftY);
 
     // We tolerate viewport imprecisions up to 1 pixel to avoid invaliding layout too much.
-    if (std::abs(m_expectedViewportShift.X) > 1.f || std::abs(m_expectedViewportShift.Y) > 1.f)
+    if (std::abs(m_expectedViewportShift.X) > PendingViewportShiftTolerance || std::abs(m_expectedViewportShift.Y) > PendingViewportShiftTolerance)
     {
         // There are cases where we might be expecting a shift but not get it. We will
         // be waiting for the effective viewport event but if the scroller is not able
@@ -298,6 +342,7 @@ void ViewportManager::ResetVisibleWindow()
             m_visibleWindow.X, m_visibleWindow.Y, m_visibleWindow.Width, m_visibleWindow.Height);
 
         m_visibleWindow = {};
+        ResetLastUnfulfilledViewportShift();
     }
 }
 
@@ -347,6 +392,18 @@ void ViewportManager::ResetUnshiftableShift()
             m_unshiftableShift.X, m_unshiftableShift.Y);
 
         m_unshiftableShift = {};
+    }
+}
+
+void ViewportManager::ResetLastUnfulfilledViewportShift()
+{
+    if (m_lastUnfulfilledViewportShift.X != 0.0f || m_lastUnfulfilledViewportShift.Y != 0.0f)
+    {
+        ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
+            GetLayoutId().data(), L"m_lastUnfulfilledViewportShift reset:",
+            m_lastUnfulfilledViewportShift.X, m_lastUnfulfilledViewportShift.Y);
+
+        m_lastUnfulfilledViewportShift = {};
     }
 }
 
@@ -402,6 +459,7 @@ void ViewportManager::OnLayoutChanged(bool isVirtualizing)
     }
 
     ResetUnshiftableShift();
+    ResetLastUnfulfilledViewportShift();
     ResetCacheBuffer();
 }
 
@@ -517,6 +575,7 @@ void ViewportManager::OnOwnerArranged()
 
     ResetExpectedViewportShift();
 
+    bool resetUnshiftable = false;
     if (m_unshiftableShift.X != 0.0f || m_unshiftableShift.Y != 0.0f)
     {
         double horizontalOffset{};
@@ -538,8 +597,27 @@ void ViewportManager::OnOwnerArranged()
         {
             // Reset m_unshiftableShift & trigger measure path. This situation arises for example when the first item
             // in a collection is removed and the layout origin is increased.
+            resetUnshiftable = true;
             ResetUnshiftableShift();
             TryInvalidateMeasure();
+        }
+    }
+
+    // Once an arrange pass completes with no pending shift and no corrective pass scheduled,
+    // that axis's layout sequence has settled (even when a header-offset repeater retains
+    // m_unshiftableShift); clear history so a later unrelated layout change at the same
+    // scroll offset still receives its follow-up measure pass.
+    // Check exact zero because ConsumeAxisPendingShift still invalidates for nonzero shifts
+    // up to PendingViewportShiftTolerance (1 DIP) when EffectiveViewportChanged runs next.
+    if (!resetUnshiftable)
+    {
+        if (m_pendingViewportShift.X == 0.0f)
+        {
+            m_lastUnfulfilledViewportShift.X = 0.0f;
+        }
+        if (m_pendingViewportShift.Y == 0.0f)
+        {
+            m_lastUnfulfilledViewportShift.Y = 0.0f;
         }
     }
 
@@ -622,17 +700,46 @@ void ViewportManager::OnLayoutUpdated(winrt::IInspectable const& sender, winrt::
     // that can scroll in the direction where the shift is expected.
     if (m_pendingViewportShift.X != 0.0f || m_pendingViewportShift.Y != 0.0f)
     {
-        ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
-            GetLayoutId().data(), L"Layout Updated with pending shift - invalidating measure",
-            m_pendingViewportShift.X,
-            m_pendingViewportShift.Y);
+        const float pendingX = m_pendingViewportShift.X;
+        const float pendingY = m_pendingViewportShift.Y;
+        const bool xNeedsMeasure = ConsumeAxisPendingShift(pendingX, false /*shifted*/, m_lastUnfulfilledViewportShift.X);
+        const bool yNeedsMeasure = ConsumeAxisPendingShift(pendingY, false /*shifted*/, m_lastUnfulfilledViewportShift.Y);
 
-        // Assume this is never going to come.
-        SetUnshiftableShift(m_unshiftableShift.X + m_pendingViewportShift.X, m_unshiftableShift.Y + m_pendingViewportShift.Y);
+        auto const reconcileSuppressedUnshiftable = [](float current, float suppressedPending) -> float
+        {
+            if (current != 0.0f && suppressedPending != 0.0f && ((current > 0.0f) != (suppressedPending > 0.0f)))
+            {
+                const float combined = current + suppressedPending;
+                return std::abs(combined) <= PendingViewportShiftTolerance ? 0.0f : combined;
+            }
+            return current;
+        };
+
+        const float nextUnshiftableX = xNeedsMeasure
+            ? (m_unshiftableShift.X + pendingX)
+            : reconcileSuppressedUnshiftable(m_unshiftableShift.X, pendingX);
+        const float nextUnshiftableY = yNeedsMeasure
+            ? (m_unshiftableShift.Y + pendingY)
+            : reconcileSuppressedUnshiftable(m_unshiftableShift.Y, pendingY);
+
         ResetPendingViewportShift();
         ResetExpectedViewportShift();
 
-        TryInvalidateMeasure();
+        if (nextUnshiftableX != m_unshiftableShift.X || nextUnshiftableY != m_unshiftableShift.Y)
+        {
+            SetUnshiftableShift(nextUnshiftableX, nextUnshiftableY);
+        }
+
+        if (xNeedsMeasure || yNeedsMeasure)
+        {
+            ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
+                GetLayoutId().data(), L"Layout Updated with pending shift - invalidating measure",
+                xNeedsMeasure ? pendingX : 0.0f,
+                yNeedsMeasure ? pendingY : 0.0f);
+
+            // Assume this is never going to come.
+            TryInvalidateMeasure();
+        }
     }
 }
 
@@ -768,6 +875,7 @@ void ViewportManager::ResetScrollers()
     ResetExpectedViewportShift();
     ResetPendingViewportShift();
     ResetUnshiftableShift();
+    ResetLastUnfulfilledViewportShift();
     ResetLastScrollPresenterViewChangeCorrelationId();
 }
 
@@ -936,15 +1044,27 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
         return;
     }
 
+    const winrt::Point prevVisibleWindowOrigin{ m_visibleWindow.X, m_visibleWindow.Y };
     bool invalidateMeasure = false;
     const bool invalidatedMeasure = UpdateViewport(effectiveViewport);
     const winrt::Point emptyPoint = {};
     const winrt::Rect emptyRect = {};
 
+    const bool xShifted = std::abs(m_visibleWindow.X - prevVisibleWindowOrigin.X) > ViewportRoundingTolerance;
+    const bool yShifted = std::abs(m_visibleWindow.Y - prevVisibleWindowOrigin.Y) > ViewportRoundingTolerance;
+
     if (m_pendingViewportShift != emptyPoint)
     {
+        // When the scroller did not move an axis (e.g., ScrollPresenter skips anchoring during Animation,
+        // or anchoring is disabled), break equal-and-opposite extent oscillations across a realization edge.
+        const bool xNeedsMeasure = ConsumeAxisPendingShift(m_pendingViewportShift.X, xShifted, m_lastUnfulfilledViewportShift.X);
+        const bool yNeedsMeasure = ConsumeAxisPendingShift(m_pendingViewportShift.Y, yShifted, m_lastUnfulfilledViewportShift.Y);
+
         ResetPendingViewportShift();
-        invalidateMeasure = true;
+        if (xNeedsMeasure || yNeedsMeasure)
+        {
+            invalidateMeasure = true;
+        }
     }
 
     if (m_unshiftableShift != emptyPoint)
@@ -1042,12 +1162,10 @@ bool ViewportManager::UpdateViewport(winrt::Rect const& effectiveViewport)
     }
     else
     {
-        const float roundingTolerance = 0.01f;
-
-        if (std::abs(m_visibleWindow.X - effectiveViewport.X) > roundingTolerance ||
-            std::abs(m_visibleWindow.Y - effectiveViewport.Y) > roundingTolerance ||
-            std::abs(m_visibleWindow.Width - effectiveViewport.Width) > roundingTolerance ||
-            std::abs(m_visibleWindow.Height - effectiveViewport.Height) > roundingTolerance)
+        if (std::abs(m_visibleWindow.X - effectiveViewport.X) > ViewportRoundingTolerance ||
+            std::abs(m_visibleWindow.Y - effectiveViewport.Y) > ViewportRoundingTolerance ||
+            std::abs(m_visibleWindow.Width - effectiveViewport.Width) > ViewportRoundingTolerance ||
+            std::abs(m_visibleWindow.Height - effectiveViewport.Height) > ViewportRoundingTolerance)
         {
             SetVisibleWindow(effectiveViewport);
 
@@ -1235,6 +1353,8 @@ void ViewportManager::TraceFieldsDbg()
         GetLayoutId().data(), L"m_pendingViewportShift:", m_pendingViewportShift.X, m_pendingViewportShift.Y);
     ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
         GetLayoutId().data(), L"m_unshiftableShift:", m_unshiftableShift.X, m_unshiftableShift.Y);
+    ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
+        GetLayoutId().data(), L"m_lastUnfulfilledViewportShift:", m_lastUnfulfilledViewportShift.X, m_lastUnfulfilledViewportShift.Y);
     ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT_FLT_FLT, METH_NAME, this,
         GetLayoutId().data(), L"m_visibleWindow:", m_visibleWindow.X, m_visibleWindow.Y, m_visibleWindow.Width, m_visibleWindow.Height);
     ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT_FLT_FLT, METH_NAME, this,
