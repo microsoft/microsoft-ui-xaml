@@ -167,6 +167,8 @@ namespace Private { namespace Infrastructure {
         IFACEMETHOD(SetRuntimeEnabledFeatureOverride)(_In_ INT feature, _In_ BOOLEAN enabled, _Out_opt_ BOOLEAN* wasPreviouslyEnabled = nullptr) override;
         IFACEMETHOD(ClearAllRuntimeEnabledFeatureOverrides)() override;
         IFACEMETHOD(OverrideTrimImageResourceDelay)(_In_ BOOLEAN enabled) override;
+        IFACEMETHOD(OverrideTextLayoutReleaseDelay)(_In_ BOOLEAN releaseOnNextFrame) override;
+        IFACEMETHOD(IsTextLayoutReleased)(_In_ xaml::IUIElement* textBlock, _Out_ BOOLEAN* result) override;
 
         IFACEMETHOD(VerifyOutputFileHighContrastColors)(_In_ HSTRING variation, _In_ test_infra::HighContrastTheme theme);
 

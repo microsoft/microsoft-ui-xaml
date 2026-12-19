@@ -41,6 +41,8 @@ namespace DirectUI
         IFACEMETHOD_(float, GetZoomScale)() const override;
 
         IFACEMETHOD_(void, OverrideTrimImageResourceDelay)(_In_ bool enabled) override;
+        IFACEMETHOD_(void, OverrideTextLayoutReleaseDelay)(_In_ bool releaseOnNextFrame) override;
+        IFACEMETHOD_(bool, IsTextLayoutReleased)(_In_ xaml::IUIElement* textBlock) override;
 
         IFACEMETHOD_(void, CleanupReleaseQueue)() override;
 

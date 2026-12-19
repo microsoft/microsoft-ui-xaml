@@ -250,6 +250,7 @@ descriptions evolve.
 |------------|----------|----------------------------------------|----------|
 | `Perf2026` | 60952725 | Breaking perf changes shipped in 2026. | Disabled |
 | `CollectionMoveNotifications` | 1503 | Adapt collection Move notifications without resetting the entire list. | Disabled |
+| `TextBlockReleaseTextLayout` | 65518304 | TextBlock releases its DirectWrite text layout after arrange to save memory. | Disabled |
 
 _Spec note: The team will add new values here as future optional changes
 are introduced.  When a value is promoted to default-on it will be marked
@@ -277,6 +278,22 @@ reference becomes a compile error._
   removed from the enum.  Any remaining reference is a compile error —
   no special annotation is needed.
 
+### TextBlockReleaseTextLayout
+
+This value is available starting with WinUIContract 12 (WinAppSDK 3.0).
+
+By default, every TextBlock keeps its IDWriteTextLayout for its whole
+lifetime (roughly 18 KB of private memory per TextBlock). With this change
+enabled, a TextBlock that has no selection, highlighters, MaxLines or text
+view in use releases the layout after arrange and keeps only the metrics needed
+for ActualWidth, ActualHeight and BaselineOffset. The layout is rebuilt on
+demand when something needs it (rendering a re-layout, hit testing, selection,
+highlighters). Rendering output is unchanged; the trade-off is the CPU cost of
+rebuilding the layout when the arrange width changes or text is re-measured.
+
+```csharp
+XamlOptionalChanges.EnableChange(XamlChangeId.TextBlockReleaseTextLayout);
+```
 ### CollectionMoveNotifications
 
 This value is available starting with WinUIContract 12 (WinAppSDK 3.0).
