@@ -32,7 +32,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_CLASS_PROPERTY(L"__ExecutionUnit", L"e22a917c-ad18-4a09-bff9-d3ca3e5ee0b8")
                 TEST_CLASS_PROPERTY(L"Classification", L"Integration")
                 TEST_CLASS_PROPERTY(L"IsolationLevel", L"Class")
-                TEST_CLASS_PROPERTY(L"Ignore", L"TRUE")     // TODO: DCPP: lifted hwnd Xaml islands
             END_TEST_CLASS()
 
             TEST_CLASS_SETUP(ClassSetup)
@@ -42,6 +41,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_CLEANUP(TestCleanup)
 
             BEGIN_TEST_METHOD(VerifyMutationEventsUsingDesktopWindowXamlSource)
+                TEST_METHOD_PROPERTY(L"Ignore", L"TRUE")     // TODO: DCPP: lifted hwnd Xaml islands
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"UAP:AppXManifest", APPXMANIFEST_WINDOWS_VERSION_CURRENT_CENTENNIAL)
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+                TEST_METHOD_PROPERTY(L"UAP:Host", L"PackagedCwa")
+                TEST_METHOD_PROPERTY(L"UAP:Praid", L"XamlNativeTAEFTests")
+                TEST_METHOD_PROPERTY(L"ThreadingModel", L"STA")
+                TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VerifyAbandonedDesktopWindowXamlSourceRootIsReleased)
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
                 TEST_METHOD_PROPERTY(L"UAP:AppXManifest", APPXMANIFEST_WINDOWS_VERSION_CURRENT_CENTENNIAL)
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
@@ -52,6 +62,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(UseDesktopWindowXamlSourceSystemBackdrop)
+                TEST_METHOD_PROPERTY(L"Ignore", L"TRUE")     // TODO: DCPP: lifted hwnd Xaml islands
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_METHOD_PROPERTY(L"UAP:Praid", L"XamlNativeTAEFTests")
@@ -60,6 +71,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(SetDisconnectedDesktopWindowXamlSourceSystemBackdrop)
+                TEST_METHOD_PROPERTY(L"Ignore", L"TRUE")     // TODO: DCPP: lifted hwnd Xaml islands
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_METHOD_PROPERTY(L"UAP:Praid", L"XamlNativeTAEFTests")

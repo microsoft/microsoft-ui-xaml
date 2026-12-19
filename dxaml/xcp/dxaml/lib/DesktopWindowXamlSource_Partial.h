@@ -35,6 +35,10 @@ namespace DirectUI
         void PrepareToClose() { m_xamlIsland->PrepareToClose(); }
         _Check_return_ HRESULT UpdateContentIsland(bool initialize);
 
+        // Captures the diagnostics identity used for the Remove signal. Call only while this object
+        // (and a composing outer, if any) is alive.
+        void EnsureDiagnosticsRootHandle();
+
     private:
         _Check_return_ HRESULT InitializeImpl(_In_ mu::WindowId parentWnd);
 
@@ -88,6 +92,8 @@ namespace DirectUI
         bool m_bClosed = false;
         bool m_initializedCalled = false;
         bool m_bridgeClosed {false};
+        // Diagnostics identity, captured while the (possibly composed) object can still be queried.
+        UINT64 m_diagnosticsRootHandle = 0; // InstanceHandle
         ctl::ComPtr<xaml_hosting::IXamlIslandRoot> m_spXamlIslandRoot;
         ctl::ComPtr<ixp::IContentSiteBridge> m_contentBridge;
         ctl::ComPtr<ixp::IDesktopChildSiteBridge> m_contentBridgeDW;
