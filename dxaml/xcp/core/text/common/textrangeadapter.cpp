@@ -417,12 +417,31 @@ _Check_return_ HRESULT CTextRangeAdapter::ExpandToEnclosingUnit(_In_ UIAXcp::Tex
         }
         break;
     case UIAXcp::TextUnit_Word :
+    {
         IFC_RETURN(ExpandToWord(UIAXcp::TextPatternRangeEndpoint_Start, this, 1, &moveCount));
-        if (moveCount > 0)
+        bool stepBack = (moveCount > 0);
+        if (!stepBack)
+        {
+            // After the last word a step forward passes only element tags: it counts no word and leaves the start
+            // where it is. The word before is still the enclosing one, unless the start can't move at all.
+            const CTextPosition start(m_pStartTextPointer->GetPlainTextPosition());
+            CTextPosition next;
+            TextGravity gravity = LineForwardCharacterForward;
+            IFC_RETURN(CTextBoxHelpers::GetAdjacentWordNavigationBoundaryPosition(
+                m_pStartTextPointer->GetPlainTextPosition().GetTextContainer(),
+                start,
+                FindBoundaryType::ForwardIncludeTrailingWhitespace,
+                TagConversion::Default,
+                &next,
+                &gravity));
+            stepBack = (next != start);
+        }
+        if (stepBack)
         {
             IFC_RETURN(ExpandToWord(UIAXcp::TextPatternRangeEndpoint_Start, this, -1, &moveCount));
         }
         break;
+    }
     case UIAXcp::TextUnit_Line :
         IFC_RETURN(IsAtEmptyLine(&bIsEmptyLine)); /*Empty line is already an enclosing unit*/
         if (!bIsEmptyLine)
@@ -1368,7 +1387,7 @@ _Check_return_ HRESULT CTextRangeAdapter::ExpandToWord(_In_ UIAXcp::TextPatternR
         {
             plainTextPosition = pTextRangeAdapter->m_pEndTextPointer->GetPlainTextPosition();
         }
-        IFC_RETURN(CTextRangeAdapter::MoveByWord(count, &moveCount, &plainTextPosition));
+        IFC_RETURN(CTextRangeAdapter::MoveByWord(count, &moveCount, &plainTextPosition, true /* countOnlyStepsOverText */));
         IFC_RETURN(ValidateAndAdjust(endPoint, plainTextPosition, pTextRangeAdapter, &foundEmptyAdjustedRange));
         if (foundEmptyAdjustedRange)
         {
@@ -1380,19 +1399,62 @@ _Check_return_ HRESULT CTextRangeAdapter::ExpandToWord(_In_ UIAXcp::TextPatternR
     return S_OK;
 }
 
+namespace
+{
+    // Whether the positions between two offsets hold text, as GetText with newlines counts it: a character, a
+    // LineBreak or the end of a Paragraph. Stops at the first one and copies nothing.
+    _Check_return_ HRESULT HasTextBetween(
+        _In_ ITextContainer* textContainer,
+        XUINT32 startOffset,
+        XUINT32 endOffset,
+        _Out_ bool* hasText)
+    {
+        *hasText = false;
+        XUINT32 positionCount = 0;
+        textContainer->GetPositionCount(&positionCount);
+        XUINT32 position = startOffset;
+        while (position < MIN(endOffset, positionCount))
+        {
+            TextNestingType nestingType = NestedContent;
+            CTextElement* nestedElement = nullptr;
+            const WCHAR* characters = nullptr;
+            XUINT32 runLength = 0;
+            IFC_RETURN(textContainer->GetRun(position, nullptr, nullptr, &nestingType, &nestedElement, &characters, &runLength));
+            if (characters != nullptr ||
+                (nestedElement != nullptr &&
+                    ((nestingType == CloseNesting && nestedElement->GetTypeIndex() == KnownTypeIndex::Paragraph) ||
+                    (nestingType == NestedContent && nestedElement->GetTypeIndex() == KnownTypeIndex::LineBreak))))
+            {
+                *hasText = true;
+                break;
+            }
+            if (runLength == 0)
+            {
+                break;
+            }
+            position += runLength;
+        }
+        return S_OK;
+    }
+}
+
+// With countOnlyStepsOverText (UI Automation), a step that crosses no text isn't a word: it isn't counted, and the
+// position stays where the last counted step ended. Caret navigation counts every step that moves.
 _Check_return_ HRESULT CTextRangeAdapter::MoveByWord(
     _In_ int count,
     _Out_ uint32_t* movedCount,
-    _Inout_ CPlainTextPosition* plainTextPosition
+    _Inout_ CPlainTextPosition* plainTextPosition,
+    _In_ bool countOnlyStepsOverText
     )
 {
     uint32_t posCount = count >= 0 ? count : 0-count;
     TextGravity eHitGravity = LineForwardCharacterForward;
     CTextPosition nextPosition;
     CTextPosition curPosition = CTextPosition(*plainTextPosition);
+    CTextPosition committedPosition = curPosition;
     uint32_t moveCount = 0;
 
-    for (uint32_t i = 0; i < posCount; i++)
+    while (moveCount < posCount)
     {
         if (count > 0)
         {
@@ -1414,18 +1476,31 @@ _Check_return_ HRESULT CTextRangeAdapter::MoveByWord(
                 &nextPosition,
                 &eHitGravity));
         }
-        if (curPosition != nextPosition)
-        {
-            curPosition = nextPosition;
-            moveCount++;
-        }
-        else
+        if (curPosition == nextPosition)
         {
             break;
         }
+
+        // A step that crosses no text only passes reserved positions or element tags.
+        bool isWord = true;
+        if (countOnlyStepsOverText)
+        {
+            XUINT32 curOffset = 0;
+            XUINT32 nextOffset = 0;
+            IFC_RETURN(curPosition.GetOffset(&curOffset));
+            IFC_RETURN(nextPosition.GetOffset(&nextOffset));
+            IFC_RETURN(HasTextBetween(plainTextPosition->GetTextContainer(), MIN(curOffset, nextOffset), MAX(curOffset, nextOffset), &isWord));
+        }
+
+        curPosition = nextPosition;
+        if (isWord)
+        {
+            moveCount++;
+            committedPosition = curPosition;
+        }
     }
     *movedCount = moveCount;
-    *plainTextPosition = curPosition.GetPlainPosition();
+    *plainTextPosition = committedPosition.GetPlainPosition();
     return S_OK;
 }
 

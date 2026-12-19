@@ -33,7 +33,7 @@ _Check_return_ HRESULT TextNavigationHelper::MoveByWord(
     IFCFAILFAST(origPosition.GetOffset(&origOffset));
 
     uint32_t moveCount = 0;
-    IFCFAILFAST(CTextRangeAdapter::MoveByWord(count, &moveCount, plainTextPosition));
+    IFCFAILFAST(CTextRangeAdapter::MoveByWord(count, &moveCount, plainTextPosition, false /* countOnlyStepsOverText */));
 
     uint32_t newOffset;
     IFCFAILFAST(plainTextPosition->GetOffset(&newOffset));
@@ -62,7 +62,7 @@ _Check_return_ HRESULT TextNavigationHelper::MoveByWord(
             if (newOffsetByChar < newOffset)
             {
                 IFCFAILFAST(MoveByCharacter(1, plainTextPosition));
-                IFCFAILFAST(CTextRangeAdapter::MoveByWord(count, &moveCount, plainTextPosition));
+                IFCFAILFAST(CTextRangeAdapter::MoveByWord(count, &moveCount, plainTextPosition, false /* countOnlyStepsOverText */));
             }
         }
     }
