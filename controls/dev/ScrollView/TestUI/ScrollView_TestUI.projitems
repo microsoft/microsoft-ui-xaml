@@ -22,6 +22,9 @@
     <Compile Include="$(MSBuildThisFileDirectory)ScrollViewKeyboardAndGamepadNavigationPage.xaml.cs">
       <DependentUpon>ScrollViewKeyboardAndGamepadNavigationPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)ScrollViewNestedWheelPage.xaml.cs">
+      <DependentUpon>ScrollViewNestedWheelPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="$(MSBuildThisFileDirectory)ScrollViewPage.xaml.cs">
       <DependentUpon>ScrollViewPage.xaml</DependentUpon>
     </Compile>
@@ -53,6 +56,11 @@
       <IncludeInWindowsAppx>false</IncludeInWindowsAppx>
     </Page>
     <Page Include="$(MSBuildThisFileDirectory)ScrollViewKeyboardAndGamepadNavigationPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+      <IncludeInWindowsAppx>false</IncludeInWindowsAppx>
+    </Page>
+    <Page Include="$(MSBuildThisFileDirectory)ScrollViewNestedWheelPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
       <IncludeInWindowsAppx>false</IncludeInWindowsAppx>
