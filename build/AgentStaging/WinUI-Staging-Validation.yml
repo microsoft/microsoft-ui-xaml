@@ -18,7 +18,9 @@ schedules:
   branches:
     include:
     - staging/agentic_signoff
-  always: false
+  # Run every hour even without new commits: a run skipped while another held the lock must not leave the head
+  # unvalidated until the next push. validation-plan still skips a head that was already validated.
+  always: true
 
 # Runs coalesce: a newer run waiting for the AgentStaging-ValidationLock exclusive lock cancels older waiting runs.
 lockBehavior: runLatest
@@ -155,7 +157,7 @@ extends:
 
         - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml@self
           parameters:
-            needsGatekeeper: false  # the plan only reads git history and the state store
+            needsGatekeeper: true  # the plan may run actions a failed Finish left pending (GitHub, ADO, Teams)
             scripts:
             - displayName: 'agentstaging validation-plan'
               script: |

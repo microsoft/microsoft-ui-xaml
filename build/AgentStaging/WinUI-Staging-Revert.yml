@@ -14,6 +14,10 @@ parameters:
 - name: incidentId
   displayName: 'Incident id'
   type: string
+- name: actionKey
+  displayName: 'Validation action that queued this run (empty when queued by hand)'
+  type: string
+  default: ''
 
 variables:
 - group: AgentStaging-Secrets

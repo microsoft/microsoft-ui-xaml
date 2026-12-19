@@ -53,6 +53,42 @@ class ExecutorTests(unittest.TestCase):
         self.executor.run(actions)
         self.assertTrue(PipelineState.from_dict(self.store.get("state", "pipeline").value).promotionPaused)
 
+    def test_queue_actions_are_not_repeated_for_the_same_action(self):
+        seen = {}
+
+        class Ado(Recorder):
+            def list_builds_since(self, definition, min_time, top=1000):
+                seen["since"] = min_time
+                return [{"id": 5, "templateParameters": {"incidentId": "INC-9", "actionKey": "r1:3"}}]
+
+        self.executor.ado = Ado()
+        action = {"type": "culprit-search", "incident": "INC-9", "runId": "r1", "actionKey": "r1:3",
+                  "actionAt": "2026-12-19T01:00:00Z"}
+        self.executor.run([action])
+        self.assertNotIn("queue_build", self.executor.ado.names())
+        self.assertEqual(seen["since"], "2026-12-19T01:00:00Z")
+        # A later action for the same incident (say a new auto-revert after a failed one) still queues.
+        self.executor.run([dict(action, actionKey="r2:3")])
+        queued = [c for c in self.executor.ado.calls if c[0] == "queue_build"]
+        self.assertEqual(queued[0][1][2]["actionKey"], "r2:3")
+
+    def test_lkg_tag_that_already_exists_on_the_same_commit_is_accepted(self):
+        class Github(Recorder):
+            def create_ref(self, ref, sha):
+                self.calls.append(("create_ref", (ref, sha), {}))
+                if ref.startswith("refs/tags/staging-lkg/2"):
+                    raise RuntimeError("Reference already exists")
+
+            def get_ref(self, ref):
+                return {"object": {"sha": "abc"}}
+
+        github = Github()
+        self.executor.github = github
+        self.executor.run([{"type": "tag-lkg", "tag": "staging-lkg/20261219-0100", "sha": "abc"}])
+        self.assertIn("update_ref", github.names())
+        with self.assertRaises(RuntimeError):
+            self.executor.run([{"type": "tag-lkg", "tag": "staging-lkg/20261219-0100", "sha": "other"}])
+
     def test_unknown_action_is_rejected(self):
         with self.assertRaises(UnknownActionError):
             self.executor.run([{"type": "push-to-promotion-pr"}])

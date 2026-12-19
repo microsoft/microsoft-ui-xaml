@@ -10,7 +10,7 @@ path (`/build/AzurePipelinesTemplates/...`).
 
 | Pipeline (file) | Trigger | Purpose |
 | --- | --- | --- |
-| `WinUI-Staging-Validation` | Hourly cron on `staging/agentic_signoff`, `always: false` | Plan, Build (x64fre, arm64fre), BVT, change-specific tests, Finish (WI-34) |
+| `WinUI-Staging-Validation` | Hourly cron on `staging/agentic_signoff`, `always: true` (the plan skips an already-validated head) | Plan, Build (x64fre, arm64fre), BVT, change-specific tests, Finish (WI-34) |
 | `WinUI-Staging-ShadowBvt` | `0 2,10,18 * * *` on `staging/agentic_signoff` | Phase-0 shadow BVT: builds x64fre and arm64fre, BVT on x64fre, no state writes (WI-39) |
 | `WinUI-Staging-SyncMain` | `30 21 * * *` (03:00 IST) on `staging/agentic_signoff` | `agentstaging sync-main`: merge `main` into staging; skips when `main` is unchanged (WI-40) |
 | `WinUI-Staging-Promotion` | `30 2 * * *` (08:00 IST) on `staging/agentic_signoff` | `agentstaging promotion-cut` from the newest promotable LKG (WI-49) |
@@ -60,10 +60,12 @@ Concurrency: `lockBehavior: runLatest` plus an **Exclusive Lock** check on varia
 `AgentStaging-ValidationLock`, which only the Plan job references in scheduled mode. A newer run waiting for the lock
 cancels older waiting runs, so runs coalesce instead of queueing. ADO holds the lock per stage, so the authoritative
 one-run-at-a-time guard is the store lock taken by `validation-plan` (it returns `run: false` while another run holds
-it) and released by `validation-finish`.
+it) and released by `validation-finish`, also when recording the run fails. An unreleased lock is taken over at once
+when the holder's ADO run has completed; it is never taken over while that run is still active, however long it takes;
+and only when ADO can't be asked does it fall back to expiring after 6 hours.
 
 Plan contract read by `Set-PlanOutputs.ps1`:
-`{ "run": bool, "reason": str, "head": sha, "lkgSha": sha, "selectors": [str], "window": [StagingCommit] }`.
+`{ "run": bool, "reason": str, "head": sha, "lkgSha": sha, "selectors": [str], "window": [StagingCommit], "lockRunId": str }`. `lockRunId` is the run that holds the store lock for this plan; `validation-finish` records nothing (exit 1) unless that run still holds it, so a retried Finish after another run took the lock changes no state. Every Finish claim rewrites the lock under its ETag, so it competes atomically with a takeover. Actions run one at a time and each is dropped from the run record's `pendingActions` once it ran; the lock is released only after all of them. Each claim refreshes the lock age, and a release is an ETag write that never touches another run's lock. A Finish of the same run may take the lock back while it still names that run (released or not), or when it is released and `lastRunId` still names that run (released by a Plan as `plan-skip`; the state is read after the lock, and a refused claim writes nothing). After a Plan takes the lock it first runs the actions left pending by the last recorded run, so a takeover never loses them. Every recorded action carries a durable `actionKey` (run id and index) and `actionAt`; Culprit and Revert get it as the `actionKey` parameter and are not queued again when a run queued since `actionAt` already has that key. With the same results already recorded it only runs the remaining actions. New results for an already recorded run (jobs rerun after Finish) are refused: queue a new validation run (`/staging run-now`) instead. LKG tagging accepts a tag that already points at the same commit. Under `--dry-run` (verify-branch) `lockRunId` is empty and not checked. After taking the lock, `validation-plan` re-reads the state and skips (releasing the lock) if the head was validated meanwhile.
 When `selectors` is missing, the union of `window[*].tests` is used. A selector starting with `@`, `(` or `NOT` is a
 TAEF expression; anything else is a test name (`@Name='<name>'`).
 
@@ -104,8 +106,8 @@ BVT/change-test stage that selected no tests sets `infraReason`. Any failure fai
 | --- | --- | --- |
 | ShadowBvt | `arm64TestsEnabled`, `arm64Win11_25H2Image`, `taefQuery` (`@BVT='True'`) | Publishes `shadow-results` (leg.json per arch) and runs `agentstaging --dry-run validation-finish` with a synthetic plan |
 | Probe | `incidentId`, `sha`, `tests` (selectors separated by `;`), `archs` (`x64fre`, `arm64fre`, `x64fre,arm64fre`), `includeScenarioTests` | Queue on the probe commit; the Plan stage fails on a mismatch. arm64 probes also build x64fre (its TAEF tools generate the work items). Result: build failure = `unbuildable`, test failure = `fail`, otherwise `pass`; infra problems are not recorded. Then `agentstaging --store <store> probe-record --incident <id> --sha <sha> --result <r>` |
-| Culprit | `incidentId`, `lkgSha`, `runId`, `promotionPr`, `maxProbes` (3) | Runs `culprit-input` and `rank-suspects` (writes `ranked.json`; an incomplete ranking falls back to window order), then `probe-plan --incident <id> --ranked ranked.json --out probe.json` and `scripts/Start-StagingProbes.ps1` queues probe runs through the Pipelines REST API with `System.AccessToken`. probe.json: `{ "probes": [{ "sha", "tests", "archs", "includeScenarioTests" }] }` |
-| Revert | `incidentId` | `revert-execute`; the Gatekeeper token is put in the `origin` URL inside the step and removed afterwards |
+| Culprit | `incidentId`, `lkgSha`, `runId`, `promotionPr`, `maxProbes` (3), `actionKey` (set by the action that queued it) | Runs `culprit-input` and `rank-suspects` (writes `ranked.json`; an incomplete ranking falls back to window order), then `probe-plan --incident <id> --ranked ranked.json --out probe.json` and `scripts/Start-StagingProbes.ps1` queues probe runs through the Pipelines REST API with `System.AccessToken`. probe.json: `{ "probes": [{ "sha", "tests", "archs", "includeScenarioTests" }] }` |
+| Revert | `incidentId`, `actionKey` (set by the action that queued it) | `revert-execute`; the Gatekeeper token is put in the `origin` URL inside the step and removed afterwards |
 | SyncMain, Promotion, PromotionMonitor | none | `checkout` with `fetchDepth: 0` and `fetchTags: true` where history is needed (validation-plan, sync-main, promotion-cut, culprit, revert) |
 
 ## Python steps

@@ -254,6 +254,13 @@ class AzureDevOps:
         result = self.http.request("GET", f"{self.base}/build/builds?{query}&{self.API}") or {}
         return result.get("value", []) if isinstance(result, dict) else result
 
+    def list_builds_since(self, definition, min_time, top=1000):
+        """Runs of a definition queued at or after `min_time` (ISO), oldest first."""
+        query = urlencode({"definitions": definition, "minTime": min_time, "$top": top,
+                           "queryOrder": "queueTimeAscending"})
+        result = self.http.request("GET", f"{self.base}/build/builds?{query}&{self.API}") or {}
+        return result.get("value", []) if isinstance(result, dict) else result
+
     def get_timeline(self, build_id):
         result = self.http.request("GET", f"{self.base}/build/builds/{build_id}/timeline?{self.API}") or {}
         return result.get("records", []) if isinstance(result, dict) else []
