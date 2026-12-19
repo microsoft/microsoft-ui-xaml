@@ -639,10 +639,56 @@ namespace <#=ProjectInfo.XamlTypeInfoNamespace#>
 <#+ #>
 
 
+<#+         private static bool IsChartsProvider(TypeForCodeGen xmp) => xmp.StandardName == "Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsChartsXamlMetaDataProvider"; #>
+<#+         private static bool IsTabularProvider(TypeForCodeGen xmp) => xmp.StandardName == "Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsTabularXamlMetaDataProvider"; #>
+
 <#+         private void Output_CheckOtherMetadataProviders()   #>
 <#+         {                                                   #>
 <#+             if(SchemaInfo.OtherMetadataProviders.Count > 0)            #>
 <#+             {                                               #>
+<#+                 bool hasDeferredProvider = false; #>
+<#+                 if (ProjectInfo.GenerateProviderCode) #>
+<#+                 { #>
+<#+                     foreach (var xmp in SchemaInfo.OtherMetadataProviders) #>
+<#+                     { #>
+<#+                         if (IsChartsProvider(xmp) || IsTabularProvider(xmp)) { hasDeferredProvider = true; break; } #>
+<#+                     } #>
+<#+                 } #>
+<#+                 if (hasDeferredProvider) #>
+<#+                 { #>
+        private sealed partial class DeferredXamlMetadataProvider : <#=Globalize(KnownTypes.IXamlMetadataProvider)#>
+        {
+            private readonly global::System.Func<string, bool> _matches;
+            private readonly global::System.Func<<#=Globalize(KnownTypes.IXamlMetadataProvider)#>> _activate;
+            private <#=Globalize(KnownTypes.IXamlMetadataProvider)#> _provider;
+
+            public DeferredXamlMetadataProvider(global::System.Func<string, bool> matches, global::System.Func<<#=Globalize(KnownTypes.IXamlMetadataProvider)#>> activate)
+            {
+                _matches = matches;
+                _activate = activate;
+            }
+
+            public <#=Globalize(KnownTypes.IXamlType)#> GetXamlType(global::System.Type type)
+            {
+                if (type == null || string.IsNullOrEmpty(type.FullName) || !_matches(type.FullName)) return null;
+                if (_provider == null) _provider = _activate();
+                return _provider.GetXamlType(type);
+            }
+
+            public <#=Globalize(KnownTypes.IXamlType)#> GetXamlType(string fullName)
+            {
+                if (string.IsNullOrEmpty(fullName) || !_matches(fullName)) return null;
+                if (_provider == null) _provider = _activate();
+                return _provider.GetXamlType(fullName);
+            }
+
+            public <#=Globalize(KnownTypes.XmlnsDefinition)#>[] GetXmlnsDefinitions()
+            {
+                return new <#=Globalize(KnownTypes.XmlnsDefinition)#>[0];
+            }
+        }
+
+<#+                 } #>
 <#+                 if (!ProjectInfo.GenerateProviderCode) #>
 <#+                 {#>
         public void AddOtherProvider(<#=Globalize(KnownTypes.IXamlMetadataProvider)#> otherProvider)
@@ -668,7 +714,20 @@ namespace <#=ProjectInfo.XamlTypeInfoNamespace#>
                     <#=Globalize(KnownTypes.IXamlMetadataProvider)#> provider;
 <#+                     foreach(var xmp in SchemaInfo.OtherMetadataProviders) #>
 <#+                     {                                           #>
+<#+                         if (IsChartsProvider(xmp)) { #>
+                    provider = new DeferredXamlMetadataProvider(
+                        name => name.IndexOf("Microsoft.UI.Xaml.Controls.Charts.", global::System.StringComparison.Ordinal) >= 0,
+                        () => new <#=xmp.FullName#>() as <#=Globalize(KnownTypes.IXamlMetadataProvider)#>);
+<#+                         } else if (IsTabularProvider(xmp)) { #>
+                    provider = new DeferredXamlMetadataProvider(
+                        name => name.IndexOf("Microsoft.UI.Xaml.Controls.Tabular.", global::System.StringComparison.Ordinal) >= 0
+                            || name == "Microsoft.UI.Private.Controls.ResizeGripper"
+                            || name == "Microsoft.UI.Private.Controls.SortIndicator"
+                            || name == "Microsoft.UI.Private.Controls.SortIndicatorDirection",
+                        () => new <#=xmp.FullName#>() as <#=Globalize(KnownTypes.IXamlMetadataProvider)#>);
+<#+                         } else { #>
                     provider = new <#=xmp.FullName#>() as <#=Globalize(KnownTypes.IXamlMetadataProvider)#>;
+<#+                         } #>
                     otherProviders.Add(provider); 
 <#+                     }                                           #>
 <#+                 }#>
