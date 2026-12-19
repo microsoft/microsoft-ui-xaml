@@ -22,7 +22,7 @@ public:
     TEST_METHOD_CLEANUP(TestCleanup)
 
     BEGIN_TEST_METHOD(VerifyLargeFileUriBitmapImageDecodesExactly)
-        TEST_METHOD_PROPERTY(L"Description", L"Loads generated BMP files of 10,239,999, 10,240,000 and more than 20,971,520 bytes through file URIs and verifies each opens with its exact pixel size and striped colors.")
+        TEST_METHOD_PROPERTY(L"Description", L"Loads generated BMP files around the 4 KiB, 64 KiB and file-mapping boundaries through file URIs and verifies their exact pixel sizes and striped colors.")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(VerifyLoopbackHttpImageDownloadPieces)
