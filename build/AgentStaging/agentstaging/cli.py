@@ -796,10 +796,20 @@ def cmd_probe_plan(args):
     first = [n for n in culprit.probe_plan(commits, incident.suspects) if n in by_pr]
     next_sha = culprit.next_bisect(commits, results)
     if not failing:
-        # A build or repository-check failure has no test to re-run; a probe can't reproduce it.
+        # A build or repository-check failure has no test to re-run; a probe can't reproduce it. Hand the incident to
+        # a human explicitly (unconfirmed), as probe-record does when probes cannot confirm a culprit.
         plan = {"incident": incident.id, "probeFirst": first, "nextBisect": None, "results": results, "probes": [],
                 "skipped": "the run has no failing tests (build or check failure); no probe can reproduce it, "
                            "so the ranked suspects need a human"}
+        from . import incidents
+        from .models import INCIDENT_UNCONFIRMED
+
+        current = store.get("incidents", incident.id).value.get("state")
+        if current == "open":
+            incidents.transition(store, incident.id, "culprit-search", "probe-plan", "culprit search", now_utc())
+            current = "culprit-search"
+        if current == "culprit-search":
+            incidents.transition(store, incident.id, INCIDENT_UNCONFIRMED, "probe-plan", plan["skipped"], now_utc())
         print(f"##vso[task.logissue type=warning]{incident.id}: {plan['skipped']}")
         _write_json(args.out, plan)
         print(json.dumps(plan, indent=2))

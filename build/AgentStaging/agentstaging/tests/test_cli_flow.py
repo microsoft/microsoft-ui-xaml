@@ -215,6 +215,7 @@ class ValidationFlowTests(unittest.TestCase):
         plan = json.loads(out.read_text())
         self.assertEqual(plan["probes"], [])
         self.assertIn("no failing tests", plan["skipped"])
+        self.assertEqual(self.store.get("incidents", incident_id).value["state"], "unconfirmed")
 
     def test_concurrent_run_is_skipped_until_lock_released(self):
         head = commit(self.repo, "docs/a.md", "Docs (#701)")
