@@ -36,6 +36,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"IScrollViewerPrivate ArePointerWheelEventsIgnored and IsRequestBringIntoViewIgnored read back what was set and make the ScrollViewer ignore wheel input and bring-into-view requests only while set.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateWheelWithoutScrollInertiaStaysWithinContent)
+            TEST_METHOD_PROPERTY(L"Description", L"With IsScrollInertiaEnabled=False, mouse-wheel notches past either end of the content never show what is behind the ScrollViewer, and a notch in the middle scrolls down within the scrollable range (GitHub #9124).")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateWheelWithScrollInertiaStaysWithinContent)
+            TEST_METHOD_PROPERTY(L"Description", L"With IsScrollInertiaEnabled=True (default), mouse-wheel notches past either end of the content never show what is behind the ScrollViewer.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateWheelWithoutScrollInertiaFollowsScrollModes)
+            TEST_METHOD_PROPERTY(L"Description", L"With IsScrollInertiaEnabled=False, the vertical mouse wheel scrolls horizontally when VerticalScrollMode is Disabled, and does not scroll horizontally-overflowing content when VerticalScrollMode is Enabled, as with DirectManipulation.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
     };
 
 } } } } } }
