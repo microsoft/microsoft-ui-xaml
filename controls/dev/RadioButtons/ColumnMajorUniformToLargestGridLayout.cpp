@@ -33,6 +33,12 @@ winrt::Size ColumnMajorUniformToLargestGridLayout::MeasureOverride(
             return winrt::Size(largestChildWidth, largestChildHeight);
         }();
 
+        if (children.Size() == 0)
+        {
+            m_actualColumnCount = 1;
+            return winrt::Size(0, 0);
+        }
+
         m_actualColumnCount = CalculateColumns(children.Size(), m_largestChildSize.Width, availableSize.Width);
         auto const maxItemsPerColumn = static_cast<int>(std::ceil(static_cast<double>(children.Size()) / static_cast<double>(m_actualColumnCount)));
         return winrt::Size(
