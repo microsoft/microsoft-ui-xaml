@@ -6,7 +6,6 @@
 #include "TestCleanupWrapper.h"
 #include "MediaTransportControlsCustomTemplateTests.h"
 #include "MediaTransportControlsTestHelpers.h"
-#include <wil/resource.h>
 #include <mutex>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
