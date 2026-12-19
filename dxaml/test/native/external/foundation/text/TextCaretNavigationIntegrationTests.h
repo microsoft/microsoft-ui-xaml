@@ -38,6 +38,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(VerifyCaretStopsAtInlineObjects)
+                TEST_METHOD_PROPERTY(L"Description", L"In a RichTextBlock, Left/Right, Shift+Left/Right and Ctrl+Left/Right count an inline object as one character and as a word of its own, at the start, between letters, at the end, next to another object, inside a Bold, next to a paragraph break or a LineBreak, and from between an object's two tags; Ctrl+Left moves from the start of a paragraph into the previous one, also over an emptied paragraph; plain text stops don't change.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(VerifyRightArrowTreatsCrLfInClusteredLineAsOneStep)
                 TEST_METHOD_PROPERTY(L"Description", L"Right/Left move the caret over each accent cluster and over a CR LF line break in one step, and Down/Up move between the lines of a CR LF line break and of a LineBreak element.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
