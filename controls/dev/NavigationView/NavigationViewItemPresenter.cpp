@@ -87,30 +87,27 @@ void NavigationViewItemPresenter::LoadChevron()
 {
     if (!m_expandCollapseChevron)
     {
-        if (auto navigationViewItem = GetNavigationViewItem())
+        if (auto const expandCollapseChevron = GetTemplateChildT<winrt::Grid>(c_expandCollapseChevron, *this))
         {
-            if (auto const expandCollapseChevron = GetTemplateChildT<winrt::Grid>(c_expandCollapseChevron, *this))
-            {
-                m_expandCollapseChevron.set(expandCollapseChevron);
+            m_expandCollapseChevron.set(expandCollapseChevron);
 
-                m_expandCollapseChevronPointerPressedRevoker = expandCollapseChevron.PointerPressed(winrt::auto_revoke, { this, &NavigationViewItemPresenter::OnExpandCollapseChevronPointerPressed });
-                m_expandCollapseChevronPointerReleasedRevoker = expandCollapseChevron.PointerReleased(winrt::auto_revoke, { this, &NavigationViewItemPresenter::OnExpandCollapseChevronPointerReleased });
+            m_expandCollapseChevronPointerPressedRevoker = expandCollapseChevron.PointerPressed(winrt::auto_revoke, { this, &NavigationViewItemPresenter::OnExpandCollapseChevronPointerPressed });
+            m_expandCollapseChevronPointerReleasedRevoker = expandCollapseChevron.PointerReleased(winrt::auto_revoke, { this, &NavigationViewItemPresenter::OnExpandCollapseChevronPointerReleased });
 
-                m_expandCollapseChevronPointerCanceledRevoker = AddRoutedEventHandler<RoutedEventType::PointerCanceled>(
-                    *this,
-                    { this, &NavigationViewItemPresenter::OnExpandCollapseChevronPointerCanceled },
-                    true /*handledEventsToo*/);
-                    
-                m_expandCollapseChevronPointerExitedRevoker = AddRoutedEventHandler<RoutedEventType::PointerExited>(
-                    *this,
-                    { this, &NavigationViewItemPresenter::OnExpandCollapseChevronPointerExited },
-                    true /*handledEventsToo*/);
+            m_expandCollapseChevronPointerCanceledRevoker = AddRoutedEventHandler<RoutedEventType::PointerCanceled>(
+                *this,
+                { this, &NavigationViewItemPresenter::OnExpandCollapseChevronPointerCanceled },
+                true /*handledEventsToo*/);
 
-                m_expandCollapseChevronPointerCaptureLostRevoker = AddRoutedEventHandler<RoutedEventType::PointerCaptureLost>(
-                    *this,
-                    { this, &NavigationViewItemPresenter::OnExpandCollapseChevronPointerCaptureLost },
-                    true /*handledEventsToo*/);
-            }
+            m_expandCollapseChevronPointerExitedRevoker = AddRoutedEventHandler<RoutedEventType::PointerExited>(
+                *this,
+                { this, &NavigationViewItemPresenter::OnExpandCollapseChevronPointerExited },
+                true /*handledEventsToo*/);
+
+            m_expandCollapseChevronPointerCaptureLostRevoker = AddRoutedEventHandler<RoutedEventType::PointerCaptureLost>(
+                *this,
+                { this, &NavigationViewItemPresenter::OnExpandCollapseChevronPointerCaptureLost },
+                true /*handledEventsToo*/);
         }
     }
 }
