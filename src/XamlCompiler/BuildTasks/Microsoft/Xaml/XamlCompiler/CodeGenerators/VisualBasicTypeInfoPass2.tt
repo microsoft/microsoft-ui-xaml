@@ -662,10 +662,53 @@ End Namespace
 <#+ #>
 
 
+<#+         private static bool IsChartsProvider(TypeForCodeGen xmp) => xmp.StandardName == "Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsChartsXamlMetaDataProvider"; #>
+<#+         private static bool IsTabularProvider(TypeForCodeGen xmp) => xmp.StandardName == "Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsTabularXamlMetaDataProvider"; #>
+
 <#+         private void Output_CheckOtherMetadataProviders()   #>
 <#+         {                                                   #>
 <#+             if(SchemaInfo.OtherMetadataProviders.Count > 0)            #>
 <#+             {                                               #>
+<#+                 bool hasDeferredProvider = false; #>
+<#+                 if (ProjectInfo.GenerateProviderCode) #>
+<#+                 { #>
+<#+                     foreach (var xmp in SchemaInfo.OtherMetadataProviders) #>
+<#+                     { #>
+<#+                         if (IsChartsProvider(xmp) || IsTabularProvider(xmp)) { hasDeferredProvider = true; break; } #>
+<#+                     } #>
+<#+                 } #>
+<#+                 if (hasDeferredProvider) #>
+<#+                 { #>
+        Private NotInheritable Class DeferredXamlMetadataProvider
+            Implements <#=Globalize(KnownNamespaces.XamlMarkup)#>.IXamlMetadataProvider
+
+            Private ReadOnly _matches As Global.System.Func(Of String, Boolean)
+            Private ReadOnly _activate As Global.System.Func(Of <#=Globalize(KnownNamespaces.XamlMarkup)#>.IXamlMetadataProvider)
+            Private _provider As <#=Globalize(KnownNamespaces.XamlMarkup)#>.IXamlMetadataProvider
+
+            Public Sub New(matches As Global.System.Func(Of String, Boolean), activate As Global.System.Func(Of <#=Globalize(KnownNamespaces.XamlMarkup)#>.IXamlMetadataProvider))
+                _matches = matches
+                _activate = activate
+            End Sub
+
+            Public Function GetXamlType(type As Global.System.Type) As <#=Globalize(KnownNamespaces.XamlMarkup)#>.IXamlType Implements <#=Globalize(KnownNamespaces.XamlMarkup)#>.IXamlMetadataProvider.GetXamlType
+                If type Is Nothing OrElse String.IsNullOrEmpty(type.FullName) OrElse Not _matches(type.FullName) Then Return Nothing
+                If _provider Is Nothing Then _provider = _activate()
+                Return _provider.GetXamlType(type)
+            End Function
+
+            Public Function GetXamlType(fullName As String) As <#=Globalize(KnownNamespaces.XamlMarkup)#>.IXamlType Implements <#=Globalize(KnownNamespaces.XamlMarkup)#>.IXamlMetadataProvider.GetXamlType
+                If String.IsNullOrEmpty(fullName) OrElse Not _matches(fullName) Then Return Nothing
+                If _provider Is Nothing Then _provider = _activate()
+                Return _provider.GetXamlType(fullName)
+            End Function
+
+            Public Function GetXmlnsDefinitions() As <#=Globalize(KnownNamespaces.XamlMarkup)#>.XmlnsDefinition() Implements <#=Globalize(KnownNamespaces.XamlMarkup)#>.IXamlMetadataProvider.GetXmlnsDefinitions
+                Return New <#=Globalize(KnownNamespaces.XamlMarkup)#>.XmlnsDefinition() {}
+            End Function
+        End Class
+
+<#+                 } #>
 <#+                 if (!ProjectInfo.GenerateProviderCode) #>
 <#+                 {#>
         Public Sub AddOtherProvider(otherProvider As <#=Globalize(KnownNamespaces.XamlMarkup)#>.IXamlMetadataProvider)
@@ -687,7 +730,17 @@ End Namespace
                     Dim provider As <#=Globalize(KnownNamespaces.XamlMarkup)#>.IXamlMetadataProvider
 <#+                     foreach(var xmp in SchemaInfo.OtherMetadataProviders) #>
 <#+                     {                                           #>
+<#+                         if (IsChartsProvider(xmp)) { #>
+                    provider = New DeferredXamlMetadataProvider(
+                        Function(name) name.IndexOf("Microsoft.UI.Xaml.Controls.Charts.", Global.System.StringComparison.Ordinal) >= 0,
+                        Function() New <#=xmp.FullName#>())
+<#+                         } else if (IsTabularProvider(xmp)) { #>
+                    provider = New DeferredXamlMetadataProvider(
+                        Function(name) name.IndexOf("Microsoft.UI.Xaml.Controls.Tabular.", Global.System.StringComparison.Ordinal) >= 0 OrElse name = "Microsoft.UI.Private.Controls.ResizeGripper" OrElse name = "Microsoft.UI.Private.Controls.SortIndicator" OrElse name = "Microsoft.UI.Private.Controls.SortIndicatorDirection",
+                        Function() New <#=xmp.FullName#>())
+<#+                         } else { #>
                     provider = New <#=xmp.FullName#>()
+<#+                         } #>
                     otherProvidersTmp.Add(provider)
 <#+                     }                                           #>
 <#+                 }#>

@@ -705,10 +705,87 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             return this.GenerationEnvironment.ToString();
         }
  
+         private static bool IsChartsProvider(TypeForCodeGen xmp) => xmp.StandardName == "Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsChartsXamlMetaDataProvider"; 
+         private static bool IsTabularProvider(TypeForCodeGen xmp) => xmp.StandardName == "Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsTabularXamlMetaDataProvider"; 
          private void Output_CheckOtherMetadataProviders()   
          {                                                   
              if(SchemaInfo.OtherMetadataProviders.Count > 0)            
              {                                               
+                 bool hasDeferredProvider = false; 
+                 if (ProjectInfo.GenerateProviderCode) 
+                 { 
+                     foreach (var xmp in SchemaInfo.OtherMetadataProviders) 
+                     { 
+                         if (IsChartsProvider(xmp) || IsTabularProvider(xmp)) { hasDeferredProvider = true; break; } 
+                     } 
+                 } 
+                 if (hasDeferredProvider) 
+                 { 
+this.Write("        Private NotInheritable Class DeferredXamlMetadataProvider\r\n            Im" +
+        "plements ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.XamlMarkup)));
+
+this.Write(".IXamlMetadataProvider\r\n\r\n            Private ReadOnly _matches As Global.System." +
+        "Func(Of String, Boolean)\r\n            Private ReadOnly _activate As Global.Syste" +
+        "m.Func(Of ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.XamlMarkup)));
+
+this.Write(".IXamlMetadataProvider)\r\n            Private _provider As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.XamlMarkup)));
+
+this.Write(".IXamlMetadataProvider\r\n\r\n            Public Sub New(matches As Global.System.Fun" +
+        "c(Of String, Boolean), activate As Global.System.Func(Of ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.XamlMarkup)));
+
+this.Write(".IXamlMetadataProvider))\r\n                _matches = matches\r\n                _ac" +
+        "tivate = activate\r\n            End Sub\r\n\r\n            Public Function GetXamlTyp" +
+        "e(type As Global.System.Type) As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.XamlMarkup)));
+
+this.Write(".IXamlType Implements ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.XamlMarkup)));
+
+this.Write(@".IXamlMetadataProvider.GetXamlType
+                If type Is Nothing OrElse String.IsNullOrEmpty(type.FullName) OrElse Not _matches(type.FullName) Then Return Nothing
+                If _provider Is Nothing Then _provider = _activate()
+                Return _provider.GetXamlType(type)
+            End Function
+
+            Public Function GetXamlType(fullName As String) As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.XamlMarkup)));
+
+this.Write(".IXamlType Implements ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.XamlMarkup)));
+
+this.Write(@".IXamlMetadataProvider.GetXamlType
+                If String.IsNullOrEmpty(fullName) OrElse Not _matches(fullName) Then Return Nothing
+                If _provider Is Nothing Then _provider = _activate()
+                Return _provider.GetXamlType(fullName)
+            End Function
+
+            Public Function GetXmlnsDefinitions() As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.XamlMarkup)));
+
+this.Write(".XmlnsDefinition() Implements ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.XamlMarkup)));
+
+this.Write(".IXamlMetadataProvider.GetXmlnsDefinitions\r\n                Return New ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.XamlMarkup)));
+
+this.Write(".XmlnsDefinition() {}\r\n            End Function\r\n        End Class\r\n\r\n");
+
+                 } 
                  if (!ProjectInfo.GenerateProviderCode) 
                  {
 this.Write("        Public Sub AddOtherProvider(otherProvider As ");
@@ -759,11 +836,34 @@ this.Write(".IXamlMetadataProvider\r\n");
 
                      foreach(var xmp in SchemaInfo.OtherMetadataProviders) 
                      {                                           
+                         if (IsChartsProvider(xmp)) { 
+this.Write("                    provider = New DeferredXamlMetadataProvider(\r\n               " +
+        "         Function(name) name.IndexOf(\"Microsoft.UI.Xaml.Controls.Charts.\", Globa" +
+        "l.System.StringComparison.Ordinal) >= 0,\r\n                        Function() New" +
+        " ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(xmp.FullName));
+
+this.Write("())\r\n");
+
+                         } else if (IsTabularProvider(xmp)) { 
+this.Write(@"                    provider = New DeferredXamlMetadataProvider(
+                        Function(name) name.IndexOf(""Microsoft.UI.Xaml.Controls.Tabular."", Global.System.StringComparison.Ordinal) >= 0 OrElse name = ""Microsoft.UI.Private.Controls.ResizeGripper"" OrElse name = ""Microsoft.UI.Private.Controls.SortIndicator"" OrElse name = ""Microsoft.UI.Private.Controls.SortIndicatorDirection"",
+                        Function() New ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(xmp.FullName));
+
+this.Write("())\r\n");
+
+                         } else { 
 this.Write("                    provider = New ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(xmp.FullName));
 
-this.Write("()\r\n                    otherProvidersTmp.Add(provider)\r\n");
+this.Write("()\r\n");
+
+                         } 
+this.Write("                    otherProvidersTmp.Add(provider)\r\n");
 
                      }                                           
                  }
