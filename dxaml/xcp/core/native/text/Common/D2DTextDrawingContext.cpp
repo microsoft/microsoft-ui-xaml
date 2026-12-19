@@ -1463,6 +1463,9 @@ D2DTextDrawingContext::HWRenderLines(
 
                 XRECTF lineBounds = {0, 0, m_lines[i].Width, m_lines[i].Thickness};
 
+                // The rectangle takes only the brush's color; apply its opacity as the glyphs do.
+                localRP.opacityToCompNode = rp.opacityToCompNode * ClampOpacity(pBrush->m_eOpacity);
+
                 IFC_RETURN(pContentRenderer->RenderSolidColorRectangle(lineBounds, pBrush));
             }
         }
