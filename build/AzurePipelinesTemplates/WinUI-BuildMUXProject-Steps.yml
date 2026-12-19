@@ -53,7 +53,10 @@ parameters:
   # product (the mono-build publishes Release x86/x64/arm64 only), but every job restores the
   # mono-build's component packages.
   consumeProductFromBuildId: ''
+  consumeUpstreamFromBuildId: ''
   consumeProductFromPipeline: ''
+  # Opt-in for non-Official mono-build test runs consuming test-signed component .nupkgs (NU3018).
+  allowTestSignedMonoBuildPackages: false
   pgoBuildModeMSBuildArg: '/p:PGOBuildMode=$(pgoBuildMode)'
   IsMonobuild: false
   IsOfficial: false
@@ -161,13 +164,31 @@ steps:
         runVersion: specific
         project: $(System.TeamProjectId)
         pipeline: ${{ parameters.consumeProductFromPipeline }}
-        pipelineId: ${{ parameters.consumeProductFromBuildId }}
+        pipelineId: ${{ coalesce(parameters.consumeUpstreamFromBuildId, parameters.consumeProductFromBuildId) }}
         patterns: |
           Component-Base-Final/**/*.nupkg
           Component-Foundation-Final/**/*.nupkg
           Component-InteractiveExperiences-Final/**/*.nupkg
           Component-WinUIDetails-Final/**/*.nupkg
         targetPath: $(Build.ArtifactStagingDirectory)\MonobuildComponents
+    # For multi-stage partial rebuilds (e.g. Foundation,WinUI), overlay any upstream Component-*-Final
+    # artifacts freshly produced by consumeProductFromBuildId on top of the reference build's copies.
+    - ${{ if and(ne(parameters.consumeUpstreamFromBuildId, ''), ne(parameters.consumeUpstreamFromBuildId, parameters.consumeProductFromBuildId)) }}:
+      - task: DownloadPipelineArtifact@2
+        displayName: 'Consume product: download rebuilt mono-build component packages (overlay)'
+        condition: succeeded()
+        inputs:
+          source: specific
+          runVersion: specific
+          project: $(System.TeamProjectId)
+          pipeline: ${{ parameters.consumeProductFromPipeline }}
+          pipelineId: ${{ parameters.consumeProductFromBuildId }}
+          patterns: |
+            Component-Base-Final/**/*.nupkg
+            Component-Foundation-Final/**/*.nupkg
+            Component-InteractiveExperiences-Final/**/*.nupkg
+            Component-WinUIDetails-Final/**/*.nupkg
+          targetPath: $(Build.ArtifactStagingDirectory)\MonobuildComponentsCurrent
     - task: PowerShell@2
       displayName: 'Consume product: stage component packages + pin version'
       condition: succeeded()
@@ -177,6 +198,18 @@ steps:
           Set-StrictMode -Version 2.0
           $ErrorActionPreference = 'Stop'
           $src = "$(Build.ArtifactStagingDirectory)\MonobuildComponents"
+          $cur = "$(Build.ArtifactStagingDirectory)\MonobuildComponentsCurrent"
+          if (Test-Path $cur) {
+            foreach ($dir in @(Get-ChildItem -Path $cur -Directory -Filter 'Component-*-Final')) {
+              $dirPkgs = @(Get-ChildItem -Path $dir.FullName -Recurse -Filter '*.nupkg' -File)
+              if ($dirPkgs.Count -gt 0) {
+                $dest = Join-Path $src $dir.Name
+                if (Test-Path $dest) { Remove-Item -Path $dest -Recurse -Force }
+                Copy-Item -Path $dir.FullName -Destination $dest -Recurse -Force
+                Write-Host "Overlaid $($dirPkgs.Count) freshly rebuilt package(s) from $($dir.Name)"
+              }
+            }
+          }
           $store = "$(Build.SourcesDirectory)\packagestore"
           New-Item -ItemType Directory -Force -Path $store | Out-Null
           $nupkgs = @(Get-ChildItem -Path $src -Recurse -Filter '*.nupkg' -File)
@@ -387,7 +420,10 @@ steps:
         solutionName: MUXControls.sln
         solutionPath: $(Build.SourcesDirectory)\controls
         nugetConfigPath: nuget.config
-        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
+        ${{ if and(ne(parameters.consumeProductFromBuildId, ''), eq(parameters.allowTestSignedMonoBuildPackages, 'true')) }}:
+          msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true /p:AllowTestSignedMonoBuildPackages=true ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
+        ${{ else }}:
+          msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
         msbuildInstallDir: $(_buildToolsDirectory)
         projectCaching: ${{ parameters.projectCaching }}
         runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
