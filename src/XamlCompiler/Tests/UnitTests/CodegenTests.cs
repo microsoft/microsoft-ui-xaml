@@ -425,6 +425,33 @@ namespace UnitTests
             DiffCodegen(@"Basic\References\CppWinRTComponent\generated");
         }
 
+        [TestMethod]
+        public void Codegen_VisualBasicDecimalProvider()
+        {
+            // GH #10776: DecimalLibVB is a VB WinUI library with decimal and decimal? properties set from XAML text.
+            // The test build runs the XAML compiler on it (WMC0055 before the fix) and compiles the generated
+            // XamlTypeInfo.g.vb with Option Strict On. Check that provider's decimal conversion and nullable path.
+            string generated = Path.Combine(CodegenRoot.Value, @"CompilerTests\Basic\VisualBasic\DecimalLib\generated", "XamlTypeInfo.g.vb");
+            Assert.IsTrue(File.Exists(generated), $"No '{generated}'. Build DecimalLibVB (XamlCompilerTests.sln) before running this test.");
+            string code = File.ReadAllText(generated);
+
+            System.Text.RegularExpressions.Match decimalCase = System.Text.RegularExpressions.Regex.Match(code,
+                @"Case \d+\s*'\s*System\.Decimal[ \t]*\r?\n(?<body>[\s\S]*?)xamlType = userType");
+            Assert.IsTrue(decimalCase.Success, "No System.Decimal type entry:" + Environment.NewLine + code);
+            StringAssert.Contains(decimalCase.Groups["body"].Value,
+                "userType.CreateFromStringMethod = Function(x) DirectCast(Global.System.Decimal.Parse(x, Global.System.Globalization.NumberStyles.Float, Global.System.Globalization.CultureInfo.InvariantCulture), Object)",
+                "System.Decimal has no CreateFromStringMethod:" + Environment.NewLine + decimalCase.Value);
+
+            System.Text.RegularExpressions.Match nullableCase = System.Text.RegularExpressions.Regex.Match(code,
+                @"Case \d+\s*'\s*System\.Nullable`1<System\.Decimal>[ \t]*\r?\n(?<body>[\s\S]*?)xamlType = userType");
+            Assert.IsTrue(nullableCase.Success, "No Nullable<System.Decimal> type entry:" + Environment.NewLine + code);
+            StringAssert.Contains(nullableCase.Groups["body"].Value, @"userType.SetBoxedType(GetXamlTypeByName(""System.Decimal""))");
+            StringAssert.Contains(nullableCase.Groups["body"].Value, "userType.BoxInstance = AddressOf userType.BoxType(Of Global.System.Decimal)");
+
+            StringAssert.Contains(code, "that.DecimalValue = CType(Value, Global.System.Decimal)");
+            StringAssert.Contains(code, "that.NullableDecimalValue = CType(Value, Global.System.Nullable(Of Global.System.Decimal))");
+        }
+
         //
         // BindTestbed Tests
         //
