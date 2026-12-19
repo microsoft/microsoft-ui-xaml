@@ -19,6 +19,7 @@ using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 
 using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewTestHelpers;
+using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewTreeTestHelpers;
 using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewRowTestHelpers;
 using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewShapingTestHelpers;
 using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewBindingTestHelpers;
@@ -1242,7 +1243,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 tableView.Columns[0].CustomSortComparer = new ThrowingSortComparer();
                 var returned = true;
-                Verify.AreEqual("no exception", TableViewShapingTestHelpers.ThrownTypeName(
+                Verify.AreEqual("no exception", TableViewTreeTestHelpers.ThrownTypeName(
                     () => returned = tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending)),
                     "A comparer fault must not escape SortByColumn.");
                 Verify.IsFalse(returned, "SortByColumn reports that the sort was not applied.");
@@ -3147,9 +3148,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             remove => m_vectorChanged -= value;
         }
 
+        // Runs before an item is read by index (app code in GetAt).
+        public Action<int> ItemRead { get; set; }
+
         public T this[int index]
         {
-            get => m_items[index];
+            get
+            {
+                ItemRead?.Invoke(index);
+                return m_items[index];
+            }
             set { m_items[index] = value; Raise(global::Windows.Foundation.Collections.CollectionChange.ItemChanged, index); }
         }
 
