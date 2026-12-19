@@ -1698,6 +1698,466 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             IsTextTrimmedBindingHelper(L"textBlockSlowPath");
         }
 
+        void TextBlockTests::DoubleTapOnWordEndSelectsWord()
+        {
+            TestCleanupWrapper cleanup;
+
+            struct Content
+            {
+                const wchar_t* name;
+                const wchar_t* first;    // Text, or the first Run
+                bool lineBreak;          // a LineBreak element after the first Run
+                const wchar_t* second;   // a second Run
+                bool useText;            // TextBlock.Text instead of a Run (a RichTextBlock always takes a Run)
+                const wchar_t* word;     // the word that is clicked
+                bool secondBold = false; // the second Run in a Bold
+                bool firstChar = false;  // click the word's first character instead of its last
+                const wchar_t* touchWord = nullptr; // what touch selects, when not the word (touch reads a Run boundary as no break)
+            };
+            const Content contents[] =
+            {
+                { L"end of text", L"hello new world", false, nullptr, true, L"world" },
+                { L"end of the Run", L"hello new world", false, nullptr, false, L"world" },
+                { L"before CRLF", L"first line\r\nsecond line", false, nullptr, true, L"line" },
+                { L"before LF", L"first line\nsecond line", false, nullptr, true, L"line" },
+                { L"before LineBreak", L"first line", true, L"second line", false, L"line" },
+                { L"before a second Run", L"hello new world", false, L" next", false, L"world" },
+                { L"before a Bold Run", L"foo", false, L"bar", false, L"foo", true, false, L"foobar" },
+                { L"in a Bold Run after a Run", L"foo", false, L"bar", false, L"bar", true, true, L"foobar" },
+            };
+
+            struct Click
+            {
+                const wchar_t* name;
+                float fraction;    // of the word's last (or first) character
+                float extraX;      // added past that point
+            };
+            const Click clicks[] =
+            {
+                { L"last character at 25%", 0.25f, 0 },
+                { L"last character at 75%", 0.75f, 0 },
+                { L"3 px past the last character", 1.0f, 3 },
+            };
+
+            // A touch tap with nothing selected selects the word too, through the same code as a touch double-tap.
+            const wchar_t* devices[] = { L"mouse", L"touch", L"touch tap" };
+
+            struct Result
+            {
+                std::wstring label;
+                std::wstring expected;
+                std::wstring selected;
+                int doubleTapped;
+            };
+            std::vector<Result> results;
+
+            for (int kind = 0; kind < 2; kind++)
+            {
+                for (const auto& content : contents)
+                {
+                    if (kind == 1 && content.useText && wcschr(content.first, L'\n') == nullptr)
+                    {
+                        continue; // The same as "end of the Run" in a RichTextBlock.
+                    }
+                    const std::wstring name = std::wstring(kind == 0 ? L"TextBlock " : L"RichTextBlock ") + content.name;
+
+                    for (const auto& click : clicks)
+                    {
+                        for (const wchar_t* device : devices)
+                        {
+                            // Not covered here, as the hit position isn't next to the word: past the end of a line that ends
+                            // in a LineBreak, or in a line break of a RichTextBlock, the hit is on the next line; past a word
+                            // a second Run follows, the click is on that Run; and a touch on the latter half of the last
+                            // character of a plain Text, or past it, selects nothing. A touch tap is checked at 75% only.
+                            const bool isPast = click.extraX > 0;
+                            const bool isTouch = wcsncmp(device, L"touch", 5) == 0;
+                            const bool isTap = wcscmp(device, L"touch tap") == 0;
+                            if ((isPast && (content.second != nullptr || (kind == 1 && content.useText)))
+                                || (isTouch && kind == 0 && content.useText && wcschr(content.first, L'\n') == nullptr && click.fraction > 0.5f)
+                                || (isTap && click.fraction != 0.75f))
+                            {
+                                continue;
+                            }
+
+                            // An injected touch tap or double-tap sometimes isn't recognized: then nothing is selected (and for
+                            // a double-tap DoubleTapped isn't raised). Such a case is tried up to twice more.
+                            Result result{};
+                            for (int attempt = 0; ; attempt++)
+                            {
+                                // A new element for every double-tap, so no selection, popup or input state carries over.
+                                // A hit-test-invisible marker on a Canvas above it gives DoubleTap, which taps an element's
+                                // center, the click point.
+                                FrameworkElement^ element = nullptr;
+                                Border^ marker = nullptr;
+                                Canvas^ overlay = nullptr;
+                                auto doubleTapped = std::make_shared<int>(0);
+                                RunOnUIThread([&]()
+                                {
+                                    auto run = ref new Run();
+                                    run->Text = ref new Platform::String(content.first);
+                                    std::vector<Inline^> inlines = { run };
+                                    if (content.lineBreak)
+                                    {
+                                        inlines.push_back(ref new LineBreak());
+                                    }
+                                    if (content.second != nullptr)
+                                    {
+                                        auto second = ref new Run();
+                                        second->Text = ref new Platform::String(content.second);
+                                        if (content.secondBold)
+                                        {
+                                            auto bold = ref new Bold();
+                                            bold->Inlines->Append(second);
+                                            inlines.push_back(bold);
+                                        }
+                                        else
+                                        {
+                                            inlines.push_back(second);
+                                        }
+                                    }
+
+                                    if (kind == 0)
+                                    {
+                                        auto textBlock = ref new TextBlock();
+                                        textBlock->FontFamily = ref new FontFamily(L"Segoe UI");
+                                        textBlock->FontSize = 20;
+                                        textBlock->IsTextSelectionEnabled = true;
+                                        if (content.useText)
+                                        {
+                                            textBlock->Text = ref new Platform::String(content.first);
+                                        }
+                                        else
+                                        {
+                                            for (auto item : inlines)
+                                            {
+                                                textBlock->Inlines->Append(item);
+                                            }
+                                        }
+                                        element = textBlock;
+                                    }
+                                    else
+                                    {
+                                        auto richTextBlock = ref new RichTextBlock();
+                                        richTextBlock->FontFamily = ref new FontFamily(L"Segoe UI");
+                                        richTextBlock->FontSize = 20;
+                                        auto paragraph = ref new Paragraph();
+                                        for (auto item : inlines)
+                                        {
+                                            paragraph->Inlines->Append(item);
+                                        }
+                                        richTextBlock->Blocks->Append(paragraph);
+                                        element = richTextBlock;
+                                    }
+                                    element->Width = 300;
+                                    element->HorizontalAlignment = HorizontalAlignment::Left;
+                                    element->VerticalAlignment = VerticalAlignment::Top;
+                                    element->Margin = Thickness{ 20, 20, 0, 0 };
+                                    element->AddHandler(UIElement::DoubleTappedEvent, ref new Microsoft::UI::Xaml::Input::DoubleTappedEventHandler(
+                                        [doubleTapped](Platform::Object^, Microsoft::UI::Xaml::Input::DoubleTappedRoutedEventArgs^) { (*doubleTapped)++; }), true);
+
+                                    marker = ref new Border();
+                                    marker->Width = 2;
+                                    marker->Height = 2;
+                                    marker->IsHitTestVisible = false;
+                                    overlay = ref new Canvas();
+                                    overlay->IsHitTestVisible = false;
+                                    overlay->Children->Append(marker);
+
+                                    auto root = ref new Grid();
+                                    root->Children->Append(element);
+                                    root->Children->Append(overlay);
+                                    TestServices::WindowHelper->WindowContent = root;
+                                });
+                                TestServices::WindowHelper->WaitForIdle();
+
+                                wf::Point point;
+                                std::wstring where;
+                                RunOnUIThread([&]()
+                                {
+                                    auto textBlock = dynamic_cast<TextBlock^>(element);
+                                    auto richTextBlock = dynamic_cast<RichTextBlock^>(element);
+                                    auto select = [&](TextPointer^ a, TextPointer^ b) { if (textBlock) textBlock->Select(a, b); else richTextBlock->Select(a, b); };
+                                    TextPointer^ start = textBlock ? textBlock->ContentStart : richTextBlock->ContentStart;
+                                    TextPointer^ end = textBlock ? textBlock->ContentEnd : richTextBlock->ContentEnd;
+
+                                    // The first occurrence of the word, read one position at a time; its last character's box
+                                    // runs from its leading edge to the trailing edge of the position after it.
+                                    std::wstring text;
+                                    std::vector<TextPointer^> owners;
+                                    for (TextPointer^ p = start; p != nullptr && p->Offset < end->Offset; p = p->GetPositionAtOffset(1, LogicalDirection::Forward))
+                                    {
+                                        auto next = p->GetPositionAtOffset(1, LogicalDirection::Forward);
+                                        if (next == nullptr)
+                                        {
+                                            break;
+                                        }
+                                        select(p, next);
+                                        Platform::String^ t = textBlock ? textBlock->SelectedText : richTextBlock->SelectedText;
+                                        for (unsigned int k = 0; k < t->Length(); k++)
+                                        {
+                                            text += t->Data()[k];
+                                            owners.push_back(p);
+                                        }
+                                    }
+                                    select(start, start);
+
+                                    const size_t at = text.find(content.word);
+                                    VERIFY_IS_TRUE(at != std::wstring::npos);
+                                    TextPointer^ last = owners[content.firstChar ? at : at + wcslen(content.word) - 1];
+                                    const wf::Rect lead = last->GetCharacterRect(LogicalDirection::Forward);
+                                    const wf::Rect trail = last->GetPositionAtOffset(1, LogicalDirection::Forward)->GetCharacterRect(LogicalDirection::Backward);
+                                    const float x = lead.X + (trail.X - lead.X) * click.fraction + click.extraX;
+                                    const float y = lead.Y + lead.Height / 2;
+                                    point = element->TransformToVisual(overlay)->TransformPoint(wf::Point(x, y));
+                                    Canvas::SetLeft(marker, point.X - 1);
+                                    Canvas::SetTop(marker, point.Y - 1);
+
+                                    wchar_t buffer[120];
+                                    swprintf_s(buffer, L"box %.1f..%.1f, click %.1f,%.1f", lead.X, trail.X, x, y);
+                                    where = buffer;
+                                });
+                                TestServices::WindowHelper->WaitForIdle();
+
+                                // Keep the double-tap from pairing with the previous one.
+                                Sleep(::GetDoubleClickTime() + 100);
+                                if (wcscmp(device, L"mouse") == 0)
+                                {
+                                    wf::Point screen;
+                                    RunOnUIThread([&]() { screen = overlay->TransformToVisual(nullptr)->TransformPoint(point); });
+                                    TestServices::InputHelper->LeftMouseClick(screen);
+                                    TestServices::InputHelper->LeftMouseClick(screen);
+                                }
+                                else if (isTap)
+                                {
+                                    TestServices::InputHelper->Tap(marker);
+                                }
+                                else
+                                {
+                                    TestServices::InputHelper->DoubleTap(marker);
+                                }
+                                TestServices::WindowHelper->WaitForIdle();
+
+                                RunOnUIThread([&]()
+                                {
+                                    auto textBlock = dynamic_cast<TextBlock^>(element);
+                                    auto richTextBlock = dynamic_cast<RichTextBlock^>(element);
+                                    Platform::String^ selected = textBlock ? textBlock->SelectedText : richTextBlock->SelectedText;
+                                    std::wstring escaped;
+                                    for (const wchar_t* c = selected->Data(); *c; c++)
+                                    {
+                                        escaped += (*c == L'\r') ? L"\\r" : (*c == L'\n') ? L"\\n" : std::wstring(1, *c);
+                                    }
+                                    std::wstring clickName = click.name;
+                                    if (content.firstChar)
+                                    {
+                                        clickName.replace(0, 4, L"first");
+                                    }
+                                    const wchar_t* expected = isTouch && content.touchWord != nullptr ? content.touchWord : content.word;
+                                    result = Result{ name + L", " + clickName + L", " + device, expected, escaped, *doubleTapped };
+                                    LOG_OUTPUT(L"%s (%s): selected \"%s\", DoubleTapped %d", result.label.c_str(), where.c_str(), result.selected.c_str(), result.doubleTapped);
+
+                                    // Close the selection flyout a touch selection opens.
+                                    auto popups = VisualTreeHelper::GetOpenPopupsForXamlRoot(element->XamlRoot);
+                                    for (unsigned int i = 0; i < popups->Size; i++)
+                                    {
+                                        popups->GetAt(i)->IsOpen = false;
+                                    }
+                                });
+                                TestServices::WindowHelper->WaitForIdle();
+
+                                if (attempt < 2 && isTouch && result.selected.empty() && (isTap || result.doubleTapped == 0))
+                                {
+                                    LOG_OUTPUT(L"%s: the touch input didn't pair, trying again", result.label.c_str());
+                                    continue;
+                                }
+                                results.push_back(result);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // A double-tap that didn't pair selects nothing, so it fails this check rather than passing it. The
+            // DoubleTapped count is only logged: for touch it can still read 0 here after the selection is made.
+            for (const auto& result : results)
+            {
+                LOG_OUTPUT(L"Checking %s", result.label.c_str());
+                VERIFY_ARE_EQUAL(result.expected, result.selected);
+            }
+        }
+
+        void TextBlockTests::DoubleTapOnLineEdgeWhitespaceStaysOnItsLine()
+        {
+            TestCleanupWrapper cleanup;
+
+            const wchar_t* const lineBreak = L"<LineBreak/>";
+            struct Content
+            {
+                const wchar_t* name;
+                bool richTextBlock;
+                const wchar_t* text;                     // TextBlock.Text, or nullptr
+                std::vector<std::vector<const wchar_t*>> paragraphs; // Runs and LineBreaks, per paragraph
+                bool leading;                            // click the first leading space of the second line, else the first trailing space of the first line
+                const wchar_t* expected;
+            };
+            const Content contents[] =
+            {
+                // Whitespace at the start of a line: the selection doesn't reach back over the line break.
+                { L"TextBlock Text, leading spaces after LF", false, L"first line\n   second line", {}, true, L"   " },
+                { L"TextBlock Text, leading spaces after CRLF", false, L"first line\r\n   second line", {}, true, L"   " },
+                { L"RichTextBlock Run, leading spaces after LF", true, nullptr, { { L"first line\n   second line" } }, true, L"   " },
+                { L"TextBlock, leading spaces after a LineBreak", false, nullptr, { { L"first line", lineBreak, L"   second line" } }, true, L"   " },
+                { L"RichTextBlock, leading spaces of a second paragraph", true, nullptr, { { L"first line" }, { L"   second line" } }, true, L"   " },
+                // Whitespace at the end of a line goes with the word before it.
+                { L"TextBlock Text, trailing spaces before LF", false, L"first line   \nsecond line", {}, false, L"line   " },
+                { L"RichTextBlock, trailing spaces before a LineBreak", true, nullptr, { { L"first line   ", lineBreak, L"second line" } }, false, L"line   " },
+            };
+
+            struct Result
+            {
+                std::wstring label;
+                std::wstring expected;
+                std::wstring selected;
+            };
+            std::vector<Result> results;
+
+            for (const auto& content : contents)
+            {
+                FrameworkElement^ element = nullptr;
+                RunOnUIThread([&]()
+                {
+                    auto makeInlines = [&](const std::vector<const wchar_t*>& tokens)
+                    {
+                        std::vector<Inline^> inlines;
+                        for (const wchar_t* token : tokens)
+                        {
+                            if (token == lineBreak)
+                            {
+                                inlines.push_back(ref new LineBreak());
+                            }
+                            else
+                            {
+                                auto run = ref new Run();
+                                run->Text = ref new Platform::String(token);
+                                inlines.push_back(run);
+                            }
+                        }
+                        return inlines;
+                    };
+                    if (!content.richTextBlock)
+                    {
+                        auto textBlock = ref new TextBlock();
+                        textBlock->FontFamily = ref new FontFamily(L"Segoe UI");
+                        textBlock->FontSize = 20;
+                        textBlock->IsTextSelectionEnabled = true;
+                        if (content.text != nullptr)
+                        {
+                            textBlock->Text = ref new Platform::String(content.text);
+                        }
+                        else
+                        {
+                            for (auto item : makeInlines(content.paragraphs[0]))
+                            {
+                                textBlock->Inlines->Append(item);
+                            }
+                        }
+                        element = textBlock;
+                    }
+                    else
+                    {
+                        auto richTextBlock = ref new RichTextBlock();
+                        richTextBlock->FontFamily = ref new FontFamily(L"Segoe UI");
+                        richTextBlock->FontSize = 20;
+                        for (const auto& tokens : content.paragraphs)
+                        {
+                            auto paragraph = ref new Paragraph();
+                            for (auto item : makeInlines(tokens))
+                            {
+                                paragraph->Inlines->Append(item);
+                            }
+                            richTextBlock->Blocks->Append(paragraph);
+                        }
+                        element = richTextBlock;
+                    }
+                    element->Width = 300;
+                    element->HorizontalAlignment = HorizontalAlignment::Left;
+                    element->VerticalAlignment = VerticalAlignment::Top;
+                    element->Margin = Thickness{ 20, 20, 0, 0 };
+
+                    auto root = ref new Grid();
+                    root->Children->Append(element);
+                    TestServices::WindowHelper->WindowContent = root;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                wf::Point screen;
+                RunOnUIThread([&]()
+                {
+                    auto textBlock = dynamic_cast<TextBlock^>(element);
+                    auto richTextBlock = dynamic_cast<RichTextBlock^>(element);
+                    auto select = [&](TextPointer^ a, TextPointer^ b) { if (textBlock) textBlock->Select(a, b); else richTextBlock->Select(a, b); };
+                    TextPointer^ start = textBlock ? textBlock->ContentStart : richTextBlock->ContentStart;
+                    TextPointer^ end = textBlock ? textBlock->ContentEnd : richTextBlock->ContentEnd;
+
+                    // The text, read one position at a time, and the position each character comes from.
+                    std::wstring text;
+                    std::vector<TextPointer^> owners;
+                    for (TextPointer^ p = start; p != nullptr && p->Offset < end->Offset; p = p->GetPositionAtOffset(1, LogicalDirection::Forward))
+                    {
+                        auto next = p->GetPositionAtOffset(1, LogicalDirection::Forward);
+                        if (next == nullptr)
+                        {
+                            break;
+                        }
+                        select(p, next);
+                        Platform::String^ t = textBlock ? textBlock->SelectedText : richTextBlock->SelectedText;
+                        for (unsigned int k = 0; k < t->Length(); k++)
+                        {
+                            text += t->Data()[k];
+                            owners.push_back(p);
+                        }
+                    }
+                    select(start, start);
+
+                    // The middle of the first space before "second", or of the first space after "line": either half of
+                    // it hits the same whitespace.
+                    const size_t at = content.leading ? text.find_last_not_of(L' ', text.find(L"second") - 1) + 1 : text.find(L"line") + 4;
+                    VERIFY_ARE_EQUAL(L' ', text[at]);
+                    const wf::Rect lead = owners[at]->GetCharacterRect(LogicalDirection::Forward);
+                    const wf::Rect trail = owners[at]->GetPositionAtOffset(1, LogicalDirection::Forward)->GetCharacterRect(LogicalDirection::Backward);
+                    screen = element->TransformToVisual(nullptr)->TransformPoint(wf::Point((lead.X + trail.X) / 2, lead.Y + lead.Height / 2));
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                // Keep the double-click from pairing with the previous one.
+                Sleep(::GetDoubleClickTime() + 100);
+                TestServices::InputHelper->LeftMouseClick(screen);
+                TestServices::InputHelper->LeftMouseClick(screen);
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    auto textBlock = dynamic_cast<TextBlock^>(element);
+                    auto richTextBlock = dynamic_cast<RichTextBlock^>(element);
+                    Platform::String^ selected = textBlock ? textBlock->SelectedText : richTextBlock->SelectedText;
+                    std::wstring escaped;
+                    for (const wchar_t* c = selected->Data(); *c; c++)
+                    {
+                        escaped += (*c == L'\r') ? L"\\r" : (*c == L'\n') ? L"\\n" : std::wstring(1, *c);
+                    }
+                    results.push_back(Result{ content.name, content.expected, escaped });
+                    LOG_OUTPUT(L"%s: selected \"%s\"", content.name, escaped.c_str());
+                });
+            }
+
+            for (const auto& result : results)
+            {
+                LOG_OUTPUT(L"Checking %s", result.label.c_str());
+                VERIFY_ARE_EQUAL(result.expected, result.selected);
+            }
+        }
+
         void TextBlockTests::RasterizationScale()
         {
             WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);

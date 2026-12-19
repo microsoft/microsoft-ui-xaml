@@ -543,11 +543,22 @@ _Check_return_ HRESULT CSelectionWordBreaker::GetAdjacentWordSelectionBoundary(
         {
             // Move navigator to first non-whitespace character
             // Newlines are considered word breaks
+            bool skippedWhitespace = false;
+            CTextPosition lastWhitespace;
             while (    fMoved
                    && !IsXamlNewline(navigator.GetCharacter())
                    &&  IsXamlWhitespace(navigator.GetCharacter()))
             {
+                lastWhitespace = navigator.GetPosition();
                 fMoved = navigator.MovePrevious();    // Could hit BOL and return FALSE
+                skippedWhitespace = true;
+            }
+
+            // Whitespace at the start of a line belongs to that line: if it led back to a newline, the boundary is
+            // the first of those whitespace characters, not the newline.
+            if (fMoved && skippedWhitespace && IsXamlNewline(navigator.GetCharacter()))
+            {
+                navigator.MoveTo(lastWhitespace);
             }
 
             if (    fMoved

@@ -21,7 +21,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TEST_METHOD_CLEANUP(TestCleanup)
 
         BEGIN_TEST_METHOD(VerifyDoubleClickSelectsPunctuationRunsAndLastWord)
-            TEST_METHOD_PROPERTY(L"Description", L"A double-click on any character of a run of punctuation selects exactly that run, without the following space, whether the run is in the middle, at the start or at the end of the text or is a single character; a double-click on a letter selects the word with its trailing space; a double-click on the last word of a TextBlock whose last Run is nested in Bold and Italic, or of a RichTextBlock paragraph that is followed by another one, selects exactly that word.")
+            TEST_METHOD_PROPERTY(L"Description", L"A double-click on any character of a run of punctuation selects exactly that run, without the following space, whether the run is in the middle, at the start or at the end of the text or is a single character; a double-click on a letter selects the word with its trailing space; a double-click on the last word of a TextBlock whose last Run is nested in Bold and Italic, or of a RichTextBlock paragraph that is followed by another one, selects exactly that word; so does a double-click on the latter half of the last character of a Run.")
         END_TEST_METHOD()
     };
 
