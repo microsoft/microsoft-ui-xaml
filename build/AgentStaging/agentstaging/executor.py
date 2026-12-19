@@ -205,9 +205,20 @@ class Executor:
         params = {k: str(v) for k, v in (("incidentId", action.get("incident")), ("promotionPr", action.get("pr")),
                                          ("lkgSha", action.get("lkgSha")), ("runId", action.get("runId"))) if v}
         if definition and self.ado:
-            self.ado.queue_build(definition, STAGING_BRANCH, params)
+            self._queue_once(definition, params)
         else:
             self.log(f"culprit search requested but no culprit pipeline configured: {params}")
+
+    def _queue_once(self, definition, params):
+        """Queue a staging pipeline unless a run with the same parameters already exists, so a resumed Finish whose
+        checkpoint failed after the queue succeeded does not queue it twice."""
+        builds = self.ado.list_builds(definition, STAGING_BRANCH, top=20)
+        for build in builds if isinstance(builds, list) else []:
+            existing = build.get("templateParameters") or {}
+            if all(str(existing.get(k, "")) == str(v) for k, v in params.items()):
+                self.log(f"run {build.get('id')} of pipeline {definition} already has {params}; not queued again")
+                return build
+        return self.ado.queue_build(definition, STAGING_BRANCH, params)
 
     def _revert(self, action):
         from . import incidents
@@ -225,7 +236,7 @@ class Executor:
                               body=f"Staging is still red. A pipeline owner must approve the revert with "
                                    f"`/approve-revert {incident}` (incident {incident})."))
         elif self.ado and self.pipelines.get("revert"):
-            self.ado.queue_build(self.pipelines["revert"], STAGING_BRANCH, {"incidentId": incident or ""})
+            self._queue_once(self.pipelines["revert"], {"incidentId": incident or ""})
 
     # ---------------------------------------------------------------- promotion
 

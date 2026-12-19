@@ -53,6 +53,18 @@ class ExecutorTests(unittest.TestCase):
         self.executor.run(actions)
         self.assertTrue(PipelineState.from_dict(self.store.get("state", "pipeline").value).promotionPaused)
 
+    def test_queue_actions_are_not_repeated_when_the_run_already_exists(self):
+        class Ado(Recorder):
+            def list_builds(self, definition, branch, top=10):
+                self.calls.append(("list_builds", (definition,), {}))
+                return [{"id": 5, "templateParameters": {"incidentId": "INC-9", "runId": "r1", "maxProbes": "3"}}]
+
+        self.executor.ado = Ado()
+        self.executor.run([{"type": "culprit-search", "incident": "INC-9", "runId": "r1"}])
+        self.assertNotIn("queue_build", self.executor.ado.names())
+        self.executor.run([{"type": "culprit-search", "incident": "INC-9", "runId": "r2"}])
+        self.assertIn("queue_build", self.executor.ado.names())
+
     def test_lkg_tag_that_already_exists_on_the_same_commit_is_accepted(self):
         class Github(Recorder):
             def create_ref(self, ref, sha):
