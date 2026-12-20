@@ -2585,6 +2585,8 @@ _Check_return_ HRESULT UIElement::VirtualizationInformation::SetItem(_In_opt_ II
         m_pOwner->SetPtrValue(m_tpDataItem, pDataItem);
     }
 
+    s_itemChangeCount.fetch_add(1, std::memory_order_relaxed);
+
 Cleanup:
     RRETURN(hr);
 }
