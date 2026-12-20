@@ -18,6 +18,10 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests {
 
             TEST_CLASS_SETUP(ClassSetup)
 
+            BEGIN_TEST_METHOD(ReuseDecoderAcrossFramesAndResizes)
+                TEST_METHOD_PROPERTY(L"Description", L"Reuses each GIF context's native decoder across frames, rewinds and output sizes.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(GlobalMetadata1)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates the global metadata of an animated GIF with a non-zero loop count.")
             END_TEST_METHOD()

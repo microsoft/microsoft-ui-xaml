@@ -77,8 +77,6 @@ public:
         bool mustKeepHardwareSurfaces = false
         );
 
-    void UsePreviousHardwareSurface(_In_ CImageSource* previous);
-
     _Ret_maybenull_ IPALSurface* GetSoftwareSurface() { return m_pImageSurfaceWrapper->GetSoftwareSurface(); }
 
     virtual _Check_return_ HRESULT GetSoftwareSurfaceForPrinting(
@@ -191,10 +189,10 @@ protected:
     void DisconnectImageOperation();
 
     virtual XUINT32 GetDecodeWidth(
-        );
+        ) const;
 
     virtual XUINT32 GetDecodeHeight(
-        );
+        ) const;
 
     virtual DirectUI::DecodePixelType GetDecodeType() const;
 
@@ -286,7 +284,8 @@ protected:
         _In_ const XUINT32 uDecodePixelWidthInLogicalPixels,
         _In_ const XUINT32 uDecodePixelHeightInLogicalPixels,
         _Out_ XUINT32 * const pDecodePixelWidthInPhysicalPixels,
-        _Out_ XUINT32 * const pDecodePixelHeightInPhysicalPixels
+        _Out_ XUINT32 * const pDecodePixelHeightInPhysicalPixels,
+        _Out_opt_ float * const pScaleFactor = nullptr
     );
 
     virtual bool ShouldKeepSoftwareSurfaces() { return true; }
@@ -624,6 +623,9 @@ private:
     bool m_publicBitmapEventFired : 1;
 
     xref_ptr<IPALUri> m_absoluteUri; // Cached to avoid redoing expensive URI combine operations.
+
+    // Rasterization scale DecodeStream applied to a logical decode size; GetLogicalSize divides by the same value.
+    float m_logicalDecodeScale = 1.0f;
 };
 
 class CBitmapSource : public CImageSource

@@ -14,13 +14,13 @@ using System.Reflection;
 using System.ComponentModel;
 using System.Globalization;
 using System.Diagnostics;
-#if SYSTEM_XAML
+#if SYSTEM_XAML || NETCOREAPP
 using System.Xaml.Replacements;
 #endif
 
 #if PBTCOMPILER
 namespace MS.Internal.Markup
-#elif SYSTEM_XAML
+#elif SYSTEM_XAML || NETCOREAPP
 namespace System.Xaml
 #else
 namespace System.Windows.Markup
@@ -43,6 +43,8 @@ namespace System.Windows.Markup
             }
         }
 
+        // The modern compiler reads metadata and does not perform runtime value conversion.
+#if !NETCOREAPP
 #if !SYSTEM_XAML
         internal static MemberInfo GetMemberInfoForPropertyConverter(object dpOrPiOrMi)
         {
@@ -487,6 +489,7 @@ namespace System.Windows.Markup
 
             return typeConverter;
         }
+#endif
 #endif
     }
 }

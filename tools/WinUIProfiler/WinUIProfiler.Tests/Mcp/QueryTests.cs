@@ -282,6 +282,8 @@ internal static class QueryTests
         (string Read, int Statements, Action Run)[] reads =
         [
             ("ReadInfo", 1, () => SessionFile.ReadInfo(path)),
+            ("ReadProcessName", 1, () => Expect.Equal(SessionFixtures.ProcessName, SessionFile.ReadProcessName(path),
+                "The process name ReadProcessName reads")),
             ("Read", 3, () => SessionFile.Read(path, _ => { })),
             ("ReadObjects", 2, () => SessionFile.ReadObjects(path)),
             ("ReadObjects of a kind", 2, () => SessionFile.ReadObjects(path, ObjectKind.Visual)),
@@ -415,6 +417,7 @@ internal static class QueryTests
         var tick = SessionFile.ReadFrames(main)[0].FrameId;
         var region = Run(() => FrameTools.Frames(sessionPath: regions, view: "regions")).Items("regions")[0].Long("regionId");
         var root = SessionFile.ReadObjects(main).First(item => item.Name == "Root").ObjectId;
+        var gpu = Write(Path.Combine(context.TempDirectory, "gpu.sqlite"), GpuToolTests.Events);
         (string View, Func<Task<object>> Call)[] calls =
         [
             ("The frames summary", () => FrameTools.Frames(sessionPath: main)),
@@ -436,6 +439,10 @@ internal static class QueryTests
             ("An object's history", () => ObjectTools.Objects(sessionPath: main, objectId: root)),
             ("An address's history", () => ObjectTools.Objects(sessionPath: main, address: "0x2000")),
             ("The session summary", () => SessionTools.Sessions(sessionPath: main)),
+            ("The element textures", () => GpuTools.Gpu(sessionPath: gpu)),
+            ("An element's surfaces", () => GpuTools.Gpu(view: "ElementSurfaces", sessionPath: gpu, element: "0x7010")),
+            ("The textures an element shares", () => GpuTools.Gpu(view: "TextureElements", sessionPath: gpu, element: "0x7010")),
+            ("Element textures past the end", () => GpuTools.Gpu(sessionPath: gpu, offset: 10)),
         ];
         foreach (var (view, call) in calls)
         {

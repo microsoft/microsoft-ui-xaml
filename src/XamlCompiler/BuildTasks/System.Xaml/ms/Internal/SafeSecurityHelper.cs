@@ -15,7 +15,7 @@ using System.Security.Permissions;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
-#if SYSTEM_XAML
+#if SYSTEM_XAML || NETCOREAPP
 using TypeConverterHelper = System.Xaml.TypeConverterHelper;
 #else
 using Microsoft.Win32;
@@ -39,7 +39,7 @@ namespace MS.Internal.PresentationFramework
 namespace MS.Internal.ReachFramework
 #elif DRT
 namespace MS.Internal.Drt
-#elif SYSTEM_XAML
+#elif SYSTEM_XAML || NETCOREAPP
 namespace System.Xaml
 #else
 #error Class is being used from an unknown assembly.
@@ -74,7 +74,7 @@ namespace System.Xaml
 
 #if PRESENTATION_CORE || PRESENTATIONFRAMEWORK ||REACHFRAMEWORK || DEBUG
 
-#if !WINDOWS_BASE && !SYSTEM_XAML
+#if !WINDOWS_BASE && !SYSTEM_XAML && !NETCOREAPP
         /// <summary>
         ///     Given an assembly, returns the partial name of the assembly.
         /// </summary>
@@ -142,7 +142,7 @@ namespace System.Xaml
         }
 #endif // PRESENTATIONFRAMEWORK
 
-#if WINDOWS_BASE || PRESENTATION_CORE || SYSTEM_XAML
+#if WINDOWS_BASE || PRESENTATION_CORE || SYSTEM_XAML || NETCOREAPP
 
         // Cache of Assembly -> AssemblyName, because calling new AssemblyName() is expensive.
         // If the assembly is static, the key is the assembly; if it's dynamic, the key is a WeakRefKey
@@ -288,7 +288,7 @@ namespace System.Xaml
         // Determine if two Public Key Tokens are the same.
         //
 #if !REACHFRAMEWORK
-#if PRESENTATIONFRAMEWORK || SYSTEM_XAML
+#if PRESENTATIONFRAMEWORK || SYSTEM_XAML || NETCOREAPP
         internal
 #else
         private
@@ -451,7 +451,7 @@ namespace System.Xaml
         internal const string IMAGE = "image";
     }
 
-#if WINDOWS_BASE || PRESENTATION_CORE || SYSTEM_XAML
+#if WINDOWS_BASE || PRESENTATION_CORE || SYSTEM_XAML || NETCOREAPP
     // for use as the key to a dictionary, when the "real" key is an object
     // that we should not keep alive by a strong reference.
     class WeakRefKey : WeakReference

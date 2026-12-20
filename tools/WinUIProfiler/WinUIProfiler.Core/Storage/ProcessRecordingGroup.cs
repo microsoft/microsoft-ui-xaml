@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using WinUIProfiler.Contracts;
 using WinUIProfiler.Engine.Events;
 using WinUIProfiler.Engine.Ingestion;
+using WinUIProfiler.Engine.Metrics;
 using WinUIProfiler.Engine.Processing;
 
 namespace WinUIProfiler.Engine.Storage;
@@ -118,6 +119,14 @@ internal sealed class ProcessRecordingGroup : IDisposable
         (recording.Source.ProcessCreatedUtc is not { } created || eventFileTime >= created.ToFileTimeUtc());
     internal bool IsWriting => recordings.Values.Any(recording => recording.Writer is not null);
 
+    internal void MarkHardFaultCaptureEnabled()
+    {
+        foreach (var recording in recordings.Values)
+        {
+            recording.Writer?.MarkHardFaultCaptureEnabled();
+        }
+    }
+
     // Stores a live CPU sample in its process's session file, on any thread. It doesn't wait for the writer, which
     // counts the sample as dropped when its queue is full.
     internal void PostSample(CompletedSample sample)
@@ -125,6 +134,15 @@ internal sealed class ProcessRecordingGroup : IDisposable
         if (recordings.TryGetValue(sample.ProcessId, out var recording))
         {
             recording.Writer?.PostSample(sample, wait: false);
+        }
+    }
+
+    internal void PostMetric(MetricReading reading)
+    {
+        if (reading.Process.ProcessId <= int.MaxValue &&
+            recordings.TryGetValue((int)reading.Process.ProcessId, out var recording))
+        {
+            recording.Writer?.PostMetric(reading);
         }
     }
 

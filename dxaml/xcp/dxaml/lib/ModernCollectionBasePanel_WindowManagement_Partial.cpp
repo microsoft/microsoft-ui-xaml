@@ -2174,23 +2174,30 @@ _Check_return_ HRESULT ModernCollectionBasePanel::ScrollGroupHeaderIntoView(
                 auto strongCache = m_cacheManager.CacheStrongRefs(&hr);
                 IFC_RETURN(hr);
 
-                // if nothing is focused, and index is connected, set that as focused container
-                // if not connected, create a container
-                ctl::ComPtr<IUIElement> spContainer;
-                index = static_cast<UINT>(m_cacheManager.DataIndexToLayoutIndex(xaml_controls::ElementType_GroupHeader, index));
-                index = static_cast<UINT>(m_cacheManager.LayoutIndexToDataIndex(xaml_controls::ElementType_GroupHeader, index));
-                if (m_containerManager.IsGroupHeaderRealized(index))
+                // The groups can stop being displayable, or the target group can stop existing, between the
+                // caller's check and here, for example when flushing the pending command shrinks the collection
+                // or a recycle callback hides the empty groups. A header cannot be generated for such a group.
+                if (m_cacheManager.GetTotalLayoutGroupCount() > 0 &&
+                    index < static_cast<UINT>(m_cacheManager.GetTotalGroupCount()))
                 {
-                    IFC_RETURN(m_containerManager.GetHeaderAtGroupIndex(index, &spContainer));
-                }
-                else
-                {
-                    IFC_RETURN(m_icg2->GenerateHeaderAtGroupIndex(index, &spContainer));
-                    IFC_RETURN(m_containerManager.PlaceInGarbageRegionIfNotInChildren(spContainer));
-                }
+                    // if nothing is focused, and index is connected, set that as focused container
+                    // if not connected, create a container
+                    ctl::ComPtr<IUIElement> spContainer;
+                    index = static_cast<UINT>(m_cacheManager.DataIndexToLayoutIndex(xaml_controls::ElementType_GroupHeader, index));
+                    index = static_cast<UINT>(m_cacheManager.LayoutIndexToDataIndex(xaml_controls::ElementType_GroupHeader, index));
+                    if (m_containerManager.IsGroupHeaderRealized(index))
+                    {
+                        IFC_RETURN(m_containerManager.GetHeaderAtGroupIndex(index, &spContainer));
+                    }
+                    else
+                    {
+                        IFC_RETURN(m_icg2->GenerateHeaderAtGroupIndex(index, &spContainer));
+                        IFC_RETURN(m_containerManager.PlaceInGarbageRegionIfNotInChildren(spContainer));
+                    }
 
-                IFC_RETURN(m_containerManager.SetFocusedHeaderContainer(index, spContainer));
-                m_containerManager.m_wasLastScrollIntoViewForHeader = true;
+                    IFC_RETURN(m_containerManager.SetFocusedHeaderContainer(index, spContainer));
+                    m_containerManager.m_wasLastScrollIntoViewForHeader = true;
+                }
             }
 
             if (m_containerManager.m_isScrollIntoViewInProgress)
@@ -2205,10 +2212,14 @@ _Check_return_ HRESULT ModernCollectionBasePanel::ScrollGroupHeaderIntoView(
             auto func = [this, index, alignment, offset](wf::Rect* pNewVisibleWindow)
             {
                 m_containerManager.m_isScrollIntoViewInProgress = true;
+                // A failure below must not leave the flag set.
+                auto clearScrollInProgress = wil::scope_exit([this]()
+                {
+                    m_containerManager.m_isScrollIntoViewInProgress = false;
+                });
                 IFC_RETURN(DoScrollGroupHeaderIntoView(index, alignment, offset, FALSE /*animate*/, pNewVisibleWindow));
                 // Reset the stored focused header once it is in view.
-                IFC_RETURN(m_containerManager.ResetFocusedHeaderContainer(TRUE));
-                m_containerManager.m_isScrollIntoViewInProgress = false;
+                IFC_RETURN(ReleaseStoredFocusedHeader());
                 return S_OK;
             };
 
@@ -2306,7 +2317,7 @@ _Check_return_ HRESULT ModernCollectionBasePanel::DoScrollItemIntoView(
     const wf::Rect windowToFill = m_windowState.GetVisibleWindow();
     const wf::Size infiniteBounds = {std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity()};
     wf::Rect computedWindow = RectUtil::CreateEmptyRect();
-    wf::Rect headerBounds; // needed for sticky headers
+    wf::Rect headerBounds = {}; // needed for sticky headers
     bool needReEstimation = false;
 
     // there could have been a change in the collection since the original scrollitemintoview command
@@ -2335,12 +2346,7 @@ _Check_return_ HRESULT ModernCollectionBasePanel::DoScrollItemIntoView(
         if (m_bUseStickyHeaders)
         {
             // with sticky headers, we need more: the item has to be below its group's header too
-            INT32 indexOfGroup = 0;
-            ctl::ComPtr<IUIElement> spHeader;
-            IFC(m_cacheManager.GetGroupInformationFromItemIndex(itemIndex, &indexOfGroup, nullptr, nullptr));
-            INT validIndex = m_containerManager.GetValidHeaderIndexFromGroupIndex(indexOfGroup);
-            IFC(m_containerManager.GetHeaderAtValidIndex(validIndex, &spHeader));
-            headerBounds = GetBoundsFromElement(spHeader);
+            IFC(GetStickyHeaderHeightForItem(itemIndex, &headerBounds.Height));
             deltaY = headerBounds.Height;
         }
 
@@ -2588,6 +2594,13 @@ _Check_return_ HRESULT ModernCollectionBasePanel::DoScrollGroupHeaderIntoView(
     bool needReEstimation = false;
 
     wf::Rect computedWindow = RectUtil::CreateEmptyRect();
+
+    // A collection change may have hidden or removed every group since this command was queued.
+    if (m_cacheManager.GetTotalLayoutGroupCount() == 0)
+    {
+        ASSERT(!animate);
+        goto Cleanup;
+    }
 
     // deal with scrolling to an empty group
     groupIndex = m_cacheManager.DataIndexToLayoutIndex(xaml_controls::ElementType_GroupHeader, groupIndex);

@@ -20,7 +20,7 @@
 
         <!-- Runtime copy of the override shown in the table snippet, for the Header lines option. -->
         <ResourceDictionary x:Key="HiddenHeaderLinesResources">
-            <SolidColorBrush x:Key="TabularSurfaceHeaderSeparatorBrush" Color="Transparent"/>
+            <SolidColorBrush x:Key="TableViewHeaderSeparatorBrush" Color="Transparent"/>
         </ResourceDictionary>
 
         <!-- snippet -->
@@ -40,17 +40,17 @@
                                     <VisualState x:Name="Normal"/>
                                     <VisualState x:Name="PointerOver">
                                         <VisualState.Setters>
-                                            <Setter Target="PART_Root.Background" Value="{ThemeResource TabularSurfaceHeaderBackgroundPointerOverBrush}"/>
+                                            <Setter Target="PART_Root.Background" Value="{ThemeResource TableViewHeaderBackgroundPointerOverBrush}"/>
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Pressed">
                                         <VisualState.Setters>
-                                            <Setter Target="PART_Root.Background" Value="{ThemeResource TabularSurfaceHeaderBackgroundPressedBrush}"/>
+                                            <Setter Target="PART_Root.Background" Value="{ThemeResource TableViewHeaderBackgroundPressedBrush}"/>
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Disabled">
                                         <VisualState.Setters>
-                                            <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TabularSurfaceRowForegroundDisabledBrush}"/>
+                                            <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TableViewRowForegroundDisabledBrush}"/>
                                         </VisualState.Setters>
                                     </VisualState>
                                 </VisualStateGroup>
@@ -58,13 +58,13 @@
                                     <VisualState x:Name="HighContrastNormal"/>
                                     <VisualState x:Name="HighContrastPointerOver">
                                         <VisualState.Setters>
-                                            <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TabularSurfaceHeaderForegroundPointerOverBrush}"/>
+                                            <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TableViewHeaderForegroundPointerOverBrush}"/>
                                             <Setter Target="PART_ContentPresenter.HighContrastAdjustment" Value="None"/>
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="HighContrastPressed">
                                         <VisualState.Setters>
-                                            <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TabularSurfaceHeaderForegroundPressedBrush}"/>
+                                            <Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource TableViewHeaderForegroundPressedBrush}"/>
                                             <Setter Target="PART_ContentPresenter.HighContrastAdjustment" Value="None"/>
                                         </VisualState.Setters>
                                     </VisualState>
@@ -125,24 +125,23 @@
                 x:Name="PeopleTable"
                 AutomationProperties.AutomationId="GridLinesVisibilityTable"
                 AutomationProperties.Name="People with grid lines"
-                ItemsSource="{x:Bind Source}"
+                ItemsSource="{x:Bind Source.View}"
                 GridLinesVisibility="All"
                 SelectionMode="Single"
-                IsReadOnly="True"
                 VerticalAlignment="Stretch"
                 MinHeight="320">
                 <!-- To hide every header line (column separators and bottom rule), override the brush
                      both use; the Header lines option switches this at runtime:
                 <tv:TableView.Resources>
-                    <SolidColorBrush x:Key="TabularSurfaceHeaderSeparatorBrush" Color="Transparent"/>
+                    <SolidColorBrush x:Key="TableViewHeaderSeparatorBrush" Color="Transparent"/>
                 </tv:TableView.Resources>
                 -->
-                <tv:TableViewTemplateColumn Header="Photo" Width="56" CellTemplate="{StaticResource AvatarTemplate}" CanSort="False"/>
-                <tv:TableViewTextColumn Header="Name" Width="*" MinWidth="140" Binding="{Binding FullName}"/>
+                <tv:TableViewTemplateColumn Header="Photo" Width="56" CellTemplate="{StaticResource AvatarTemplate}" CanUserSort="False"/>
+                <tv:TableViewColumn Header="Name" Width="*" MinWidth="140" DisplayMemberBinding="{Binding FullName}"/>
                 <tv:TableViewTemplateColumn Header="Department" Width="130" CellTemplate="{StaticResource DepartmentChipTemplate}" SortMemberPath="Department"/>
                 <tv:TableViewTemplateColumn Header="Active" Width="84" CellTemplate="{StaticResource ActiveCheckBoxTemplate}" SortMemberPath="IsActive"/>
                 <tv:TableViewTemplateColumn Header="Join date" Width="170" CellTemplate="{StaticResource JoinCalendarDateTemplate}" SortMemberPath="JoinDate"/>
-                <tv:TableViewTextColumn Header="Salary" Width="100" Binding="{Binding Salary, Converter={StaticResource SalaryTextConverter}}"/>
+                <tv:TableViewColumn Header="Salary" Width="100" DisplayMemberBinding="{Binding Salary, Converter={StaticResource SalaryTextConverter}}"/>
             </tv:TableView>
             <!-- /snippet -->
         </controls:SamplePresenter.Example>
@@ -171,7 +170,7 @@
 
                 <controls:RailSection
                     Header="Header lines"
-                    Description="The header separators are always drawn; GridLinesVisibility affects only the body. Hide all header lines sets TabularSurfaceHeaderSeparatorBrush to Transparent in the table's Resources, which removes the column separators and the bottom rule. An app declares that brush in XAML; to switch it at runtime this page re-applies the table's template, which rebuilds the rows. Hide column separators sets ColumnHeaderStyle to a header template without PART_GridLine, so the bottom rule stays.">
+                    Description="The header separators are always drawn; GridLinesVisibility affects only the body. Hide all header lines sets TableViewHeaderSeparatorBrush to Transparent in the table's Resources, which removes the column separators and the bottom rule. An app declares that brush in XAML; to switch it at runtime this page re-applies the table's template, which rebuilds the rows. Hide column separators sets ColumnHeaderStyle to a header template without PART_GridLine, so the bottom rule stays.">
                     <ComboBox
                         x:Name="HeaderLinesSelector"
                         AutomationProperties.AutomationId="GridLinesVisibilityHeaderLinesSelector"
@@ -203,7 +202,7 @@
                 <controls:ShapingOptions
                     x:Name="Shaping"
                     AutomationIdPrefix="GridLinesVisibility"
-                    Description="Grouping adds group header bands, so you can see how row and cell borders meet them. TableViewSource.GroupBy reshapes the same source in place rather than rebuilding it, so the control can keep the sort, the selection and the scroll position.">
+                    Description="Grouping adds group header bands, so you can see how row and cell borders meet them. A PropertyGroupDescription on the page's CollectionViewSource groups the same rows in the same View and, as any change to its rules does in WPF, replaces a header sort with its own sort.">
                     <ComboBoxItem Content="Department" Tag="Department"/>
                     <ComboBoxItem Content="Office" Tag="Office"/>
                     <ComboBoxItem Content="Active" Tag="IsActive"/>

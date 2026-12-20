@@ -28,7 +28,7 @@ class XamlProfilerLogging : public wil::TraceLoggingProvider
     #pragma warning (suppress : 6387)
     IMPLEMENT_TRACELOGGING_CLASS_WITH_MICROSOFT_TELEMETRY_AND_CALLBACK(
         XamlProfilerLogging, "Microsoft-Windows-XAML-Profiler",
-        (0xa1b2c3d4, 0xe5f6, 0x4a5b, 0x9c, 0x8d, 0x7e, 0x6f, 0x5a, 0x4b, 0x3c, 0x2d));
+        (0xb3f4d2db, 0x9f31, 0x4f20, 0xa0, 0x4a, 0xb9, 0xb1, 0x6d, 0x59, 0x61, 0xa1));
 
 public:
     ~XamlProfilerLogging() override;
@@ -53,6 +53,25 @@ public:
     // Shared cached ETW state; querying must not initialize the provider on allocation paths.
     static void SetProfilerEnabled(bool enabled) noexcept;
     static bool IsProfilerEnabled() noexcept;
+    static void BeginStoryboard(_In_ const void* storyboard);
+    static bool TryGetStoryboardState(
+        _In_ const void* storyboard, uint32_t stateKey, bool observation, bool destroyed,
+        _Out_ uint64_t& storyboardId, _Out_ uint64_t& runId);
+    static void ForgetStoryboard(_In_ const void* storyboard);
+
+    // XAML bookkeeping only: neither an active clock nor an independent animation proves presentation.
+    DEFINE_TRACELOGGING_EVENT_PARAM10(StoryboardActivity,
+        uint64_t, StoryboardId,
+        uint64_t, ObjectAddress,
+        uint64_t, RunId,
+        PCWSTR,   Operation,
+        PCWSTR,   Name,
+        PCWSTR,   State,
+        bool,     IsPaused,
+        bool,     HasIndependentAnimation,
+        bool,     IsInTimeManager,
+        uint32_t, ChildCount,
+        TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
     static void NotifyChildInserted(_In_opt_ IUnknown* parentVisual, _In_opt_ IUnknown* childVisual);
     static void NotifyChildRemoved(_In_opt_ IUnknown* parentVisual, _In_opt_ IUnknown* childVisual);
@@ -225,10 +244,13 @@ public:
         bool,     IsVirtual,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
-    DEFINE_TRACELOGGING_EVENT_PARAM3(VisualSurfaceChanged,
+    // Role is 0 for brush, 1 for mask. UIElementId is the current core element;
+    // unlinking clears both SurfaceId and UIElementId.
+    DEFINE_TRACELOGGING_EVENT_PARAM4(VisualSurfaceChanged,
         uint64_t, VisualId,
         uint64_t, SurfaceId,
         uint32_t, Role,
+        uint64_t, UIElementId,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
 };

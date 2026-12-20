@@ -15,6 +15,12 @@ parameters:
   workItemsProjNameFilter: 'RunTestsInHelix-*.proj'
   preTestSteps: []
   compositionEngineLafToken: ''
+  # Collect VS static coverage around this job's te.exe runs. The product DLL(s) in the payload
+  # must already be instrumented (see Instrument-CoveragePayload.ps1); each instrumented module
+  # gets its own independent collector/session, auto-discovered from the payload's
+  # _coverage-session-id-*.txt files. Default false so every existing consumer (Nightly,
+  # Official, ScenarioTests) is unaffected.
+  collectCodeCoverage: false
 # We run the bulk of our tests in Helix. But this Job runs tests directly on the Pipeline agents.
 # These Pipeline agents are running on a ni_release build of Windows which is not available in Helix.
 # This approach allows us to run tests on prerelease builds of Windows.
@@ -50,8 +56,9 @@ jobs:
       parallel: ${{ parameters.parallelJobs }}
     ${{ if and(eq(parameters.parallelJobs, 0), eq( parameters.testSuite, 'DevTestSuite')) }}:
       parallel: 20
+    # ScenarioTestSuite has 7-8 work items (~19.5m total compute); 2 shards avoid idle VMs.
     ${{ if and(eq(parameters.parallelJobs, 0), eq( parameters.testSuite, 'ScenarioTestSuite')) }}:
-      parallel: 5
+      parallel: 2
 
   variables:
     # CreateTestPayload publishes as <testPayloadArtifactName>_<testOS>_<buildOutput>,
@@ -85,6 +92,15 @@ jobs:
 
     ${{ if eq( parameters.buildPlatform, 'arm64') }}:
       skipComponentGovernanceDetection: true # dotnet install currently fails on arm64 with "Unsupported OS/platform configuration detected, not downloading .NET..."
+
+    # Code coverage: append the switch to the slice runner only when coverage is on. When off
+    # this resolves to an empty string, leaving the existing command line unchanged. No session
+    # id is passed - RunTestPassSliceOnBuildAgent.ps1 auto-discovers one collector session per
+    # instrumented module from the payload's _coverage-session-id-*.txt files.
+    ${{ if eq(parameters.collectCodeCoverage, true) }}:
+      coverageArg: '-CollectCodeCoverage'
+    ${{ else }}:
+      coverageArg: ''
 
   steps:
   - task: PowerShell@2
@@ -139,7 +155,7 @@ jobs:
       # The secured launch-request path uses Windows-only memory-mapping ACL APIs.
       pwsh: false
       filePath: Helix\common\pipeline\RunTestPassSliceOnBuildAgent.ps1
-      arguments: -WorkItemProjFileNameFilter "$(workItemsProjNameFilter)" -WorkItemProjDir $(workItemsProjDir) -TestPayloadDir $(testPayloadDir) -UploadRoot $(uploadRootInner) -JobPositionInPhase $(System.JobPositionInPhase) -TotalJobsInPhase $(System.TotalJobsInPhase) -RerunPassesRequiredToAvoidFailure ${{ parameters.rerunPassesRequiredToAvoidFailure }}
+      arguments: -WorkItemProjFileNameFilter "$(workItemsProjNameFilter)" -WorkItemProjDir $(workItemsProjDir) -TestPayloadDir $(testPayloadDir) -UploadRoot $(uploadRootInner) -JobPositionInPhase $(System.JobPositionInPhase) -TotalJobsInPhase $(System.TotalJobsInPhase) -RerunPassesRequiredToAvoidFailure ${{ parameters.rerunPassesRequiredToAvoidFailure }} $(coverageArg)
       errorActionPreference: stop
       workingDirectory: $(Build.SourcesDirectory)\build\PipelineScripts
     env:
@@ -150,13 +166,47 @@ jobs:
   # items ran. See Helix\common\pipeline\Report-LifetimeNativeCrashTotals.ps1.
   - task: powershell@2
     displayName: 'PostTestRun: Total lifetime native crashes/warnings'
-    condition: always()
+    condition: and(always(), eq(variables['TestSliceHasWork'], 'true'))
+    continueOnError: true
+    env:
+      REPORT_SCRIPT: $(Build.SourcesDirectory)\Helix\common\pipeline\Report-LifetimeNativeCrashTotals.ps1
+      SEARCH_ROOT: $(uploadRootInner)
     inputs:
-      targetType: filePath
-      filePath: Helix\common\pipeline\Report-LifetimeNativeCrashTotals.ps1
-      arguments: -SearchRoot "$(uploadRootInner)"
+      targetType: inline
+      script: |
+        if (-not (Test-Path -LiteralPath $env:REPORT_SCRIPT)) {
+          Write-Host "Lifetime stress PostTestRun: script '$env:REPORT_SCRIPT' not found; skipping."
+          exit 0
+        }
+        & $env:REPORT_SCRIPT -SearchRoot $env:SEARCH_ROOT
       errorActionPreference: continue
       workingDirectory: $(Build.SourcesDirectory)
+
+  - ${{ if eq(parameters.collectCodeCoverage, true) }}:
+    # Move the raw coverage data into a CodeCoverage\Attempt<N>\ folder under the job's upload root
+    # so it rides along in this job's existing test-output artifact (published below by the
+    # already-existing PublishPipelineArtifact@1 step) - no separate artifact needed. The attempt
+    # folder lets MergeCodeCoverage keep only the latest attempt of a re-run slice whose status
+    # changed (both status-named artifacts then exist). The collector logs are kept alongside so
+    # an empty or missing .coverage can be diagnosed.
+    - task: PowerShell@2
+      displayName: Stage code coverage output
+      condition: always()
+      inputs:
+        targetType: 'inline'
+        script: |
+          $coverageStageDir = "$(uploadRootInner)\CodeCoverage\Attempt$(System.JobAttempt)"
+          New-Item -ItemType Directory -Force -Path $coverageStageDir | Out-Null
+          $files = @(Get-ChildItem -Path "$(uploadRootInner)" -Filter 'coverage-*.coverage' -ErrorAction SilentlyContinue) +
+                   @(Get-ChildItem -Path "$(uploadRootInner)" -Filter '_coverage-collector-*.log*' -ErrorAction SilentlyContinue)
+          if ($files.Count -eq 0) {
+            Write-Host "##vso[task.logissue type=warning]No code coverage output found in $(uploadRootInner)."
+          }
+          foreach ($f in $files) {
+            $sizeMB = [math]::Round($f.Length / 1MB, 2)
+            Write-Host "Staging $f - $sizeMB MB"
+            Move-Item -Path $f.FullName -Destination $coverageStageDir -Force
+          }
 
   - task: PublishTestResults@2
     condition: and(always(), eq(variables['TestSliceHasWork'], 'true'))
@@ -198,17 +248,26 @@ jobs:
   # step then fails with 'Artifact ... already exists for build ...' which keeps the job cancelled/failed
   # and triggers further retries — a retry storm that cannot self-heal.
   #
-  # Probe whether the artifact already exists for this build; if so, skip the explicit publish so the
-  # retry can complete cleanly. The check is intentionally fail-open: any error querying the API
-  # leaves skipPublish=false so the publish task itself surfaces real problems unchanged.
+  # Probe whether the artifact already exists for this build (or whether an earlier step failed or was
+  # canceled before creating uploadRoot); if so, skip the explicit publish so retries avoid an
+  # 'already exists' collision and pre-test failures do not add a noisy 'Path does not exist' error.
+  # The API check is intentionally fail-open: any error querying the API leaves skipPublish=false so
+  # the publish task itself surfaces real problems unchanged.
   - task: PowerShell@2
     displayName: Check whether test-output artifact already exists (retry-safety probe)
     condition: always()
     env:
       SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      UPLOAD_ROOT: $(uploadRoot)
+      JOB_STATUS: $(Agent.JobStatus)
     inputs:
       targetType: 'inline'
       script: |
+        if (($env:JOB_STATUS -notin @('Succeeded', 'SucceededWithIssues')) -and ([string]::IsNullOrEmpty($env:UPLOAD_ROOT) -or -not (Test-Path -LiteralPath $env:UPLOAD_ROOT))) {
+          Write-Host "Upload root '$env:UPLOAD_ROOT' does not exist and job status is '$env:JOB_STATUS' (earlier step failed or was canceled before tests ran). Skipping publish."
+          Write-Host "##vso[task.setvariable variable=skipPublish]true"
+          return
+        }
         $name = '${{ parameters.runTestStageName }}_${{ parameters.runTestJobName }}_$(System.JobPositionInPhase)_$(artifactStatus)'
         $uri  = "$env:SYSTEM_COLLECTIONURI$env:SYSTEM_TEAMPROJECT/_apis/build/builds/$env:BUILD_BUILDID/artifacts?artifactName=$name&api-version=7.1"
         $headers = @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
@@ -222,8 +281,14 @@ jobs:
         }
         Write-Host "##vso[task.setvariable variable=skipPublish]$exists"
 
+  # Healthy uploads complete in ~10s median (~2.2m max across 918 shards). Bound hung uploads so a
+  # stalled BlobStore session cannot burn ~53m (a step that times out is not retried), while retrying
+  # fast transient upload failures. Keep this step gating because OneBranch's generated post-job
+  # (post<runTestJobName>) and MergeCodeCoverage require this artifact whenever the job succeeds.
   - task: PublishPipelineArtifact@1
     condition: and(always(), ne(variables['skipPublish'], 'true'))
+    timeoutInMinutes: 15
+    retryCountOnTaskFailure: 2
     inputs:
       targetPath: $(uploadRoot)
       artifact: '${{ parameters.runTestStageName }}_${{ parameters.runTestJobName }}_$(System.JobPositionInPhase)_$(artifactStatus)'

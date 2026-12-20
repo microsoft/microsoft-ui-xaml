@@ -8,6 +8,7 @@ using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Tabular;
+using Microsoft.UI.Xaml.Data;
 using TableViewSampleApp.Data;
 using TableViewSampleApp.Helpers;
 using TableViewSampleApp.Models;
@@ -30,7 +31,8 @@ public sealed partial class EmptyStatePage : SamplePageBase
     public EmptyStatePage()
     {
         // <snippet>
-        Source = TableViewSource.From(People);     // created once; reshaped in place, never rebuilt
+        Source = new CollectionViewSource { Source = People };     // created once; TableView shows its View
+        Source.Filter += OnSourceFilter;                            // attached once; it reads _filteredToZero
         InitializeComponent();
         // </snippet>
         InitializeSample(Status, Shaping.Attach(PeopleTable, Source));
@@ -42,7 +44,7 @@ public sealed partial class EmptyStatePage : SamplePageBase
     // </snippet>
 
     // <snippet>
-    public TableViewSource Source { get; }
+    public CollectionViewSource Source { get; }
     // </snippet>
 
     // ---- Data source: the ways of being empty ---------------------------------------------
@@ -102,7 +104,7 @@ public sealed partial class EmptyStatePage : SamplePageBase
         if (!_sourceAttached)
         {
             // Grouping and filtering live on the source, so they come back with it.
-            PeopleTable.ItemsSource = Source;
+            PeopleTable.ItemsSource = Source.View;
             _sourceAttached = true;
         }
     }
@@ -167,12 +169,15 @@ public sealed partial class EmptyStatePage : SamplePageBase
         } // snippet:skip
 
         // Nobody joins in the future, so the filter matches nothing while the collection keeps
-        // every row. Filter mutates the source in place, like GroupBy.
-        var today = DateTimeOffset.Now;
-        Source.Filter(item => item is Person p && p.JoinDate > today);
-        _filteredToZero = true; // snippet:skip
+        // every row. The Filter handler reads _filteredToZero; Refresh filters again in place and
+        // keeps the view's sort, such as a header click's.
+        _filteredToZero = true;
+        ((ICollectionViewShaping)Source.View).Refresh();
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "Filtered to people who joined after today: 0 of {0:N0} match", People.Count));
     }
+
+    private void OnSourceFilter(object sender, FilterEventArgs e) =>
+        e.Accepted = !_filteredToZero || (e.Item is Person p && p.JoinDate > DateTimeOffset.Now);
     // </snippet>
 
     private void OnMoveSelectedRowClick(object sender, RoutedEventArgs e)
@@ -197,8 +202,7 @@ public sealed partial class EmptyStatePage : SamplePageBase
             }
         }
 
-        // GroupBy takes a delegate, not a property path, so the control cannot re-bucket the row
-        // on PropertyChanged; re-apply the grouping when the grouped-on value changed.
+        // Grouping does not follow PropertyChanged: refresh so the row moves to its new group.
         ReapplyIfGroupedOn(key);
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "Moved {0} from {1} to {2}", person.FullName, from, SampleShaping.KeyOf(person, key)));
     }
@@ -217,8 +221,8 @@ public sealed partial class EmptyStatePage : SamplePageBase
     {
         if (_filteredToZero)
         {
-            Source.ClearFilter();
             _filteredToZero = false;
+            ((ICollectionViewShaping)Source.View).Refresh();
         }
     }
 

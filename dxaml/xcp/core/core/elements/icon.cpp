@@ -189,10 +189,10 @@ HRESULT
 CIconElement::RemoveChildElement()
 {
     // If we don't have a child, then there's no element for us to remove.
-    if (GetFirstChildNoAddRef())
+    if (CUIElement* childElement = GetChildElementNoRef())
     {
         ASSERT(GetFirstChildNoAddRef()->OfTypeByIndex<KnownTypeIndex::Grid>());
-        IFC_RETURN(GetFirstChildNoAddRef()->RemoveChild(GetChildElementNoRef()));
+        IFC_RETURN(GetFirstChildNoAddRef()->RemoveChild(childElement));
     }
 
     return S_OK;

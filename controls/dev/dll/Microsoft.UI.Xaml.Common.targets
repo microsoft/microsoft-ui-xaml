@@ -103,6 +103,23 @@
     </ClCompile>
     <Link>
       <GenerateDebugInformation>$(GenerateDebugInformation)</GenerateDebugInformation>
+      <!--
+        Code coverage: static native instrumentation (vsinstr / Microsoft.CodeCoverage.Console)
+        needs the CV + FIXUP debug streams. Without them it refuses the binary with
+        "Unable to obtain debug information. Link with the /PROFILE linker switch." - and then
+        exits 0, leaving the DLL uninstrumented, which silently yields an empty coverage report.
+
+        Release already passes /debugtype:cv,fixup below, and Microsoft.ui.xaml.dll (MUX) passes
+        /debugtype:cv,fixup,pdata unconditionally (dxaml\Xaml.NTLegacy.Cpp.targets), which is why
+        MUX instruments fine in chk while MUXC did not. Debug was the gap.
+
+        This is opt-in rather than always-on because /debugtype:cv is incompatible with the
+        incremental linking that Debug uses by default (see the matching LinkIncremental override
+        in Microsoft.UI.Xaml.Common.props), and turning it on unconditionally would slow the local
+        Debug inner loop and change the linker flags for every Nightly/PR/Official build too. The
+        coverage pipeline sets /p:EnableCodeCoverageLinkOptions=true for its x86 chk leg.
+      -->
+      <AdditionalOptions Condition="'$(EnableCodeCoverageLinkOptions)' == 'true'">/debugtype:cv,fixup %(AdditionalOptions)</AdditionalOptions>
     </Link>
     <ResourceCompile>
       <PreprocessorDefinitions>DEBUG;DBG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -429,6 +446,11 @@
     <Message Condition="'@(PageToBeCompiled)' != ''" Text="CustomCompile with min version %(PageToBeCompiled.MinSDKVersionRequired) for Pages: @(PageToBeCompiled)" />
     <!-- We need to do both Pass1 and Pass2 to properly plug into incremental building, even though we only need the output of Pass2. -->
     <CompileXaml Condition="'@(PageToBeCompiled)' != ''"
+        XamlCompilerPath="$(XamlCompilerExePath)"
+        EnableServerGC="$(XamlCompilerEnableServerGC)"
+        YieldDuringToolExecution="$(XamlCompilerYieldDuringToolExecution)"
+        InputJsonFile="$(XamlGeneratedOutputPath)XamlCompiler.CustomCompilePass1.input.json"
+        OutputJsonFile="$(XamlGeneratedOutputPath)XamlCompiler.CustomCompilePass1.output.json"
         LanguageSourceExtension="$(DefaultLanguageSourceExtension)"
         Language="$(XamlLanguage)"
         RootNamespace="$(RootNamespace)"
@@ -463,6 +485,7 @@
         PrecompiledHeaderFile="$(PrecompiledHeaderFile)">
       <Output Condition="'$(ManagedAssembly)'!='false' " ItemName="Compile" TaskParameter="GeneratedCodeFiles" />
       <!-- FileWrites is used in Microsoft.Common.Targets for "Clean" build -->
+      <Output ItemName="FileWrites" TaskParameter="GeneratedJsonFiles" />
       <Output ItemName="FileWrites" TaskParameter="GeneratedCodeFiles" />
       <Output ItemName="FileWrites" TaskParameter="GeneratedXamlFiles" />
       <Output ItemName="FileWrites" TaskParameter="GeneratedXbfFiles" />
@@ -471,6 +494,11 @@
       <Output ItemName="_GeneratedXbfFiles" TaskParameter="GeneratedXbfFiles" />
     </CompileXaml>
     <CompileXaml Condition="'@(PageToBeCompiled)' != ''"
+        XamlCompilerPath="$(XamlCompilerExePath)"
+        EnableServerGC="$(XamlCompilerEnableServerGC)"
+        YieldDuringToolExecution="$(XamlCompilerYieldDuringToolExecution)"
+        InputJsonFile="$(XamlGeneratedOutputPath)XamlCompiler.CustomCompilePass2.input.json"
+        OutputJsonFile="$(XamlGeneratedOutputPath)XamlCompiler.CustomCompilePass2.output.json"
         LanguageSourceExtension="$(DefaultLanguageSourceExtension)"
         Language="$(Language)"
         RootNamespace="$(RootNamespace)"
@@ -512,6 +540,7 @@
       <Output Condition=" '$(ManagedAssembly)'!='false' " ItemName="Compile" TaskParameter="GeneratedCodeFiles" />
       <Output Condition=" '$(ManagedAssembly)'=='false' " ItemName="XamlGFiles" TaskParameter="GeneratedCodeFiles" />
       <!-- FileWrites is used in Microsoft.Common.Targets for "Clean" build -->
+      <Output ItemName="FileWrites" TaskParameter="GeneratedJsonFiles" />
       <Output ItemName="FileWrites" TaskParameter="GeneratedCodeFiles" />
       <Output ItemName="FileWrites" TaskParameter="GeneratedXamlFiles" />
       <Output ItemName="FileWrites" TaskParameter="GeneratedXbfFiles" />

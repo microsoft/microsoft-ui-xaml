@@ -16,6 +16,7 @@ struct bringintoview_event_revoker;
 #include "NavigationView.properties.h"
 #include "NavigationViewItemsFactory.h"
 #include "NavigationViewTrace.h"
+#include "NavigationViewTip.h"
 
 enum class TopNavigationViewLayoutState
 {
@@ -117,8 +118,9 @@ private:
     void OnSelectionModelChildrenRequested(const winrt::SelectionModel& selectionModel, const winrt::SelectionModelChildrenRequestedEventArgs& e);
     void OnSelectedItemPropertyChanged(winrt::DependencyPropertyChangedEventArgs const& args);
     void ChangeSelection(const winrt::IInspectable& prevItem, const winrt::IInspectable& nextItem);
+    NavigationViewTip::SelectionTipReason CheckSelectionForTip(const winrt::IInspectable& prevItem, const winrt::IInspectable& nextItem);
     void CompletePendingSelectionChange();
-    void UpdateSelectionModelSelectionForSelectedItem(const winrt::IInspectable& selectedItem);
+    bool UpdateSelectionModelSelectionForSelectedItem(const winrt::IInspectable& selectedItem);
     void UpdateSelectionModelSelection(const winrt::IndexPath& ip);
 
     // Item/container info functions
@@ -322,6 +324,7 @@ private:
     void ClosePane();
     bool AttemptClosePaneLightly();
     void SetPaneToggleButtonAutomationName();
+    void AnnouncePaneOpenStateChange();
     void SwapPaneHeaderContent(tracker_ref<winrt::ContentControl> newParent, tracker_ref<winrt::ContentControl> oldParent, winrt::hstring const& propertyPathName);
     void UpdateSettingsItemToolTip();
     void UpdatePaneTitleFrameworkElementParents();
@@ -479,6 +482,8 @@ private:
     winrt::NavigationViewItem::LayoutUpdated_revoker m_selectedItemLayoutUpdatedRevoker{};
 
     bool m_wasForceClosed{ false };
+    // Matches IsPaneOpenProperty's default value of true.
+    bool m_previousIsPaneOpen{ true };
     bool m_isClosedCompact{ false };
     bool m_blockNextClosingEvent{ false };
     bool m_initialListSizeStateSet{ false };

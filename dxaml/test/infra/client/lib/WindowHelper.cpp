@@ -2813,6 +2813,20 @@ HRESULT WindowHelper::InjectWindowMessage(_In_ UINT msg, _In_ UINT wParam, _In_ 
     COM_END
 }
 
+HRESULT WindowHelper::InjectWindowMessageAndGetHandled(_In_ UINT msg, _In_ UINT wParam, _In_ UINT lParam, _In_ xaml::IXamlRoot* xamlRoot, _Out_ boolean* handled)
+{
+    COM_START_GROUP(L"WindowHelper::InjectWindowMessageAndGetHandled")
+    {
+        *handled = false;
+        boolean result = false;
+        RunOnUIThread([&] () {
+            result = GetTestHooks()->InjectWindowMessage(msg, wParam, lParam, xamlRoot);
+        });
+        *handled = result;
+    }
+    COM_END
+}
+
 HRESULT WindowHelper::SendWindowMessage(_In_ UINT msg, _In_ UINT wParam, _In_ UINT lParam, _Out_opt_ UINT* returnValue)
 {
     LRESULT result = ::SendMessage(GetCurrentWindowHandle(), msg, wParam, lParam);
@@ -3534,6 +3548,30 @@ HRESULT WindowHelper::SetXamlVisibilityOverride(_In_ BOOLEAN isVisible)
         {
             wrl::ComPtr<IXamlTestHooks> windowTestHooks = WindowHelper::GetTestHooks();
             windowTestHooks->SetXamlVisibilityOverride(isVisible);
+        });
+    }
+    COM_END
+}
+
+HRESULT WindowHelper::SimulateDisplayStatusChanged(_In_ BOOLEAN isDisplayOn)
+{
+    COM_START
+    {
+        RunOnUIThread([&]()
+        {
+            LogThrow_IfFailed(GetTestHooks()->SimulateDisplayStatusChanged(isDisplayOn));
+        });
+    }
+    COM_END
+}
+
+HRESULT WindowHelper::SimulateXamlVisibilityChanged(_In_ BOOLEAN isVisible)
+{
+    COM_START
+    {
+        RunOnUIThread([&]()
+        {
+            LogThrow_IfFailed(GetTestHooks()->SimulateXamlVisibilityChanged(isVisible));
         });
     }
     COM_END

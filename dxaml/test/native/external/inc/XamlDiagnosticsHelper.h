@@ -23,11 +23,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             wrl::ComPtr<IXamlDiagnosticsTap> Connect()
             {
                 LOG_OUTPUT(L"*** XamlDiagnosticsTap Connecting ***");
-                wil::unique_hmodule diagModule(LoadLibrary(L"XamlDiagnosticsTap.dll"));
+                // The tap is implemented in this DLL, so keep the module loaded for its full lifetime.
+                m_tap.Reset();
+                m_tapModule.reset();
+                m_tapModule.reset(LoadLibrary(L"XamlDiagnosticsTap.dll"));
 
-                WEX::Common::Throw::IfNull(diagModule.get(), L"Failed to load XamlDiagnosticsTap.dll");
+                WEX::Common::Throw::IfNull(m_tapModule.get(), L"Failed to load XamlDiagnosticsTap.dll");
 
-                pfnGetClassObject GetClassObject = (pfnGetClassObject)GetProcAddress(diagModule.get(), "DllGetClassObject");
+                pfnGetClassObject GetClassObject = (pfnGetClassObject)GetProcAddress(m_tapModule.get(), "DllGetClassObject");
 
                 wrl::ComPtr<IXamlDiagnosticsLauncherFactory> classFactory;
                 LogThrow_IfFailedWithMessage(

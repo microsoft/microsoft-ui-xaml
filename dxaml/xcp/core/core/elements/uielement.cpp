@@ -207,6 +207,12 @@ void PrimitiveCompositionPropertyData::ClearRenderDataList(_In_ PCRenderDataList
                 IFCFAILFAST(spChildren->Remove(visual));
             }
 
+            if (XamlProfilerTracing::IsProfilerEnabled())
+            {
+                const auto visualId = reinterpret_cast<uint64_t>(visual);
+                XamlProfilerTracing::VisualSurfaceChanged(visualId, 0, 0, 0);
+                XamlProfilerTracing::VisualSurfaceChanged(visualId, 0, 1, 0);
+            }
             ReleaseInterface(visual);
         }
 
@@ -4458,6 +4464,7 @@ CUIElement::ArrangeInternal(XRECTF finalRect)
     HRESULT hr = S_OK;
     HRESULT hr2 = S_OK;
     XUINT32 fEnteredArrange = FALSE;
+    bool layoutOffsetChanged = false;
 
     CLayoutManager* pLayoutManager = VisualTree::GetLayoutManagerForElement(this);
 
@@ -4547,15 +4554,18 @@ CUIElement::ArrangeInternal(XRECTF finalRect)
             }
         }
 
+        const XPOINTF previousOffset = { GetActualOffsetX(), GetActualOffsetY() };
         IFC(ArrangeCore(finalRect));
+        layoutOffsetChanged = (GetActualOffsetX() != previousOffset.x || GetActualOffsetY() != previousOffset.y);
 
         TraceArrangeElementEnd((XUINT64)this, VisualOffset.x, VisualOffset.y, RenderSize.width, RenderSize.height);
     }
 
-    if (IsTransformDirty() && CanUseHandOffVisualTransformGroupForLocalTransform())
+    if (layoutOffsetChanged && CanUseHandOffVisualTransformGroupForLocalTransform())
     {
         // If layout computed a new VisualOffset, and the HandOff visual is in use,
         // forcefully update the HandOff visual transform information to reflect the new VisualOffset.
+        // Skip this when the offset is unchanged: the RenderWalk won't push it either, so an Offset the app set on the HandOff visual stays in effect.
         // Not doing this will cause GetLocalTransform to return a stale value until after the RenderWalk
         // has pushed this value into the HandOff visual, and a callback is received from the DWM,
         // which can affect apps that use TransformToVisual just after layout.
@@ -10365,6 +10375,11 @@ IUnknown* CUIElement::GetSharedPrimaryContentTransform() const
     return m_pCompositionPeer ? m_pCompositionPeer->GetSharedPrimaryContentTransform() : nullptr;
 }
 
+IUnknown* CUIElement::GetSharedSecondaryContentTransform() const
+{
+    return m_pCompositionPeer ? m_pCompositionPeer->GetSharedSecondaryContentTransform() : nullptr;
+}
+
 float CUIElement::GetDirectManipulationContentOffsetX() const
 {
     return m_pCompositionPeer ? m_pCompositionPeer->GetDirectManipulationContentOffsetX() : 0;
@@ -12020,11 +12035,19 @@ CUIElement::GetIndependentlyAnimatedBrushes(
     *ppStrokeBrush = nullptr;
 }
 
-// Determine if pixel snapping should be disabled, to prevent jittering during transform animation
+// Determine if pixel snapping should be disabled for this element's subtree
 bool CUIElement::ShouldDisablePixelSnapping()
 {
     // Enable pixel snapping by default
     bool disablePixelSnapping = false;
+
+    // RenderTargetBitmap captures this subtree with the rasterization scale applied above it, so snapping inside
+    // the capture rounds to whole DIPs rather than whole pixels and leaves content at a sub-pixel offset. At scale 1
+    // DIPs are pixels, so snapping is left on.
+    if (IsRenderTargetSource() && RootScale::GetRasterizationScaleForElement(this) != 1.0f)
+    {
+        return true;
+    }
 
     if (IsTransformOrOffsetAffectingPropertyIndependentlyAnimating())
     {

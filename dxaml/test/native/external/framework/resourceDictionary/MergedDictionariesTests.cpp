@@ -6,6 +6,9 @@
 #include "MergedDictionariesTests.h"
 #include <TestCleanupWrapper.h>
 #include <RuntimeEnabledFeatureOverride.h>
+#include <TreeHelper.h>
+#include <CustomTypeMetadataProvider.h>
+#include "ReentrantResourceTemplateSelector.h"
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
@@ -32,7 +35,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
      
         bool MergedDictionariesTests::TestSetup()
         {
-            test_infra::TestServices::WindowHelper->InitializeXaml();
+            test_infra::TestServices::WindowHelper->InitializeXaml(ref new MetadataProvider());
             return true;
         }
 
@@ -50,6 +53,199 @@ namespace Microsoft { namespace UI { namespace Xaml {
         test_infra::TestServices::WindowHelper->ShutdownXaml();
         TestServices::WindowHelper->VerifyTestCleanup();
         return true;
+    }
+
+    // Regression test for issue 12780. Two merged dictionaries refer to each other's selectors and templates,
+    // so materializing a template looks up a selector that's still being undeferred. That temporary miss must
+    // not be cached by the parent dictionary, or a later lookup of the same key fails.
+    void MergedDictionariesTests::ReentrantMergedDictionaryTemplateSelector()
+    {
+        using namespace ::Tests::Native::External::Framework;
+
+        RuntimeEnabledFeatureOverride enforceXbfV2(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+        ResourceDictionary^ originalResources;
+        UIElement^ originalContent;
+        ResourceDictionary^ selectorResources;
+        ContentControl^ root;
+        Platform::String^ setupError;
+
+        RunOnUIThread([&]
+        {
+            originalResources = Application::Current->Resources;
+            originalContent = TestServices::WindowHelper->WindowContent;
+        });
+        TestCleanupWrapper cleanup([&]
+        {
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+            RunOnUIThread([&]
+            {
+                Application::Current->Resources = originalResources;
+                TestServices::WindowHelper->WindowContent = originalContent;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        });
+
+        RunOnUIThread([&]
+        {
+            Application::Current->Resources = ref new ResourceDictionary();
+            selectorResources = ref new ResourceDictionary();
+            selectorResources->Source = ref new ::Windows::Foundation::Uri(L"ms-appx:///ReentrantSelectorResources.xaml");
+            Application::Current->Resources->MergedDictionaries->Append(selectorResources);
+            auto sectionResources = ref new ResourceDictionary();
+            sectionResources->Source = ref new ::Windows::Foundation::Uri(L"ms-appx:///ReentrantSectionResources.xaml");
+            Application::Current->Resources->MergedDictionaries->Append(sectionResources);
+
+            // Only request the outer selector: its deferred templates must drive the recursive lookup.
+            root = ref new ContentControl();
+            root->Content = ref new ReentrantSectionItem();
+            root->ContentTemplateSelector = safe_cast<DataTemplateSelector^>(
+                Application::Current->Resources->Lookup(L"SectionTemplateSelector"));
+            TestServices::WindowHelper->WindowContent = root;
+            try
+            {
+                root->UpdateLayout();
+            }
+            catch (Platform::Exception^ ex)
+            {
+                setupError = ex->Message;
+                // Remove the content so layout doesn't keep failing and block the test cleanup.
+                TestServices::WindowHelper->WindowContent = nullptr;
+            }
+        });
+        if (setupError)
+        {
+            VERIFY_FAIL((L"Materializing the templates threw an exception: " + setupError)->Data());
+        }
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            auto leaf = dynamic_cast<TextBlock^>(TreeHelper::GetVisualChildByName(root, L"ExpectedLeaf"));
+            VERIFY_IS_NOT_NULL(leaf, L"The leaf template must actually materialize without a XAML exception.");
+            VERIFY_ARE_EQUAL(L"Resource lookup succeeded.", leaf->Text->Data());
+
+            auto contentControl = safe_cast<ContentControl^>(TreeHelper::GetVisualChildByName(root, L"ExpectedContent"));
+            auto itemsControl = safe_cast<ItemsControl^>(TreeHelper::GetVisualChildByName(root, L"ExpectedItems"));
+            auto contentItem = safe_cast<ReentrantContentItem^>(contentControl->Content);
+            auto leafItem = safe_cast<ReentrantLeafItem^>(itemsControl->Items->GetAt(0));
+            auto selector = contentItem->SelectedBy;
+            VERIFY_IS_NOT_NULL(selector);
+            VERIFY_IS_TRUE(selector == leafItem->SelectedBy, L"Both item types must use the same selector instance.");
+            // Compare same-typed handles: C++/CX == compares raw interface pointers, which differ
+            // between Object^ and DataTemplateSelector^ for a composed custom selector.
+            VERIFY_IS_TRUE(selector == safe_cast<DataTemplateSelector^>(selectorResources->Lookup(L"SharedItemTemplateSelector")));
+            VERIFY_IS_TRUE(selector == safe_cast<DataTemplateSelector^>(Application::Current->Resources->Lookup(L"SharedItemTemplateSelector")));
+        });
+    }
+
+    // Based on the issue 12780 repro. The selector's dictionary merges a child dictionary whose template
+    // refers back to the selector, so creating the selector looks it up again while it's in progress.
+    // The provider is searched before a sibling that genuinely lacks the key, and the failing lookup comes
+    // from a second, independent template rather than from the chain that created the selector.
+    void MergedDictionariesTests::ReentrantNestedMergedDictionarySelector()
+    {
+        VerifyReentrantSelectorFromIndependentTemplates(L"ms-appx:///ReentrantNestedProviderResources.xaml");
+    }
+
+    // Same as ReentrantNestedMergedDictionarySelector, but the selector and its back-reference live in the
+    // provider's theme dictionary, so the in-progress key must be reported up through the theme dictionary lookup.
+    void MergedDictionariesTests::ReentrantThemeDictionarySelector()
+    {
+        VerifyReentrantSelectorFromIndependentTemplates(L"ms-appx:///ReentrantThemeProviderResources.xaml");
+    }
+
+    void MergedDictionariesTests::VerifyReentrantSelectorFromIndependentTemplates(Platform::String^ providerUri)
+    {
+        using namespace ::Tests::Native::External::Framework;
+
+        RuntimeEnabledFeatureOverride enforceXbfV2(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+        ResourceDictionary^ originalResources;
+        UIElement^ originalContent;
+        ResourceDictionary^ providerResources;
+        StackPanel^ root;
+        Platform::String^ setupError;
+
+        RunOnUIThread([&]
+        {
+            originalResources = Application::Current->Resources;
+            originalContent = TestServices::WindowHelper->WindowContent;
+        });
+        TestCleanupWrapper cleanup([&]
+        {
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+            RunOnUIThread([&]
+            {
+                Application::Current->Resources = originalResources;
+                TestServices::WindowHelper->WindowContent = originalContent;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        });
+
+        RunOnUIThread([&]
+        {
+            // Merged dictionaries are searched last to first, so the provider is searched before this
+            // sibling, whose ordinary miss must not hide the provider's in-progress key.
+            Application::Current->Resources = ref new ResourceDictionary();
+            auto unrelatedResources = ref new ResourceDictionary();
+            unrelatedResources->Insert(L"UnrelatedKey", ref new Platform::String(L"Unrelated"));
+            Application::Current->Resources->MergedDictionaries->Append(unrelatedResources);
+            providerResources = ref new ResourceDictionary();
+            providerResources->Source = ref new ::Windows::Foundation::Uri(providerUri);
+            Application::Current->Resources->MergedDictionaries->Append(providerResources);
+
+            try
+            {
+                // Like the repro's page, both templates are resolved by StaticResource while the page is parsed.
+                root = safe_cast<StackPanel^>(XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>\n"
+                    L"    <StackPanel.Resources>\n"
+                    L"        <DataTemplate x:Key='FirstTemplate'>\n"
+                    L"            <ItemsControl x:Name='FirstItems' ItemTemplateSelector='{StaticResource NestedSelector}' />\n"
+                    L"        </DataTemplate>\n"
+                    L"        <DataTemplate x:Key='SecondTemplate'>\n"
+                    L"            <ItemsControl x:Name='SecondItems' ItemTemplateSelector='{StaticResource NestedSelector}' />\n"
+                    L"        </DataTemplate>\n"
+                    L"    </StackPanel.Resources>\n"
+                    L"    <ContentControl Content='first' ContentTemplate='{StaticResource FirstTemplate}' />\n"
+                    L"    <ContentControl Content='second' ContentTemplate='{StaticResource SecondTemplate}' />\n"
+                    L"</StackPanel>"));
+
+                TestServices::WindowHelper->WindowContent = root;
+                root->UpdateLayout();
+            }
+            catch (Platform::Exception^ ex)
+            {
+                setupError = ex->Message;
+                // Remove the content so layout doesn't keep failing and block the test cleanup.
+                TestServices::WindowHelper->WindowContent = nullptr;
+            }
+        });
+        if (setupError)
+        {
+            VERIFY_FAIL((L"Materializing the templates threw an exception: " + setupError)->Data());
+        }
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            auto firstItems = dynamic_cast<ItemsControl^>(TreeHelper::GetVisualChildByName(root, L"FirstItems"));
+            auto secondItems = dynamic_cast<ItemsControl^>(TreeHelper::GetVisualChildByName(root, L"SecondItems"));
+            VERIFY_IS_NOT_NULL(firstItems, L"The first template must materialize without a XAML exception.");
+            VERIFY_IS_NOT_NULL(secondItems, L"The second template must materialize without a XAML exception.");
+
+            auto selector = firstItems->ItemTemplateSelector;
+            VERIFY_IS_NOT_NULL(selector);
+            VERIFY_IS_TRUE(selector == secondItems->ItemTemplateSelector, L"Both templates must use the same selector instance.");
+            // Compare same-typed handles: C++/CX == compares raw interface pointers, which differ
+            // between Object^ and DataTemplateSelector^ for a composed custom selector.
+            VERIFY_IS_TRUE(selector == safe_cast<DataTemplateSelector^>(providerResources->Lookup(L"NestedSelector")));
+            VERIFY_IS_TRUE(selector == safe_cast<DataTemplateSelector^>(Application::Current->Resources->Lookup(L"NestedSelector")));
+
+            // The back-reference must not leave the selector half-initialized.
+            auto group = safe_cast<ReentrantGroupTemplateSelector^>(selector)->Group;
+            VERIFY_IS_NOT_NULL(group, L"The selector's Group template must be resolved.");
+            VERIFY_IS_TRUE(group == safe_cast<DataTemplate^>(providerResources->Lookup(L"NestedGroupTemplate")));
+        });
     }
 
     // Validates that if a key is present in both the primary and merged 

@@ -10,14 +10,14 @@ using System.Globalization;
 using System.Diagnostics;
 using System.Threading;
 
-#if SYSTEM_XAML
+#if SYSTEM_XAML || NETCOREAPP
 using System.Xaml;
 #endif
 
 #if PBTCOMPILER
 using MS.Utility;
 namespace MS.Internal.Markup
-#elif SYSTEM_XAML
+#elif SYSTEM_XAML || NETCOREAPP
 using System.Windows;
 
 namespace System.Xaml
@@ -28,7 +28,7 @@ using System.Windows;
 namespace System.Windows.Markup
 #endif
 {
-#if !PBTCOMPILER && !SYSTEM_XAML
+#if !PBTCOMPILER && !SYSTEM_XAML && !NETCOREAPP
     [FriendAccessAllowed]
 #endif
 
@@ -44,7 +44,7 @@ namespace System.Windows.Markup
     internal delegate bool IsXmlNamespaceSupportedCallback(string xmlNamespace, out string newXmlNamespace);
     delegate void HandleElementCallback(int elementDepth, ref bool more);
     delegate void HandleAttributeCallback(int elementDepth);
-#if !PBTCOMPILER && !SYSTEM_XAML
+#if !PBTCOMPILER && !SYSTEM_XAML && !NETCOREAPP
     [FriendAccessAllowed]
 #endif
     internal sealed class XmlCompatibilityReader : XmlWrappingReader

@@ -7,8 +7,8 @@ using System.Text;
 
 namespace Microsoft.UI.Xaml.Markup.Compiler
 {
-    // Abstracts away the file system and IVsMSBuildTaskFileManager to callers. This is used by
-    // the markupcompiler, but any build task can use it.
+    // Abstracts away the file system to the compiler: in design-time builds, the files open in the IDE are read from the
+    // overlays the CompileXaml task gets from Visual Studio instead (see OverlayTaskFileService).
     internal class BuildTaskFileService
     {
         private string langExtension;
@@ -18,11 +18,6 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             this.langExtension = languageExtension;
         }
 
-        public virtual bool HasIdeHost
-        {
-            get { return false; }
-        }
-
         public virtual TextReader GetFileContents(string srcFile)
         {
             return new StreamReader(File.OpenRead(srcFile));
@@ -30,12 +25,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         public virtual DateTime GetLastChangeTime(string srcFile)
         {
-            return File.GetLastWriteTime(srcFile); ;
-        }
-
-        public bool FileExists(string srcFile)
-        {
-            return File.Exists(srcFile);
+            return File.GetLastWriteTime(srcFile);
         }
 
         public virtual void DeleteFile(string srcFile)
@@ -50,15 +40,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         {
             Directory.CreateDirectory(Path.GetDirectoryName(destinationFile));
 
-            using (StreamWriter sw = new StreamWriter(destinationFile, false, new UTF8Encoding(true)))
+            AtomicFile.Write(destinationFile, stream =>
             {
-                sw.WriteLine(fileContents);
-            }
-        }
-
-        public virtual bool IsRealBuild
-        {
-            get { return true; }
+                using (StreamWriter sw = new StreamWriter(stream, new UTF8Encoding(true)))
+                {
+                    sw.WriteLine(fileContents);
+                }
+            });
         }
     }
 }

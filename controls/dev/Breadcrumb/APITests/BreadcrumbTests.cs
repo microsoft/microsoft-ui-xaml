@@ -10,11 +10,13 @@ using Common;
 using Microsoft.UI.Xaml.Markup;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using Microsoft.UI.Xaml.Media;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using System.Linq;
+using System.Threading;
 using Windows.Foundation;
 
 using WEX.TestExecution;
@@ -1305,6 +1307,751 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 var breadcrumbNode3 = breadcrumbItemsRepeater.TryGetElement(3) as BreadcrumbBarItem;
                 Verify.IsNotNull(breadcrumbNode3, "A fourth item should have been rendered by the BreadcrumControl");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyPathChangesReuseOnlyNormalItems()
+        {
+            BreadcrumbBar bar = null;
+            object clickedItem = null;
+            int clickedIndex = -1;
+            RunOnUIThread.Execute(() =>
+            {
+                bar = new BreadcrumbBar { Width = 900, ItemsSource = new[] { "A", "B", "C", "D" } };
+                SetFixedBreadcrumbItemWidth(bar);
+                bar.ItemClicked += (sender, args) => { clickedItem = args.Item; clickedIndex = args.Index; };
+                Content = bar;
+                Content.UpdateLayout();
+                var repeater = GetBreadcrumbRepeater(bar);
+                var normalItems = GetNormalBreadcrumbItems(repeater, 4);
+                var ellipsis = repeater.TryGetElement(0);
+
+                bar.ItemsSource = new[] { "E", "F", "G", "H" };
+                Content.UpdateLayout();
+                VerifyNormalBreadcrumbReuse(repeater, normalItems, 4);
+                Verify.IsFalse(ReferenceEquals(ellipsis, repeater.TryGetElement(0)));
+                Verify.IsFalse(normalItems.Contains((BreadcrumbBarItem)repeater.TryGetElement(0)));
+
+                var source = new ObservableCollection<string> { "One", "Two", "Three", "Four" };
+                bar.ItemsSource = source;
+                Content.UpdateLayout();
+                VerifyNormalBreadcrumbReuse(repeater, normalItems, 4);
+                source.Add("Five");
+                Content.UpdateLayout();
+                source.RemoveAt(4);
+                Content.UpdateLayout();
+                Verify.AreEqual(4, GetNormalBreadcrumbItems(repeater, 4).Count(item => normalItems.Contains(item)));
+
+                for (int i = 1; i <= 4; ++i)
+                {
+                    var item = (BreadcrumbBarItem)repeater.TryGetElement(i);
+                    Verify.AreEqual(source[i - 1], item.Content);
+                    Verify.AreEqual(i, Microsoft.UI.Xaml.Automation.AutomationProperties.GetPositionInSet(item));
+                    Verify.AreEqual(4, Microsoft.UI.Xaml.Automation.AutomationProperties.GetSizeOfSet(item));
+                    var presenter = (FrameworkElement)item.FindVisualChildByName("PART_LastItemContentPresenter");
+                    Verify.AreEqual(i == 4 ? Visibility.Visible : Visibility.Collapsed, presenter.Visibility);
+                }
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var item = (BreadcrumbBarItem)GetBreadcrumbRepeater(bar).TryGetElement(2);
+                var button = (Button)item.FindVisualChildByName("PART_ItemButton");
+                var peer = new ButtonAutomationPeer(button);
+                ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+                Verify.AreEqual("Two", clickedItem);
+                Verify.AreEqual(1, clickedIndex);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyEmptyPathDoesNotCorruptRecycledItems()
+        {
+            BreadcrumbBar bar = null;
+            RunOnUIThread.Execute(() =>
+            {
+                bar = new BreadcrumbBar { Width = 140 };
+                SetFixedBreadcrumbItemWidth(bar);
+                Content = bar;
+            });
+
+            foreach (int count in new[] { 1, 5 })
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    bar.ItemsSource = Enumerable.Range(0, count).Select(i => $"LongFolder{i}").ToArray();
+                    Content.UpdateLayout();
+                    var repeater = GetBreadcrumbRepeater(bar);
+                    var oldItems = GetNormalBreadcrumbItems(repeater, count);
+                    bar.ItemsSource = Array.Empty<string>();
+                    Content.UpdateLayout();
+                    Verify.IsNotNull(repeater.TryGetElement(0));
+                    Verify.IsNull(repeater.TryGetElement(1));
+                    bar.ItemsSource = new[] { "LongFolderX", "LongFolderY", "Current" };
+                    Content.UpdateLayout();
+                    Verify.IsFalse(oldItems.Contains((BreadcrumbBarItem)repeater.TryGetElement(0)));
+                    var last = (BreadcrumbBarItem)repeater.TryGetElement(3);
+                    Verify.AreEqual("Current", last.Content);
+                    Verify.AreEqual(Visibility.Visible,
+                        ((FrameworkElement)last.FindVisualChildByName("PART_LastItemContentPresenter")).Visibility);
+                });
+                IdleSynchronizer.Wait();
+                OpenBreadcrumbOverflow(bar);
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsGreaterThan(GetBreadcrumbOverflow(bar).ItemsSourceView.Count, 0);
+                });
+                CloseBreadcrumbOverflow(bar);
+            }
+        }
+
+        [TestMethod]
+        public void VerifyRecycledItemsPreserveStyledContentTemplate()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var template = (DataTemplate)XamlReader.Load(
+                    @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                        <TextBlock Text='{Binding}'/>
+                    </DataTemplate>");
+                var style = new Style { TargetType = typeof(BreadcrumbBarItem) };
+                style.Setters.Add(new Setter(ContentControl.ContentTemplateProperty, template));
+                var bar = new BreadcrumbBar { Width = 800, ItemsSource = new[] { "A", "B", "C" } };
+                bar.Resources.Add(typeof(BreadcrumbBarItem), style);
+                Content = bar;
+                Content.UpdateLayout();
+                var repeater = GetBreadcrumbRepeater(bar);
+                var originals = GetNormalBreadcrumbItems(repeater, 3);
+                bar.ItemsSource = new[] { "D", "E", "F" };
+                Content.UpdateLayout();
+                VerifyNormalBreadcrumbReuse(repeater, originals, 3);
+                foreach (var item in GetNormalBreadcrumbItems(repeater, 3))
+                {
+                    Verify.AreEqual(template, item.ContentTemplate);
+                    Verify.AreEqual(DependencyProperty.UnsetValue, item.ReadLocalValue(ContentControl.ContentTemplateProperty));
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifyRecycledItemsReleaseFactoryContentTemplate()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var template = (DataTemplate)XamlReader.Load(
+                    @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                        <TextBlock Text='{Binding}'/>
+                    </DataTemplate>");
+                var bar = new BreadcrumbBar
+                {
+                    Width = 800,
+                    ItemTemplate = template,
+                    ItemsSource = new[] { "A", "B", "C" }
+                };
+                Content = bar;
+                Content.UpdateLayout();
+                var repeater = GetBreadcrumbRepeater(bar);
+                var originals = GetNormalBreadcrumbItems(repeater, 3);
+                bar.ItemsSource = new[] { "D", "E", "F" };
+                Content.UpdateLayout();
+                VerifyNormalBreadcrumbReuse(repeater, originals, 3);
+                foreach (var item in originals) { Verify.AreEqual(template, item.ContentTemplate); }
+
+                bar.ItemsSource = Array.Empty<string>();
+                Content.UpdateLayout();
+                var newTemplate = (DataTemplate)XamlReader.Load(
+                    @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                        <TextBlock Text='{Binding}' FontWeight='Bold'/>
+                    </DataTemplate>");
+                bar.ItemTemplate = newTemplate;
+                bar.ItemsSource = new[] { "G", "H", "I" };
+                Content.UpdateLayout();
+                foreach (var item in GetNormalBreadcrumbItems(repeater, 3))
+                {
+                    Verify.IsFalse(originals.Contains(item), "Changing ItemTemplate must release the spare pool.");
+                    Verify.AreEqual(newTemplate, item.ContentTemplate);
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifyNormalItemPoolIsBounded()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var source = Enumerable.Range(0, 24).Select(i => $"Folder{i}").ToArray();
+                var bar = new BreadcrumbBar { Width = 800, ItemsSource = source };
+                Content = bar;
+                Content.UpdateLayout();
+                var repeater = GetBreadcrumbRepeater(bar);
+                var originals = GetNormalBreadcrumbItems(repeater, source.Length);
+                bar.ItemsSource = Array.Empty<string>();
+                Content.UpdateLayout();
+                bar.ItemsSource = source;
+                Content.UpdateLayout();
+                Verify.AreEqual(16, GetNormalBreadcrumbItems(repeater, source.Length).Count(item => originals.Contains(item)),
+                    "Only sixteen normal containers should be retained after a source reset.");
+                Verify.IsFalse(originals.Contains((BreadcrumbBarItem)repeater.TryGetElement(0)));
+
+                originals = GetNormalBreadcrumbItems(repeater, source.Length);
+                var layout = repeater.Layout;
+                repeater.Layout = new StackLayout();
+                repeater.Layout = layout;
+                Content.UpdateLayout();
+                Verify.AreEqual(16, GetNormalBreadcrumbItems(repeater, source.Length).Count(item => originals.Contains(item)),
+                    "A repeater layout reset supplies a non-null owner and must use the same bound.");
+                Verify.IsFalse(originals.Contains((BreadcrumbBarItem)repeater.TryGetElement(0)));
+            });
+        }
+
+        [TestMethod]
+        public void VerifyOverflowAfterPathChangesUsesButtonAndCorrectIndices()
+        {
+            BreadcrumbBar bar = null;
+            int clickedIndex = -1;
+            object clickedItem = null;
+            RunOnUIThread.Execute(() =>
+            {
+                bar = new BreadcrumbBar
+                {
+                    Width = 140,
+                    ItemTemplate = (DataTemplate)XamlReader.Load(
+                        @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                            <TextBlock Text='{Binding}'/>
+                        </DataTemplate>")
+                };
+                SetFixedBreadcrumbItemWidth(bar);
+                bar.ItemClicked += (sender, args) => { clickedIndex = args.Index; clickedItem = args.Item; };
+                Content = bar;
+                for (int swap = 0; swap < 4; ++swap)
+                {
+                    bar.ItemsSource = Enumerable.Range(0, 5 + swap % 2).Select(i => $"LongFolder{swap}-{i}").ToArray();
+                    Content.UpdateLayout();
+                }
+            });
+            IdleSynchronizer.Wait();
+            OpenBreadcrumbOverflow(bar);
+            int hiddenCount = 0;
+            CloseBreadcrumbOverflow(bar, () =>
+            {
+                Verify.AreEqual(-1, clickedIndex, "The ellipsis button opens the flyout, not ItemClicked.");
+                var dropdown = GetBreadcrumbOverflow(bar);
+                hiddenCount = dropdown.ItemsSourceView.Count;
+                Verify.IsGreaterThan(hiddenCount, 0);
+                var source = (string[])bar.ItemsSource;
+                for (int i = 0; i < hiddenCount; ++i)
+                {
+                    Verify.AreEqual(source[hiddenCount - i - 1], ((BreadcrumbBarItem)dropdown.TryGetElement(i)).Content);
+                }
+                var item = (BreadcrumbBarItem)dropdown.TryGetElement(0);
+                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(item);
+                var invoke = peer.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+                Verify.IsNotNull(invoke);
+                invoke.Invoke();
+                Verify.AreEqual(hiddenCount - 1, clickedIndex);
+                Verify.AreEqual(source[hiddenCount - 1], clickedItem);
+            });
+            RunOnUIThread.Execute(() =>
+            {
+                bar.Width = 500;
+                Content.UpdateLayout();
+            });
+            OpenBreadcrumbOverflow(bar);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(GetBreadcrumbOverflow(bar).ItemsSourceView.Count < hiddenCount);
+            });
+            CloseBreadcrumbOverflow(bar);
+            RunOnUIThread.Execute(() =>
+            {
+                bar.Width = 900;
+                for (int swap = 0; swap < 2; ++swap)
+                {
+                    bar.ItemsSource = Enumerable.Range(0, 6).Select(i => $"InlineFolder{swap}-{i}").ToArray();
+                    Content.UpdateLayout();
+                }
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetBreadcrumbRepeater(bar);
+                var source = (string[])bar.ItemsSource;
+                for (int i = 1; i < source.Length; ++i)
+                {
+                    clickedIndex = -1;
+                    var item = (BreadcrumbBarItem)repeater.TryGetElement(i);
+                    var button = (Button)item.FindVisualChildByName("PART_ItemButton");
+                    var peer = new ButtonAutomationPeer(button);
+                    ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+                    Verify.AreEqual(i - 1, clickedIndex);
+                    Verify.AreEqual(source[i - 1], clickedItem);
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifySpareItemsAreReleasedOnUnloadAndTemplateChange()
+        {
+            foreach (bool changeTemplate in new[] { false, true })
+            {
+                BreadcrumbBar bar = null;
+                var spareItems = new List<WeakReference>();
+                RunOnUIThread.Execute(() =>
+                {
+                    bar = new BreadcrumbBar
+                    {
+                        Width = 800,
+                        ItemsSource = Enumerable.Range(0, 12).Select(i => $"Folder{i}").ToArray()
+                    };
+                    Content = bar;
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    var repeater = GetBreadcrumbRepeater(bar);
+                    var originals = GetNormalBreadcrumbItems(repeater, 12);
+                    bar.ItemsSource = Enumerable.Range(0, 8).Select(i => $"Next{i}").ToArray();
+                    Content.UpdateLayout();
+                    originals.ExceptWith(GetNormalBreadcrumbItems(repeater, 8));
+                    foreach (var item in originals) { spareItems.Add(new WeakReference(item)); }
+                    Verify.IsGreaterThan(spareItems.Count, 0);
+
+                    if (changeTemplate)
+                    {
+                        bar.Template = (ControlTemplate)XamlReader.Load(
+                            @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                               xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                                <ItemsRepeater x:Name='PART_ItemsRepeater'/>
+                            </ControlTemplate>");
+                        Content.UpdateLayout();
+                    }
+                    else
+                    {
+                        Content = null;
+                    }
+                });
+                for (int attempt = 0; attempt < 5; ++attempt)
+                {
+                    IdleSynchronizer.Wait();
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                }
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (var item in spareItems)
+                    {
+                        Verify.IsFalse(item.IsAlive, "Spare containers must be released while the bar stays alive.");
+                    }
+                    Verify.IsNotNull(bar.ItemsSource);
+                    Content = null;
+                    bar = null;
+                });
+            }
+        }
+
+        [TestMethod]
+        public void VerifyClearedItemTemplateDoesNotReachDropdown()
+        {
+            BreadcrumbBar bar = null;
+            RunOnUIThread.Execute(() =>
+            {
+                bar = CreateTextBreadcrumb(new[] { "LongFolderA", "LongFolderB", "Current" });
+                bar.Width = 140;
+                SetFixedBreadcrumbItemWidth(bar);
+                Content = bar;
+                Content.UpdateLayout();
+                bar.ItemsSource = new[] { "LongFolderC", "LongFolderD", "Current" };
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            OpenBreadcrumbOverflow(bar);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNotNull(((BreadcrumbBarItem)GetBreadcrumbOverflow(bar).TryGetElement(0)).ContentTemplate);
+            });
+            CloseBreadcrumbOverflow(bar);
+            RunOnUIThread.Execute(() =>
+            {
+                bar.ItemTemplate = null;
+                bar.ItemsSource = new[] { "LongFolderE", "LongFolderF", "Current" };
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            OpenBreadcrumbOverflow(bar);
+            RunOnUIThread.Execute(() =>
+            {
+                var dropdown = GetBreadcrumbOverflow(bar);
+                for (int i = 0; i < dropdown.ItemsSourceView.Count; ++i)
+                {
+                    Verify.IsNull(((BreadcrumbBarItem)dropdown.TryGetElement(i)).ContentTemplate,
+                        "A fresh ellipsis factory must not retain a removed dropdown template.");
+                }
+            });
+            CloseBreadcrumbOverflow(bar);
+        }
+
+        [TestMethod]
+        public void VerifyRecycledBreadcrumbAndOverflowAreCollected()
+        {
+            BreadcrumbBar bar = null;
+            var weak = new Dictionary<string, WeakReference>();
+            var source = new ObservableCollection<string>(Enumerable.Range(0, 12).Select(i => $"LongFolder{i}"));
+            RunOnUIThread.Execute(() =>
+            {
+                bar = new BreadcrumbBar { Width = 140, ItemsSource = source };
+                SetFixedBreadcrumbItemWidth(bar);
+                Content = bar;
+                Content.UpdateLayout();
+                var repeater = GetBreadcrumbRepeater(bar);
+                var layout = repeater.Layout;
+                repeater.Layout = new StackLayout();
+                repeater.Layout = layout;
+                Content.UpdateLayout();
+                weak.Add("bar", new WeakReference(bar));
+                weak.Add("repeater", new WeakReference(repeater));
+                weak.Add("factory", new WeakReference(repeater.ItemTemplate));
+                foreach (var item in GetNormalBreadcrumbItems(repeater, 12))
+                {
+                    weak.Add($"normal {weak.Count}", new WeakReference(item));
+                }
+                for (int i = 0; i < 4; ++i) { source.RemoveAt(source.Count - 1); }
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                weak.Add("ellipsis", new WeakReference(GetBreadcrumbRepeater(bar).TryGetElement(0)));
+            });
+            OpenBreadcrumbOverflow(bar);
+            int firstCount = 0;
+            RunOnUIThread.Execute(() =>
+            {
+                var dropdown = GetBreadcrumbOverflow(bar);
+                firstCount = dropdown.ItemsSourceView.Count;
+                weak.Add("dropdown factory", new WeakReference(dropdown.ItemTemplate));
+                weak.Add("dropdown repeater", new WeakReference(dropdown));
+                foreach (var item in TestUtilities.FindDescendents<BreadcrumbBarItem>(dropdown))
+                {
+                    weak.Add($"dropdown {weak.Count}", new WeakReference(item));
+                }
+            });
+            CloseBreadcrumbOverflow(bar);
+            RunOnUIThread.Execute(() =>
+            {
+                bar.Width = 500;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            OpenBreadcrumbOverflow(bar);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(weak["ellipsis"].Target, GetBreadcrumbRepeater(bar).TryGetElement(0),
+                    "Resize without replacing ItemsSource must keep the same ellipsis.");
+                Verify.IsTrue(GetBreadcrumbOverflow(bar).ItemsSourceView.Count < firstCount);
+            });
+            CloseBreadcrumbOverflow(bar);
+            RunOnUIThread.Execute(() => { Content = null; bar = null; });
+            for (int attempt = 0; attempt < 5; ++attempt)
+            {
+                IdleSynchronizer.Wait();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            }
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var entry in weak) { Verify.IsFalse(entry.Value.IsAlive, $"{entry.Key} must be collected."); }
+            });
+            GC.KeepAlive(source);
+        }
+
+        private static ItemsRepeater GetBreadcrumbRepeater(BreadcrumbBar bar)
+        {
+            var repeater = bar.FindVisualChildByName("PART_ItemsRepeater") as ItemsRepeater;
+            Verify.IsNotNull(repeater);
+            return repeater;
+        }
+
+        private static HashSet<BreadcrumbBarItem> GetNormalBreadcrumbItems(ItemsRepeater repeater, int count)
+        {
+            var items = new HashSet<BreadcrumbBarItem>();
+            for (int i = 1; i <= count; ++i)
+            {
+                var item = repeater.TryGetElement(i) as BreadcrumbBarItem;
+                Verify.IsNotNull(item);
+                items.Add(item);
+            }
+            return items;
+        }
+
+        private static void VerifyNormalBreadcrumbReuse(ItemsRepeater repeater, HashSet<BreadcrumbBarItem> originals, int count)
+        {
+            foreach (var item in GetNormalBreadcrumbItems(repeater, count))
+            {
+                Verify.IsTrue(originals.Contains(item), "Normal segments must reuse the original containers.");
+            }
+        }
+
+        private static void SetFixedBreadcrumbItemWidth(BreadcrumbBar bar)
+        {
+            var style = new Style { TargetType = typeof(BreadcrumbBarItem) };
+            style.Setters.Add(new Setter(FrameworkElement.WidthProperty, 100.0));
+            bar.Resources.Add(typeof(BreadcrumbBarItem), style);
+        }
+
+        private static Flyout GetBreadcrumbFlyout(BreadcrumbBar bar)
+        {
+            var ellipsis = (BreadcrumbBarItem)GetBreadcrumbRepeater(bar).TryGetElement(0);
+            var layoutRoot = ellipsis.FindVisualChildByName("PART_LayoutRoot") as FrameworkElement;
+            Verify.IsNotNull(layoutRoot);
+            var flyout = layoutRoot.Resources["PART_EllipsisFlyout"] as Flyout;
+            Verify.IsNotNull(flyout);
+            return flyout;
+        }
+
+        private static void OpenBreadcrumbOverflow(BreadcrumbBar bar)
+        {
+            using (var opened = new AutoResetEvent(false))
+            {
+                Flyout flyout = null;
+                EventHandler<object> handler = (sender, args) => opened.Set();
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        flyout = GetBreadcrumbFlyout(bar);
+                        flyout.Opened += handler;
+                        var ellipsis = (BreadcrumbBarItem)GetBreadcrumbRepeater(bar).TryGetElement(0);
+                        Verify.IsGreaterThan(LayoutInformation.GetLayoutSlot(ellipsis).Width, 0.0,
+                            "The ellipsis must be arranged before invoking overflow.");
+                        var button = (Button)ellipsis.FindVisualChildByName("PART_ItemButton");
+                        Verify.IsNotNull(button);
+                        var peer = new ButtonAutomationPeer(button);
+                        var invoke = peer.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+                        Verify.IsNotNull(invoke);
+                        invoke.Invoke();
+                    });
+                    Verify.IsTrue(opened.WaitOne(DefaultWaitTimeInMS), "The ellipsis button must open its overflow flyout.");
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => { if (flyout != null) { flyout.Opened -= handler; } });
+                }
+            }
+            IdleSynchronizer.Wait();
+        }
+
+        private static ItemsRepeater GetBreadcrumbOverflow(BreadcrumbBar bar)
+        {
+            var flyout = GetBreadcrumbFlyout(bar);
+            Verify.IsTrue(flyout.IsOpen, "The breadcrumb overflow flyout must be open before reading its items.");
+            var repeater = flyout.Content as ItemsRepeater;
+            Verify.IsNotNull(repeater);
+            return repeater;
+        }
+
+        private static void CloseBreadcrumbOverflow(BreadcrumbBar bar, Action close = null)
+        {
+            using (var closed = new AutoResetEvent(false))
+            {
+                Flyout flyout = null;
+                EventHandler<object> handler = (sender, args) => closed.Set();
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        flyout = GetBreadcrumbFlyout(bar);
+                        flyout.Closed += handler;
+                        if (close != null) { close(); }
+                        else { flyout.Hide(); }
+                    });
+                    // Popup.IsOpen becomes false before FlyoutBase finishes closing.
+                    Verify.IsTrue(closed.WaitOne(DefaultWaitTimeInMS), "The overflow flyout must finish closing.");
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => { if (flyout != null) { flyout.Closed -= handler; } });
+                }
+            }
+            IdleSynchronizer.Wait();
+        }
+
+        [TestMethod]
+        public void VerifyFlowDirectionChangeAfterItemsSourceChangeDoesNotCrash()
+        {
+            const string ltrChevron = "\uE974";
+            const string rtlChevron = "\uE973";
+
+            static void VerifyRealizedItemsFlowDirection(
+                ItemsRepeater repeater,
+                int itemCount,
+                FlowDirection expectedFlowDirection)
+            {
+                string expectedChevron = expectedFlowDirection == FlowDirection.RightToLeft ? rtlChevron : ltrChevron;
+                for (int i = 0; i <= itemCount; ++i)
+                {
+                    var item = repeater.TryGetElement(i) as BreadcrumbBarItem;
+                    Verify.IsNotNull(item, $"BreadcrumbBarItem at index {i} should be realized.");
+                    Verify.AreEqual(expectedFlowDirection, item.FlowDirection, $"Item {i} should inherit {expectedFlowDirection}.");
+                    Verify.AreEqual(
+                        DependencyProperty.UnsetValue,
+                        item.ReadLocalValue(FrameworkElement.FlowDirectionProperty),
+                        $"Item {i} should not have a local FlowDirection override stamped by BreadcrumbBar.");
+
+                    if (i < itemCount)
+                    {
+                        var chevron = item.FindVisualChildByName("PART_ChevronTextBlock") as TextBlock;
+                        Verify.IsNotNull(chevron, $"Item {i} should contain PART_ChevronTextBlock.");
+                        Verify.AreEqual(expectedChevron, chevron.Text, $"Item {i} chevron glyph should match {expectedFlowDirection}.");
+                    }
+                }
+            }
+
+            Grid host = null;
+            BreadcrumbBar bar = null;
+            ItemsRepeater repeater = null;
+            ObservableCollection<string> observableItems = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                host = new Grid();
+                bar = new BreadcrumbBar
+                {
+                    ItemsSource = new[] { "Settings", "General", "Language" }
+                };
+                host.Children.Add(bar);
+
+                Content = host;
+                Content.UpdateLayout();
+
+                repeater = (ItemsRepeater)bar.FindVisualChildByName("PART_ItemsRepeater");
+                Verify.IsNotNull(repeater);
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.LeftToRight);
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Case 1: Exact #12938 repro - replace ItemsSource and flip ancestor FlowDirection before layout.
+            RunOnUIThread.Execute(() =>
+            {
+                bar.ItemsSource = new[] { "\u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A", "\u0639\u0627\u0645", "\u0627\u0644\u0644\u063A\u0629" };
+                host.FlowDirection = FlowDirection.RightToLeft;
+                Content.UpdateLayout();
+
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.RightToLeft);
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Case 2: Direct BreadcrumbBar.FlowDirection flip right after ItemsSource replacement,
+            // followed by ClearValue restoring ancestor inheritance.
+            RunOnUIThread.Execute(() =>
+            {
+                host.FlowDirection = FlowDirection.LeftToRight;
+                bar.ItemsSource = new[] { "Home", "Docs", "API" };
+                bar.FlowDirection = FlowDirection.RightToLeft;
+                Content.UpdateLayout();
+
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.RightToLeft);
+
+                bar.ClearValue(FrameworkElement.FlowDirectionProperty);
+                Verify.AreEqual(FlowDirection.LeftToRight, bar.FlowDirection, "Clearing local FlowDirection should inherit host FlowDirection.");
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.LeftToRight);
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Case 3: ObservableCollection mutation (Clear/Add) followed immediately by ancestor FlowDirection flip before layout.
+            RunOnUIThread.Execute(() =>
+            {
+                observableItems = new ObservableCollection<string> { "One", "Two", "Three" };
+                bar.ItemsSource = observableItems;
+                Content.UpdateLayout();
+
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.LeftToRight);
+
+                observableItems.Clear();
+                observableItems.Add("Alpha");
+                observableItems.Add("Beta");
+                observableItems.Add("Gamma");
+                host.FlowDirection = FlowDirection.RightToLeft;
+                Content.UpdateLayout();
+
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.RightToLeft);
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Case 4: Live realized items (inline + ellipsis) flipping LTR <-> RTL via both ancestor host
+            // and direct BreadcrumbBar.FlowDirection without changing ItemsSource.
+            RunOnUIThread.Execute(() =>
+            {
+                host.FlowDirection = FlowDirection.LeftToRight;
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.LeftToRight);
+
+                host.FlowDirection = FlowDirection.RightToLeft;
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.RightToLeft);
+
+                host.FlowDirection = FlowDirection.LeftToRight;
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.LeftToRight);
+
+                bar.FlowDirection = FlowDirection.RightToLeft;
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.RightToLeft);
+
+                bar.FlowDirection = FlowDirection.LeftToRight;
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.LeftToRight);
+
+                bar.ClearValue(FrameworkElement.FlowDirectionProperty);
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Case 5: Custom ItemTemplate with an explicit item-level FlowDirection should not be clobbered
+            // when an ancestor's FlowDirection changes.
+            RunOnUIThread.Execute(() =>
+            {
+                bar.ItemTemplate = (DataTemplate)XamlReader.Load(
+                    @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                    xmlns:controls='using:Microsoft.UI.Xaml.Controls'>
+                        <controls:BreadcrumbBarItem FlowDirection='LeftToRight'>
+                            <TextBlock Text='{Binding}'/>
+                        </controls:BreadcrumbBarItem>
+                    </DataTemplate>");
+                bar.ItemsSource = new[] { "Path", "SubPath", "File" };
+                Content.UpdateLayout();
+
+                host.FlowDirection = FlowDirection.RightToLeft;
+                Content.UpdateLayout();
+
+                var item1 = repeater.TryGetElement(1) as BreadcrumbBarItem;
+                Verify.IsNotNull(item1);
+                Verify.AreEqual(FlowDirection.LeftToRight, item1.FlowDirection,
+                    "Explicit local FlowDirection on a BreadcrumbBarItem must be preserved.");
+                var chevron1 = item1.FindVisualChildByName("PART_ChevronTextBlock") as TextBlock;
+                Verify.IsNotNull(chevron1);
+                Verify.AreEqual(ltrChevron, chevron1.Text);
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Case 6: Initial RightToLeft set before entering the visual tree / template application.
+            RunOnUIThread.Execute(() =>
+            {
+                var rtlHost = new Grid { FlowDirection = FlowDirection.RightToLeft };
+                var rtlBar = new BreadcrumbBar
+                {
+                    ItemsSource = new[] { "Root", "Child", "Leaf" }
+                };
+                rtlHost.Children.Add(rtlBar);
+                Content = rtlHost;
+                Content.UpdateLayout();
+
+                var rtlRepeater = (ItemsRepeater)rtlBar.FindVisualChildByName("PART_ItemsRepeater");
+                Verify.IsNotNull(rtlRepeater);
+                VerifyRealizedItemsFlowDirection(rtlRepeater, 3, FlowDirection.RightToLeft);
             });
         }
     }

@@ -16,20 +16,21 @@ namespace TableViewTelemetry
     namespace Feature
     {
         constexpr uint32_t Sorting = 1u << 0;
-        constexpr uint32_t Editing = 1u << 1;
+        // 1u << 1 was Editing; do not reuse it.
         constexpr uint32_t Filtering = 1u << 2;
         constexpr uint32_t Grouping = 1u << 3;
-        constexpr uint32_t Hierarchy = 1u << 4;
-        constexpr uint32_t LiveShaping = 1u << 5;
+        // 1u << 4 (Hierarchy) and 1u << 5 (LiveShaping) are retired; do not reuse them.
     }
     // TableView_Instance's ColumnKinds bits. A column whose class is not one of ours is the app's.
     namespace ColumnKind
     {
-        constexpr uint32_t Text = 1u << 0;
+        // Bit 0 (Text) is retired; not reused so existing telemetry stays comparable.
         constexpr uint32_t Template = 1u << 1;
         constexpr uint32_t AppDerived = 1u << 2;
+        constexpr uint32_t DisplayMemberBinding = 1u << 3;
     }
-    // TableView_Instance's SourceKinds bits: a plain collection TableView projected, or the app's own TableViewSource.
+    // TableView_Instance's SourceKinds bits: a collection TableView wrapped in its own view (Projected), or an
+    // ICollectionView the app supplied (AppSupplied).
     namespace SourceKind
     {
         constexpr uint32_t Projected = 1u << 0;
@@ -45,7 +46,7 @@ namespace TableViewTelemetry
         uint32_t enabledFeatures{};
         uint32_t columnKinds{};
         uint32_t sourceKinds{};
-        // TableViewSource's rows before and after the filter, and the containers the rows repeater has created. It
+        // The view's rows, the data rows shown, and the containers the rows repeater has created. It
         // creates one only when none is free, so this is the most rows realized at once, plus the most group headers
         // (they pool separately).
         uint32_t sourceRows{};
@@ -85,14 +86,13 @@ namespace TableViewTelemetry
     // Use counts only into the session it happened in, and only once the instance has shown rows.
     void MarkUsed(Session& session, uint64_t startedIn, uint32_t feature) noexcept;
 
-    // The feature a measured operation exercises, or 0. Editing is used by a commit, not by opening an editor.
+    // The feature a measured operation exercises, or 0.
     constexpr uint32_t FeatureOf(TableViewTip::Operation operation) noexcept
     {
         switch (operation)
         {
         case TableViewTip::Operation::Sort: return Feature::Sorting;
         case TableViewTip::Operation::Filter: return Feature::Filtering;
-        case TableViewTip::Operation::CommitEdit: return Feature::Editing;
         default: return 0;
         }
     }

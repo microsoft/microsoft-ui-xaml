@@ -32,6 +32,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TextBlockHyperlinkWithoutSelection)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify caret browsing can focus and activate a hyperlink in a non-selectable TextBlock")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(RichTextBlockHyperlinkWithoutSelection)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify caret browsing can focus and activate a hyperlink in a non-selectable RichTextBlock")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(OverflowHyperlinkWithoutSelection)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify caret browsing can focus and activate an overflow hyperlink when its master is non-selectable")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(FollowsSelection)
                 TEST_METHOD_PROPERTY(L"Description", L"Ensure automation peer follows the text selection as the caret moves")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
