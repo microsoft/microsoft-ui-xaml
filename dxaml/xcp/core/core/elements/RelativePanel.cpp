@@ -3,6 +3,7 @@
 
 #include "precomp.h"
 #include "RelativePanel.h"
+#include <StructPropertyValue.h>
 
 #include "XamlTraceLogging.h"
 
@@ -137,9 +138,7 @@ XTHICKNESS CRelativePanel::GetBorderThickness() const
 {
     if(!IsPropertyDefaultByIndex(KnownPropertyIndex::RelativePanel_BorderThickness))
     {
-        CValue result;
-        VERIFYHR(GetValueByIndex(KnownPropertyIndex::RelativePanel_BorderThickness, &result));
-        return *(result.AsThickness());
+        return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::RelativePanel_BorderThickness);
     }
     else
     {
@@ -150,18 +149,14 @@ XTHICKNESS CRelativePanel::GetBorderThickness() const
 
 XTHICKNESS CRelativePanel::GetPadding() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::RelativePanel_Padding, &result));
-    return *(result.AsThickness());
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::RelativePanel_Padding);
 }
 
 XCORNERRADIUS CRelativePanel::GetCornerRadius() const
 {
     if(!IsPropertyDefaultByIndex(KnownPropertyIndex::RelativePanel_CornerRadius))
     {
-        CValue result;
-        VERIFYHR(GetValueByIndex(KnownPropertyIndex::RelativePanel_CornerRadius, &result));
-        return *(result.AsCornerRadius());
+        return PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*this, KnownPropertyIndex::RelativePanel_CornerRadius);
     }
     else
     {
