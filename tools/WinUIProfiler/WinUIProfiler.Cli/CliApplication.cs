@@ -94,7 +94,9 @@ internal static partial class CliApplication
                      TextureGraphicsObjectId. --count defaults to 1000; 0 reads all.
           animations Lists the storyboards running at the end of the recording (ActiveStoryboards), longest running
                      first, with the timelines in each, from the runtime's StoryboardActivity and AnimationActivity
-                     bookkeeping. --storyboard prints one storyboard, its timelines and its lifecycle records.
+                     bookkeeping. They are candidates to investigate: the bookkeeping doesn't record which storyboard
+                     made the UI thread request a frame. --storyboard prints one storyboard, its timelines and its
+                     lifecycle records.
           latency    Lists existing frame/scenario intervals or analyzes a selected interval on its UI thread.
                      CPU Precise is public; CPA requires the internal module. See latency --help.
           compare-runs  Compares explicitly selected regions or ticks in saved SQLite recordings, retaining each run.

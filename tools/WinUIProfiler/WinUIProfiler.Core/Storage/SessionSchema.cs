@@ -1383,7 +1383,8 @@ internal static class SessionSchema
     private const string ActiveStoryboardsView = """
         CREATE VIEW ActiveStoryboards AS
         -- The storyboards running: their latest state is Active and no ancestor storyboard holds their clock
-        -- (HeldByStoryboardId), so they keep asking the UI thread for frames. EndMs is the end of the recording (its latest
+        -- (HeldByStoryboardId). They are candidates to investigate for a VSync leak, not causes: the bookkeeping doesn't
+        -- record which storyboard, if any, made the UI thread request a frame. EndMs is the end of the recording (its latest
         -- event, at EndQpc); ActiveForMs how long since ActiveSinceMs and SinceObservedMs how long since its latest
         -- observation, both to EndMs. A running storyboard is observed about once a second, so a larger SinceObservedMs means
         -- it hasn't ticked lately or its records were omitted (OmittedEvents).
