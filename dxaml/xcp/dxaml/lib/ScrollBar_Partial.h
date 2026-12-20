@@ -252,6 +252,9 @@ namespace DirectUI
             // Update track based on panning or mouse activity
             _Check_return_ HRESULT RefreshTrackLayout();
 
+            // Snaps the NoIndicator state entered when the template is applied to its end.
+            _Check_return_ HRESULT SnapNoIndicatorStateToEnd();
+
             //Update scrollbar visibility based on what input device is active and the orientation
             //of the ScrollBar.
             _Check_return_ HRESULT UpdateScrollBarVisibility();

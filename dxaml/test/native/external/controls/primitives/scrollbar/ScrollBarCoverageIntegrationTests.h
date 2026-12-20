@@ -40,6 +40,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(DoubleTapIsHandledAndPeerReportsOrientation)
             TEST_METHOD_PROPERTY(L"Description", L"A mouse double-click on a ScrollBar marks DoubleTapped handled; ScrollBarAutomationPeer reports the ScrollBar orientation; the Orientation and ViewportSize identifiers address the typed properties.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(AutoHiddenIndicatorRootsCollapseOnFirstFrame)
+            TEST_METHOD_PROPERTY(L"Description", L"With auto-hiding scroll bars, a vertical ScrollBar that applies its template in NoIndicator has VerticalRoot and VerticalPanningRoot collapsed on the first rendered frame when PerfOptIn is on (visible until the NoIndicator storyboard ends when it is off). Showing the mouse indicator afterwards shows and lays out the thumb, and hiding it collapses VerticalRoot again.")
+            TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{true,false}")
+        END_TEST_METHOD()
     };
 
 } } } } } } }

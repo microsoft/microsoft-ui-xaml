@@ -11,6 +11,10 @@
 #include <TestCleanupWrapper.h>
 #include <ControlHelper.h>
 #include <DisableErrorReportingScopeGuard.h>
+#include <roapi.h>
+#include <wrl/client.h>
+#include <wrl/wrappers/corewrappers.h>
+#include <windows.ui.viewmanagement.h>
 
 #undef GetClassName // Conflicts with automation peer method of the same name
 
@@ -61,6 +65,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             loadedEvent->WaitForDefault();
             TestServices::WindowHelper->WaitForIdle();
             return root;
+        }
+
+        // ABI::Windows::UI::ViewManagement::IUISettings5 (UniversalApiContract 8), which this project's contract version
+        // does not declare; only the first method is used.
+        struct __declspec(uuid("5349d588-0cb5-5f05-bd34-706b3231f0bd")) __declspec(novtable) IUISettings5AutoHide : public IInspectable
+        {
+            virtual HRESULT STDMETHODCALLTYPE get_AutoHideScrollBars(boolean* value) = 0;
+        };
+
+        // The setting ScrollBar reads to start in NoIndicator: UISettings.AutoHideScrollBars, or the DynamicScrollbars
+        // registry value (default on) where IUISettings5 is not available.
+        bool AreScrollBarsAutoHidden()
+        {
+            ::Microsoft::WRL::ComPtr<IInspectable> inspectable;
+            VERIFY_SUCCEEDED(::RoActivateInstance(::Microsoft::WRL::Wrappers::HStringReference(RuntimeClass_Windows_UI_ViewManagement_UISettings).Get(), &inspectable));
+            ::Microsoft::WRL::ComPtr<IUISettings5AutoHide> settings5;
+            if (inspectable && SUCCEEDED(inspectable.As(&settings5)))
+            {
+                boolean autoHide = TRUE;
+                VERIFY_SUCCEEDED(settings5->get_AutoHideScrollBars(&autoHide));
+                return !!autoHide;
+            }
+            DWORD value = 0;
+            DWORD size = sizeof(value);
+            return ::RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Accessibility", L"DynamicScrollbars", RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS || value != 0;
         }
     }
 
@@ -577,6 +606,121 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 }
                 VERIFY_IS_TRUE(insideScrollBar);
                 VERIFY_IS_TRUE(tapLog->doubleTaps[1].second);
+            }
+        });
+    }
+
+    void ScrollBarCoverageIntegrationTests::AutoHiddenIndicatorRootsCollapseOnFirstFrame()
+    {
+        // ScrollBar applies its template in NoIndicator only when scroll bars auto-hide.
+        if (!AreScrollBarsAutoHidden())
+        {
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"Windows 'Always show scrollbars' is enabled (UISettings.AutoHideScrollBars is false); a ScrollBar starts in MouseIndicator.");
+            return;
+        }
+
+        bool perfOptIn = true;
+        {
+            WEX::Common::String value;
+            if (SUCCEEDED(WEX::TestExecution::TestData::TryGetValue(L"PerfOptIn", value)))
+            {
+                perfOptIn = (value.CompareNoCase(L"true") == 0);
+            }
+        }
+
+        TestCleanupWrapper cleanup([]()
+        {
+            TestServices::WindowHelper->SetPostTickCallback(nullptr);
+        });
+
+        struct FirstFrame
+        {
+            bool recorded = false;
+            xaml::Visibility verticalRoot = xaml::Visibility::Visible;
+            xaml::Visibility verticalPanningRoot = xaml::Visibility::Visible;
+        };
+        auto firstFrame = std::make_shared<FirstFrame>();
+        auto recordedEvent = std::make_shared<Event>();
+        xaml_primitives::ScrollBar^ scrollBar = nullptr;
+
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 400));
+        RunOnUIThread([&]()
+        {
+            auto root = safe_cast<xaml::FrameworkElement^>(xaml_markup::XamlReader::Load(
+                L"<Grid " XAML_NAMESPACES L" Width='400' Height='400' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <ScrollBar x:Name='vertical' Orientation='Vertical' Height='300' HorizontalAlignment='Right' VerticalAlignment='Top'"
+                L"             Minimum='0' Maximum='100' ViewportSize='20'/>"
+                L"</Grid>"));
+            scrollBar = safe_cast<xaml_primitives::ScrollBar^>(root->FindName(L"vertical"));
+            auto target = scrollBar;
+
+            // Runs after each frame is rendered. The first frame that finds the template parts is the one in which the
+            // ScrollBar applied its template and started its NoIndicator storyboard.
+            TestServices::WindowHelper->SetPostTickCallback(ref new PostTickCallback([firstFrame, recordedEvent, target]()
+            {
+                if (firstFrame->recorded)
+                {
+                    return;
+                }
+                auto verticalRoot = dynamic_cast<xaml::UIElement^>(TreeHelper::GetVisualChildByName(target, L"VerticalRoot"));
+                auto verticalPanningRoot = dynamic_cast<xaml::UIElement^>(TreeHelper::GetVisualChildByName(target, L"VerticalPanningRoot"));
+                if (verticalRoot && verticalPanningRoot)
+                {
+                    firstFrame->verticalRoot = verticalRoot->Visibility;
+                    firstFrame->verticalPanningRoot = verticalPanningRoot->Visibility;
+                    firstFrame->recorded = true;
+                    recordedEvent->Set();
+                }
+            }));
+
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        recordedEvent->WaitForDefault();
+        TestServices::WindowHelper->SetPostTickCallback(nullptr);
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"PerfOptIn %s, first frame: VerticalRoot %d, VerticalPanningRoot %d",
+            perfOptIn ? L"on" : L"off", static_cast<int>(firstFrame->verticalRoot), static_cast<int>(firstFrame->verticalPanningRoot));
+        VERIFY_IS_TRUE(firstFrame->recorded);
+        // With PerfOptIn on, the transparent indicator parts are never in the rendered frame, so they are not rasterized.
+        const xaml::Visibility expected = perfOptIn ? xaml::Visibility::Collapsed : xaml::Visibility::Visible;
+        VERIFY_ARE_EQUAL(expected, firstFrame->verticalRoot);
+        VERIFY_ARE_EQUAL(expected, firstFrame->verticalPanningRoot);
+
+        RunOnUIThread([&]()
+        {
+            auto verticalRoot = dynamic_cast<xaml::UIElement^>(TreeHelper::GetVisualChildByName(scrollBar, L"VerticalRoot"));
+            VERIFY_IS_NOT_NULL(verticalRoot);
+            VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, verticalRoot->Visibility);
+            scrollBar->IndicatorMode = xaml_primitives::ScrollingIndicatorMode::MouseIndicator;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto verticalRoot = dynamic_cast<xaml::UIElement^>(TreeHelper::GetVisualChildByName(scrollBar, L"VerticalRoot"));
+            auto thumb = dynamic_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(scrollBar, L"VerticalThumb"));
+            VERIFY_IS_NOT_NULL(verticalRoot);
+            VERIFY_IS_NOT_NULL(thumb);
+            if (verticalRoot && thumb)
+            {
+                LOG_OUTPUT(L"MouseIndicator: VerticalRoot %d, thumb opacity %f, thumb height %f",
+                    static_cast<int>(verticalRoot->Visibility), thumb->Opacity, thumb->ActualHeight);
+                VERIFY_ARE_EQUAL(xaml::Visibility::Visible, verticalRoot->Visibility);
+                VERIFY_ARE_EQUAL(1.0, thumb->Opacity);
+                VERIFY_IS_GREATER_THAN(thumb->ActualHeight, 0.0);
+            }
+            scrollBar->IndicatorMode = xaml_primitives::ScrollingIndicatorMode::None;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto verticalRoot = dynamic_cast<xaml::UIElement^>(TreeHelper::GetVisualChildByName(scrollBar, L"VerticalRoot"));
+            VERIFY_IS_NOT_NULL(verticalRoot);
+            if (verticalRoot)
+            {
+                VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, verticalRoot->Visibility);
             }
         });
     }

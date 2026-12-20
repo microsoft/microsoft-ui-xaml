@@ -10,6 +10,7 @@
 #include "AutomationProperties.h"
 #include "localizedResource.h"
 #include "LayoutCycleDebugSettings.h"
+#include <PerfOptIn.h>
 
 #pragma warning(disable:4267) //'var' : conversion from 'size_t' to 'type', possible loss of data
 
@@ -472,9 +473,35 @@ IFACEMETHODIMP ScrollBar::OnApplyTemplate()
     m_suspendVisualStateUpdates = FALSE;
     IFC(ChangeVisualState(false));
 
+    if (IsPerfOptInEnabled())
+    {
+        IFC(SnapNoIndicatorStateToEnd());
+    }
+
 Cleanup:
     m_suspendVisualStateUpdates = FALSE;
     RRETURN(hr);
+}
+
+// When the template is applied while no indicator shows, the NoIndicator storyboard fades out parts that
+// are already transparent and then collapses the indicator roots. While that storyboard runs, its opacity
+// animations make the render walk draw the transparent parts, so their shapes are rasterized and the masks
+// are kept after the roots collapse. Going to NoIndicator again without transitions snaps the storyboard to
+// its end before the frame is rendered, so the hidden parts are drawn only once an indicator shows.
+_Check_return_ HRESULT ScrollBar::SnapNoIndicatorStateToEnd()
+{
+    xaml_primitives::ScrollingIndicatorMode scrollingIndicator = xaml_primitives::ScrollingIndicatorMode_None;
+    BOOLEAN isIgnored = FALSE;
+
+    IFC_RETURN(get_IndicatorMode(&scrollingIndicator));
+
+    // Same condition as the NoIndicator branch of ChangeVisualState.
+    if (m_blockIndicators || (IsConscious() && scrollingIndicator == xaml_primitives::ScrollingIndicatorMode_None))
+    {
+        IFC_RETURN(GoToState(false /* useTransitions */, L"NoIndicator", &isIgnored));
+    }
+
+    return S_OK;
 }
 
 // Retrieves a reference to a child template object given its name
