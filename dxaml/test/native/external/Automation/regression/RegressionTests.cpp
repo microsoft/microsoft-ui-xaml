@@ -372,6 +372,579 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     }
 
+    void RegressionTests::ValidateModernItemPeerContainers()
+    {
+        TestCleanupWrapper cleanup;
+        for (int controlType = 0; controlType < 3; ++controlType)
+        {
+            xaml_controls::ListViewBase^ list = nullptr;
+            Platform::Collections::Vector<Platform::Object^>^ items = nullptr;
+            xaml_automation_peers::AutomationPeer^ peer = nullptr;
+            xaml_automation_peers::AutomationPeer^ sharedPeer = nullptr;
+            xaml::UIElement^ duplicateContainer = nullptr;
+            xaml_automation_peers::ItemAutomationPeer^ movedItemPeer = nullptr;
+            xaml::UIElement^ recycledContainer = nullptr;
+            xaml_automation_peers::AutomationPeer^ recycledContainerPeer = nullptr;
+
+            auto createItems = [](const wchar_t* prefix)
+            {
+                auto result = ref new Platform::Collections::Vector<Platform::Object^>();
+                for (int i = 0; i < 80; ++i)
+                {
+                    result->Append(ref new RegressionDataItem(ref new Platform::String((std::wstring(prefix) + std::to_wstring(i)).c_str())));
+                }
+                return result;
+            };
+
+            // Each published item peer is the events source of the container that holds its item, in container order.
+            auto validateContainers = [&]()
+            {
+                ValidateItemPeerChildren(peer, true);
+                auto children = peer->GetChildren();
+                VERIFY_IS_TRUE(children->Size > 0);
+                int previousIndex = -1;
+                for (xaml_automation_peers::AutomationPeer^ child : children)
+                {
+                    auto itemPeer = dynamic_cast<xaml_automation_peers::ItemAutomationPeer^>(child);
+                    VERIFY_IS_NOT_NULL(itemPeer);
+                    if (!itemPeer)
+                    {
+                        continue;
+                    }
+                    auto container = dynamic_cast<xaml::UIElement^>(list->ContainerFromItem(itemPeer->Item));
+                    VERIFY_IS_NOT_NULL(container);
+                    if (!container)
+                    {
+                        continue;
+                    }
+                    const int index = list->IndexFromContainer(container);
+                    VERIFY_IS_TRUE(index > previousIndex);
+                    previousIndex = index;
+                    auto containerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(container);
+                    VERIFY_IS_NOT_NULL(containerPeer);
+                    if (containerPeer)
+                    {
+                        VERIFY_IS_TRUE(AreSamePeer(containerPeer->EventsSource, itemPeer));
+                    }
+                }
+            };
+
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"Modern item peer container case: control=%d", controlType);
+                switch (controlType)
+                {
+                case 0:
+                    list = ref new xaml_controls::ListView();
+                    break;
+                case 1:
+                    list = ref new xaml_controls::GridView();
+                    break;
+                case 2:
+                    list = ref new RegressionListView();
+                    break;
+                }
+                list->Width = 400;
+                list->Height = 300;
+                items = createItems(L"item");
+                // The same object at two indexes shares one peer.
+                items->SetAt(7, items->GetAt(6));
+                list->ItemsSource = items;
+                auto root = ref new xaml_controls::Grid();
+                root->Children->Append(list);
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(list);
+                VERIFY_IS_NOT_NULL(peer);
+                validateContainers();
+                validateContainers();
+
+                // The object at indexes 6 and 7 has one published peer. As with the reverse lookup, only its first
+                // container forwards to it.
+                for (xaml_automation_peers::AutomationPeer^ child : peer->GetChildren())
+                {
+                    auto itemPeer = dynamic_cast<xaml_automation_peers::ItemAutomationPeer^>(child);
+                    if (itemPeer && AreSamePeer(itemPeer->Item, items->GetAt(6)))
+                    {
+                        sharedPeer = itemPeer;
+                    }
+                }
+                VERIFY_IS_NOT_NULL(sharedPeer);
+                auto firstContainerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(
+                    safe_cast<xaml::UIElement^>(list->ContainerFromIndex(6)));
+                VERIFY_IS_TRUE(AreSamePeer(firstContainerPeer->EventsSource, sharedPeer));
+                duplicateContainer = safe_cast<xaml::UIElement^>(list->ContainerFromIndex(7));
+                VERIFY_IS_FALSE(AreSamePeer(
+                    xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(duplicateContainer)->EventsSource, sharedPeer));
+
+                // Replacing the second occurrence recycles its container for another item.
+                items->SetAt(7, ref new RegressionDataItem(L"replaced7"));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                validateContainers();
+                VERIFY_IS_FALSE(AreSamePeer(
+                    xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(duplicateContainer)->EventsSource, sharedPeer));
+
+                // Replacing an item with itself moves it to a new container and recycles the one it was in, as when an
+                // item is scrolled out and back into another container. The recycled container keeps forwarding to the
+                // item's peer until something links it again.
+                for (xaml_automation_peers::AutomationPeer^ child : peer->GetChildren())
+                {
+                    auto itemPeer = dynamic_cast<xaml_automation_peers::ItemAutomationPeer^>(child);
+                    if (itemPeer && AreSamePeer(itemPeer->Item, items->GetAt(2)))
+                    {
+                        movedItemPeer = itemPeer;
+                    }
+                }
+                VERIFY_IS_NOT_NULL(movedItemPeer);
+                recycledContainer = safe_cast<xaml::UIElement^>(list->ContainerFromIndex(2));
+                recycledContainerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(recycledContainer);
+                VERIFY_IS_TRUE(AreSamePeer(recycledContainerPeer->EventsSource, movedItemPeer));
+                items->SetAt(2, items->GetAt(2));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto movedContainer = safe_cast<xaml::UIElement^>(list->ContainerFromIndex(2));
+                VERIFY_IS_FALSE(AreSamePeer(movedContainer, recycledContainer), L"The item moved to another container.");
+                // The walk links the new container and unlinks the recycled one, which no longer holds the item.
+                for (int walk = 0; walk < 2; ++walk)
+                {
+                    validateContainers();
+                    unsigned int index = 0;
+                    VERIFY_IS_TRUE(peer->GetChildren()->IndexOf(movedItemPeer, &index), L"The item keeps its peer.");
+                    VERIFY_IS_TRUE(AreSamePeer(
+                        xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(movedContainer)->EventsSource, movedItemPeer));
+                    VERIFY_IS_FALSE(AreSamePeer(recycledContainerPeer->EventsSource, movedItemPeer), L"The recycled container no longer forwards to the item's peer.");
+                }
+
+                // Recycle containers and change items before the next enumeration.
+                items->SetAt(3, ref new RegressionDataItem(L"replaced"));
+                items->RemoveAt(0);
+                items->Append(ref new RegressionDataItem(L"appended"));
+                list->ScrollIntoView(items->GetAt(items->Size - 1));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                validateContainers();
+                list->ScrollIntoView(items->GetAt(0));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                validateContainers();
+                list->ItemsSource = createItems(L"other");
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                validateContainers();
+                TestServices::WindowHelper->WindowContent = nullptr;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        // An item peer parented to another list's peer still resolves its container through that peer.
+        RegressionListView^ list = nullptr;
+        xaml_controls::ListView^ otherList = nullptr;
+        auto items = ref new Platform::Collections::Vector<Platform::Object^>();
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Modern item peer container case: item peers parented to another list");
+            for (int i = 0; i < 6; ++i)
+            {
+                items->Append(ref new RegressionDataItem(ref new Platform::String((L"shared" + std::to_wstring(i)).c_str())));
+            }
+            list = ref new RegressionListView();
+            otherList = ref new xaml_controls::ListView();
+            auto root = ref new xaml_controls::StackPanel();
+            auto addList = [&](xaml_controls::ListView^ control)
+            {
+                control->Width = 400;
+                control->Height = 300;
+                control->ItemsSource = items;
+                root->Children->Append(control);
+            };
+            addList(list);
+            addList(otherList);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto peer = safe_cast<RegressionListViewAutomationPeer^>(xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(list));
+            peer->ItemPeerParent = safe_cast<xaml_automation_peers::ListViewBaseAutomationPeer^>(
+                xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(otherList));
+            auto children = peer->GetChildren();
+            VERIFY_ARE_EQUAL(items->Size, children->Size);
+            for (xaml_automation_peers::AutomationPeer^ child : children)
+            {
+                auto itemPeer = safe_cast<xaml_automation_peers::ItemAutomationPeer^>(child);
+                auto otherContainerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(
+                    safe_cast<xaml::UIElement^>(otherList->ContainerFromItem(itemPeer->Item)));
+                auto ownContainerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(
+                    safe_cast<xaml::UIElement^>(list->ContainerFromItem(itemPeer->Item)));
+                VERIFY_IS_TRUE(AreSamePeer(otherContainerPeer->EventsSource, itemPeer));
+                VERIFY_IS_NULL(ownContainerPeer->EventsSource);
+            }
+            TestServices::WindowHelper->WindowContent = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // App code that runs while an item's peer is created can replace the item, which recycles the container the
+        // enumeration got the item from. The peer must not be attached to that stale container.
+        RegressionListView^ replacingList = nullptr;
+        Platform::Collections::Vector<Platform::Object^>^ replacingItems = nullptr;
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Modern item peer container case: item replaced while its peer is created");
+            replacingList = ref new RegressionListView();
+            replacingList->Width = 400;
+            replacingList->Height = 300;
+            replacingItems = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int i = 0; i < 6; ++i)
+            {
+                replacingItems->Append(ref new RegressionDataItem(ref new Platform::String((L"replacing" + std::to_wstring(i)).c_str())));
+            }
+            replacingList->ItemsSource = replacingItems;
+            auto root = ref new xaml_controls::Grid();
+            root->Children->Append(replacingList);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto listPeer = safe_cast<RegressionListViewAutomationPeer^>(xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(replacingList));
+            Platform::Object^ replacedItem = replacingItems->GetAt(2);
+            xaml_automation_peers::ItemAutomationPeer^ createdPeer = nullptr;
+            xaml::UIElement^ staleContainer = nullptr;
+            listPeer->ItemPeerCreated = ref new RegressionItemPeerCallback([&](xaml_automation_peers::ItemAutomationPeer^ itemPeer)
+            {
+                if (!createdPeer && AreSamePeer(itemPeer->Item, replacedItem))
+                {
+                    createdPeer = itemPeer;
+                    staleContainer = safe_cast<xaml::UIElement^>(replacingList->ContainerFromIndex(2));
+                    replacingItems->SetAt(2, ref new RegressionDataItem(L"replacement"));
+                }
+            });
+            auto children = listPeer->GetChildren();
+            listPeer->ItemPeerCreated = nullptr;
+
+            VERIFY_IS_NOT_NULL(createdPeer);
+            VERIFY_IS_NOT_NULL(staleContainer);
+            VERIFY_IS_FALSE(AreSamePeer(replacingList->ItemFromContainer(staleContainer), replacedItem), L"Replacing the item unlinked the enumerated container.");
+            VERIFY_IS_FALSE(AreSamePeer(xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(staleContainer)->EventsSource, createdPeer));
+            // The replaced item has no container any more, so its peer is not published.
+            VERIFY_ARE_EQUAL(replacingItems->Size - 1, children->Size);
+            for (xaml_automation_peers::AutomationPeer^ child : children)
+            {
+                VERIFY_IS_FALSE(AreSamePeer(child, createdPeer));
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // The next enumeration publishes every item, the replacement included, from its own container.
+            auto listPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(replacingList);
+            auto children = listPeer->GetChildren();
+            VERIFY_ARE_EQUAL(replacingItems->Size, children->Size);
+            for (unsigned int i = 0; i < children->Size; ++i)
+            {
+                auto itemPeer = safe_cast<xaml_automation_peers::ItemAutomationPeer^>(children->GetAt(i));
+                VERIFY_IS_TRUE(AreSamePeer(itemPeer->Item, replacingItems->GetAt(i)));
+                auto containerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(
+                    safe_cast<xaml::UIElement^>(replacingList->ContainerFromIndex(i)));
+                VERIFY_IS_TRUE(AreSamePeer(containerPeer->EventsSource, itemPeer));
+            }
+            TestServices::WindowHelper->WindowContent = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Each group's header walk links the container of an item that is repeated across groups. One occurrence of
+        // shared item 1 and then one of shared item 2 is removed: walking only the group that still holds the item must
+        // unlink the recycled container while the peer stays published. Shared item 0 is then removed from both groups:
+        // releasing its peer must clear the link in every group, not just the one the reverse lookup resolves the item to.
+        // Items are removed rather than replaced, so no container is generated that could reuse a recycled one.
+        xaml_controls::GridView^ groupedList = nullptr;
+        xaml::Data::CollectionViewSource^ groupedView = nullptr;
+        Platform::Collections::Vector<Platform::Object^>^ groups = nullptr;
+        const int sharedCount = 3;
+        const int groupSize = sharedCount + 2;
+        std::vector<Platform::Object^> sharedItems;
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Modern item peer container case: items repeated across groups");
+            for (int shared = 0; shared < sharedCount; ++shared)
+            {
+                sharedItems.push_back(ref new RegressionDataItem(ref new Platform::String((L"shared" + std::to_wstring(shared)).c_str())));
+            }
+            groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int group = 0; group < 2; ++group)
+            {
+                auto groupItems = ref new Platform::Collections::Vector<Platform::Object^>();
+                groupItems->Append(ref new RegressionDataItem(ref new Platform::String((L"group" + std::to_wstring(group) + L"first").c_str())));
+                for (Platform::Object^ sharedItem : sharedItems)
+                {
+                    groupItems->Append(sharedItem);
+                }
+                groupItems->Append(ref new RegressionDataItem(ref new Platform::String((L"group" + std::to_wstring(group) + L"last").c_str())));
+                groups->Append(groupItems);
+            }
+            groupedView = ref new xaml::Data::CollectionViewSource();
+            groupedView->IsSourceGrouped = true;
+            groupedView->Source = groups;
+            groupedList = ref new xaml_controls::GridView();
+            groupedList->Width = 400;
+            groupedList->Height = 600;
+            groupedList->ItemsSource = groupedView->View;
+            // Removed items' containers are recycled without a remove animation.
+            groupedList->ItemContainerTransitions = ref new ::Microsoft::UI::Xaml::Media::Animation::TransitionCollection();
+            auto style = ref new xaml_controls::GroupStyle();
+            style->HeaderTemplate = safe_cast<xaml::DataTemplate^>(xaml::Markup::XamlReader::Load(
+                L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='Group header' /></DataTemplate>"));
+            groupedList->GroupStyle->Append(style);
+            auto root = ref new xaml_controls::Grid();
+            root->Children->Append(groupedList);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Per shared item, its one peer and its container and container peer in each group; and each group's header peer.
+        std::vector<xaml_automation_peers::ItemAutomationPeer^> sharedPeers(sharedCount);
+        std::vector<std::vector<xaml::UIElement^>> sharedContainers(sharedCount);
+        std::vector<std::vector<xaml_automation_peers::AutomationPeer^>> sharedContainerPeers(sharedCount);
+        std::vector<xaml_automation_peers::AutomationPeer^> headerPeers;
+        auto countShared = [&](xaml_automation_peers::AutomationPeer^ headerPeer, int shared)
+        {
+            unsigned int count = 0;
+            for (xaml_automation_peers::AutomationPeer^ child : headerPeer->GetChildren())
+            {
+                count += AreSamePeer(child, sharedPeers[shared]) ? 1 : 0;
+            }
+            return count;
+        };
+        RunOnUIThread([&]()
+        {
+            // Walk each group without enumerating the list, as a client that navigates into the groups does.
+            for (int group = 0; group < 2; ++group)
+            {
+                for (int shared = 0; shared < sharedCount; ++shared)
+                {
+                    auto container = safe_cast<xaml::UIElement^>(groupedList->ContainerFromIndex(group * groupSize + 1 + shared));
+                    VERIFY_IS_NOT_NULL(container);
+                    VERIFY_IS_TRUE(AreSamePeer(groupedList->ItemFromContainer(container), sharedItems[shared]));
+                    sharedContainers[shared].push_back(container);
+                    sharedContainerPeers[shared].push_back(xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(container));
+                }
+                auto headerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(
+                    safe_cast<xaml::UIElement^>(groupedList->GroupHeaderContainerFromItemContainer(groupedList->ContainerFromIndex(group * groupSize))));
+                VERIFY_IS_NOT_NULL(headerPeer);
+                headerPeers.push_back(headerPeer);
+                std::vector<unsigned int> counts(sharedCount);
+                for (xaml_automation_peers::AutomationPeer^ child : headerPeer->GetChildren())
+                {
+                    auto itemPeer = dynamic_cast<xaml_automation_peers::ItemAutomationPeer^>(child);
+                    for (int shared = 0; itemPeer && shared < sharedCount; ++shared)
+                    {
+                        if (AreSamePeer(itemPeer->Item, sharedItems[shared]))
+                        {
+                            ++counts[shared];
+                            if (!sharedPeers[shared])
+                            {
+                                sharedPeers[shared] = itemPeer;
+                            }
+                            VERIFY_IS_TRUE(AreSamePeer(itemPeer, sharedPeers[shared]), L"Both groups publish the item's one peer.");
+                        }
+                    }
+                }
+                for (int shared = 0; shared < sharedCount; ++shared)
+                {
+                    VERIFY_ARE_EQUAL(1u, counts[shared]);
+                }
+            }
+            for (int shared = 0; shared < sharedCount; ++shared)
+            {
+                VERIFY_IS_NOT_NULL(sharedPeers[shared]);
+                for (xaml_automation_peers::AutomationPeer^ containerPeer : sharedContainerPeers[shared])
+                {
+                    VERIFY_IS_TRUE(AreSamePeer(containerPeer->EventsSource, sharedPeers[shared]), L"Each group links its own container.");
+                }
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto removeShared = [&](int shared, int group)
+        {
+            auto groupItems = safe_cast<Platform::Collections::Vector<Platform::Object^>^>(groups->GetAt(group));
+            unsigned int index = 0;
+            VERIFY_IS_TRUE(groupItems->IndexOf(sharedItems[shared], &index));
+            groupItems->RemoveAt(index);
+        };
+
+        // { shared item, group it is removed from }. The initial walks remembered the first group's containers inline and
+        // the second group's in the vector, so the first case walks the inline container's group while a vector entry is
+        // recycled, and the second walks the vector entry's group while the inline container is recycled.
+        const int removals[2][2] = { { 1, 1 }, { 2, 0 } };
+        for (const auto& removal : removals)
+        {
+            const int shared = removal[0];
+            const int removedGroup = removal[1];
+            const int walkedGroup = 1 - removedGroup;
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"Shared item %d removed from group %d; group %d walked", shared, removedGroup, walkedGroup);
+                removeShared(shared, removedGroup);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                // Before any walk, the recycled container no longer holds the item but still forwards to its peer.
+                VERIFY_IS_FALSE(AreSamePeer(groupedList->ItemFromContainer(sharedContainers[shared][removedGroup]), sharedItems[shared]));
+                VERIFY_IS_TRUE(AreSamePeer(sharedContainerPeers[shared][removedGroup]->EventsSource, sharedPeers[shared]),
+                    L"The recycled container still forwards before the walk.");
+                for (int walk = 0; walk < 2; ++walk)
+                {
+                    VERIFY_ARE_EQUAL(1u, countShared(headerPeers[walkedGroup], shared));
+                    VERIFY_IS_FALSE(AreSamePeer(sharedContainerPeers[shared][removedGroup]->EventsSource, sharedPeers[shared]),
+                        L"Walking the other group unlinked the recycled container.");
+                    VERIFY_IS_TRUE(AreSamePeer(sharedContainerPeers[shared][walkedGroup]->EventsSource, sharedPeers[shared]));
+                }
+                VERIFY_IS_NOT_NULL(sharedPeers[shared]->Item);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        RunOnUIThread([&]()
+        {
+            removeShared(0, 0);
+            removeShared(0, 1);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            for (xaml_automation_peers::AutomationPeer^ containerPeer : sharedContainerPeers[0])
+            {
+                VERIFY_IS_TRUE(AreSamePeer(containerPeer->EventsSource, sharedPeers[0]), L"The recycled containers still forward before the enumeration.");
+            }
+            // The next list enumeration no longer finds the item, so it releases the item's peer.
+            auto listPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(groupedList);
+            listPeer->GetChildren();
+            VERIFY_IS_NULL(sharedPeers[0]->Item, L"The peer of the dropped item was released.");
+            for (xaml_automation_peers::AutomationPeer^ containerPeer : sharedContainerPeers[0])
+            {
+                VERIFY_IS_FALSE(AreSamePeer(containerPeer->EventsSource, sharedPeers[0]), L"No container still forwards to the released peer.");
+            }
+            TestServices::WindowHelper->WindowContent = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // A group header's first walk creates its containers' automation peers after checking what each container holds.
+        // A container's OnCreateAutomationPeer can replace its item, which recycles the container; the replaced item's
+        // peer must not be linked to it.
+        RegressionContainerListView^ containerList = nullptr;
+        xaml::Data::CollectionViewSource^ containerView = nullptr;
+        Platform::Collections::Vector<Platform::Object^>^ containerGroup = nullptr;
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Modern item peer container case: item replaced while its container's peer is created");
+            containerGroup = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int i = 0; i < 4; ++i)
+            {
+                containerGroup->Append(ref new RegressionDataItem(ref new Platform::String((L"container" + std::to_wstring(i)).c_str())));
+            }
+            auto containerGroups = ref new Platform::Collections::Vector<Platform::Object^>();
+            containerGroups->Append(containerGroup);
+            containerView = ref new xaml::Data::CollectionViewSource();
+            containerView->IsSourceGrouped = true;
+            containerView->Source = containerGroups;
+            containerList = ref new RegressionContainerListView();
+            containerList->Width = 400;
+            containerList->Height = 600;
+            containerList->ItemsSource = containerView->View;
+            auto style = ref new xaml_controls::GroupStyle();
+            style->HeaderTemplate = safe_cast<xaml::DataTemplate^>(xaml::Markup::XamlReader::Load(
+                L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='Group header' /></DataTemplate>"));
+            containerList->GroupStyle->Append(style);
+            auto root = ref new xaml_controls::Grid();
+            root->Children->Append(containerList);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            Platform::Object^ replacedItem = containerGroup->GetAt(2);
+            auto staleContainer = safe_cast<xaml::UIElement^>(containerList->ContainerFromIndex(2));
+            VERIFY_IS_NOT_NULL(staleContainer);
+            bool replaced = false;
+            containerList->ContainerPeerCreating = [&](xaml_controls::ListViewItem^ container)
+            {
+                if (!replaced && AreSamePeer(container, staleContainer))
+                {
+                    replaced = true;
+                    containerGroup->SetAt(2, ref new RegressionDataItem(L"containerReplacement"));
+                }
+            };
+            auto headerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(
+                safe_cast<xaml::UIElement^>(containerList->GroupHeaderContainerFromItemContainer(staleContainer)));
+            VERIFY_IS_NOT_NULL(headerPeer);
+            auto children = headerPeer->GetChildren();
+            containerList->ContainerPeerCreating = nullptr;
+
+            VERIFY_IS_TRUE(replaced, L"The walk created the container's peer after checking its item.");
+            VERIFY_IS_FALSE(AreSamePeer(containerList->ItemFromContainer(staleContainer), replacedItem), L"Replacing the item unlinked the container.");
+            VERIFY_IS_NULL(xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(staleContainer)->EventsSource,
+                L"The replaced item's peer is not linked to the recycled container.");
+            for (xaml_automation_peers::AutomationPeer^ child : children)
+            {
+                auto itemPeer = dynamic_cast<xaml_automation_peers::ItemAutomationPeer^>(child);
+                VERIFY_IS_FALSE(itemPeer != nullptr && AreSamePeer(itemPeer->Item, replacedItem), L"The replaced item has no container, so its peer is not published.");
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // The next walk publishes every item of the group, the replacement included, from its own container.
+            auto headerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(
+                safe_cast<xaml::UIElement^>(containerList->GroupHeaderContainerFromItemContainer(containerList->ContainerFromIndex(0))));
+            unsigned int published = 0;
+            for (xaml_automation_peers::AutomationPeer^ child : headerPeer->GetChildren())
+            {
+                auto itemPeer = dynamic_cast<xaml_automation_peers::ItemAutomationPeer^>(child);
+                if (!itemPeer || published >= containerGroup->Size)
+                {
+                    continue;
+                }
+                VERIFY_IS_TRUE(AreSamePeer(itemPeer->Item, containerGroup->GetAt(published)));
+                auto containerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(
+                    safe_cast<xaml::UIElement^>(containerList->ContainerFromIndex(published)));
+                VERIFY_IS_TRUE(AreSamePeer(containerPeer->EventsSource, itemPeer));
+                ++published;
+            }
+            VERIFY_ARE_EQUAL(containerGroup->Size, published);
+            TestServices::WindowHelper->WindowContent = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
     void RegressionTests::VerifyAutomationFocusAfterSuspend()
     {
         TestCleanupWrapper cleanup;
