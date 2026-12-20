@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using SQLitePCL;
 
@@ -179,18 +180,19 @@ public static partial class SessionFile
         var timelines = owners.Distinct().ToDictionary(owner => owner, _ => new List<AnimationTimeline>());
         if (timelines.Count == 0) return [];
 
-        // A timeline is in a storyboard's current run when both last recorded the same run of their root.
+        // A timeline is in a storyboard's current run when both last recorded the same run of the same root: a nested
+        // storyboard moved to another root can start there with the run number its children had under the old one.
         using var command = Command(connection, transaction, """
             WITH Timelines AS MATERIALIZED (SELECT * FROM AnimationTimelines),
             Owners(Id) AS (SELECT value FROM json_each($owners))
             SELECT o.Id, t.TimelineId, t.ParentTimelineId, t.RootTimelineId, t.Name, t.TargetName, t.PropertyPath,
                 t.AnimationKind, t.LastOperation, t.FirstQpc, t.LastQpc, t.Records, t.OmittedEvents,
-                s.LastRun IS NULL OR t.LastRun IS s.LastRun AS InCurrentRun
+                s.LastRun IS NULL OR (t.RootTimelineId IS s.RootTimelineId AND t.LastRun IS s.LastRun) AS InCurrentRun
             FROM Owners o
             JOIN Timelines t ON t.TimelineId <> o.Id AND (t.ParentTimelineId = o.Id OR t.RootTimelineId = o.Id)
             LEFT JOIN Timelines s ON s.TimelineId = o.Id
             ORDER BY o.Id, InCurrentRun DESC, t.FirstQpc, t.TimelineId
-            """, ("$owners", $"[{string.Join(',', timelines.Keys.Select(StoredId))}]"));
+            """, ("$owners", $"[{string.Join(',', timelines.Keys.Select(id => StoredId(id).ToString(CultureInfo.InvariantCulture)))}]"));
         using var reader = command.ExecuteReader();
         var count = 0;
         while (reader.Read())

@@ -1295,7 +1295,8 @@ internal static class SessionSchema
         -- clears them; null for none. Target and property come together from its latest record that names either, so a
         -- target name cleared on retargeting stays cleared. FirstQpc and LastQpc are the timestamps of FirstMs and LastMs.
         -- LastRun is its root's run generation at that latest non-teardown record: a timeline is in its storyboard's
-        -- current run when their LastRun match, and one removed before a restart keeps an earlier run's.
+        -- current run when their RootTimelineId and LastRun both match, and one removed before a restart, or left behind
+        -- when its storyboard moved to another root, keeps an earlier run's.
         SELECT TimelineId, NULLIF(ParentTimelineId, 0) AS ParentTimelineId, NULLIF(RootTimelineId, 0) AS RootTimelineId, Name,
             TargetName, PropertyPath, AnimationKind, Operation AS LastOperation, FirstMs, Ms AS LastMs, Records, OmittedEvents,
             FirstQpc, Qpc AS LastQpc, LastRun
@@ -1353,14 +1354,16 @@ internal static class SessionSchema
             FROM Records r JOIN Latest l ON l.TimelineId = r.TimelineId AND r.Run IS l.Run
             WHERE r.State = 'Active' GROUP BY r.TimelineId),
         Timelines AS MATERIALIZED (SELECT * FROM AnimationTimelines),
-        -- Each storyboard's ancestors through any timelines, nearest first (bounded, in case of inconsistent records).
-        Ancestors(StoryboardId, AncestorId, Depth) AS (
-            SELECT l.TimelineId, t.ParentTimelineId, 1
+        -- Each storyboard's ancestors through any timelines, nearest first. A walk ends at its nearest holder, the first
+        -- storyboard not Active, or where an inconsistent recording would revisit an ID (Path), never at a fixed depth.
+        Ancestors(StoryboardId, AncestorId, Depth, Path) AS (
+            SELECT l.TimelineId, t.ParentTimelineId, 1, ',' || l.TimelineId || ',' || t.ParentTimelineId || ','
             FROM Latest l JOIN Timelines t ON t.TimelineId = l.TimelineId WHERE t.ParentTimelineId IS NOT NULL
             UNION ALL
-            SELECT a.StoryboardId, t.ParentTimelineId, a.Depth + 1
+            SELECT a.StoryboardId, t.ParentTimelineId, a.Depth + 1, a.Path || t.ParentTimelineId || ','
             FROM Ancestors a JOIN Timelines t ON t.TimelineId = a.AncestorId
-            WHERE t.ParentTimelineId IS NOT NULL AND a.Depth < 64),
+            WHERE t.ParentTimelineId IS NOT NULL AND instr(a.Path, ',' || t.ParentTimelineId || ',') = 0
+                AND NOT EXISTS (SELECT 1 FROM Latest h WHERE h.TimelineId = a.AncestorId AND h.State IS NOT 'Active')),
         Held AS MATERIALIZED (
             SELECT StoryboardId, HeldByStoryboardId, InheritedState FROM (
                 SELECT a.StoryboardId, p.TimelineId AS HeldByStoryboardId, p.State AS InheritedState,

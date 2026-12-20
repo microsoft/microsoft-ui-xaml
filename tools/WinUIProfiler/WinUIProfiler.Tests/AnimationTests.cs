@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using WinUIProfiler.Engine.Events;
 using WinUIProfiler.Engine.Storage;
@@ -24,6 +25,7 @@ internal static class AnimationTests
             KeepsExactIdsAndLatestTimelineContext(Path.Combine(directory, "exact.sqlite"));
             ReadsTimesWithoutAStoredFrequency(Path.Combine(directory, "frequency.sqlite"));
             SeparatesRunsAndHeldStoryboards(Path.Combine(directory, "runs.sqlite"));
+            FindsHoldersAtAnyDepth(Path.Combine(directory, "depth.sqlite"));
             ReportsRecordingsWithoutBookkeeping(Path.Combine(directory, "none.sqlite"));
         }
         finally
@@ -280,20 +282,34 @@ internal static class AnimationTests
             // Teardown reports no parent, root or labels.
             TimelineRecord(700, 5, 0, 0, "Destroyed"));
 
-        var report = SessionFile.ReadActiveAnimations(path);
-        Expect(report is { Storyboards: 2, Timelines: 3 } &&
-            report.Active.Select(row => row.StoryboardId).Order().SequenceEqual([Outer, Nested]) &&
-            SessionFile.ReadAnimationRecords(path, Nested).Count == 5,
-            "IDs above long.MaxValue must stay distinct and exact through the views and readers.");
-        Expect(report.Active.Single(row => row.StoryboardId == Nested) is
-                { Run: 2, ParentTimelineId: null, RootTimelineId: Nested } &&
-            SessionFile.ReadStoryboardTimelines(path, Outer).Select(row => row.TimelineId).SequenceEqual([5UL]),
-            "A nested storyboard started on its own must leave its former parent's tree.");
-        Expect(SessionFile.ReadStoryboardTimelines(path, Nested).Single() is
-                { TimelineId: 5, TargetName: null, PropertyPath: "Width", Label: "Width", ParentTimelineId: Nested,
-                    RootTimelineId: Outer, LastOperation: "Destroyed" },
-            "A cleared target name must stay cleared, and teardown must keep the latest parent, root and labels.");
-        Console.WriteLine("Passed: exact IDs, latest parents and roots, and cleared target names.");
+        var culture = CultureInfo.CurrentCulture;
+        // Its negative sign isn't ASCII: IDs above long.MaxValue, stored as negative INTEGERs, must still reach SQLite intact.
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("ar-SA");
+        try
+        {
+            var report = SessionFile.ReadActiveAnimations(path);
+            Expect(report is { Storyboards: 2, Timelines: 3 } &&
+                report.Active.Select(row => row.StoryboardId).Order().SequenceEqual([Outer, Nested]) &&
+                SessionFile.ReadAnimationRecords(path, Nested).Count == 5,
+                "IDs above long.MaxValue must stay distinct and exact through the views and readers.");
+            Expect(report.Active.Single(row => row.StoryboardId == Nested) is
+                    { Run: 2, ParentTimelineId: null, RootTimelineId: Nested } &&
+                SessionFile.ReadStoryboardTimelines(path, Outer).Select(row => row.TimelineId).SequenceEqual([5UL]),
+                "A nested storyboard started on its own must leave its former parent's tree.");
+            Expect(SessionFile.ReadStoryboardTimelines(path, Nested).Single() is
+                    { TimelineId: 5, TargetName: null, PropertyPath: "Width", Label: "Width", ParentTimelineId: Nested,
+                        RootTimelineId: Outer, LastOperation: "Destroyed" },
+                "A cleared target name must stay cleared, and teardown must keep the latest parent, root and labels.");
+            var batch = SessionFile.ReadAnimationSnapshot(path, Nested, activeTimelines: true);
+            Expect(batch.Timelines.Keys.Order().SequenceEqual([Outer, Nested]) &&
+                batch.Timelines[Outer].Select(row => row.TimelineId).SequenceEqual([5UL]) && batch.Records.Count == 5,
+                "One batch must read the timelines of storyboards whose IDs are above long.MaxValue.");
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+        Console.WriteLine("Passed: exact IDs in any culture, latest parents and roots, and cleared target names.");
     }
 
     private static void ReadsTimesWithoutAStoredFrequency(string path)
@@ -343,7 +359,14 @@ internal static class AnimationTests
             TimelineRecord(1000, 70, 0, 70, "Begin", name: "Carousel", run: 2),
             TimelineRecord(1000, 71, 70, 70, "Registered", target: "Slide", property: "Offset", run: 2),
             StoryboardRecord(1100, 70, 2, "Observed", "Active", "Carousel"),
-            StoryboardRecord(1200, 80, 1, "PauseRequested", "Paused", "Outer"));
+            StoryboardRecord(1200, 80, 1, "PauseRequested", "Paused", "Outer"),
+            // Panel (92) runs under root 90 with Item (93) and Badge (94), then moves under root 91, whose run number is also
+            // 1, without Badge.
+            TimelineRecord(1300, 92, 90, 90, "BeginRequested", name: "Panel", run: 1),
+            TimelineRecord(1300, 93, 92, 90, "Registered", target: "Item", property: "Opacity", run: 1),
+            TimelineRecord(1300, 94, 92, 90, "Registered", target: "Badge", property: "Opacity", run: 1),
+            TimelineRecord(1400, 92, 91, 91, "BeginRequested", name: "Panel", run: 1),
+            TimelineRecord(1400, 93, 92, 91, "Registered", target: "Item", property: "Opacity", run: 1));
 
         var snapshot = SessionFile.ReadAnimationSnapshot(path, 70);
         Expect(snapshot.Report.Active.Select(row => row.StoryboardId).SequenceEqual([70UL]),
@@ -359,12 +382,47 @@ internal static class AnimationTests
         }
         Expect(snapshot.Timelines[70].Select(row => (row.TimelineId, row.InCurrentRun)).SequenceEqual([(71UL, true), (72UL, false)]),
             "A child removed before its storyboard restarted must be marked as from an earlier run, after the current ones.");
+        Expect(SessionFile.ReadStoryboardTimelines(path, 92).Select(row => (row.TimelineId, row.InCurrentRun))
+                .SequenceEqual([(93UL, true), (94UL, false)]),
+            "A child left behind when its storyboard moved to another root with the same run number is from an earlier run.");
         Expect(snapshot.Timelines.Keys.SequenceEqual([70UL]) &&
             snapshot.Timelines[70].SequenceEqual(SessionFile.ReadStoryboardTimelines(path, 70)) &&
             snapshot.Records.SequenceEqual(SessionFile.ReadAnimationRecords(path, 70)) &&
             SessionFile.ReadAnimationSnapshot(path, null, activeTimelines: true).Timelines.Keys.SequenceEqual([70UL]),
             "A snapshot must read the same rows as the separate readers.");
         Console.WriteLine("Passed: current-run timelines, storyboards held by an ancestor, and snapshots.");
+    }
+
+    private static void FindsHoldersAtAnyDepth(string path)
+    {
+        // A chain of 70 nested storyboards whose root (200) then pauses, and two storyboards (300, 301) whose latest records
+        // make each the other's parent.
+        const int Depth = 70;
+        var events = new List<ProfilerEvent>();
+        for (var level = 0; level < Depth; level++)
+        {
+            var id = 200UL + (ulong)level;
+            events.Add(StoryboardRecord(100 + level, id, 1, "Observed", "Active", $"Level{level}"));
+            events.Add(TimelineRecord(100 + level, id, level == 0 ? 0 : id - 1, 200, "Observed", name: $"Level{level}"));
+        }
+        events.Add(StoryboardRecord(300, 300, 1, "Observed", "Active", "Left"));
+        events.Add(TimelineRecord(300, 300, 301, 300, "Observed", name: "Left"));
+        events.Add(StoryboardRecord(310, 301, 1, "Observed", "Active", "Right"));
+        events.Add(TimelineRecord(310, 301, 300, 301, "Observed", name: "Right"));
+        events.Add(StoryboardRecord(400, 200, 1, "PauseRequested", "Paused", "Level0"));
+        Write(path, [.. events]);
+
+        var report = SessionFile.ReadActiveAnimations(path);
+        Expect(report.Active.Select(row => row.StoryboardId).Order().SequenceEqual([300UL, 301UL]),
+            "Every storyboard under a paused root, at any depth, must not be listed, and a parent cycle must end.");
+        using var connection = new SqliteConnection($"Data Source={path};Pooling=False;Mode=ReadOnly");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT HeldByStoryboardId, InheritedState FROM StoryboardStates WHERE StoryboardId = {200 + Depth - 1}";
+        using var reader = command.ExecuteReader();
+        Expect(reader.Read() && reader.GetInt64(0) == 200 && reader.GetString(1) == "Paused",
+            "The deepest storyboard must name its paused root as its holder.");
+        Console.WriteLine("Passed: holders at any depth, and parent cycles.");
     }
 
     private static void ReportsRecordingsWithoutBookkeeping(string path)

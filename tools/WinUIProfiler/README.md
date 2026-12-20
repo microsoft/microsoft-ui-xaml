@@ -196,9 +196,11 @@ when its latest run was first seen `Active` (later than its start when the
 recording began after it), how long it has been active, its latest observation,
 its child count, whether it has an independent animation, and its omitted
 records. Selecting one lists its timelines, those last recorded in an earlier
-run (such as ones removed before it restarted) marked and listed last, and its
-lifecycle records. During a live session the tab reads the file again every 2
-seconds, each time from one snapshot, so its panes always agree. The summary also
+run (such as ones removed before it restarted, or left behind when it moved to
+another storyboard) marked and listed last, and its lifecycle records. During a
+live session the tab reads the file again every 2 seconds, each time from one
+snapshot, so its panes always agree. It updates its lists in place, so they keep
+their scroll positions: new lifecycle records are added at the end. The summary also
 counts the storyboards destroyed while active, without being stopped: a
 recording that ends with the app's exit destroys every storyboard, and that
 count shows the ones that ran until then.
@@ -209,8 +211,8 @@ rows:
 | View | Rows |
 | --- | --- |
 | `ActiveStoryboards` | Storyboards running: latest state `Active` and not held by an ancestor (`HeldByStoryboardId` null), with `ActiveForMs` and `SinceObservedMs` to the end of the recording (`EndMs`). |
-| `StoryboardStates` | Every storyboard: latest run, state and operation, `ActiveSinceMs`, `LastObservedMs`, `LastLiveState` (its latest state other than `Destroyed`) and its place in the tree. A nested storyboard's own state can stay `Active` while an ancestor holds its clock: `HeldByStoryboardId` is its nearest ancestor storyboard whose latest state isn't `Active`, with that `InheritedState`. |
-| `AnimationTimelines` | Every storyboard and timeline: parent, root, target, property, latest operation and omitted records. Parent and root are its latest record's other than at teardown (`Destroyed` and `WucStopped` report none), so a nested storyboard later started on its own leaves its former parent's tree. Target and property come together from its latest record that names either, so a target name cleared on retargeting stays cleared. `LastRun` is its root's run generation at that record: a timeline is in its storyboard's current run when their `LastRun` match. |
+| `StoryboardStates` | Every storyboard: latest run, state and operation, `ActiveSinceMs`, `LastObservedMs`, `LastLiveState` (its latest state other than `Destroyed`) and its place in the tree. A nested storyboard's own state can stay `Active` while an ancestor holds its clock: `HeldByStoryboardId` is its nearest ancestor storyboard, at any depth, whose latest state isn't `Active`, with that `InheritedState`. |
+| `AnimationTimelines` | Every storyboard and timeline: parent, root, target, property, latest operation and omitted records. Parent and root are its latest record's other than at teardown (`Destroyed` and `WucStopped` report none), so a nested storyboard later started on its own leaves its former parent's tree. Target and property come together from its latest record that names either, so a target name cleared on retargeting stays cleared. `LastRun` is its root's run generation at that record: a timeline is in its storyboard's current run when their `RootTimelineId` and `LastRun` both match. |
 | `AnimationRecords` | Every `StoryboardActivity` and `AnimationActivity` record, in recording order. |
 
 IDs and runs are unsigned 64-bit values. The views keep them exact, storing one

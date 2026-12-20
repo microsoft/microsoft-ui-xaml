@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
@@ -15,9 +16,9 @@ namespace WinUIProfiler.App.Views;
 public sealed record ActiveStoryboardRow(StoryboardState Source, string Storyboard, string Parent, string ActiveSince,
     string ActiveFor, string LastObserved, string Children, string Independent, string Omitted);
 
-public sealed record AnimationTimelineRow(string Timeline, string Kind, string LastOperation, string Omitted);
+public sealed record AnimationTimelineRow(ulong TimelineId, string Timeline, string Kind, string LastOperation, string Omitted);
 
-public sealed record AnimationRecordRow(string Time, string Source, string Operation, string State);
+public sealed record AnimationRecordRow(long Sequence, string Time, string Source, string Operation, string State);
 
 // The storyboards running now, from the runtime's animation bookkeeping (the ActiveStoryboards view).
 public sealed partial class AnimationsView : UserControl
@@ -28,6 +29,10 @@ public sealed partial class AnimationsView : UserControl
 
     private readonly Microsoft.Windows.ApplicationModel.Resources.ResourceLoader strings = new();
     private readonly DispatcherQueueTimer timer;
+    // Each list keeps one collection, updated in place, so a refresh doesn't reset its scroll position.
+    private readonly ObservableCollection<ActiveStoryboardRow> activeRows = [];
+    private readonly ObservableCollection<AnimationTimelineRow> timelineRows = [];
+    private readonly ObservableCollection<AnimationRecordRow> historyRows = [];
     private SessionSource? source;
     private string? path;
     private ActiveAnimationsReport? displayed;
@@ -41,6 +46,9 @@ public sealed partial class AnimationsView : UserControl
     public AnimationsView()
     {
         InitializeComponent();
+        ActiveList.ItemsSource = activeRows;
+        TimelineList.ItemsSource = timelineRows;
+        HistoryList.ItemsSource = historyRows;
         timer = DispatcherQueue.CreateTimer();
         timer.Interval = PollInterval;
         // A poll that finds a read running is dropped rather than queued, so the recording gets idle time to checkpoint.
@@ -106,9 +114,9 @@ public sealed partial class AnimationsView : UserControl
         ActiveHeader.Text = "";
         TimelinesHeader.Text = strings.GetString("AnimationsTimelinesHeader");
         HistoryHeader.Text = strings.GetString("AnimationsHistoryHeader");
-        ActiveList.ItemsSource = null;
-        TimelineList.ItemsSource = null;
-        HistoryList.ItemsSource = null;
+        activeRows.Clear();
+        timelineRows.Clear();
+        historyRows.Clear();
         ReadError.IsOpen = false;
     }
 
@@ -194,28 +202,70 @@ public sealed partial class AnimationsView : UserControl
             row.ChildCount?.ToString(CultureInfo.CurrentCulture) ?? "-",
             row.HasIndependentAnimation is { } independent ? strings.GetString(independent ? "AnimationsYes" : "AnimationsNo") : "-",
             row.OmittedEvents.ToString("N0", CultureInfo.CurrentCulture))).ToArray();
-        ActiveList.ItemsSource = rows;
-        if (selectedStoryboard is { } id)
+        Sync(activeRows, rows, row => row.Source.StoryboardId);
+        // Replacing the selected row clears the selection; select it again (SelectionChanged ignores the same storyboard).
+        if (selectedStoryboard is { } id && activeRows.FirstOrDefault(row => row.Source.StoryboardId == id) is { } selected &&
+            !ReferenceEquals(ActiveList.SelectedItem, selected))
         {
-            ActiveList.SelectedItem = rows.FirstOrDefault(row => row.Source.StoryboardId == id);
+            ActiveList.SelectedItem = selected;
         }
     }
 
     private void ShowDetails((ulong Id, IReadOnlyList<AnimationTimeline> Timelines, IReadOnlyList<AnimationRecord> Records) details)
     {
+        if (displayedDetails?.Id != details.Id)
+        {
+            // Another storyboard's details start at the top.
+            timelineRows.Clear();
+            historyRows.Clear();
+        }
         displayedDetails = details;
         var label = displayed?.Active.FirstOrDefault(row => row.StoryboardId == details.Id)?.Label ?? $"#{details.Id}";
         TimelinesHeader.Text = string.Format(CultureInfo.CurrentCulture, strings.GetString("AnimationsTimelinesFor"), label);
         HistoryHeader.Text = string.Format(CultureInfo.CurrentCulture, strings.GetString("AnimationsHistoryFor"), label);
         var earlier = strings.GetString("AnimationsEarlierRun");
-        TimelineList.ItemsSource = details.Timelines.Select(row => new AnimationTimelineRow(
+        Sync(timelineRows, details.Timelines.Select(row => new AnimationTimelineRow(row.TimelineId,
             string.Create(CultureInfo.CurrentCulture,
                 $"{row.Label} (#{row.TimelineId}{(row.InCurrentRun ? "" : ", " + earlier)})"),
             row.AnimationKind ?? "-",
             string.Create(CultureInfo.CurrentCulture, $"{row.LastOperation} at {Ms(row.LastMs)}"),
-            row.OmittedEvents.ToString("N0", CultureInfo.CurrentCulture))).ToArray();
-        HistoryList.ItemsSource = details.Records.Select(row => new AnimationRecordRow(Ms(row.Milliseconds),
-            row.Source, row.Operation ?? "-", row.State ?? "-")).ToArray();
+            row.OmittedEvents.ToString("N0", CultureInfo.CurrentCulture))).ToArray(), row => row.TimelineId);
+        // The latest records, by sequence: new ones are appended and those past the read's limit leave from the top.
+        Sync(historyRows, details.Records.Select(row => new AnimationRecordRow(row.Sequence, Ms(row.Milliseconds),
+            row.Source, row.Operation ?? "-", row.State ?? "-")).ToArray(), row => row.Sequence);
+    }
+
+    // Updates rows in place to match next, matching rows by key: an unchanged row is left alone, so the list keeps its scroll
+    // position, a changed one is replaced, and the others are inserted, moved or removed.
+    private static void Sync<T, TKey>(ObservableCollection<T> rows, IReadOnlyList<T> next, Func<T, TKey> key)
+        where TKey : notnull
+    {
+        var keys = next.Select(key).ToHashSet();
+        for (var index = rows.Count - 1; index >= 0; index--)
+        {
+            if (!keys.Contains(key(rows[index]))) rows.RemoveAt(index);
+        }
+
+        var comparer = EqualityComparer<TKey>.Default;
+        for (var index = 0; index < next.Count; index++)
+        {
+            var wanted = key(next[index]);
+            if (index >= rows.Count || !comparer.Equals(key(rows[index]), wanted))
+            {
+                var found = -1;
+                for (var other = index + 1; other < rows.Count && found < 0; other++)
+                {
+                    if (comparer.Equals(key(rows[other]), wanted)) found = other;
+                }
+                if (found < 0)
+                {
+                    rows.Insert(index, next[index]);
+                    continue;
+                }
+                rows.Move(found, index);
+            }
+            if (!EqualityComparer<T>.Default.Equals(rows[index], next[index])) rows[index] = next[index];
+        }
     }
 
     private static string Ms(double? value) => value?.ToString("N1", CultureInfo.CurrentCulture) ?? "-";
