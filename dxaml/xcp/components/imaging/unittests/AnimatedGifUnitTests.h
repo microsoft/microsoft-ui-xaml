@@ -34,6 +34,10 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Releases the native GIF decoder on suspend and device-loss cleanup; resume continues composing with one new decoder.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(ReleaseDecoderWhenFrameFailsToRealize)
+                TEST_METHOD_PROPERTY(L"Description", L"Releases the native GIF decoder when a frame decodes but fails to realize, which ends playback.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(KeepDecoderAcrossLoops)
                 TEST_METHOD_PROPERTY(L"Description", L"Keeps one native GIF decoder while a looping animation plays.")
             END_TEST_METHOD()

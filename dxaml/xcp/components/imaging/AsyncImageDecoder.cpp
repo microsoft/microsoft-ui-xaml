@@ -271,9 +271,19 @@ _Check_return_ HRESULT AsyncImageDecoder::PresentAndProceedToNextFrame(std::shar
             IFC_RETURN(SetupDecodeCurrentFrame(sharedState));
             IFC_RETURN(ScheduleNextPresent(sharedState));
         }
-        else if (sharedState->m_spEncodedImageData->IsAnimatedImage())
+        else
         {
-            TraceImageAnimationEndInfo();
+            // Playback ends here: after the last frame, or because this frame failed to decode or realize. WIC decodes a
+            // GIF frame lazily, so a damaged frame usually fails in RealizeBitmapSource after DecodeFrame succeeded.
+            if (!sharedState->m_decodeInProgress)
+            {
+                sharedState->m_spImageDecoder->ReleaseRetainedResources();
+            }
+
+            if (sharedState->m_spEncodedImageData->IsAnimatedImage())
+            {
+                TraceImageAnimationEndInfo();
+            }
         }
     }
     return S_OK;

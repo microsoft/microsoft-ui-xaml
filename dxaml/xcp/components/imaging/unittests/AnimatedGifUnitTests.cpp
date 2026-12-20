@@ -86,13 +86,32 @@ namespace
 
     using FrameDelayPolicy = std::function<std::chrono::milliseconds(int frameIndex)>;
 
+    // A decoded frame whose pixels can't be read, as WIC reports for a damaged GIF frame when it is realized.
+    class UnreadableBitmapSource final : public wrl::RuntimeClass<wrl::RuntimeClassFlags<wrl::ClassicCom>, IWICBitmapSource>
+    {
+    public:
+        explicit UnreadableBitmapSource(wrl::ComPtr<IWICBitmapSource> inner) : m_inner(std::move(inner)) {}
+
+        IFACEMETHODIMP GetSize(_Out_ UINT* width, _Out_ UINT* height) override { return m_inner->GetSize(width, height); }
+        IFACEMETHODIMP GetPixelFormat(_Out_ WICPixelFormatGUID* format) override { return m_inner->GetPixelFormat(format); }
+        IFACEMETHODIMP GetResolution(_Out_ double* dpiX, _Out_ double* dpiY) override { return m_inner->GetResolution(dpiX, dpiY); }
+        IFACEMETHODIMP CopyPalette(_In_ IWICPalette* palette) override { return m_inner->CopyPalette(palette); }
+        IFACEMETHODIMP CopyPixels(const WICRect* /* rect */, UINT /* stride */, UINT /* bufferSize */, BYTE* /* buffer */) override
+        {
+            return WINCODEC_ERR_BADIMAGE;
+        }
+
+    private:
+        wrl::ComPtr<IWICBitmapSource> m_inner;
+    };
+
     // A GIF playback context with test-chosen frame delays. Counts the native decoders the context takes and
     // signals each release. AsyncImageDecoder calls it under its shared state lock.
     class GifPlaybackProbe final : public IImageDecoder
     {
     public:
-        explicit GifPlaybackProbe(FrameDelayPolicy frameDelay)
-            : m_frameDelay(std::move(frameDelay)) {}
+        GifPlaybackProbe(FrameDelayPolicy frameDelay, int unreadableFrame)
+            : m_frameDelay(std::move(frameDelay)), m_unreadableFrame(unreadableFrame) {}
 
         _Check_return_ HRESULT DecodeFrame(
             _In_ EncodedImageData& encodedImageData,
@@ -106,6 +125,10 @@ namespace
             if (!hadDecoder && m_decoder.HasRetainedBitmapDecoder_TestHook())
             {
                 ++m_decodersTaken;
+            }
+            if (frameIndex == m_unreadableFrame)
+            {
+                bitmapSource = wrl::Make<UnreadableBitmapSource>(std::move(bitmapSource));
             }
             frameDelay = m_frameDelay(frameIndex);
             return S_OK;
@@ -136,6 +159,7 @@ namespace
     private:
         WicAnimatedGifDecoder m_decoder;
         FrameDelayPolicy m_frameDelay;
+        int m_unreadableFrame;
         std::atomic<size_t> m_decodersTaken{ 0 };
         std::mutex m_mutex;
         std::condition_variable m_released;
@@ -156,6 +180,14 @@ namespace
             m_surfaces.push_back(spResponse->GetSurface());
             m_presented.notify_all();
             return S_OK;
+        }
+
+        // Waits until frameCount frames are presented and returns their decoding results.
+        std::vector<HRESULT> WaitForResults(size_t frameCount)
+        {
+            std::unique_lock<std::mutex> lock(m_mutex);
+            VERIFY_IS_TRUE(m_presented.wait_for(lock, c_waitTimeout, [&] { return m_results.size() >= frameCount; }));
+            return m_results;
         }
 
         // Waits until frameCount frames are presented and returns their CRCs.
@@ -193,10 +225,10 @@ namespace
         std::unique_ptr<AsyncImageDecoder> decoder;
     };
 
-    // Starts autoplay at natural size, as a BitmapImage does.
-    GifPlayback StartGifPlayback(_In_ const wchar_t* fileName, FrameDelayPolicy frameDelay)
+    // Starts autoplay at natural size, as a BitmapImage does. Frame unreadableFrame decodes but can't be realized.
+    GifPlayback StartGifPlayback(_In_ const wchar_t* fileName, FrameDelayPolicy frameDelay, int unreadableFrame = -1)
     {
-        auto probe = std::make_unique<GifPlaybackProbe>(std::move(frameDelay));
+        auto probe = std::make_unique<GifPlaybackProbe>(std::move(frameDelay), unreadableFrame);
 
         GifPlayback playback;
         playback.frames = make_xref<PresentedFrames>();
@@ -377,6 +409,24 @@ void AnimatedGifUnitTests::ReleaseDecoderOnSuspendAndDeviceLoss()
     playback.decoder->CleanupDeviceRelatedResources();
     VERIFY_IS_TRUE(playback.probe->WaitForRelease());
     VERIFY_IS_FALSE(playback.probe->HasRetainedBitmapDecoder());
+}
+
+void AnimatedGifUnitTests::ReleaseDecoderWhenFrameFailsToRealize()
+{
+    // A looping GIF whose sixth frame decodes but can't be realized, so playback stops there.
+    const int unreadableFrame = 5;
+    auto playback = StartGifPlayback(L"animatedgif\\looped_transparent.gif", [](int) { return c_shortFrameDelay; }, unreadableFrame);
+
+    const auto results = playback.frames->WaitForResults(unreadableFrame + 1);
+    for (int i = 0; i < unreadableFrame; ++i)
+    {
+        VERIFY_SUCCEEDED(results[i]);
+    }
+    VERIFY_ARE_EQUAL(WINCODEC_ERR_BADIMAGE, results[unreadableFrame]);
+
+    VERIFY_IS_TRUE(playback.probe->WaitForRelease());
+    VERIFY_IS_FALSE(playback.probe->HasRetainedBitmapDecoder());
+    VERIFY_ARE_EQUAL(size_t{1}, playback.probe->GetDecodersTaken());
 }
 
 void AnimatedGifUnitTests::KeepDecoderAcrossLoops()
