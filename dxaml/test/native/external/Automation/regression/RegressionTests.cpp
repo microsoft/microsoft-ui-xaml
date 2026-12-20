@@ -9,6 +9,7 @@
 #include <SafeEventRegistration.h>
 #include <TestCleanupWrapper.h>
 #include <UIAutomationHelper.h>
+#include <functional>
 
 #undef GetClassName // Conflicts with automation peer method of the same name
 
@@ -16,6 +17,32 @@ using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace Microsoft::UI::Xaml::Tests::Automation;
 using namespace test_infra;
 using namespace Tests::Native::External::Automation::Regression;
+
+namespace RegressionMocks
+{
+    // ItemsControl that reports each IsItemItsOwnContainerOverride call before answering it.
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class ContainerQueryItemsControl sealed : public xaml_controls::ItemsControl
+    {
+    internal:
+        std::function<void(Platform::Object^)> ContainerQueried;
+
+    protected:
+        xaml_automation_peers::AutomationPeer^ OnCreateAutomationPeer() override
+        {
+            return ref new RegressionItemsControlAutomationPeer(this);
+        }
+
+        bool IsItemItsOwnContainerOverride(Platform::Object^ item) override
+        {
+            if (ContainerQueried)
+            {
+                ContainerQueried(item);
+            }
+            return dynamic_cast<xaml::UIElement^>(item) != nullptr;
+        }
+    };
+}
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Automation { namespace Regression {
 
@@ -130,6 +157,141 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_ARE_EQUAL(e->HResult, int(UIA_E_ELEMENTNOTAVAILABLE));
             }
         });
+    }
+
+    void RegressionTests::ValidateItemPeerStorageRetention()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ItemsControl^ control = nullptr;
+        Platform::Collections::Vector<Platform::Object^>^ items = nullptr;
+        xaml_automation_peers::AutomationPeer^ peer = nullptr;
+        wfc::IVector<xaml_automation_peers::AutomationPeer^>^ children = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            // The default StackPanel items host publishes peers that only the children storage references.
+            control = ref new RegressionItemsControl();
+            items = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int i = 0; i < 6; ++i)
+            {
+                items->Append(ref new Platform::String((L"item" + std::to_wstring(i)).c_str()));
+            }
+            control->ItemsSource = items;
+            auto root = ref new xaml_controls::Grid();
+            root->Children->Append(control);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(control);
+            VERIFY_IS_NOT_NULL(peer);
+            children = peer->GetChildren();
+            VERIFY_ARE_EQUAL(6u, children->Size);
+
+            // Rebuilding unchanged children keeps every peer and its item.
+            auto again = peer->GetChildren();
+            VERIFY_ARE_EQUAL(children->Size, again->Size);
+            for (unsigned int i = 0; i < again->Size; ++i)
+            {
+                VERIFY_IS_TRUE(AreSamePeer(children->GetAt(i), again->GetAt(i)));
+                VERIFY_IS_NOT_NULL(safe_cast<xaml_automation_peers::ItemAutomationPeer^>(again->GetAt(i))->Item);
+            }
+
+            // A peer handed out through the ItemContainer pattern is also referenced by the pattern storage.
+            auto provider = dynamic_cast<xaml_automation::Provider::IItemContainerProvider^>(
+                peer->GetPattern(xaml_automation_peers::PatternInterface::ItemContainer));
+            VERIFY_IS_NOT_NULL(provider);
+            VERIFY_IS_NOT_NULL(provider->FindItemByProperty(nullptr, nullptr, nullptr));
+
+            items->SetAt(0, ref new Platform::String(L"replaced0"));
+            items->SetAt(1, ref new Platform::String(L"replaced1"));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto after = peer->GetChildren();
+            VERIFY_ARE_EQUAL(6u, after->Size);
+            auto oldFirst = safe_cast<xaml_automation_peers::ItemAutomationPeer^>(children->GetAt(0));
+            auto oldSecond = safe_cast<xaml_automation_peers::ItemAutomationPeer^>(children->GetAt(1));
+            VERIFY_IS_FALSE(AreSamePeer(after->GetAt(0), oldFirst));
+            VERIFY_IS_FALSE(AreSamePeer(after->GetAt(1), oldSecond));
+            VERIFY_IS_NOT_NULL(oldFirst->Item, L"A peer still referenced by the pattern storage keeps its item.");
+            VERIFY_IS_NULL(oldSecond->Item, L"A peer that is no longer referenced releases its item.");
+            for (unsigned int i = 2; i < after->Size; ++i)
+            {
+                VERIFY_IS_TRUE(AreSamePeer(children->GetAt(i), after->GetAt(i)));
+                VERIFY_IS_NOT_NULL(safe_cast<xaml_automation_peers::ItemAutomationPeer^>(after->GetAt(i))->Item);
+            }
+            TestServices::WindowHelper->WindowContent = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void RegressionTests::ValidateItemPeerStorageReentrantRetention()
+    {
+        TestCleanupWrapper cleanup;
+        RegressionMocks::ContainerQueryItemsControl^ control = nullptr;
+        Platform::Collections::Vector<Platform::Object^>^ items = nullptr;
+        xaml_automation_peers::ItemsControlAutomationPeer^ peer = nullptr;
+        xaml_automation_peers::ItemAutomationPeer^ firstPeer = nullptr;
+        xaml_automation_peers::ItemAutomationPeer^ secondPeer = nullptr;
+        xaml_automation_peers::ItemAutomationPeer^ peerFromCallback = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            control = ref new RegressionMocks::ContainerQueryItemsControl();
+            items = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (auto name : { L"first", L"second", L"third", L"fourth" })
+            {
+                items->Append(ref new Platform::String(name));
+            }
+            control->ItemsSource = items;
+            auto root = ref new xaml_controls::Grid();
+            root->Children->Append(control);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            peer = safe_cast<xaml_automation_peers::ItemsControlAutomationPeer^>(
+                xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(control));
+            auto children = peer->GetChildren();
+            VERIFY_ARE_EQUAL(4u, children->Size);
+            firstPeer = safe_cast<xaml_automation_peers::ItemAutomationPeer^>(children->GetAt(0));
+            secondPeer = safe_cast<xaml_automation_peers::ItemAutomationPeer^>(children->GetAt(1));
+
+            // The next rebuild drops both peers, the first one first.
+            items->RemoveAt(0);
+            items->RemoveAt(0);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // Releasing the first peer asks the control whether its item is its own container. The app answers by
+            // handing out the second item's existing peer, which adds that peer to the pattern storage.
+            control->ContainerQueried = [&](Platform::Object^ item)
+            {
+                auto value = dynamic_cast<::Windows::Foundation::IPropertyValue^>(item);
+                if (!peerFromCallback && value && value->Type == ::Windows::Foundation::PropertyType::String && wcscmp(value->GetString()->Data(), L"first") == 0)
+                {
+                    peerFromCallback = peer->CreateItemAutomationPeer(ref new Platform::String(L"second"));
+                }
+            };
+            VERIFY_ARE_EQUAL(2u, peer->GetChildren()->Size);
+            control->ContainerQueried = nullptr;
+
+            VERIFY_IS_NOT_NULL(peerFromCallback, L"Releasing the dropped peer queried the control.");
+            VERIFY_IS_TRUE(AreSamePeer(peerFromCallback, secondPeer));
+            VERIFY_IS_NULL(firstPeer->Item);
+            VERIFY_IS_NOT_NULL(secondPeer->Item, L"A peer handed out while the children are rebuilt keeps its item.");
+            TestServices::WindowHelper->WindowContent = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
     }
 
     void RegressionTests::ValidateListViewDuplicateItemPeers()
