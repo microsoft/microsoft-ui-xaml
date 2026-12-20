@@ -73,6 +73,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateItemPeerLookupAcrossEnumerations)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies children enumerations reuse existing item peers for reference, string and boxed integer items, flat and grouped.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateItemPeerLookupAfterReentrantEnumeration)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies an enumeration finds the item peers that a nested enumeration started by app peer code created.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateAutomationPeerHasFocusInAutomationFocusChangedEvent)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a custom AutomationPeer reports that is has focus when its AutomationFocusChanged event is raised.")
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
