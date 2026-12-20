@@ -10,12 +10,19 @@
 
 wrl::ComPtr<WUComp::ICompositionBrush> LinearGradientBrushMap::GetBrush(
     _In_ const XRECTF& brushBounds,
-    _In_ WUComp::ICompositor4* compositor)
+    _In_ WUComp::ICompositor4* compositor,
+    XUINT32 frameNumber)
 {
     XSIZEF elementSize = { brushBounds.Width, brushBounds.Height };
 
-    if (!m_map.ContainsKey(elementSize))
+    auto entry = std::find_if(m_entries.begin(), m_entries.end(), [&elementSize](const Entry& e) { return e.size == elementSize; });
+
+    if (entry == m_entries.end())
     {
+        m_entries.erase(
+            std::remove_if(m_entries.begin(), m_entries.end(), [frameNumber](const Entry& e) { return frameNumber - e.lastUsedFrame > 1; }),
+            m_entries.end());
+
         wrl::ComPtr<WUComp::ICompositionLinearGradientBrush> linearGradientBrush;
         IFCFAILFAST(compositor->CreateLinearGradientBrush(linearGradientBrush.ReleaseAndGetAddressOf()));
         if (XamlProfilerTracing::IsProfilerEnabled())
@@ -23,18 +30,17 @@ wrl::ComPtr<WUComp::ICompositionBrush> LinearGradientBrushMap::GetBrush(
             RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::LinearGradientBrush);
         }
 
-        wrl::ComPtr<WUComp::ICompositionBrush> gradientAsCBrush;
-        IFCFAILFAST(linearGradientBrush.As(&gradientAsCBrush));
-        IFCFAILFAST(m_map.Add(elementSize, gradientAsCBrush));
+        Entry newEntry = { elementSize, nullptr, frameNumber };
+        IFCFAILFAST(linearGradientBrush.As(&newEntry.brush));
+        m_entries.push_back(std::move(newEntry));
+        entry = m_entries.end() - 1;
     }
 
-    wrl::ComPtr<WUComp::ICompositionBrush> brush;
-    IFCFAILFAST(m_map.Get(elementSize, brush));
-
-    return brush;
+    entry->lastUsedFrame = frameNumber;
+    return entry->brush;
 }
 
 void LinearGradientBrushMap::ReleaseDCompResources()
 {
-    m_map.Clear();
+    m_entries.clear();
 }
