@@ -1448,6 +1448,39 @@ Cleanup:
     RRETURN(hr);
 }
 
+// Returns whether both collections hold the same peers in the same order.
+static _Check_return_ HRESULT HasSamePeerSequence(
+    _In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* first,
+    _In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* second,
+    _Out_ bool& same)
+{
+    same = false;
+
+    UINT firstCount = 0;
+    UINT secondCount = 0;
+    IFC_RETURN(first->get_Size(&firstCount));
+    IFC_RETURN(second->get_Size(&secondCount));
+    if (firstCount != secondCount)
+    {
+        return S_OK;
+    }
+
+    for (UINT i = 0; i < firstCount; ++i)
+    {
+        ctl::ComPtr<xaml_automation_peers::IItemAutomationPeer> firstPeer;
+        ctl::ComPtr<xaml_automation_peers::IItemAutomationPeer> secondPeer;
+        IFC_RETURN(first->GetAt(i, &firstPeer));
+        IFC_RETURN(second->GetAt(i, &secondPeer));
+        if (firstPeer.Get() != secondPeer.Get())
+        {
+            return S_OK;
+        }
+    }
+
+    same = true;
+    return S_OK;
+}
+
 // We have to release the Item from ItemAPs if only m_pItemPeerStorage was referring to ItemAPs in this object.
 // so as we break the circular chain, but we don't want to release those items if we are referring to them otherwise
 // within this object. So we basically call this methode when we want to release m_pItemPeerStorage. pItemPeerStorage
@@ -1471,6 +1504,18 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::ReleaseItemPeerStorage(
         IFC(m_tpItemPeerStorage->get_Size(&nCount));
         if(nCount > 0)
         {
+            // Rebuilding the children of an unchanged list yields the same peers in the same order,
+            // which retains every old peer.
+            if(pItemPeerStorage)
+            {
+                bool samePeers = false;
+                IFC(HasSamePeerSequence(m_tpItemPeerStorage.Get(), pItemPeerStorage, samePeers));
+                if(samePeers)
+                {
+                    goto Cleanup;
+                }
+            }
+
             // Peers are matched by COM identity. Index the new children once instead of searching them for
             // every old peer; nothing outside this peer can reach that collection. The pattern storage is searched
             // as it is at each step, because releasing a peer can run app code that adds peers to it.
