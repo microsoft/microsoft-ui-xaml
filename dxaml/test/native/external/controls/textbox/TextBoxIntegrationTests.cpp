@@ -335,6 +335,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 RunOnUIThread([&]()
                 {
                     VERIFY_IS_TRUE(defaultTextBox->VerticalContentAlignment == xaml::VerticalAlignment::Center);
+                    for (auto name : { L"ContentElement", L"PlaceholderTextContentPresenter" })
+                    {
+                        auto part = TreeHelper::GetVisualChildByName(defaultTextBox, ref new Platform::String(name));
+                        VERIFY_IS_NOT_NULL(part);
+                        VERIFY_IS_TRUE(part->VerticalAlignment == xaml::VerticalAlignment::Center);
+                    }
                     defaultTextBox->ClearValue(xaml_controls::Control::VerticalContentAlignmentProperty);
                 });
                 TestServices::WindowHelper->WaitForIdle();
@@ -402,6 +408,88 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 scrollViewer->ChangeView(nullptr, 0.0, nullptr, true);
             });
             TestServices::WindowHelper->WaitForIdle();
+        }
+    }
+
+    void TextBoxIntegrationTests::VerticalContentAlignmentPreservesCustomTemplate()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        xaml_controls::TextBox^ textBox = nullptr;
+        RunOnUIThread([&]()
+        {
+            textBox = ref new xaml_controls::TextBox;
+            textBox->Width = 240;
+            textBox->Height = 120;
+            textBox->PlaceholderText = L"Placeholder";
+            textBox->Template = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
+                L"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='TextBox'>"
+                L"<Grid>"
+                L"<ScrollViewer x:Name='ContentElement' "
+                L"VerticalAlignment='{TemplateBinding VerticalContentAlignment}'/>"
+                L"<TextBlock x:Name='PlaceholderTextContentPresenter' "
+                L"Text='{TemplateBinding PlaceholderText}' "
+                L"VerticalAlignment='{TemplateBinding VerticalContentAlignment}'/>"
+                L"</Grid></ControlTemplate>"));
+            TestServices::WindowHelper->WindowContent = textBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto verifyAlignment = [&](xaml::VerticalAlignment alignment)
+        {
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(textBox->VerticalContentAlignment == alignment);
+                for (const auto name : { L"ContentElement", L"PlaceholderTextContentPresenter" })
+                {
+                    auto part = TreeHelper::GetVisualChildByName(textBox, ref new Platform::String(name));
+                    VERIFY_IS_NOT_NULL(part);
+                    VERIFY_IS_TRUE(part->VerticalAlignment == alignment);
+                    auto position = part->TransformToVisual(textBox)->TransformPoint(wf::Point(0, 0));
+                    auto expectedY = alignment == xaml::VerticalAlignment::Top
+                        ? 0.0 : (textBox->ActualHeight - part->ActualHeight) / 2;
+                    VERIFY_IS_TRUE(fabs(position.Y - expectedY) <= 1);
+                }
+            });
+        };
+
+        for (bool useStyle : { false, true })
+        {
+            if (useStyle)
+            {
+                RunOnUIThread([&]()
+                {
+                    auto customTemplate = textBox->Template;
+                    auto style = safe_cast<xaml::Style^>(xaml_markup::XamlReader::Load(
+                        L"<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                        L"TargetType='TextBox' BasedOn='{StaticResource DefaultTextBoxStyle}'/>"));
+                    style->Setters->Append(ref new xaml::Setter(xaml_controls::Control::TemplateProperty, customTemplate));
+                    textBox->ClearValue(xaml_controls::Control::TemplateProperty);
+                    textBox->Style = style;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+            }
+
+            verifyAlignment(xaml::VerticalAlignment::Center);
+            for (const auto alignment : { xaml::VerticalAlignment::Top, xaml::VerticalAlignment::Center })
+            {
+                RunOnUIThread([&]()
+                {
+                    textBox->VerticalContentAlignment = alignment;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                verifyAlignment(alignment);
+                RunOnUIThread([&]()
+                {
+                    textBox->ClearValue(xaml_controls::Control::VerticalContentAlignmentProperty);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                verifyAlignment(xaml::VerticalAlignment::Center);
+            }
         }
     }
 

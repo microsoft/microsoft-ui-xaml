@@ -2,6 +2,8 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <TemplateContent.h>
+#include <SavedContext.h>
 #include "TextBox.h"
 #include "Indexes.g.h"
 #include "XboxUtility.h"
@@ -263,7 +265,78 @@ _Check_return_ HRESULT CTextBox::OnApplyTemplate()
     IFC_RETURN(CTextBoxBase::OnApplyTemplate());
 
     IFC_RETURN(FxCallbacks::TextBox_OnApplyTemplateHandler(this));
+    IFC_RETURN(UpdateDefaultTemplateVerticalAlignment());
 
+    return S_OK;
+}
+
+_Check_return_ HRESULT CTextBox::UpdateDefaultTemplateVerticalAlignment()
+{
+    auto controlTemplate = GetTemplate();
+    if (!controlTemplate || !controlTemplate->m_pTemplateContent)
+    {
+        return S_OK;
+    }
+
+    auto savedContext = controlTemplate->m_pTemplateContent->GetSavedContext();
+    if (!savedContext)
+    {
+        return S_OK;
+    }
+
+    xref_ptr<IPALUri> resourceUri;
+    IFC_RETURN(savedContext->get_XamlResourceUri(resourceUri));
+    if (!resourceUri)
+    {
+        return S_OK;
+    }
+
+    // The implicit style can override the core built-in style; identify the shipped template by its source.
+    xstring_ptr uri;
+    IFC_RETURN(resourceUri->GetCanonical(&uri));
+    if (!uri.Equals(XSTRING_PTR_EPHEMERAL(L"ms-appx:///Microsoft.UI.Xaml/Themes/themeresources.xaml")) &&
+        !uri.Equals(XSTRING_PTR_EPHEMERAL(L"ms-appx:///Microsoft.UI.Xaml/Themes/themeresources_perf2026.xaml")))
+    {
+        return S_OK;
+    }
+
+    // Leave the template parts' defaults intact when the control's alignment is unset.
+    const bool useDefaultAlignment = IsPropertyDefaultByIndex(KnownPropertyIndex::Control_VerticalContentAlignment);
+    CValue alignment;
+    alignment.SetEnum(m_verticalContentAlignment);
+    const auto alignmentProperty = GetPropertyByIndexInline(KnownPropertyIndex::FrameworkElement_VerticalAlignment);
+
+    for (const auto& name : { XSTRING_PTR_EPHEMERAL(L"ContentElement"), XSTRING_PTR_EPHEMERAL(L"PlaceholderTextContentPresenter") })
+    {
+        auto part = GetTemplateChild(name);
+        if (part)
+        {
+            if (useDefaultAlignment)
+            {
+                IFC_RETURN(part->ClearValue(alignmentProperty));
+            }
+            else
+            {
+                IFC_RETURN(part->SetValue(alignmentProperty, alignment));
+            }
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CTextBox::OnPropertySetImpl(
+    _In_ const CDependencyProperty* pDP,
+    _In_ const CValue& oldValue,
+    _In_ const CValue& value,
+    bool propertyChangedValue)
+{
+    IFC_RETURN(CTextBoxBase::OnPropertySetImpl(pDP, oldValue, value, propertyChangedValue));
+    if (pDP->GetIndex() == KnownPropertyIndex::Control_VerticalContentAlignment)
+    {
+        // Setting or clearing Center can change the value source without changing the effective value.
+        IFC_RETURN(UpdateDefaultTemplateVerticalAlignment());
+    }
     return S_OK;
 }
 
