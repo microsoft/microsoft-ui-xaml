@@ -19,6 +19,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Shapes;
 using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 using Windows.UI.Core;
 
 using WEX.TestExecution;
@@ -2785,16 +2786,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void VerifyHeaderAnimationDoesNotKeepNavigationViewAlive()
         {
-            var nav = SetupNavigationView(NavigationViewPaneDisplayMode.Left);
-            WeakReference owner = null;
-            ImplicitAnimationCollection retained = null;
-            RunOnUIThread.Execute(() =>
-            {
-                owner = new WeakReference(nav);
-                retained = HeaderAnimations((UIElement)nav.MenuItems[0]);
-                Content = null;
-                nav = null;
-            });
+            var owner = ReleaseNavigationViewAfterHeaderAnimationValidation();
             for (int attempt = 0; attempt < 10 && owner.IsAlive; ++attempt)
             {
                 IdleSynchronizer.Wait();
@@ -2802,8 +2794,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 GC.WaitForPendingFinalizers();
                 GC.Collect();
             }
-            Verify.IsFalse(owner.IsAlive, "The retained animation collection must not keep the NavigationView alive.");
-            RunOnUIThread.Execute(() => VerifyDefaultHeaderOffset(retained));
+            Verify.IsFalse(owner.IsAlive, "The easing cache must not keep the NavigationView alive.");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private WeakReference ReleaseNavigationViewAfterHeaderAnimationValidation()
+        {
+            var nav = SetupNavigationView(NavigationViewPaneDisplayMode.Left);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyDefaultHeaderOffset(HeaderAnimations((UIElement)nav.MenuItems[0]));
+                Content = null;
+            });
+            return new WeakReference(nav);
         }
 
         [TestMethod]
