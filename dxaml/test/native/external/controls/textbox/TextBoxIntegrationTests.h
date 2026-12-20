@@ -57,6 +57,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerticalContentAlignmentPreservesAutoSuggestBoxTemplate)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies AutoSuggestBox retains its editor alignment bindings and stretched placeholder bounds.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ChangeViewInInnerScrollViewer)
             TEST_METHOD_PROPERTY(L"Description", L"Exercises the ChangeView method on the TextBox's inner ScrollViewer and scrolls it with the mouse wheel.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")

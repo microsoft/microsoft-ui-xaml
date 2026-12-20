@@ -2,8 +2,6 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
-#include <TemplateContent.h>
-#include <SavedContext.h>
 #include "TextBox.h"
 #include "Indexes.g.h"
 #include "XboxUtility.h"
@@ -272,30 +270,8 @@ _Check_return_ HRESULT CTextBox::OnApplyTemplate()
 
 _Check_return_ HRESULT CTextBox::UpdateDefaultTemplateVerticalAlignment()
 {
-    auto controlTemplate = GetTemplate();
-    if (!controlTemplate || !controlTemplate->m_pTemplateContent)
-    {
-        return S_OK;
-    }
-
-    auto savedContext = controlTemplate->m_pTemplateContent->GetSavedContext();
-    if (!savedContext)
-    {
-        return S_OK;
-    }
-
-    xref_ptr<IPALUri> resourceUri;
-    IFC_RETURN(savedContext->get_XamlResourceUri(resourceUri));
-    if (!resourceUri)
-    {
-        return S_OK;
-    }
-
-    // The implicit style can override the core built-in style; identify the shipped template by its source.
-    xstring_ptr uri;
-    IFC_RETURN(resourceUri->GetCanonical(&uri));
-    if (!uri.Equals(XSTRING_PTR_EPHEMERAL(L"ms-appx:///Microsoft.UI.Xaml/Themes/themeresources.xaml")) &&
-        !uri.Equals(XSTRING_PTR_EPHEMERAL(L"ms-appx:///Microsoft.UI.Xaml/Themes/themeresources_perf2026.xaml")))
+    // The stock templates opt in with this part; other templates own their alignment bindings.
+    if (!GetTemplateChild(XSTRING_PTR_EPHEMERAL(L"DefaultTextBoxRoot")))
     {
         return S_OK;
     }
