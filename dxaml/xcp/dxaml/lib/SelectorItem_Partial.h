@@ -26,6 +26,11 @@ namespace DirectUI
             // since in this case the data that is set cannot be used as an indicator.
             bool m_isUIPlaceholder;
 
+            // True while Selector clears the Content of this container outside the live tree. Such a container is either
+            // being retired or waiting in the recycle queue of a list that has left the tree; clearing its Content doesn't
+            // make it a data virtualized placeholder, and a reused container is prepared again.
+            bool m_isClearingDetachedContent{ false };
+
         protected:
             // A value indicating whether the SelectorItem's content is
             // currently a data virtualized placeholder that will be replaced

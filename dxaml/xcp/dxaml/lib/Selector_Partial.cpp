@@ -1526,7 +1526,19 @@ IFACEMETHODIMP
         // Do not clear content if we got the container from ItemTemplate
         if (!isContainerFromTemplateRoot)
         {
-            IFC(spSelectorItem.Cast<SelectorItem>()->ClearValue(
+            SelectorItem* pSelectorItemNoRef = spSelectorItem.Cast<SelectorItem>();
+
+            // A container cleared outside the live tree is either being retired or, when the list itself has left the
+            // tree, waiting in its recycle queue. Clearing its Content doesn't make it a data virtualized placeholder, so
+            // skip the placeholder visual state update; if the container is reused, PrepareContainerForItemOverride sets
+            // its placeholder and visual state again.
+            pSelectorItemNoRef->m_isClearingDetachedContent = !pSelectorItemNoRef->IsInLiveTree();
+            auto resetIsClearingDetachedContent = wil::scope_exit([pSelectorItemNoRef]()
+            {
+                pSelectorItemNoRef->m_isClearingDetachedContent = false;
+            });
+
+            IFC(pSelectorItemNoRef->ClearValue(
                 MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::ContentControl_Content)));
         }
     }
