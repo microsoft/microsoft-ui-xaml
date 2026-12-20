@@ -22,6 +22,22 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Reuses each GIF context's native decoder across frames, rewinds and output sizes.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(ReleaseDecoderWhenPlaybackEnds)
+                TEST_METHOD_PROPERTY(L"Description", L"Releases the native GIF decoder after the last frame of the last loop is decoded.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ReleaseDecoderOnStopAndReplay)
+                TEST_METHOD_PROPERTY(L"Description", L"Releases the native GIF decoder on stop; the replay composes every frame with one new decoder.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ReleaseDecoderOnSuspendAndDeviceLoss)
+                TEST_METHOD_PROPERTY(L"Description", L"Releases the native GIF decoder on suspend and device-loss cleanup; resume continues composing with one new decoder.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(KeepDecoderAcrossLoops)
+                TEST_METHOD_PROPERTY(L"Description", L"Keeps one native GIF decoder while a looping animation plays.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(GlobalMetadata1)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates the global metadata of an animated GIF with a non-zero loop count.")
             END_TEST_METHOD()
