@@ -495,6 +495,9 @@ namespace DirectUI
         // Indicates whether the NoIndicator visual state has a Storyboard for which a completion event was hooked up.
         bool m_hasNoIndicatorStateStoryboardCompletedHandler = false;
 
+        // Indicates whether the indicator storyboards of the current template have been hooked up.
+        bool m_areIndicatorStoryboardsInitialized = false;
+
         // Set to True when our layout engine treats a Stretch alignment as a Left/Top alignment.
         // This typically occurs for text controls.
         BOOLEAN m_isHorizontalStretchAlignmentTreatedAsNear;
@@ -2070,6 +2073,9 @@ namespace DirectUI
 
         // Show the appropriate scrolling indicators.
         _Check_return_ HRESULT ShowIndicators();
+
+        // Hooks up the completion of the template's indicator storyboards and marks the ones used as timers as essential.
+        _Check_return_ HRESULT EnsureIndicatorStoryboardsInitialized();
 
         // Handler for when the NoIndicator state's storyboard completes animating.
         _Check_return_ HRESULT NoIndicatorStateStoryboardCompleted(

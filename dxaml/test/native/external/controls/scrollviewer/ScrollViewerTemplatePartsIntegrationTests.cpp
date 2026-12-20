@@ -15,6 +15,7 @@
 #include <ScrollingCoverageTestHelpers.h>
 #include <collection.h>
 #include <vector>
+#include <chrono>
 #include <roapi.h>
 #include <wrl/client.h>
 #include <wrl/wrappers/corewrappers.h>
@@ -476,6 +477,129 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(180.0, viewportHeight);
         VERIFY_ARE_EQUAL(xaml::Visibility::Visible, horizontal);
         VERIFY_ARE_EQUAL(xaml::Visibility::Visible, vertical);
+    }
+
+    void ScrollViewerTemplatePartsIntegrationTests::ValidateIndicatorsHideAfterRetemplating()
+    {
+        if (!AreScrollBarsAutoHidden())
+        {
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"Windows 'Always show scrollbars' is enabled (UISettings.AutoHideScrollBars is false); the scrolling indicators never auto-hide.");
+            return;
+        }
+
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 400));
+        TestServices::InputHelper->MoveMouse(wf::Point(390, 390));
+
+        auto indicatorFrame = [](const wchar_t* time, const wchar_t* mode)
+        {
+            return std::wstring(L"<ObjectAnimationUsingKeyFrames Storyboard.TargetName='VerticalScrollBar' Storyboard.TargetProperty='IndicatorMode'>"
+                L"<DiscreteObjectKeyFrame KeyTime='") + time + L"'><DiscreteObjectKeyFrame.Value><ScrollingIndicatorMode>" + mode +
+                L"</ScrollingIndicatorMode></DiscreteObjectKeyFrame.Value></DiscreteObjectKeyFrame></ObjectAnimationUsingKeyFrames>";
+        };
+        const std::wstring markup = L"<Grid" + c_ns + L"Width='200' Height='200' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"<Grid.Resources><ControlTemplate x:Key='custom' TargetType='ScrollViewer'><Grid>"
+            L"<VisualStateManager.VisualStateGroups><VisualStateGroup x:Name='ScrollingIndicatorStates'><VisualStateGroup.Transitions>"
+            L"<VisualTransition From='TouchIndicator' To='NoIndicator'><Storyboard>" + indicatorFrame(L"0:0:0.3", L"None") + L"</Storyboard></VisualTransition>"
+            L"<VisualTransition From='MouseIndicator' To='NoIndicator'><Storyboard>" + indicatorFrame(L"0:0:0.3", L"None") + L"</Storyboard></VisualTransition>"
+            L"</VisualStateGroup.Transitions><VisualState x:Name='NoIndicator'/>"
+            L"<VisualState x:Name='TouchIndicator'><Storyboard>" + indicatorFrame(L"0", L"TouchIndicator") + L"</Storyboard></VisualState>"
+            L"<VisualState x:Name='MouseIndicator'><Storyboard>" + indicatorFrame(L"0", L"MouseIndicator") + L"</Storyboard></VisualState>"
+            L"<VisualState x:Name='MouseIndicatorFull'/></VisualStateGroup></VisualStateManager.VisualStateGroups>"
+            L"<ScrollContentPresenter x:Name='ScrollContentPresenter'/>"
+            L"<ScrollBar x:Name='VerticalScrollBar' Orientation='Vertical' HorizontalAlignment='Right' Maximum='{TemplateBinding ScrollableHeight}' "
+            L"ViewportSize='{TemplateBinding ViewportHeight}' Value='{TemplateBinding VerticalOffset}' Visibility='{TemplateBinding ComputedVerticalScrollBarVisibility}'/>"
+            L"</Grid></ControlTemplate></Grid.Resources>"
+            L"<ScrollViewer x:Name='viewer'><Rectangle Width='100' Height='2000' Fill='Red'/></ScrollViewer></Grid>";
+        auto root = sh::LoadContent<xaml_controls::Grid>(ref new Platform::String(markup.c_str()));
+        VERIFY_IS_NOT_NULL(root);
+        xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+        if (root)
+        {
+            RunOnUIThread([&]() { scrollViewer = dynamic_cast<xaml_controls::ScrollViewer^>(root->FindName(L"viewer")); });
+        }
+        VERIFY_IS_NOT_NULL(scrollViewer);
+        if (!scrollViewer)
+        {
+            return;
+        }
+
+        // Changes the ScrollViewer's template while it is out of the tree.
+        auto retemplate = [&](const std::function<void()>& change)
+        {
+            RunOnUIThread([&]() { root->Children->Clear(); });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                change();
+                root->Children->Append(scrollViewer);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        };
+
+        // Scrolls to 'offset', then polls (bounded) the vertical ScrollBar until its indicator has shown and hidden again;
+        // returns for how long the indicator was seen.
+        auto verifyIndicatorShowsAndHides = [&](double offset)
+        {
+            RunOnUIThread([&]() { scrollViewer->ChangeView(nullptr, ref new Platform::Box<double>(offset), nullptr, true); });
+            bool shown = false;
+            bool hidden = false;
+            std::chrono::steady_clock::time_point shownAt = {};
+            std::chrono::milliseconds visible(0);
+            for (int elapsed = 0; elapsed < 6000 && !hidden; elapsed += 50)
+            {
+                auto mode = xaml_primitives::ScrollingIndicatorMode::None;
+                RunOnUIThread([&]()
+                {
+                    if (auto bar = dynamic_cast<xaml_primitives::ScrollBar^>(TreeHelper::GetVisualChildByName(scrollViewer, L"VerticalScrollBar")))
+                    {
+                        mode = bar->IndicatorMode;
+                    }
+                });
+                const auto now = std::chrono::steady_clock::now();
+                if (!shown && mode != xaml_primitives::ScrollingIndicatorMode::None)
+                {
+                    shown = true;
+                    shownAt = now;
+                }
+                else if (shown && mode == xaml_primitives::ScrollingIndicatorMode::None)
+                {
+                    hidden = true;
+                    visible = std::chrono::duration_cast<std::chrono::milliseconds>(now - shownAt);
+                }
+                if (!hidden)
+                {
+                    Sleep(50);
+                }
+            }
+            LOG_OUTPUT(L"Scrolled to %f: indicator shown %d, hidden again %d after about %d ms.", offset, shown, hidden, static_cast<int>(visible.count()));
+            VERIFY_IS_TRUE(shown);
+            VERIFY_IS_TRUE(hidden);
+            return visible;
+        };
+
+        LOG_OUTPUT(L"Default template.");
+        verifyIndicatorShowsAndHides(300);
+        verifyIndicatorShowsAndHides(600);
+
+        LOG_OUTPUT(L"Custom template with indicator states.");
+        retemplate([&]() { scrollViewer->Template = safe_cast<xaml_controls::ControlTemplate^>(root->Resources->Lookup(ref new Platform::String(L"custom"))); });
+        verifyIndicatorShowsAndHides(900);
+
+        LOG_OUTPUT(L"Default template again.");
+        retemplate([&]() { scrollViewer->ClearValue(xaml_controls::Control::TemplateProperty); });
+        verifyIndicatorShowsAndHides(1200);
+
+        // The default template hides the touch indicator after a 0.5 s VisualTransition that ScrollViewer marks as essential,
+        // so it also runs with animations disabled; otherwise the indicator would hide right away.
+        LOG_OUTPUT(L"With animations disabled, a newly applied default template still hides the indicator only after its delay.");
+        RuntimeEnabledFeatureOverride disableAnimations(RuntimeEnabledFeature::DisableGlobalAnimations, true);
+        retemplate([&]() { scrollViewer->Template = safe_cast<xaml_controls::ControlTemplate^>(root->Resources->Lookup(ref new Platform::String(L"custom"))); });
+        retemplate([&]() { scrollViewer->ClearValue(xaml_controls::Control::TemplateProperty); });
+        for (double offset : { 1500.0, 1800.0 })
+        {
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(static_cast<int>(verifyIndicatorShowsAndHides(offset).count()), 350);
+        }
     }
 
 } } } } } }
