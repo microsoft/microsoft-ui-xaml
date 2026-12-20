@@ -628,7 +628,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         }
 
-        TestCleanupWrapper cleanup([]()
+        TestCleanupWrapper cleanup;
+        // Destroyed first, so the callback is removed before the default cleanup resets the content.
+        TestCleanupWrapper postTickCleanup([]()
         {
             TestServices::WindowHelper->SetPostTickCallback(nullptr);
         });
@@ -643,7 +645,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto recordedEvent = std::make_shared<Event>();
         xaml_primitives::ScrollBar^ scrollBar = nullptr;
 
-        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 400));
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(500, 400));
         RunOnUIThread([&]()
         {
             auto root = safe_cast<xaml::FrameworkElement^>(xaml_markup::XamlReader::Load(
@@ -710,6 +712,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_ARE_EQUAL(1.0, thumb->Opacity);
                 VERIFY_IS_GREATER_THAN(thumb->ActualHeight, 0.0);
             }
+            scrollBar->IndicatorMode = xaml_primitives::ScrollingIndicatorMode::TouchIndicator;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The snapped NoIndicator storyboard collapsed the panning root too; leaving NoIndicator must restore it.
+        RunOnUIThread([&]()
+        {
+            auto verticalPanningRoot = dynamic_cast<xaml::UIElement^>(TreeHelper::GetVisualChildByName(scrollBar, L"VerticalPanningRoot"));
+            auto panningThumb = dynamic_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(scrollBar, L"VerticalPanningThumb"));
+            VERIFY_IS_NOT_NULL(verticalPanningRoot);
+            VERIFY_IS_NOT_NULL(panningThumb);
+            if (verticalPanningRoot && panningThumb)
+            {
+                LOG_OUTPUT(L"TouchIndicator: VerticalPanningRoot %d, opacity %f, panning thumb height %f",
+                    static_cast<int>(verticalPanningRoot->Visibility), verticalPanningRoot->Opacity, panningThumb->ActualHeight);
+                VERIFY_ARE_EQUAL(xaml::Visibility::Visible, verticalPanningRoot->Visibility);
+                VERIFY_ARE_EQUAL(1.0, verticalPanningRoot->Opacity);
+                VERIFY_IS_GREATER_THAN(panningThumb->ActualHeight, 0.0);
+            }
             scrollBar->IndicatorMode = xaml_primitives::ScrollingIndicatorMode::None;
         });
         TestServices::WindowHelper->WaitForIdle();
@@ -717,10 +738,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]()
         {
             auto verticalRoot = dynamic_cast<xaml::UIElement^>(TreeHelper::GetVisualChildByName(scrollBar, L"VerticalRoot"));
+            auto verticalPanningRoot = dynamic_cast<xaml::UIElement^>(TreeHelper::GetVisualChildByName(scrollBar, L"VerticalPanningRoot"));
             VERIFY_IS_NOT_NULL(verticalRoot);
-            if (verticalRoot)
+            VERIFY_IS_NOT_NULL(verticalPanningRoot);
+            if (verticalRoot && verticalPanningRoot)
             {
                 VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, verticalRoot->Visibility);
+                VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, verticalPanningRoot->Visibility);
             }
         });
     }

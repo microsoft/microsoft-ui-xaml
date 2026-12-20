@@ -42,7 +42,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(AutoHiddenIndicatorRootsCollapseOnFirstFrame)
-            TEST_METHOD_PROPERTY(L"Description", L"With auto-hiding scroll bars, a vertical ScrollBar that applies its template in NoIndicator has VerticalRoot and VerticalPanningRoot collapsed on the first rendered frame when PerfOptIn is on (visible until the NoIndicator storyboard ends when it is off). Showing the mouse indicator afterwards shows and lays out the thumb, and hiding it collapses VerticalRoot again.")
+            TEST_METHOD_PROPERTY(L"Description", L"With auto-hiding scroll bars, a vertical ScrollBar that applies its template in NoIndicator has VerticalRoot and VerticalPanningRoot collapsed on the first rendered frame when PerfOptIn is on (visible until the NoIndicator storyboard ends when it is off). Showing the mouse indicator afterwards shows and lays out the thumb, the touch indicator shows the panning root and its thumb, and hiding them collapses both roots again.")
             TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{true,false}")
         END_TEST_METHOD()
     };
