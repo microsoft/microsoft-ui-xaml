@@ -800,6 +800,7 @@ HWTextureManager::HWTextureManager(
 HWTextureManager::~HWTextureManager()
 {
     ReleaseInterface(m_pHitTestTexture);
+    ClearSharedBorderMasks();
 
     ClearTextureUpdates();
 }
@@ -1005,41 +1006,66 @@ void HWTextureManager::SetSuspendSurfaceUpdates(bool isSuspended)
 _Check_return_ HRESULT
 HWTextureManager::SubmitTextureUpdates()
 {
-    std::lock_guard<std::mutex> mutexGuard(m_mutex);
-
-    TracePrimitiveCompositionUpdateSurfacesBegin();
-    auto etwStopOnEnd = wil::scope_exit([] { TracePrimitiveCompositionUpdateSurfacesEnd(); });
-
-    if (!m_texturesToUpdate.empty() && !m_areSurfaceUpdatesSuspended)
     {
-        WindowsGraphicsDeviceManager *pDeviceManagerNoRef = m_pRenderTargetNoRef->GetGraphicsDeviceManager();
-        CD3D11Device *pDeviceNoRef = pDeviceManagerNoRef->GetGraphicsDevice();
+        std::lock_guard<std::mutex> mutexGuard(m_mutex);
 
-        pDeviceNoRef->NotifyLargestTextureInFrame(DXGI_FORMAT_B8G8R8A8_UNORM, m_uMaxTextureWidthInFrame, m_uMaxTextureHeightInFrame);
+        TracePrimitiveCompositionUpdateSurfacesBegin();
+        auto etwStopOnEnd = wil::scope_exit([] { TracePrimitiveCompositionUpdateSurfacesEnd(); });
 
-        auto current = m_texturesToUpdate.begin();
-        for (auto it = m_texturesToUpdate.begin(); it != m_texturesToUpdate.end(); it++)
+        if (!m_texturesToUpdate.empty() && !m_areSurfaceUpdatesSuspended)
         {
-            bool flushed;
-            IFC_RETURN((*it)->FlushUpdates(&flushed));
+            WindowsGraphicsDeviceManager *pDeviceManagerNoRef = m_pRenderTargetNoRef->GetGraphicsDeviceManager();
+            CD3D11Device *pDeviceNoRef = pDeviceManagerNoRef->GetGraphicsDevice();
 
-            if (!flushed)
+            pDeviceNoRef->NotifyLargestTextureInFrame(DXGI_FORMAT_B8G8R8A8_UNORM, m_uMaxTextureWidthInFrame, m_uMaxTextureHeightInFrame);
+
+            auto current = m_texturesToUpdate.begin();
+            for (auto it = m_texturesToUpdate.begin(); it != m_texturesToUpdate.end(); it++)
             {
-                *current++ = std::move(*it);
+                bool flushed;
+                IFC_RETURN((*it)->FlushUpdates(&flushed));
+
+                if (!flushed)
+                {
+                    *current++ = std::move(*it);
+                }
             }
-        }
 
-        m_texturesToUpdate.erase(current, m_texturesToUpdate.end());
+            m_texturesToUpdate.erase(current, m_texturesToUpdate.end());
 
-        if (m_texturesToUpdate.empty())
-        {
-            m_uMaxTextureWidthInFrame = 0;
-            m_uMaxTextureHeightInFrame = 0;
+            if (m_texturesToUpdate.empty())
+            {
+                m_uMaxTextureWidthInFrame = 0;
+                m_uMaxTextureHeightInFrame = 0;
+            }
         }
     }
 
+    // Outside the lock: releasing a mask releases its surface.
+    TrimSharedBorderMasks();
 
     return S_OK;
+}
+
+// Drops the border masks that only the cache still references because every element that used them is gone, so they
+// are released in the frame their elements left (as without the cache) rather than later, when a new mask replaces
+// them. Masks of elements that are still around stay cached for new elements with the same geometry.
+void HWTextureManager::TrimSharedBorderMasks()
+{
+    for (size_t i = m_sharedBorderMasks.size(); i > 0; --i)
+    {
+        auto it = m_sharedBorderMasks.begin() + (i - 1);
+        HWTexture* texture = it->texture.get();
+
+        // AddRef returns the new count: the cache's reference and this one mean nothing else uses the mask.
+        const XUINT32 references = texture->AddRef();
+        texture->Release();
+        if (references <= 2)
+        {
+            texture->SetIsCachedMask(false);
+            RemoveSharedBorderMaskAt(it);
+        }
+    }
 }
 
 // Notifies the texture manager that a surface was updated this tick.
@@ -1122,6 +1148,7 @@ HWTextureManager::CleanupDeviceRelatedResources(bool cleanupDComp)
     std::lock_guard<std::mutex> mutexGuard(m_mutex);
 
     ReleaseInterface(m_pHitTestTexture);
+    ClearSharedBorderMasks();
 
     ClearTextureUpdates();
 
@@ -1170,4 +1197,152 @@ HWTextureManager::GetHitTestTexture(_Outptr_ HWTexture **ppHitTestTexture)
     SetInterface(*ppHitTestTexture, m_pHitTestTexture);
 
     return S_OK;
+}
+
+void SharedBorderMaskKey::UpdateHash()
+{
+    // FNV-1a over the fields compared by operator== (except isStroke, which callers set per part).
+    uint32_t h = 2166136261u;
+    auto mix = [&h](uint32_t value)
+    {
+        for (int i = 0; i < 4; ++i)
+        {
+            h = (h ^ (value & 0xff)) * 16777619u;
+            value >>= 8;
+        }
+    };
+    auto mixFloat = [&mix](float value)
+    {
+        // Equal floats must hash equally: -0 == 0.
+        if (value == 0.0f)
+        {
+            value = 0.0f;
+        }
+        uint32_t bits;
+        memcpy(&bits, &value, sizeof(bits));
+        mix(bits);
+    };
+
+    mix(elementTypeIndex);
+    mix(useLayoutRounding ? 1u : 0u);
+    mix(backgroundSizing);
+    mix(width);
+    mix(height);
+    mixFloat(realizationScaleX);
+    mixFloat(realizationScaleY);
+    mixFloat(layoutRoundingScale);
+    mixFloat(maskedWidth);
+    mixFloat(maskedHeight);
+    for (float value : cornerRadius)
+    {
+        mixFloat(value);
+    }
+    for (float value : borderThickness)
+    {
+        mixFloat(value);
+    }
+    hash = h;
+}
+
+bool SharedBorderMaskKey::operator==(const SharedBorderMaskKey& other) const
+{
+    return hash == other.hash
+        && isStroke == other.isStroke
+        && elementTypeIndex == other.elementTypeIndex
+        && useLayoutRounding == other.useLayoutRounding
+        && backgroundSizing == other.backgroundSizing
+        && width == other.width
+        && height == other.height
+        && realizationScaleX == other.realizationScaleX
+        && realizationScaleY == other.realizationScaleY
+        && layoutRoundingScale == other.layoutRoundingScale
+        && maskedWidth == other.maskedWidth
+        && maskedHeight == other.maskedHeight
+        && std::equal(std::begin(cornerRadius), std::end(cornerRadius), std::begin(other.cornerRadius))
+        && std::equal(std::begin(borderThickness), std::end(borderThickness), std::begin(other.borderThickness));
+}
+
+std::vector<HWTextureManager::SharedBorderMask>::iterator HWTextureManager::FindSharedBorderMask(const SharedBorderMaskKey& key)
+{
+    return std::find_if(m_sharedBorderMasks.begin(), m_sharedBorderMasks.end(),
+        [&key](const SharedBorderMask& entry) { return entry.key == key; });
+}
+
+void HWTextureManager::RemoveSharedBorderMaskAt(std::vector<SharedBorderMask>::iterator it)
+{
+    // Order doesn't matter (lastUse tracks recency), so move the last entry into the hole.
+    if (it != m_sharedBorderMasks.end() - 1)
+    {
+        *it = std::move(m_sharedBorderMasks.back());
+    }
+    m_sharedBorderMasks.pop_back();
+}
+
+xref_ptr<HWTexture> HWTextureManager::GetSharedBorderMask(const SharedBorderMaskKey& key)
+{
+    auto it = FindSharedBorderMask(key);
+    if (it == m_sharedBorderMasks.end())
+    {
+        return nullptr;
+    }
+
+    if (it->texture->IsSurfaceLost())
+    {
+        it->texture->SetIsCachedMask(false);
+        RemoveSharedBorderMaskAt(it);
+        return nullptr;
+    }
+
+    it->lastUse = ++m_sharedBorderMaskUseCount;
+    return it->texture;
+}
+
+void HWTextureManager::AddSharedBorderMask(const SharedBorderMaskKey& key, _In_ HWTexture* texture)
+{
+    auto it = FindSharedBorderMask(key);
+    if (it == m_sharedBorderMasks.end())
+    {
+        if (m_sharedBorderMasks.size() < c_maxSharedBorderMasks)
+        {
+            m_sharedBorderMasks.emplace_back();
+            it = m_sharedBorderMasks.end() - 1;
+        }
+        else
+        {
+            // Replace the least recently used mask.
+            it = std::min_element(m_sharedBorderMasks.begin(), m_sharedBorderMasks.end(),
+                [](const SharedBorderMask& a, const SharedBorderMask& b) { return a.lastUse < b.lastUse; });
+        }
+    }
+
+    if (it->texture)
+    {
+        it->texture->SetIsCachedMask(false);
+    }
+
+    texture->SetIsCachedMask(true);
+    it->key = key;
+    it->texture = xref_ptr<HWTexture>(texture);
+    it->lastUse = ++m_sharedBorderMaskUseCount;
+}
+
+void HWTextureManager::RemoveSharedBorderMask(_In_ HWTexture* texture)
+{
+    auto it = std::find_if(m_sharedBorderMasks.begin(), m_sharedBorderMasks.end(),
+        [texture](const SharedBorderMask& entry) { return entry.texture.get() == texture; });
+    if (it != m_sharedBorderMasks.end())
+    {
+        RemoveSharedBorderMaskAt(it);
+    }
+
+    texture->SetIsCachedMask(false);
+}
+
+void HWTextureManager::ClearSharedBorderMasks()
+{
+    for (auto& entry : m_sharedBorderMasks)
+    {
+        entry.texture->SetIsCachedMask(false);
+    }
+    m_sharedBorderMasks.clear();
 }

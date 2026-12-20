@@ -15,6 +15,7 @@
 #include <XcpInputPaneHandler.h>
 #include "HitTestParams.h"
 #include "XamlIslandRoot.h"
+#include <PerfOptIn.h>
 
 // True while an ImageBrush's source can still produce a picture: it has a URI and hasn't finished decoding or failed.
 // An already-failed BitmapImage raises no new ImageFailed, and clearing UriSource keeps the same source object.
@@ -96,13 +97,18 @@ BaseContentRenderer::MaskPartEnsureRealizationTexture(
     XUINT32 height,
     _In_ HWShapeRealization *pHwShapeRealization,
     bool hasBrushAnimation,
-    _Out_ bool *pIsForHitTestOnly)
+    _In_opt_ const SharedBorderMaskKey* pSharedMaskKey,
+    _Out_ bool *pIsForHitTestOnly,
+    _Out_ bool *pNeedsRasterization)
 {
     HRESULT hr = S_OK;
 
     CBrush *pPartBrush = pParams->GetBrush();
 
     HWTexture *pNewTexture = nullptr;
+    xref_ptr<HWTexture> sharedTexture;
+
+    *pNeedsRasterization = false;
 
     bool partHasContent = pPartBrush != nullptr
                               && width > 0
@@ -128,16 +134,33 @@ BaseContentRenderer::MaskPartEnsureRealizationTexture(
         // TODO_Materials: Do we need to consider EffectBrush here?
     }
 
+    if (partHasContent && pSharedMaskKey != nullptr)
+    {
+        sharedTexture = myRP.pHWWalk->GetTextureManager()->GetSharedBorderMask(*pSharedMaskKey);
+    }
+
+    if (sharedTexture != nullptr)
+    {
+        // This element, or another one, already rasterized this exact mask.
+        if (sharedTexture.get() != pParams->GetCachedHwTexture(pHwShapeRealization))
+        {
+            sharedTexture->SetIsSharedMask();
+            pParams->SetCachedHwTexture(pHwShapeRealization, nullptr);
+            pParams->SetCachedHwTexture(pHwShapeRealization, sharedTexture.get());
+        }
+    }
     // If there is content to draw for this part, ensure there's a correctly-sized
     // HWTexture we can use.
-    if (partHasContent)
+    else if (partHasContent)
     {
         HWTexture *pHwPartTextureNoRef = pParams->GetCachedHwTexture(pHwShapeRealization);
 
+        // A shared mask is never drawn into again, since other elements still use it.
         const bool needToRecreatePartHwTexture = pHwPartTextureNoRef == nullptr
                                                || pHwPartTextureNoRef->GetWidth() != width
                                                || pHwPartTextureNoRef->GetHeight() != height
-                                               || pHwPartTextureNoRef->IsSurfaceLost();
+                                               || pHwPartTextureNoRef->IsSurfaceLost()
+                                               || pHwPartTextureNoRef->IsSharedMask();
 
         // If the size of the part has changed or the device was lost, re-create the HW texture...
         if (needToRecreatePartHwTexture)
@@ -157,6 +180,13 @@ BaseContentRenderer::MaskPartEnsureRealizationTexture(
             // Store the resulting HW texture reference on the element so that we can re-use it later.
             pParams->SetCachedHwTexture(pHwShapeRealization, pNewTexture);
         }
+        else if (pHwPartTextureNoRef->IsCachedMask())
+        {
+            // Only this element uses the cached mask, and it is about to draw different content into it.
+            myRP.pHWWalk->GetTextureManager()->RemoveSharedBorderMask(pHwPartTextureNoRef);
+        }
+
+        *pNeedsRasterization = true;
     }
     else
     {
@@ -171,6 +201,98 @@ BaseContentRenderer::MaskPartEnsureRealizationTexture(
 Cleanup:
     ReleaseInterfaceNoNULL(pNewTexture);
     return hr;
+}
+
+// Collapsed rounded-corner masks of border-like elements (see CFrameworkElement::CreateBorderGeometriesAndBrushClipsCommon)
+// only depend on the values in SharedBorderMaskKey, so elements with equal keys can use one mask instead of each
+// rasterizing their own. Animated elements keep their own masks.
+bool BaseContentRenderer::GetSharedBorderMaskKey(
+    _In_ CUIElement* pUIElement,
+    bool renderCollapsedMask,
+    const CMILMatrix& realizationScale,
+    uint32_t width,
+    uint32_t height,
+    const XTHICKNESS& nineGrid,
+    float onePixel,
+    _Out_ SharedBorderMaskKey* pKey) const
+{
+    // Collapsed masks hold the corners plus one pixel, so they are small; don't share anything else.
+    constexpr uint32_t maxSharedMaskSize = 128;
+
+    *pKey = SharedBorderMaskKey();
+
+    if (!renderCollapsedMask
+        || width > maxSharedMaskSize
+        || height > maxSharedMaskSize
+        || m_pRenderParams->isTransformAnimating
+        || m_pElementRenderParams->isFillBrushAnimating
+        || m_pElementRenderParams->isStrokeBrushAnimating
+        || !(pUIElement->OfTypeByIndex<KnownTypeIndex::Border>()
+            || pUIElement->OfTypeByIndex<KnownTypeIndex::Panel>()
+            || pUIElement->OfTypeByIndex<KnownTypeIndex::ContentPresenter>()))
+    {
+        return false;
+    }
+
+    CFrameworkElement* pFrameworkElement = static_cast<CFrameworkElement*>(pUIElement);
+    if (!pFrameworkElement->HasLayoutStorage())
+    {
+        return false;
+    }
+
+    if (!IsPerfOptInEnabled())
+    {
+        return false;
+    }
+
+    const XCORNERRADIUS cornerRadius = pFrameworkElement->GetCornerRadius();
+    const XTHICKNESS borderThickness = pFrameworkElement->GetBorderThickness();
+    const float layoutRoundingScale = pFrameworkElement->GetScaleFactorForLayoutRounding();
+
+    // The mask holds the border geometry within the element's (layout rounded) size, clamped to the nine grid insets
+    // plus a pixel, the same way the mask is rasterized (see CFrameworkElement::CreateBorderGeometriesAndBrushClipsCommon).
+    // The caller computed nineGrid and onePixel the same way (HWWalk::GetNinegridForBorderElement with integer insets,
+    // LayoutRound(1)).
+    const float collapsedWidth = nineGrid.left + onePixel + nineGrid.right;
+    const float collapsedHeight = nineGrid.top + onePixel + nineGrid.bottom;
+    float maskedWidth = pFrameworkElement->GetActualWidth();
+    float maskedHeight = pFrameworkElement->GetActualHeight();
+    if (pFrameworkElement->GetUseLayoutRounding())
+    {
+        // Layout rounding moves a size by at most half a physical pixel, so it only matters for sizes close to the
+        // collapsed size.
+        const float physicalPixel = layoutRoundingScale > 0.0f ? 1.0f / layoutRoundingScale : 1.0f;
+        if (maskedWidth < collapsedWidth + physicalPixel)
+        {
+            maskedWidth = pFrameworkElement->LayoutRound(maskedWidth);
+        }
+        if (maskedHeight < collapsedHeight + physicalPixel)
+        {
+            maskedHeight = pFrameworkElement->LayoutRound(maskedHeight);
+        }
+    }
+
+    pKey->elementTypeIndex = static_cast<uint32_t>(pFrameworkElement->GetTypeIndex());
+    pKey->useLayoutRounding = pFrameworkElement->GetUseLayoutRounding();
+    pKey->backgroundSizing = static_cast<uint32_t>(pFrameworkElement->GetBackgroundSizing());
+    pKey->width = width;
+    pKey->height = height;
+    pKey->realizationScaleX = realizationScale.GetM11();
+    pKey->realizationScaleY = realizationScale.GetM22();
+    pKey->layoutRoundingScale = layoutRoundingScale;
+    pKey->maskedWidth = MIN(maskedWidth, collapsedWidth);
+    pKey->maskedHeight = MIN(maskedHeight, collapsedHeight);
+    pKey->cornerRadius[0] = cornerRadius.topLeft;
+    pKey->cornerRadius[1] = cornerRadius.topRight;
+    pKey->cornerRadius[2] = cornerRadius.bottomRight;
+    pKey->cornerRadius[3] = cornerRadius.bottomLeft;
+    pKey->borderThickness[0] = borderThickness.left;
+    pKey->borderThickness[1] = borderThickness.top;
+    pKey->borderThickness[2] = borderThickness.right;
+    pKey->borderThickness[3] = borderThickness.bottom;
+    pKey->UpdateHash();
+
+    return true;
 }
 
 // Get the brush mask, transform, and texture pointer
@@ -483,6 +605,7 @@ _Check_return_ HRESULT BaseContentRenderer::MaskCombinedRenderHelper(
     //
     uint32_t alphaMaskWidth, alphaMaskHeight;
     XPOINTF alphaMaskOffset;
+    float collapsedMaskOnePixel = 0.0f;
     if (pUIElement->OfTypeByIndex(KnownTypeIndex::Shape))
     {
         // Shapes not only need tighter bounds due to their geometries, but their fills and strokes can have
@@ -587,6 +710,7 @@ _Check_return_ HRESULT BaseContentRenderer::MaskCombinedRenderHelper(
             // insets. We don't have to fix it until someone actually hits it.
             //
             float onePixel = pUIElement->LayoutRound(1.0f);
+            collapsedMaskOnePixel = onePixel;
             uint32_t collapsedAlphaMaskWidth = XcpRound( (nineGrid.left + onePixel + nineGrid.right) * scaleX);
             uint32_t collapsedAlphaMaskHeight = XcpRound( (nineGrid.top + onePixel + nineGrid.bottom) * scaleY);
 
@@ -651,9 +775,23 @@ _Check_return_ HRESULT BaseContentRenderer::MaskCombinedRenderHelper(
 
     if (needsRealizationUpdate)
     {
+        HWTextureManager* pTextureManager = m_pRenderParams->pHWWalk->GetTextureManager();
+        SharedBorderMaskKey sharedMaskKey;
+        const bool shareMasks = GetSharedBorderMaskKey(
+            pUIElement,
+            renderCollapsedMask,
+            realizationScale,
+            alphaMaskWidth,
+            alphaMaskHeight,
+            nineGrid,
+            collapsedMaskOnePixel,
+            &sharedMaskKey);
+
         // Ensure correctly-sized HWTextures are available, as needed, for the stroke and fill.
         if (pFillMaskPart != nullptr)
         {
+            bool needsRasterization = false;
+            sharedMaskKey.isStroke = false;
             IFC_RETURN(MaskPartEnsureRealizationTexture(
                 *m_pRenderParams,
                 pFillMaskPart,
@@ -661,9 +799,11 @@ _Check_return_ HRESULT BaseContentRenderer::MaskCombinedRenderHelper(
                 alphaMaskHeight,
                 pHwShapeRealization,
                 m_pElementRenderParams->isFillBrushAnimating,
-                &isFillForHitTestOnly));
+                shareMasks ? &sharedMaskKey : nullptr,
+                &isFillForHitTestOnly,
+                &needsRasterization));
 
-            if (pHwShapeRealization->GetFillHwTexture() != nullptr)
+            if (needsRasterization && pHwShapeRealization->GetFillHwTexture() != nullptr)
             {
                 IFC_RETURN(AlphaMask::RasterizeFill(
                     pUIElement,
@@ -671,11 +811,18 @@ _Check_return_ HRESULT BaseContentRenderer::MaskCombinedRenderHelper(
                     &alphaMaskOffset,
                     renderCollapsedMask,
                     pHwShapeRealization->GetFillHwTexture()->GetCompositionSurface()));
+
+                if (shareMasks)
+                {
+                    pTextureManager->AddSharedBorderMask(sharedMaskKey, pHwShapeRealization->GetFillHwTexture());
+                }
             }
         }
 
         if (pStrokeMaskPart != nullptr)
         {
+            bool needsRasterization = false;
+            sharedMaskKey.isStroke = true;
             IFC_RETURN(MaskPartEnsureRealizationTexture(
                 *m_pRenderParams,
                 pStrokeMaskPart,
@@ -683,9 +830,11 @@ _Check_return_ HRESULT BaseContentRenderer::MaskCombinedRenderHelper(
                 alphaMaskHeight,
                 pHwShapeRealization,
                 m_pElementRenderParams->isStrokeBrushAnimating,
-                &isStrokeForHitTestOnly));
+                shareMasks ? &sharedMaskKey : nullptr,
+                &isStrokeForHitTestOnly,
+                &needsRasterization));
 
-            if (pHwShapeRealization->GetStrokeHwTexture() != nullptr)
+            if (needsRasterization && pHwShapeRealization->GetStrokeHwTexture() != nullptr)
             {
                 IFC_RETURN(AlphaMask::RasterizeStroke(
                     pUIElement,
@@ -693,6 +842,11 @@ _Check_return_ HRESULT BaseContentRenderer::MaskCombinedRenderHelper(
                     &alphaMaskOffset,
                     renderCollapsedMask,
                     pHwShapeRealization->GetStrokeHwTexture()->GetCompositionSurface()));
+
+                if (shareMasks)
+                {
+                    pTextureManager->AddSharedBorderMask(sharedMaskKey, pHwShapeRealization->GetStrokeHwTexture());
+                }
             }
         }
 
