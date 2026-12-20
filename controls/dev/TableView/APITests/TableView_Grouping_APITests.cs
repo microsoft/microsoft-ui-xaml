@@ -1527,6 +1527,107 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies CollapseAllGroups requested during GroupExpanding supersedes an older single or bulk expansion, even when the newer collapse initially changes nothing.")]
+        [TestProperty("data:Route", "{ExpandGroup, ExpandAllGroups}")]
+        public void VerifyLaterBulkCollapseSupersedesGroupExpansion()
+        {
+            var route = ((string)TestContext.DataRow["Route"]).Trim();
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => tableView.CollapseAllGroups());
+            SettleLayout(tableView);
+
+            var requested = false;
+            var expansions = 0;
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Designer", "#Engineer", "#Architect" },
+                    GetProjectedLabels(tableView, includeCount: false), "Every group starts collapsed.");
+                tableView.GroupExpanding += (sender, args) =>
+                {
+                    expansions++;
+                    if (!requested)
+                    {
+                        requested = true;
+                        Verify.IsFalse(GetGroupInfoByKey(tableView, args.GroupKey as string).IsExpanded,
+                            "The old expansion has not committed when the newer bulk request is made.");
+                        tableView.CollapseAllGroups();
+                    }
+                };
+                if (route == "ExpandGroup")
+                {
+                    tableView.ExpandGroup("Designer");
+                }
+                else
+                {
+                    tableView.ExpandAllGroups();
+                }
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(requested, "GroupExpanding issued the later bulk collapse.");
+                Verify.AreEqual(1, expansions, "The superseded expansion does not continue to other groups.");
+                foreach (var key in new[] { "Designer", "Engineer", "Architect" })
+                {
+                    Verify.IsFalse(GetGroupInfoByKey(tableView, key).IsExpanded, $"{key} follows the newer bulk collapse.");
+                }
+                VerifySequence(new[] { "#Designer", "#Engineer", "#Architect" },
+                    GetProjectedLabels(tableView, includeCount: false), "The newer bulk collapse wins.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ExpandAllGroups requested during a single group's GroupExpanding expands every group rather than being lost behind the older single request.")]
+        public void VerifyLaterBulkExpansionSupersedesSingleGroupExpansion()
+        {
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => tableView.CollapseAllGroups());
+            SettleLayout(tableView);
+
+            var requested = false;
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Designer", "#Engineer", "#Architect" },
+                    GetProjectedLabels(tableView, includeCount: false), "Every group starts collapsed.");
+                tableView.GroupExpanding += (sender, args) =>
+                {
+                    if (!requested)
+                    {
+                        requested = true;
+                        Verify.AreEqual("Designer", args.GroupKey as string, "The single request starts with Designer.");
+                        Verify.IsFalse(GetGroupInfoByKey(tableView, "Designer").IsExpanded,
+                            "The newer bulk request is made before the old expansion commits.");
+                        tableView.ExpandAllGroups();
+                    }
+                };
+                tableView.ExpandGroup("Designer");
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(requested, "GroupExpanding issued the later bulk expansion.");
+                foreach (var key in new[] { "Designer", "Engineer", "Architect" })
+                {
+                    Verify.IsTrue(GetGroupInfoByKey(tableView, key).IsExpanded, $"{key} follows the newer bulk expansion.");
+                }
+                VerifySequence(new[] { "#Designer", "Asha", "Ines", "#Engineer", "Diego", "Rafa", "Owen", "#Architect", "Mei" },
+                    GetProjectedLabels(tableView, includeCount: false), "The newer bulk request expands every group.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a GroupExpanding handler that lazily adds members to the group still ends with the group expanded and showing them.")]
         public void VerifyGroupExpandingHandlerCanLazyLoadItems()
         {

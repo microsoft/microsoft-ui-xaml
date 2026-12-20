@@ -7,6 +7,7 @@
 #pragma once
 
 #include "VectorCollectionView.g.h"
+#include "microsoft.ui.xaml.collectionviewnodebatch-private.h"
 
 namespace DirectUI
 {
@@ -37,7 +38,8 @@ namespace DirectUI
     PARTIAL_CLASS(VectorCollectionView),
         public xaml_data::ICollectionViewShaping,
         public xaml_data::ICollectionViewLiveShaping,
-        public xaml_data::ICollectionViewHierarchy
+        public xaml_data::ICollectionViewHierarchy,
+        public ICollectionViewHierarchySource
     {
         friend class ShapingEngine::HierarchySource;
     protected:
@@ -85,6 +87,7 @@ namespace DirectUI
         IFACEMETHOD(get_CanBuildHierarchy)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(get_CollectionNodes)(_Outptr_result_maybenull_ wfc::IObservableVector<IInspectable*>** ppValue) override;
         IFACEMETHOD(NodeFromItem)(_In_opt_ IInspectable* pItem, _Outptr_result_maybenull_ xaml_data::ICollectionViewNode** ppNode) override;
+        IFACEMETHOD(ContainsItem)(_In_opt_ IInspectable* pItem, _Out_ BOOLEAN* pContains) override;
 
         // Sets the description without recomputing (ApplyPropertiesToView applies the rules after).
         _Check_return_ HRESULT SetHierarchyDescription(_In_opt_ xaml_data::IHierarchyDescription* pValue);

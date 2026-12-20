@@ -837,6 +837,12 @@ bool TableView::IsItemInViewSource(winrt::IInspectable const& item) const
 
     try
     {
+        if (auto const hierarchy = m_collectionViewShaping.get().try_as<ICollectionViewHierarchySource>())
+        {
+            BOOLEAN contains = FALSE;
+            winrt::check_hresult(hierarchy->ContainsItem(static_cast<::IInspectable*>(winrt::get_abi(item)), &contains));
+            return contains;
+        }
         uint32_t index = 0;
         auto const source = m_collectionViewShaping.get().SourceCollection();
         if (auto const vector = source.try_as<winrt::Windows::Foundation::Collections::IVector<winrt::IInspectable>>())
@@ -851,6 +857,8 @@ bool TableView::IsItemInViewSource(winrt::IInspectable const& item) const
     catch (...)
     {
         // An app collection that fails a lookup: treat the row as deleted, the default behavior.
+        TVDiag::LogRetailF(L"[TableView] Source membership lookup failed (HRESULT 0x%08X).",
+            static_cast<unsigned int>(winrt::to_hresult()));
     }
     return false;
 }

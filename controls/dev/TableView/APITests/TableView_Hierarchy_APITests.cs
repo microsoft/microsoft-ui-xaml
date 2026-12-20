@@ -50,6 +50,249 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         #region 3.1 Projection basics
 
         [TestMethod]
+        public void VerifyCollapseHiddenFilterContext()
+        {
+            var list = MakeTree();
+            ICollectionView view = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var cvs = MakeTreeSource(list);
+                ((ICollectionViewShaping)cvs.View).Filter = item => NameOf(item) == "Dan";
+                view = cvs.View;
+            });
+            var tableView = Place(view);
+            Toggle(tableView, "Ada", false);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Ada1+", "Ben is a hidden context node.");
+                tableView.CollapseRow(Named(list, "Ben"));
+                tableView.ExpandRow(Named(list, "Ada"));
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Ben2+", "Hidden Ben honors its explicit collapse."));
+        }
+
+        [TestMethod]
+        public void VerifyLaterBulkExpansionSupersedesCollapse()
+        {
+            var list = MakeTree();
+            var tableView = Place(list);
+            RunOnUIThread.Execute(() => tableView.ExpandAllRows());
+            SettleLayout(tableView);
+            var requested = false;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(tableView.IndexOf(Named(list, "Dan")));
+                Verify.AreSame(Named(list, "Dan"), tableView.SelectedItem, "Collapsing will migrate descendant selection.");
+                tableView.SelectionChanged += (sender, args) =>
+                {
+                    if (!requested)
+                    {
+                        requested = true;
+                        tableView.ExpandAllRows();
+                    }
+                };
+                tableView.CollapseRow(Named(list, "Ada"));
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(requested, "Selection migration made the later bulk request.");
+                VerifyTree(tableView, FullTree, "The later bulk request supersedes the old collapse.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyLiveFilteringKeepsExpansionIntent()
+        {
+            var parent = new LiveRow { Name = "Parent", Score = 1 };
+            var child = new LiveRow { Name = "Child", Score = 1 };
+            var leaf = new LiveRow { Name = "Leaf", Score = 1 };
+            child.Children.Add(leaf);
+            parent.Children.Add(child);
+            ICollectionView view = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var cvs = MakeTreeSource(new ObservableCollection<LiveRow> { parent });
+                cvs.IsLiveFilteringRequested = true;
+                cvs.LiveFilteringProperties.Add("Score");
+                view = cvs.View;
+                ((ICollectionViewShaping)view).Filter = item => ((LiveRow)item).Score > 0;
+            });
+            var tableView = Place(view);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.ExpandRow(parent);
+                tableView.ExpandRow(child);
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(3, GetProjectedCount(tableView), "The child is initially expanded.");
+                leaf.Score = 0;
+                child.Score = 0;
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => Verify.AreEqual(1, GetProjectedCount(tableView), "The child has actually been filtered out."));
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                child.Score = 1;
+                leaf.Score = 1;
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(tableView.IndexOf(child) >= 0, "The same child object was readmitted.");
+                Verify.AreEqual(3, GetProjectedCount(tableView), "Readmission preserves its earlier expanded intent.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyLiveSortedDescendantKeepsSelection()
+        {
+            var parent = new LiveRow { Name = "Parent" };
+            var child = new LiveRow { Name = "Child", Score = 1 };
+            var other = new LiveRow { Name = "Other", Score = 2 };
+            parent.Children.Add(child);
+            parent.Children.Add(other);
+            ICollectionView view = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var cvs = MakeTreeSource(new ObservableCollection<LiveRow> { parent });
+                cvs.SortDescriptions.Add(new Microsoft.UI.Xaml.Data.SortDescription("Score", CollectionViewSortDirection.Ascending));
+                cvs.IsLiveSortingRequested = true;
+                cvs.LiveSortingProperties.Add("Score");
+                view = cvs.View;
+            });
+            var tableView = Place(view);
+            RunOnUIThread.Execute(() => tableView.ExpandRow(parent));
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(tableView.IndexOf(child) < tableView.IndexOf(other), "The child starts before its sibling.");
+                tableView.Select(tableView.IndexOf(child));
+                Verify.AreSame(child, tableView.SelectedItem, "The descendant is selected before it moves.");
+                child.Score = 3;
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(tableView.IndexOf(child) > tableView.IndexOf(other), "Live sorting actually moved the child.");
+                Verify.AreSame(child, tableView.SelectedItem, "The same source descendant remains selected.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDeferredBulkDoesNotExpandReplacementSource()
+        {
+            var list = MakeTree();
+            var tableView = PlaceWithLayoutAction(list, out var column);
+            RunOnUIThread.Execute(() =>
+            {
+                var requested = false;
+                column.OnNextMeasure = () =>
+                {
+                    requested = true;
+                    tableView.ExpandAllRows();
+                };
+                tableView.ExpandRow(Named(list, "Ada"));
+                tableView.UpdateLayout();
+                Verify.IsTrue(requested, "The bulk request was actually made during cell measure.");
+                var replacement = MakeTreeSource(list);
+                tableView.Tag = replacement;
+                tableView.ItemsSource = replacement.View;
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => VerifyTree(tableView, Roots, "The old deferred bulk request must not expand the replacement source."));
+        }
+
+        [TestMethod]
+        public void VerifyCollapsedAncestorRescuesGridCellFocus()
+        {
+            var list = MakeTree();
+            var tableView = Place(list);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.SelectionMode = TableViewSelectionMode.None;
+                tableView.ExpandAllRows();
+            });
+            SettleLayout(tableView);
+            global::Windows.Foundation.IAsyncOperation<Microsoft.UI.Xaml.Input.FocusMovementResult> focus = null;
+            Grid cell = null;
+            RunOnUIThread.Execute(() =>
+            {
+                cell = GetRowCell(FindTreeRow(tableView, "Dan"), 0);
+                Verify.IsFalse((object)cell is Control, "The cell is a Grid, not a Control.");
+                cell.IsTabStop = true;
+                focus = Microsoft.UI.Xaml.Input.FocusManager.TryFocusAsync(cell, FocusState.Keyboard);
+            });
+            var focusResult = focus.AsTask().GetAwaiter().GetResult();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(focusResult.Succeeded, "The normal Grid cell obtained keyboard focus.");
+                Verify.AreSame(cell, Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(tableView.XamlRoot), "The cell really holds focus.");
+                tableView.CollapseRow(Named(list, "Ben"));
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => Verify.AreEqual("Ben", NameOf(FocusedTreeRowItem(tableView)), "Focus must move to the collapsed ancestor, not a neighbouring row."));
+        }
+
+        [TestMethod]
+        public void VerifyQueuedFocusRestoreAfterRowClearingKeepsHeaderFocus()
+        {
+            var parent = new TreeEmployee { Name = "Parent" };
+            for (var i = 0; i < 80; i++)
+            {
+                parent.Children.Add(new TreeEmployee { Name = $"Child{i:D2}" });
+            }
+            var tableView = PlaceWithLayoutAction(new ObservableCollection<TreeEmployee> { parent }, out var column);
+            TableViewColumnHeader header = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var oldRow = FindTreeRow(tableView, "Parent");
+                header = FindVisualChildrenByType<TableViewColumnHeader>(tableView).First();
+                Verify.IsTrue(oldRow.Focus(FocusState.Keyboard), "The parent row holds focus before the rebuild.");
+                var cleared = false;
+                var appFocusedHeader = false;
+                var repeater = GetRowsRepeater(tableView);
+                TypedEventHandler<ItemsRepeater, ItemsRepeaterElementClearingEventArgs> onClearing = (sender, args) =>
+                {
+                    if (ReferenceEquals(args.Element, oldRow))
+                    {
+                        cleared = true;
+                    }
+                };
+                repeater.ElementClearing += onClearing;
+                try
+                {
+                    column.OnNextMeasure = () =>
+                    {
+                        Verify.IsTrue(cleared, "The old focused container was cleared before the app's focus move.");
+                        Verify.IsTrue(header.Focus(FocusState.Programmatic), "The app takes header focus during cell measure, before LayoutUpdated restores focus.");
+                        Verify.AreSame(header, Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(tableView.XamlRoot));
+                        appFocusedHeader = true;
+                    };
+                    tableView.ExpandRow(parent);
+                    tableView.UpdateLayout();
+                    Verify.IsTrue(cleared, "The large expansion actually cleared the old focused container.");
+                    Verify.IsTrue(appFocusedHeader, "Layout executed the app's focus move.");
+                }
+                finally
+                {
+                    repeater.ElementClearing -= onClearing;
+                }
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(81, GetProjectedCount(tableView), "Expansion completed.");
+                Verify.AreSame(header, Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(tableView.XamlRoot),
+                    "A queued restore must not override app focus even after its old row was cleared.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies the first projection of a table over a hierarchical view shows only roots, collapsed.")]
         public void VerifyChildrenPathProjectsRootsCollapsed()
         {

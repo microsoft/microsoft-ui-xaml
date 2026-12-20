@@ -880,6 +880,15 @@ without making node objects, and reports a node's `HasChildren` change by positi
 is in (see "Private node-batch ABI" under "Known risks"). It knows no consumer: a control keys and lays out the nodes
 itself.
 
+The built-in view also exposes private `ICollectionViewHierarchySource.ContainsItem` to framework controls.
+It checks the discovered source tree, including filtered-out descendants, without creating public nodes.
+`NodeFromItem` still searches only the kept projection. TableView uses source membership to preserve expansion
+intent while filtering hides an object and selection while live sorting moves a descendant.
+Retained `Children` vectors announce their contents when a hidden context ancestor is admitted again.
+Root, child-collection and path notifications contain and report application failures consistently, allowing
+the source's remaining listeners to run. Replacements that would temporarily remove a surviving context
+ancestor or re-parent surviving descendants use a complete plan before publishing the change.
+
 An app view may continue to implement `ICollectionViewHierarchy` and supply `ICollectionViewNode` objects with
 provider-defined `Key` values. That extensibility contract is unchanged; the strict nested-input rules describe
 the built-in `ChildrenHierarchyDescription`, not a restriction on custom provider keys. No selector API,

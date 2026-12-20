@@ -7,6 +7,8 @@
 #include "TableViewRow.h"
 #include "TableViewGroupHeader.h"
 #include "TableViewAutomationPeer.h"
+#include "TableViewTestHooks.h"
+#include "TVDiag.h"
 #include "TableViewColumnHeaderAutomationPeer.h"
 #include "TableViewCellAutomationPeer.h"
 #include "TableViewRowAutomationPeer.h"
@@ -490,6 +492,38 @@ namespace
         void Expand() { SetExpansion(true); }
         void Collapse() { SetExpansion(false); }
 
+        void CaptureExpansionState()
+        {
+            if (!m_pendingExpansionState)
+            {
+                m_pendingExpansionState = ReadExpansionState();
+            }
+        }
+
+        void RaiseExpansionEvent()
+        {
+            const auto oldState = std::exchange(m_pendingExpansionState, {});
+            if (!oldState)
+            {
+                return;
+            }
+            const auto newState = ReadExpansionState();
+            if (!newState || *oldState == *newState ||
+                !TableViewTestHooks::AutomationListenerExists(winrt::AutomationEvents::PropertyChanged))
+            {
+                return;
+            }
+            // A realized row reports through its peer (whose EventsSource is this item peer).
+            if (RealizedRowPeer(ItemIndex()))
+            {
+                return;
+            }
+            RaisePropertyChangedEvent(
+                winrt::ExpandCollapsePatternIdentifiers::ExpandCollapseStateProperty(),
+                winrt::box_value(*oldState), winrt::box_value(*newState));
+            TableViewTestHooks::NoteRowAutomationPropertyChanged(*this, L"ExpandCollapseState");
+        }
+
         void Realize()
         {
             // An ElementPrepared handler can rebind this peer to another occurrence while the row is created.
@@ -695,6 +729,20 @@ namespace
             }
             winrt::get_self<TableView>(table)->SetRowExpansionAtInternal(index, expand);
         }
+
+        std::optional<winrt::ExpandCollapseState> ReadExpansionState()
+        {
+            const int32_t index = ItemIndex();
+            TableViewRowInfo info{};
+            if (index < 0 || !TableViewRowAutomationPeer::TryGetTreeRowInfoAt(m_table.get(), index, info))
+            {
+                return std::nullopt;
+            }
+            return !info.IsExpandable ? winrt::ExpandCollapseState::LeafNode :
+                info.IsExpanded ? winrt::ExpandCollapseState::Expanded : winrt::ExpandCollapseState::Collapsed;
+        }
+
+        std::optional<winrt::ExpandCollapseState> m_pendingExpansionState;
 
         TableViewRowAutomationPeer& LiveRowPeer()
         {
@@ -1690,6 +1738,7 @@ winrt::AutomationPeer TableViewAutomationPeer::GetOrCreateSelectedItemPeer(Table
             item, table.UnwrapDataItem(repeater.ItemsSourceView().GetAt(index)));
         peer = winrt::make_self<TableViewRowItemAutomationPeer>(
             table.get_strong().as<winrt::TableView>(), item, index, byIndex).as<winrt::AutomationPeer>();
+        TrackRowItemPeer(peer);
     }
 
     winrt::get_self<TableViewRowItemAutomationPeer>(peer.as<winrt::IVirtualizedItemProvider>())->RefreshParent();
@@ -1700,6 +1749,10 @@ winrt::AutomationPeer TableViewAutomationPeer::CreateRowItemPeerInternal(winrt::
 {
     auto const peer = winrt::make_self<TableViewRowItemAutomationPeer>(table, row);
     peer->ParentToTable();
+    if (auto const tablePeer = winrt::FrameworkElementAutomationPeer::FromElement(table).try_as<winrt::TableViewAutomationPeer>())
+    {
+        winrt::get_self<TableViewAutomationPeer>(tablePeer)->TrackRowItemPeer(peer.as<winrt::AutomationPeer>());
+    }
     return peer.as<winrt::AutomationPeer>();
 }
 
@@ -1717,6 +1770,57 @@ namespace
     TableViewCellItemAutomationPeer* CellItemPeerFrom(winrt::AutomationPeer const& peer)
     {
         return winrt::get_self<TableViewCellItemAutomationPeer>(peer.as<winrt::IGridItemProvider>());
+    }
+}
+
+void TableViewAutomationPeer::TrackRowItemPeer(winrt::AutomationPeer const& peer)
+{
+    std::erase_if(m_rowItemPeers, [](auto const& weak) { return !weak.get(); });
+    m_rowItemPeers.push_back(winrt::make_weak(peer));
+}
+
+std::vector<winrt::AutomationPeer> TableViewAutomationPeer::LiveRowItemPeers() const
+{
+    std::vector<winrt::AutomationPeer> peers;
+    for (auto const& weak : m_rowItemPeers)
+    {
+        if (auto const peer = weak.get())
+        {
+            peers.push_back(peer);
+        }
+    }
+    return peers;
+}
+
+void TableViewAutomationPeer::CaptureRowItemExpansionStates()
+{
+    for (auto const& peer : LiveRowItemPeers())
+    {
+        try
+        {
+            RowItemPeerFrom(peer)->CaptureExpansionState();
+        }
+        catch (winrt::hresult_error const&)
+        {
+            TVDiag::LogRetailF(L"[TableView] An item peer's expansion state could not be read (HRESULT 0x%08X).",
+                static_cast<unsigned int>(winrt::to_hresult()));
+        }
+    }
+}
+
+void TableViewAutomationPeer::RaiseRowItemExpansionEvents()
+{
+    for (auto const& peer : LiveRowItemPeers())
+    {
+        try
+        {
+            RowItemPeerFrom(peer)->RaiseExpansionEvent();
+        }
+        catch (winrt::hresult_error const&)
+        {
+            TVDiag::LogRetailF(L"[TableView] An item peer's expansion event could not be raised (HRESULT 0x%08X).",
+                static_cast<unsigned int>(winrt::to_hresult()));
+        }
     }
 }
 
@@ -1743,6 +1847,7 @@ winrt::AutomationPeer TableViewAutomationPeer::GetOrCreateEnumeratedItemPeer(Tab
         const bool byIndex = !item || !TableView::SameInspectableIdentity(item, table.UnwrapDataItem(view.GetAt(index)));
         peer = winrt::make_self<TableViewRowItemAutomationPeer>(
             table.get_strong().as<winrt::TableView>(), item, index, byIndex, true /* enumerated */).as<winrt::AutomationPeer>();
+        TrackRowItemPeer(peer);
         if (m_enumeratedItemPeerCache.size() >= c_maxEnumeratedItemPeers)
         {
             m_enumeratedItemPeerCache.erase(m_enumeratedItemPeerCache.begin());

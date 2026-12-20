@@ -46,3 +46,16 @@ interface ICollectionViewNodeBatch : IUnknown
     HRESULT AddHasChildrenHandler([in] ICollectionViewNodeBatchHandler* handler, [in] UINT64 cookie, [out] EventRegistrationToken* token);
     HRESULT RemoveHasChildrenHandler([in] EventRegistrationToken token);
 };
+
+// Source membership is distinct from the kept projection: filtering and live sorting must not make a
+// control forget the state of an object that still belongs to the hierarchy.
+[
+    object,
+    uuid( 47683270-2555-4e50-ae3d-1933bf80cff7 ),
+    local,
+    pointer_default(unique)
+]
+interface ICollectionViewHierarchySource : IUnknown
+{
+    HRESULT ContainsItem([in] IInspectable* item, [out] BOOLEAN* contains);
+};

@@ -32,6 +32,286 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         #region Build
 
         [TestMethod]
+        public void VerifyAncestorAdmissionUsesCurrentSortKeys()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var parent = new TreeEmployee { Name = "A" };
+                var other = new TreeEmployee { Name = "M" };
+                var roots = new ObservableCollection<TreeEmployee> { parent, other };
+                var cvs = MakeTreeSource(roots);
+                cvs.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Ascending));
+                var view = cvs.View;
+                ((ICollectionViewShaping)view).Filter = item => NameOf(item) == "M" || NameOf(item) == "Child";
+                Verify.AreEqual("M", Flat(view), "Only the matching root is initially kept.");
+                parent.Name = "Z";
+                parent.Children.Add(new TreeEmployee { Name = "Child" });
+                Verify.AreEqual("M Z Child", Flat(view), "An admitted context ancestor uses its current sort key.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a CustomSort failure comparing an admitted hidden context ancestor with a kept root preserves the published tree, flat list and retained Children vector, and a later safe source edit recovers.")]
+        public void VerifyAncestorAdmissionCustomSortFailureKeepsPublishedTree()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var parent = new TreeEmployee { Name = "Z" };
+                parent.Children.Add(new TreeEmployee { Name = "Old" });
+                var other = new TreeEmployee { Name = "M" };
+                var cvs = MakeTreeSource(new ObservableCollection<TreeEmployee> { parent, other });
+                var view = cvs.View;
+                var hierarchy = (ICollectionViewHierarchy)view;
+                var retainedChildren = hierarchy.NodeFromItem(parent).Children;
+                Verify.AreEqual(1, retainedChildren.Count, "The parent has a published child before filtering.");
+                ((ICollectionViewShaping)view).Filter = item =>
+                    NameOf(item) == "M" || NameOf(item) == "Child" || NameOf(item) == "Next";
+                Verify.IsNull(hierarchy.NodeFromItem(parent), "The ancestor is hidden before admission.");
+                Verify.AreEqual(0, retainedChildren.Count, "Filtering emptied the retained Children vector.");
+
+                var isThrowing = false;
+                var failures = 0;
+                ((ICollectionViewShaping)view).CustomSort = (left, right) =>
+                {
+                    if (isThrowing &&
+                        ((ReferenceEquals(left, parent) && ReferenceEquals(right, other)) ||
+                         (ReferenceEquals(left, other) && ReferenceEquals(right, parent))))
+                    {
+                        failures++;
+                        throw new InvalidOperationException("The admitted ancestor cannot be compared with the kept root.");
+                    }
+                    return string.CompareOrdinal(NameOf(left), NameOf(right));
+                };
+                var beforeFlat = Flat(view);
+                var beforeTree = Tree(view);
+                Verify.AreEqual("M", beforeFlat, "Only the kept root is published.");
+                Verify.AreEqual("M(0)", beforeTree);
+                Verify.IsNull(hierarchy.NodeFromItem(parent), "Safe comparer setup leaves the ancestor hidden.");
+                Verify.AreEqual(0, retainedChildren.Count, "Safe comparer setup leaves retained Children empty.");
+                var childNotifications = 0;
+                retainedChildren.VectorChanged += (sender, args) => childNotifications++;
+
+                using (var errors = new UnhandledErrors())
+                {
+                    isThrowing = true;
+                    Verify.AreEqual("no exception", ThrownTypeName(() =>
+                        parent.Children.Add(new TreeEmployee { Name = "Child" })));
+                    Verify.IsGreaterThan(failures, 0, "Admission compared the hidden ancestor with the existing root.");
+                    Verify.IsGreaterThan(errors.Messages.Count, 0, "The comparer failure is reported.");
+                    Verify.AreEqual(beforeFlat, Flat(view), "Failed admission retains the old flat output.");
+                    Verify.AreEqual(beforeTree, Tree(view), "Failed admission retains the old tree.");
+                    Verify.IsNull(hierarchy.NodeFromItem(parent), "Failed planning cannot partially admit the ancestor.");
+                    Verify.AreEqual(0, retainedChildren.Count, "Failed admission leaves retained Children unchanged.");
+                    Verify.AreEqual(0, childNotifications, "Failed planning publishes no Children notifications.");
+                }
+
+                isThrowing = false;
+                parent.Children.Add(new TreeEmployee { Name = "Next" });
+                Verify.AreEqual("M Z Child Next", Flat(view), "A safe source edit recovers both matching children in sorted order.");
+                Verify.AreEqual("M(0) Z(0)* Child(1) Next(1)", Tree(view), "Recovery publishes the complete context subtree.");
+                Verify.AreSame(retainedChildren, hierarchy.NodeFromItem(parent).Children, "Recovery reuses the retained Children vector.");
+                Verify.AreEqual(2, retainedChildren.Count, "Both matching children are published on recovery.");
+                Verify.IsGreaterThan(childNotifications, 0, "Recovery announces the retained vector's promotion.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyChildFilterFailureReachesLaterSourceListeners()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var parent = new TreeEmployee { Name = "Parent" };
+                var cvs = MakeTreeSource(new ObservableCollection<TreeEmployee> { parent });
+                var view = cvs.View;
+                var failures = 0;
+                ((ICollectionViewShaping)view).Filter = item =>
+                {
+                    if (NameOf(item) == "Bad")
+                    {
+                        failures++;
+                        throw new InvalidOperationException("Bad child");
+                    }
+                    return true;
+                };
+                Verify.AreEqual("Parent", Flat(view));
+                var calls = 0;
+                parent.Children.CollectionChanged += (sender, args) => calls++;
+                using (var errors = new UnhandledErrors())
+                {
+                    Verify.AreEqual("no exception", ThrownTypeName(() => parent.Children.Add(new TreeEmployee { Name = "Bad" })),
+                        "A view failure must not escape the source notification.");
+                    Verify.IsGreaterThan(failures, 0, "Planning reached the throwing filter.");
+                    Verify.IsGreaterThan(errors.Messages.Count, 0, "The view failure is reported.");
+                    Verify.AreEqual(1, calls, "The source's later listener runs.");
+                    Verify.AreEqual("Parent", Flat(view), "Failed planning retains the published output.");
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifyLastMatchingChildReplacementKeepsParentCurrency()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var parent = new TreeEmployee { Name = "Parent" };
+                parent.Children.Add(new TreeEmployee { Name = "Old" });
+                var other = new TreeEmployee { Name = "Other" };
+                var cvs = MakeTreeSource(new ObservableCollection<TreeEmployee> { parent, other });
+                var view = cvs.View;
+                ((ICollectionViewShaping)view).Filter = item => NameOf(item) != "Parent";
+                Verify.IsTrue(((ICollectionViewHierarchy)view).NodeFromItem(parent).IsFilterContext);
+                Verify.IsTrue(view.MoveCurrentTo(parent), "The context parent is current before replacement.");
+                parent.Children[0] = new TreeEmployee { Name = "New" };
+                Verify.AreEqual("Parent New Other", Flat(view), "The surviving context parent is still present.");
+                Verify.AreSame(parent, view.CurrentItem, "A surviving current parent must not lose currency during replacement.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyRetainedChildrenAnnouncePromotion()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var parent = new TreeEmployee { Name = "Parent" };
+                parent.Children.Add(new TreeEmployee { Name = "Old" });
+                var cvs = MakeTreeSource(new ObservableCollection<TreeEmployee> { parent });
+                var view = cvs.View;
+                var node = ((ICollectionViewHierarchy)view).NodeFromItem(parent);
+                var children = node.Children;
+                ((ICollectionViewShaping)view).Filter = item => NameOf(item) == "New" || NameOf(item) == "Next";
+                Verify.AreEqual(0, children.Count, "The retained vector is empty after filtering.");
+                var observedCount = children.Count;
+                var notifications = 0;
+                children.VectorChanged += (sender, args) =>
+                {
+                    notifications++;
+                    observedCount = children.Count;
+                };
+                parent.Children.Add(new TreeEmployee { Name = "New" });
+                Verify.AreEqual(1, children.Count, "The first matching child is admitted.");
+                Verify.IsGreaterThan(notifications, 0, "The retained vector announces promotion.");
+                Verify.AreEqual(children.Count, observedCount, "The observer sees the promoted child.");
+                Verify.AreSame(children, ((ICollectionViewHierarchy)view).NodeFromItem(parent).Children, "Promotion keeps the retained vector.");
+                notifications = 0;
+                parent.Children.Add(new TreeEmployee { Name = "Next" });
+                Verify.AreEqual(2, children.Count);
+                Verify.IsGreaterThan(notifications, 0, "Later admissions also notify the retained vector.");
+                Verify.AreEqual(children.Count, observedCount);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyRootReplacementGetAtCanClearHierarchy()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var roots = new AppObservableVector<object>();
+                foreach (var root in MakeTree())
+                {
+                    roots.Add(root);
+                }
+                var cvs = MakeTreeSource(roots);
+                var view = cvs.View;
+                Verify.AreEqual("Ada Ben Dan Cy Eve Fay Gus", Flat(view), "The initial hierarchy is built.");
+                var cleared = false;
+                roots.ItemRead = index =>
+                {
+                    if (!cleared && index == 0)
+                    {
+                        cleared = true;
+                        cvs.HierarchyDescription = null;
+                    }
+                };
+                Verify.AreEqual("no exception", ThrownTypeName(() => roots[0] = new TreeEmployee { Name = "Replacement" }));
+                Verify.IsTrue(cleared, "Replacement read the source and cleared its hierarchy.");
+                Verify.AreSame(view, cvs.View, "Clearing hierarchy retains the view.");
+                Verify.IsNull(((ICollectionViewHierarchy)view).CollectionNodes, "The view is now flat.");
+                Verify.AreEqual("Replacement Eve Gus", Flat(view), "The replacement is published once without stale descendants.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyChildrenPathFilterFailureReachesLaterPropertyListeners()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var parent = new LiveRow { Name = "Parent" };
+                var oldChildren = parent.Children;
+                oldChildren.Add(new LiveRow { Name = "Old" });
+                var cvs = MakeTreeSource(new ObservableCollection<LiveRow> { parent });
+                var view = cvs.View;
+                var failures = 0;
+                ((ICollectionViewShaping)view).Filter = item =>
+                {
+                    if (NameOf(item) == "Bad")
+                    {
+                        failures++;
+                        throw new InvalidOperationException("Bad replacement child");
+                    }
+                    return true;
+                };
+                Verify.AreEqual("Parent Old", Flat(view));
+                var calls = 0;
+                parent.PropertyChanged += (sender, args) =>
+                {
+                    if (args.PropertyName == "Children")
+                    {
+                        calls++;
+                    }
+                };
+                using (var errors = new UnhandledErrors())
+                {
+                    Verify.AreEqual("no exception", ThrownTypeName(() =>
+                        parent.Children = new ObservableCollection<LiveRow> { new LiveRow { Name = "Bad" } }));
+                    Verify.IsGreaterThan(failures, 0, "The path listener evaluated the replacement child.");
+                    Verify.IsGreaterThan(errors.Messages.Count, 0, "The path failure is reported.");
+                    Verify.AreEqual(1, calls, "Later property listeners run despite the view's failure.");
+                    Verify.AreEqual("Parent Old", Flat(view), "Failed path planning retains the old published subtree.");
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifyFailedChildSubtreeReplacementKeepsParentCurrency()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var parent = new TreeEmployee { Name = "Parent" };
+                parent.Children.Add(new TreeEmployee { Name = "Old" });
+                var cvs = MakeTreeSource(new ObservableCollection<TreeEmployee> { parent });
+                var view = cvs.View;
+                var shaping = (ICollectionViewShaping)view;
+                var failures = 0;
+                shaping.Filter = item =>
+                {
+                    if (NameOf(item) == "Bad")
+                    {
+                        failures++;
+                        throw new InvalidOperationException("Bad replacement descendant");
+                    }
+                    return NameOf(item) != "Parent";
+                };
+                var parentNode = ((ICollectionViewHierarchy)view).NodeFromItem(parent);
+                Verify.IsTrue(parentNode.IsFilterContext);
+                Verify.IsTrue(view.MoveCurrentTo(parent), "The surviving context parent is current.");
+                var replacement = new TreeEmployee { Name = "New" };
+                replacement.Children.Add(new TreeEmployee { Name = "Bad" });
+                using (var errors = new UnhandledErrors())
+                {
+                    Verify.AreEqual("no exception", ThrownTypeName(() => parent.Children[0] = replacement));
+                    Verify.IsGreaterThan(failures, 0, "Planning reached the throwing descendant filter.");
+                    Verify.IsGreaterThan(errors.Messages.Count, 0, "The replacement failure is reported.");
+                    Verify.AreEqual("Parent Old", Flat(view), "The old subtree remains published atomically.");
+                    Verify.AreSame(parentNode, ((ICollectionViewHierarchy)view).NodeFromItem(parent));
+                    Verify.AreSame(parent, view.CurrentItem, "Failed replacement cannot remove a surviving parent's currency.");
+                }
+                shaping.Filter = item => NameOf(item) != "Parent";
+                Verify.AreEqual("Parent New Bad", Flat(view), "Successful shaping recovers the replacement.");
+                Verify.AreSame(parent, view.CurrentItem, "Recovery retains the surviving parent.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a ChildrenHierarchyDescription declared in markup builds the view's tree, and the view's list is every node depth first.")]
         public void VerifyMarkupDeclaredHierarchy()
         {
@@ -441,7 +721,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Ignore", "True")] // Deferred: populated branch moves currently raise Reset.
         [TestProperty("Description", "Verifies random nested inserts, removes, replacements, moves and filter toggles: every vector replays and the result equals a recompute.")]
         public void VerifyIncrementalFuzz()
         {
@@ -486,12 +765,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             if (target.Count == 0) { continue; }
                             var replacementIndex = random.Next(target.Count);
                             requiresIncremental = target[replacementIndex].Children.Count == 0;
+                            var parent = candidates.FirstOrDefault(item => ReferenceEquals(item.Children, target));
+                            if (parent != null)
+                            {
+                                var parentNode = ((ICollectionViewHierarchy)cvs.View).NodeFromItem(parent);
+                                // Replacing the last child of a nonmatching parent uses an atomic plan
+                                // so temporarily removing its context cannot change currency.
+                                requiresIncremental &= parentNode != null &&
+                                    (!parentNode.IsFilterContext || parentNode.Children.Count > 1);
+                            }
                             target[replacementIndex] = NewFuzzEmployee(random, nextId++);
                             what = "replace";
                             break;
                         case 3:
                             if (target.Count < 2) { continue; }
-                            target.Move(random.Next(target.Count), random.Next(target.Count));
+                            var moveIndex = random.Next(target.Count);
+                            requiresIncremental = target[moveIndex].Children.Count == 0;
+                            target.Move(moveIndex, random.Next(target.Count));
                             what = "move";
                             break;
                         case 4:
@@ -515,7 +805,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.AreEqual(resets, checker.Resets, $"step {step}: small nested edits remain incremental.");
                     }
                 }
-                Log.Comment($"Resets (filter changes and multi-node subtree replacements): {checker.Resets}");
+                Log.Comment($"Resets (filter changes, atomic replacements and populated branch moves): {checker.Resets}");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Ignore", "True")] // Deferred: populated branch moves currently raise Reset.
+        [TestProperty("Description", "Verifies moving a populated source branch replays correctly without Reset.")]
+        public void VerifyPopulatedBranchMoveRemainsIncremental()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var list = MakeTree();
+                var cvs = MakeTreeSource(list);
+                var checker = new ReplayChecker(cvs.View);
+
+                list.Move(0, 1);
+
+                checker.Check("move a populated root", list, cvs);
+                Verify.AreEqual(0, checker.Resets, "Moving a populated branch remains incremental.");
             });
         }
 

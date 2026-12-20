@@ -150,7 +150,7 @@ public:
     // Addressed by node key ("node:" + the node's Key). On a context row, moves only the filter overlay, never
     // intent.
     bool IsNodeExpanded(winrt::hstring const& nodeKey) const;
-    void SetNodeExpanded(winrt::hstring const& nodeKey, bool isExpanded);
+    void SetNodeExpanded(winrt::hstring const& nodeKey, bool isExpanded, bool isFilterContext = false);
     void ExpandAllNodes();
     void CollapseAllNodes();
     bool TryCollapseAllInPlace();

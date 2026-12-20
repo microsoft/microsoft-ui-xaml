@@ -397,8 +397,8 @@ void TableView::MoveSelectionAndFocusOutOfCollapse(winrt::hstring const& collaps
         {
             if (auto const row = node.try_as<winrt::TableViewRow>())
             {
-                auto const control = focused.try_as<winrt::Control>();
-                const auto state = control ? control.FocusState() : winrt::FocusState::Unfocused;
+                auto const element = focused.try_as<winrt::UIElement>();
+                const auto state = element ? element.FocusState() : winrt::FocusState::Unfocused;
                 if (state == winrt::FocusState::Keyboard || state == winrt::FocusState::Programmatic)
                 {
                     if (const int32_t target = shownAncestorOf(repeater.GetElementIndex(row)); target >= 0)
@@ -532,8 +532,8 @@ void TableView::CaptureContainerFocusForRestore(
 
     // A data row's focus is usually on an inner cell/editor, so read the focused element's state.
     auto const stateSource = container.try_as<winrt::TableViewRow>()
-        ? focused.try_as<winrt::Control>()
-        : container.try_as<winrt::Control>();
+        ? focused.try_as<winrt::UIElement>()
+        : container;
 
     if (auto const control = stateSource)
     {
@@ -754,6 +754,7 @@ void TableView::ApplyGroupExpansionByIdentity(
                 provider = m_tableViewSourceRowMetadata;
                 TableViewGroupExpansionInfo current{};
                 targetResolves = provider && generation == m_rowMetadataGeneration &&
+                    bulkGeneration == BulkExpansionGeneration(axis) &&
                     provider->TryGetGroupExpansionInfo(identity, current) && !current.IsExpanded;
                 if (!targetResolves)
                 {
@@ -773,7 +774,8 @@ void TableView::ApplyGroupExpansionByIdentity(
             MoveSelectionAndFocusOutOfCollapse(identity);
             // Selection and focus handlers are app code.
             provider = m_tableViewSourceRowMetadata;
-            targetResolves = provider && generation == m_rowMetadataGeneration;
+            targetResolves = provider && generation == m_rowMetadataGeneration &&
+                bulkGeneration == BulkExpansionGeneration(axis);
         }
     }
     if (targetResolves)
@@ -913,6 +915,10 @@ std::optional<winrt::ExpandCollapseState> TableView::TryGetGroupExpandCollapseSt
 // A row no container shows was never read by a client, so it gets no event when it is shown later.
 TableView::RowExpansionStates TableView::CaptureRealizedRowExpansionStatesForBulk(bool expand)
 {
+    if (auto const peer = winrt::FrameworkElementAutomationPeer::FromElement(*this).try_as<winrt::TableViewAutomationPeer>())
+    {
+        winrt::get_self<TableViewAutomationPeer>(peer)->CaptureRowItemExpansionStates();
+    }
     // The expandable tree rows a container shows now that stay shown: every one on ExpandAllRows, only the roots on
     // CollapseAllRows.
     RowExpansionStates states;
@@ -946,6 +952,10 @@ TableView::RowExpansionStates TableView::CaptureRealizedRowExpansionStatesForBul
 // descendants'. A row no container shows was never read by a client, so it gets no event when it is shown later.
 TableView::RowExpansionStates TableView::CaptureRealizedRowExpansionStates(winrt::hstring const& rootIdentity, bool includeDescendants)
 {
+    if (auto const peer = winrt::FrameworkElementAutomationPeer::FromElement(*this).try_as<winrt::TableViewAutomationPeer>())
+    {
+        winrt::get_self<TableViewAutomationPeer>(peer)->CaptureRowItemExpansionStates();
+    }
     RowExpansionStates states;
     auto const repeater = m_rowsRepeater.get();
     auto const provider = m_tableViewSourceRowMetadata;
@@ -1005,6 +1015,10 @@ TableView::RowExpansionStates TableView::CaptureRealizedRowExpansionStates(winrt
 // reported the state raises nothing. Unmatched entries wait for their row until the source changes.
 void TableView::RaisePendingRowExpansionEvents()
 {
+    if (auto const peer = winrt::FrameworkElementAutomationPeer::FromElement(*this).try_as<winrt::TableViewAutomationPeer>())
+    {
+        winrt::get_self<TableViewAutomationPeer>(peer)->RaiseRowItemExpansionEvents();
+    }
     if (m_pendingRowExpansionStates.empty())
     {
         return;
@@ -1225,6 +1239,10 @@ bool TableView::FocusContainerByIdentity(
             }
             for (winrt::DependencyObject node = focused; node; node = winrt::VisualTreeHelper::GetParent(node))
             {
+                if (node.try_as<winrt::TableViewColumnHeader>() || node.try_as<winrt::TableViewGroupHeader>())
+                {
+                    return true;
+                }
                 if (auto const row = node.try_as<winrt::TableViewRow>())
                 {
                     if (repeater.GetElementIndex(row) == index)
@@ -1366,12 +1384,14 @@ bool TableView::DeferBulkExpansionIfBusy(bool expand, BulkExpansionAxis axis, ui
         return false;
     }
     ++m_deferredBulkExpansions;
-    if (!queue.TryEnqueue([weakThis = get_weak(), expand, axis, bulkGeneration]()
+    const uint64_t generation = m_rowMetadataGeneration;
+    if (!queue.TryEnqueue([weakThis = get_weak(), expand, axis, bulkGeneration, generation]()
         {
             if (auto const strongThis = weakThis.get())
             {
                 --strongThis->m_deferredBulkExpansions;
-                if (!strongThis->IsReleased() && bulkGeneration == strongThis->BulkExpansionGeneration(axis) &&
+                if (!strongThis->IsReleased() && generation == strongThis->m_rowMetadataGeneration &&
+                    bulkGeneration == strongThis->BulkExpansionGeneration(axis) &&
                     !strongThis->DeferBulkExpansionIfBusy(expand, axis, bulkGeneration))
                 {
                     strongThis->ApplyBulkExpansion(expand, axis);
@@ -1397,11 +1417,12 @@ void TableView::ApplyBulkExpansion(bool expand, BulkExpansionAxis axis)
         return;
     }
     const uint64_t generation = m_rowMetadataGeneration;
+    const uint64_t bulkGeneration = BulkExpansionGeneration(axis);
 
     if (axis == BulkExpansionAxis::Rows && !expand)
     {
         MoveSelectionAndFocusOutOfCollapse({});
-        if (generation != m_rowMetadataGeneration || !m_tableViewSourceRowMetadata)
+        if (generation != m_rowMetadataGeneration || bulkGeneration != BulkExpansionGeneration(axis) || !m_tableViewSourceRowMetadata)
         {
             return;
         }
@@ -1466,7 +1487,7 @@ void TableView::ApplyBulkExpansion(bool expand, BulkExpansionAxis axis)
             {
                 auto const provider = m_tableViewSourceRowMetadata;
                 TableViewGroupExpansionInfo current{};
-                if (!provider || generation != m_rowMetadataGeneration ||
+                if (!provider || generation != m_rowMetadataGeneration || bulkGeneration != BulkExpansionGeneration(axis) ||
                     !provider->TryGetGroupExpansionInfo(info.Identity, current) || current.IsExpanded)
                 {
                     continue;
@@ -1484,7 +1505,7 @@ void TableView::ApplyBulkExpansion(bool expand, BulkExpansionAxis axis)
         // Local strong ref, as in ApplyGroupExpansionByIdentity; GroupExpanding handlers may have
         // replaced or cleared the source.
         auto const provider = m_tableViewSourceRowMetadata;
-        if (provider && generation == m_rowMetadataGeneration)
+        if (provider && generation == m_rowMetadataGeneration && bulkGeneration == BulkExpansionGeneration(axis))
         {
             switch (axis)
             {
@@ -1700,7 +1721,8 @@ void TableView::SetRowExpansionByItem(winrt::IInspectable const& item, bool expa
         if (auto const identity = flattener->TryGetIdentityForItem(item); !identity.empty())
         {
             MoveSelectionAndFocusOutOfCollapse(identity);
-            if (generation != m_rowMetadataGeneration || flattener != m_rowFlattener)
+            if (generation != m_rowMetadataGeneration || bulkGeneration != BulkExpansionGeneration(BulkExpansionAxis::Rows) ||
+                flattener != m_rowFlattener)
             {
                 return;
             }

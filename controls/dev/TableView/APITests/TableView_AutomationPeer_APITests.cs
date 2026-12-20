@@ -6824,6 +6824,130 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a cached selected or enumerated offscreen tree item peer raises ExpandCollapseState on itself exactly once per toggle without realizing its row.")]
+        [TestProperty("data:Route", "{Selected, Enumerated}")]
+        public void VerifyUnrealizedTreeItemPeerRaisesExpandCollapseState()
+        {
+            var route = ((string)TestContext.DataRow["Route"]).Trim();
+            TreeEmployee root = null;
+            var tableView = PlaceTreeTable(() =>
+            {
+                root = new TreeEmployee { Id = 1, Name = "Root" };
+                for (var i = 2; i <= 120; i++)
+                {
+                    root.Children.Add(new TreeEmployee { Id = i, Name = $"C{i:D3}" });
+                }
+                root.Children[root.Children.Count - 1].Children.Add(new TreeEmployee { Id = 121, Name = "Leaf" });
+                return new[] { root };
+            });
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Height = 200;
+                tableView.Columns[0].DisplayMemberBinding = new Binding { Path = new PropertyPath("Name") };
+                tableView.ExpandRow(root);
+            });
+            SettleLayout(tableView);
+
+            const int target = 119;
+            AutomationPeer itemPeer = null;
+            IExpandCollapseProvider provider = null;
+            var events = new List<(AutomationPeer Peer, string Property)>();
+            EventHandler<object> handler = (sender, args) =>
+            {
+                var peer = sender as AutomationPeer;
+                if (ReferenceEquals(peer, itemPeer))
+                {
+                    events.Add((peer, args as string));
+                }
+            };
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(120, GetProjectedCount(tableView), "The root and its 119 children are projected.");
+                    var selectedIndex = route == "Selected" ? target : target - 1;
+                    tableView.Select(selectedIndex);
+                    Verify.AreSame(root.Children[selectedIndex - 1], tableView.SelectedItem, "Selection names the target or its immediate predecessor.");
+                    tableView.UpdateLayout();
+                });
+                RecycleMadeRows(tableView);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var repeater = GetRowsRepeater(tableView);
+                    Verify.IsNull(repeater.TryGetElement(target), "The target row is offscreen before peer acquisition.");
+                    var selected = RequireSelectionProvider(tableView).GetSelection();
+                    Verify.AreEqual(1, selected == null ? 0 : selected.Length, "The selected offscreen item supplies a provider.");
+                    var rawProvider = selected[0];
+                    if (route == "Enumerated")
+                    {
+                        var container = RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer) as IItemContainerProvider;
+                        Verify.IsNotNull(container);
+                        rawProvider = container.FindItemByProperty(rawProvider, null, null);
+                        Verify.IsNotNull(rawProvider, "Enumeration returns the next offscreen item.");
+                    }
+                    itemPeer = new ProviderPeerProbe().ToPeer(rawProvider);
+                    Verify.IsNotNull(itemPeer);
+                });
+                if (route == "Enumerated")
+                {
+                    // FindItemByProperty can make a temporary row; keep its peer, then recycle the row before toggling.
+                    RecycleMadeRows(tableView);
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var repeater = GetRowsRepeater(tableView);
+                    Verify.IsNull(repeater.TryGetElement(target), "The cached peer's row is unrealized before its properties are read.");
+                    Verify.IsTrue(itemPeer.GetName().Contains("C120"), "The cached peer names the expandable target, not its predecessor.");
+                    provider = itemPeer.GetPattern(PatternInterface.ExpandCollapse) as IExpandCollapseProvider;
+                    Verify.IsNotNull(provider);
+                    Verify.AreEqual(ExpandCollapseState.Collapsed, provider.ExpandCollapseState);
+                    Verify.IsNull(repeater.TryGetElement(target), "Acquiring and reading the peer does not realize the row.");
+                    TableViewTestHooks.SetAutomationListenerForced(true);
+                    TableViewTestHooks.RowAutomationPropertyChanged += handler;
+                    provider.Expand();
+                });
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(121, GetProjectedCount(tableView), "Expansion projects the child.");
+                    Verify.AreEqual(ExpandCollapseState.Expanded, provider.ExpandCollapseState);
+                    Verify.AreEqual(1, events.Count, "Expansion raises one event on the cached virtual peer.");
+                    if (events.Count == 1)
+                    {
+                        Verify.AreSame(itemPeer, events[0].Peer, "The event names the virtual item peer itself.");
+                        Verify.AreEqual("ExpandCollapseState", events[0].Property);
+                    }
+                    Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Expansion and event delivery leave the row unrealized.");
+                    events.Clear();
+                    provider.Collapse();
+                });
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(120, GetProjectedCount(tableView), "Collapse removes the child.");
+                    Verify.AreEqual(ExpandCollapseState.Collapsed, provider.ExpandCollapseState);
+                    Verify.AreEqual(1, events.Count, "Collapse raises one event on the cached virtual peer.");
+                    if (events.Count == 1)
+                    {
+                        Verify.AreSame(itemPeer, events[0].Peer);
+                        Verify.AreEqual("ExpandCollapseState", events[0].Property);
+                    }
+                    Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Collapse and event delivery leave the row unrealized.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    TableViewTestHooks.RowAutomationPropertyChanged -= handler;
+                    TableViewTestHooks.SetAutomationListenerForced(false);
+                });
+            }
+        }
+
         private TableView PlaceTreeTable(Func<object> makeSource)
         {
             TableView tableView = null;

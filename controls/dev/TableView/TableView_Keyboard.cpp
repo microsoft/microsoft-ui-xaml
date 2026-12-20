@@ -2117,6 +2117,13 @@ void TableView::OnTableViewLosingFocusForBodyTracking(
         return;
     }
 
+    if (args.NewFocusedElement() &&
+        (m_pendingGroupFocusLayoutToken.value || !m_pendingGroupFocusIdentity.empty()) &&
+        !IsInRecycledRow(args.OldFocusedElement()))
+    {
+        CancelContainerFocusRestore();
+    }
+
     if (m_reshapeFocusValid && m_reshapeFocusFollowsItem)
     {
         NoteFocusChangeWhileFollowingItem(args.OldFocusedElement(), args.NewFocusedElement());

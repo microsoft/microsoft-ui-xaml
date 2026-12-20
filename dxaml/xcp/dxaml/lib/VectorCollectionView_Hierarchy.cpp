@@ -63,7 +63,7 @@ class DirectUI::ShapingEngine::HierarchySource final : public std::enable_shared
                 if (auto source = owner.lock())
                 {
                     source->Invalidate(true);
-                    IFC_RETURN(source->Changed());
+                    IFC_RETURN(source->ChangedAndReport());
                 }
             }
             return S_OK;
@@ -107,6 +107,18 @@ public:
         {
             *parent = found->second;
             ctl::addref_interface(*parent);
+        }
+        return S_OK;
+    }
+
+    _Check_return_ HRESULT ContainsItem(IInspectable* item, BOOLEAN* contains) const
+    {
+        *contains = FALSE;
+        if (item)
+        {
+            ctl::ComPtr<IUnknown> identity;
+            IFC_RETURN(ctl::do_query_interface(identity, item));
+            *contains = m_parents.find(identity.Get()) != m_parents.end();
         }
         return S_OK;
     }
@@ -160,6 +172,10 @@ public:
             if (args)
             {
                 IFC_RETURN(RecordChange(collection, args));
+                if (!IsCurrent())
+                {
+                    return S_OK;
+                }
             }
             if (m_updating)
             {
@@ -168,6 +184,27 @@ public:
             else
             {
                 IFC_RETURN(m_view->OnHierarchySourceChanged());
+            }
+        }
+        return S_OK;
+    }
+
+    _Check_return_ HRESULT ChangedAndReport(wfc::IVector<IInspectable*>* collection = nullptr, wfc::IVectorChangedEventArgs* args = nullptr)
+    {
+        auto keepAlive = shared_from_this();
+        auto peg = ctl::try_make_autopeg(m_view);
+        if (peg)
+        {
+            ContainedFailureReport report;
+            const HRESULT hr = Changed(collection, args);
+            if (IsUncontainedFailure(hr))
+            {
+                IFC_RETURN(hr);
+            }
+            if (FAILED(hr))
+            {
+                ContainedFailureReport::Capture(hr);
+                report.Report(hr);
             }
         }
         return S_OK;
@@ -255,6 +292,13 @@ public:
                             ctl::ComPtr<IInspectable> current;
                             IFC_RETURN(m_items->GetAt(i, current.ReleaseAndGetAddressOf()));
                             differences += current.Get() != items[i].Get();
+                            if (current.Get() != items[i].Get() &&
+                                std::any_of(previousParents.begin(), previousParents.end(),
+                                    [&](auto const& entry) { return entry.second == current.Get(); }))
+                            {
+                                // Validate surviving descendants with their new parent before publication.
+                                reset = true;
+                            }
                         }
                     }
                     reset = reset || size != items.size() || differences > 1;
@@ -490,7 +534,7 @@ private:
                                 {
                                     ctl::ComPtr<wfc::IVector<IInspectable*>> collection;
                                     IFC_RETURN(ctl::do_query_interface(collection, sender));
-                                    IFC_RETURN(source->Changed(collection.Get(), args));
+                                    IFC_RETURN(source->ChangedAndReport(collection.Get(), args));
                                 }
                             }
                             return S_OK;
@@ -2406,6 +2450,7 @@ void HierarchyStore::AddMatches(NodeId from, int delta)
 _Check_return_ HRESULT HierarchyStore::PromoteAncestors(NodeId child, const HierarchyOutput& output)
 {
     NodeId top = child;
+    std::vector<NodeId> promoted;
     for (NodeId ancestor = nodes[child].parent; ancestor != c_noNode && !nodes[ancestor].isKept; ancestor = nodes[ancestor].parent)
     {
         ASSERT(nodes[ancestor].IsKeptByRule());
@@ -2413,7 +2458,16 @@ _Check_return_ HRESULT HierarchyStore::PromoteAncestors(NodeId child, const Hier
         node.isKept = true;
         node.kept.assign(1, top);
         node.keptSubtree = 1 + nodes[top].keptSubtree;
+        promoted.push_back(ancestor);
         top = ancestor;
+    }
+    for (NodeId ancestor : promoted)
+    {
+        if (auto children = LiveChildren(ancestor))
+        {
+            IFC_RETURN(children->RaiseChanged(wfc::CollectionChange_Reset, 0));
+        }
+        IFC_RETURN(NotifyHasChildrenChanged(ancestor, output));
     }
     IFC_RETURN(Attach(top, output));
     return S_OK;
@@ -2986,6 +3040,19 @@ IFACEMETHODIMP VectorCollectionView::NodeFromItem(_In_opt_ IInspectable* pItem, 
     return S_OK;
 }
 
+IFACEMETHODIMP VectorCollectionView::ContainsItem(_In_opt_ IInspectable* pItem, _Out_ BOOLEAN* pContains)
+{
+    ARG_VALIDRETURNPOINTER(pContains);
+    *pContains = FALSE;
+    IFC_RETURN(CheckThread());
+    auto source = m_spHierarchySource;
+    if (m_isHierarchical && source)
+    {
+        IFC_RETURN(source->ContainsItem(pItem, pContains));
+    }
+    return S_OK;
+}
+
 _Check_return_ HRESULT VectorCollectionView::EnsureNodeList()
 {
     if (!m_tpNodeList)
@@ -3008,13 +3075,19 @@ wfc::IVector<IInspectable*>* VectorCollectionView::ShapingSource() const
 _Check_return_ HRESULT VectorCollectionView::OnHierarchySourceChanged(_In_opt_ wfc::IVectorChangedEventArgs* args)
 {
     ++m_sourceListChangeCount;
-    if (m_spHierarchySource)
+    auto source = m_spHierarchySource;
+    if (source)
     {
         if (args)
         {
-            IFC_RETURN(m_spHierarchySource->RecordChange(m_tpSourceList.Get(), args));
+            auto collection = m_tpSourceList.GetSafeReference();
+            IFC_RETURN(source->RecordChange(collection.Get(), args));
+            if (source != m_spHierarchySource || !HasHierarchyDescription())
+            {
+                return S_OK;
+            }
         }
-        m_spHierarchySource->Invalidate();
+        source->Invalidate();
     }
     if (m_shapeBusyDepth > 0 || m_deferRefreshLevel > 0)
     {
@@ -3336,13 +3409,62 @@ _Check_return_ HRESULT VectorCollectionView::ProcessHierarchyCollectionChanged(w
         {
             return S_OK;
         }
+        // A replacement that temporarily removes a context ancestor or re-parents surviving children
+        // needs a complete plan. Incremental remove/insert would publish that intermediate topology.
+        const NodeId parent = node.parent;
+        if (!node.children.empty() ||
+            (parent != c_noNode && !spStore->nodes[parent].isMatch &&
+                spStore->nodes[parent].matchingBelow == node.matchingBelow + (node.isMatch ? 1 : 0)))
+        {
+            return S_OK;
+        }
         replaced = id;
     }
     else if (spStore->IsInsertComplex(index, key, parentKey))
     {
         return S_OK;
     }
+    if (isMatch && spStore->sort->comparer.HasCustomSort())
+    {
+        auto parent = spStore->owners.find(parentKey);
+        if (parent != spStore->owners.end() && !spStore->nodes[parent->second].isKept)
+        {
+            // A custom comparer must validate the whole newly admitted chain before it is published.
+            return S_OK;
+        }
+    }
     IFC_RETURN(spStore->CheckPlacement(spItem.Get(), index, key, parentKey, keys, replaced));
+
+    std::vector<std::pair<NodeId, SortKeys>> ancestorKeys;
+    if (isMatch && !parentKey.IsEmpty())
+    {
+        auto parent = spStore->owners.find(parentKey);
+        if (parent != spStore->owners.end())
+        {
+            for (NodeId ancestor = parent->second; ancestor != c_noNode && !spStore->nodes[ancestor].isKept; ancestor = spStore->nodes[ancestor].parent)
+            {
+                ctl::ComPtr<IInspectable> item;
+                SortKeys currentKeys;
+                IFC_RETURN(spStore->GetItem(ancestor, item.ReleaseAndGetAddressOf()));
+                IFC_RETURN(spStore->sort->comparer.EvaluateKeys(item.Get(), &currentKeys));
+                const auto& node = spStore->nodes[ancestor];
+                IFC_RETURN(spStore->CheckPlacement(item.Get(), spStore->sourceIndexOf[ancestor],
+                    node.key, node.parentKey, currentKeys, ancestor));
+                ancestorKeys.emplace_back(ancestor, std::move(currentKeys));
+            }
+        }
+    }
+    if (sourceChangeCount != m_sourceListChangeCount || spStore->isStale)
+    {
+        return S_OK;
+    }
+    for (auto const& entry : ancestorKeys)
+    {
+        if (spStore->nodes[entry.first].slot != SortKeyStore::c_noSlot)
+        {
+            spStore->sort->keys.Set(spStore->nodes[entry.first].slot, entry.second);
+        }
+    }
 
     isMutating = true;
     spStore->BeginFlatBatch();

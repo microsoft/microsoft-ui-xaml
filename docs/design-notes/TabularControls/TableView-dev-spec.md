@@ -251,6 +251,13 @@ TableView has no hierarchy of its own: it shows the tree of a view whose `Collec
 - **Lifetime.** A tree row (`NodeRow`) holds its item, node and `Children` list through tracker references owned by the table, as do the flattener's hierarchy, roots list and node-batch interface, and a row's last stamped item (`TableViewRow`); so an item that refers back to the page holding the table does not keep it alive.
 - **Keyboard and UIA.** See [Keyboard navigation](#keyboard-navigation) and [Accessibility](#accessibility).
 
+Expansion requests carry both source and bulk-request generations; after application callbacks, a newer request
+supersedes the older operation. Explicit collapse of a hidden filter-context node updates the filter overlay.
+Filtering out a source object does not erase its expansion intent, and live sorting preserves descendant selection.
+Collapse rescues keyboard focus from Grid cells as well as Controls; later application focus cancels queued restoration.
+Existing virtual item peers receive expansion-state events without realizing their rows. The peer registry is weak,
+so a client-held peer can receive events after eviction from the bounded lookup cache without retaining the table.
+
 ### CollectionViewSource views
 
 #### End to end

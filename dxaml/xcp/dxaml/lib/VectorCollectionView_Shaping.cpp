@@ -48,6 +48,14 @@ HRESULT VectorCollectionView::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void*
         return S_OK;
     }
 
+    if (InlineIsEqualGUID(iid, __uuidof(ICollectionViewHierarchySource)) && m_isShapingEnabled &&
+        m_isHierarchical && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = static_cast<ICollectionViewHierarchySource*>(this);
+        AddRefOuter();
+        return S_OK;
+    }
+
     return VectorCollectionViewGenerated::QueryInterfaceImpl(iid, ppObject);
 }
 

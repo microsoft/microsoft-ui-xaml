@@ -399,8 +399,8 @@ struct TableViewRowFlattener::NodeRowsHandler : winrt::implements<NodeRowsHandle
 
     HRESULT STDMETHODCALLTYPE OnHasChildrenChanged(UINT64 cookie, UINT32 index) noexcept override
     {
-        auto const flattener = m_flattener.lock();
         winrt::IInspectable owner{ nullptr };
+        auto const flattener = m_flattener.lock();
         if (!flattener || !(owner = flattener->m_pinOwner()))
         {
             // The table is gone: the list drops this handler.
@@ -899,6 +899,7 @@ void TableViewRowFlattener::SubscribeToNode(NodeRow& row)
         std::weak_ptr<TableViewRowFlattener> weakThis = weak_from_this();
         m_nodePropertyChangedHandler = [weakThis](winrt::IInspectable const& sender, winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& args)
         {
+            winrt::IInspectable owner{ nullptr };
             auto const strongThis = weakThis.lock();
             if (!strongThis)
             {
@@ -908,7 +909,6 @@ void TableViewRowFlattener::SubscribeToNode(NodeRow& row)
             // IsFilterContext here, which no list does. An empty name is every property.
             auto const name = args.PropertyName();
             const bool isFollowed = name.empty() || name == L"IsFilterContext" || (name == L"HasChildren" && !strongThis->m_hasNodeRows);
-            winrt::IInspectable owner{ nullptr };
             if (isFollowed && (owner = strongThis->m_pinOwner()))
             {
                 strongThis->OnNodeStateChanged(sender.try_as<ViewNode>());
@@ -1724,6 +1724,12 @@ bool TableViewRowFlattener::IsNodeInView(ViewNode const& node, winrt::hstring co
     try
     {
         auto const item = node.Item();
+        if (auto const source = m_hierarchy.get().try_as<ICollectionViewHierarchySource>())
+        {
+            BOOLEAN contains = FALSE;
+            winrt::check_hresult(source->ContainsItem(static_cast<::IInspectable*>(winrt::get_abi(item)), &contains));
+            return contains && NodeKeyFor(node, item) == nodeKey;
+        }
         auto const current = m_hierarchy.get().NodeFromItem(item);
         return current && winrt::get_abi(current) == winrt::get_abi(node) && NodeKeyFor(current, item) == nodeKey;
     }
@@ -1743,7 +1749,7 @@ bool TableViewRowFlattener::IsNodeExpanded(winrt::hstring const& nodeKey) const
     return IsStaleAddressKey(nodeKey) ? m_nodeExpansion.IsExpandedByDefault() : m_nodeExpansion.IsExpanded(nodeKey);
 }
 
-void TableViewRowFlattener::SetNodeExpanded(winrt::hstring const& nodeKey, bool isExpanded)
+void TableViewRowFlattener::SetNodeExpanded(winrt::hstring const& nodeKey, bool isExpanded, bool isFilterContext)
 {
     if (!IsNodeKey(nodeKey))
     {
@@ -1762,7 +1768,7 @@ void TableViewRowFlattener::SetNodeExpanded(winrt::hstring const& nodeKey, bool 
     {
         RememberAddressKeyOwner(nodeKey, AddressKeyOwner(m_nodeRows[row]));
     }
-    if (isVisible && m_nodeRows[row].IsFilterContext)
+    if (isFilterContext || (isVisible && m_nodeRows[row].IsFilterContext))
     {
         m_filterExpansion.SetExpandedSilently(nodeKey, isExpanded);
         OnNodeExpansionChanged({ { nodeKey }, false, isExpanded });
@@ -1956,7 +1962,7 @@ bool TableViewRowFlattener::SetItemExpanded(winrt::IInspectable const& item, boo
             {
                 RememberAddressKeyOwner(key, AddressKeyOwner(*ancestor));
             }
-            SetNodeExpanded(key, true);
+            SetNodeExpanded(key, true, ancestor->IsFilterContext());
         }
     }
     auto const key = NodeKeyFor(node);
@@ -1964,7 +1970,7 @@ bool TableViewRowFlattener::SetItemExpanded(winrt::IInspectable const& item, boo
     {
         RememberAddressKeyOwner(key, AddressKeyOwner(node));
     }
-    SetNodeExpanded(key, isExpanded);
+    SetNodeExpanded(key, isExpanded, node.IsFilterContext());
     return true;
 }
 
