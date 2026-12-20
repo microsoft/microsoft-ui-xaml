@@ -12,6 +12,8 @@
 #include <TreeHelper.h>
 #include <FocusTestHelper.h>
 #include <ScrollingCoverageTestHelpers.h>
+#include <map>
+#include <set>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace Microsoft::UI::Xaml::Tests::Controls::ScrollingCoverageTestHelpers;
@@ -101,6 +103,99 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             auto cc = dynamic_cast<xaml_controls::ContentControl^>(container);
             return cc ? dynamic_cast<Platform::String^>(cc->Content) : nullptr;
+        }
+
+        // Whether replacing ItemsSource reuses the old containers for this test's PerfOptIn and XamlOptionalChanges data.
+        bool IsContainerReuseEnabled()
+        {
+            WEX::Common::String perfOptIn;
+            VERIFY_SUCCEEDED(WEX::TestExecution::TestData::TryGetValue(L"PerfOptIn", perfOptIn));
+            const bool enabled = perfOptIn.CompareNoCase(L"true") == 0 ||
+                xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::ReuseItemContainersOnItemsSourceChange);
+            LOG_OUTPUT(L"PerfOptIn %s, container reuse %s", static_cast<const wchar_t*>(perfOptIn), enabled ? L"on" : L"off");
+            return enabled;
+        }
+
+        // The old containers of the list (100 string items "a<index>", item 1 selected) that the realized containers of
+        // the new source reuse, and the content, index and selection those show; a smaller or null source leaves no extra
+        // panel children.
+        void VerifyItemsSourceReplacementReuse(xaml_controls::ListViewBase^ list, xaml_controls::Panel^ panel, bool reuse)
+        {
+            std::vector<xaml::DependencyObject^> oldContainers;
+            int oldFocused = 0;
+            RunOnUIThread([&]()
+            {
+                for (int i = 0; i < 100; ++i)
+                {
+                    if (auto container = list->ContainerFromIndex(i))
+                    {
+                        oldContainers.push_back(container);
+                    }
+                }
+                safe_cast<xaml_primitives::SelectorItem^>(list->ContainerFromIndex(1))->IsSelected = true;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                auto focused = dynamic_cast<xaml::DependencyObject^>(xaml_input::FocusManager::GetFocusedElement(list->XamlRoot));
+                for (auto old : oldContainers)
+                {
+                    oldFocused += (focused && ControlHelper::AreSameObject(old, focused)) ? 1 : 0;
+                }
+            });
+
+            // Counts the realized containers, those not showing "<prefix><index>" unselected, those that were realized for
+            // the first source, and the panel's children. UI thread.
+            int realized = 0, wrong = 0, reused = 0;
+            int children = -1;
+            auto inspect = [&](const wchar_t* prefix)
+            {
+                realized = wrong = reused = 0;
+                for (int i = 0; i < 100; ++i)
+                {
+                    auto container = dynamic_cast<xaml_primitives::SelectorItem^>(list->ContainerFromIndex(i));
+                    if (!container)
+                    {
+                        continue;
+                    }
+                    ++realized;
+                    auto expected = ref new Platform::String((prefix + std::to_wstring(i)).c_str());
+                    wrong += (Platform::String::CompareOrdinal(expected, ContentText(container)) != 0 ||
+                        list->IndexFromContainer(container) != i ||
+                        container->IsSelected) ? 1 : 0;
+                    for (auto old : oldContainers)
+                    {
+                        reused += ControlHelper::AreSameObject(old, container) ? 1 : 0;
+                    }
+                }
+                children = xaml_media::VisualTreeHelper::GetChildrenCount(panel);
+            };
+
+            RunOnUIThread([&]() { list->ItemsSource = MakeItems(L"b", 100); });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { inspect(L"b"); });
+            LOG_OUTPUT(L"realized %d (before %d, focused %d) wrong %d reused %d children %d", realized, static_cast<int>(oldContainers.size()), oldFocused, wrong, reused, children);
+            VERIFY_IS_GREATER_THAN(realized, 10);
+            VERIFY_ARE_EQUAL(0, wrong);
+            VERIFY_ARE_EQUAL(realized, children);
+            // The focused container (if the list has focus) is not reused.
+            VERIFY_ARE_EQUAL(reuse ? (std::min)(realized, static_cast<int>(oldContainers.size()) - oldFocused) : 0, reused);
+
+            // The containers the new items don't need are removed once they are realized.
+            RunOnUIThread([&]() { list->ItemsSource = MakeItems(L"c", 3); });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { inspect(L"c"); });
+            LOG_OUTPUT(L"small source: realized %d wrong %d children %d", realized, wrong, children);
+            VERIFY_ARE_EQUAL(3, realized);
+            VERIFY_ARE_EQUAL(0, wrong);
+            VERIFY_ARE_EQUAL(3, children);
+
+            RunOnUIThread([&]() { list->ItemsSource = nullptr; });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { inspect(L"d"); });
+            VERIFY_ARE_EQUAL(0, realized);
+            VERIFY_ARE_EQUAL(0, children);
+            RunOnUIThread([&]() { oldContainers.clear(); });
         }
     }
 
@@ -533,5 +628,618 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_FALSE(hasScrollViewer);
         VERIFY_IS_GREATER_THAN_OR_EQUAL(realized, 1);
         VERIFY_ARE_EQUAL(0, misplaced);
+    }
+
+    bool ModernPanelItemsSourceReplacementIntegrationTests::ClassSetup()
+    {
+        CommonTestSetupHelper::CommonTestClassSetup();
+        return true;
+    }
+
+    bool ModernPanelItemsSourceReplacementIntegrationTests::TestSetup()
+    {
+        TestServices::WindowHelper->InitializeXaml();
+        return true;
+    }
+
+    bool ModernPanelItemsSourceReplacementIntegrationTests::TestCleanup()
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+        TestServices::WindowHelper->VerifyTestCleanup();
+        return true;
+    }
+
+    void ModernPanelItemsSourceReplacementIntegrationTests::ItemsSourceReplacementReusesRecycledContainers()
+    {
+        TestCleanupWrapper cleanup;
+        const bool reuse = IsContainerReuseEnabled();
+
+        auto scene = LoadList(ListMarkup(300, 30), MakeItems(L"a", 100), [](xaml_controls::ListView^ list)
+        {
+            list->SelectionMode = xaml_controls::ListViewSelectionMode::Multiple;
+        });
+        if (!scene)
+        {
+            return;
+        }
+
+        VerifyItemsSourceReplacementReuse(scene.list, scene.panel, reuse);
+    }
+
+    void ModernPanelItemsSourceReplacementIntegrationTests::ItemsSourceReplacementReusesGridViewContainers()
+    {
+        TestCleanupWrapper cleanup;
+        const bool reuse = IsContainerReuseEnabled();
+
+        // 50 x 30 items in a 300 x 300 GridView: 6 columns, 10 rows visible.
+        xaml_controls::GridView^ grid = nullptr;
+        xaml_controls::ItemsWrapGrid^ panel = nullptr;
+        RunOnUIThread([&]()
+        {
+            grid = safe_cast<xaml_controls::GridView^>(xaml_markup::XamlReader::Load(
+                L"<GridView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='300' Height='300' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"<GridView.ItemContainerStyle><Style TargetType='GridViewItem'><Setter Property='MinWidth' Value='0'/><Setter Property='MinHeight' Value='0'/>"
+                L"<Setter Property='Width' Value='50'/><Setter Property='Height' Value='30'/><Setter Property='Margin' Value='0'/></Style></GridView.ItemContainerStyle></GridView>"));
+            grid->SelectionMode = xaml_controls::ListViewSelectionMode::Multiple;
+            grid->ItemsSource = MakeItems(L"a", 100);
+            TestServices::WindowHelper->WindowContent = grid;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { panel = dynamic_cast<xaml_controls::ItemsWrapGrid^>(grid->ItemsPanelRoot); });
+        VERIFY_IS_NOT_NULL(panel);
+
+        VerifyItemsSourceReplacementReuse(grid, panel, reuse);
+        RunOnUIThread([&]()
+        {
+            grid = nullptr;
+            panel = nullptr;
+        });
+    }
+
+    void ModernPanelItemsSourceReplacementIntegrationTests::ItemsSourceReplacementReusesContainersWithTemplateSelector()
+    {
+        TestCleanupWrapper cleanup;
+        const bool reuse = IsContainerReuseEnabled();
+
+        // Tag A for items below 1000, B otherwise. The first source only uses A; in the second, odd indexes get B items, so
+        // the reused containers of those items change template.
+        auto firstSource = ref new Platform::Collections::Vector<Platform::Object^>();
+        auto secondSource = ref new Platform::Collections::Vector<Platform::Object^>();
+        for (int i = 0; i < 100; ++i)
+        {
+            firstSource->Append(i);
+            secondSource->Append(i % 2 ? 1000 + i : 500 + i);
+        }
+        auto scene = LoadList(ListMarkup(300, 30), firstSource, [](xaml_controls::ListView^ list)
+        {
+            auto selector = ref new ModernPanelContainerLifecycleLocal::ThresholdTemplateSelector();
+            auto makeTemplate = [](const wchar_t* tag)
+            {
+                return safe_cast<xaml::DataTemplate^>(xaml_markup::XamlReader::Load(ref new Platform::String(
+                    (std::wstring(L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Border Height='30' Tag='") + tag +
+                    L"'><TextBlock Text='{Binding}'/></Border></DataTemplate>").c_str())));
+            };
+            selector->Low = makeTemplate(L"A");
+            selector->High = makeTemplate(L"B");
+            selector->Threshold = 1000;
+            list->ItemTemplateSelector = selector;
+        });
+        if (!scene)
+        {
+            return;
+        }
+
+        std::vector<xaml::DependencyObject^> oldContainers;
+        RunOnUIThread([&]()
+        {
+            for (int i = 0; i < 100; ++i)
+            {
+                if (auto container = scene.list->ContainerFromIndex(i))
+                {
+                    oldContainers.push_back(container);
+                }
+            }
+            scene.list->ItemsSource = secondSource;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Realized containers, those not showing their item with the template the selector picks for it, and reused ones.
+        int realized = 0, wrong = 0, reused = 0, reusedB = 0;
+        RunOnUIThread([&]()
+        {
+            for (int i = 0; i < 100; ++i)
+            {
+                auto container = dynamic_cast<xaml_controls::ListViewItem^>(scene.list->ContainerFromIndex(i));
+                if (!container)
+                {
+                    continue;
+                }
+                ++realized;
+                const int item = safe_cast<int>(secondSource->GetAt(i));
+                auto root = dynamic_cast<xaml::FrameworkElement^>(container->ContentTemplateRoot);
+                auto tag = root ? dynamic_cast<Platform::String^>(root->Tag) : nullptr;
+                auto text = root ? TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(root) : nullptr;
+                auto content = dynamic_cast<Platform::IBox<int>^>(container->Content);
+                wrong += (Platform::String::CompareOrdinal(item < 1000 ? L"A" : L"B", tag) != 0 ||
+                    !content || content->Value != item ||
+                    !text || Platform::String::CompareOrdinal(ref new Platform::String(std::to_wstring(item).c_str()), text->Text) != 0) ? 1 : 0;
+                for (auto old : oldContainers)
+                {
+                    if (ControlHelper::AreSameObject(old, container))
+                    {
+                        ++reused;
+                        reusedB += item >= 1000 ? 1 : 0;
+                    }
+                }
+            }
+            oldContainers.clear();
+        });
+        LOG_OUTPUT(L"realized %d wrong %d reused %d (with template B now %d)", realized, wrong, reused, reusedB);
+        VERIFY_IS_GREATER_THAN(realized, 10);
+        VERIFY_ARE_EQUAL(0, wrong);
+        if (reuse)
+        {
+            VERIFY_IS_GREATER_THAN(reused, 10);
+        }
+        else
+        {
+            VERIFY_ARE_EQUAL(0, reused);
+        }
+    }
+
+    void ModernPanelItemsSourceReplacementIntegrationTests::ItemsSourceReplacementDoesNotReuseToolTipOwner()
+    {
+        TestCleanupWrapper cleanup;
+        const bool reuse = IsContainerReuseEnabled();
+
+        auto scene = LoadList(ListMarkup(300, 30), MakeItems(L"a", 100), [](xaml_controls::ListView^ list)
+        {
+            list->ItemTemplate = safe_cast<xaml::DataTemplate^>(xaml_markup::XamlReader::Load(
+                L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'><Grid Height='30'>"
+                L"<TextBlock x:Name='TipOwner' Text='{Binding}'>"
+                L"<ToolTipService.ToolTip><ToolTip Content='tip'/></ToolTipService.ToolTip></TextBlock></Grid></DataTemplate>"));
+        });
+        if (!scene)
+        {
+            return;
+        }
+
+        // Open the ToolTip of an element in item 2 without focusing it, so only the open ToolTip keeps its container
+        // from being reused.
+        xaml::DependencyObject^ owner = nullptr;
+        xaml_controls::ToolTip^ toolTip = nullptr;
+        std::vector<xaml::DependencyObject^> oldContainers;
+        RunOnUIThread([&]()
+        {
+            for (int i = 0; i < 100; ++i)
+            {
+                if (auto container = scene.list->ContainerFromIndex(i))
+                {
+                    oldContainers.push_back(container);
+                }
+            }
+            owner = scene.list->ContainerFromIndex(2);
+            auto root = safe_cast<xaml::FrameworkElement^>(safe_cast<xaml_controls::ListViewItem^>(owner)->ContentTemplateRoot);
+            auto tipOwner = safe_cast<xaml::DependencyObject^>(root->FindName(L"TipOwner"));
+            toolTip = safe_cast<xaml_controls::ToolTip^>(xaml_controls::ToolTipService::GetToolTip(tipOwner));
+            toolTip->IsOpen = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        unsigned int openBefore = 0;
+        RunOnUIThread([&]() { openBefore = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(scene.list->XamlRoot)->Size; });
+
+        RunOnUIThread([&]() { scene.list->ItemsSource = MakeItems(L"b", 100); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        int ownerIndex = 0, reused = 0, wrong = 0;
+        bool ownerHasParent = true, toolTipOpen = false;
+        RunOnUIThread([&]()
+        {
+            ownerIndex = scene.list->IndexFromContainer(owner);
+            ownerHasParent = xaml_media::VisualTreeHelper::GetParent(owner) != nullptr;
+            toolTipOpen = toolTip->IsOpen;
+            for (int i = 0; i < 100; ++i)
+            {
+                auto container = scene.list->ContainerFromIndex(i);
+                if (!container)
+                {
+                    continue;
+                }
+                auto expected = ref new Platform::String((L"b" + std::to_wstring(i)).c_str());
+                wrong += Platform::String::CompareOrdinal(expected, ContentText(container)) != 0 ? 1 : 0;
+                for (auto old : oldContainers)
+                {
+                    reused += ControlHelper::AreSameObject(old, container) ? 1 : 0;
+                }
+            }
+
+            // A ToolTip opened with IsOpen stays open when its owner leaves the tree, with or without reuse.
+            toolTip->IsOpen = false;
+            toolTip = nullptr;
+            owner = nullptr;
+            oldContainers.clear();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        LOG_OUTPUT(L"open popups before %u, ToolTip open after %d, owner index %d, owner in tree %d, reused %d, wrong %d", openBefore, toolTipOpen, ownerIndex, ownerHasParent, reused, wrong);
+        VERIFY_ARE_EQUAL(1u, openBefore);
+        VERIFY_ARE_EQUAL(-1, ownerIndex);
+        VERIFY_IS_FALSE(ownerHasParent);
+        VERIFY_ARE_EQUAL(0, wrong);
+        if (reuse)
+        {
+            VERIFY_IS_GREATER_THAN(reused, 0);
+        }
+        else
+        {
+            VERIFY_ARE_EQUAL(0, reused);
+        }
+    }
+
+    void ModernPanelItemsSourceReplacementIntegrationTests::ItemsSourceReplacementDropsFocusedAndRetemplatedContainers()
+    {
+        TestCleanupWrapper cleanup;
+        IsContainerReuseEnabled();
+        xaml::DataTemplate^ templateB = nullptr;
+        xaml::DataTemplate^ templateC = nullptr;
+        auto makeTemplate = [](const wchar_t* tag)
+        {
+            return safe_cast<xaml::DataTemplate^>(xaml_markup::XamlReader::Load(ref new Platform::String((
+                std::wstring(L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Border Height='30' Tag='") + tag +
+                L"'><TextBlock Text='{Binding}'/></Border></DataTemplate>").c_str())));
+        };
+        auto scene = LoadList(ListMarkup(300, 30), MakeItems(L"a", 100), [&](xaml_controls::ListView^ list)
+        {
+            list->ItemTemplate = makeTemplate(L"A");
+            templateB = makeTemplate(L"B");
+            templateC = makeTemplate(L"C");
+        });
+        if (!scene)
+        {
+            return;
+        }
+
+        // Realized containers, and those not showing "<prefix><index>" with the template tagged 'tag'. UI thread.
+        int realized = 0, wrong = 0;
+        auto inspect = [&](const wchar_t* prefix, const wchar_t* tag)
+        {
+            realized = wrong = 0;
+            for (int i = 0; i < 100; ++i)
+            {
+                auto container = dynamic_cast<xaml_controls::ListViewItem^>(scene.list->ContainerFromIndex(i));
+                if (!container)
+                {
+                    continue;
+                }
+                ++realized;
+                auto root = dynamic_cast<xaml::FrameworkElement^>(container->ContentTemplateRoot);
+                auto rootTag = root ? dynamic_cast<Platform::String^>(root->Tag) : nullptr;
+                auto text = root ? TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(root) : nullptr;
+                auto expected = ref new Platform::String((prefix + std::to_wstring(i)).c_str());
+                wrong += (Platform::String::CompareOrdinal(ref new Platform::String(tag), rootTag) != 0 ||
+                    !text || Platform::String::CompareOrdinal(expected, text->Text) != 0) ? 1 : 0;
+            }
+        };
+
+        // The focused container is removed from the panel, as it was before containers were kept.
+        xaml_controls::ListViewItem^ focused = nullptr;
+        RunOnUIThread([&]()
+        {
+            focused = safe_cast<xaml_controls::ListViewItem^>(scene.list->ContainerFromIndex(2));
+            focused->Focus(xaml::FocusState::Programmatic);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        int focusedIndex = 0;
+        bool focusedHasParent = true;
+        RunOnUIThread([&]()
+        {
+            scene.list->ItemsSource = MakeItems(L"b", 100);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            focusedIndex = scene.list->IndexFromContainer(focused);
+            focusedHasParent = xaml_media::VisualTreeHelper::GetParent(focused) != nullptr;
+            inspect(L"b", L"A");
+            focused = nullptr;
+        });
+        VERIFY_ARE_EQUAL(-1, focusedIndex);
+        VERIFY_IS_FALSE(focusedHasParent);
+        VERIFY_IS_GREATER_THAN(realized, 10);
+        VERIFY_ARE_EQUAL(0, wrong);
+
+        // ItemTemplate set in the same tick as the new source.
+        RunOnUIThread([&]()
+        {
+            scene.list->ItemsSource = MakeItems(L"c", 100);
+            scene.list->ItemTemplate = templateB;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { inspect(L"c", L"B"); });
+        LOG_OUTPUT(L"template in the same tick: realized %d wrong %d", realized, wrong);
+        VERIFY_IS_GREATER_THAN(realized, 10);
+        VERIFY_ARE_EQUAL(0, wrong);
+
+        // ItemTemplate set by the app while the old containers are recycled for the new source.
+        auto changing = CreateSafeEventRegistration(xaml_controls::ListViewBase, ContainerContentChanging);
+        bool changed = false;
+        RunOnUIThread([&]()
+        {
+            changing.Attach(scene.list, ref new wf::TypedEventHandler<xaml_controls::ListViewBase^, xaml_controls::ContainerContentChangingEventArgs^>(
+                [&](xaml_controls::ListViewBase^ sender, xaml_controls::ContainerContentChangingEventArgs^ args)
+            {
+                if (args->InRecycleQueue && !changed)
+                {
+                    changed = true;
+                    sender->ItemTemplate = templateC;
+                }
+            }));
+            scene.list->ItemsSource = MakeItems(L"d", 100);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            inspect(L"d", L"C");
+            changing.Detach();
+            templateB = nullptr;
+            templateC = nullptr;
+        });
+        LOG_OUTPUT(L"template from ContainerContentChanging: realized %d wrong %d", realized, wrong);
+        VERIFY_IS_TRUE(changed);
+        VERIFY_IS_GREATER_THAN(realized, 10);
+        VERIFY_ARE_EQUAL(0, wrong);
+
+        // Containers with an implicit Hide animation leave the panel, so that it plays.
+        std::vector<xaml::DependencyObject^> animatedContainers;
+        RunOnUIThread([&]()
+        {
+            auto compositor = Microsoft::UI::Xaml::Hosting::ElementCompositionPreview::GetElementVisual(scene.list)->Compositor;
+            auto hide = compositor->CreateScalarKeyFrameAnimation();
+            hide->InsertKeyFrame(1.0f, 0.0f);
+            hide->Duration = wf::TimeSpan{ 1000000 };
+            hide->Target = L"Opacity";
+            for (int i = 0; i < 100; ++i)
+            {
+                if (auto container = dynamic_cast<xaml::UIElement^>(scene.list->ContainerFromIndex(i)))
+                {
+                    Microsoft::UI::Xaml::Hosting::ElementCompositionPreview::SetImplicitHideAnimation(container, hide);
+                    animatedContainers.push_back(container);
+                }
+            }
+            scene.list->ItemsSource = MakeItems(L"e", 100);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        int reusedAnimated = 0;
+        RunOnUIThread([&]()
+        {
+            inspect(L"e", L"C");
+            for (auto container : animatedContainers)
+            {
+                reusedAnimated += scene.list->IndexFromContainer(container) >= 0 ? 1 : 0;
+            }
+            animatedContainers.clear();
+        });
+        LOG_OUTPUT(L"implicit Hide animation: realized %d wrong %d reused %d", realized, wrong, reusedAnimated);
+        VERIFY_IS_GREATER_THAN(realized, 10);
+        VERIFY_ARE_EQUAL(0, wrong);
+        VERIFY_ARE_EQUAL(0, reusedAnimated);
+    }
+    void ModernPanelItemsSourceReplacementIntegrationTests::ItemsSourceReplacementClosesPopupsOfItems()
+    {
+        TestCleanupWrapper cleanup;
+        const bool reuse = IsContainerReuseEnabled();
+
+        auto scene = LoadList(ListMarkup(300, 30), MakeItems(L"a", 100), [](xaml_controls::ListView^ list)
+        {
+            list->ItemTemplate = safe_cast<xaml::DataTemplate^>(xaml_markup::XamlReader::Load(
+                L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid Height='30'>"
+                L"<Button Content='{Binding}' Height='30'><Button.Flyout><Flyout><TextBlock Text='flyout'/></Flyout></Button.Flyout></Button>"
+                L"<Popup><Border Width='20' Height='20' Background='Red'/></Popup></Grid></DataTemplate>"));
+        });
+        if (!scene)
+        {
+            return;
+        }
+
+        enum class Kind { TransientFlyout, TemplatePopup, MenuFlyout };
+        for (Kind kind : { Kind::TransientFlyout, Kind::TemplatePopup, Kind::MenuFlyout })
+        {
+            const int k = static_cast<int>(kind);
+            xaml::DependencyObject^ owner = nullptr;
+            std::vector<xaml::DependencyObject^> oldContainers;
+            unsigned int openBefore = 0;
+            RunOnUIThread([&]()
+            {
+                for (int i = 0; i < 100; ++i)
+                {
+                    if (auto container = scene.list->ContainerFromIndex(i))
+                    {
+                        oldContainers.push_back(container);
+                    }
+                }
+
+                owner = scene.list->ContainerFromIndex(2);
+                auto ownerAsFE = safe_cast<xaml::FrameworkElement^>(owner);
+                switch (kind)
+                {
+                case Kind::TransientFlyout:
+                {
+                    // Doesn't take focus, so only the open popup keeps its container from being reused.
+                    auto button = TreeHelper::GetVisualChildByType<xaml_controls::Button>(ownerAsFE);
+                    auto options = ref new xaml_primitives::FlyoutShowOptions();
+                    options->ShowMode = xaml_primitives::FlyoutShowMode::Transient;
+                    button->Flyout->ShowAt(button, options);
+                    break;
+                }
+                case Kind::TemplatePopup:
+                    TreeHelper::GetVisualChildByType<xaml_controls::Primitives::Popup>(ownerAsFE)->IsOpen = true;
+                    break;
+                case Kind::MenuFlyout:
+                {
+                    auto menu = ref new xaml_controls::MenuFlyout();
+                    auto menuItem = ref new xaml_controls::MenuFlyoutItem();
+                    menuItem->Text = L"menu";
+                    menu->Items->Append(menuItem);
+                    static_cast<xaml_primitives::FlyoutBase^>(menu)->ShowAt(TreeHelper::GetVisualChildByType<xaml_controls::Grid>(ownerAsFE));
+                    break;
+                }
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { openBefore = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(scene.list->XamlRoot)->Size; });
+
+            const std::wstring prefix = L"s" + std::to_wstring(k);
+            RunOnUIThread([&]() { scene.list->ItemsSource = MakeItems(prefix.c_str(), 100); });
+            TestServices::WindowHelper->WaitForIdle();
+
+            unsigned int openAfter = 0;
+            int ownerIndex = 0, reused = 0, wrong = 0;
+            bool ownerHasParent = true;
+            RunOnUIThread([&]()
+            {
+                openAfter = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(scene.list->XamlRoot)->Size;
+                ownerIndex = scene.list->IndexFromContainer(owner);
+                ownerHasParent = xaml_media::VisualTreeHelper::GetParent(owner) != nullptr;
+                for (int i = 0; i < 100; ++i)
+                {
+                    auto container = scene.list->ContainerFromIndex(i);
+                    if (!container)
+                    {
+                        continue;
+                    }
+                    auto expected = ref new Platform::String((prefix + std::to_wstring(i)).c_str());
+                    wrong += Platform::String::CompareOrdinal(expected, ContentText(container)) != 0 ? 1 : 0;
+                    for (auto old : oldContainers)
+                    {
+                        reused += ControlHelper::AreSameObject(old, container) ? 1 : 0;
+                    }
+                }
+                owner = nullptr;
+                oldContainers.clear();
+            });
+            LOG_OUTPUT(L"Case %d: open popups %u -> %u, owner index %d, owner in tree %d, reused %d, wrong %d", k, openBefore, openAfter, ownerIndex, ownerHasParent, reused, wrong);
+            VERIFY_ARE_EQUAL(1u, openBefore);
+            VERIFY_ARE_EQUAL(0u, openAfter);
+            VERIFY_ARE_EQUAL(-1, ownerIndex);
+            VERIFY_IS_FALSE(ownerHasParent);
+            VERIFY_ARE_EQUAL(0, wrong);
+            if (reuse)
+            {
+                VERIFY_IS_GREATER_THAN(reused, 0);
+            }
+            else
+            {
+                VERIFY_ARE_EQUAL(0, reused);
+            }
+        }
+    }
+
+    void ModernPanelItemsSourceReplacementIntegrationTests::ItemsSourceReplacementLifecycleOfReusedContainers()
+    {
+        TestCleanupWrapper cleanup;
+        const bool reuse = IsContainerReuseEnabled();
+
+        // Loaded and Unloaded counts per container, and ChoosingItemContainer calls with and without a suggested container.
+        struct Counts
+        {
+            std::set<void*> tracked;
+            std::map<void*, int> loaded;
+            std::map<void*, int> unloaded;
+            int offered = 0;
+            int notOffered = 0;
+        };
+        auto counts = std::make_shared<Counts>();
+        auto identity = [](Platform::Object^ object) -> void*
+        {
+            Microsoft::WRL::ComPtr<IUnknown> unknown;
+            reinterpret_cast<IUnknown*>(object)->QueryInterface(IID_PPV_ARGS(&unknown));
+            return unknown.Get();
+        };
+
+        auto choosing = CreateSafeEventRegistration(xaml_controls::ListViewBase, ChoosingItemContainer);
+        auto changing = CreateSafeEventRegistration(xaml_controls::ListViewBase, ContainerContentChanging);
+        auto scene = LoadList(ListMarkup(300, 30), MakeItems(L"a", 100), [&](xaml_controls::ListView^ list)
+        {
+            choosing.Attach(list, ref new wf::TypedEventHandler<xaml_controls::ListViewBase^, xaml_controls::ChoosingItemContainerEventArgs^>(
+                [counts](xaml_controls::ListViewBase^, xaml_controls::ChoosingItemContainerEventArgs^ args)
+            {
+                ++(args->ItemContainer ? counts->offered : counts->notOffered);
+            }));
+            changing.Attach(list, ref new wf::TypedEventHandler<xaml_controls::ListViewBase^, xaml_controls::ContainerContentChangingEventArgs^>(
+                [counts, identity](xaml_controls::ListViewBase^, xaml_controls::ContainerContentChangingEventArgs^ args)
+            {
+                auto container = args->ItemContainer;
+                if (counts->tracked.insert(identity(container)).second)
+                {
+                    container->Loaded += ref new xaml::RoutedEventHandler([counts, identity](Platform::Object^ sender, xaml::RoutedEventArgs^)
+                    {
+                        ++counts->loaded[identity(sender)];
+                    });
+                    container->Unloaded += ref new xaml::RoutedEventHandler([counts, identity](Platform::Object^ sender, xaml::RoutedEventArgs^)
+                    {
+                        ++counts->unloaded[identity(sender)];
+                    });
+                }
+            }));
+        });
+        if (!scene)
+        {
+            return;
+        }
+
+        std::vector<xaml::DependencyObject^> oldContainers;
+        RunOnUIThread([&]()
+        {
+            for (int i = 0; i < 100; ++i)
+            {
+                if (auto container = scene.list->ContainerFromIndex(i))
+                {
+                    oldContainers.push_back(container);
+                }
+            }
+            counts->loaded.clear();
+            counts->unloaded.clear();
+            counts->offered = counts->notOffered = 0;
+            scene.list->ItemsSource = MakeItems(L"b", 100);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        int reused = 0, reusedWithEvents = 0, removed = 0, removedWithoutUnloaded = 0, untracked = 0;
+        RunOnUIThread([&]()
+        {
+            for (auto old : oldContainers)
+            {
+                void* key = identity(old);
+                untracked += counts->tracked.count(key) ? 0 : 1;
+                if (scene.list->IndexFromContainer(old) >= 0)
+                {
+                    ++reused;
+                    reusedWithEvents += (counts->loaded[key] || counts->unloaded[key]) ? 1 : 0;
+                }
+                else
+                {
+                    ++removed;
+                    removedWithoutUnloaded += counts->unloaded[key] ? 0 : 1;
+                }
+            }
+            choosing.Detach();
+            changing.Detach();
+            oldContainers.clear();
+        });
+        LOG_OUTPUT(L"reused %d (with Loaded/Unloaded %d), removed %d (without Unloaded %d), ChoosingItemContainer offered %d / not offered %d",
+            reused, reusedWithEvents, removed, removedWithoutUnloaded, counts->offered, counts->notOffered);
+        VERIFY_ARE_EQUAL(0, untracked);
+        VERIFY_ARE_EQUAL(0, reusedWithEvents);
+        VERIFY_ARE_EQUAL(0, removedWithoutUnloaded);
+        if (reuse)
+        {
+            VERIFY_IS_GREATER_THAN(reused, 10);
+            VERIFY_IS_GREATER_THAN(counts->offered, 10);
+        }
+        else
+        {
+            VERIFY_ARE_EQUAL(0, reused);
+            VERIFY_ARE_EQUAL(0, counts->offered);
+            VERIFY_IS_GREATER_THAN(counts->notOffered, 10);
+        }
     }
 } } } } } }
