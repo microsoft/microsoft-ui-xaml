@@ -1137,6 +1137,32 @@ namespace Private { namespace Infrastructure {
         COM_END
     }
 
+    HRESULT Utilities::OverrideTextLayoutReleaseDelay(_In_ BOOLEAN releaseOnNextFrame)
+    {
+        COM_START
+        {
+            RunOnUIThread([&]()
+            {
+                wrl::ComPtr<IXamlTestHooks> windowTestHooks = WindowHelper::GetTestHooks();
+                windowTestHooks->OverrideTextLayoutReleaseDelay(!!releaseOnNextFrame);
+            });
+        }
+        COM_END
+    }
+
+    HRESULT Utilities::IsTextLayoutReleased(_In_ xaml::IUIElement* textBlock, _Out_ BOOLEAN* result)
+    {
+        COM_START
+        {
+            RunOnUIThread([&]()
+            {
+                wrl::ComPtr<IXamlTestHooks> windowTestHooks = WindowHelper::GetTestHooks();
+                *result = windowTestHooks->IsTextLayoutReleased(textBlock);
+            });
+        }
+        COM_END
+    }
+
     HRESULT Utilities::ResetAtlasSizeHint()
     {
         COM_START

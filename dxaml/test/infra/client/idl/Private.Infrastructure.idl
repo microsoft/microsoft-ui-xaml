@@ -212,6 +212,8 @@ namespace Private.Infrastructure
         HRESULT SetRuntimeEnabledFeatureOverride([in] INT feature, [in] BOOLEAN enabled, [out] BOOLEAN* wasPreviouslyEnabled);
         HRESULT ClearAllRuntimeEnabledFeatureOverrides();
         HRESULT OverrideTrimImageResourceDelay([in] BOOLEAN enabled);
+        HRESULT OverrideTextLayoutReleaseDelay([in] BOOLEAN releaseOnNextFrame);
+        HRESULT IsTextLayoutReleased([in] Microsoft.UI.Xaml.UIElement* textBlock, [out, retval] BOOLEAN* result);
 
         // This method assumes that one of the primary validation methods was called prior to
         // calling this and has generated an output file in the app's temp folder.

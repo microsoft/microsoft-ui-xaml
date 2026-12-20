@@ -13,6 +13,7 @@
 #include "INameScope.h"
 #include <vector_set.h>
 #include <unordered_set>
+#include <unordered_map>
 #include <deque>
 #include <memory>
 #include <vector>
@@ -1513,6 +1514,7 @@ public:
     float GetTestOverrideScale() const { return m_testOverrideScale; }
 
     void OverrideTrimImageResourceDelay(bool enabled);
+    void OverrideTextLayoutReleaseDelay(bool releaseOnNextFrame);
 
     _Check_return_ HRESULT SetSystemFontCollectionOverride(_In_opt_ IDWriteFontCollection* pFontCollection);
     _Check_return_ HRESULT ShouldUseTypographicFontModel(_Out_ bool* useDWriteTypographicModel);
@@ -1891,6 +1893,13 @@ private:
     DeferredAnimationQueue      m_deferredAnimationOperationQueue;
 
     bool                        m_isMainTreeLoading;
+    std::unordered_map<CTextBlock*, ULONGLONG> m_textLayoutReleaseCandidates; // TextBlock -> last arrange tick (ms)
+    ULONGLONG                   m_nextTextLayoutReleaseCheckMs = 0;
+    ULONGLONG                   m_memoryPressureCheckedAtMs = 0;
+    bool                        m_isUnderMemoryPressure = false;
+    bool                        m_isLowMemoryWaitArmed = false;
+    wil::unique_handle          m_lowMemoryNotification;
+    wil::unique_threadpool_wait m_lowMemoryWaiter;
     bool                        m_fWantsRenderingEvent; // Is anyone listening to the render event
     bool                        m_fWantsCompositionTargetRenderedEvent = false; // Is anyone listening to the Composition.Target Rendered event
     LONG                        m_fSurfaceContentsLostEnqueued;   // Indicates we have hit a Device Removed (adapter changed, etc) situation and need to signal the application
@@ -2113,6 +2122,7 @@ private:
 
     // This should only be used by tests to override waiting for the timeout to expire
     bool                        m_testOverrideImageSurfaceWrapperReleaseDelay{};
+    bool                        m_testOverrideTextLayoutReleaseDelay{};
     bool m_forceWindowInvisible_TestHook = false;
 
     // Map for all image decode requests
@@ -2185,6 +2195,22 @@ public:
     bool CanFirePointerInputEvent() const;
 
     void RequestAdditionalFrame(RequestFrameReason reason);
+
+    // TextBlocks whose DWrite layout can be released once they have been idle for a while.
+    // Layouts are only released while the system is low on memory.
+    static constexpr XUINT32 c_textLayoutReleaseIdleMs = 1000;
+    static constexpr XUINT32 c_memoryPressureRecheckMs = 1000;
+    void QueueTextLayoutRelease(_In_ CTextBlock* textBlock);
+    void UnqueueTextLayoutRelease(_In_ CTextBlock* textBlock);
+    void ReleaseIdleTextLayouts();
+    void OnLowMemoryNotification();
+    XUINT32 GetTextLayoutReleaseIdleMs() const { return m_testOverrideTextLayoutReleaseDelay ? 0 : c_textLayoutReleaseIdleMs; }
+
+private:
+    bool IsUnderMemoryPressure();
+    void ArmLowMemoryWait();
+
+public:
 
     _Check_return_ HRESULT UpdateFontScale(_In_ XFLOAT newFontScale);
     XFLOAT GetFontScale();
