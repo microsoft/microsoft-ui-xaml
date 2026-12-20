@@ -31,6 +31,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyOverflowTextPatternRangeFromChildForHyperlinkInOverflow)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the UIA text pattern of a RichTextBlockOverflow returns the hyperlink's text for RangeFromChild of a hyperlink displayed in the overflow, and no range for an element that is not one of its children.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyTextBlockPeerChildrenLeaveTextOnlyTextBlocksUnchanged)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that enumerating the peer children of a TextBlock that only has Text (plain, changed after load, or with a TextHighlighter) returns no children and causes no layout pass, that a selectable TextBlock (whose inlines exist) has no children either, that RangeFromPoint of the text pattern returns a range in the text afterwards, and that the Inlines then hold a Run with the current text and a hyperlink appended to them is a child.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
