@@ -251,6 +251,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        public void VerifyTextBoxVisualTree()
+        {
+            VisualTreeTestHelper.VerifyVisualTree(
+                xaml: XamlStringForControl("TextBox"), verificationFileNamePrefix: "TextBox");
+        }
+
         // https://github.com/microsoft/microsoft-ui-xaml/issues/4320
         // Task 30789390: Re-enable AppBarToggleButton disabled test
         [TestMethod]

@@ -45,6 +45,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerticalContentAlignmentMovesBuiltInTextAndPlaceholder)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies vertical alignment with the built-in template instead of an implicit resource style.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerticalContentAlignmentPreservesScrolling)
             TEST_METHOD_PROPERTY(L"Description", L"Verifies vertically aligned multiline text remains constrained and scrollable.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
@@ -109,6 +115,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
     private:
+        void VerticalContentAlignmentMovesTextAndPlaceholderHelper(bool useBuiltInStyle);
         void ClearButtonHelper(bool clearButtonExpected) const;
     };
 

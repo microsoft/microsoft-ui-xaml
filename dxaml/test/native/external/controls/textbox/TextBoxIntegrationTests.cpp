@@ -184,6 +184,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     void TextBoxIntegrationTests::VerticalContentAlignmentMovesTextAndPlaceholder()
     {
+        VerticalContentAlignmentMovesTextAndPlaceholderHelper(false);
+    }
+
+    void TextBoxIntegrationTests::VerticalContentAlignmentMovesBuiltInTextAndPlaceholder()
+    {
+        VerticalContentAlignmentMovesTextAndPlaceholderHelper(true);
+    }
+
+    void TextBoxIntegrationTests::VerticalContentAlignmentMovesTextAndPlaceholderHelper(bool useBuiltInStyle)
+    {
         TestCleanupWrapper cleanup([]()
         {
             TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
@@ -198,6 +208,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             placeholderTextBox = ref new xaml_controls::TextBox;
             for (auto control : { textBox, placeholderTextBox })
             {
+                if (useBuiltInStyle)
+                {
+                    control->Style = safe_cast<xaml::Style^>(xaml_markup::XamlReader::Load(
+                        L"<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='TextBox'/>"));
+                }
                 control->Width = 240;
                 control->FontSize = 14;
                 control->Padding = xaml::Thickness({ 7, 3, 11, 5 });
