@@ -17,7 +17,18 @@ public sealed record StoryboardState(ulong StoryboardId, string? Name, ulong? Ru
     double? ActiveSinceMs, double? LastObservedMs, ulong? ParentTimelineId, ulong? RootTimelineId, long OmittedEvents,
     double? ActiveForMs, double? SinceObservedMs)
 {
+    /// <summary>
+    /// The runtime observes a running storyboard about once a second; past this, two observations in a row are missing.
+    /// </summary>
+    public const double UnconfirmedAfterMs = 3000;
+
     public string Label => Name ?? $"Storyboard #{StoryboardId}";
+
+    /// <summary>
+    /// True when it wasn't observed for over UnconfirmedAfterMs before the end of the recording, so its Active state is
+    /// unconfirmed: it may have stopped with its last records omitted by the runtime's limits, or it ticks rarely.
+    /// </summary>
+    public bool Unconfirmed => SinceObservedMs is not { } since || since > UnconfirmedAfterMs;
 }
 
 /// <summary>
@@ -49,7 +60,11 @@ public sealed record AnimationRecord(long Sequence, double Milliseconds, string 
 /// the file had no animation views, or earlier versions of them, so the read created the current ones as TEMP views.
 /// </summary>
 public sealed record ActiveAnimationsReport(SessionFileInfo Session, double? EndMs, long Storyboards,
-    long DestroyedWhileActive, long Timelines, long OmittedEvents, IReadOnlyList<StoryboardState> Active, bool TemporaryViews);
+    long DestroyedWhileActive, long Timelines, long OmittedEvents, IReadOnlyList<StoryboardState> Active, bool TemporaryViews)
+{
+    /// <summary>The active storyboards whose state is unconfirmed (StoryboardState.Unconfirmed).</summary>
+    public int UnconfirmedStoryboards => Active.Count(row => row.Unconfirmed);
+}
 
 /// <summary>
 /// A report with the timelines under some storyboards and one storyboard's records, all read from one snapshot of the file,

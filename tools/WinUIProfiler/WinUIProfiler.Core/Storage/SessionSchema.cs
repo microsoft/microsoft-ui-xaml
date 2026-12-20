@@ -1271,9 +1271,9 @@ internal static class SessionSchema
         -- values, exact: one above 2^63-1 is its two's-complement INTEGER. Run is a storyboard's run (RunId) or the run
         -- generation of a timeline's root (RunGeneration). State is a storyboard's: NotStarted, Active, Paused, Filling,
         -- Stopped or Destroyed. A running storyboard reports an Observed record about once a second. OmittedEvents counts the
-        -- records of the timeline the runtime's limits dropped so far (512 a second over all timelines, 64 lifecycle records
-        -- a run other than those after which a storyboard stops ticking). Ms is null while the session's QPC frequency is
-        -- unknown; Qpc is the record's timestamp.
+        -- records of the timeline the runtime's limits dropped so far (512 a second over all timelines, the last 64 of them
+        -- kept for records after which a storyboard stops ticking and teardown; 64 lifecycle records a run other than
+        -- those). Ms is null while the session's QPC frequency is unknown; Qpc is the record's timestamp.
         SELECT e.Seq, e.Qpc, (e.Qpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS Ms, p.Name AS Source,
             {ExactId} AS TimelineId, {ExactParentTimelineId} AS ParentTimelineId, {ExactRootTimelineId} AS RootTimelineId,
             {ExactRun} AS Run,
@@ -1387,10 +1387,13 @@ internal static class SessionSchema
         -- record which storyboard, if any, made the UI thread request a frame. EndMs is the end of the recording (its latest
         -- event, at EndQpc); ActiveForMs how long since ActiveSinceMs and SinceObservedMs how long since its latest
         -- observation, both to EndMs. A running storyboard is observed about once a second, so a larger SinceObservedMs means
-        -- it hasn't ticked lately or its records were omitted (OmittedEvents).
-        SELECT b.*, x.EndMs, x.EndMs - b.ActiveSinceMs AS ActiveForMs, x.EndMs - b.LastObservedMs AS SinceObservedMs, x.EndQpc
+        -- it hasn't ticked lately or its records were omitted (OmittedEvents). Unconfirmed is 1 when it wasn't observed for
+        -- over 3 seconds (StoryboardState.UnconfirmedAfterMs): it may have stopped with its last records omitted by the
+        -- runtime's limits, which then can't count them in its OmittedEvents. Null while the QPC frequency is unknown.
+        SELECT b.*, x.EndMs, x.EndMs - b.ActiveSinceMs AS ActiveForMs, x.EndMs - b.LastObservedMs AS SinceObservedMs, x.EndQpc,
+            b.LastObservedQpc IS NULL OR x.EndQpc - b.LastObservedQpc > 3 * x.QpcFrequency AS Unconfirmed
         FROM StoryboardStates b
-        CROSS JOIN (SELECT (e.Qpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS EndMs, e.Qpc AS EndQpc
+        CROSS JOIN (SELECT (e.Qpc - s.StartQpc) * 1000.0 / s.QpcFrequency AS EndMs, e.Qpc AS EndQpc, s.QpcFrequency
             FROM Events e CROSS JOIN SessionInfo s ORDER BY e.Seq DESC LIMIT 1) x
         WHERE b.State = 'Active' AND b.HeldByStoryboardId IS NULL
         """;

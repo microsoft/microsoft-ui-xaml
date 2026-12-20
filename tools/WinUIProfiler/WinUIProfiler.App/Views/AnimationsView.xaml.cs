@@ -186,14 +186,16 @@ public sealed partial class AnimationsView : UserControl
     {
         Status.Text = report.Storyboards == 0 && report.Timelines == 0 ? strings.GetString("AnimationsNoRecords") : "";
         Summary.Text = string.Format(CultureInfo.CurrentCulture, strings.GetString("AnimationsSummary"), report.Active.Count,
-            report.Storyboards, Ms(report.EndMs), report.DestroyedWhileActive, report.Timelines, report.OmittedEvents);
+            report.Storyboards, Ms(report.EndMs), report.DestroyedWhileActive, report.Timelines, report.OmittedEvents,
+            report.UnconfirmedStoryboards);
         ActiveHeader.Text = string.Format(CultureInfo.CurrentCulture, strings.GetString("AnimationsActiveHeader"),
             report.Active.Count);
 
         var names = report.Active.ToDictionary(row => row.StoryboardId, row => row.Label);
+        var unconfirmed = strings.GetString("AnimationsUnconfirmed");
         var rows = report.Active.Select(row => new ActiveStoryboardRow(row,
             string.Create(CultureInfo.CurrentCulture,
-                $"{row.Label} (#{row.StoryboardId}, {strings.GetString("AnimationsRun")} {row.Run})"),
+                $"{row.Label} (#{row.StoryboardId}, {strings.GetString("AnimationsRun")} {row.Run}{(row.Unconfirmed ? ", " + unconfirmed : "")})"),
             row.ParentTimelineId is not { } parent ? "-" : names.GetValueOrDefault(parent, $"#{parent}"),
             Ms(row.ActiveSinceMs), Seconds(row.ActiveForMs),
             row.SinceObservedMs is { } since

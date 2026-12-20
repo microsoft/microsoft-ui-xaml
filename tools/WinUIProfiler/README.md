@@ -189,7 +189,14 @@ latest state can lag when records were omitted. A running storyboard's next
 observation corrects that within about a second. The operations after which a
 storyboard stops ticking (`StopRequested`, `PauseRequested`, `Unregistered`,
 `Completed` and `BeginFailed`) have no later observation to correct them, so
-the per-run limit never drops them; only the shared rate limit can.
+the per-run limit never drops them. Of the shared 512 a second, the last 64 are
+kept for them and for teardown records (`Destroyed`, `WucStopped`), so other
+records can't crowd them out; only more than 64 of them in one second can still
+be dropped. A storyboard whose final records were dropped reports nothing more,
+so not even its `OmittedEvents` count changes. The tab therefore marks an active
+storyboard **unconfirmed** when it wasn't observed for over 3 seconds before the
+end of the recording (two observations in a row missing): it may have stopped,
+or it ticks rarely, as with key frames seconds apart.
 
 For each active storyboard the tab shows its run and the storyboard it is in,
 when its latest run was first seen `Active` (later than its start when the
@@ -200,8 +207,8 @@ run (such as ones removed before it restarted, or left behind when it moved to
 another storyboard) marked and listed last, and its lifecycle records. During a
 live session the tab reads the file again every 2 seconds, each time from one
 snapshot, so its panes always agree. It updates its lists in place, so they keep
-their scroll positions: new lifecycle records are added at the end. The summary also
-counts the storyboards destroyed while active, without being stopped: a
+their scroll positions: new lifecycle records are added at the end. The summary
+counts the unconfirmed storyboards, and the storyboards destroyed while active, without being stopped: a
 recording that ends with the app's exit destroys every storyboard, and that
 count shows the ones that ran until then.
 
@@ -210,7 +217,7 @@ rows:
 
 | View | Rows |
 | --- | --- |
-| `ActiveStoryboards` | Storyboards running, the candidates to investigate: latest state `Active` and not held by an ancestor (`HeldByStoryboardId` null), with `ActiveForMs` and `SinceObservedMs` to the end of the recording (`EndMs`). |
+| `ActiveStoryboards` | Storyboards running, the candidates to investigate: latest state `Active` and not held by an ancestor (`HeldByStoryboardId` null), with `ActiveForMs` and `SinceObservedMs` to the end of the recording (`EndMs`), and `Unconfirmed` when not observed for over 3 seconds. |
 | `StoryboardStates` | Every storyboard: latest run, state and operation, `ActiveSinceMs`, `LastObservedMs`, `LastLiveState` (its latest state other than `Destroyed`) and its place in the tree. A nested storyboard's own state can stay `Active` while an ancestor holds its clock: `HeldByStoryboardId` is its nearest ancestor storyboard, at any depth, whose latest state isn't `Active`, with that `InheritedState`. |
 | `AnimationTimelines` | Every storyboard and timeline: parent, root, target, property, latest operation and omitted records. Parent and root are its latest record's other than at teardown (`Destroyed` and `WucStopped` report none), so a nested storyboard later started on its own leaves its former parent's tree. Target and property come together from its latest record that names either, so a target name cleared on retargeting stays cleared. `LastRun` is its root's run generation at that record: a timeline is in its storyboard's current run when their `RootTimelineId` and `LastRun` both match. |
 | `AnimationRecords` | Every `StoryboardActivity` and `AnimationActivity` record, in recording order. |

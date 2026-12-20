@@ -26,6 +26,7 @@ internal static class AnimationTests
             ReadsTimesWithoutAStoredFrequency(Path.Combine(directory, "frequency.sqlite"));
             SeparatesRunsAndHeldStoryboards(Path.Combine(directory, "runs.sqlite"));
             FindsHoldersAtAnyDepth(Path.Combine(directory, "depth.sqlite"));
+            FlagsUnconfirmedStoryboards(Path.Combine(directory, "unconfirmed.sqlite"));
             ReportsRecordingsWithoutBookkeeping(Path.Combine(directory, "none.sqlite"));
         }
         finally
@@ -423,6 +424,37 @@ internal static class AnimationTests
         Expect(reader.Read() && reader.GetInt64(0) == 200 && reader.GetString(1) == "Paused",
             "The deepest storyboard must name its paused root as its holder.");
         Console.WriteLine("Passed: holders at any depth, and parent cycles.");
+    }
+
+    private static void FlagsUnconfirmedStoryboards(string path)
+    {
+        // Ticking (110) is observed every second to the end; Dropped (111) was last observed at 1100 ms, as when its Stop and
+        // Unregistered records were omitted; Recent (112) began 2 s before the end and was observed once, 1.5 s before it.
+        var events = new List<ProfilerEvent>();
+        foreach (var ms in new[] { 100.0, 1100, 2100, 3100, 4100, 5100 })
+        {
+            events.Add(StoryboardRecord(ms, 110, 1, "Observed", "Active", "Ticking"));
+        }
+        events.Add(StoryboardRecord(100, 111, 1, "Observed", "Active", "Dropped"));
+        events.Add(StoryboardRecord(1100, 111, 1, "Observed", "Active", "Dropped"));
+        events.Add(StoryboardRecord(3600, 112, 1, "Observed", "Active", "Recent"));
+        Write(path, [.. events.OrderBy(value => value.TimestampQpc)]);
+
+        var report = SessionFile.ReadActiveAnimations(path);
+        Expect(report.UnconfirmedStoryboards == 1 &&
+            report.Active.Where(row => row.Unconfirmed).Select(row => row.StoryboardId).SequenceEqual([111UL]) &&
+            report.Active.Single(row => row.StoryboardId == 111) is { SinceObservedMs: 4000 },
+            "An active storyboard not observed for over 3 s before the end must be unconfirmed, and only that one.");
+        using var connection = new SqliteConnection($"Data Source={path};Pooling=False;Mode=ReadOnly");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT StoryboardId, Unconfirmed FROM ActiveStoryboards ORDER BY StoryboardId";
+        using var reader = command.ExecuteReader();
+        var flags = new List<(long, long)>();
+        while (reader.Read()) flags.Add((reader.GetInt64(0), reader.GetInt64(1)));
+        Expect(flags.SequenceEqual([(110L, 0L), (111L, 1L), (112L, 0L)]),
+            "ActiveStoryboards.Unconfirmed must flag the same storyboards as the reader.");
+        Console.WriteLine("Passed: unconfirmed active storyboards.");
     }
 
     private static void ReportsRecordingsWithoutBookkeeping(string path)

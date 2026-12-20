@@ -194,10 +194,19 @@ void StoryboardUnitTests::ProfilerPreservesSuccessfulStartOwnership()
 
 void StoryboardUnitTests::ProfilerBoundsEventsAndReportsOmissions()
 {
+    constexpr auto ordinaryLimit =
+        XamlAnimationEventBudget::MaxEventsPerSecond - XamlAnimationEventBudget::ReservedTerminalEventsPerSecond;
     XamlAnimationEventBudget budget;
-    VERIFY_IS_TRUE(budget.TryAcquire(10, 511));
+    VERIFY_IS_TRUE(budget.TryAcquire(10, ordinaryLimit - 1));
     VERIFY_IS_FALSE(budget.TryAcquire(10, 2));
     VERIFY_IS_TRUE(budget.TryAcquire(10));
+    VERIFY_IS_FALSE(budget.TryAcquire(10));
+    // The reserve admits only terminal records, up to the total.
+    VERIFY_IS_TRUE(budget.TryAcquire(10, XamlAnimationEventBudget::ReservedTerminalEventsPerSecond - 1, true));
+    VERIFY_IS_FALSE(budget.TryAcquire(10, 2, true));
+    VERIFY_IS_TRUE(budget.TryAcquire(10, 1, true));
+    VERIFY_IS_FALSE(budget.TryAcquire(10, 1, true));
+    VERIFY_IS_FALSE(budget.TryAcquire(10));
     VERIFY_IS_FALSE(budget.TryAcquire(9));
     VERIFY_IS_TRUE(budget.TryAcquire(11));
 
@@ -257,6 +266,24 @@ void StoryboardUnitTests::ProfilerBoundsEventsAndReportsOmissions()
         VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(&identity, nullptr, &identity, operation, state, 2));
     }
     VERIFY_ARE_EQUAL(5u, state.omittedEvents);
+
+    // Nor may other records crowd them out of the shared rate: once observations use up what other records may take this
+    // second, a Stop still fits in the reserve.
+    bool ordinaryRejected = false;
+    for (uint32_t count = 0; count < 4 * XamlAnimationEventBudget::MaxEventsPerSecond && !ordinaryRejected; ++count)
+    {
+        ordinaryRejected = !XamlProfilerTracing::TryGetAnimationTraceState(
+            &identity, nullptr, &identity, XamlAnimationOperation::Observed, state);
+    }
+    VERIFY_IS_TRUE(ordinaryRejected);
+    VERIFY_IS_TRUE(XamlProfilerTracing::TryGetAnimationTraceState(
+        &identity, nullptr, &identity, XamlAnimationOperation::StopRequested, state, 2));
+    // Leave later tests a fresh second's limit.
+    const auto second = GetTickCount64() / 1000;
+    while (GetTickCount64() / 1000 == second)
+    {
+        ::Sleep(10);
+    }
 }
 
 void StoryboardUnitTests::ProfilerBoundsAndReplacesTargetMetadata()

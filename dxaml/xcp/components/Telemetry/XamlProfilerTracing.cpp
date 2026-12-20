@@ -356,7 +356,7 @@ bool XamlProfilerTracing::TryGetAnimationTraceState(const void* animation, const
         return false;
     }
     // After these a storyboard stops ticking, so no later observation would correct a dropped one: they are kept out of
-    // the per-run limit, though still within the shared rate.
+    // the per-run limit, and they and teardown records can use the shared rate's reserve.
     const bool ending = operation == XamlAnimationOperation::StopRequested
         || operation == XamlAnimationOperation::PauseRequested
         || operation == XamlAnimationOperation::Unregistered
@@ -365,7 +365,7 @@ bool XamlProfilerTracing::TryGetAnimationTraceState(const void* animation, const
     const bool lifecycle = !destroying && !activeObservation && !ending && operation != XamlAnimationOperation::Observed;
     // eventCost is the physical records written (2 for a storyboard), so both limits count records, not operations.
     if ((lifecycle && eventCost > XamlAnimationEventBudget::MaxLifecycleEventsPerRun - state->lifecycleEvents) ||
-        !g_animationBudget.TryAcquire(now / 1000, eventCost))
+        !g_animationBudget.TryAcquire(now / 1000, eventCost, ending || destroying))
     {
         RecordAnimationOmission(*state, eventCost);
         return false;

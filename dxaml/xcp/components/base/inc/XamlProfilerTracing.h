@@ -97,21 +97,25 @@ struct XamlAnimationTraceState
     bool startKnown = false;
 };
 
-// Used under the animation-state lock. A fixed window can burst at its boundary.
+// Used under the animation-state lock. A fixed window can burst at its boundary. The last ReservedTerminalEventsPerSecond
+// records of each second are kept for terminal records, after which an object stops ticking and reports nothing that
+// would correct a dropped one, so other records can't crowd them out.
 class XamlAnimationEventBudget
 {
 public:
     static constexpr uint32_t MaxEventsPerSecond = 512;
+    static constexpr uint32_t ReservedTerminalEventsPerSecond = 64;
     static constexpr uint32_t MaxLifecycleEventsPerRun = 64;
 
-    bool TryAcquire(uint64_t second, uint32_t cost = 1) noexcept
+    bool TryAcquire(uint64_t second, uint32_t cost = 1, bool terminal = false) noexcept
     {
         if (second > m_second)
         {
             m_second = second;
             m_count = 0;
         }
-        if (cost > MaxEventsPerSecond - m_count)
+        const uint32_t limit = terminal ? MaxEventsPerSecond : MaxEventsPerSecond - ReservedTerminalEventsPerSecond;
+        if (m_count > limit || cost > limit - m_count)
         {
             return false;
         }

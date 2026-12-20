@@ -84,7 +84,8 @@ internal static partial class CliApplication
             }
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"{report.Active.Count} of {report.Storyboards} storyboards active at {Number(report.EndMs)} ms " +
-                $"({report.DestroyedWhileActive} destroyed while active, without being stopped); {report.Timelines} timelines; " +
+                $"({report.UnconfirmedStoryboards} unconfirmed: not observed for over {Number(StoryboardState.UnconfirmedAfterMs)} ms; " +
+                $"{report.DestroyedWhileActive} destroyed while active, without being stopped); {report.Timelines} timelines; " +
                 $"{report.OmittedEvents} records omitted by the runtime's limits."));
             foreach (var row in report.Active)
             {
@@ -111,7 +112,7 @@ internal static partial class CliApplication
 
         static string Describe(StoryboardState row) => string.Create(CultureInfo.InvariantCulture,
             $"{row.Label} (storyboard {row.StoryboardId}, run {row.Run}{(row.ParentTimelineId is { } parent ? $", in {parent}" : "")}): " +
-            $"{row.State} since {Number(row.ActiveSinceMs)} ms, for {Number(row.ActiveForMs)} ms; last observed " +
+            $"{row.State}{(row.Unconfirmed ? " (unconfirmed)" : "")} since {Number(row.ActiveSinceMs)} ms, for {Number(row.ActiveForMs)} ms; last observed " +
             $"{Number(row.SinceObservedMs)} ms before the end; {row.ChildCount} children" +
             $"{(row.HasIndependentAnimation == true ? ", independent animation" : "")}; omitted records: {row.OmittedEvents}");
 

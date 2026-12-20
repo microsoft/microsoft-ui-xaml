@@ -362,11 +362,11 @@
   <data name="DllsNoMatches" xml:space="preserve"><value>No DLL paths match your search.</value></data>
   <data name="DllsUnavailable" xml:space="preserve"><value>This session file predates DLL load recording.</value></data>
   <data name="AnimationsTab.Header" xml:space="preserve"><value>Animations</value></data>
-  <data name="AnimationsDescription.Text" xml:space="preserve"><value>The storyboards running now: those whose latest state in the runtime's animation bookkeeping (its StoryboardActivity and AnimationActivity records) is Active, and that no paused, stopped or filling parent storyboard holds, longest running first. They are candidates to investigate, not causes: a storyboard nobody stops is a common cause of a VSync leak, but the bookkeeping doesn't record which storyboard, if any, made the UI thread request a frame. To confirm a candidate, check whether the ticks stop when it's stopped. A running storyboard is observed about once a second, so a last observation well over a second ago means it hasn't ticked lately, or the runtime's limits omitted its records. A selected storyboard's timelines from an earlier run, such as ones removed before it restarted, are marked. Times are in ms from the recording start.</value></data>
+  <data name="AnimationsDescription.Text" xml:space="preserve"><value>The storyboards running now: those whose latest state in the runtime's animation bookkeeping (its StoryboardActivity and AnimationActivity records) is Active, and that no paused, stopped or filling parent storyboard holds, longest running first. They are candidates to investigate, not causes: a storyboard nobody stops is a common cause of a VSync leak, but the bookkeeping doesn't record which storyboard, if any, made the UI thread request a frame. To confirm a candidate, check whether the ticks stop when it's stopped. A running storyboard is observed about once a second. One not observed for over 3 seconds is marked unconfirmed: it may have stopped while the runtime's limits omitted its last records, or it ticks rarely. A selected storyboard's timelines from an earlier run, such as ones removed before it restarted, are marked. Times are in ms from the recording start.</value></data>
   <data name="AnimationsReadError.Title" xml:space="preserve"><value>Couldn't read the animation bookkeeping</value></data>
   <data name="AnimationsNoSession" xml:space="preserve"><value>Start or open a recording to see the storyboards running in it.</value></data>
   <data name="AnimationsNoRecords" xml:space="preserve"><value>This recording has no StoryboardActivity or AnimationActivity records. The WinUI runtime must write them, and the Microsoft-Windows-XAML-Profiler provider must be enabled.</value></data>
-  <data name="AnimationsSummary" xml:space="preserve"><value>{0:N0} of {1:N0} storyboards active at {2} ms; {3:N0} destroyed while active, without being stopped. {4:N0} timelines. Records omitted by the runtime's limits: {5:N0}.</value></data>
+  <data name="AnimationsSummary" xml:space="preserve"><value>{0:N0} of {1:N0} storyboards active at {2} ms ({6:N0} unconfirmed: not observed for over 3 seconds); {3:N0} destroyed while active, without being stopped. {4:N0} timelines. Records omitted by the runtime's limits: {5:N0}.</value></data>
   <data name="AnimationsActiveHeader" xml:space="preserve"><value>Active storyboards ({0})</value></data>
   <data name="AnimationsTimelinesHeader" xml:space="preserve"><value>Select a storyboard to see its timelines</value></data>
   <data name="AnimationsTimelinesFor" xml:space="preserve"><value>Timelines in {0}</value></data>
@@ -395,6 +395,7 @@
   <data name="AnimationsNo" xml:space="preserve"><value>No</value></data>
   <data name="AnimationsRun" xml:space="preserve"><value>run</value></data>
   <data name="AnimationsEarlierRun" xml:space="preserve"><value>earlier run</value></data>
+  <data name="AnimationsUnconfirmed" xml:space="preserve"><value>unconfirmed</value></data>
   <data name="OpenSessionFile.Content" xml:space="preserve"><value>Open session file...</value></data>
   <data name="FramesReadError.Title" xml:space="preserve"><value>Could not read the session file</value></data>
   <data name="FramesNoFile" xml:space="preserve"><value>No session file. Connect to a target, open a recorded trace, or open a saved session file.</value></data>
