@@ -22,6 +22,11 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"An element that gets a new size every frame doesn't keep a WUC brush alive for each size it had.")
         TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateBrushInUseIsSharedAcrossFrames)
+        TEST_METHOD_PROPERTY(L"Description", L"A brush that an element still uses stays shared with new elements of its size after other sizes render, and a brush no element uses is dropped.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
 };
 
 } } } } } }

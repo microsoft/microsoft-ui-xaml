@@ -15,13 +15,18 @@ wrl::ComPtr<WUComp::ICompositionBrush> LinearGradientBrushMap::GetBrush(
 {
     XSIZEF elementSize = { brushBounds.Width, brushBounds.Height };
 
-    auto entry = std::find_if(m_entries.begin(), m_entries.end(), [&elementSize](const Entry& e) { return e.size == elementSize; });
+    auto entry = m_entries.find(elementSize);
 
     if (entry == m_entries.end())
     {
-        m_entries.erase(
-            std::remove_if(m_entries.begin(), m_entries.end(), [frameNumber](const Entry& e) { return frameNumber - e.lastUsedFrame > 1; }),
-            m_entries.end());
+        // Elements request their brush only when they're re-rendered, so a brush that wasn't requested lately can still be
+        // in use. Drop only the brushes nobody else holds, at most once per frame.
+        if (!m_hasReleased || m_lastReleaseFrame != frameNumber)
+        {
+            ReleaseUnusedBrushes();
+            m_lastReleaseFrame = frameNumber;
+            m_hasReleased = true;
+        }
 
         wrl::ComPtr<WUComp::ICompositionLinearGradientBrush> linearGradientBrush;
         IFCFAILFAST(compositor->CreateLinearGradientBrush(linearGradientBrush.ReleaseAndGetAddressOf()));
@@ -30,14 +35,24 @@ wrl::ComPtr<WUComp::ICompositionBrush> LinearGradientBrushMap::GetBrush(
             RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::LinearGradientBrush);
         }
 
-        Entry newEntry = { elementSize, nullptr, frameNumber };
-        IFCFAILFAST(linearGradientBrush.As(&newEntry.brush));
-        m_entries.push_back(std::move(newEntry));
-        entry = m_entries.end() - 1;
+        wrl::ComPtr<WUComp::ICompositionBrush> gradientAsCBrush;
+        IFCFAILFAST(linearGradientBrush.As(&gradientAsCBrush));
+        entry = m_entries.emplace(elementSize, std::move(gradientAsCBrush)).first;
     }
 
-    entry->lastUsedFrame = frameNumber;
-    return entry->brush;
+    return entry->second;
+}
+
+void LinearGradientBrushMap::ReleaseUnusedBrushes()
+{
+    for (auto it = m_entries.begin(); it != m_entries.end();)
+    {
+        // The visuals that render a brush hold references to it. If the map's reference is the only one, no element uses it.
+        IUnknown* brush = it->second.Get();
+        brush->AddRef();
+        const ULONG references = brush->Release();
+        it = (references == 1) ? m_entries.erase(it) : std::next(it);
+    }
 }
 
 void LinearGradientBrushMap::ReleaseDCompResources()

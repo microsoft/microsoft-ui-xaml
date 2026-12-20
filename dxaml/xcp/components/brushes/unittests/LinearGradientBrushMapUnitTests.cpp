@@ -159,4 +159,32 @@ void LinearGradientBrushMapUnitTests::ValidateBrushesOfOldSizesAreReleased()
     VERIFY_ARE_EQUAL(frameCount, compositor->m_createdBrushCount);
 }
 
+void LinearGradientBrushMapUnitTests::ValidateBrushInUseIsSharedAcrossFrames()
+{
+    wrl::ComPtr<FakeGradientCompositor> compositor;
+    compositor.Attach(new FakeGradientCompositor());
+
+    LinearGradientBrushMap map;
+
+    LOG_OUTPUT(L"> Frame 1: an element of 100x50 renders, then isn't re-rendered. Its visual keeps the brush.");
+    wrl::ComPtr<WUComp::ICompositionBrush> brushA = map.GetBrush(BoundsOfSize(100, 50), compositor.Get(), 1);
+
+    LOG_OUTPUT(L"> Frames 3 and 5: elements of other sizes render.");
+    wrl::ComPtr<WUComp::ICompositionBrush> brushB = map.GetBrush(BoundsOfSize(200, 50), compositor.Get(), 3);
+    wrl::ComPtr<WUComp::ICompositionBrush> brushC = map.GetBrush(BoundsOfSize(300, 50), compositor.Get(), 5);
+    VERIFY_ARE_EQUAL(3u, compositor->m_createdBrushCount);
+
+    LOG_OUTPUT(L"> Frame 6: a new element of 100x50 shares the brush of the first one.");
+    wrl::ComPtr<WUComp::ICompositionBrush> brushA2 = map.GetBrush(BoundsOfSize(100, 50), compositor.Get(), 6);
+    VERIFY_ARE_EQUAL(brushA.Get(), brushA2.Get());
+    VERIFY_ARE_EQUAL(3u, compositor->m_createdBrushCount);
+
+    LOG_OUTPUT(L"> Frame 7: the 200x50 element was removed. A new size drops its unused brush and keeps the ones in use.");
+    brushB = nullptr;
+    wrl::ComPtr<WUComp::ICompositionBrush> brushD = map.GetBrush(BoundsOfSize(400, 50), compositor.Get(), 7);
+    VERIFY_ARE_EQUAL(static_cast<size_t>(3), map.m_entries.size());
+    VERIFY_ARE_EQUAL(3u, compositor->m_liveBrushCount);
+    VERIFY_ARE_EQUAL(brushC.Get(), map.GetBrush(BoundsOfSize(300, 50), compositor.Get(), 7).Get());
+}
+
 } } } } } }
