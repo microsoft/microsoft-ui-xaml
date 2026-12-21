@@ -195,26 +195,24 @@ location of the command we specify.
     pHeader = g_RootCheckBlock.pNext;
     while (pHeader != &g_RootCheckBlock)
     {
-        if (static_cast<void*>(pHeader+1) != static_cast<void*>(g_pCheckedMemoryChainLock))
+        if (!(pHeader->allocationClass & AllocationIgnoreLeak))
         {
-            if (!(pHeader->allocationClass & AllocationIgnoreLeak))
+            // Lookup the symbol of the VTable to help figure out what the object is
+            ICallingMethod* pCallingMethods = NULL;                                         // set the breakpoint here!
+            if (pHeader->cSize >= sizeof(void*))
             {
-                // Lookup the symbol of the VTable to help figure out what the object is
-                ICallingMethod* pCallingMethods = NULL;                                         // set the breakpoint here!
-                if (pHeader->cSize >= sizeof(void*))
+                XUINT64 caller = (XUINT64) (((void**) (pHeader+1))[0]);
+                GetPALDebuggingServices()->GetCallerSourceLocations(1, &caller, &pCallingMethods);
+                if (pCallingMethods && pCallingMethods[0].szSymbolName)
                 {
-                    XUINT64 caller = (XUINT64) (((void**) (pHeader+1))[0]);
-                    GetPALDebuggingServices()->GetCallerSourceLocations(1, &caller, &pCallingMethods);
-                    if (pCallingMethods && pCallingMethods[0].szSymbolName)
+                    // Since we are looking for VTables, just end the string at the first Colon.
+                    WCHAR *pColon = xstrchr(pCallingMethods[0].szSymbolName, xstrlen(pCallingMethods[0].szSymbolName), L':');
+                    if (pColon)
                     {
-                        // Since we are looking for VTables, just end the string at the first Colon.
-                        WCHAR *pColon = xstrchr(pCallingMethods[0].szSymbolName, xstrlen(pCallingMethods[0].szSymbolName), L':');
-                        if (pColon)
-                        {
-                            pColon[0] = L'\0';
-                        }
+                        pColon[0] = L'\0';
                     }
                 }
+            }
 ```
 
 When this break point hits `pHeader` points to a leaked memory block:

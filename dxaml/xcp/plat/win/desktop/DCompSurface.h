@@ -143,6 +143,8 @@ public:
 
     bool IsDiscarded();
 
+    CD3D11Device* GetDevice() const { return m_d3dDevice.get(); }
+
     bool IsVirtual();
 
     bool IsOpaque() const { return m_fIsOpaque; }

@@ -23,6 +23,7 @@ _Check_return_ HRESULT ConnectComplexAnimationWithPrependTransform(
 _Check_return_ HRESULT ConnectManipulationPropertySetToTransform(
     _In_ WUComp::ICompositionPropertySet *manipulationPropertySet,
     _In_ IUnknown *transform,
+    _In_opt_ IUnknown *secondaryTransform,
     float contentOffsetX,
     float contentOffsetY,
     _Outptr_ WUComp::ICompositionObject** manipulationTransformCO);

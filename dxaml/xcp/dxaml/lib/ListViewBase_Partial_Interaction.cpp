@@ -1509,6 +1509,13 @@ _Check_return_ HRESULT ListViewBase::ScrollIntoViewWithFocusPadding(
         return S_OK;
     }
 
+    if (CBringIntoViewHandler::GetInnerScroller(static_cast<CUIElement*>(element->GetHandle())) !=
+        static_cast<CUIElement*>(presenter.Cast<ScrollContentPresenter>()->GetHandle()))
+    {
+        // An inner scroller owns bring-into-view for this descendant; leave scrolling to the focus change.
+        return S_OK;
+    }
+
     ctl::ComPtr<IPanel> itemsHost;
     FLOAT headerHeight = 0;
     if (itemIndex >= 0)
@@ -2929,8 +2936,12 @@ _Check_return_ HRESULT ListViewBase::GetGroupInformation(
     IFC(get_CollectionView(&spCollectionView));
     IFC(spCollectionView->get_CollectionGroups(&spCollectionGroups));
 
-    IFC(spCollectionGroups.As<wfc::IVector<IInspectable*>>(&spCollectionGroupsAsV));
-    IFC(spCollectionGroupsAsV->get_Size(&groupCount));
+    // A view can stop grouping in place, before the next measure updates IsGrouping.
+    if (spCollectionGroups)
+    {
+        IFC(spCollectionGroups.As<wfc::IVector<IInspectable*>>(&spCollectionGroupsAsV));
+        IFC(spCollectionGroupsAsV->get_Size(&groupCount));
+    }
 
     if (groupCount > groupIndex)
     {
@@ -3285,8 +3296,12 @@ _Check_return_ HRESULT ListViewBase::GetGroupCount(
     IFC(get_CollectionView(&spCollectionView));
     IFC(spCollectionView->get_CollectionGroups(&spCollectionGroups));
 
-    IFC(spCollectionGroups.As<wfc::IVector<IInspectable*>>(&spCollectionGroupsAsV));
-    IFC(spCollectionGroupsAsV->get_Size(&groupCount));
+    // A view can stop grouping in place, before the next measure updates IsGrouping.
+    if (spCollectionGroups)
+    {
+        IFC(spCollectionGroups.As<wfc::IVector<IInspectable*>>(&spCollectionGroupsAsV));
+        IFC(spCollectionGroupsAsV->get_Size(&groupCount));
+    }
 
     *pGroupCount = (INT)groupCount;
 

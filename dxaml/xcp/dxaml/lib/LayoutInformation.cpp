@@ -59,9 +59,6 @@ Cleanup:
     RRETURN(hr);
 }
 
-#pragma warning( push )
-#pragma warning( disable: 26007 )  // prefast doesn't understand pFloats is an array of floating point numbers
-
 IFACEMETHODIMP
 LayoutInformation::GetLayoutSlot(
     _In_ xaml::IFrameworkElement* pElement,
@@ -70,8 +67,7 @@ LayoutInformation::GetLayoutSlot(
     IFCPTR_RETURN(pElement);
     IFCPTR_RETURN(pSlot);
 
-    // Read the slot from the layout storage. GetRawLayoutData would copy all of the element's layout data into a new
-    // array for these 4 floats, and ItemsRepeater asks for the slot of each child on every arrange.
+    // Read the slot without allocating; ItemsRepeater asks for each child's slot on every arrange.
     *pSlot = { 0, 0, 0, 0 };
     if (const auto layoutStorage = static_cast<CFrameworkElement*>(static_cast<FrameworkElement*>(pElement)->GetHandle())->GetLayoutStorage())
     {
@@ -107,22 +103,6 @@ LayoutInformation::GetAvailableSize(
     return S_OK;
 }
 
-_Check_return_ HRESULT
-LayoutInformation::GetRawLayoutData(
-    _In_ xaml::IFrameworkElement* pElement,
-    _Out_ XUINT32& cFloats,
-    _Out_writes_(cFloats) XFLOAT*& pFloats)
-{
-    HRESULT hr = S_OK;
-    IFC(CoreImports::CFrameworkElement_GetLayoutInformation(
-        static_cast<CFrameworkElement*>(static_cast<FrameworkElement*>(pElement)->GetHandle()),
-        &cFloats, &pFloats));
-
-Cleanup:
-    RRETURN(hr);
-}
-
-
 namespace DirectUI
 {
     _Check_return_ IActivationFactory* CreateActivationFactory_LayoutInformation()
@@ -130,6 +110,3 @@ namespace DirectUI
         RRETURN(ctl::ActivationFactoryCreator<DirectUI::LayoutInformation>::CreateActivationFactory());
     }
 }
-
-
-#pragma warning( pop )

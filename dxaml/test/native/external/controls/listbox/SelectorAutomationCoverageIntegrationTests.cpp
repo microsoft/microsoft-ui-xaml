@@ -976,4 +976,127 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void SelectorAutomationCoverageIntegrationTests::VerifyListBoxItemDataPeerScrollIntoViewAndRealize()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 400));
+        xaml_controls::ListBox^ list = nullptr;
+        auto root = LoadContent(std::wstring(L"<Grid ") + c_xmlns + L" Width='400' Height='400' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"<ListBox x:Name='list' Width='200' Height='300' HorizontalAlignment='Left' VerticalAlignment='Top'/></Grid>",
+            [&](xaml::FrameworkElement^ content)
+        {
+            list = safe_cast<xaml_controls::ListBox^>(content->FindName(L"list"));
+            list->ItemsSource = MakeItems(200, L"item");
+        });
+        if (!root || !list)
+        {
+            return;
+        }
+
+        struct Observed
+        {
+            bool containerPeerIsListBoxItemPeer = false;
+            std::wstring className;
+            int controlType = -1;
+            bool dataPeersCreated = false;
+            bool unrealizedBefore = false;
+            bool scrollItemIsPeer = false;
+            bool virtualizedItemIsPeer = false;
+            HRESULT scrollHr = E_PENDING;
+        } observed;
+        xaml_automation_peers::ItemAutomationPeer^ scrollPeer = nullptr;
+        xaml_automation_peers::ItemAutomationPeer^ realizePeer = nullptr;
+        auto releasePeers = wil::scope_exit([&]() { ReleaseOnUIThread([&]() { scrollPeer = nullptr; realizePeer = nullptr; }); });
+        RunOnUIThread([&]()
+        {
+            auto containerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(
+                safe_cast<xaml::UIElement^>(list->ContainerFromIndex(0)));
+            observed.containerPeerIsListBoxItemPeer = dynamic_cast<xaml_automation_peers::ListBoxItemAutomationPeer^>(containerPeer) != nullptr;
+            if (containerPeer)
+            {
+                observed.className = containerPeer->GetClassName()->Data();
+                observed.controlType = static_cast<int>(containerPeer->GetAutomationControlType());
+            }
+
+            auto listPeer = safe_cast<xaml_automation_peers::ItemsControlAutomationPeer^>(xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(list));
+            scrollPeer = listPeer->CreateItemAutomationPeer(list->Items->GetAt(150));
+            realizePeer = listPeer->CreateItemAutomationPeer(list->Items->GetAt(190));
+            observed.dataPeersCreated = dynamic_cast<xaml_automation_peers::ListBoxItemDataAutomationPeer^>(scrollPeer) != nullptr
+                && dynamic_cast<xaml_automation_peers::ListBoxItemDataAutomationPeer^>(realizePeer) != nullptr;
+            observed.unrealizedBefore = !list->ContainerFromIndex(150) && !list->ContainerFromIndex(190);
+            if (!observed.dataPeersCreated || !observed.unrealizedBefore)
+            {
+                return;
+            }
+            // Without a container the data peer provides ScrollItem itself; VirtualizedItem always.
+            auto scrollPattern = scrollPeer->GetPattern(xaml_automation_peers::PatternInterface::ScrollItem);
+            observed.scrollItemIsPeer = ControlHelper::AreSameObject(scrollPeer, scrollPattern);
+            auto virtualizedPattern = realizePeer->GetPattern(xaml_automation_peers::PatternInterface::VirtualizedItem);
+            observed.virtualizedItemIsPeer = ControlHelper::AreSameObject(realizePeer, virtualizedPattern);
+            if (observed.scrollItemIsPeer)
+            {
+                try
+                {
+                    safe_cast<xaml_automation::Provider::IScrollItemProvider^>(scrollPattern)->ScrollIntoView();
+                    observed.scrollHr = S_OK;
+                }
+                catch (Platform::Exception^ e)
+                {
+                    observed.scrollHr = e->HResult;
+                }
+            }
+        });
+        VERIFY_IS_TRUE(observed.containerPeerIsListBoxItemPeer);
+        VERIFY_ARE_EQUAL(std::wstring(L"ListBoxItem"), observed.className);
+        VERIFY_ARE_EQUAL(static_cast<int>(xaml_automation_peers::AutomationControlType::ListItem), observed.controlType);
+        VERIFY_IS_TRUE(observed.dataPeersCreated);
+        VERIFY_IS_TRUE(observed.unrealizedBefore);
+        VERIFY_IS_TRUE(observed.scrollItemIsPeer);
+        VERIFY_IS_TRUE(observed.virtualizedItemIsPeer);
+        VERIFY_ARE_EQUAL(S_OK, observed.scrollHr);
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Must run on the UI thread. Whether the item's container exists and lies inside the ListBox bounds.
+        auto isShown = [list](int index)
+        {
+            auto container = dynamic_cast<xaml::FrameworkElement^>(list->ContainerFromIndex(index));
+            if (!container)
+            {
+                LOG_OUTPUT(L"Item %d has no container.", index);
+                return false;
+            }
+            const auto span = VerticalSpan(container, list);
+            LOG_OUTPUT(L"Item %d spans %f..%f of %f.", index, span.first, span.second, list->ActualHeight);
+            return span.first >= -0.5 && span.second <= list->ActualHeight + 0.5;
+        };
+        bool scrolledShown = false;
+        bool realizedBefore = true;
+        HRESULT realizeHr = E_PENDING;
+        RunOnUIThread([&]()
+        {
+            scrolledShown = isShown(150);
+            realizedBefore = list->ContainerFromIndex(190) != nullptr;
+            if (!realizedBefore)
+            {
+                try
+                {
+                    safe_cast<xaml_automation::Provider::IVirtualizedItemProvider^>(realizePeer)->Realize();
+                    realizeHr = S_OK;
+                }
+                catch (Platform::Exception^ e)
+                {
+                    realizeHr = e->HResult;
+                }
+            }
+        });
+        VERIFY_IS_TRUE(scrolledShown);
+        VERIFY_IS_FALSE(realizedBefore);
+        VERIFY_ARE_EQUAL(S_OK, realizeHr);
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool realizedShown = false;
+        RunOnUIThread([&]() { realizedShown = isShown(190); });
+        VERIFY_IS_TRUE(realizedShown);
+    }
+
 } } } } } }

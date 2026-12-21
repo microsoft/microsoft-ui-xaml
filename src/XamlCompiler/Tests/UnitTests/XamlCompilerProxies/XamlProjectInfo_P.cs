@@ -23,6 +23,7 @@ namespace Win8Xaml.CompilerProxies
         static PropertyInfo _targetPlatformMinVersion;
         static PropertyInfo _codeGenFlagsProperty;
         static PropertyInfo _usingCSWinRTProperty;
+        static PropertyInfo _unionTypesProperty;
 
         object _instance;
 
@@ -39,6 +40,7 @@ namespace Win8Xaml.CompilerProxies
             _targetPlatformMinVersion = _xamlProjectInfoType.GetProperty("TargetPlatformMinVersion");
             _codeGenFlagsProperty = _xamlProjectInfoType.GetProperty("CodeGenFlags");
             _usingCSWinRTProperty = _xamlProjectInfoType.GetProperty("UsingCSWinRT");
+            _unionTypesProperty = _xamlProjectInfoType.GetProperty("UnionTypes");
         }
 
         public XamlProjectInfo()
@@ -108,6 +110,12 @@ namespace Win8Xaml.CompilerProxies
         {
             get { return (bool)_usingCSWinRTProperty.GetValue(_instance, null); }
             set { _usingCSWinRTProperty.SetValue(_instance, value); }
+        }
+
+        // The union type support, which has to be created with the UnionTypeSupport proxy
+        public object UnionTypes
+        {
+            set { _unionTypesProperty.SetValue(_instance, value); }
         }
 
         public Dictionary<String, String> ClassToHeaderFileMap

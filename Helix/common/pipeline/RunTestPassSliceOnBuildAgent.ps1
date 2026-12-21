@@ -28,6 +28,12 @@ param(
     # machine where every work item hangs before running tests, this avoids burning the full pipeline job timeout.
     [int]$MaxConsecutiveHangs = 2,
 
+    # Stop the slice early after this many consecutive work items hit unrecovered AppX 0x80073D05 deployment failures
+    # (0 turns it off). On a machine whose AppX ApplicationData store is wedged (for example by a zombie test host
+    # process stuck terminating in the kernel), every subsequent UAP/WPF work item fails during package installation;
+    # bailing out early avoids burning the pipeline job timeout.
+    [int]$MaxConsecutiveAppxDeploymentFailures = 2,
+
     # Shared per-slice crash dump folder. Defaults to C:\dumps on pipeline agents; tests override it into TestDrive.
     [string]$DumpsDir = "C:\dumps",
 
@@ -402,8 +408,11 @@ try
     $workItemsWithoutResults = @()
     $workItemsWithIncompleteRuns = @()
     $hungWorkItems = @()
+    $appxFailedWorkItems = @()
     $skippedWorkItems = @()
+    $earlyStopReason = $null
     $consecutiveHangs = 0
+    $consecutiveAppxDeploymentFailures = 0
     $cmdPath = if ($env:ComSpec) { $env:ComSpec } else { Join-Path ([Environment]::GetFolderPath('System')) 'cmd.exe' }
     for ($workItemIndex = 0; $workItemIndex -lt $workItemsToRun.Count; $workItemIndex++)
     {
@@ -486,12 +495,35 @@ try
             $consecutiveHangs = 0
         }
 
+        # RunHelixWorkItem.ps1 writes AppxDeploymentFailure.txt when an AppX 0x80073D05 deployment storm could not be
+        # recovered. Bail out after MaxConsecutiveAppxDeploymentFailures consecutive work items so a wedged machine
+        # doesn't burn the pipeline job timeout failing every remaining UAP/WPF work item.
+        if (Test-Path -LiteralPath (Join-Path $workItemUploadRoot "AppxDeploymentFailure.txt"))
+        {
+            $appxFailedWorkItems += $workItemName
+            $consecutiveAppxDeploymentFailures++
+            Write-Host "##vso[task.logissue type=error]$workItemName hit an unrecovered AppX 0x80073D05 deployment failure. Its details and logs are in the $workItemName folder of this job's test output artifact."
+        }
+        else
+        {
+            $consecutiveAppxDeploymentFailures = 0
+        }
+
         Get-ChildItem -Path $workItemUploadRoot -Filter *_subresults.json | Move-Item -Destination $uploadRoot
 
         if (($MaxConsecutiveHangs -gt 0) -and ($consecutiveHangs -ge $MaxConsecutiveHangs) -and (($workItemIndex + 1) -lt $workItemsToRun.Count))
         {
             $skippedWorkItems = @($workItemsToRun[($workItemIndex + 1)..($workItemsToRun.Count - 1)] | ForEach-Object { $_.Include })
+            $earlyStopReason = "$consecutiveHangs consecutive hangs"
             Write-Host "##vso[task.logissue type=error]Stopping this test slice after $consecutiveHangs consecutive work items hung ($($hungWorkItems -join ', ')); the machine appears wedged. Skipping $($skippedWorkItems.Count) remaining work item(s): $($skippedWorkItems -join ', ')."
+            break
+        }
+
+        if (($MaxConsecutiveAppxDeploymentFailures -gt 0) -and ($consecutiveAppxDeploymentFailures -ge $MaxConsecutiveAppxDeploymentFailures) -and (($workItemIndex + 1) -lt $workItemsToRun.Count))
+        {
+            $skippedWorkItems = @($workItemsToRun[($workItemIndex + 1)..($workItemsToRun.Count - 1)] | ForEach-Object { $_.Include })
+            $earlyStopReason = "$consecutiveAppxDeploymentFailures consecutive unrecovered AppX 0x80073D05 deployment failures"
+            Write-Host "##vso[task.logissue type=error]Stopping this test slice after $consecutiveAppxDeploymentFailures consecutive work items hit unrecovered AppX 0x80073D05 deployment failures ($($appxFailedWorkItems -join ', ')); the machine's AppX state appears wedged. Skipping $($skippedWorkItems.Count) remaining work item(s): $($skippedWorkItems -join ', ')."
             break
         }
     }
@@ -502,9 +534,14 @@ try
         $sliceFailures += "te.exe hung in $($hungWorkItems.Count) work item(s) and was ended after $TeHangTimeoutMinutes minutes: $($hungWorkItems -join ', ')."
     }
 
+    if ($appxFailedWorkItems.Count -gt 0)
+    {
+        $sliceFailures += "Unrecovered AppX 0x80073D05 deployment failure occurred in $($appxFailedWorkItems.Count) work item(s): $($appxFailedWorkItems -join ', ')."
+    }
+
     if ($skippedWorkItems.Count -gt 0)
     {
-        $sliceFailures += "Stopped the slice early after $consecutiveHangs consecutive hangs and skipped $($skippedWorkItems.Count) remaining work item(s)."
+        $sliceFailures += "Stopped the slice early after $earlyStopReason and skipped $($skippedWorkItems.Count) remaining work item(s)."
     }
 
     if ($workItemsWithoutResults.Count -gt 0)

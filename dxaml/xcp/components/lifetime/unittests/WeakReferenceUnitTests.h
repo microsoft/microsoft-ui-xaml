@@ -14,9 +14,6 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
         END_TEST_CLASS()
 
-        TEST_CLASS_SETUP(ClassSetup)
-        TEST_CLASS_CLEANUP(ClassCleanup)
-
         BEGIN_TEST_METHOD(Test_WeakReferenceOptimization)
             TEST_METHOD_PROPERTY(L"TestPass:MaxOSVer", L"22621")
         END_TEST_METHOD()

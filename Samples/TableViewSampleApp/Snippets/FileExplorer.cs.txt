@@ -1,4 +1,5 @@
-Source = TableViewSource.From(Entries);    // created once; filtered and grouped in place
+Source = new CollectionViewSource { Source = Entries };    // created once; TableView shows its View
+Source.Filter += OnSourceFilter;                            // attached once; it reads _filter
 InitializeComponent();
 
 FileTable.HeadersVisibility = TableViewHeadersVisibility.Column;
@@ -10,7 +11,7 @@ FileTable.AddHandler(KeyDownEvent, new KeyEventHandler(OnTableKeyDown), handledE
 // Folder contents replace the items of this one collection; the source is never rebuilt.
 public ObservableCollection<FileSystemEntry> Entries { get; } = new();
 
-public TableViewSource Source { get; }
+public CollectionViewSource Source { get; }
 
 private void OnTableKeyDown(object sender, KeyRoutedEventArgs e)
 {
@@ -29,19 +30,17 @@ private void OnTableKeyDown(object sender, KeyRoutedEventArgs e)
 private void OnFilterChanged(object sender, SelectionChangedEventArgs e)
 {
     var filter = (string)((ComboBoxItem)((ComboBox)sender).SelectedItem).Tag;
-    switch (filter)
+    _filter = filter switch
     {
-        case "folders":
-            Source.Filter(item => item is FileSystemEntry { IsFolder: true });
-            break;
-        case "files":
-            Source.Filter(item => item is FileSystemEntry { IsFolder: false });
-            break;
-        case "none":
-            Source.Filter(_ => false);
-            break;
-        default:
-            Source.ClearFilter();
-            break;
-    }
+        "folders" => item => item is FileSystemEntry { IsFolder: true },
+        "files" => item => item is FileSystemEntry { IsFolder: false },
+        "none" => _ => false,
+        _ => null,
+    };
+
+    // The Filter handler reads _filter. Refresh filters again and keeps the view's sort, such as
+    // a header click's (adding or removing a Filter handler re-applies all the source's rules).
+    ((ICollectionViewShaping)Source.View).Refresh();
 }
+
+private void OnSourceFilter(object sender, FilterEventArgs e) => e.Accepted = _filter?.Invoke(e.Item) ?? true;

@@ -8,6 +8,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>$(DotNetCoreTargetFrameworkMoniker)</TargetFramework>
+    <DebugType>portable</DebugType>
     <TargetPlatformMinVersion>$(WindowsAppSdkTargetPlatformVersion)</TargetPlatformMinVersion>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -184,6 +185,11 @@
 
   <ItemGroup>
     <Content Include="$(XamlBuildOutputRoot)Samples\AppTestAutomationHelpers\AppTestAutomationHelpers.dll" />
+    <!-- TAEF's .NET interop restricts native DLL lookup to its assembly directory. -->
+    <Content Include="$(NugetPackageDirectory)\Microsoft.Taef\$(TaefNugetPackageVersion)\build\Binaries\$(PlatformTarget)\Wex.Logger.dll">
+      <Link>netstandard2.0\Wex.Logger.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup Condition="$(FeatureTableViewEnabled) == 'true'">
@@ -252,8 +258,8 @@
 
   <Import Project="$(MUXCProjectRoot)dev\Interactions\ButtonInteraction\TestUI\ButtonInteraction_TestUI.projitems" Label="Shared" Condition="$(FeatureInteractionsEnabled) == 'true' And $(UseInternalSDK) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\Interactions\SliderInteraction\TestUI\SliderInteraction_TestUI.projitems" Label="Shared" Condition="$(FeatureInteractionsEnabled) == 'true' And $(UseInternalSDK) == 'true'" />
-  <Import Project="$(MUXCProjectRoot)dev\Interactions\ButtonInteraction\APITests\ButtonInteraction_APITests.projitems" Label="Shared" Condition="$(FeatureInteractionsEnabled) == 'true' And $(UseInternalSDK) == 'true'" />
-  <Import Project="$(MUXCProjectRoot)dev\Interactions\SliderInteraction\APITests\SliderInteraction_APITests.projitems" Label="Shared" Condition="$(FeatureInteractionsEnabled) == 'true' And $(UseInternalSDK) == 'true'" />
+  <Import Project="$(MUXCProjectRoot)dev\Interactions\ButtonInteraction\APITests\ButtonInteraction_APITests.projitems" Label="Shared" Condition="$(FeatureInteractionsEnabled) == 'true'" />
+  <Import Project="$(MUXCProjectRoot)dev\Interactions\SliderInteraction\APITests\SliderInteraction_APITests.projitems" Label="Shared" Condition="$(FeatureInteractionsEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\CommonManaged\CommonManaged.projitems" Label="Shared" />
   <Import Project="$(MSBuildThisFileDirectory)\..\TestAppUtils\TestAppUtils.projitems" Label="Shared" />
   <Import Project="$(MUXCProjectRoot)dev\ColorPicker\TestUI\ColorPicker_TestUI.projitems" Label="Shared" Condition="$(FeatureColorPickerEnabled) == 'true'" />
@@ -262,6 +268,7 @@
   <Import Project="$(MUXCProjectRoot)dev\DropDownButton\TestUI\DropDownButton_TestUI.projitems" Label="Shared" Condition="$(FeatureDropDownButtonEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\Lights\ApiTests\Lights_ApiTests\Lights_ApiTests.projitems" Condition="$(FeatureLightsEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\Materials\Acrylic\TestUI\AcrylicBrush_TestUI.projitems" Label="Shared" Condition="$(FeatureMaterialsEnabled) == 'true'" />
+  <Import Project="$(MUXCProjectRoot)dev\Materials\DesktopAcrylicBackdrop\TestUI\DesktopAcrylicBackdrop_TestUI.projitems" Label="Shared" Condition="$(FeatureMaterialsEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\Materials\Reveal\TestUI\Reveal_TestUI.projitems" Label="Shared" Condition="$(FeatureMaterialsEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\MenuBar\MenuBar_TestUI\MenuBar_TestUI.projitems" Label="Shared" Condition="$(FeatureMenuBarEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\NavigationView\TestUI\NavigationView_TestUI.projitems" Label="Shared" Condition="$(FeatureNavigationViewEnabled) == 'true'" />
@@ -289,6 +296,7 @@
   <Import Project="$(MUXCProjectRoot)dev\LayoutPanel\APITests\LayoutPanel_APITests.projitems" Label="Shared" Condition="$(FeatureLayoutPanelEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\WrapPanel\APITests\WrapPanel_APITests.projitems" Label="Shared" Condition="$(FeatureWrapPanelEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\Materials\Acrylic\APITests\AcrylicBrush_ApiTests.projitems" Label="Shared" Condition="$(FeatureMaterialsEnabled) == 'true'" />
+  <Import Project="$(MUXCProjectRoot)dev\Materials\DesktopAcrylicBackdrop\APITests\DesktopAcrylicBackdrop_APITests.projitems" Label="Shared" Condition="$(FeatureMaterialsEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\Materials\Reveal\APITests\Reveal_APITests.projitems" Label="Shared" Condition="$(FeatureMaterialsEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\NavigationView\NavigationView_ApiTests\NavigationView_ApiTests.projitems" Label="Shared" Condition="$(FeatureNavigationViewEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\ParallaxView\APITests\ParallaxView_APITests.projitems" Label="Shared" Condition="$(FeatureParallaxViewEnabled) == 'true'" />
@@ -323,6 +331,7 @@
   <Import Project="$(MUXCProjectRoot)dev\ProgressBar\TestUI\ProgressBar_TestUI.projitems" Label="Shared" Condition="$(FeatureProgressBarEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\ProgressRing\TestUI\ProgressRing_TestUI.projitems" Label="Shared" Condition="$(FeatureProgressRingEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\RadialGradientBrush\TestUI\RadialGradientBrush_TestUI.projitems" Label="Shared" Condition="$(FeatureRadialGradientBrushEnabled) == 'true'" />
+  <Import Project="$(MUXCProjectRoot)dev\RadialGradientBrush\APITests\RadialGradientBrush_APITests.projitems" Label="Shared" Condition="$(FeatureRadialGradientBrushEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\InfoBar\TestUI\InfoBar_TestUI.projitems" Label="Shared" Condition="$(FeatureInfoBarEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\InfoBar\APITests\InfoBar_APITests.projitems" Label="Shared" Condition="$(FeatureInfoBarEnabled) == 'true'" />
   <Import Project="$(MUXCProjectRoot)dev\Expander\TestUI\Expander_TestUI.projitems" Label="Shared" Condition="$(FeatureExpanderEnabled) == 'true'" />
@@ -455,7 +464,7 @@
     <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="%3CRunSettings%3E" Overwrite="true" />
     <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="  %3CRunConfiguration%3E" />
     <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="    %3CTargetPlatform%3E$(Platform)%3C/TargetPlatform%3E" />
-    <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="    %3CTargetFrameworkVersion%3E.NETCoreApp,Version=v6.0%3C/TargetFrameworkVersion%3E" />
+    <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="    %3CTargetFrameworkVersion%3E$(TargetFrameworkIdentifier),Version=$(TargetFrameworkVersion)%3C/TargetFrameworkVersion%3E" />
     <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="    %3CResultsDirectory%3E$(OutDir)TestResults%3C/ResultsDirectory%3E" />
     <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="    %3CTestAdaptersPaths%3E$(OutDir)%3C/TestAdaptersPaths%3E" />
     <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="  %3C/RunConfiguration%3E" />

@@ -9,7 +9,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Windows;
 using System.Diagnostics.CodeAnalysis;
-#if SYSTEM_XAML
+#if SYSTEM_XAML || NETCOREAPP
 using System.Xaml;
 #else
 using MS.Internal.WindowsBase;
@@ -52,7 +52,7 @@ using MS.Internal.WindowsBase;
     // CA1812:AvoidUninstantiatedInternalClasses
     //
 
-#if SYSTEM_XAML
+#if SYSTEM_XAML || NETCOREAPP
 namespace System.Xaml.MS.Impl
 #else
 namespace MS.Utility
@@ -1686,7 +1686,7 @@ namespace MS.Utility
     // Use FrugalObjectList when more than one reference to the list is needed.
     // The "object" in FrugalObjectLIst refers to the list itself, not what the list contains.
 
-#if !SYSTEM_XAML
+#if !SYSTEM_XAML && !NETCOREAPP
     [FriendAccessAllowed] // Built into Core, also used by Framework.
 #endif
     internal class FrugalObjectList<T>
@@ -2020,7 +2020,7 @@ namespace MS.Utility
 
     // Use FrugalStructList when only one reference to the list is needed.
     // The "struct" in FrugalStructList refers to the list itself, not what the list contains.
-#if !SYSTEM_XAML
+#if !SYSTEM_XAML && !NETCOREAPP
     [FriendAccessAllowed] // Built into Core, also used by Framework.
 #endif
     internal struct FrugalStructList<T>
