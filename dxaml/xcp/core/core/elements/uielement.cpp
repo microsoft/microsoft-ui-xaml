@@ -4457,6 +4457,7 @@ CUIElement::ArrangeInternal(XRECTF finalRect)
     HRESULT hr = S_OK;
     HRESULT hr2 = S_OK;
     XUINT32 fEnteredArrange = FALSE;
+    bool layoutOffsetChanged = false;
 
     CLayoutManager* pLayoutManager = VisualTree::GetLayoutManagerForElement(this);
 
@@ -4546,15 +4547,18 @@ CUIElement::ArrangeInternal(XRECTF finalRect)
             }
         }
 
+        const XPOINTF previousOffset = { GetActualOffsetX(), GetActualOffsetY() };
         IFC(ArrangeCore(finalRect));
+        layoutOffsetChanged = (GetActualOffsetX() != previousOffset.x || GetActualOffsetY() != previousOffset.y);
 
         TraceArrangeElementEnd((XUINT64)this, VisualOffset.x, VisualOffset.y, RenderSize.width, RenderSize.height);
     }
 
-    if (IsTransformDirty() && CanUseHandOffVisualTransformGroupForLocalTransform())
+    if (layoutOffsetChanged && CanUseHandOffVisualTransformGroupForLocalTransform())
     {
         // If layout computed a new VisualOffset, and the HandOff visual is in use,
         // forcefully update the HandOff visual transform information to reflect the new VisualOffset.
+        // Skip this when the offset is unchanged: the RenderWalk won't push it either, so an Offset the app set on the HandOff visual stays in effect.
         // Not doing this will cause GetLocalTransform to return a stale value until after the RenderWalk
         // has pushed this value into the HandOff visual, and a callback is received from the DWM,
         // which can affect apps that use TransformToVisual just after layout.

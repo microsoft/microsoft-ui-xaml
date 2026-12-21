@@ -12,7 +12,7 @@ using System.Text;
 
 namespace UnitTests
 {
-    // Faithful in-proc task shims for net472 test payloads where Microsoft.Build.Tasks.Core is not staged.
+    // Faithful in-proc task shims for isolated test payloads where Microsoft.Build.Tasks.Core is not staged.
     // CallTarget delegates to the real MSBuild BuildEngine.BuildProjectFile(null, Targets, ...) path.
     namespace DesignTimeTargetTestTasks
     {
@@ -46,6 +46,9 @@ namespace UnitTests
             public IBuildEngine BuildEngine { get; set; }
             public ITaskHost HostObject { get; set; }
 
+            public string XamlCompilerPath { get; set; }
+            public bool EnableServerGC { get; set; }
+            public bool YieldDuringToolExecution { get; set; }
             public string LanguageSourceExtension { get; set; }
             public string Language { get; set; }
             public string RootNamespace { get; set; }
@@ -80,6 +83,9 @@ namespace UnitTests
             public string PrecompiledHeaderFile { get; set; }
             public string EnabledXamlOptionalChanges { get; set; }
             public string DisabledXamlOptionalChanges { get; set; }
+
+            [Output]
+            public ITaskItem[] GeneratedJsonFiles { get; private set; } = Array.Empty<ITaskItem>();
 
             [Output]
             public ITaskItem[] GeneratedCodeFiles { get; private set; } = Array.Empty<ITaskItem>();
@@ -193,6 +199,7 @@ namespace UnitTests
                 File.WriteAllText(Path.Combine(stubDir, "Microsoft.WinUI.References.targets"), "<Project />");
                 File.WriteAllText(Path.Combine(stubDir, "Microsoft.WinUI.AppX.targets"), "<Project />");
                 File.WriteAllText(Path.Combine(stubDir, "Microsoft.WinUI.NET.Markup.Compiler.targets"), "<Project />");
+                File.WriteAllText(Path.Combine(stubDir, "XamlCompiler.exe"), string.Empty);
 
                 File.WriteAllText(Path.Combine(tempRoot, "App.cs"), "namespace T { partial class App {} }");
                 File.WriteAllText(Path.Combine(tempRoot, "MainPage.xaml"), "<Page />");
@@ -231,8 +238,8 @@ namespace UnitTests
                     "<XamlGeneratedOutputPath>{1}</XamlGeneratedOutputPath>" +
                     "<WinUITargetsDirectory>{2}\\</WinUITargetsDirectory>" +
                     "<XamlCompilerPropsAndTargetsDirectory>{2}\\</XamlCompilerPropsAndTargetsDirectory>" +
+                    "<XamlCompilerExePath>{2}\\XamlCompiler.exe</XamlCompilerExePath>" +
                     "<_IsWinUICustomBeforeMicrosoftCommonTargetsChainValid>true</_IsWinUICustomBeforeMicrosoftCommonTargetsChainValid>" +
-                    "<UseXamlCompilerExecutable>false</UseXamlCompilerExecutable>" +
                     "<ManagedAssembly>true</ManagedAssembly>" +
                     "<XamlLanguage>C#</XamlLanguage>" +
                     "<DefaultLanguageSourceExtension>.cs</DefaultLanguageSourceExtension>" +

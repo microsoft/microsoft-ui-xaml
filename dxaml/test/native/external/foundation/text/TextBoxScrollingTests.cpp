@@ -63,10 +63,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::Grid, Loaded);
             auto loadedEvent = std::make_shared<Event>();
-            auto renderedEvent = std::make_shared<Event>();
+            auto viewChangedRegistration = CreateSafeEventRegistration(xaml_controls::ScrollViewer, ViewChanged);
+            auto viewChangedEvent = std::make_shared<Event>();
 
             xaml_controls::ScrollViewer ^scrollViewer;
             xaml_controls::TextBox ^panBox;
+            xaml_controls::ScrollViewer ^expectedScrollViewer;
 
             RunOnUIThread([&] ()
             {
@@ -123,8 +125,32 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TestServices::WindowHelper->WaitForIdle();
             }
 
+            RunOnUIThread([&]()
+            {
+                expectedScrollViewer = doesTextWrap
+                    ? TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(panBox)
+                    : scrollViewer;
+                VERIFY_IS_NOT_NULL(expectedScrollViewer);
+
+                viewChangedRegistration.Attach(
+                    expectedScrollViewer,
+                    ref new wf::EventHandler<xaml_controls::ScrollViewerViewChangedEventArgs^>(
+                        [viewChangedEvent](Platform::Object^ sender, xaml_controls::ScrollViewerViewChangedEventArgs^ args)
+                {
+                    auto sv = safe_cast<xaml_controls::ScrollViewer^>(sender);
+                    LOG_OUTPUT(L"ViewChanged raised. VerticalOffset=%f, IsIntermediate=%d", sv->VerticalOffset, args->IsIntermediate);
+                    if (!args->IsIntermediate)
+                    {
+                        viewChangedEvent->Set();
+                    }
+                }));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
             LOG_OUTPUT(L"Attempting to pan the TextBox");
             TestServices::InputHelper->PanFromCenter(panBox, 50 /*relX*/, -50 /*relY*/, 1.0 /*velocityFactor*/);
+            LOG_OUTPUT(L"Waiting for ScrollViewer ViewChanged event");
+            viewChangedEvent->WaitForDefault();
             TestServices::WindowHelper->WaitForIdle();
 
             if (!testVisualStatePanFromTextBox)
@@ -134,7 +160,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     if (doesTextWrap)
                     {
                         LOG_OUTPUT(L"We expect the textbox scrollviewer to scroll.");
+                        LOG_OUTPUT(L"TextBox scrollViewer vertical offset: %f", expectedScrollViewer->VerticalOffset);
                         LOG_OUTPUT(L"Current vertical offset: %f", scrollViewer->VerticalOffset);
+                        VERIFY_IS_TRUE(expectedScrollViewer->VerticalOffset != 0.0);
                         VERIFY_IS_TRUE(scrollViewer->VerticalOffset == 0.0);
                     }
                     else

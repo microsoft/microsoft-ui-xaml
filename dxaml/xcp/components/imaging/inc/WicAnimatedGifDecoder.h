@@ -59,6 +59,7 @@ private:
 
     DeltaFrameInfo m_currentDeltaFrameInfo = {};
     int m_currentFrameIndex = -1; // no frame has been decoded yet
+    wrl::ComPtr<IWICBitmapDecoder> m_spBitmapDecoder;
 
     // TODO: It is possible to make these offerable bitmap's and save
     //                 some memory.  However, that would mean a good catch-up

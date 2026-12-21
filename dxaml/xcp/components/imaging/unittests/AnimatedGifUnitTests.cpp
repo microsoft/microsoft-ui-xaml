@@ -22,6 +22,28 @@
 
 using namespace ImageTestHelper;
 
+namespace
+{
+    class CountingRawData final : public IRawData
+    {
+    public:
+        CountingRawData(RawData&& data, size_t& bufferRequests)
+            : m_data(std::move(data)), m_bufferRequests(bufferRequests) {}
+
+        const uint8_t* GetData() const override
+        {
+            ++m_bufferRequests;
+            return m_data.GetData();
+        }
+
+        size_t GetSize() const override { return m_data.GetSize(); }
+
+    private:
+        RawData m_data;
+        size_t& m_bufferRequests;
+    };
+}
+
 namespace Windows { namespace UI { namespace Xaml { namespace Tests {
     namespace Foundation { namespace Imaging {
 
@@ -29,6 +51,62 @@ bool AnimatedGifUnitTests::ClassSetup()
 {
     CoInitHelper::EnsureCoInitialized();
     return true;
+}
+
+void AnimatedGifUnitTests::ReuseDecoderAcrossFramesAndResizes()
+{
+    size_t bufferRequests = 0;
+    auto rawData = wil::make_unique_failfast<CountingRawData>(
+        GetFileData(GetImageResourcesPath() + L"animatedgif\\08bS4.gif"), bufferRequests);
+    auto encodedData = std::make_shared<EncodedImageData>(std::move(rawData));
+    VERIFY_SUCCEEDED(encodedData->Parse(nullptr, {}));
+    VERIFY_ARE_NOT_EQUAL(size_t{0}, bufferRequests);
+    bufferRequests = 0;
+
+    WicAnimatedGifDecoder decoder;
+    struct Frame
+    {
+        int index;
+        uint32_t size;
+        uint32_t crc;
+    };
+    const Frame frames[] =
+    {
+        {0, 0, 0x2e040a5c},
+        {0, 0, 0x2e040a5c},
+        {1, 16, 0xc1750cdd},
+        {0, 16, 0x7d7e5b0d},
+        {1, 16, 0xc1750cdd},
+        {0, 0, 0x2e040a5c},
+    };
+    auto verifyFrame = [&](WicAnimatedGifDecoder& context, const Frame& frame)
+    {
+        auto params = make_xref<ImageDecodeParams>(
+            pixelColor32bpp_A8R8G8B8, frame.size, frame.size, false, 0, xstring_ptr::EmptyString());
+        wrl::ComPtr<IWICBitmapSource> source;
+        std::chrono::milliseconds delay;
+        VERIFY_SUCCEEDED(context.DecodeFrame(*encodedData, *params, frame.index, source, delay));
+        xref_ptr<OfferableSoftwareBitmap> output;
+        VERIFY_SUCCEEDED(ImagingUtility::RealizeBitmapSource(encodedData->GetMetadata(), source.Get(), *params, output));
+        VERIFY_ARE_EQUAL(frame.size == 0 ? 173u : frame.size, output->GetWidth());
+        VERIFY_ARE_EQUAL(frame.size == 0 ? 120u : frame.size, output->GetHeight());
+        VERIFY_ARE_EQUAL(frame.crc, GetImageCrc32(output));
+    };
+
+    for (const auto& frame : frames)
+    {
+        verifyFrame(decoder, frame);
+        VERIFY_ARE_EQUAL(size_t{0}, bufferRequests);
+    }
+
+    // A second playback context needs its own native decoder even when encoded data is shared.
+    WicAnimatedGifDecoder secondDecoder;
+    verifyFrame(secondDecoder, frames[0]);
+    VERIFY_ARE_NOT_EQUAL(size_t{0}, bufferRequests);
+    const size_t secondContextRequests = bufferRequests;
+    verifyFrame(decoder, frames[2]);
+    verifyFrame(secondDecoder, frames[0]);
+    VERIFY_ARE_EQUAL(secondContextRequests, bufferRequests);
 }
 
 void AnimatedGifUnitTests::GlobalMetadata1()
