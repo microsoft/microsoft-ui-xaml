@@ -195,10 +195,12 @@ void ViewportManager::SetVisibleWindow(const winrt::Rect& visibleWindow)
         if (std::abs(visibleWindow.X - m_visibleWindow.X) > ViewportRoundingTolerance)
         {
             m_lastUnfulfilledViewportShift.X = 0.0f;
+            m_lastUnshiftableShiftContribution.X = 0.0f;
         }
         if (std::abs(visibleWindow.Y - m_visibleWindow.Y) > ViewportRoundingTolerance)
         {
             m_lastUnfulfilledViewportShift.Y = 0.0f;
+            m_lastUnshiftableShiftContribution.Y = 0.0f;
         }
 
         m_visibleWindow = visibleWindow;
@@ -385,6 +387,7 @@ void ViewportManager::ResetPendingViewportShift()
 
 void ViewportManager::ResetUnshiftableShift()
 {
+    m_lastUnshiftableShiftContribution = {};
     if (m_unshiftableShift.X != 0.0f || m_unshiftableShift.Y != 0.0f)
     {
         ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
@@ -397,6 +400,7 @@ void ViewportManager::ResetUnshiftableShift()
 
 void ViewportManager::ResetLastUnfulfilledViewportShift()
 {
+    m_lastUnshiftableShiftContribution = {};
     if (m_lastUnfulfilledViewportShift.X != 0.0f || m_lastUnfulfilledViewportShift.Y != 0.0f)
     {
         ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
@@ -614,10 +618,12 @@ void ViewportManager::OnOwnerArranged()
         if (m_pendingViewportShift.X == 0.0f)
         {
             m_lastUnfulfilledViewportShift.X = 0.0f;
+            m_lastUnshiftableShiftContribution.X = 0.0f;
         }
         if (m_pendingViewportShift.Y == 0.0f)
         {
             m_lastUnfulfilledViewportShift.Y = 0.0f;
+            m_lastUnshiftableShiftContribution.Y = 0.0f;
         }
     }
 
@@ -705,22 +711,27 @@ void ViewportManager::OnLayoutUpdated(winrt::IInspectable const& sender, winrt::
         const bool xNeedsMeasure = ConsumeAxisPendingShift(pendingX, false /*shifted*/, m_lastUnfulfilledViewportShift.X);
         const bool yNeedsMeasure = ConsumeAxisPendingShift(pendingY, false /*shifted*/, m_lastUnfulfilledViewportShift.Y);
 
-        auto const reconcileSuppressedUnshiftable = [](float current, float suppressedPending) -> float
+        auto const updateAxisUnshiftable = [](float current, float pending, bool needsMeasure, float& lastContribution) -> float
         {
-            if (current != 0.0f && suppressedPending != 0.0f && ((current > 0.0f) != (suppressedPending > 0.0f)))
+            if (needsMeasure)
             {
-                const float combined = current + suppressedPending;
+                lastContribution = pending;
+                return current + pending;
+            }
+            if (pending != 0.0f && lastContribution != 0.0f)
+            {
+                // Suppressed reversal of the previous LayoutUpdated contribution: apply the
+                // reversing delta regardless of the sign of the running total (e.g. +80, -40, +40
+                // returns current from +40 back to +80) and snap near-zero residuals to 0.
+                const float combined = current + pending;
+                lastContribution = 0.0f;
                 return std::abs(combined) <= PendingViewportShiftTolerance ? 0.0f : combined;
             }
             return current;
         };
 
-        const float nextUnshiftableX = xNeedsMeasure
-            ? (m_unshiftableShift.X + pendingX)
-            : reconcileSuppressedUnshiftable(m_unshiftableShift.X, pendingX);
-        const float nextUnshiftableY = yNeedsMeasure
-            ? (m_unshiftableShift.Y + pendingY)
-            : reconcileSuppressedUnshiftable(m_unshiftableShift.Y, pendingY);
+        const float nextUnshiftableX = updateAxisUnshiftable(m_unshiftableShift.X, pendingX, xNeedsMeasure, m_lastUnshiftableShiftContribution.X);
+        const float nextUnshiftableY = updateAxisUnshiftable(m_unshiftableShift.Y, pendingY, yNeedsMeasure, m_lastUnshiftableShiftContribution.Y);
 
         ResetPendingViewportShift();
         ResetExpectedViewportShift();
@@ -1059,6 +1070,7 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
         // or anchoring is disabled), break equal-and-opposite extent oscillations across a realization edge.
         const bool xNeedsMeasure = ConsumeAxisPendingShift(m_pendingViewportShift.X, xShifted, m_lastUnfulfilledViewportShift.X);
         const bool yNeedsMeasure = ConsumeAxisPendingShift(m_pendingViewportShift.Y, yShifted, m_lastUnfulfilledViewportShift.Y);
+        m_lastUnshiftableShiftContribution = {};
 
         ResetPendingViewportShift();
         if (xNeedsMeasure || yNeedsMeasure)

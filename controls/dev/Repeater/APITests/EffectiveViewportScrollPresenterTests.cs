@@ -1170,38 +1170,69 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies fractional (0.5/1.0 DIP) oscillations, header-offset same-sequence reversal reconciliation, asymmetric shifts (+40/-20), and horizontal X-axis oscillation/settle.")]
+        [TestProperty("Description", "Verifies fractional (0.5/1.0 DIP) oscillations via EffectiveViewportChanged, header-offset reversal reconciliation (including +80/-40/+40 with existing compensation), asymmetric shifts (+40/-20) under a header, and horizontal X-axis oscillation/settle.")]
         public void ViewportShiftEdgeCasesBreakCyclesAndPreserveRealizationWindows()
         {
             RunOnUIThread.Execute(() =>
             {
-                // 1. Fractional (0.5 DIP) and exact 1.0 DIP oscillations on a stationary viewport must break cleanly.
+                // 1. Fractional (0.5 DIP) and exact 1.0 DIP oscillations on a stationary Y axis driven through
+                //    EffectiveViewportChanged must exercise both directions (+delta and -delta) and suppress the reversal.
                 foreach (double delta in new[] { 0.5, 1.0 })
                 {
-                    int measures = 0;
-                    bool flip = false;
+                    int nonEmptyMeasures = 0;
+                    bool sawNegativeOrigin = false;
+                    bool sawZeroAfterNegative = false;
                     var layout = new MockVirtualizingLayout
                     {
                         MeasureLayoutFunc = (availableSize, context) =>
                         {
-                            measures++;
                             if (context.RealizationRect.Height > 0)
                             {
-                                flip = !flip;
-                                context.LayoutOrigin = flip ? new Point(0, -delta) : new Point(0, 0);
+                                nonEmptyMeasures++;
+                                if (nonEmptyMeasures == 1)
+                                {
+                                    sawNegativeOrigin = true;
+                                    context.LayoutOrigin = new Point(0, -delta);
+                                }
+                                else if (nonEmptyMeasures == 2)
+                                {
+                                    sawZeroAfterNegative = true;
+                                    context.LayoutOrigin = new Point(0, 0);
+                                }
+                                else
+                                {
+                                    context.LayoutOrigin = (nonEmptyMeasures % 2 == 1) ? new Point(0, -delta) : new Point(0, 0);
+                                }
                             }
                             return new Size(200, 600);
                         },
                         ArrangeLayoutFunc = (finalSize, context) => finalSize,
                     };
-                    var repeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout };
-                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = repeater };
+                    var header = new Border { Height = 0, UseLayoutRounding = false };
+                    var repeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout, UseLayoutRounding = false };
+                    var panel = new StackPanel { UseLayoutRounding = false };
+                    panel.Children.Add(header);
+                    panel.Children.Add(repeater);
+                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
                     Content.UpdateLayout();
-                    Verify.IsLessThanOrEqual(measures, 6, $"Stationary +/-{delta} DIP oscillation must break cleanly (observed {measures}).");
+
+                    // Nudge header by 0.005 DIP (< ViewportRoundingTolerance = 0.01) so EffectiveViewportChanged
+                    // fires with yShifted == false and UpdateViewport returning false; only ConsumeAxisPendingShift
+                    // can request a follow-up measure.
+                    header.Height = 0.005;
+                    Content.UpdateLayout();
+                    Verify.IsTrue(sawNegativeOrigin && sawZeroAfterNegative,
+                        $"Both +/-{delta} DIP shift directions must be exercised (measures={nonEmptyMeasures}).");
+
+                    int measuresBeforeReversalViewport = nonEmptyMeasures;
+                    header.Height = 0.0;
+                    Content.UpdateLayout();
+                    Verify.AreEqual(measuresBeforeReversalViewport, nonEmptyMeasures,
+                        $"Reversing -{delta} DIP shift must be suppressed without triggering another measure (before={measuresBeforeReversalViewport}, after={nonEmptyMeasures}).");
                 }
 
-                // 2. Repeater below a 20-DIP header oscillating 0 -> -40 -> 0 in one layout sequence must reconcile
-                //    retained m_unshiftableShift so subsequent measures see realization Y == -20 (not +20).
+                // 2a. Repeater below a 20-DIP header oscillating 0 -> -40 -> 0 in one layout sequence must reconcile
+                //     retained m_unshiftableShift so a subsequent measure sees realization Y == -20 (not +20).
                 {
                     int step = 0;
                     double lastRealizationY = double.NaN;
@@ -1213,7 +1244,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                             if (context.RealizationRect.Height > 0)
                             {
                                 step++;
-                                context.LayoutOrigin = (step == 2) ? new Point(0, -40) : new Point(0, 0);
+                                context.LayoutOrigin = (step == 1) ? new Point(0, -40) : new Point(0, 0);
                             }
                             return new Size(200, 600);
                         },
@@ -1225,28 +1256,65 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     panel.Children.Add(nested);
                     Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel };
                     Content.UpdateLayout();
+                    Verify.AreEqual(2, step, $"0 -> -40 -> 0 oscillation should settle after 2 non-empty measures (observed {step}).");
 
-                    // Trigger one fresh measure after settling to inspect the effective realization window Y.
+                    // Trigger one fresh measure after the suppressed reversal reconciled m_unshiftableShift.
                     nested.InvalidateMeasure();
                     Content.UpdateLayout();
+                    Verify.AreEqual(3, step);
                     Verify.IsLessThan(Math.Abs(lastRealizationY - (-20.0)), 1.5,
                         $"Header-offset repeater must reconcile suppressed unshiftable shift back to Y=-20 (observed {lastRealizationY}).");
                 }
 
-                // 3. Asymmetric reversal (+40 followed by -20) in one sequence must NOT be suppressed.
+                // 2b. Header-offset repeater with existing compensation (+80, -40, +40 -> origins 0 -> -80 -> -40 -> -80):
+                //     the suppressed +40 reversal of -40 shares the sign of current=+40 and must restore compensation
+                //     to +80 so realization Y returns to -20 (-20 + -80 + 80), not -60 (-20 + -80 + 40).
                 {
-                    int measures = 0;
-                    var origins = new[] { -40.0, -20.0 };
-                    int idx = 0;
+                    int step = 0;
+                    double lastRealizationY = double.NaN;
                     var layout = new MockVirtualizingLayout
                     {
                         MeasureLayoutFunc = (availableSize, context) =>
                         {
-                            measures++;
+                            lastRealizationY = context.RealizationRect.Y;
                             if (context.RealizationRect.Height > 0)
                             {
-                                double y = origins[Math.Min(idx, origins.Length - 1)];
-                                idx++;
+                                step++;
+                                double originY = (step == 2) ? -40.0 : -80.0;
+                                context.LayoutOrigin = new Point(0, originY);
+                            }
+                            return new Size(200, 600);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                    };
+                    var nested = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout };
+                    var panel = new StackPanel();
+                    panel.Children.Add(new Border { Height = 20 });
+                    panel.Children.Add(nested);
+                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel };
+                    Content.UpdateLayout();
+                    Verify.AreEqual(3, step, $"+80, -40, +40 sequence should settle after 3 non-empty measures (observed {step}).");
+
+                    nested.InvalidateMeasure();
+                    Content.UpdateLayout();
+                    Verify.AreEqual(4, step);
+                    Verify.IsLessThan(Math.Abs(lastRealizationY - (-20.0)), 1.5,
+                        $"Reversal with existing compensation (+80, -40, +40) must restore realization Y=-20 rather than drifting to -60 (observed {lastRealizationY}).");
+                }
+
+                // 3. Asymmetric reversal (+40 followed by -20) below a header (so OnOwnerArranged retains
+                //    m_unshiftableShift and -20 reaches ConsumeAxisPendingShift) must NOT be suppressed.
+                {
+                    int nonEmptyMeasures = 0;
+                    var origins = new[] { -40.0, -20.0, -20.0 };
+                    var layout = new MockVirtualizingLayout
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            if (context.RealizationRect.Height > 0)
+                            {
+                                double y = origins[Math.Min(nonEmptyMeasures, origins.Length - 1)];
+                                nonEmptyMeasures++;
                                 context.LayoutOrigin = new Point(0, y);
                             }
                             return new Size(200, 600);
@@ -1254,10 +1322,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         ArrangeLayoutFunc = (finalSize, context) => finalSize,
                     };
                     var repeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout };
-                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = repeater };
+                    var panel = new StackPanel();
+                    panel.Children.Add(new Border { Height = 20 });
+                    panel.Children.Add(repeater);
+                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel };
                     Content.UpdateLayout();
-                    Verify.IsGreaterThanOrEqual(measures, 4,
-                        $"Asymmetric reversal (+40 then -20) must still run its follow-up measure pass (observed {measures}).");
+                    Verify.IsGreaterThanOrEqual(nonEmptyMeasures, 3,
+                        $"Asymmetric reversal (+40 then -20) under a header must run its follow-up non-empty measure pass (observed {nonEmptyMeasures}).");
                 }
 
                 // 4. Horizontal (X-axis) oscillation breaks cleanly and separate settled X shifts both get follow-up measures.

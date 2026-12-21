@@ -137,6 +137,11 @@ private:
     // extent 2-cycles on both the EffectiveViewportChanged and LayoutUpdated paths.
     winrt::Point m_lastUnfulfilledViewportShift{};
 
+    // Non-zero for an axis when the corresponding m_lastUnfulfilledViewportShift entry was added
+    // to m_unshiftableShift in OnLayoutUpdated (and not yet cleared), so a suppressed reversal
+    // reconciles m_unshiftableShift even when pre-existing compensation shares the reversal's sign.
+    winrt::Point m_lastUnshiftableShiftContribution{};
+
     int m_lastScrollPresenterViewChangeCorrelationId{ -1 };
 
     // Realization window cache fields
