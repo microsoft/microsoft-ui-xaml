@@ -107,6 +107,7 @@ void MenuBarItem::AttachEventHandlers()
     {
         m_flyoutClosedRevoker = flyout.Closed(winrt::auto_revoke, { this, &MenuBarItem::OnFlyoutClosed });
         m_flyoutOpeningRevoker = flyout.Opening(winrt::auto_revoke, { this, &MenuBarItem::OnFlyoutOpening });
+        m_flyoutOpenedRevoker = flyout.Opened(winrt::auto_revoke, { this, &MenuBarItem::OnFlyoutOpened });
     }
 
     m_pointerEnteredRevoker = PointerEntered(winrt::auto_revoke, { this, &MenuBarItem::OnMenuBarItemPointerEntered });
@@ -125,6 +126,7 @@ void MenuBarItem::DetachEventHandlers(bool useSafeGet)
 
     m_flyoutClosedRevoker.revoke();
     m_flyoutOpeningRevoker.revoke();
+    m_flyoutOpenedRevoker.revoke();
 
     m_onMenuBarItemPointerPressedRevoker.revoke();
     m_onMenuBarItemKeyDownRevoker.revoke();
@@ -226,7 +228,7 @@ void MenuBarItem::OnPresenterKeyDown( winrt::IInspectable const& sender, winrt::
 
 void MenuBarItem::OnGettingFocus(winrt::IInspectable const& /*sender*/, winrt::GettingFocusEventArgs const& args)
 {
-    if (!m_isFlyoutOpen || args.Cancel())
+    if (!m_isFlyoutOpen)
     {
         return;
     }
@@ -272,9 +274,18 @@ void MenuBarItem::OnGettingFocus(winrt::IInspectable const& /*sender*/, winrt::G
 
     if (IsSubPresenterOfFlyout(presenter))
     {
+        auto const weakThis = winrt::make_weak(static_cast<winrt::MenuBarItem>(*this));
         m_subPresenterKeyDownRevokers.emplace_back(
             winrt::make_weak(presenter),
-            presenter.KeyDown(winrt::auto_revoke, { this, &MenuBarItem::OnPresenterKeyDown }));
+            presenter.KeyDown(
+                winrt::auto_revoke,
+                [weakThis](auto const& sender, auto const& keyArgs)
+                {
+                    if (auto const strongThis = weakThis.get())
+                    {
+                        winrt::get_self<MenuBarItem>(strongThis)->OnPresenterKeyDown(sender, keyArgs);
+                    }
+                }));
     }
 }
 
@@ -494,6 +505,7 @@ void MenuBarItem::OnFlyoutOpening( winrt::IInspectable const& sender, winrt::IIn
     m_isFlyoutOpen = true;
 
     m_subPresenterKeyDownRevokers.clear();
+    m_gettingFocusRevoker.revoke();
     if (const auto flyout = m_flyout.safe_get())
     {
         if (const auto presenter = winrt::get_self<MenuBarItemFlyout>(flyout)->m_presenter.safe_get())
@@ -501,7 +513,6 @@ void MenuBarItem::OnFlyoutOpening( winrt::IInspectable const& sender, winrt::IIn
             m_presenterKeyDownRevoker = presenter.KeyDown(winrt::auto_revoke, { this, &MenuBarItem::OnPresenterKeyDown });
         }
     }
-    m_gettingFocusRevoker = winrt::FocusManager::GettingFocus(winrt::auto_revoke, { this, &MenuBarItem::OnGettingFocus });
 
     if (auto menuBar = m_menuBar.get())
     {
@@ -509,6 +520,28 @@ void MenuBarItem::OnFlyoutOpening( winrt::IInspectable const& sender, winrt::IIn
     }
 
     UpdateVisualStates();
+}
+
+void MenuBarItem::OnFlyoutOpened(winrt::IInspectable const& /*sender*/, winrt::IInspectable const& /*args*/)
+{
+    if (!m_isFlyoutOpen)
+    {
+        return;
+    }
+
+    // Subscribe to the static FocusManager::GettingFocus event only after the flyout actually opens
+    // (skipping canceled Opening calls that never raise Closed) and retain a projected weak owner so
+    // an earlier handler releasing a detached MenuBarItem cannot invoke a destroyed callback.
+    auto const weakThis = winrt::make_weak(static_cast<winrt::MenuBarItem>(*this));
+    m_gettingFocusRevoker = winrt::FocusManager::GettingFocus(
+        winrt::auto_revoke,
+        [weakThis](auto const& sender, auto const& args)
+        {
+            if (auto const strongThis = weakThis.get())
+            {
+                winrt::get_self<MenuBarItem>(strongThis)->OnGettingFocus(sender, args);
+            }
+        });
 }
 
 void MenuBarItem::OnVisualPropertyChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args)

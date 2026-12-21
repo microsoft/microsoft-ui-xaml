@@ -59,6 +59,7 @@ private:
     // Flyout event handlers
     void OnFlyoutClosed(winrt::IInspectable const& sender, winrt::IInspectable const& args);
     void OnFlyoutOpening(winrt::IInspectable const& sender, winrt::IInspectable const& args);
+    void OnFlyoutOpened(winrt::IInspectable const& sender, winrt::IInspectable const& args);
 
     // Variables
     tracker_ref<winrt::Button> m_button{ this };
@@ -73,6 +74,7 @@ private:
     winrt::FocusManager::GettingFocus_revoker m_gettingFocusRevoker{};
     winrt::FlyoutBase::Closed_revoker m_flyoutClosedRevoker{};
     winrt::FlyoutBase::Opening_revoker m_flyoutOpeningRevoker{};
+    winrt::FlyoutBase::Opened_revoker m_flyoutOpenedRevoker{};
     winrt::UIElement::PointerEntered_revoker m_pointerEnteredRevoker{};
     winrt::UIElement::AccessKeyInvoked_revoker m_accessKeyInvokedRevoker{};
 
