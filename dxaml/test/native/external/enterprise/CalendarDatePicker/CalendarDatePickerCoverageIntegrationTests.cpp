@@ -530,13 +530,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             outside->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Gray);
             rootPanel->Children->Append(outside);
             pointerMoves.Attach(rootPanel);
-            outerBody = dynamic_cast<xaml::FrameworkElement^>(outerHelper.GetTemplateChild(L"Background"));
-            innerBody = dynamic_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(innerPicker, L"Background"));
+            auto outerTemplateRoot = dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(outerPicker, 0));
+            outerBody = outerTemplateRoot ? dynamic_cast<xaml::FrameworkElement^>(outerTemplateRoot->FindName(L"Background")) : nullptr;
+            auto innerTemplateRoot = dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(innerPicker, 0));
+            innerBody = innerTemplateRoot ? dynamic_cast<xaml::FrameworkElement^>(innerTemplateRoot->FindName(L"Background")) : nullptr;
         });
         TestServices::WindowHelper->WaitForIdle();
         VERIFY_IS_NOT_NULL(innerPicker);
         VERIFY_IS_NOT_NULL(outerBody);
         VERIFY_IS_NOT_NULL(innerBody);
+        VERIFY_IS_FALSE(outerBody == innerBody);
         if (!innerPicker || !outerBody || !innerBody)
         {
             return;

@@ -1991,11 +1991,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         RunOnUIThread([&]()
         {
-            outerBody = dynamic_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(outerComboBox, L"Background"));
-            innerBody = dynamic_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(innerComboBox, L"Background"));
+            auto outerTemplateRoot = dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(outerComboBox, 0));
+            outerBody = outerTemplateRoot ? dynamic_cast<xaml::FrameworkElement^>(outerTemplateRoot->FindName(L"Background")) : nullptr;
+            auto innerTemplateRoot = dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(innerComboBox, 0));
+            innerBody = innerTemplateRoot ? dynamic_cast<xaml::FrameworkElement^>(innerTemplateRoot->FindName(L"Background")) : nullptr;
         });
         VERIFY_IS_NOT_NULL(outerBody);
         VERIFY_IS_NOT_NULL(innerBody);
+        VERIFY_IS_FALSE(outerBody == innerBody);
         if (!outerBody || !innerBody)
         {
             return;
