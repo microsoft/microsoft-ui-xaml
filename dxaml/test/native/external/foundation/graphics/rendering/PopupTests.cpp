@@ -1427,4 +1427,101 @@ void PopupTests::CloseWindowWithPopupOpen()
     LOG_OUTPUT(L"Window closed.");
 }
 
+void PopupTests::EffectiveViewportWalkThroughUnloadingPopupChild()
+{
+    const auto& wh = TestServices::WindowHelper;
+    TestCleanupWrapper cleanup;
+
+    Grid^ root = nullptr;
+    Popup^ popup = nullptr;
+    StackPanel^ panel = nullptr;
+    auto viewportChangedCount = std::make_shared<int>(0);
+    auto viewportChanged = CreateSafeEventRegistration(FrameworkElement, EffectiveViewportChanged);
+
+    auto closeOnExit = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnUIThread([&]()
+            {
+                if (panel)
+                {
+                    xaml_hosting::ElementCompositionPreview::SetImplicitHideAnimation(panel, nullptr);
+                }
+                if (popup)
+                {
+                    popup->IsOpen = false;
+                }
+            });
+            wh->WaitForIdle();
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Cleanup: closing the popup failed.");
+        }
+    });
+
+    RunOnUIThread([&]()
+    {
+        root = ref new Grid();
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        panel = ref new StackPanel();
+        panel->Width = 200;
+        auto button = ref new Button();
+        button->Content = L"Button";
+        panel->Children->Append(button);
+
+        auto count = viewportChangedCount;
+        viewportChanged.Attach(panel, ref new wf::TypedEventHandler<FrameworkElement^, EffectiveViewportChangedEventArgs^>(
+            [count](FrameworkElement^, EffectiveViewportChangedEventArgs^) { ++(*count); }));
+
+        // A hide animation far longer than the test keeps the closed popup's child unloading.
+        auto compositor = xaml_hosting::ElementCompositionPreview::GetElementVisual(panel)->Compositor;
+        auto hide = compositor->CreateScalarKeyFrameAnimation();
+        hide->InsertKeyFrame(1.0f, 0.0f);
+        hide->Duration = wf::TimeSpan{ 1000000000LL }; // 100 s
+        hide->Target = L"Opacity";
+        xaml_hosting::ElementCompositionPreview::SetImplicitHideAnimation(panel, hide);
+
+        popup = ref new Popup();
+        popup->XamlRoot = root->XamlRoot;
+        popup->IsLightDismissEnabled = true;
+        popup->Child = panel;
+        popup->IsOpen = true;
+    });
+    wh->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"EffectiveViewportChanged was raised %d time(s) after opening.", *viewportChangedCount);
+        VERIFY_IS_GREATER_THAN(*viewportChangedCount, 0);
+        popup->IsOpen = false;
+    });
+    wh->WaitForIdle();
+    VERIFY_IS_TRUE(wh->IsKeepingVisible(popup));
+
+    LOG_OUTPUT(L"Run layout on the unloading child. The popup root walks to it and finds no open popup for it.");
+    RunOnUIThread([&]()
+    {
+        panel->Width = 220;
+        panel->UpdateLayout();
+    });
+    wh->WaitForIdle();
+
+    LOG_OUTPUT(L"Reopen the popup while its child is still unloading.");
+    RunOnUIThread([&]()
+    {
+        popup->IsOpen = true;
+        panel->UpdateLayout();
+        VERIFY_IS_TRUE(popup->IsOpen);
+        VERIFY_IS_NOT_NULL(VisualTreeHelper::GetParent(panel));
+    });
+    wh->WaitForIdle();
+}
+
 } } } } } }
