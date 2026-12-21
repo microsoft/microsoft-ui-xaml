@@ -36,6 +36,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"The PointerOver state follows the mouse over the picker body and is cleared over the Header and the open calendar.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyPointerOverAcrossRecreatedPickersDoesNotUseStaleTargetCache)
+            TEST_METHOD_PROPERTY(L"Description", L"Destroying a CalendarDatePicker and creating another with a hit-testable Header does not misclassify Header or body pointer-over states via stale pointer caching.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyPointerCaptureLostCancelsPendingOpen)
             TEST_METHOD_PROPERTY(L"Description", L"Losing pointer capture during a mouse press cancels the press, so the release doesn't open the calendar.")
         END_TEST_METHOD()
