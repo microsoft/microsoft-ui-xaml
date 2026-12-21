@@ -945,6 +945,18 @@ namespace Microsoft.UI.Xaml.Controls
         Microsoft.UI.Xaml.Style MenuFlyoutPresenterStyle;
         void ShowAt(Microsoft.UI.Xaml.UIElement targetElement, Windows.Foundation.Point point);
         static Microsoft.UI.Xaml.DependencyProperty MenuFlyoutPresenterStyleProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        {
+            Object ItemsSource;
+            Microsoft.UI.Xaml.DataTemplate ItemTemplate;
+            Microsoft.UI.Xaml.Controls.DataTemplateSelector ItemTemplateSelector;
+            Microsoft.UI.Xaml.Style ItemContainerStyle;
+            static Microsoft.UI.Xaml.DependencyProperty ItemsSourceProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty ItemTemplateProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty ItemTemplateSelectorProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty ItemContainerStyleProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

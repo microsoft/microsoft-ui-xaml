@@ -22,6 +22,9 @@
 #include "namespacealiases.h"
 #include "VisualTreeHelper.h"
 #include "MenuFlyoutItemBase.g.h"
+#include "MenuFlyoutItem.g.h"
+#include "DataTemplate.g.h"
+#include "DataTemplateSelector.g.h"
 #include "FlyoutShowOptions.g.h"
 #include "ElevationHelper.h"
 #include "WrlHelper.h"
@@ -34,6 +37,11 @@ MenuFlyout::MenuFlyout()
 {
     m_isPositionedAtPoint = true;
     m_inputDeviceTypeUsedToOpen = DirectUI::InputDeviceType::None;
+}
+
+MenuFlyout::~MenuFlyout()
+{
+    DetachItemsSourceHandlers();
 }
 
 // Prepares object's state
@@ -80,6 +88,9 @@ _Check_return_ HRESULT MenuFlyout::DisconnectFrameworkPeerCore()
     // children. Once this association to MenuFlyout is broken, we can safely destroy MenuFlyout.
     //
 
+    // Detach any ItemsSource collection-change handlers before clearing items.
+    DetachItemsSourceHandlers();
+
     // clear the children in the MenuFlyoutItemBaseCollection
     if (m_tpItems.GetAsCoreDO() != nullptr)
     {
@@ -97,22 +108,44 @@ Cleanup:
 // OnPropertyChanged2 methods.
 _Check_return_ HRESULT MenuFlyout::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 {
-    HRESULT hr = S_OK;
+    IFC_RETURN(MenuFlyoutGenerated::OnPropertyChanged2(args));
 
-    IFC(MenuFlyoutGenerated::OnPropertyChanged2(args));
-
-    if (KnownPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle == args.m_pDP->GetIndex() &&
-        GetPresenter() != NULL)
+    switch (args.m_pDP->GetIndex())
     {
-        ctl::ComPtr<IInspectable> spInspectable;
-        ctl::ComPtr<IStyle> spStyle;
-        IFC(CValueBoxer::UnboxObjectValue(args.m_pNewValue, args.m_pDP->GetPropertyType(), &spInspectable));
-        IFC(spInspectable.As(&spStyle));
-        IFC(SetPresenterStyle(GetPresenter(), spStyle.Get()));
+        case KnownPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle:
+            if (GetPresenter() != nullptr)
+            {
+                ctl::ComPtr<IInspectable> spInspectable;
+                ctl::ComPtr<IStyle> spStyle;
+                IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pNewValue, args.m_pDP->GetPropertyType(), &spInspectable));
+                IFC_RETURN(spInspectable.As(&spStyle));
+                IFC_RETURN(SetPresenterStyle(GetPresenter(), spStyle.Get()));
+            }
+            break;
+
+        case KnownPropertyIndex::MenuFlyout_ItemsSource:
+        {
+            ctl::ComPtr<IInspectable> spNewValue;
+            IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pNewValue, args.m_pDP->GetPropertyType(), &spNewValue));
+            IFC_RETURN(OnItemsSourceChanged(spNewValue.Get()));
+            break;
+        }
+
+        case KnownPropertyIndex::MenuFlyout_ItemTemplate:
+        case KnownPropertyIndex::MenuFlyout_ItemTemplateSelector:
+        case KnownPropertyIndex::MenuFlyout_ItemContainerStyle:
+        {
+            ctl::ComPtr<IInspectable> spItemsSource;
+            IFC_RETURN(get_ItemsSource(&spItemsSource));
+            if (spItemsSource)
+            {
+                IFC_RETURN(SyncItemsFromItemsSource());
+            }
+            break;
+        }
     }
 
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }
 
 IFACEMETHODIMP MenuFlyout::CreatePresenter(
@@ -558,6 +591,557 @@ _Check_return_ HRESULT MenuFlyout::RefreshItemsSource()
     // Setting the items source to null and then back to Items causes the presenter to pick up any changes.
     IFC_RETURN(menuFlyoutPresenter->put_ItemsSource(nullptr));
     IFC_RETURN(menuFlyoutPresenter->put_ItemsSource(ctl::as_iinspectable(m_tpItems.Get())));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT MenuFlyout::OnItemsSourceChanged(_In_opt_ IInspectable* pNewValue)
+{
+    DetachItemsSourceHandlers();
+
+    if (pNewValue != nullptr)
+    {
+        IFC_RETURN(AttachItemsSourceHandlers(pNewValue));
+    }
+
+    IFC_RETURN(SyncItemsFromItemsSource());
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT MenuFlyout::AttachItemsSourceHandlers(_In_ IInspectable* pSource)
+{
+    ctl::ComPtr<IInspectable> spSource(pSource);
+    ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spObservableVector =
+        spSource.AsOrNull<wfc::IObservableVector<IInspectable*>>();
+    ctl::ComPtr<xaml_interop::INotifyCollectionChanged> spINCC;
+    ctl::ComPtr<xaml_interop::IBindableObservableVector> spBindableObservableVector;
+
+    if (!spObservableVector)
+    {
+        spINCC = spSource.AsOrNull<xaml_interop::INotifyCollectionChanged>();
+        if (!spINCC)
+        {
+            spBindableObservableVector = spSource.AsOrNull<xaml_interop::IBindableObservableVector>();
+        }
+    }
+
+    if (!spObservableVector && !spINCC && !spBindableObservableVector)
+    {
+        ctl::ComPtr<IInspectable> spWrapper;
+        spWrapper.Attach(ReferenceTrackerManager::GetTrackerTarget(pSource));
+        if (spWrapper)
+        {
+            spINCC = spWrapper.AsOrNull<xaml_interop::INotifyCollectionChanged>();
+            if (!spINCC)
+            {
+                spBindableObservableVector = spWrapper.AsOrNull<xaml_interop::IBindableObservableVector>();
+            }
+        }
+    }
+
+    if (spObservableVector)
+    {
+        SetPtrValue(m_tpObservableItemsSource, spObservableVector.Get());
+        IFC_RETURN(m_epVectorChangedHandler.AttachEventHandler(
+            m_tpObservableItemsSource.Get(),
+            [this](wfc::IObservableVector<IInspectable*>* pSender, wfc::IVectorChangedEventArgs* pArgs)
+            {
+                return OnObservableVectorChanged(pSender, pArgs);
+            }));
+    }
+    else if (spINCC)
+    {
+        SetPtrValue(m_tpINCCItemsSource, spINCC.Get());
+        IFC_RETURN(m_epCollectionChangedHandler.AttachEventHandler(
+            m_tpINCCItemsSource.Get(),
+            [this](IInspectable* pSender, xaml_interop::INotifyCollectionChangedEventArgs* pArgs)
+            {
+                return OnNotifyCollectionChanged(pSender, pArgs);
+            }));
+    }
+    else if (spBindableObservableVector)
+    {
+        SetPtrValue(m_tpBindableObservableItemsSource, spBindableObservableVector.Get());
+        IFC_RETURN(m_epBindableVectorChangedHandler.AttachEventHandler(
+            m_tpBindableObservableItemsSource.Get(),
+            [this](xaml_interop::IBindableObservableVector* pSender, IInspectable* pArgs)
+            {
+                return OnBindableVectorChanged(pSender, pArgs);
+            }));
+    }
+
+    return S_OK;
+}
+
+void MenuFlyout::DetachItemsSourceHandlers()
+{
+    if (m_epVectorChangedHandler)
+    {
+        auto spObservableVector = m_tpObservableItemsSource.GetSafeReference();
+        if (spObservableVector)
+        {
+            VERIFYHR(m_epVectorChangedHandler.DetachEventHandler(spObservableVector.Get()));
+        }
+        m_tpObservableItemsSource.Clear();
+    }
+
+    if (m_epCollectionChangedHandler)
+    {
+        auto spINCC = m_tpINCCItemsSource.GetSafeReference();
+        if (spINCC)
+        {
+            VERIFYHR(m_epCollectionChangedHandler.DetachEventHandler(spINCC.Get()));
+        }
+        m_tpINCCItemsSource.Clear();
+    }
+
+    if (m_epBindableVectorChangedHandler)
+    {
+        auto spBindableObservableVector = m_tpBindableObservableItemsSource.GetSafeReference();
+        if (spBindableObservableVector)
+        {
+            VERIFYHR(m_epBindableVectorChangedHandler.DetachEventHandler(spBindableObservableVector.Get()));
+        }
+        m_tpBindableObservableItemsSource.Clear();
+    }
+}
+
+_Check_return_ HRESULT MenuFlyout::SyncItemsFromItemsSource()
+{
+    if (!m_tpItems)
+    {
+        return S_OK;
+    }
+
+    IFC_RETURN(m_tpItems->Clear());
+
+    ctl::ComPtr<IInspectable> spItemsSource;
+    IFC_RETURN(get_ItemsSource(&spItemsSource));
+    if (!spItemsSource)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<wfc::IIterable<IInspectable*>> spIterable =
+        spItemsSource.AsOrNull<wfc::IIterable<IInspectable*>>();
+    ctl::ComPtr<xaml_interop::IBindableIterable> spBindableIterable;
+
+    if (!spIterable)
+    {
+        spBindableIterable = spItemsSource.AsOrNull<xaml_interop::IBindableIterable>();
+    }
+
+    if (!spIterable && !spBindableIterable)
+    {
+        ctl::ComPtr<IInspectable> spWrapper;
+        spWrapper.Attach(ReferenceTrackerManager::GetTrackerTarget(spItemsSource.Get()));
+        if (spWrapper)
+        {
+            spBindableIterable = spWrapper.AsOrNull<xaml_interop::IBindableIterable>();
+        }
+    }
+
+    if (spIterable)
+    {
+        ctl::ComPtr<wfc::IIterator<IInspectable*>> spIterator;
+        IFC_RETURN(spIterable->First(&spIterator));
+        if (spIterator)
+        {
+            boolean hasCurrent = FALSE;
+            IFC_RETURN(spIterator->get_HasCurrent(&hasCurrent));
+            while (hasCurrent)
+            {
+                ctl::ComPtr<IInspectable> spDataItem;
+                ctl::ComPtr<xaml_controls::IMenuFlyoutItemBase> spMenuFlyoutItem;
+                IFC_RETURN(spIterator->get_Current(&spDataItem));
+                IFC_RETURN(CreateMenuFlyoutItemForDataItem(spDataItem.Get(), &spMenuFlyoutItem));
+                IFC_RETURN(m_tpItems->Append(spMenuFlyoutItem.Get()));
+                IFC_RETURN(spIterator->MoveNext(&hasCurrent));
+            }
+        }
+    }
+    else if (spBindableIterable)
+    {
+        ctl::ComPtr<xaml_interop::IBindableIterator> spIterator;
+        IFC_RETURN(spBindableIterable->First(&spIterator));
+        if (spIterator)
+        {
+            boolean hasCurrent = FALSE;
+            IFC_RETURN(spIterator->get_HasCurrent(&hasCurrent));
+            while (hasCurrent)
+            {
+                ctl::ComPtr<IInspectable> spDataItem;
+                ctl::ComPtr<xaml_controls::IMenuFlyoutItemBase> spMenuFlyoutItem;
+                IFC_RETURN(spIterator->get_Current(&spDataItem));
+                IFC_RETURN(CreateMenuFlyoutItemForDataItem(spDataItem.Get(), &spMenuFlyoutItem));
+                IFC_RETURN(m_tpItems->Append(spMenuFlyoutItem.Get()));
+                IFC_RETURN(spIterator->MoveNext(&hasCurrent));
+            }
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT MenuFlyout::CreateMenuFlyoutItemForDataItem(
+    _In_opt_ IInspectable* pDataItem,
+    _Outptr_ xaml_controls::IMenuFlyoutItemBase** ppMenuFlyoutItem)
+{
+    *ppMenuFlyoutItem = nullptr;
+
+    ctl::ComPtr<IStyle> spItemContainerStyle;
+    IFC_RETURN(get_ItemContainerStyle(&spItemContainerStyle));
+
+    ctl::ComPtr<IInspectable> spDataItem(pDataItem);
+    ctl::ComPtr<xaml_controls::IMenuFlyoutItemBase> spMenuFlyoutItem =
+        spDataItem.AsOrNull<xaml_controls::IMenuFlyoutItemBase>();
+
+    if (!spMenuFlyoutItem)
+    {
+        ctl::ComPtr<IDataTemplate> spDataTemplate;
+        IFC_RETURN(get_ItemTemplate(&spDataTemplate));
+
+        if (!spDataTemplate)
+        {
+            ctl::ComPtr<IDataTemplateSelector> spTemplateSelector;
+            IFC_RETURN(get_ItemTemplateSelector(&spTemplateSelector));
+            if (spTemplateSelector)
+            {
+                IFC_RETURN(spTemplateSelector->SelectTemplate(pDataItem, this, &spDataTemplate));
+            }
+        }
+
+        if (spDataTemplate)
+        {
+            ctl::ComPtr<IDependencyObject> spLoadedContent;
+            IFC_RETURN(spDataTemplate->LoadContent(&spLoadedContent));
+            if (spLoadedContent)
+            {
+                spMenuFlyoutItem = spLoadedContent.AsOrNull<xaml_controls::IMenuFlyoutItemBase>();
+                if (spMenuFlyoutItem)
+                {
+                    ctl::ComPtr<IFrameworkElement> spItemAsFE;
+                    IFC_RETURN(spMenuFlyoutItem.As(&spItemAsFE));
+                    IFC_RETURN(spItemAsFE->put_DataContext(pDataItem));
+                }
+            }
+        }
+    }
+
+    if (!spMenuFlyoutItem)
+    {
+        ctl::ComPtr<MenuFlyoutItem> spDefaultItem;
+        IFC_RETURN(ctl::make(&spDefaultItem));
+        IFC_RETURN(spDefaultItem->put_DataContext(pDataItem));
+
+        if (pDataItem != nullptr)
+        {
+            wrl_wrappers::HString strText;
+            if (SUCCEEDED(FrameworkElement::GetStringFromObject(pDataItem, strText.ReleaseAndGetAddressOf())) &&
+                !strText.IsEmpty())
+            {
+                IFC_RETURN(spDefaultItem->put_Text(strText.Get()));
+            }
+        }
+
+        IFC_RETURN(spDefaultItem.As(&spMenuFlyoutItem));
+    }
+
+    if (spItemContainerStyle)
+    {
+        ctl::ComPtr<IFrameworkElement> spItemAsFE = spMenuFlyoutItem.AsOrNull<IFrameworkElement>();
+        if (spItemAsFE)
+        {
+            ctl::ComPtr<IStyle> spExistingStyle;
+            IFC_RETURN(spItemAsFE->get_Style(&spExistingStyle));
+            if (!spExistingStyle)
+            {
+                IFC_RETURN(spItemAsFE->put_Style(spItemContainerStyle.Get()));
+            }
+        }
+    }
+
+    *ppMenuFlyoutItem = spMenuFlyoutItem.Detach();
+    return S_OK;
+}
+
+_Check_return_ HRESULT MenuFlyout::OnObservableVectorChanged(
+    _In_ wfc::IObservableVector<IInspectable*>* pSender,
+    _In_ wfc::IVectorChangedEventArgs* pArgs)
+{
+    if (!m_tpItems || !pSender || !pArgs)
+    {
+        return S_OK;
+    }
+
+    wfc::CollectionChange action = wfc::CollectionChange_Reset;
+    UINT index = 0;
+    IFC_RETURN(pArgs->get_CollectionChange(&action));
+    IFC_RETURN(pArgs->get_Index(&index));
+
+    ctl::ComPtr<wfc::IVector<IInspectable*>> spVector;
+    IFC_RETURN(ctl::do_query_interface(spVector, pSender));
+
+    UINT currentSize = 0;
+    IFC_RETURN(m_tpItems->get_Size(&currentSize));
+
+    switch (action)
+    {
+        case wfc::CollectionChange_ItemInserted:
+            if (index <= currentSize)
+            {
+                ctl::ComPtr<IInspectable> spDataItem;
+                ctl::ComPtr<xaml_controls::IMenuFlyoutItemBase> spMenuFlyoutItem;
+                IFC_RETURN(spVector->GetAt(index, &spDataItem));
+                IFC_RETURN(CreateMenuFlyoutItemForDataItem(spDataItem.Get(), &spMenuFlyoutItem));
+                IFC_RETURN(m_tpItems->InsertAt(index, spMenuFlyoutItem.Get()));
+            }
+            else
+            {
+                IFC_RETURN(SyncItemsFromItemsSource());
+            }
+            break;
+
+        case wfc::CollectionChange_ItemRemoved:
+            if (index < currentSize)
+            {
+                IFC_RETURN(m_tpItems->RemoveAt(index));
+            }
+            else
+            {
+                IFC_RETURN(SyncItemsFromItemsSource());
+            }
+            break;
+
+        case wfc::CollectionChange_ItemChanged:
+            if (index < currentSize)
+            {
+                ctl::ComPtr<IInspectable> spDataItem;
+                ctl::ComPtr<xaml_controls::IMenuFlyoutItemBase> spMenuFlyoutItem;
+                IFC_RETURN(spVector->GetAt(index, &spDataItem));
+                IFC_RETURN(CreateMenuFlyoutItemForDataItem(spDataItem.Get(), &spMenuFlyoutItem));
+                IFC_RETURN(m_tpItems->SetAt(index, spMenuFlyoutItem.Get()));
+            }
+            else
+            {
+                IFC_RETURN(SyncItemsFromItemsSource());
+            }
+            break;
+
+        case wfc::CollectionChange_Reset:
+        default:
+            IFC_RETURN(SyncItemsFromItemsSource());
+            break;
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT MenuFlyout::OnBindableVectorChanged(
+    _In_ xaml_interop::IBindableObservableVector* pSender,
+    _In_ IInspectable* pArgs)
+{
+    if (!m_tpItems || !pSender)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<IInspectable> spArgs(pArgs);
+    ctl::ComPtr<wfc::IVectorChangedEventArgs> spVectorArgs =
+        spArgs.AsOrNull<wfc::IVectorChangedEventArgs>();
+    ctl::ComPtr<xaml_interop::IBindableVector> spVector;
+    IFC_RETURN(ctl::do_query_interface(spVector, pSender));
+
+    if (!spVectorArgs || !spVector)
+    {
+        IFC_RETURN(SyncItemsFromItemsSource());
+        return S_OK;
+    }
+
+    wfc::CollectionChange action = wfc::CollectionChange_Reset;
+    UINT index = 0;
+    IFC_RETURN(spVectorArgs->get_CollectionChange(&action));
+    IFC_RETURN(spVectorArgs->get_Index(&index));
+
+    UINT currentSize = 0;
+    IFC_RETURN(m_tpItems->get_Size(&currentSize));
+
+    switch (action)
+    {
+        case wfc::CollectionChange_ItemInserted:
+            if (index <= currentSize)
+            {
+                ctl::ComPtr<IInspectable> spDataItem;
+                ctl::ComPtr<xaml_controls::IMenuFlyoutItemBase> spMenuFlyoutItem;
+                IFC_RETURN(spVector->GetAt(index, &spDataItem));
+                IFC_RETURN(CreateMenuFlyoutItemForDataItem(spDataItem.Get(), &spMenuFlyoutItem));
+                IFC_RETURN(m_tpItems->InsertAt(index, spMenuFlyoutItem.Get()));
+            }
+            else
+            {
+                IFC_RETURN(SyncItemsFromItemsSource());
+            }
+            break;
+
+        case wfc::CollectionChange_ItemRemoved:
+            if (index < currentSize)
+            {
+                IFC_RETURN(m_tpItems->RemoveAt(index));
+            }
+            else
+            {
+                IFC_RETURN(SyncItemsFromItemsSource());
+            }
+            break;
+
+        case wfc::CollectionChange_ItemChanged:
+            if (index < currentSize)
+            {
+                ctl::ComPtr<IInspectable> spDataItem;
+                ctl::ComPtr<xaml_controls::IMenuFlyoutItemBase> spMenuFlyoutItem;
+                IFC_RETURN(spVector->GetAt(index, &spDataItem));
+                IFC_RETURN(CreateMenuFlyoutItemForDataItem(spDataItem.Get(), &spMenuFlyoutItem));
+                IFC_RETURN(m_tpItems->SetAt(index, spMenuFlyoutItem.Get()));
+            }
+            else
+            {
+                IFC_RETURN(SyncItemsFromItemsSource());
+            }
+            break;
+
+        case wfc::CollectionChange_Reset:
+        default:
+            IFC_RETURN(SyncItemsFromItemsSource());
+            break;
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT MenuFlyout::OnNotifyCollectionChanged(
+    _In_ IInspectable* /*pSender*/,
+    _In_ xaml_interop::INotifyCollectionChangedEventArgs* pArgs)
+{
+    if (!m_tpItems || !pArgs)
+    {
+        return S_OK;
+    }
+
+    xaml_interop::NotifyCollectionChangedAction action = xaml_interop::NotifyCollectionChangedAction_Reset;
+    IFC_RETURN(pArgs->get_Action(&action));
+
+    UINT currentSize = 0;
+    IFC_RETURN(m_tpItems->get_Size(&currentSize));
+
+    switch (action)
+    {
+        case xaml_interop::NotifyCollectionChangedAction_Add:
+        {
+            ctl::ComPtr<xaml_interop::IBindableVector> spNewItems;
+            INT newStartingIndex = -1;
+            IFC_RETURN(pArgs->get_NewItems(&spNewItems));
+            IFC_RETURN(pArgs->get_NewStartingIndex(&newStartingIndex));
+
+            if (!spNewItems)
+            {
+                IFC_RETURN(SyncItemsFromItemsSource());
+                break;
+            }
+
+            UINT newCount = 0;
+            IFC_RETURN(spNewItems->get_Size(&newCount));
+
+            UINT insertIndex = (newStartingIndex >= 0 && static_cast<UINT>(newStartingIndex) <= currentSize)
+                ? static_cast<UINT>(newStartingIndex)
+                : currentSize;
+
+            for (UINT i = 0; i < newCount; ++i)
+            {
+                ctl::ComPtr<IInspectable> spDataItem;
+                ctl::ComPtr<xaml_controls::IMenuFlyoutItemBase> spMenuFlyoutItem;
+                IFC_RETURN(spNewItems->GetAt(i, &spDataItem));
+                IFC_RETURN(CreateMenuFlyoutItemForDataItem(spDataItem.Get(), &spMenuFlyoutItem));
+                IFC_RETURN(m_tpItems->InsertAt(insertIndex + i, spMenuFlyoutItem.Get()));
+            }
+            break;
+        }
+
+        case xaml_interop::NotifyCollectionChangedAction_Remove:
+        {
+            ctl::ComPtr<xaml_interop::IBindableVector> spOldItems;
+            INT oldStartingIndex = -1;
+            IFC_RETURN(pArgs->get_OldItems(&spOldItems));
+            IFC_RETURN(pArgs->get_OldStartingIndex(&oldStartingIndex));
+
+            if (!spOldItems || oldStartingIndex < 0)
+            {
+                IFC_RETURN(SyncItemsFromItemsSource());
+                break;
+            }
+
+            UINT oldCount = 0;
+            IFC_RETURN(spOldItems->get_Size(&oldCount));
+
+            if (static_cast<UINT>(oldStartingIndex) + oldCount > currentSize)
+            {
+                IFC_RETURN(SyncItemsFromItemsSource());
+                break;
+            }
+
+            for (UINT i = 0; i < oldCount; ++i)
+            {
+                IFC_RETURN(m_tpItems->RemoveAt(static_cast<UINT>(oldStartingIndex)));
+            }
+            break;
+        }
+
+        case xaml_interop::NotifyCollectionChangedAction_Replace:
+        {
+            ctl::ComPtr<xaml_interop::IBindableVector> spOldItems;
+            ctl::ComPtr<xaml_interop::IBindableVector> spNewItems;
+            INT newStartingIndex = -1;
+            IFC_RETURN(pArgs->get_OldItems(&spOldItems));
+            IFC_RETURN(pArgs->get_NewItems(&spNewItems));
+            IFC_RETURN(pArgs->get_NewStartingIndex(&newStartingIndex));
+
+            UINT oldCount = 0;
+            UINT newCount = 0;
+            if (spOldItems)
+            {
+                IFC_RETURN(spOldItems->get_Size(&oldCount));
+            }
+            if (spNewItems)
+            {
+                IFC_RETURN(spNewItems->get_Size(&newCount));
+            }
+
+            if (!spNewItems ||
+                newStartingIndex < 0 ||
+                oldCount != newCount ||
+                static_cast<UINT>(newStartingIndex) + newCount > currentSize)
+            {
+                IFC_RETURN(SyncItemsFromItemsSource());
+                break;
+            }
+
+            for (UINT i = 0; i < newCount; ++i)
+            {
+                ctl::ComPtr<IInspectable> spDataItem;
+                ctl::ComPtr<xaml_controls::IMenuFlyoutItemBase> spMenuFlyoutItem;
+                IFC_RETURN(spNewItems->GetAt(i, &spDataItem));
+                IFC_RETURN(CreateMenuFlyoutItemForDataItem(spDataItem.Get(), &spMenuFlyoutItem));
+                IFC_RETURN(m_tpItems->SetAt(static_cast<UINT>(newStartingIndex) + i, spMenuFlyoutItem.Get()));
+            }
+            break;
+        }
+
+        case xaml_interop::NotifyCollectionChangedAction_Move:
+        case xaml_interop::NotifyCollectionChangedAction_Reset:
+        default:
+            IFC_RETURN(SyncItemsFromItemsSource());
+            break;
+    }
 
     return S_OK;
 }

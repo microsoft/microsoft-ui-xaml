@@ -4514,6 +4514,10 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::MenuFlyout_ItemContainerStyle,
+        KnownPropertyIndex::MenuFlyout_ItemsSource,
+        KnownPropertyIndex::MenuFlyout_ItemTemplate,
+        KnownPropertyIndex::MenuFlyout_ItemTemplateSelector,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -5167,7 +5171,11 @@ namespace Parser
         StableXbfPropertyIndex::LineSegment_Point,
         StableXbfPropertyIndex::ListViewItemTemplateSettings_DragItemsCount,
         StableXbfPropertyIndex::Matrix3DProjection_ProjectionMatrix,
+        StableXbfPropertyIndex::MenuFlyout_ItemContainerStyle,
         StableXbfPropertyIndex::MenuFlyout_Items,
+        StableXbfPropertyIndex::MenuFlyout_ItemsSource,
+        StableXbfPropertyIndex::MenuFlyout_ItemTemplate,
+        StableXbfPropertyIndex::MenuFlyout_ItemTemplateSelector,
         StableXbfPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle,
         StableXbfPropertyIndex::MenuPopupThemeTransition_ClosedRatio,
         StableXbfPropertyIndex::MenuPopupThemeTransition_Direction,

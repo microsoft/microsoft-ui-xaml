@@ -285,6 +285,7 @@ namespace Microsoft.UI.Xaml.Controls
     [InstanceCountTelemetry]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IMenu))]
     [Guids(ClassGuid = "8eec1227-1eed-454b-baa3-6402349d57dd")]
+    [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     public class MenuFlyout
      : Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase
     {
@@ -300,6 +301,34 @@ namespace Microsoft.UI.Xaml.Controls
         }
 
         public Microsoft.UI.Xaml.Style MenuFlyoutPresenterStyle
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        public Windows.Foundation.Object ItemsSource
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        public Microsoft.UI.Xaml.DataTemplate ItemTemplate
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        public Microsoft.UI.Xaml.Controls.DataTemplateSelector ItemTemplateSelector
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        public Microsoft.UI.Xaml.Style ItemContainerStyle
         {
             get;
             set;

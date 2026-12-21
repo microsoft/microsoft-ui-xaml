@@ -16083,12 +16083,12 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
     },
     // Microsoft.UI.Xaml.Controls.MenuFlyout
     {
-        KnownPropertyIndex::MenuFlyout_Items, // First property
+        KnownPropertyIndex::MenuFlyout_ItemContainerStyle, // First property
         KnownPropertyIndex::MenuFlyout_Items, // Content property
         0, // First enter property = UnknownObject.UnknownProperty
         0, // First render property = UnknownObject.UnknownProperty
         0, // First object property = UnknownObject.UnknownProperty
-        23, // Property slot count
+        27, // Property slot count
     },
     // Microsoft.UI.Xaml.Media.Animation.MenuPopupThemeTransition
     {
@@ -28213,6 +28213,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Matrix3DProjection, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.MenuFlyout.ItemContainerStyle
+    {
+        KnownPropertyIndex::MenuFlyout_ItemContainerStyle, // Index name
+        KnownTypeIndex::Style, // Property type
+        KnownTypeIndex::MenuFlyout, // Declaring type
+        KnownTypeIndex::MenuFlyout, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.MenuFlyout.Items
     {
         KnownPropertyIndex::MenuFlyout_Items, // Index name
@@ -28220,6 +28228,30 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::MenuFlyout, // Declaring type
         KnownTypeIndex::MenuFlyout, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.MenuFlyout.ItemsSource
+    {
+        KnownPropertyIndex::MenuFlyout_ItemsSource, // Index name
+        KnownTypeIndex::Object, // Property type
+        KnownTypeIndex::MenuFlyout, // Declaring type
+        KnownTypeIndex::MenuFlyout, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.MenuFlyout.ItemTemplate
+    {
+        KnownPropertyIndex::MenuFlyout_ItemTemplate, // Index name
+        KnownTypeIndex::DataTemplate, // Property type
+        KnownTypeIndex::MenuFlyout, // Declaring type
+        KnownTypeIndex::MenuFlyout, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.MenuFlyout.ItemTemplateSelector
+    {
+        KnownPropertyIndex::MenuFlyout_ItemTemplateSelector, // Index name
+        KnownTypeIndex::DataTemplateSelector, // Property type
+        KnownTypeIndex::MenuFlyout, // Declaring type
+        KnownTypeIndex::MenuFlyout, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
     // Microsoft.UI.Xaml.Controls.MenuFlyout.MenuFlyoutPresenterStyle
     {
@@ -39458,7 +39490,11 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::DependencyObject_Column, // LineSegment_Point
     KnownPropertyIndex::DependencyObject_Column, // ListViewItemTemplateSettings_DragItemsCount
     KnownPropertyIndex::DependencyObject_Column, // Matrix3DProjection_ProjectionMatrix
-    KnownPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle, // MenuFlyout_Items
+    KnownPropertyIndex::MenuFlyout_Items, // MenuFlyout_ItemContainerStyle
+    KnownPropertyIndex::MenuFlyout_ItemsSource, // MenuFlyout_Items
+    KnownPropertyIndex::MenuFlyout_ItemTemplate, // MenuFlyout_ItemsSource
+    KnownPropertyIndex::MenuFlyout_ItemTemplateSelector, // MenuFlyout_ItemTemplate
+    KnownPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle, // MenuFlyout_ItemTemplateSelector
     KnownPropertyIndex::FlyoutBase_AllowFocusOnInteraction, // MenuFlyout_MenuFlyoutPresenterStyle
     KnownPropertyIndex::MenuPopupThemeTransition_Direction, // MenuPopupThemeTransition_ClosedRatio
     KnownPropertyIndex::MenuPopupThemeTransition_OpenedLength, // MenuPopupThemeTransition_Direction
@@ -41435,8 +41471,12 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     8, // LineSegment_Point
     8, // ListViewItemTemplateSettings_DragItemsCount
     8, // Matrix3DProjection_ProjectionMatrix
-    21, // MenuFlyout_Items
-    22, // MenuFlyout_MenuFlyoutPresenterStyle
+    21, // MenuFlyout_ItemContainerStyle
+    22, // MenuFlyout_Items
+    23, // MenuFlyout_ItemsSource
+    24, // MenuFlyout_ItemTemplate
+    25, // MenuFlyout_ItemTemplateSelector
+    26, // MenuFlyout_MenuFlyoutPresenterStyle
     9, // MenuPopupThemeTransition_ClosedRatio
     10, // MenuPopupThemeTransition_Direction
     11, // MenuPopupThemeTransition_OpenedLength
@@ -43412,7 +43452,11 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"Point"),
     XSTRING_PTR_STORAGE(L"DragItemsCount"),
     XSTRING_PTR_STORAGE(L"ProjectionMatrix"),
+    XSTRING_PTR_STORAGE(L"ItemContainerStyle"),
     XSTRING_PTR_STORAGE(L"Items"),
+    XSTRING_PTR_STORAGE(L"ItemsSource"),
+    XSTRING_PTR_STORAGE(L"ItemTemplate"),
+    XSTRING_PTR_STORAGE(L"ItemTemplateSelector"),
     XSTRING_PTR_STORAGE(L"MenuFlyoutPresenterStyle"),
     XSTRING_PTR_STORAGE(L"ClosedRatio"),
     XSTRING_PTR_STORAGE(L"Direction"),

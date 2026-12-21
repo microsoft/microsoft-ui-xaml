@@ -55,6 +55,14 @@ namespace DirectUI
     private:
         TrackerPtr<wfc::IVector<xaml_controls::MenuFlyoutItemBase*>> m_tpItems;
 
+        TrackerPtr<wfc::IObservableVector<IInspectable*>> m_tpObservableItemsSource;
+        TrackerPtr<xaml_interop::INotifyCollectionChanged> m_tpINCCItemsSource;
+        TrackerPtr<xaml_interop::IBindableObservableVector> m_tpBindableObservableItemsSource;
+
+        ctl::EventPtr<VectorChangedEventCallback> m_epVectorChangedHandler;
+        ctl::EventPtr<CollectionChangedEventCallback> m_epCollectionChangedHandler;
+        ctl::EventPtr<BindableVectorChangedEventCallback> m_epBindableVectorChangedHandler;
+
         // In Threshold, MenuFlyout uses the MenuPopupThemeTransition.
         TrackerPtr<xaml_animation::ITransition> m_tpMenuPopupThemeTransition;
 
@@ -67,6 +75,7 @@ namespace DirectUI
 
     protected:
         MenuFlyout();
+        ~MenuFlyout() override;
 
         // Prepares object's state
         _Check_return_ HRESULT PrepareState() override;
@@ -113,5 +122,22 @@ namespace DirectUI
         _Check_return_ HRESULT CloseSubMenu();
 
         _Check_return_ HRESULT RefreshItemsSource();
+
+        _Check_return_ HRESULT OnItemsSourceChanged(_In_opt_ IInspectable* pNewValue);
+        _Check_return_ HRESULT AttachItemsSourceHandlers(_In_ IInspectable* pSource);
+        void DetachItemsSourceHandlers();
+        _Check_return_ HRESULT SyncItemsFromItemsSource();
+        _Check_return_ HRESULT CreateMenuFlyoutItemForDataItem(
+            _In_opt_ IInspectable* pDataItem,
+            _Outptr_ xaml_controls::IMenuFlyoutItemBase** ppMenuFlyoutItem);
+        _Check_return_ HRESULT OnObservableVectorChanged(
+            _In_ wfc::IObservableVector<IInspectable*>* pSender,
+            _In_ wfc::IVectorChangedEventArgs* pArgs);
+        _Check_return_ HRESULT OnBindableVectorChanged(
+            _In_ xaml_interop::IBindableObservableVector* pSender,
+            _In_ IInspectable* pArgs);
+        _Check_return_ HRESULT OnNotifyCollectionChanged(
+            _In_ IInspectable* pSender,
+            _In_ xaml_interop::INotifyCollectionChangedEventArgs* pArgs);
     };
 }

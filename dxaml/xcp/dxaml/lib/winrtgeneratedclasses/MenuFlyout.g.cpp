@@ -10,6 +10,8 @@
 //------------------------------------------------------------------------
 
 #include "MenuFlyout.g.h"
+#include "DataTemplate.g.h"
+#include "DataTemplateSelector.g.h"
 #include "Style.g.h"
 #include "UIElement.g.h"
 #include "XamlTelemetry.h"
@@ -37,6 +39,10 @@ HRESULT DirectUI::MenuFlyoutGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outp
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IMenu*>(this);
     }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout2)))
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout2>(this);
+    }
     else
     {
         RRETURN(DirectUI::FlyoutBase::QueryInterfaceImpl(iid, ppObject));
@@ -47,6 +53,15 @@ HRESULT DirectUI::MenuFlyoutGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 }
 
 // Properties.
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutGenerated::get_ItemContainerStyle(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_ItemContainerStyle, ppValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutGenerated::put_ItemContainerStyle(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_ItemContainerStyle, pValue));
+}
 IFACEMETHODIMP DirectUI::MenuFlyoutGenerated::get_Items(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase*>** ppValue)
 {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_Items, ppValue));
@@ -55,6 +70,33 @@ _Check_return_ HRESULT DirectUI::MenuFlyoutGenerated::put_Items(_In_opt_ ABI::Wi
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_Items, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutGenerated::get_ItemsSource(_Outptr_result_maybenull_ IInspectable** ppValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_ItemsSource, ppValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutGenerated::put_ItemsSource(_In_opt_ IInspectable* pValue)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_ItemsSource, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutGenerated::get_ItemTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_ItemTemplate, ppValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutGenerated::put_ItemTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_ItemTemplate, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutGenerated::get_ItemTemplateSelector(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector** ppValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_ItemTemplateSelector, ppValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutGenerated::put_ItemTemplateSelector(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector* pValue)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_ItemTemplateSelector, pValue));
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutGenerated::get_MenuFlyoutPresenterStyle(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue)
 {
@@ -136,6 +178,10 @@ HRESULT DirectUI::MenuFlyoutFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutStatics*>(this);
     }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutStatics2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutStatics2*>(this);
+    }
     else
     {
         RRETURN(ctl::BetterAggregableCoreObjectActivationFactory::QueryInterfaceImpl(iid, ppObject));
@@ -176,6 +222,22 @@ IFACEMETHODIMP DirectUI::MenuFlyoutFactory::CreateInstance(_In_opt_ IInspectable
 IFACEMETHODIMP DirectUI::MenuFlyoutFactory::get_MenuFlyoutPresenterStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle, ppValue));
+}
+IFACEMETHODIMP DirectUI::MenuFlyoutFactory::get_ItemsSourceProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyout_ItemsSource, ppValue));
+}
+IFACEMETHODIMP DirectUI::MenuFlyoutFactory::get_ItemTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyout_ItemTemplate, ppValue));
+}
+IFACEMETHODIMP DirectUI::MenuFlyoutFactory::get_ItemTemplateSelectorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyout_ItemTemplateSelector, ppValue));
+}
+IFACEMETHODIMP DirectUI::MenuFlyoutFactory::get_ItemContainerStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyout_ItemContainerStyle, ppValue));
 }
 
 // Attached properties.
