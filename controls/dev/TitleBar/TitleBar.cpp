@@ -23,6 +23,8 @@ TitleBar::TitleBar()
 
     SetDefaultStyleKey(this);
 
+    m_loadedRevoker = Loaded(winrt::auto_revoke, { this, &TitleBar::OnLoaded });
+    m_unloadedRevoker = Unloaded(winrt::auto_revoke, { this, &TitleBar::OnUnloaded });
     m_sizeChangedRevoker = SizeChanged(winrt::auto_revoke, { this, &TitleBar::OnSizeChanged });
     m_flowDirectionChangedRevoker = RegisterPropertyChanged(*this, winrt::FrameworkElement::FlowDirectionProperty(), { this, &TitleBar::OnFlowDirectionChanged });
 }
@@ -31,20 +33,180 @@ TitleBar::~TitleBar()
 {
     TITLEBAR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
 
-    m_sizeChangedRevoker.revoke();
-    m_flowDirectionChangedRevoker.revoke();
-
-    if (m_inputActivationChangedToken.value)
+    try
     {
-        m_inputActivationListener.InputActivationChanged(m_inputActivationChangedToken);
-        m_inputActivationChangedToken.value = 0;
+        m_loadedRevoker.revoke();
+        m_unloadedRevoker.revoke();
+        m_sizeChangedRevoker.revoke();
+        m_flowDirectionChangedRevoker.revoke();
+
+        DetachWindowScopedState();
+    }
+    catch (...)
+    {
+        // Destructors must never throw; window-scoped listeners are detached on AppWindow.Destroying / Unloaded.
+    }
+}
+
+void TitleBar::OnLoaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
+{
+    if (!m_inputActivationListener)
+    {
+        AttachInputActivationListener();
     }
 
-    const auto appWindow = TryGetAppWindow();
-    if (appWindow)
+    if (IconSource() != nullptr && !m_windowRectChangedToken.value)
     {
-        // Safely restore default if the window title still matches what we last applied
-        ResetTitle(Title());
+        AttachWindowRectChangedListener();
+    }
+}
+
+void TitleBar::OnUnloaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
+{
+    try
+    {
+        if (TryGetAppWindow())
+        {
+            // Safely restore default if the window title still matches what we last applied while the window is still live.
+            ResetTitle(Title());
+        }
+    }
+    catch (...)
+    {
+    }
+
+    DetachWindowScopedState();
+}
+
+void TitleBar::AttachAppWindowDestroyingListener(winrt::WindowId appWindowId)
+{
+    DetachAppWindowDestroyingListener();
+
+    if (appWindowId.Value == 0)
+    {
+        return;
+    }
+
+    if (auto appWindow = winrt::Microsoft::UI::Windowing::AppWindow::GetFromWindowId(appWindowId))
+    {
+        m_destroyingAppWindow = appWindow;
+        auto weakThis = winrt::make_weak(static_cast<winrt::TitleBar>(*this));
+        m_appWindowDestroyingToken = appWindow.Destroying(
+            [weakThis](auto const&, auto const&)
+            {
+                if (auto strongThis = weakThis.get())
+                {
+                    winrt::get_self<TitleBar>(strongThis)->DetachWindowScopedState();
+                }
+            });
+    }
+}
+
+void TitleBar::DetachAppWindowDestroyingListener()
+{
+    auto token = std::exchange(m_appWindowDestroyingToken, {});
+    if (auto appWindow = std::exchange(m_destroyingAppWindow, nullptr))
+    {
+        if (token.value)
+        {
+            try
+            {
+                appWindow.Destroying(token);
+            }
+            catch (...)
+            {
+            }
+        }
+    }
+}
+
+void TitleBar::DetachWindowScopedState()
+{
+    DetachAppWindowDestroyingListener();
+    DetachInputActivationListener();
+    DetachWindowRectChangedListener();
+    m_inputNonClientPointerSource = nullptr;
+    m_appWindow = nullptr;
+    m_lastAppWindowId = {};
+}
+
+void TitleBar::AttachInputActivationListener()
+{
+    DetachInputActivationListener();
+
+    auto appWindowId = GetAppWindowId();
+    if (appWindowId.Value != 0)
+    {
+        AttachAppWindowDestroyingListener(appWindowId);
+        m_inputActivationListener = winrt::Microsoft::UI::Input::InputActivationListener::GetForWindowId(appWindowId);
+        if (m_inputActivationListener)
+        {
+            auto weakThis = winrt::make_weak(static_cast<winrt::TitleBar>(*this));
+            m_inputActivationChangedToken = m_inputActivationListener.InputActivationChanged(
+                [weakThis](const winrt::InputActivationListener& sender, const winrt::InputActivationListenerActivationChangedEventArgs& args)
+                {
+                    if (auto strongThis = weakThis.get())
+                    {
+                        winrt::get_self<TitleBar>(strongThis)->OnInputActivationChanged(sender, args);
+                    }
+                });
+        }
+    }
+}
+
+void TitleBar::DetachInputActivationListener()
+{
+    auto token = std::exchange(m_inputActivationChangedToken, {});
+    if (auto listener = std::exchange(m_inputActivationListener, nullptr))
+    {
+        if (token.value)
+        {
+            try
+            {
+                listener.InputActivationChanged(token);
+            }
+            catch (...)
+            {
+            }
+        }
+    }
+}
+
+void TitleBar::AttachWindowRectChangedListener()
+{
+    DetachWindowRectChangedListener();
+
+    if (const auto& nonClientPointerSource = GetInputNonClientPointerSource())
+    {
+        if (!m_destroyingAppWindow && m_lastAppWindowId.Value != 0)
+        {
+            AttachAppWindowDestroyingListener(m_lastAppWindowId);
+        }
+
+        auto weakThis = winrt::make_weak(static_cast<winrt::TitleBar>(*this));
+        m_windowRectChangedToken = nonClientPointerSource.WindowRectChanged(
+            [weakThis](const winrt::InputNonClientPointerSource& sender, const winrt::WindowRectChangedEventArgs& args)
+            {
+                if (auto strongThis = weakThis.get())
+                {
+                    winrt::get_self<TitleBar>(strongThis)->OnWindowRectChanged(sender, args);
+                }
+            });
+    }
+}
+
+void TitleBar::DetachWindowRectChangedListener()
+{
+    auto token = std::exchange(m_windowRectChangedToken, {});
+    if (token.value && m_inputNonClientPointerSource)
+    {
+        try
+        {
+            m_inputNonClientPointerSource.WindowRectChanged(token);
+        }
+        catch (...)
+        {
+        }
     }
 }
 
@@ -64,13 +226,7 @@ void TitleBar::OnApplyTemplate()
     m_leftPaddingColumn.set(GetTemplateChildT<winrt::ColumnDefinition>(s_leftPaddingColumnName, controlProtected));
     m_rightPaddingColumn.set(GetTemplateChildT<winrt::ColumnDefinition>(s_rightPaddingColumnName, controlProtected));
 
-    auto appWindowId = GetAppWindowId();
-
-    if (appWindowId.Value != 0)
-    {
-        m_inputActivationListener = winrt::Microsoft::UI::Input::InputActivationListener::GetForWindowId(appWindowId);
-        m_inputActivationChangedToken = m_inputActivationListener.InputActivationChanged({ this, &TitleBar::OnInputActivationChanged });
-    }
+    AttachInputActivationListener();
 
     UpdateHeight();
     UpdatePadding();
@@ -299,15 +455,7 @@ void TitleBar::UpdateIcon()
             m_iconLayoutUpdatedRevoker.revoke();
         }
 
-        if (const auto& nonClientPointerSource = GetInputNonClientPointerSource())
-        {
-            m_windowRectChangedToken = nonClientPointerSource.WindowRectChanged({ this, &TitleBar::OnWindowRectChanged });
-        }
-        else if (m_inputNonClientPointerSource)
-        {
-            m_inputNonClientPointerSource.WindowRectChanged(m_windowRectChangedToken);
-            m_windowRectChangedToken.value = 0;
-        }
+        AttachWindowRectChangedListener();
 
         templateSettings->IconElement(SharedHelpers::MakeIconElementFrom(source));
         GoToState(s_iconVisibleVisualStateName, false);
@@ -316,11 +464,7 @@ void TitleBar::UpdateIcon()
     {
         m_iconLayoutUpdatedRevoker.revoke();
 
-        if (m_inputNonClientPointerSource)
-        {
-            m_inputNonClientPointerSource.WindowRectChanged(m_windowRectChangedToken);
-            m_windowRectChangedToken.value = 0;
-        }
+        DetachWindowRectChangedListener();
 
         templateSettings->IconElement(nullptr);
         GoToState(s_iconCollapsedVisualStateName, false);
@@ -920,6 +1064,10 @@ winrt::WindowId TitleBar::GetAppWindowId()
 
     if (appWindowId.Value != m_lastAppWindowId.Value)
     {
+        DetachAppWindowDestroyingListener();
+        DetachInputActivationListener();
+        DetachWindowRectChangedListener();
+
         m_lastAppWindowId = appWindowId;
 
         m_inputNonClientPointerSource = nullptr;

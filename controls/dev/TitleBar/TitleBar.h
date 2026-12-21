@@ -68,6 +68,16 @@ private:
     void LoadBackButton();
     void LoadPaneToggleButton();
 
+    void OnLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
+    void OnUnloaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
+    void AttachAppWindowDestroyingListener(winrt::WindowId appWindowId);
+    void DetachAppWindowDestroyingListener();
+    void AttachInputActivationListener();
+    void DetachInputActivationListener();
+    void AttachWindowRectChangedListener();
+    void DetachWindowRectChangedListener();
+    void DetachWindowScopedState();
+
     winrt::InputNonClientPointerSource const& GetInputNonClientPointerSource();
     winrt::Windows::Graphics::RectInt32 const GetBounds(const winrt::FrameworkElement& element);
     winrt::WindowId GetAppWindowId();
@@ -75,14 +85,18 @@ private:
 
     winrt::event_token m_inputActivationChangedToken{};
     winrt::event_token m_windowRectChangedToken{};
+    winrt::event_token m_appWindowDestroyingToken{};
     winrt::hstring m_defaultAppWindowTitle{};
     winrt::Button::Click_revoker m_backButtonClickRevoker{};
     winrt::Button::Click_revoker m_paneToggleButtonClickRevoker{};
+    winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
+    winrt::FrameworkElement::Unloaded_revoker m_unloadedRevoker{};
     winrt::FrameworkElement::SizeChanged_revoker m_sizeChangedRevoker;
     winrt::FrameworkElement::LayoutUpdated_revoker m_iconLayoutUpdatedRevoker{};
     winrt::FrameworkElement::LayoutUpdated_revoker m_contentLayoutUpdatedRevoker{};
     // Add a cached AppWindow field to avoid repeated GetFromWindowId calls
     winrt::Microsoft::UI::Windowing::AppWindow m_appWindow{ nullptr };
+    winrt::Microsoft::UI::Windowing::AppWindow m_destroyingAppWindow{ nullptr };
     PropertyChanged_revoker m_flowDirectionChangedRevoker{};
 
     std::list<winrt::FrameworkElement> m_interactableElementsList{};

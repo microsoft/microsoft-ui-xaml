@@ -1221,6 +1221,33 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: open windows hosting TitleBars with Title and IconSource set, close each window, drop all
+        //           managed references, and force GC finalization so ~TitleBar() runs after Window.Close().
+        // Expected: tearing down a TitleBar after its host window closed does not crash in Microsoft.UI.Input.dll.
+        [TestMethod]
+        public void VerifyTitleBarTeardownAfterWindowCloseAndCollection()
+        {
+            for (int iteration = 0; iteration < 3; iteration++)
+            {
+                using (var host = new TitleBarWindowHost(() => new TitleBar()
+                {
+                    Title = $"Transient title {iteration}",
+                    IconSource = new SymbolIconSource() { Symbol = Symbol.Home },
+                }))
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreEqual($"Transient title {iteration}", host.Window.AppWindow.Title);
+                    });
+                }
+
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                IdleSynchronizer.Wait();
+            }
+        }
+
         private static void VerifyDependencyPropertyRoundTrip<T>(TitleBar titleBar, DependencyProperty property, Func<T> getClrValue, T defaultValue, T newValue)
         {
             Verify.AreEqual(defaultValue, getClrValue());
