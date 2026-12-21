@@ -200,6 +200,13 @@ _Check_return_ HRESULT WicAnimatedGifDecoder::DecodeFrame(
     return S_OK;
 }
 
+void WicAnimatedGifDecoder::ReleaseRetainedResources()
+{
+    // Frame composition state stays here, so the next DecodeFrame continues from m_currentFrameIndex
+    // with a new native decoder.
+    m_spBitmapDecoder.Reset();
+}
+
 _Check_return_ HRESULT WicAnimatedGifDecoder::CreateDeltaFrameSource(
     _In_ const wrl::ComPtr<IWICBitmapDecoder>& spBitmapDecoder,
     int frameIndex,
