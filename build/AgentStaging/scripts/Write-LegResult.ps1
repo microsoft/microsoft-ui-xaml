@@ -42,6 +42,8 @@ param(
     [string[]]$Archs = @('x64fre', 'arm64fre'),
     [string[]]$TestArchs = @('x64fre', 'arm64fre'),
     [switch]$ExpectChangeTests,
+    # Probes run only the failing tests: no BVT result is expected or required.
+    [switch]$SkipBvt,
     [switch]$FailOnFailure
 )
 
@@ -213,6 +215,7 @@ function Invoke-JobMode
                 $leg.build = 'fail'
                 $leg.buildErrors = @(Get-JobErrors $Arch)
                 if ($canceled) { $leg.infraReason = "build job '$JobName' was canceled or timed out" }
+                elseif ($env:STAGING_INFRA_REASON) { $leg.infraReason = $env:STAGING_INFRA_REASON }
                 elseif ($leg.buildErrors.Count -eq 0)
                 {
                     $leg.buildErrors = @([ordered]@{ arch = $Arch; file = ''; line = 0; message = "build job '$JobName' failed (see the job log)" })
@@ -347,7 +350,8 @@ function Invoke-MergeMode
         if ($kinds -notcontains 'build') { $reasons += "no build result for $arch" }
         if ($leg.build -eq 'pass' -and $testArchs -contains $arch)
         {
-            $expected = @('bvt')
+            $expected = @()
+            if (-not $SkipBvt) { $expected += 'bvt' }
             if ($ExpectChangeTests) { $expected += 'changeTests' }
             foreach ($stage in $expected)
             {
@@ -364,7 +368,7 @@ function Invoke-MergeMode
         Write-Json $leg (Join-Path $OutDir "$arch\leg.json")
         $summary.legs[$arch] = $leg
         $archFailed = $leg.build -ne 'pass' -or $leg.infraReason -or $leg.failures.Count -gt 0 -or $leg.buildErrors.Count -gt 0 -or
-            $leg.changeTests -eq 'fail' -or ($testArchs -contains $arch -and $leg.bvt -ne 'pass')
+            $leg.changeTests -eq 'fail' -or (-not $SkipBvt -and $testArchs -contains $arch -and $leg.bvt -ne 'pass')
         if ($archFailed) { $summary.result = 'fail' }
         Write-Host "$arch : build=$($leg.build) bvt=$($leg.bvt) changeTests=$($leg.changeTests) failures=$($leg.failures.Count) infra='$($leg.infraReason)'"
     }

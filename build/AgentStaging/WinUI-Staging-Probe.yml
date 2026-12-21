@@ -3,9 +3,10 @@
 
 # WinUI-Staging-Probe (WI-44): culprit-search probe. Builds one staging commit on the failing architecture and runs only
 # the failing tests, then records pass | fail | unbuildable for the incident.
-# Queue it on the commit to probe (REST sourceVersion / `az pipelines run --commit-id <sha>`); the Validate stage fails
-# if the checked-out commit is not parameters.sha. arm64 probes also build x64fre, which provides the TAEF tools used
-# to generate the test work items.
+# Queue it on the staging head: the pipeline YAML, templates and agentstaging tools come from the head, and the build
+# and payload jobs switch the product sources to parameters.sha (scripts\Use-ProbeSources.ps1), so probes of older
+# commits get current pipeline fixes. The Validate stage fails unless parameters.sha is the checked-out commit or one of
+# its ancestors. arm64 probes also build x64fre, which provides the TAEF tools used to generate the test work items.
 
 trigger: none
 pr: none
@@ -17,7 +18,7 @@ parameters:
   displayName: 'Incident id'
   type: string
 - name: sha
-  displayName: 'Staging commit to probe (queue the run on this commit)'
+  displayName: 'Staging commit to probe (the checked-out commit or an ancestor; queue the run on the staging head)'
   type: string
 - name: tests
   displayName: "Failing tests: TAEF selectors or test names separated by ';'"
@@ -108,13 +109,19 @@ extends:
         variables:
           ob_outputDirectory: '$(Build.SourcesDirectory)\out'
         steps:
+        - checkout: self
+          fetchDepth: 0
+          submodules: false
+
         - pwsh: |
-            $expected = '${{ parameters.sha }}'.Trim().ToLowerInvariant()
-            $actual = '$(Build.SourceVersion)'.ToLowerInvariant()
-            if (-not $expected -or -not $actual.StartsWith($expected)) {
-              throw "This run checked out $actual, but the probe is for $expected. Queue the run on the probe commit."
+            $sha = '${{ parameters.sha }}'.Trim()
+            if (-not $sha) { throw 'No probe commit.' }
+            $actual = '$(Build.SourceVersion)'
+            git merge-base --is-ancestor $sha $actual
+            if ($LASTEXITCODE -ne 0) {
+              throw "Probe commit $sha is not $actual or one of its ancestors. Queue the run on the staging head."
             }
-            Write-Host "Probing $actual for incident ${{ parameters.incidentId }} on ${{ parameters.archs }}."
+            Write-Host "Probing $sha (tools from $actual) for incident ${{ parameters.incidentId }} on ${{ parameters.archs }}."
           displayName: Check the probe commit
 
         - task: PowerShell@2
@@ -142,6 +149,7 @@ extends:
         runStaticAnalysis: false
         pgoBuildModeMSBuildArg: '/p:PGOBuildMode=Off'
         buildProductOnly: false
+        sourceSha: ${{ parameters.sha }}
         dependsOn: Plan
         condition: succeeded()
 
@@ -163,6 +171,7 @@ extends:
         taefQueryFromPlanOutput: changeTestsQuery
         includeScenarioTests: ${{ parameters.includeScenarioTests }}
         timeoutInMinutes: 60
+        sourceSha: ${{ parameters.sha }}
 
     - stage: Record
       displayName: Record probe result
@@ -208,7 +217,7 @@ extends:
             pwsh: false
             script: |
               $archs = '${{ parameters.archs }}'
-              & "$(Build.SourcesDirectory)\build\AgentStaging\scripts\Write-LegResult.ps1" -Kind merge -InputDir "$(stagingArtifactsDir)" -OutDir "$(stagingResultsDir)" -Archs $archs -TestArchs $archs -ExpectChangeTests
+              & "$(Build.SourcesDirectory)\build\AgentStaging\scripts\Write-LegResult.ps1" -Kind merge -InputDir "$(stagingArtifactsDir)" -OutDir "$(stagingResultsDir)" -Archs $archs -TestArchs $archs -ExpectChangeTests -SkipBvt
               Write-Host "##vso[artifact.upload containerfolder=probe-results;artifactname=probe-results]$(stagingResultsDir)"
               $summary = Get-Content "$(stagingResultsDir)\summary.json" -Raw | ConvertFrom-Json
               $legs = @($summary.legs.PSObject.Properties | ForEach-Object { $_.Value })
@@ -222,7 +231,7 @@ extends:
         - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml@self
           parameters:
             needsGatekeeper: false  # probe-record only writes the state store
-            toolsRef: 'staging/agentic_signoff'  # the probed commit's tools may not read the current store format
+            toolsRef: 'staging/agentic_signoff'  # the run's own tools if it was queued on an older commit
             condition: and(succeeded(), ne(variables['probe.result'], 'infra'))
             scripts:
             - displayName: 'agentstaging probe-record'

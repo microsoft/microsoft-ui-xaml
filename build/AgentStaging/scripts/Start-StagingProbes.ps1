@@ -7,8 +7,9 @@ Queues WinUI-Staging-Probe runs for the first probe targets in probe.json (writt
 .DESCRIPTION
 probe.json contract: { "probes": [ { "sha": "<commit>", "tests": ["<selector>", ...] | "<a;b>",
 "archs": "x64fre" | "arm64fre" | "x64fre,arm64fre" | ["x64fre", ...], "includeScenarioTests": false } ] }
-(a top-level list of probes is also accepted). Each run is queued on its commit through the Pipelines REST API with
-SYSTEM_ACCESSTOKEN; the build service identity needs 'Queue builds' on the probe pipeline.
+(a top-level list of probes is also accepted). Each run is queued on the staging head (-Branch) with the probe commit as
+the sha parameter, so the probe uses the current pipeline and tools (see Use-ProbeSources.ps1). Runs are queued through
+the Pipelines REST API with SYSTEM_ACCESSTOKEN; the build service identity needs 'Queue builds' on the probe pipeline.
 #>
 [CmdletBinding()]
 param(
@@ -65,7 +66,7 @@ if (-not $ProbePipelineId -and -not $WhatIf)
 foreach ($request in $requests)
 {
     $body = @{
-        resources          = @{ repositories = @{ self = @{ refName = $Branch; version = $request.sha } } }
+        resources          = @{ repositories = @{ self = @{ refName = $Branch } } }
         templateParameters = @{
             incidentId           = $IncidentId
             sha                  = $request.sha

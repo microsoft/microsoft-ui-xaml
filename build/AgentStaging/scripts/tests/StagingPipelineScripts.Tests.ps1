@@ -76,6 +76,28 @@ Describe 'Write-LegResult merge' {
         $leg.build | Should Be 'fail'
         $leg.infraReason | Should Be ''
     }
+
+    It 'expects only change tests for a probe (-SkipBvt)' {
+        $in = Join-Path $TestDrive 'probe-in'
+        New-Fragment $in 'x64fre' 'build' @{ build = 'pass' }
+        New-Fragment $in 'x64fre' 'changeTests' @{ changeTests = 'pass' } 3
+        $out = Join-Path $TestDrive 'probe-out'
+        & $writeLeg -Kind merge -InputDir $in -OutDir $out -Archs 'x64fre' -TestArchs 'x64fre' -ExpectChangeTests -SkipBvt 6>$null
+        (Get-Content (Join-Path $out 'summary.json') -Raw | ConvertFrom-Json).result | Should Be 'pass'
+        (Get-Content (Join-Path $out 'x64fre\leg.json') -Raw | ConvertFrom-Json).infraReason | Should Be ''
+    }
+}
+
+Describe 'Write-LegResult build job' {
+    It 'reports a build job that failed before building as infra when STAGING_INFRA_REASON is set' {
+        $out = Join-Path $TestDrive 'infra\leg.json'
+        $env:STAGING_INFRA_REASON = 'could not switch to the probed commit'
+        try { & $writeLeg -Kind build -Arch x64fre -JobStatus Failed -JobName BuildMUX -OutFile $out 6>$null }
+        finally { Remove-Item Env:\STAGING_INFRA_REASON }
+        $leg = Get-Content $out -Raw | ConvertFrom-Json
+        $leg.build | Should Be 'fail'
+        $leg.infraReason | Should Be 'could not switch to the probed commit'
+    }
 }
 
 Describe 'Start-StagingProbes' {
@@ -93,5 +115,45 @@ Describe 'Start-StagingProbes' {
     It 'rejects a probe without tests' {
         $plan = '{"probes":[{"sha":"a1","tests":[]}]}' | ConvertFrom-Json
         { Get-ProbeRequests $plan 3 } | Should Throw
+    }
+}
+
+Describe 'Use-ProbeSources' {
+    $useSources = Join-Path $scripts 'Use-ProbeSources.ps1'
+    $repo = Join-Path $TestDrive 'repo'
+    function Invoke-TestGit { & git -C $repo @args 2>&1 | Out-Null; if ($LASTEXITCODE -ne 0) { throw "git $args failed" } }
+    function Write-RepoFile($path, $text)
+    {
+        $full = Join-Path $repo $path
+        New-Item -ItemType Directory -Force -Path (Split-Path $full) | Out-Null
+        Set-Content -Path $full -Value $text
+    }
+    New-Item -ItemType Directory -Path $repo | Out-Null
+    Invoke-TestGit init -q -b staging
+    Invoke-TestGit config user.email t@example.com
+    Invoke-TestGit config user.name t
+    Write-RepoFile 'src\product.txt' 'old product'
+    Write-RepoFile 'build\AgentStaging\tool.txt' 'old tool'
+    Invoke-TestGit add -A
+    Invoke-TestGit commit -q -m probed
+    $probed = (& git -C $repo rev-parse HEAD).Trim()
+    Write-RepoFile 'src\product.txt' 'new product'
+    Write-RepoFile 'build\AgentStaging\tool.txt' 'new tool'
+    Invoke-TestGit commit -q -am head
+    Invoke-TestGit checkout -q -b other $probed
+    Write-RepoFile 'src\product.txt' 'unmerged'
+    Invoke-TestGit commit -q -am unmerged
+    $unmerged = (& git -C $repo rev-parse HEAD).Trim()
+    Invoke-TestGit checkout -q staging
+
+    It 'refuses a commit that is not on the checked-out history' {
+        { & $useSources -Sha $unmerged -RepoDir $repo 6>$null } | Should Throw
+    }
+
+    It 'builds the probed commit with the current staging tools' {
+        & $useSources -Sha $probed -RepoDir $repo 6>$null | Out-Null
+        (& git -C $repo rev-parse HEAD).Trim() | Should Be $probed
+        (Get-Content (Join-Path $repo 'src\product.txt')) | Should Be 'old product'
+        (Get-Content (Join-Path $repo 'build\AgentStaging\tool.txt')) | Should Be 'new tool'
     }
 }

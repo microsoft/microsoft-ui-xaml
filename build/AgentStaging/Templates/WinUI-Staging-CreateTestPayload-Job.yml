@@ -39,6 +39,8 @@ parameters:
   includeStaticWorkItems: true
   # Leg field (bvt or changeTests) that a failed payload job reports into; empty = no leg.json.
   legField: ''
+  # Probe runs: build the payload from this staging commit's sources (see scripts\Use-ProbeSources.ps1).
+  sourceSha: ''
 
 jobs:
 - job: ${{ parameters.runTestJobName }}
@@ -176,6 +178,10 @@ jobs:
         value: 0
     - name: ob_sdl_codeSignValidation_excludes
       value: '-|packaging\**;-|**\Test\**;-|**\Taef\**;-|**\TestDependencies\**;-|TestPayload\**;-|**\Microsoft.Internal.FrameworkUdk.dll'
+    - ${{ if ne(parameters.sourceSha, '') }}:
+      # Full history, so the probed commit is available locally.
+      - name: ob_git_fetchDepth
+        value: -1
 
     # Code coverage: append the switches to the CreateTestPayload.ps1 call only when coverage is
     # on. When off this resolves to an empty string, leaving the existing command line unchanged.
@@ -194,6 +200,15 @@ jobs:
         value: ''
 
   steps:
+  - ${{ if ne(parameters.sourceSha, '') }}:
+    - task: PowerShell@2
+      displayName: 'Use the probed commit''s sources'
+      inputs:
+        targetType: filePath
+        filePath: build\AgentStaging\scripts\Use-ProbeSources.ps1
+        arguments: -Sha '${{ parameters.sourceSha }}'
+        workingDirectory: $(Build.SourcesDirectory)
+
   # This is a temporarily workaround to avoid getting non-fatal "folder C:\__t\NativeCompilerPrefast not found"
   # errors from the Guardian PREfast task, which shouldn't even be run in the first place, because its pre-
   # requisite of isNative=true isn't met currently.

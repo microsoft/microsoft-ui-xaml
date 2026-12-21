@@ -499,6 +499,21 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertIn("no failing tests", plan["skipped"])
         self.assertEqual(self.store.get("incidents", incident_id).value["state"], "unconfirmed")
 
+    def test_test_failure_probes_each_suspect_and_its_parent(self):
+        first = commit(self.repo, "src/a.cpp", "Change (#721)")
+        second = commit(self.repo, "src/b.cpp", "Change (#722)")
+        head = commit(self.repo, "src/c.cpp", "Change (#723)")
+        plan_path, _ = self.plan(head)
+        self.finish(plan_path, 610, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})
+        incident_id = self.store.list("incidents")[0][0]
+        ranked = Path(self.tmp.name) / "ranked.json"
+        ranked.write_text(json.dumps({"status": "ranked", "ranked": [{"pr": 723}, {"pr": 721}]}))
+        out = Path(self.tmp.name) / "probe.json"
+        code, _ = self.cli("probe-plan", "--incident", incident_id, "--ranked", str(ranked), "--out", str(out))
+        self.assertEqual(code, 0)
+        # #723 and its parent #722, then #721, whose parent is the LKG (assumed to pass, not probed).
+        self.assertEqual([p["sha"] for p in json.loads(out.read_text())["probes"]], [head, second, first])
+
     def test_replayed_actions_keep_an_operator_resume(self):
         from agentstaging.executor import Executor
 

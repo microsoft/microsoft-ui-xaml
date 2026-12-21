@@ -68,10 +68,19 @@ class ConfirmTests(unittest.TestCase):
         self.assertEqual(r["culprits"], [])
         self.assertEqual(r["suspects"], [101, 102])
 
-    def test_non_monotonic(self):
+    def test_failure_reverted_inside_the_window_does_not_hide_the_latest_culprit(self):
+        # s1 broke the test and s2 reverted it; s3 broke it again and is what head fails on.
         r = confirm({"s1": "fail", "s2": "pass", "s3": "fail"}, window(4))
-        self.assertEqual(r["status"], "non-monotonic")
-        self.assertEqual(r["culprits"], [])
+        self.assertEqual((r["status"], r["culprits"]), ("confirmed", [103]))
+        self.assertEqual(r["earlierFailures"], [101])
+
+    def test_bisect_searches_after_the_latest_pass(self):
+        w = window(6)
+        results = {"s1": "fail", "s3": "pass", "s5": "fail"}
+        self.assertEqual(next_bisect(w, results), "s4")
+        results["s4"] = "pass"
+        self.assertIsNone(next_bisect(w, results))
+        self.assertEqual(confirm(results, w)["culprits"], [105])
 
     def test_unconfirmed_without_any_failure(self):
         self.assertEqual(confirm({"s0": "pass"}, window(2))["status"], "unconfirmed")

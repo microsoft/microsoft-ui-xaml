@@ -993,7 +993,15 @@ def cmd_probe_plan(args):
         _write_json(args.out, plan)
         print(json.dumps(plan, indent=2))
         return 0
-    targets = [by_pr[n].sha for n in first[:3] if by_pr[n].sha not in results]
+    # Probe each top suspect and its parent: the culprit is confirmed only when it fails and its parent passes. The
+    # LKG is the implicit passing parent of the first window commit.
+    index = {c.sha: i for i, c in enumerate(commits)}
+    targets = []
+    for n in first[:3]:
+        i = index[by_pr[n].sha]
+        for sha in [commits[i].sha] + ([commits[i - 1].sha] if i > 0 else []):
+            if sha not in results and sha not in targets:
+                targets.append(sha)
     if next_sha and next_sha not in targets and next_sha not in results:
         targets.append(next_sha)
     plan = {"incident": incident.id, "probeFirst": first, "nextBisect": next_sha, "results": results,
