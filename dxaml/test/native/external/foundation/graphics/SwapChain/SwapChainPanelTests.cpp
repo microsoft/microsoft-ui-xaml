@@ -1842,15 +1842,17 @@ SwapChainPanelTests::IndependentInputSourceThreadingObservation SwapChainPanelTe
 {
     // The thread pool work item reaches the panel only through this state, which the work item never releases itself: when
     // it finishes, it hands the panel back to the UI thread, which drops that reference and then signals completion. The
-    // last panel reference is therefore always released on the UI thread, also when the wait below times out and the
-    // work item finishes after this helper returned.
+    // wait for that fails fast on timeout, so a hung work item cannot outlive the test and release the panel after XAML
+    // shut down; a handoff the UI thread rejects fails the test and keeps the panel alive instead of releasing it off
+    // the UI thread.
     struct OffThreadWork
     {
         SwapChainPanel^ panel;
         HRESULT callResult = E_PENDING;
         bool resultIsNull = false;
         Microsoft::UI::Dispatching::DispatcherQueue^ uiQueue;
-        Event panelReleased;
+        bool handoffRejected = false;
+        Event panelReleased{ EventOptions::CaptureAndFailFastOnTimeout, L"SwapChainPanel work item handoff" };
     };
     auto work = std::make_shared<OffThreadWork>();
 
@@ -1917,12 +1919,16 @@ SwapChainPanelTests::IndependentInputSourceThreadingObservation SwapChainPanelTe
         }
         if (!queued)
         {
-            // XAML is already shut down; there is no UI thread left to release the panel on.
+            // The UI thread's queue is shutting down, so the panel can no longer be released there. Keep the state (and
+            // the panel) alive for the rest of the process rather than release the panel on this thread.
+            work->handoffRejected = true;
+            (void)new std::shared_ptr<OffThreadWork>(work);
             work->panelReleased.Set();
         }
     }), WorkItemPriority::High, WorkItemOptions::TimeSliced);
 
-    VERIFY_IS_TRUE(work->panelReleased.WaitForNoThrow(std::chrono::milliseconds(10000)), L"The work item completes and hands the panel back to the UI thread.");
+    work->panelReleased.WaitFor(std::chrono::milliseconds(10000));
+    VERIFY_IS_FALSE(work->handoffRejected, L"The UI thread accepts the handoff of the panel from the work item.");
     observation.offThreadNoneCallResult = work->callResult;
     observation.offThreadNoneResultIsNull = work->resultIsNull;
     TestServices::WindowHelper->WaitForIdle();
