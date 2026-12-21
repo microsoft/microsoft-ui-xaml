@@ -62,11 +62,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
-        [Description("TryTerminateUnhealthyWindow refuses cleanup when no handle and no identity are configured, leaves mismatched processes alive, and resolves missing-handle fallback processes by identity.")]
+        [Description("TryTerminateUnhealthyWindow refuses cleanup when identity is missing or lookup fails/is ambiguous, leaves mismatched processes alive, and terminates only a single verified fallback process.")]
         public void TryTerminateUnhealthyWindowEnforcesVerifiedProcessExit()
         {
             Process mismatchedHelper = null;
             Process fallbackHelper = null;
+            Process ambiguousA = null;
+            Process ambiguousB = null;
 
             try
             {
@@ -92,27 +94,66 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 CleanupHelperProcess(mismatchedHelper);
                 mismatchedHelper = null;
 
-                // 3. No window handle (e.g. UWP frame with missing CoreWindow), configured identity matches live helper -> resolves and kills fallback.
+                // 3. No window handle + enumeration failure -> must fail closed (not treat null as exited).
+                var lookupFailedApp = CreateUnpackagedApplication(processName: "ping.exe");
+                bool waitCalledOnFailure = false;
+                Verify.IsFalse(
+                    lookupFailedApp.TryTerminateUnhealthyWindow(
+                        trackedProcess: null,
+                        waitForWindowClose: () => { waitCalledOnFailure = true; return true; },
+                        findProcesses: _ => throw new System.ComponentModel.Win32Exception(5)),
+                    "TryTerminateUnhealthyWindow must fail closed when process enumeration fails.");
+                Verify.IsFalse(waitCalledOnFailure, "Window-close wait should not run after a failed process lookup.");
+
+                // 4. No window handle + two live matching instances -> ambiguous, must fail closed and leave both alive.
+                ambiguousA = StartIdleHelperProcess();
+                ambiguousB = StartIdleHelperProcess();
+                var ambiguousApp = CreateUnpackagedApplication(processName: "ping.exe");
+                Verify.IsFalse(
+                    ambiguousApp.TryTerminateUnhealthyWindow(
+                        trackedProcess: null,
+                        waitForWindowClose: () => true,
+                        findProcesses: _ => new[] { Process.GetProcessById(ambiguousA.Id), Process.GetProcessById(ambiguousB.Id) }),
+                    "TryTerminateUnhealthyWindow must refuse to kill an arbitrary process when multiple instances match.");
+                Verify.IsFalse(ambiguousA.HasExited, "Ambiguous matching process A must remain alive.");
+                Verify.IsFalse(ambiguousB.HasExited, "Ambiguous matching process B must remain alive.");
+                CleanupHelperProcess(ambiguousA);
+                ambiguousA = null;
+                CleanupHelperProcess(ambiguousB);
+                ambiguousB = null;
+
+                // 5. No window handle + single test-owned matching process -> resolves and terminates it.
                 fallbackHelper = StartIdleHelperProcess();
                 var fallbackApp = CreateUnpackagedApplication(processName: "ping.exe");
                 Verify.IsTrue(
-                    fallbackApp.TryTerminateUnhealthyWindow(trackedProcess: null, waitForWindowClose: () => true),
-                    "TryTerminateUnhealthyWindow should resolve and terminate a live matching process when CoreWindow handle is unavailable.");
+                    fallbackApp.TryTerminateUnhealthyWindow(
+                        trackedProcess: null,
+                        waitForWindowClose: () => true,
+                        findProcesses: _ => new[] { Process.GetProcessById(fallbackHelper.Id) }),
+                    "TryTerminateUnhealthyWindow should resolve and terminate a single verified fallback process.");
                 Verify.IsTrue(fallbackHelper.WaitForExit(5000), "Fallback matching process should be terminated.");
 
-                // 4. Configured identity with no live process -> requires window closure confirmation.
-                var exitedApp = CreateUnpackagedApplication(processName: "MUXTestInfra_NonExistent_" + Guid.NewGuid().ToString("N"));
+                // 6. Configured identity with authoritatively 0 live matching processes -> requires window closure confirmation.
+                var exitedApp = CreateUnpackagedApplication(processName: "ping.exe");
                 Verify.IsFalse(
-                    exitedApp.TryTerminateUnhealthyWindow(trackedProcess: null, waitForWindowClose: () => false),
+                    exitedApp.TryTerminateUnhealthyWindow(
+                        trackedProcess: null,
+                        waitForWindowClose: () => false,
+                        findProcesses: _ => Array.Empty<Process>()),
                     "TryTerminateUnhealthyWindow must fail if the window never closes.");
                 Verify.IsTrue(
-                    exitedApp.TryTerminateUnhealthyWindow(trackedProcess: null, waitForWindowClose: () => true),
+                    exitedApp.TryTerminateUnhealthyWindow(
+                        trackedProcess: null,
+                        waitForWindowClose: () => true,
+                        findProcesses: _ => Array.Empty<Process>()),
                     "TryTerminateUnhealthyWindow should succeed once no matching process remains and the window closes.");
             }
             finally
             {
                 CleanupHelperProcess(mismatchedHelper);
                 CleanupHelperProcess(fallbackHelper);
+                CleanupHelperProcess(ambiguousA);
+                CleanupHelperProcess(ambiguousB);
             }
         }
 
@@ -135,7 +176,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         [TestMethod]
         [Description("Pre-existing PID snapshots isolate newly started unpackaged processes from pre-existing instances.")]
-        public void TryFindMatchingProcessIsolatesNewlyLaunchedUnpackagedProcessFromPreExistingInstances()
+        public void TryFindSingleMatchingProcessIsolatesNewlyLaunchedUnpackagedProcessFromPreExistingInstances()
         {
             Process preExisting = null;
             Process newlyLaunched = null;
@@ -143,22 +184,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             try
             {
                 preExisting = StartIdleHelperProcess();
-                HashSet<uint> preExistingPids = Application.CaptureExistingProcessIds("ping", expectedPackageFamilyName: null);
-                Verify.IsNotNull(preExistingPids);
-                Verify.IsTrue(preExistingPids.Contains((uint)preExisting.Id), "Pre-existing helper PID should be captured in snapshot.");
+                var preExistingPids = new HashSet<uint> { (uint)preExisting.Id };
 
                 newlyLaunched = StartIdleHelperProcess();
-                using var found = Application.TryFindMatchingProcess(
+                Application.ProcessLookupStatus status = Application.TryFindSingleMatchingProcess(
                     expectedPackageFamilyName: null,
                     expectedProcessName: "ping",
-                    excludedProcessIds: preExistingPids);
+                    out Application.TrackedWindowProcess found,
+                    excludedProcessIds: preExistingPids,
+                    findProcesses: _ => new[] { Process.GetProcessById(preExisting.Id), Process.GetProcessById(newlyLaunched.Id) });
 
-                Verify.IsNotNull(found, "TryFindMatchingProcess should locate the newly spawned unpackaged process.");
-                Verify.AreEqual((uint)newlyLaunched.Id, found.ProcessId, "TryFindMatchingProcess must skip pre-existing PIDs and return only the newly started process.");
+                using (found)
+                {
+                    Verify.AreEqual(Application.ProcessLookupStatus.Found, status, "Should uniquely locate the newly spawned unpackaged process.");
+                    Verify.IsNotNull(found, "TryFindSingleMatchingProcess should return a handle for the newly spawned process.");
+                    Verify.AreEqual((uint)newlyLaunched.Id, found.ProcessId, "TryFindSingleMatchingProcess must skip pre-existing PIDs and return only the newly started process.");
 
-                Verify.IsTrue(found.TryTerminate(expectedPackageFamilyName: null, expectedProcessName: "ping"));
-                Verify.IsTrue(newlyLaunched.WaitForExit(5000), "Newly started process should exit after cleanup.");
-                Verify.IsFalse(preExisting.HasExited, "Pre-existing process must remain untouched.");
+                    Verify.IsTrue(found.TryTerminate(expectedPackageFamilyName: null, expectedProcessName: "ping"));
+                    Verify.IsTrue(newlyLaunched.WaitForExit(5000), "Newly started process should exit after cleanup.");
+                    Verify.IsFalse(preExisting.HasExited, "Pre-existing process must remain untouched.");
+                }
             }
             finally
             {
