@@ -9246,13 +9246,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
             Verify.IsTrue(ItemHasSelectionIndicator(navView, "Parent"), "Selection indicator should be on the collapsed parent before expand.");
 
-            // Expand the parent and replace its MenuItemsSource with a fresh collection containing childItem so a new
-            // child container is prepared via OnRepeaterElementPrepared after m_isSelectionChangedPending is false.
+            // Reset the collapsed parent's MenuItemsSource before expanding so the child container force-realized by
+            // RaiseSelectionChangedEvent is cleared while the child repeater is still collapsed (leaving no realized
+            // child for ShowHideChildrenItemsRepeater to light up on expand).
+            RunOnUIThread.Execute(() =>
+            {
+                parentItem.Children = new ObservableCollection<Category> { childItem };
+                parentContainer.MenuItemsSource = parentItem.Children;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(navView.ContainerFromMenuItem(childItem), "Child container should be unrealized before expand.");
+            });
+            Verify.IsTrue(ItemHasSelectionIndicator(navView, "Parent"), "Selection indicator should remain on the collapsed parent before expand.");
+
+            // Now expand: ShowHideChildrenItemsRepeater sees no realized child container, so only
+            // OnSelectedItemLayoutUpdated (running after m_isSelectionChangedPending is false) can move the indicator.
             RunOnUIThread.Execute(() =>
             {
                 parentContainer.IsExpanded = true;
-                parentItem.Children = new ObservableCollection<Category> { childItem };
-                parentContainer.MenuItemsSource = parentItem.Children;
             });
             DrainLowPriorityDispatcherWork(navView);
 
