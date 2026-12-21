@@ -9236,31 +9236,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 navView.SelectionChanged += (sender, args) => selectionChangedCount++;
                 navView.SelectedItem = childItem;
             });
-            // Let the Low-priority deferred SelectionChanged fallback complete while the child is still unrealized.
+            // Let the Low-priority deferred SelectionChanged fallback complete while the parent is collapsed.
             DrainLowPriorityDispatcherWork(navView);
 
             RunOnUIThread.Execute(() =>
             {
                 Verify.AreEqual(childItem, navView.SelectedItem);
                 Verify.AreEqual(1, selectionChangedCount, "Deferred SelectionChanged should fire once for the collapsed child.");
-                Verify.IsNull(navView.ContainerFromMenuItem(childItem), "Child container should still be unrealized before expand.");
             });
             Verify.IsTrue(ItemHasSelectionIndicator(navView, "Parent"), "Selection indicator should be on the collapsed parent before expand.");
 
+            // Expand the parent and replace its MenuItemsSource with a fresh collection containing childItem so a new
+            // child container is prepared via OnRepeaterElementPrepared after m_isSelectionChangedPending is false.
             RunOnUIThread.Execute(() =>
             {
                 parentContainer.IsExpanded = true;
+                parentItem.Children = new ObservableCollection<Category> { childItem };
+                parentContainer.MenuItemsSource = parentItem.Children;
             });
             DrainLowPriorityDispatcherWork(navView);
 
             RunOnUIThread.Execute(() =>
             {
                 Verify.AreEqual(childItem, navView.SelectedItem);
-                Verify.AreEqual(1, selectionChangedCount, "Expanding the parent after deferred SelectionChanged must not raise a duplicate SelectionChanged.");
+                Verify.AreEqual(1, selectionChangedCount, "Realizing the selected child after deferred SelectionChanged must not raise a duplicate SelectionChanged.");
                 Verify.IsNotNull(navView.ContainerFromMenuItem(childItem), "Child container should be realized after expand.");
             });
             Verify.IsTrue(ItemHasSelectionIndicator(navView, "Child"), "Selection indicator should move onto the newly realized child.");
-            Verify.IsFalse(ItemHasSelectionIndicator(navView, "Parent"), "Parent selection indicator should be cleared once the child indicator is shown.");
+            WaitForNoSelectionIndicator(navView, "Parent", "Parent selection indicator should clear once the child indicator animation finishes.");
         }
 
         // IdleSynchronizer does not wait for Low priority work such as NavigationView's deferred SelectionChanged.

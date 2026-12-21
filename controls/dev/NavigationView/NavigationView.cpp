@@ -6496,10 +6496,12 @@ void NavigationView::OnSelectedItemLayoutUpdated(const winrt::IInspectable& send
         // The Low-priority fallback may already have completed SelectionChanged before this container finished
         // realizing (for example, selecting a child while its parent is expanding, or expanding a collapsed parent
         // whose child was already selected). Move the selection indicator to the newly realized visible container
-        // without raising a duplicate SelectionChanged event.
+        // without raising a duplicate SelectionChanged event. Guard with m_selectionChangeGeneration because
+        // container lookup can invoke app ItemsSourceView.IndexOf and re-entrantly clear or redirect selection.
+        const auto generation = m_selectionChangeGeneration;
         if (auto const nvi = NavigationViewItemOrSettingsContentFromData(selectedItem))
         {
-            if (IsVisible(nvi))
+            if (m_selectionChangeGeneration == generation && IsVisible(nvi))
             {
                 AnimateSelectionChanged(nvi);
             }
