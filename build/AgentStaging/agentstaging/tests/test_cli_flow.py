@@ -125,6 +125,9 @@ class ValidationFlowTests(unittest.TestCase):
         commit(self.repo, "controls/dev/InfoBadge/InfoBadge.cpp", "Main change (#911)")
         git(self.repo, "checkout", "-q", "staging")
         commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Staging change (#912)")
+        # Validated before the sync: only the sync merge itself is in the window.
+        staging_parent = git(self.repo, "rev-parse", "HEAD")
+        self.store.update("state", "pipeline", lambda v: dict(v, lkgSha=staging_parent))
         merge = subprocess.run(["git", "merge", "--no-ff", "-m", "Merge main into staging/agentic_signoff (2 commits)",
                                 "mainline"], cwd=self.repo, capture_output=True, text=True)
         self.assertNotEqual(merge.returncode, 0)  # NumberBox.cpp conflicts
@@ -132,6 +135,7 @@ class ValidationFlowTests(unittest.TestCase):
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-q", "--no-edit")
         _, plan = self.plan(git(self.repo, "rev-parse", "HEAD"))
+        self.assertEqual([c["kind"] for c in plan["window"]], ["sync"])
         sync = [c for c in plan["window"] if c["kind"] == "sync"][0]
         self.assertEqual(sync["resolvedFiles"], ["controls/dev/NumberBox/NumberBox.cpp"])
         self.assertIn("*.NumberBoxTests.*", plan["selectors"])
