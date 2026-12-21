@@ -50,9 +50,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     "TryTerminate must refuse when neither package nor executable identity is configured.");
                 Verify.IsFalse(helper.HasExited, "Process must remain alive when no expected identity is provided.");
 
+                Verify.IsFalse(
+                    tracked.TryTerminate(expectedPackageFamilyName: null, expectedProcessName: "ping", expectedProcessPath: @"C:\UnrelatedDirectory\ping.exe"),
+                    "TryTerminate must reject a same-named executable running from a different directory.");
+                Verify.IsFalse(helper.HasExited, "Process from another directory must remain alive.");
+
                 Verify.IsTrue(
-                    tracked.TryTerminate(expectedPackageFamilyName: null, expectedProcessName: "ping"),
-                    "TryTerminate should terminate a process matching expectedProcessName.");
+                    tracked.TryTerminate(expectedPackageFamilyName: null, expectedProcessName: "ping", expectedProcessPath: tracked.ProcessPath),
+                    "TryTerminate should terminate a process matching expectedProcessName and expectedProcessPath.");
                 Verify.IsTrue(helper.WaitForExit(5000), "Helper process should exit after identity-verified termination.");
             }
             finally
