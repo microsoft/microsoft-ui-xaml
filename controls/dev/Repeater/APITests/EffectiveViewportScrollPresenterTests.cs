@@ -1653,6 +1653,58 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Verify.IsLessThan(Math.Abs(lastRealizationY - (-20.0)), 1.5,
                         $"Mixed-axis X-aligned reset followed by Y reversal must re-measure to RealizationRect.Y=-20 (observed {lastRealizationY}, step={step}).");
                 }
+
+                // 11. Inset origins (40,80) -> (40,120) + Y viewport change -> (0,120) (and transpose):
+                //     when EffectiveViewportChanged discards the idle axis's compensation, it also clears
+                //     that axis's reversal history so the final reversal back to 0 still re-measures cleanly.
+                foreach (bool transpose in new[] { false, true })
+                {
+                    int step = 0;
+                    double lastX = double.NaN;
+                    double lastY = double.NaN;
+                    ItemsRepeater repeater = null;
+                    var layout = new MockVirtualizingLayout
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            if (context.RealizationRect.Width > 0 && context.RealizationRect.Height > 0)
+                            {
+                                step++;
+                                lastX = context.RealizationRect.X;
+                                lastY = context.RealizationRect.Y;
+                                if (step == 1)
+                                {
+                                    context.LayoutOrigin = transpose ? new Point(80, 40) : new Point(40, 80);
+                                }
+                                else if (step == 2)
+                                {
+                                    context.LayoutOrigin = transpose ? new Point(120, 40) : new Point(40, 120);
+                                    repeater.Margin = transpose ? new Thickness(50, 20, 0, 0) : new Thickness(20, 50, 0, 0);
+                                }
+                                else
+                                {
+                                    context.LayoutOrigin = transpose ? new Point(120, 0) : new Point(0, 120);
+                                }
+                            }
+                            return new Size(600, 600);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                    };
+                    repeater = new ItemsRepeater
+                    {
+                        HorizontalCacheLength = 0,
+                        VerticalCacheLength = 0,
+                        Layout = layout,
+                        Margin = new Thickness(20, 20, 0, 0),
+                    };
+                    var panel = new Grid { Width = 700, Height = 700 };
+                    panel.Children.Add(repeater);
+                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
+                    Content.UpdateLayout();
+
+                    Verify.IsGreaterThanOrEqual(step, 4,
+                        $"Mixed-callback idle-axis discard (transpose={transpose}) must not suppress the final reversal (expected step >= 4, observed {step}).");
+                }
             });
         }
 

@@ -582,6 +582,7 @@ void ViewportManager::OnOwnerArranged()
 
     ResetExpectedViewportShift();
 
+    bool resetAny = false;
     if (m_unshiftableShift.X != 0.0f || m_unshiftableShift.Y != 0.0f)
     {
         double horizontalOffset{};
@@ -610,7 +611,7 @@ void ViewportManager::OnOwnerArranged()
             if (resetX)
             {
                 m_lastUnshiftableShiftContribution.X = 0.0f;
-                if (m_pendingViewportShift.X == 0.0f)
+                if (m_pendingViewportShift == winrt::Point{})
                 {
                     m_lastUnfulfilledViewportShift.X = 0.0f;
                 }
@@ -618,20 +619,21 @@ void ViewportManager::OnOwnerArranged()
             if (resetY)
             {
                 m_lastUnshiftableShiftContribution.Y = 0.0f;
-                if (m_pendingViewportShift.Y == 0.0f)
+                if (m_pendingViewportShift == winrt::Point{})
                 {
                     m_lastUnfulfilledViewportShift.Y = 0.0f;
                 }
             }
             TryInvalidateMeasure();
+            resetAny = true;
         }
     }
 
-    // Once both axes have settled with no pending shift, clear reversal history so a later
-    // unrelated layout change at the same scroll offset still receives its follow-up measure pass.
-    // Waiting until both axes are idle preserves the other axis's history across staggered
-    // alternating cycles like (40,0) -> (0,40) -> (-40,0) -> (0,-40).
-    if (m_pendingViewportShift == winrt::Point{})
+    // Once both axes have settled with no pending shift and no corrective pass scheduled, clear
+    // reversal history so a later unrelated layout change at the same scroll offset still receives
+    // its follow-up measure pass. Waiting until both axes are idle preserves the other axis's
+    // history across staggered alternating cycles like (40,0) -> (0,40) -> (-40,0) -> (0,-40).
+    if (!resetAny && m_pendingViewportShift == winrt::Point{})
     {
         ResetLastUnfulfilledViewportShift();
         m_lastUnshiftableShiftContribution = {};
@@ -1084,10 +1086,14 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
 
     bool suppressedUnshiftableX = false;
     bool suppressedUnshiftableY = false;
+    float consumedPendingX = 0.0f;
+    float consumedPendingY = 0.0f;
     if (m_pendingViewportShift != emptyPoint)
     {
         const float pendingX = m_pendingViewportShift.X;
         const float pendingY = m_pendingViewportShift.Y;
+        consumedPendingX = pendingX;
+        consumedPendingY = pendingY;
 
         // When the scroller did not move an axis (e.g., ScrollPresenter skips anchoring during Animation,
         // or anchoring is disabled), break equal-and-opposite extent oscillations across a realization edge.
@@ -1139,10 +1145,18 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
         if (resetUnshiftableX)
         {
             m_lastUnshiftableShiftContribution.X = 0.0f;
+            if (consumedPendingX == 0.0f)
+            {
+                m_lastUnfulfilledViewportShift.X = 0.0f;
+            }
         }
         if (resetUnshiftableY)
         {
             m_lastUnshiftableShiftContribution.Y = 0.0f;
+            if (consumedPendingY == 0.0f)
+            {
+                m_lastUnfulfilledViewportShift.Y = 0.0f;
+            }
         }
         invalidateMeasure = true;
     }
