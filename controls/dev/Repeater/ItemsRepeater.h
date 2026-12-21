@@ -96,6 +96,7 @@ public:
     winrt::Point LayoutOrigin() const { return m_layoutOrigin; }
     void LayoutOrigin(winrt::Point value) { m_layoutOrigin = value; }
     bool IsLayoutInProgress() const { return m_isLayoutInProgress; }
+    bool IsProcessingCollectionChange() const { return m_processingItemsSourceChange != nullptr; }
 
     // Pinning APIs
     void PinElement(winrt::UIElement const& element);
@@ -144,7 +145,6 @@ private:
     void EnsureDefaultLayoutState();
 
     winrt::VirtualizingLayoutContext GetLayoutContext();
-    bool IsProcessingCollectionChange() const { return m_processingItemsSourceChange != nullptr; }
 
     winrt::IIterable<winrt::DependencyObject> CreateChildrenInTabFocusOrderIterable();
 

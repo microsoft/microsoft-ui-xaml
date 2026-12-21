@@ -162,7 +162,7 @@ private:
 
     // Force realization functions
     winrt::NavigationViewItemBase ResolveContainerForItem(const winrt::IInspectable& item);
-    void RecycleContainer(const winrt::UIElement& container);
+    void RecycleContainer(const winrt::UIElement& container, const winrt::UIElement& parent = nullptr);
 
     void OnFlyoutClosing(const winrt::IInspectable& sender, const winrt::FlyoutBaseClosingEventArgs& args);
 
