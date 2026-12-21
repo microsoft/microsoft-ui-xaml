@@ -1604,6 +1604,55 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Verify.IsLessThanOrEqual(step, 4,
                         $"Staggered two-axis cycle (40,0) -> (0,40) -> (-40,0) -> (0,-40) must settle cleanly (observed {step} measures).");
                 }
+
+                // 10. Viewport flush on X (0) and inset on Y (-20): shifts (-40,-80) (origin 40,80),
+                //     zero-shift pass (where X aligns with offset=0), then Y reversal back to origin (40,0)
+                //     must NOT suppress Y without reconciliation; final RealizationRect.Y must settle at -20.
+                {
+                    int step = 0;
+                    double lastRealizationY = double.NaN;
+                    var layout = new MockVirtualizingLayout
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            if (context.RealizationRect.Width > 0 && context.RealizationRect.Height > 0)
+                            {
+                                step++;
+                                lastRealizationY = context.RealizationRect.Y;
+                                if (step == 1)
+                                {
+                                    context.LayoutOrigin = new Point(40, 80);
+                                }
+                                else if (step == 2)
+                                {
+                                    // Zero-shift pass while X aligns with scroll offset 0.
+                                    context.LayoutOrigin = new Point(40, 80);
+                                }
+                                else
+                                {
+                                    // Reversal of Y back to 0 must still receive its corrective measure pass.
+                                    context.LayoutOrigin = new Point(40, 0);
+                                }
+                            }
+                            return new Size(600, 600);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                    };
+                    var repeater = new ItemsRepeater
+                    {
+                        HorizontalCacheLength = 0,
+                        VerticalCacheLength = 0,
+                        Layout = layout,
+                        Margin = new Thickness(0, 20, 0, 0),
+                    };
+                    var panel = new Grid { Width = 700, Height = 700 };
+                    panel.Children.Add(repeater);
+                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
+                    Content.UpdateLayout();
+
+                    Verify.IsLessThan(Math.Abs(lastRealizationY - (-20.0)), 1.5,
+                        $"Mixed-axis X-aligned reset followed by Y reversal must re-measure to RealizationRect.Y=-20 (observed {lastRealizationY}, step={step}).");
+                }
             });
         }
 

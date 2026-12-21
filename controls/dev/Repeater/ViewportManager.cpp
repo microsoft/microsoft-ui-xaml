@@ -582,7 +582,6 @@ void ViewportManager::OnOwnerArranged()
 
     ResetExpectedViewportShift();
 
-    bool resetUnshiftable = false;
     if (m_unshiftableShift.X != 0.0f || m_unshiftableShift.Y != 0.0f)
     {
         double horizontalOffset{};
@@ -599,23 +598,40 @@ void ViewportManager::OnOwnerArranged()
             verticalOffset = scrollPresenter.VerticalOffset();
         }
 
-        if ((m_unshiftableShift.X != 0.0f && std::abs(m_visibleWindow.X - horizontalOffset) < 1.0) ||
-            (m_unshiftableShift.Y != 0.0f && std::abs(m_visibleWindow.Y - verticalOffset) < 1.0))
+        const bool resetX = m_unshiftableShift.X != 0.0f && std::abs(m_visibleWindow.X - horizontalOffset) < 1.0;
+        const bool resetY = m_unshiftableShift.Y != 0.0f && std::abs(m_visibleWindow.Y - verticalOffset) < 1.0;
+        if (resetX || resetY)
         {
-            // Reset m_unshiftableShift & trigger measure path. This situation arises for example when the first item
-            // in a collection is removed and the layout origin is increased.
-            resetUnshiftable = true;
-            ResetUnshiftableShift();
+            // Reset m_unshiftableShift per axis & trigger measure path. This situation arises for example
+            // when the first item in a collection is removed and the layout origin is increased.
+            SetUnshiftableShift(
+                resetX ? 0.0f : m_unshiftableShift.X,
+                resetY ? 0.0f : m_unshiftableShift.Y);
+            if (resetX)
+            {
+                m_lastUnshiftableShiftContribution.X = 0.0f;
+                if (m_pendingViewportShift.X == 0.0f)
+                {
+                    m_lastUnfulfilledViewportShift.X = 0.0f;
+                }
+            }
+            if (resetY)
+            {
+                m_lastUnshiftableShiftContribution.Y = 0.0f;
+                if (m_pendingViewportShift.Y == 0.0f)
+                {
+                    m_lastUnfulfilledViewportShift.Y = 0.0f;
+                }
+            }
             TryInvalidateMeasure();
         }
     }
 
-    // Once both axes have settled with no pending shift (and without an active
-    // m_unshiftableShift), clear history so a later unrelated layout change at the same
-    // scroll offset still receives its follow-up measure pass.
+    // Once both axes have settled with no pending shift, clear reversal history so a later
+    // unrelated layout change at the same scroll offset still receives its follow-up measure pass.
     // Waiting until both axes are idle preserves the other axis's history across staggered
     // alternating cycles like (40,0) -> (0,40) -> (-40,0) -> (0,-40).
-    if (!resetUnshiftable && m_pendingViewportShift == winrt::Point{})
+    if (m_pendingViewportShift == winrt::Point{})
     {
         ResetLastUnfulfilledViewportShift();
         m_lastUnshiftableShiftContribution = {};
