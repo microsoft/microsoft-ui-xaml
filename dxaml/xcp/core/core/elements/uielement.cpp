@@ -3941,14 +3941,14 @@ CUIElement::Measure(XSIZEF availableSize)
 
     bool hasMaxWidth = false;
 
-    // lets check if the element has width bounds
-	if (this->OfTypeByIndex<KnownTypeIndex::FrameworkElement>())
-	{
-		CFrameworkElement* parent = static_cast<CFrameworkElement*>(this);
-		XFLOAT maxWidth = parent->m_pLayoutProperties->m_eMaxWidth;
+    // Check whether the element has an explicit (finite) MaxWidth. The default is +Infinity.
+    if (OfTypeByIndex<KnownTypeIndex::FrameworkElement>())
+    {
+        const CFrameworkElement* frameworkElement = static_cast<CFrameworkElement*>(this);
 
-		hasMaxWidth = !DirectUI::FloatUtil::IsNaN(maxWidth);
-	}
+        hasMaxWidth = frameworkElement->m_pLayoutProperties != nullptr
+            && _finite(frameworkElement->m_pLayoutProperties->m_eMaxWidth);
+    }
 
     // remember whether we need to set this value back
     wasInNonClippingTree = pLayoutManager->GetIsInNonClippingTree();
