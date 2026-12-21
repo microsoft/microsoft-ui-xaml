@@ -146,6 +146,10 @@ Describe 'Use-ProbeSources' {
     $unmerged = (& git -C $repo rev-parse HEAD).Trim()
     Invoke-TestGit checkout -q staging
 
+    It 'rejects a probe commit that is not a full commit id' {
+        { & $useSources -Sha "$($probed.Substring(0, 7))'; exit 0; '" -RepoDir $repo 6>$null } | Should Throw
+    }
+
     It 'refuses a commit that is not on the checked-out history' {
         { & $useSources -Sha $unmerged -RepoDir $repo 6>$null } | Should Throw
     }

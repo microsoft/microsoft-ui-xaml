@@ -114,15 +114,20 @@ extends:
           submodules: false
 
         - pwsh: |
-            $sha = '${{ parameters.sha }}'.Trim()
-            if (-not $sha) { throw 'No probe commit.' }
+            # Parameters arrive as data (env), never as script text. Every later stage depends on this check.
+            $sha = "$env:PROBE_SHA".Trim().ToLowerInvariant()
+            if ($sha -notmatch '^[0-9a-f]{40}$') { throw "The probe commit must be a full 40-character commit id." }
             $actual = '$(Build.SourceVersion)'
             git merge-base --is-ancestor $sha $actual
             if ($LASTEXITCODE -ne 0) {
               throw "Probe commit $sha is not $actual or one of its ancestors. Queue the run on the staging head."
             }
-            Write-Host "Probing $sha (tools from $actual) for incident ${{ parameters.incidentId }} on ${{ parameters.archs }}."
+            Write-Host "Probing $sha (tools from $actual) for incident $env:PROBE_INCIDENT on $env:PROBE_ARCHS."
           displayName: Check the probe commit
+          env:
+            PROBE_SHA: ${{ parameters.sha }}
+            PROBE_INCIDENT: ${{ parameters.incidentId }}
+            PROBE_ARCHS: ${{ parameters.archs }}
 
         - task: PowerShell@2
           name: plan

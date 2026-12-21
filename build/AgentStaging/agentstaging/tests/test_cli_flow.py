@@ -514,6 +514,28 @@ class ValidationFlowTests(unittest.TestCase):
         # #723 and its parent #722, then #721, whose parent is the LKG (assumed to pass, not probed).
         self.assertEqual([p["sha"] for p in json.loads(out.read_text())["probes"]], [head, second, first])
 
+    def test_probe_record_confirms_while_a_revert_is_pending_and_reevaluates(self):
+        first = commit(self.repo, "src/a.cpp", "Change (#731)")
+        second = commit(self.repo, "src/b.cpp", "Change (#732)")
+        third = commit(self.repo, "src/c.cpp", "Change (#733)")
+        head = commit(self.repo, "src/d.cpp", "Change (#734)")
+        plan_path, _ = self.plan(head)
+        self.finish(plan_path, 620, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})
+        incident_id = self.store.list("incidents")[0][0]
+        # A second failure while frozen proposes a revert before the probes finish.
+        self.store.update("incidents", incident_id, lambda v: dict(v, state="revert-pending"))
+
+        def record(sha, result):
+            code, _ = self.cli("probe-record", "--incident", incident_id, "--sha", sha, "--result", result)
+            self.assertEqual(code, 0)
+            return self.store.get("incidents", incident_id).value
+
+        record(first, "pass")
+        value = record(second, "fail")
+        self.assertEqual((value["state"], value["culprits"]), ("revert-pending", [732]))
+        # A later pass means #732's failure was fixed inside the window: the search continues and the verdict clears.
+        self.assertEqual(record(third, "pass")["culprits"], [])
+
     def test_replayed_actions_keep_an_operator_resume(self):
         from agentstaging.executor import Executor
 

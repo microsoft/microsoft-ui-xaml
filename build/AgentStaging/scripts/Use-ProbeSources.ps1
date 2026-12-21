@@ -12,8 +12,8 @@ commit or one of its ancestors (a commit already on staging). Windows PowerShell
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$Sha,
+    # From the environment so pipeline parameters are never script text.
+    [string]$Sha = $env:PROBE_SHA,
     [string]$RepoDir = '.'
 )
 
@@ -23,6 +23,13 @@ function Set-InfraReason([string]$reason)
 {
     # Read by Write-LegResult.ps1: the job's failure is infrastructure, not a build error in the probed commit.
     Write-Host "##vso[task.setvariable variable=STAGING_INFRA_REASON]$reason"
+}
+
+$Sha = "$Sha".Trim().ToLowerInvariant()
+if ($Sha -notmatch '^[0-9a-f]{40}$')
+{
+    Set-InfraReason 'the probe commit is not a full commit id'
+    throw 'The probe commit must be a full 40-character commit id.'
 }
 
 function Invoke-Git
@@ -57,15 +64,12 @@ try
 
     Invoke-Git -c advice.detachedHead=false checkout --quiet --force --detach $target | Out-Null
     Invoke-Git checkout $tools -- build/AgentStaging | Out-Null
+    # Fail closed: building with a submodule from another commit would record a result against the wrong sources.
+    Invoke-Git submodule update --init --recursive | Out-Host
 }
 catch
 {
     Set-InfraReason "could not switch to the probed commit's sources: $($_.Exception.Message -replace '[\r\n]+', ' ')"
     throw
-}
-try { Invoke-Git submodule update --init --recursive | Out-Host }
-catch
-{
-    Write-Host "##vso[task.logissue type=warning]Submodules could not be updated to $target; continuing with the checked-out submodules."
 }
 Write-Host "Product sources at $target; build\AgentStaging at $tools."

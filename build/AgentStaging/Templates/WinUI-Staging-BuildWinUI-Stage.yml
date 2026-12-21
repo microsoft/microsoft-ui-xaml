@@ -230,10 +230,11 @@ stages:
     - ${{ if ne(parameters.sourceSha, '') }}:
       - task: PowerShell@2
         displayName: 'Use the probed commit''s sources'
+        env:
+          PROBE_SHA: ${{ parameters.sourceSha }}
         inputs:
           targetType: filePath
           filePath: build\AgentStaging\scripts\Use-ProbeSources.ps1
-          arguments: -Sha '${{ parameters.sourceSha }}'
           workingDirectory: $(Build.SourcesDirectory)
 
     # This is a temporarily workaround to avoid getting non-fatal "folder C:\__t\NativeCompilerPrefast not found"
