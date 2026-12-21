@@ -1359,6 +1359,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
             string expectedProcessName = GetExpectedProcessName();
             HashSet<uint> preExistingPids = CaptureExistingProcessIds(expectedProcessName, expectedPackageFamilyName: null);
+            if (preExistingPids == null)
+            {
+                throw new LaunchCleanupException(
+                    $"Unable to capture pre-launch process snapshot for unpackaged application '{expectedProcessName}'.");
+            }
 
             TrackedWindowProcess newAppProcess = null;
             bool succeeded = false;
@@ -1381,15 +1386,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                     Stopwatch sw = Stopwatch.StartNew();
                     while (sw.Elapsed < SlowLaunchGraceTimeout)
                     {
-                        if (launchWaiter.TryWait(SlowLaunchPollInterval))
-                        {
-                            window = launchWaiter.Source;
-                            break;
-                        }
-
-                        if (newAppProcess == null && preExistingPids != null)
+                        if (newAppProcess == null)
                         {
                             TryFindSingleMatchingProcess(null, expectedProcessName, out newAppProcess, preExistingPids);
+                        }
+
+                        if (launchWaiter.TryWait(SlowLaunchPollInterval))
+                        {
+                            UIObject candidate = launchWaiter.Source;
+                            if (newAppProcess == null)
+                            {
+                                TryFindSingleMatchingProcess(null, expectedProcessName, out newAppProcess, preExistingPids);
+                            }
+
+                            if (newAppProcess != null)
+                            {
+                                if (WindowBelongsToProcess(candidate, newAppProcess.ProcessId))
+                                {
+                                    window = candidate;
+                                    break;
+                                }
+                            }
+                            else if (!WindowBelongsToAnyProcess(candidate, preExistingPids))
+                            {
+                                window = candidate;
+                                break;
+                            }
                         }
 
                         if (newAppProcess != null)
@@ -1410,7 +1432,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                         }
                         else if (sw.Elapsed >= UnpackagedProcessDiscoveryTimeout)
                         {
-                            if (UIObject.Root.Children.TryFind(_windowCondition, out UIObject fallbackWindow))
+                            if (UIObject.Root.Children.TryFind(_windowCondition, out UIObject fallbackWindow) &&
+                                !WindowBelongsToAnyProcess(fallbackWindow, preExistingPids))
                             {
                                 window = fallbackWindow;
                             }
@@ -1464,9 +1487,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                 {
                     try
                     {
-                        if (newAppProcess == null && preExistingPids != null)
+                        if (newAppProcess == null)
                         {
-                            TryFindSingleMatchingProcess(null, expectedProcessName, out newAppProcess, preExistingPids);
+                            ProcessLookupStatus finalLookup = TryFindSingleMatchingProcess(
+                                null,
+                                expectedProcessName,
+                                out newAppProcess,
+                                preExistingPids);
+                            if (finalLookup == ProcessLookupStatus.Ambiguous || finalLookup == ProcessLookupStatus.LookupFailed)
+                            {
+                                throw new LaunchCleanupException(
+                                    $"Unable to unambiguously identify newly started unpackaged process '{expectedProcessName}' for cleanup (status: {finalLookup}).");
+                            }
                         }
 
                         if (newAppProcess != null && !newAppProcess.HasExited)
@@ -1503,6 +1535,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             string expectedPackageFamilyName = GetExpectedPackageFamilyName();
             string expectedProcessName = GetExpectedProcessName();
             HashSet<uint> preExistingPids = CaptureExistingProcessIds(expectedProcessName, expectedPackageFamilyName);
+            if (preExistingPids == null)
+            {
+                throw new LaunchCleanupException(
+                    $"Unable to capture pre-launch process snapshot for UWP application '{expectedProcessName}'.");
+            }
 
             try
             {
@@ -1510,12 +1547,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             }
             catch
             {
-                if (preExistingPids != null &&
-                    TryFindSingleMatchingProcess(
-                        expectedPackageFamilyName,
-                        expectedProcessName,
-                        out TrackedWindowProcess orphanedUwpProcess,
-                        preExistingPids) == ProcessLookupStatus.Found)
+                ProcessLookupStatus lookupStatus = TryFindSingleMatchingProcess(
+                    expectedPackageFamilyName,
+                    expectedProcessName,
+                    out TrackedWindowProcess orphanedUwpProcess,
+                    preExistingPids);
+                if (lookupStatus == ProcessLookupStatus.Ambiguous || lookupStatus == ProcessLookupStatus.LookupFailed)
+                {
+                    throw new LaunchCleanupException(
+                        $"Unable to unambiguously identify newly activated UWP process '{expectedProcessName}' for cleanup (status: {lookupStatus}).");
+                }
+
+                if (lookupStatus == ProcessLookupStatus.Found)
                 {
                     using (orphanedUwpProcess)
                     {
@@ -1525,11 +1568,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                                 "UAPApp.Launch timed out while newly activated UWP process {0} ({1}) is still starting; waiting for its window before terminating.",
                                 orphanedUwpProcess.ProcessId,
                                 orphanedUwpProcess.ProcessName);
-                            UIObject lateWindow = WaitForWindowOrProcessExit(
-                                () => UIObject.Root.Children.TryFind(topLevelWindowCondition, out UIObject found) ? found : null,
-                                () => orphanedUwpProcess.HasExited,
-                                SlowLaunchGraceTimeout,
-                                SlowLaunchPollInterval);
+                            UIObject lateWindow = null;
+                            try
+                            {
+                                lateWindow = WaitForWindowOrProcessExit(
+                                    () => TryFindMatchingUwpCoreWindow(topLevelWindowCondition, orphanedUwpProcess.ProcessId),
+                                    () => orphanedUwpProcess.HasExited,
+                                    SlowLaunchGraceTimeout,
+                                    SlowLaunchPollInterval);
+                            }
+                            catch (Exception ex) when (ex is COMException || ex is ElementNotAvailableException || ex is TimeoutException)
+                            {
+                                Log.Warning(
+                                    "Transient UIA error while waiting for UWP process {0} window: {1}",
+                                    orphanedUwpProcess.ProcessId,
+                                    ex.Message);
+                            }
+
                             if (lateWindow != null)
                             {
                                 return lateWindow;
@@ -1555,6 +1610,51 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             }
         }
 
+        private UIObject TryFindMatchingUwpCoreWindow(UICondition topLevelWindowCondition, uint expectedProcessId)
+        {
+            if (!UIObject.Root.Children.TryFind(topLevelWindowCondition, out UIObject topLevelWindow))
+            {
+                return null;
+            }
+
+            if (WindowBelongsToProcess(topLevelWindow, expectedProcessId))
+            {
+                return topLevelWindow;
+            }
+
+            // On desktop, topLevelWindow is ApplicationFrameWindow; resolve its child CoreWindow belonging to the app PID.
+            if (topLevelWindow.Children.TryFind(
+                _windowCondition.AndWith(UICondition.Create(UIProperty.Get("ProcessId"), (int)expectedProcessId)),
+                out UIObject coreWindow) &&
+                WindowBelongsToProcess(coreWindow, expectedProcessId))
+            {
+                return coreWindow;
+            }
+
+            return null;
+        }
+
+        private static bool WindowBelongsToAnyProcess(UIObject window, HashSet<uint> processIds)
+        {
+            if (window == null || processIds == null || processIds.Count == 0)
+            {
+                return false;
+            }
+
+            try
+            {
+                IntPtr hwnd = window.NativeWindowHandle;
+                return hwnd != IntPtr.Zero &&
+                    NativeMethods.GetWindowThreadProcessId(hwnd, out uint actualPid) != 0 &&
+                    processIds.Contains(actualPid);
+            }
+            catch (Exception ex)
+            {
+                Log.Comment("WindowBelongsToAnyProcess: Unable to query window process ID: {0}", ex.Message);
+                return false;
+            }
+        }
+
         private UIObject LaunchNonUWPApp(out TrackedWindowProcess launchedProcess)
         {
             launchedProcess = null;
@@ -1565,6 +1665,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             string expectedPackageFamilyName = GetExpectedPackageFamilyName();
             string expectedProcessName = GetExpectedProcessName();
             HashSet<uint> preExistingPids = CaptureExistingProcessIds(expectedProcessName, expectedPackageFamilyName);
+            if (preExistingPids == null)
+            {
+                throw new LaunchCleanupException(
+                    $"Unable to capture pre-launch process snapshot for packaged desktop application '{expectedProcessName}'.");
+            }
 
             TrackedWindowProcess activatedProcess = null;
             uint activationPid = 0;
