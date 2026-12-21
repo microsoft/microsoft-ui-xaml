@@ -522,8 +522,13 @@ void FlowLayoutAlgorithm::Generate(
                 }
                 else
                 {
-                    // Fits in this row. put it in the previous position (clamp float underflow at line start to 0).
-                    MinorStart(currentBounds) = std::max(0.0f, MinorStart(previousElementBounds) - Minor(desiredSize) - static_cast<float>(minItemSpacing));
+                    // Fits in this row. For index-driven lines (bounded maxItemsPerLine), clamp tiny
+                    // float-rounding underflow at line start to 0 while preserving negative offsets for
+                    // unbounded layouts so backward generation terminates cleanly outside the viewport.
+                    const float previousMinorStart = MinorStart(previousElementBounds) - Minor(desiredSize) - static_cast<float>(minItemSpacing);
+                    MinorStart(currentBounds) = (maxItemsPerLine > 0 && maxItemsPerLine != std::numeric_limits<unsigned int>::max())
+                        ? std::max(0.0f, previousMinorStart)
+                        : previousMinorStart;
                     MajorStart(currentBounds) = lineOffset;
                     lineMajorSize = std::max(lineMajorSize, MajorSize(currentBounds));
                     lineNeedsReposition = MajorSize(previousElementBounds) != MajorSize(currentBounds);
