@@ -1369,16 +1369,26 @@ void NavigationView::OnRepeaterElementPrepared(const winrt::ItemsRepeater& ir, c
 
             // A new or recycled container (e.g. after a PaneDisplayMode switch re-sources the repeaters) doesn't know
             // whether its item is selected or an ancestor of the selected item, so recompute both flags from the
-            // selection model in one pass. Sync IsSelected before hooking revokers so stale state from a recycled item
-            // neither leaks nor fires spurious selection-model updates, while preserving explicit IsSelected bindings.
+            // selection model in one pass. Sync IsSelected before hooking revokers so stale state neither leaks
+            // nor fires spurious selection-model updates, while preserving both {Binding} and compiled {x:Bind}
+            // IsSelected bindings (recycled stale IsSelected is already cleared in GetElementCore before ProcessBindings).
             const bool isInMenuTree = IsContainerInMenuItemsTree(nvi);
-            const auto selectionState = isInMenuTree ? ComputePreparedContainerSelectionState(nvi) : PreparedContainerSelectionState{};
+            auto selectionState = isInMenuTree ? ComputePreparedContainerSelectionState(nvi, ir, args.Index()) : PreparedContainerSelectionState{};
 
             if (item && item != nvi && isInMenuTree && !nvi.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()))
             {
-                if (nvi.IsSelected() != selectionState.isSelected)
+                const bool hasCompiledBindings = CachedVisualTreeHelpers::GetDataTemplateComponent(nvi) != nullptr;
+                const bool shouldUpdateIsSelected = hasCompiledBindings
+                    ? (selectionState.isSelected && !nvi.IsSelected())
+                    : (nvi.IsSelected() != selectionState.isSelected);
+                if (shouldUpdateIsSelected)
                 {
+                    const auto generation = m_selectionChangeGeneration;
                     nvi.IsSelected(selectionState.isSelected);
+                    if (m_selectionChangeGeneration != generation)
+                    {
+                        selectionState = ComputePreparedContainerSelectionState(nvi, ir, args.Index());
+                    }
                 }
             }
 
@@ -2975,32 +2985,59 @@ void NavigationView::UpdateIsChildSelected(const winrt::IndexPath& prevIP, const
     }
 }
 
-NavigationView::PreparedContainerSelectionState NavigationView::ComputePreparedContainerSelectionState(const winrt::NavigationViewItem& nvi)
+NavigationView::PreparedContainerSelectionState NavigationView::ComputePreparedContainerSelectionState(
+    const winrt::NavigationViewItem& nvi,
+    const winrt::ItemsRepeater& ir,
+    int preparedIndex)
 {
     PreparedContainerSelectionState state{};
-    auto const selectedIndex = m_selectionModel.SelectedIndex();
-    // Only consider paths that still resolve to SelectedItem: the selection model's path can be stale
-    // (e.g. SelectedItem was cleared or set outside the menu while the old selection had no realized container).
-    auto const selectedItem = SelectedItem();
-    if (selectedItem && selectedIndex && selectedIndex.GetSize() >= 2 && m_selectionModel.SelectedItem() == selectedItem)
+
+    // Resolve the container's index path BEFORE snapshotting m_selectionModel/SelectedItem so
+    // any app callback triggered during path resolution cannot leave us comparing a stale snapshot.
+    // For Top primary/overflow repeaters, map preparedIndex directly to the original source index
+    // instead of round-tripping through IndexOf(item) (which collides on duplicate item references).
+    winrt::IndexPath ip{ nullptr };
+    if (ir && ir == m_topNavRepeater.get())
     {
-        auto const ip = GetIndexPathForContainer(nvi);
-        if (ip.GetSize() >= 2)
+        const int originalIndex = m_topDataProvider.ConvertIndexToOriginalIndex(preparedIndex, NavigationViewSplitVectorID::PrimaryList);
+        if (originalIndex != s_itemNotFound)
         {
-            if (ip.CompareTo(selectedIndex) == 0)
+            ip = IndexPath::CreateFromIndices(std::vector<int>{ c_mainMenuBlockIndex, originalIndex });
+        }
+    }
+    else if (ir && ir == m_topNavRepeaterOverflowView.get())
+    {
+        const int originalIndex = m_topDataProvider.ConvertIndexToOriginalIndex(preparedIndex, NavigationViewSplitVectorID::OverflowList);
+        if (originalIndex != s_itemNotFound)
+        {
+            ip = IndexPath::CreateFromIndices(std::vector<int>{ c_mainMenuBlockIndex, originalIndex });
+        }
+    }
+    else
+    {
+        ip = GetIndexPathForContainer(nvi);
+    }
+
+    auto const selectedIndex = m_selectionModel.SelectedIndex();
+    auto const selectedItem = SelectedItem();
+    // Use value-aware SelectionModel::IsSelectedItem so boxed value types (e.g. List<int>) match reliably.
+    if (ip && ip.GetSize() >= 2 &&
+        selectedItem && selectedIndex && selectedIndex.GetSize() >= 2 &&
+        winrt::get_self<SelectionModel>(m_selectionModel)->IsSelectedItem(selectedItem))
+    {
+        if (ip.CompareTo(selectedIndex) == 0)
+        {
+            state.isSelected = true;
+        }
+        else if (ip.GetSize() < selectedIndex.GetSize())
+        {
+            state.isChildSelected = true;
+            for (int i = 0; i < ip.GetSize(); i++)
             {
-                state.isSelected = true;
-            }
-            else if (ip.GetSize() < selectedIndex.GetSize())
-            {
-                state.isChildSelected = true;
-                for (int i = 0; i < ip.GetSize(); i++)
+                if (ip.GetAt(i) != selectedIndex.GetAt(i))
                 {
-                    if (ip.GetAt(i) != selectedIndex.GetAt(i))
-                    {
-                        state.isChildSelected = false;
-                        break;
-                    }
+                    state.isChildSelected = false;
+                    break;
                 }
             }
         }

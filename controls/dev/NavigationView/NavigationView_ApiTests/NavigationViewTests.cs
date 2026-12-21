@@ -7563,6 +7563,93 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
             }
 
+            // Boxed value-type source (List<int>) must keep IsSelected == true across Left -> LeftCompact -> Top switches.
+            var intLoadedEvent = new ManualResetEvent(false);
+            NavigationView intNavView = null;
+            var intItems = new List<int> { 42 };
+            RunOnUIThread.Execute(() =>
+            {
+                intNavView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+                    IsSettingsVisible = false,
+                    Width = 800,
+                    Height = 460,
+                    MenuItemsSource = intItems
+                };
+                intNavView.Loaded += (sender, args) => intLoadedEvent.Set();
+                Content = intNavView;
+            });
+            intLoadedEvent.WaitOne();
+            WaitForSelectionIndicatorAnimation();
+
+            RunOnUIThread.Execute(() => intNavView.SelectedItem = 42);
+            WaitForSelectionIndicatorAnimation();
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.LeftCompact, NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left })
+            {
+                RunOnUIThread.Execute(() => intNavView.PaneDisplayMode = mode);
+                WaitForSelectionIndicatorAnimation();
+                RunOnUIThread.Execute(() =>
+                {
+                    var container = intNavView.ContainerFromMenuItem(42) as NavigationViewItem;
+                    if (container == null || !container.IsSelected)
+                    {
+                        failures.Add($"List<int> mode={mode}: boxed int container lost IsSelected");
+                    }
+                });
+            }
+
+            // Duplicate object reference in Top mode: only the selected occurrence (index 0) must get IsSelected == true.
+            var dupLoadedEvent = new ManualResetEvent(false);
+            NavigationView dupNavView = null;
+            Category sharedCat = null;
+            RunOnUIThread.Execute(() =>
+            {
+                sharedCat = new Category("Shared", "S", "Icon", null, true);
+                var dupSource = new ObservableCollection<Category>
+                {
+                    sharedCat,
+                    new Category("Other", "O", "Icon", null, true),
+                    sharedCat
+                };
+                dupNavView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+                    IsSettingsVisible = false,
+                    Width = 800,
+                    Height = 460,
+                    MenuItemsSource = dupSource,
+                    MenuItemTemplate = (DataTemplate)XamlReader.Load(@"
+<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+  <NavigationViewItem Content='{Binding Content}'/>
+</DataTemplate>")
+                };
+                dupNavView.Loaded += (sender, args) => dupLoadedEvent.Set();
+                Content = dupNavView;
+            });
+            dupLoadedEvent.WaitOne();
+            WaitForSelectionIndicatorAnimation();
+
+            RunOnUIThread.Execute(() => dupNavView.SelectedItem = sharedCat);
+            WaitForSelectionIndicatorAnimation();
+            RunOnUIThread.Execute(() => dupNavView.PaneDisplayMode = NavigationViewPaneDisplayMode.Top);
+            WaitForSelectionIndicatorAnimation();
+            RunOnUIThread.Execute(() =>
+            {
+                var primaryRepeater = VisualTreeUtils.FindVisualChildByName(dupNavView, "TopNavMenuItemsHost") as ItemsRepeater;
+                Verify.IsNotNull(primaryRepeater);
+                var first = primaryRepeater.TryGetElement(0) as NavigationViewItem;
+                var third = primaryRepeater.TryGetElement(2) as NavigationViewItem;
+                if (first == null || !first.IsSelected)
+                {
+                    failures.Add("Duplicate Top mode: occurrence 0 must be IsSelected=True");
+                }
+                if (third == null || third.IsSelected)
+                {
+                    failures.Add("Duplicate Top mode: occurrence 2 must remain IsSelected=False");
+                }
+            });
+
             foreach (var failure in failures)
             {
                 Log.Error(failure);

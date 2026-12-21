@@ -6,6 +6,8 @@
 #include "NavigationViewItemBase.h"
 #include "NavigationViewItem.h"
 #include "ItemTemplateWrapper.h"
+#include "ItemsRepeater.h"
+#include "ItemsRepeater.common.h"
 
 void NavigationViewItemsFactory::UserElementFactory(winrt::IInspectable const& newValue)
 {
@@ -52,6 +54,23 @@ winrt::UIElement NavigationViewItemsFactory::GetElementCore(winrt::ElementFactor
     // Element is already of expected type, just return it
     if (auto const newItem = newContent.try_as<winrt::NavigationViewItemBase>())
     {
+        // When reusing a recycled data-bound container from the pool, disconnect old compiled bindings
+        // and clear stale IsSelected before ViewManager runs ProcessBindings for the new data item.
+        // This preserves TwoWay {x:Bind IsSelected} (old listeners are detached before reset and new
+        // bindings run right after GetElement) while preventing recycled IsSelected=true from leaking.
+        if (newItem != args.Data() &&
+            ItemsRepeater::TryGetVirtualizationInfo(newItem) &&
+            !newItem.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()))
+        {
+            if (auto extension = CachedVisualTreeHelpers::GetDataTemplateComponent(newItem))
+            {
+                extension.Recycle();
+            }
+            if (newItem.IsSelected())
+            {
+                newItem.IsSelected(false);
+            }
+        }
         return newItem;
     }
 
@@ -61,6 +80,10 @@ winrt::UIElement NavigationViewItemsFactory::GetElementCore(winrt::ElementFactor
         {
             auto nvi = navigationViewItemPool.back();
             navigationViewItemPool.pop_back();
+            if (nvi.IsSelected())
+            {
+                nvi.IsSelected(false);
+            }
             return nvi;
         }
         return winrt::make<NavigationViewItem>();
