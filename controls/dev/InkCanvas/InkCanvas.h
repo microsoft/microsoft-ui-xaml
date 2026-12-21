@@ -5,6 +5,7 @@
 
 #include "InkCanvas.g.h"
 #include "InkTelemetry.h"
+#include "InkSharedVisualInterop.h"
 #include <dcomp.h>
 #include <CppWinrtContentExternalOutputLinkHelper.h>
 #include <windows.ui.input.inking.h>
@@ -54,9 +55,9 @@ private:
 
     // Compositor fork: IsSystemCompositor() detects (via CompositionEngine::GetForSystemEngine) whether the
     // process runs on the system composition engine. A system-backed process roots the ink on XAML's own
-    // composition device (AttachToSystemCompositorOnXamlDevice, the UWP model), falling back to the lifted path. A
-    // lifted process bridges a private-device ink visual into the XAML tree via ContentExternalOutputLink
-    // (AttachToLiftedCompositor).
+    // composition device (AttachToSystemCompositorOnXamlDevice, the UWP model), falling back to splicing a
+    // private-device ink visual through the public shared-visual API, then the external-output link. A lifted process bridges a
+    // private-device ink visual into the XAML tree via ContentExternalOutputLink (AttachToLiftedCompositor).
     bool IsSystemCompositor();
     // The per-thread commit scheduler for the private dcomp.dll device, creating the device on first use.
     std::shared_ptr<InkCommitScheduler> EnsurePrivateDeviceCommitScheduler();
@@ -67,21 +68,24 @@ private:
     void ReportUsageTelemetry(InkTelemetry::CompositorEngine engine) noexcept;
     void SubscribeToStrokeTelemetry() noexcept;
     void AttachToSystemCompositorOnXamlDevice();
+    void AttachToSystemCompositorWithSharedVisual();
     void AttachToLiftedCompositor();
-    // Creates the ink visual on the private DComp device and queues its bind to the presenter. Called first by
-    // AttachToLiftedCompositor, before it roots the visual.
+    // Shared by the private-device paths: creates the ink visual on the private DComp device and queues its bind
+    // to the presenter. Used by AttachToSystemCompositorWithSharedVisual/AttachToLiftedCompositor, before their
+    // compositor-specific rooting.
     void AttachPrivateInkVisualToPresenter();
     // Sizes the lifted PlacementVisual to the control's physical-pixel bounds (lifted path only).
     void PositionInkVisual();
-    // Roots the private-device ink visual under the given target (lifted path).
+    // Roots the ink visual under the given target and hands the composition device to the presenter.
+    // Shared by both compositor paths.
     void SetInkRootVisual(IDCompositionTarget* target);
 
     std::shared_ptr<ThreadData> m_threadData;
  
     HWND m_hostHwnd = NULL;
     // The visual DirectInk hosts its ink under. On the XAML-device path it is a DComp visual created on XAML's
-    // system device and parented under the system visual behind m_systemXamlContainer; on the lifted path it is a
-    // visual on the private device.
+    // system device and parented under the system visual behind m_systemXamlContainer; on the private-device
+    // paths it is a visual on the private device.
     winrt::com_ptr<IDCompositionVisual2> m_inkRootVisual;
     // Commits the device m_inkRootVisual lives on (shared per thread and device); null when not attached.
     std::shared_ptr<InkCommitScheduler> m_commitScheduler;
@@ -94,8 +98,11 @@ private:
     // ContentExternalOutputLink host for the lifted compositor path; null on the system path.
     ContentExternalLinkHelper::OutputLink m_systemVisualLink{ nullptr };
 
+    // Both shared-visual roles and their handle are released on detach. Empty on the other paths.
+    InkSharedVisualInterop::Bridge m_sharedVisualBridge;
+
     // XAML-device path: the MUC container set as the canvas's child visual. Its system-engine visual parents the
-    // ink root. Null on the lifted path.
+    // ink root. Null on the other paths.
     winrt::Microsoft::UI::Composition::ContainerVisual m_systemXamlContainer{ nullptr };
 
     winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};

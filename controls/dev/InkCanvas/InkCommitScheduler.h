@@ -16,7 +16,7 @@
 // This class decides when that commit happens, so a custom-dry wet-stroke removal becomes visible in the same frame
 // as the app's dry ink (no blank or doubled frame):
 // - XamlDevice (system compositor): the edit rides on XAML's next frame commit. Commit ourselves only on idle ticks.
-// - PrivateDevice (lifted compositor, system fallback): commit after XAML's frame and a lifted compositor commit.
+// - PrivateDevice (lifted compositor, shared-visual fallback): commit after XAML's frame and a lifted compositor commit.
 // Structural changes (attach, detach, re-bind) are committed promptly. A frame timer bounds every wait.
 //
 // One instance per host device per UI thread, shared by that thread's canvases (owned by ThreadData).
