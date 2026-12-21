@@ -70,8 +70,8 @@ steps:
               Write-Warning "nuget.config file does not exist at path: $nugetConfigPath"
           }
       } catch {
-          Write-Error "Failed to update nuget.config: $_"
-          exit 1
+          Write-Host "Failed to update nuget.config: $_"
+          throw
       }
     displayName: 'Modify NuGet.config feed to WinUI Dependencies feed'
 
