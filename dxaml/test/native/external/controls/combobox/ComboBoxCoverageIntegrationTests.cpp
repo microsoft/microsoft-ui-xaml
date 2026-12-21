@@ -1954,6 +1954,92 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         buttonHeaderDd.SetOpenAndWait(false);
     }
 
+    void ComboBoxCoverageIntegrationTests::NestedComboBoxInHeaderDoesNotLeakTargetClassification()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ outerComboBox = nullptr;
+        xaml_controls::ComboBox^ innerComboBox = nullptr;
+        xaml_controls::Button^ neutralButton = nullptr;
+        xaml::FrameworkElement^ outerBody = nullptr;
+        xaml::FrameworkElement^ innerBody = nullptr;
+        DropDownTracker outerDd;
+        DropDownTracker innerDd;
+        PointerMoveWaiter pointerMoves;
+
+        RunOnUIThread([&]()
+        {
+            innerComboBox = NewComboBox(160, { L"InnerOne", L"InnerTwo" });
+            innerDd.Attach(innerComboBox);
+
+            outerComboBox = NewComboBox(200, { L"OuterOne", L"OuterTwo" });
+            outerComboBox->Header = innerComboBox;
+            outerDd.Attach(outerComboBox);
+
+            neutralButton = ref new xaml_controls::Button();
+            neutralButton->Content = ref new Platform::String(L"Neutral");
+
+            auto panel = ref new xaml_controls::StackPanel();
+            panel->Spacing = 12;
+            panel->Margin = xaml::ThicknessHelper::FromUniformLength(20);
+            panel->Children->Append(outerComboBox);
+            panel->Children->Append(neutralButton);
+            pointerMoves.Attach(panel);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            outerBody = dynamic_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(outerComboBox, L"Background"));
+            innerBody = dynamic_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(innerComboBox, L"Background"));
+        });
+        VERIFY_IS_NOT_NULL(outerBody);
+        VERIFY_IS_NOT_NULL(innerBody);
+        if (!outerBody || !innerBody)
+        {
+            return;
+        }
+
+        // Hovering innerBody evaluates ComboBox::IsChildOfTarget on innerComboBox first (true), then bubbles the
+        // same OriginalSource to outerComboBox where it belongs to outerComboBox's Header (false).
+        pointerMoves.MoveMouseAndWait(neutralButton);
+        RunOnUIThread([&]()
+        {
+            VerifyState(innerComboBox, L"CommonStates", L"Normal");
+            VerifyState(outerComboBox, L"CommonStates", L"Normal");
+        });
+
+        pointerMoves.MoveMouseAndWait(innerBody);
+        RunOnUIThread([&]()
+        {
+            VerifyState(innerComboBox, L"CommonStates", L"PointerOver");
+            VerifyState(outerComboBox, L"CommonStates", L"Normal");
+        });
+
+        // Clicking innerBody opens only innerComboBox and focuses an item in its popup, exercising the logical-parent
+        // lookup path in ComboBox::IsChildOfTarget (via ComboBox::HasFocus) after pointer input.
+        innerDd->opened.Reset();
+        TestServices::InputHelper->LeftMouseClick(innerBody);
+        innerDd->opened.WaitForDefault();
+        WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(innerComboBox->IsDropDownOpen);
+            VERIFY_IS_FALSE(outerComboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(0, outerDd->openedCount);
+            VerifyState(outerComboBox, L"CommonStates", L"Normal");
+        });
+        innerDd.SetOpenAndWait(false);
+
+        pointerMoves.MoveMouseAndWait(outerBody);
+        RunOnUIThread([&]()
+        {
+            VerifyState(innerComboBox, L"CommonStates", L"Normal");
+            VerifyState(outerComboBox, L"CommonStates", L"PointerOver");
+        });
+    }
+
     void ComboBoxCoverageIntegrationTests::ConstrainedPopupRepositionsNearWindowEdges()
     {
         TestCleanupWrapper cleanup;

@@ -498,78 +498,80 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         moveAndVerify(outside, L"Normal");
     }
 
-    void CalendarDatePickerCoverageIntegrationTests::VerifyPointerOverAcrossRecreatedPickersDoesNotUseStaleTargetCache()
+    void CalendarDatePickerCoverageIntegrationTests::VerifyNestedPickerInHeaderDoesNotLeakTargetClassification()
     {
         TestCleanupWrapper cleanup;
+        CalendarDatePickerHelper outerHelper;
+        auto outerPicker = outerHelper.GetCalendarDatePicker();
+        xaml_controls::CalendarDatePicker^ innerPicker = nullptr;
+        xaml_controls::Border^ outside = nullptr;
+        PointerMoveWaiter pointerMoves;
 
-        for (int iteration = 0; iteration < 5; ++iteration)
+        auto rootPanel = LoadPicker(outerHelper, [&innerPicker](xaml_controls::CalendarDatePicker^ datePicker)
         {
-            CalendarDatePickerHelper helper;
-            auto picker = helper.GetCalendarDatePicker();
-            xaml_controls::Border^ outside = nullptr;
-            xaml_controls::Border^ header = nullptr;
-            PointerMoveWaiter pointerMoves;
+            innerPicker = ref new xaml_controls::CalendarDatePicker();
+            innerPicker->Language = L"en-US";
+            innerPicker->CalendarIdentifier = wg::CalendarIdentifiers::Gregorian;
+            innerPicker->Width = 200;
+            datePicker->Header = innerPicker;
+            datePicker->VerticalAlignment = xaml::VerticalAlignment::Top;
+            datePicker->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+        });
 
-            auto rootPanel = LoadPicker(helper, [&header](xaml_controls::CalendarDatePicker^ datePicker)
-            {
-                header = ref new xaml_controls::Border();
-                header->Height = 30;
-                header->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Orange);
-                datePicker->Header = header;
-                datePicker->VerticalAlignment = xaml::VerticalAlignment::Top;
-                datePicker->HorizontalAlignment = xaml::HorizontalAlignment::Left;
-            });
-
-            xaml::FrameworkElement^ body = nullptr;
-            RunOnUIThread([&]()
-            {
-                outside = ref new xaml_controls::Border();
-                outside->Width = 60;
-                outside->Height = 60;
-                outside->HorizontalAlignment = xaml::HorizontalAlignment::Right;
-                outside->VerticalAlignment = xaml::VerticalAlignment::Bottom;
-                outside->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Gray);
-                rootPanel->Children->Append(outside);
-                pointerMoves.Attach(rootPanel);
-                body = dynamic_cast<xaml::FrameworkElement^>(helper.GetTemplateChild(L"Background"));
-            });
-            TestServices::WindowHelper->WaitForIdle();
-            VERIFY_IS_NOT_NULL(header);
-            VERIFY_IS_NOT_NULL(body);
-            if (!header || !body)
-            {
-                return;
-            }
-
-            auto moveAndVerify = [&](xaml::FrameworkElement^ target, const wchar_t* expectedState)
-            {
-                pointerMoves.MoveMouseAndWait(target);
-                RunOnUIThread([&]()
-                {
-                    VERIFY_ARE_EQUAL(ref new Platform::String(expectedState), GetCommonState(picker));
-                });
-            };
-
-            moveAndVerify(outside, L"Normal");
-            // Alternate which sub-element is hovered last before teardown so recreated pickers exercise
-            // both previously-true (body) and previously-false (header) freed element addresses.
-            if (iteration % 2 == 0)
-            {
-                moveAndVerify(header, L"Normal");
-                moveAndVerify(body, L"PointerOver");
-            }
-            else
-            {
-                moveAndVerify(body, L"PointerOver");
-                moveAndVerify(header, L"Normal");
-            }
-
-            RunOnUIThread([]()
-            {
-                TestServices::WindowHelper->WindowContent = nullptr;
-            });
-            TestServices::WindowHelper->WaitForIdle();
+        xaml::FrameworkElement^ outerBody = nullptr;
+        xaml::FrameworkElement^ innerBody = nullptr;
+        RunOnUIThread([&]()
+        {
+            outside = ref new xaml_controls::Border();
+            outside->Width = 60;
+            outside->Height = 60;
+            outside->HorizontalAlignment = xaml::HorizontalAlignment::Right;
+            outside->VerticalAlignment = xaml::VerticalAlignment::Bottom;
+            outside->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Gray);
+            rootPanel->Children->Append(outside);
+            pointerMoves.Attach(rootPanel);
+            outerBody = dynamic_cast<xaml::FrameworkElement^>(outerHelper.GetTemplateChild(L"Background"));
+            innerBody = dynamic_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(innerPicker, L"Background"));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_NOT_NULL(innerPicker);
+        VERIFY_IS_NOT_NULL(outerBody);
+        VERIFY_IS_NOT_NULL(innerBody);
+        if (!innerPicker || !outerBody || !innerBody)
+        {
+            return;
         }
+
+        // Hovering innerBody raises PointerMoved on innerPicker first (IsChildOfTarget == true) and then bubbles
+        // the same OriginalSource to outerPicker, where it lives under outerPicker's Header (IsChildOfTarget == false).
+        // A shared static cache would leak innerPicker's true result into outerPicker.
+        pointerMoves.MoveMouseAndWait(outside);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Normal"), GetCommonState(innerPicker));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Normal"), GetCommonState(outerPicker));
+        });
+
+        pointerMoves.MoveMouseAndWait(innerBody);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"PointerOver"), GetCommonState(innerPicker));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Normal"), GetCommonState(outerPicker));
+        });
+
+        pointerMoves.MoveMouseAndWait(outerBody);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Normal"), GetCommonState(innerPicker));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"PointerOver"), GetCommonState(outerPicker));
+        });
+
+        pointerMoves.MoveMouseAndWait(outside);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Normal"), GetCommonState(innerPicker));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Normal"), GetCommonState(outerPicker));
+        });
     }
 
     void CalendarDatePickerCoverageIntegrationTests::VerifyPointerCaptureLostCancelsPendingOpen()
