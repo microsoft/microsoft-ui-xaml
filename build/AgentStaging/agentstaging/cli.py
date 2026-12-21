@@ -114,15 +114,36 @@ def parse_commit(sha: str, cwd=None) -> StagingCommit:
     agent = AGENT_RE.search(body)
     model = MODEL_RE.search(body)
     kind = "agent"
+    resolved = []
     if len(parents.split()) > 1:
         kind = "sync"
+        # Files taken unchanged from main were validated by main's PR pipeline; files whose merged content differs
+        # from main's tree are staging's own (conflict resolutions or combined edits) and keep their change-specific
+        # tests. Compare with the main commit the sync came from, not the second parent: a conflict resolved on the
+        # sync PR branch is already inside the second parent.
+        first, second = parents.split()[:2]
+        upstream = _upstream_main(second, cwd)
+        ours = set(_git("diff", "--name-only", first, full, cwd=cwd).splitlines())
+        theirs = set(_git("diff", "--name-only", upstream, full, cwd=cwd).splitlines())
+        resolved = sorted(f for f in ours & theirs if f)
     elif subject.startswith("Revert "):
         kind = "revert"
     return StagingCommit(
         sha=full, pr=int(pr_match.group(1)) if pr_match else 0, title=subject, author=author,
         owner=owner.group(1) if owner else "", agent=agent.group(1).strip() if agent else "",
         model=model.group(1).strip() if model else "", files=files, dependsOn=depends, tests=tests,
-        mergedAt=when.strip(), kind=kind)
+        mergedAt=when.strip(), kind=kind, resolvedFiles=resolved)
+
+
+def _upstream_main(sync_head: str, cwd=None) -> str:
+    """The main commit a sync brought in: the newest main commit in the sync head's history (the sync head itself
+    for a clean sync; the sync PR branch's starting point when a conflict was resolved on that branch)."""
+    for ref in (f"origin/{MAIN_BRANCH}", MAIN_BRANCH):
+        try:
+            return _git("merge-base", ref, sync_head, cwd=cwd).strip()
+        except subprocess.CalledProcessError:
+            continue
+    return sync_head
 
 
 def fork_base(head: str, cwd=None) -> str:
@@ -364,6 +385,11 @@ def cmd_validation_plan(args):
         area_owners = config.load_area_owners()
         tests_map = config.load_area_tests()
         for commit in commits:
+            if commit.kind == "sync":
+                # main's PR pipeline validated what main brought in; only staging's own edits in the merge
+                # (conflict resolutions) select change-specific tests.
+                selectors.update(area_tests.selectors_for_files(commit.resolvedFiles, area_owners, tests_map))
+                continue
             selectors.update(area_tests.selectors_for_files(commit.files, area_owners, tests_map))
             selectors.update(commit.tests)
     from .bvt_admission import bvt_query

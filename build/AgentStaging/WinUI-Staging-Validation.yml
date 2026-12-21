@@ -226,7 +226,7 @@ extends:
           arm64Win11_25H2Image: ${{ parameters.arm64Win11_25H2Image }}
           taefQueryFromPlanOutput: changeTestsQuery
           includeScenarioTests: false
-          timeoutInMinutes: 30
+          timeoutInMinutes: 60  # like BVT; 30 timed out (worker timeout) on shards of 120+ selectors
 
     - stage: Finish
       displayName: Finish

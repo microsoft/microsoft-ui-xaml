@@ -106,6 +106,68 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertEqual([c["pr"] for c in plan["window"]], [121], "window is bounded by the fork from main")
         self.assertIn("—", plan["window"][0]["title"])
 
+    def test_sync_merges_do_not_select_change_tests(self):
+        base = git(self.repo, "rev-parse", "HEAD")
+        git(self.repo, "checkout", "-q", "-b", "mainline", base)
+        commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Main change (#900)")
+        git(self.repo, "checkout", "-q", "staging")
+        git(self.repo, "merge", "-q", "--no-ff", "-m", "Merge main into staging/agentic_signoff (1 commits)", "mainline")
+        head = commit(self.repo, "docs/x.md", "Staging change (#901)", "Tests: *.InfoBadgeTests.InfoBadgeDisplayKindTest")
+        _, plan = self.plan(head)
+        self.assertEqual([c["kind"] for c in plan["window"]], ["sync", "agent"])
+        self.assertNotIn("*.NumberBoxTests.*", plan["selectors"])
+        self.assertIn("*.InfoBadgeTests.InfoBadgeDisplayKindTest", plan["selectors"])
+
+    def test_sync_conflict_resolutions_keep_change_tests(self):
+        base = git(self.repo, "rev-parse", "HEAD")
+        git(self.repo, "checkout", "-q", "-b", cli.MAIN_BRANCH, base)
+        commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Main change (#910)")
+        commit(self.repo, "controls/dev/InfoBadge/InfoBadge.cpp", "Main change (#911)")
+        git(self.repo, "checkout", "-q", "staging")
+        commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Staging change (#912)")
+        # Validated before the sync: only the sync merge itself is in the window.
+        staging_parent = git(self.repo, "rev-parse", "HEAD")
+        self.store.update("state", "pipeline", lambda v: dict(v, lkgSha=staging_parent))
+        merge = subprocess.run(["git", "merge", "--no-ff", "-m", "Merge main into staging/agentic_signoff (2 commits)",
+                                cli.MAIN_BRANCH], cwd=self.repo, capture_output=True, text=True)
+        self.assertNotEqual(merge.returncode, 0)  # NumberBox.cpp conflicts
+        (Path(self.repo) / "controls/dev/NumberBox/NumberBox.cpp").write_text("resolved\n", encoding="utf-8")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "--no-edit")
+        _, plan = self.plan(git(self.repo, "rev-parse", "HEAD"))
+        self.assertEqual([c["kind"] for c in plan["window"]], ["sync"])
+        sync = [c for c in plan["window"] if c["kind"] == "sync"][0]
+        self.assertEqual(sync["resolvedFiles"], ["controls/dev/NumberBox/NumberBox.cpp"])
+        self.assertIn("*.NumberBoxTests.*", plan["selectors"])
+        self.assertNotIn("*.InfoBadgeTests.*", plan["selectors"])
+
+    def test_conflict_resolved_on_the_sync_pr_branch_keeps_change_tests(self):
+        base = git(self.repo, "rev-parse", "HEAD")
+        git(self.repo, "checkout", "-q", "-b", cli.MAIN_BRANCH, base)
+        commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Main change (#920)")
+        commit(self.repo, "controls/dev/InfoBadge/InfoBadge.cpp", "Main change (#921)")
+        git(self.repo, "checkout", "-q", "staging")
+        commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Staging change (#922)")
+        staging_parent = git(self.repo, "rev-parse", "HEAD")
+        self.store.update("state", "pipeline", lambda v: dict(v, lkgSha=staging_parent))
+        # sync-main's conflict path: a sync branch from main, the owner merges staging into it and resolves there.
+        git(self.repo, "checkout", "-q", "-b", "sync/main-x", cli.MAIN_BRANCH)
+        resolve = subprocess.run(["git", "merge", "--no-ff", "-m", "Resolve sync conflicts", "staging"], cwd=self.repo,
+                                 capture_output=True, text=True)
+        self.assertNotEqual(resolve.returncode, 0)
+        (Path(self.repo) / "controls/dev/NumberBox/NumberBox.cpp").write_text("resolved\n", encoding="utf-8")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "--no-edit")
+        # The PR then merges into staging with a merge commit; this merge itself is clean.
+        git(self.repo, "checkout", "-q", "staging")
+        git(self.repo, "merge", "-q", "--no-ff", "-m", "Merge main into staging/agentic_signoff (2 commits) (#923)",
+            "sync/main-x")
+        _, plan = self.plan(git(self.repo, "rev-parse", "HEAD"))
+        self.assertEqual([c["kind"] for c in plan["window"]], ["sync"])
+        self.assertEqual(plan["window"][0]["resolvedFiles"], ["controls/dev/NumberBox/NumberBox.cpp"])
+        self.assertIn("*.NumberBoxTests.*", plan["selectors"])
+        self.assertNotIn("*.InfoBadgeTests.*", plan["selectors"])
+
     def test_green_run_creates_lkg_with_window_and_selectors(self):
         commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Fix NumberBox rounding (#101)",
                "PR-Owner: @alice\nTests: *.NumberBoxTests.ValidateRounding")
