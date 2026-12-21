@@ -9231,8 +9231,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 parentContainer = (NavigationViewItem)navView.ContainerFromMenuItem(parentItem);
                 Verify.IsNotNull(parentContainer);
-                Verify.IsFalse(parentContainer.IsExpanded, "Precondition: parent starts collapsed.");
+                // Expand once before collapsing so the child ItemsRepeater's StackLayout registers realized elements
+                // in ElementManager; resetting MenuItemsSource while collapsed will then actually clear the child
+                // container via ElementManager::ClearRealizedRange.
+                parentContainer.IsExpanded = true;
+            });
+            IdleSynchronizer.Wait();
 
+            RunOnUIThread.Execute(() =>
+            {
+                parentContainer.IsExpanded = false;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(parentContainer.IsExpanded, "Precondition: parent starts collapsed.");
                 navView.SelectionChanged += (sender, args) => selectionChangedCount++;
                 navView.SelectedItem = childItem;
             });
