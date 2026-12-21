@@ -846,4 +846,99 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(requestsWithPerfOptInOff, requestsWithPerfOptInOn);
     }
 
+    void ScrollBarCoverageIntegrationTests::CollapsedStateSettersApplyAfterLoadWithPerfOptIn()
+    {
+        // ScrollBar goes to NoIndicator and then to Collapsed while applying its template only when scroll bars auto-hide.
+        if (!AreScrollBarsAutoHidden())
+        {
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"Windows 'Always show scrollbars' is enabled (UISettings.AutoHideScrollBars is false); a ScrollBar starts in MouseIndicator.");
+            return;
+        }
+
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(500, 400));
+
+        // NoIndicator sets the probe's width to 10 and Collapsed sets it to 20. Collapsed is entered last.
+        const std::wstring noIndicatorState =
+            L"<VisualState x:Name='NoIndicator'>"
+            L"  <VisualState.Setters><Setter Target='Probe.Width' Value='10'/></VisualState.Setters>"
+            L"  <Storyboard><DoubleAnimation Storyboard.TargetName='Probe' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:1'/></Storyboard>"
+            L"</VisualState>";
+        const std::wstring collapsedState =
+            L"<VisualState x:Name='Collapsed'>"
+            L"  <VisualState.Setters><Setter Target='Probe.Width' Value='20'/></VisualState.Setters>"
+            L"</VisualState>";
+        const std::wstring indicatorStates =
+            L"<VisualState x:Name='TouchIndicator'/>"
+            L"<VisualState x:Name='MouseIndicator'/>" + noIndicatorState;
+        const std::wstring separateGroups =
+            L"<VisualStateGroup x:Name='ScrollingIndicatorStates'>" + indicatorStates + L"</VisualStateGroup>"
+            L"<VisualStateGroup x:Name='ConsciousStates'>" + collapsedState + L"</VisualStateGroup>";
+        const std::wstring sameGroup =
+            L"<VisualStateGroup x:Name='ScrollingIndicatorStates'>" + indicatorStates + collapsedState + L"</VisualStateGroup>";
+
+        // Loads a ScrollBar whose template has the given visual state groups and returns the probe's width.
+        auto probeWidthAfterLoad = [](const std::wstring& groups, bool perfOptIn)
+        {
+            RuntimeEnabledFeatureOverride perfOptInOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::ForcePerfOptIn, perfOptIn);
+            const std::wstring xaml =
+                L"<Grid " XAML_NAMESPACES L" Width='400' Height='400' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <ScrollBar x:Name='scrollBar' Orientation='Vertical' Width='20' Height='300' HorizontalAlignment='Right' VerticalAlignment='Top'"
+                L"             Minimum='0' Maximum='100' ViewportSize='20'>"
+                L"    <ScrollBar.Template>"
+                L"      <ControlTemplate TargetType='ScrollBar'>"
+                L"        <Grid>"
+                L"          <VisualStateManager.VisualStateGroups>" + groups + L"</VisualStateManager.VisualStateGroups>"
+                L"          <Rectangle x:Name='Probe' Width='5' Height='5' Fill='Red'/>"
+                L"        </Grid>"
+                L"      </ControlTemplate>"
+                L"    </ScrollBar.Template>"
+                L"  </ScrollBar>"
+                L"</Grid>";
+
+            xaml_primitives::ScrollBar^ scrollBar = nullptr;
+            RunOnUIThread([&]()
+            {
+                auto root = safe_cast<xaml::FrameworkElement^>(xaml_markup::XamlReader::Load(ref new Platform::String(xaml.c_str())));
+                scrollBar = safe_cast<xaml_primitives::ScrollBar^>(root->FindName(L"scrollBar"));
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            double width = 0.0;
+            RunOnUIThread([&]()
+            {
+                auto probe = dynamic_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(scrollBar, L"Probe"));
+                VERIFY_IS_NOT_NULL(probe);
+                if (probe)
+                {
+                    width = probe->Width;
+                }
+                TestServices::WindowHelper->WindowContent = nullptr;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            return width;
+        };
+
+        struct ProbeWidths
+        {
+            double perfOptInOff;
+            double perfOptInOn;
+        };
+        std::vector<ProbeWidths> results;
+        for (const bool collapsedInSameGroup : { false, true })
+        {
+            const std::wstring& groups = collapsedInSameGroup ? sameGroup : separateGroups;
+            results.push_back({ probeWidthAfterLoad(groups, false), probeWidthAfterLoad(groups, true) });
+            LOG_OUTPUT(L"Collapsed in %s: probe width %f with PerfOptIn off, %f with PerfOptIn on",
+                collapsedInSameGroup ? L"the NoIndicator group" : L"its own group", results.back().perfOptInOff, results.back().perfOptInOn);
+        }
+
+        for (const auto& widths : results)
+        {
+            VERIFY_ARE_EQUAL(20.0, widths.perfOptInOff);
+            VERIFY_ARE_EQUAL(20.0, widths.perfOptInOn);
+        }
+    }
+
 } } } } } } }

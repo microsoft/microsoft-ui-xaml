@@ -166,6 +166,27 @@ bool CVisualStateManager2::DoesVisualStateExist(
     return dataSource->TryGetVisualState(pStateName, &stateIndex, &groupIndex);
 }
 
+_Check_return_ HRESULT CVisualStateManager2::CompleteStoryboardsIfCurrentState(
+    _In_ CControl *pControl, _In_z_ const WCHAR* pStateName)
+{
+    auto groupCollection = GetGroupCollectionFromControl(pControl);
+    if (!groupCollection) return S_OK;
+
+    auto dataSource = CreateVisualStateManagerDataSource(groupCollection.get());
+    int stateIndex = -1;
+    int groupIndex = -1;
+    if (dataSource->TryGetVisualState(pStateName, &stateIndex, &groupIndex) &&
+        stateIndex == dataSource->GetGroupContext(groupIndex).CurrentVisualStateIndex())
+    {
+        // The same snap that GoToStateOptimizedImpl does for a request of the current state without transitions.
+        VisualStateManagerActuator actuator(
+            static_cast<CFrameworkElement*>(pControl->GetFirstChildNoAddRef()), dataSource.get());
+        IFC_RETURN(actuator.SnapToEnd(groupIndex, false));
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT CVisualStateManager2::FaultInChildren(_In_ CVisualStateGroupCollection* groupCollection)
 {
     VSMLOG(L"[VSM]: FaultInChildren");

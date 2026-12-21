@@ -49,6 +49,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(CustomVisualStateManagerGetsSameRequestsWithPerfOptIn)
             TEST_METHOD_PROPERTY(L"Description", L"With auto-hiding scroll bars, a ScrollBar whose template root sets a custom VisualStateManager makes the same number of NoIndicator requests to it while loading with PerfOptIn on as with PerfOptIn off.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CollapsedStateSettersApplyAfterLoadWithPerfOptIn)
+            TEST_METHOD_PROPERTY(L"Description", L"With auto-hiding scroll bars, a ScrollBar template whose Collapsed state sets the same property as its NoIndicator state, in another group or in the same group, has the Collapsed value after loading, with PerfOptIn on and off.")
+        END_TEST_METHOD()
     };
 
 } } } } } } }

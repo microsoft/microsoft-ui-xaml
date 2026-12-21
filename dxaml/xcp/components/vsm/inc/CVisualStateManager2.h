@@ -57,6 +57,11 @@ public:
     static bool DoesVisualStateExist(
         _In_ CControl *pControl, _In_z_ const WCHAR* pStateName);
 
+    // If the named state is the current state of its group, moves the group's running storyboards to their end.
+    // Unlike going to the current state again without transitions, this doesn't reapply the state's setters.
+    static _Check_return_ HRESULT CompleteStoryboardsIfCurrentState(
+        _In_ CControl *pControl, _In_z_ const WCHAR* pStateName);
+
     static _Check_return_ HRESULT FaultInChildren(_In_ CVisualStateGroupCollection* groupCollection);
 
     // Called when a VisualStateGroupCollection leaves the live visual tree. This method
