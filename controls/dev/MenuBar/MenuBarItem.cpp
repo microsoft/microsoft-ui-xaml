@@ -199,7 +199,13 @@ void MenuBarItem::OnMenuBarItemKeyDown( winrt::IInspectable const& sender, winrt
 
 void MenuBarItem::OnPresenterKeyDown( winrt::IInspectable const& sender, winrt::KeyRoutedEventArgs const& args)
 {
-    const auto key = args.Key();
+    const auto isAltDown = (winrt::InputKeyboardSource::GetKeyStateForCurrentThread(winrt::VirtualKey::Menu) & winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
+    if (isAltDown)
+    {
+        return;
+    }
+
+    const auto key = args.OriginalKey();
     if (key == winrt::VirtualKey::Right)
     {
         if (FlowDirection() == winrt::FlowDirection::RightToLeft)
