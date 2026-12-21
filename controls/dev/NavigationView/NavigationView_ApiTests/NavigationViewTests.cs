@@ -9219,6 +9219,50 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies that realizing a selected child container after Low-priority SelectionChanged fallback has already completed moves the selection indicator to the child without raising a duplicate SelectionChanged event.")]
+        public void VerifyExpandingCollapsedParentAfterDeferredSelectionMovesIndicatorToChild()
+        {
+            var (navView, parentItem, childItem, _) = SetupDataBoundHierarchyNavigationView();
+            NavigationViewItem parentContainer = null;
+            int selectionChangedCount = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                parentContainer = (NavigationViewItem)navView.ContainerFromMenuItem(parentItem);
+                Verify.IsNotNull(parentContainer);
+                Verify.IsFalse(parentContainer.IsExpanded, "Precondition: parent starts collapsed.");
+
+                navView.SelectionChanged += (sender, args) => selectionChangedCount++;
+                navView.SelectedItem = childItem;
+            });
+            // Let the Low-priority deferred SelectionChanged fallback complete while the child is still unrealized.
+            DrainLowPriorityDispatcherWork(navView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(childItem, navView.SelectedItem);
+                Verify.AreEqual(1, selectionChangedCount, "Deferred SelectionChanged should fire once for the collapsed child.");
+                Verify.IsNull(navView.ContainerFromMenuItem(childItem), "Child container should still be unrealized before expand.");
+            });
+            Verify.IsTrue(ItemHasSelectionIndicator(navView, "Parent"), "Selection indicator should be on the collapsed parent before expand.");
+
+            RunOnUIThread.Execute(() =>
+            {
+                parentContainer.IsExpanded = true;
+            });
+            DrainLowPriorityDispatcherWork(navView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(childItem, navView.SelectedItem);
+                Verify.AreEqual(1, selectionChangedCount, "Expanding the parent after deferred SelectionChanged must not raise a duplicate SelectionChanged.");
+                Verify.IsNotNull(navView.ContainerFromMenuItem(childItem), "Child container should be realized after expand.");
+            });
+            Verify.IsTrue(ItemHasSelectionIndicator(navView, "Child"), "Selection indicator should move onto the newly realized child.");
+            Verify.IsFalse(ItemHasSelectionIndicator(navView, "Parent"), "Parent selection indicator should be cleared once the child indicator is shown.");
+        }
+
         // IdleSynchronizer does not wait for Low priority work such as NavigationView's deferred SelectionChanged.
         static void DrainLowPriorityDispatcherWork(NavigationView navView)
         {
