@@ -2217,10 +2217,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // Runs uiAction on the UI thread and waits (bounded) for the flyout to reach the expected open state.
-        // When closing (opened == false), checks flyout.IsOpen around uiAction so a flyout already light-dismissed
-        // by transient OS focus loss during high-contrast switching does not time out waiting for a Closed event
-        // that already fired. When opening (opened == true), always waits for FlyoutBase.Opened so Opened handlers
-        // have populated flyout content before callers inspect it.
+        // Always executes uiAction (callers also pass side-effecting actions such as ActiveTool changes or Clear All).
+        // When closing (opened == false), checks !flyout.IsOpen so a flyout already light-dismissed by transient OS
+        // focus loss during high-contrast switching does not time out waiting for a Closed event that already fired.
+        // When opening (opened == true), always waits for FlyoutBase.Opened so Opened handlers populate flyout content.
         private static bool TryRunAndWaitForFlyout(FlyoutBase flyout, bool opened, Action uiAction)
         {
             bool reached = false;
@@ -2232,6 +2232,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     if (!opened && !flyout.IsOpen)
                     {
+                        uiAction();
                         raised.Set();
                         return;
                     }
