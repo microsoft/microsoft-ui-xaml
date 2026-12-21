@@ -566,6 +566,27 @@ class ValidationFlowTests(unittest.TestCase):
         # ...until the already-queued head probe passes: the failure did not reproduce.
         self.assertEqual(record(head, "pass"), ("unconfirmed", []))
 
+    def test_revert_refuses_a_verdict_that_changed_after_it_was_planned(self):
+        head = commit(self.repo, "src/a.cpp", "Change (#751)")
+        plan_path, _ = self.plan(head)
+        self.finish(plan_path, 640, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})
+        incident_id = self.store.list("incidents")[0][0]
+        self.store.update("incidents", incident_id, lambda v: dict(v, state="culprit-confirmed", culprits=[751]))
+        from agentstaging import revert
+        real_plan = revert.plan_revert
+
+        def late_probe_clears_the_verdict(*args, **kwargs):
+            self.store.update("incidents", incident_id, lambda v: dict(v, state="unconfirmed", culprits=[]))
+            return real_plan(*args, **kwargs)
+
+        with mock.patch.object(revert, "plan_revert", side_effect=late_probe_clears_the_verdict), \
+                mock.patch.object(cli, "_revert_branch") as branch:
+            code, out = self.cli("revert-execute", "--incident", incident_id)
+        self.assertEqual(code, 1)
+        self.assertIn("culprits changed", out)
+        branch.assert_not_called()
+        self.assertEqual(self.store.get("incidents", incident_id).value["state"], "unconfirmed")
+
     def test_replayed_actions_keep_an_operator_resume(self):
         from agentstaging.executor import Executor
 

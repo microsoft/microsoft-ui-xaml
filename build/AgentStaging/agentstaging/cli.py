@@ -1168,7 +1168,21 @@ def cmd_revert_execute(args):
             + ", ".join(f"#{n}" for n in plan.get("revert", [])) + f"\n\nReason: {plan.get('reason', '')}\n\n"
             "The revert tree is built and BVT-validated (`mode=verify-branch`) before the Gatekeeper merges it.")
     if incident.state != INCIDENT_REVERTING:
-        incidents.transition(store, incident.id, INCIDENT_REVERTING, args.actor, "revert approved", now)
+        planned = sorted(incident.culprits)
+
+        def same_verdict(value):
+            # A late probe result can change the verdict between reading it and starting the revert.
+            current = sorted(value.get("culprits") or [])
+            if args.rollback or current == planned:
+                return None
+            return f"the culprits changed from {planned} to {current} after the revert was planned; approve again"
+
+        try:
+            incidents.transition(store, incident.id, INCIDENT_REVERTING, args.actor, "revert approved", now,
+                                 guard=same_verdict)
+        except ValueError as error:
+            print(f"##vso[task.logissue type=error]{error}")
+            return 1
     pr = _revert_branch(incident.id, shas, plan.get("title") or f"Revert staging incident {incident.id}", body,
                         args, executor)
     if pr is not None:
