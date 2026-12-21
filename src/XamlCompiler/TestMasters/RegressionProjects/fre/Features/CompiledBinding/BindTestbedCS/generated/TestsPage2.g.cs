@@ -276,6 +276,23 @@ namespace BindTestbed
                 public T TargetValue;
             }
 
+            private static bool AreTwoWayTargetValuesEqual(object left, object right)
+            {
+                if (global::System.Object.ReferenceEquals(left, right))
+                {
+                    return true;
+                }
+                if (left == null || right == null)
+                {
+                    return false;
+                }
+                if (left is string || left.GetType().IsValueType)
+                {
+                    return left.Equals(right);
+                }
+                return false;
+            }
+
             // Fields for two-way binding target update state.
             private TwoWayTargetUpdateState<global::BindTestbedModel.IEmployee> twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee;
             private TwoWayTargetUpdateState<global::System.String> twoWayState_obj25_Text;
@@ -1098,7 +1115,7 @@ namespace BindTestbed
                     if (this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.Depth > 0)
                     {
                         var currentTargetValue = global::BindTestbedModel.AttachedProperties.GetAttachedEmployee(this.obj24);
-                        if (global::System.Collections.Generic.EqualityComparer<global::BindTestbedModel.IEmployee>.Default.Equals(currentTargetValue, this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.TargetValue))
+                        if (AreTwoWayTargetValuesEqual(currentTargetValue, this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.TargetValue))
                         {
                             return;
                         }

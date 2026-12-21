@@ -470,6 +470,23 @@ namespace BindTestbed
                 public T TargetValue;
             }
 
+            private static bool AreTwoWayTargetValuesEqual(object left, object right)
+            {
+                if (global::System.Object.ReferenceEquals(left, right))
+                {
+                    return true;
+                }
+                if (left == null || right == null)
+                {
+                    return false;
+                }
+                if (left is string || left.GetType().IsValueType)
+                {
+                    return left.Equals(right);
+                }
+                return false;
+            }
+
             // Fields for two-way binding target update state.
             private TwoWayTargetUpdateState<global::System.String> twoWayState_obj9_Text;
             private TwoWayTargetUpdateState<global::System.Double> twoWayState_obj11_Value;
@@ -1372,7 +1389,7 @@ namespace BindTestbed
                     if (this.twoWayState_obj17_Employee.Depth > 0)
                     {
                         var currentTargetValue = this.obj17.Employee;
-                        if (global::System.Collections.Generic.EqualityComparer<global::BindTestbedModel.IEmployee>.Default.Equals(currentTargetValue, this.twoWayState_obj17_Employee.TargetValue))
+                        if (AreTwoWayTargetValuesEqual(currentTargetValue, this.twoWayState_obj17_Employee.TargetValue))
                         {
                             return;
                         }
@@ -1414,7 +1431,7 @@ namespace BindTestbed
                     if (this.twoWayState_obj19_Employee.Depth > 0)
                     {
                         var currentTargetValue = this.obj19.Employee;
-                        if (global::System.Collections.Generic.EqualityComparer<global::BindTestbedModel.IEmployee>.Default.Equals(currentTargetValue, this.twoWayState_obj19_Employee.TargetValue))
+                        if (AreTwoWayTargetValuesEqual(currentTargetValue, this.twoWayState_obj19_Employee.TargetValue))
                         {
                             return;
                         }

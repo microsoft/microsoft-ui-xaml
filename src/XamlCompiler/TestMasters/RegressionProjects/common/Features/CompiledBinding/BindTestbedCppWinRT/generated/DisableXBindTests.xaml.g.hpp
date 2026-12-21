@@ -319,11 +319,15 @@ namespace winrt::BindTestbed::implementation
         struct HasEqualityOperator<T, std::void_t<decltype(std::declval<T const&>() == std::declval<T const&>())>> : std::true_type {};
 
         template <typename T>
-        static bool AreValuesEqual(T const& left, T const& right)
+        static bool CompareValueStruct(T const& left, T const& right, long)
         {
-            if constexpr (HasEqualityOperator<T>::value)
+            if constexpr (std::is_floating_point_v<T>)
             {
                 return left == right || (!(left == left) && !(right == right));
+            }
+            else if constexpr (HasEqualityOperator<T>::value)
+            {
+                return left == right;
             }
             else if constexpr (std::is_trivially_copyable_v<T>)
             {
@@ -333,6 +337,12 @@ namespace winrt::BindTestbed::implementation
             {
                 return false;
             }
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(T const& left, T const& right)
+        {
+            return CompareValueStruct(left, right, 0);
         }
 
         template <typename T>
@@ -346,13 +356,34 @@ namespace winrt::BindTestbed::implementation
         }
 
         template <typename T>
-        static bool AreValuesEqual(std::optional<T> const& left, std::optional<T> const& right)
+        static bool AreBoxedValuesEqual(::winrt::Windows::Foundation::IInspectable const& left, ::winrt::Windows::Foundation::IInspectable const& right)
         {
-            if (!left.has_value() || !right.has_value())
+            if (left == right)
             {
-                return !left.has_value() && !right.has_value();
+                return true;
             }
-            return AreValuesEqual(left.value(), right.value());
+            if (!left || !right)
+            {
+                return false;
+            }
+            if (auto leftRef = left.try_as<::winrt::Windows::Foundation::IReference<T>>())
+            {
+                if (auto rightRef = right.try_as<::winrt::Windows::Foundation::IReference<T>>())
+                {
+                    return AreValuesEqual(leftRef.Value(), rightRef.Value());
+                }
+            }
+            if constexpr (!std::is_same_v<T, ::winrt::hstring>)
+            {
+                if (auto leftStr = left.try_as<::winrt::Windows::Foundation::IReference<::winrt::hstring>>())
+                {
+                    if (auto rightStr = right.try_as<::winrt::Windows::Foundation::IReference<::winrt::hstring>>())
+                    {
+                        return leftStr.Value() == rightStr.Value();
+                    }
+                }
+            }
+            return false;
         }
 
         // Fields for two-way binding target update state.

@@ -913,7 +913,27 @@ this.Write(" As Boolean = False\r\n");
              {
 this.Write("\r\n            Private Structure TwoWayTargetUpdateState(Of T)\r\n                Pu" +
         "blic Depth As Integer\r\n                Public TargetValue As T\r\n            End " +
-        "Structure\r\n\r\n            \' Fields for two-way binding target update state.\r\n");
+        "Structure\r\n");
+
+                 if (guardedTwoWayBindAssignments.Any(NeedsTwoWayObjectEqualityHelper)) 
+                 {
+this.Write(@"
+            Private Shared Function AreTwoWayTargetValuesEqual(left As Global.System.Object, right As Global.System.Object) As Boolean
+                If Global.System.Object.ReferenceEquals(left, right) Then
+                    Return True
+                End If
+                If left Is Nothing OrElse right Is Nothing Then
+                    Return False
+                End If
+                If TypeOf left Is Global.System.String OrElse left.GetType().IsValueType Then
+                    Return left.Equals(right)
+                End If
+                Return False
+            End Function
+");
+
+                 }
+this.Write("\r\n            \' Fields for two-way binding target update state.\r\n");
 
                  foreach (BindAssignment ba in guardedTwoWayBindAssignments)
                  {
@@ -2614,6 +2634,27 @@ this.Write("\r\n");
 this.Write("        End Sub\r\n");
 
  } 
+ private bool NeedsTwoWayObjectEqualityHelper(BindAssignment ba)
+ {
+     if (ba.MemberType.UnderlyingType.IsValueType || ba.MemberType.IsString())
+     {
+         return false;
+     }
+     string fullName = ba.MemberType.UnderlyingType.FullName;
+     return ba.MemberType.IsObject() || ba.MemberType.UnderlyingType.IsInterface || fullName == "System.ValueType" || fullName == "System.Enum";
+ }
+ private string GetTwoWayEqualityExpression(BindAssignment ba, string currentExpr, string targetExpr)
+ {
+     if (ba.MemberType.UnderlyingType.IsValueType || ba.MemberType.IsString())
+     {
+         return $"Global.System.Collections.Generic.EqualityComparer(Of {ba.MemberType.VBName()}).Default.Equals({currentExpr}, {targetExpr})";
+     }
+     if (NeedsTwoWayObjectEqualityHelper(ba))
+     {
+         return $"AreTwoWayTargetValuesEqual({currentExpr}, {targetExpr})";
+     }
+     return $"Global.System.Object.ReferenceEquals({currentExpr}, {targetExpr})";
+ }
  private void Output_UpdateTwoWay(BindAssignment ba)
  {
 this.Write("            Private Sub ");
@@ -2635,17 +2676,12 @@ this.Write(" = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba).VBName()));
 
-this.Write("\r\n                        If Global.System.Collections.Generic.EqualityComparer(O" +
-        "f ");
+this.Write("\r\n                        If ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+this.Write(this.ToStringHelper.ToStringWithCulture(GetTwoWayEqualityExpression(ba, "currentTargetValue", $"Me.{ba.TwoWayStateFieldName}.TargetValue")));
 
-this.Write(").Default.Equals(currentTargetValue, Me.");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
-
-this.Write(".TargetValue) Then\r\n                            Return\r\n                        E" +
-        "nd If\r\n                        Me.");
+this.Write(" Then\r\n                            Return\r\n                        End If\r\n      " +
+        "                  Me.");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
 

@@ -493,6 +493,26 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 public int Depth;
                 public T TargetValue;
             }
+<#+                 if (guardedTwoWayBindAssignments.Any(NeedsTwoWayObjectEqualityHelper)) #>
+<#+                 {#>
+
+            private static bool AreTwoWayTargetValuesEqual(object left, object right)
+            {
+                if (global::System.Object.ReferenceEquals(left, right))
+                {
+                    return true;
+                }
+                if (left == null || right == null)
+                {
+                    return false;
+                }
+                if (left is string || left.GetType().IsValueType)
+                {
+                    return left.Equals(right);
+                }
+                return false;
+            }
+<#+                 }#>
 
             // Fields for two-way binding target update state.
 <#+                 foreach (BindAssignment ba in guardedTwoWayBindAssignments)#>
@@ -1500,6 +1520,29 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
         }
 <#+ } #>
 
+<#+ private bool NeedsTwoWayObjectEqualityHelper(BindAssignment ba)#>
+<#+ {#>
+<#+     if (ba.MemberType.UnderlyingType.IsValueType || ba.MemberType.IsString())#>
+<#+     {#>
+<#+         return false;#>
+<#+     }#>
+<#+     string fullName = ba.MemberType.UnderlyingType.FullName;#>
+<#+     return ba.MemberType.IsObject() || ba.MemberType.UnderlyingType.IsInterface || fullName == "System.ValueType" || fullName == "System.Enum";#>
+<#+ }#>
+
+<#+ private string GetTwoWayEqualityExpression(BindAssignment ba, string currentExpr, string targetExpr)#>
+<#+ {#>
+<#+     if (ba.MemberType.UnderlyingType.IsValueType || ba.MemberType.IsString())#>
+<#+     {#>
+<#+         return $"global::System.Collections.Generic.EqualityComparer<{ba.MemberType.CSharpName()}>.Default.Equals({currentExpr}, {targetExpr})";#>
+<#+     }#>
+<#+     if (NeedsTwoWayObjectEqualityHelper(ba))#>
+<#+     {#>
+<#+         return $"AreTwoWayTargetValuesEqual({currentExpr}, {targetExpr})";#>
+<#+     }#>
+<#+     return $"global::System.Object.ReferenceEquals({currentExpr}, {targetExpr})";#>
+<#+ }#>
+
 <#+ private void Output_UpdateTwoWay(BindAssignment ba)#>
 <#+ {#>
             private void <#=ba.UpdateTwoWayMethodName#>()
@@ -1510,7 +1553,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     if (this.<#=ba.TwoWayStateFieldName#>.Depth > 0)
                     {
                         var currentTargetValue = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba).CSharpName()#>;
-                        if (global::System.Collections.Generic.EqualityComparer<<#=ba.MemberType#>>.Default.Equals(currentTargetValue, this.<#=ba.TwoWayStateFieldName#>.TargetValue))
+                        if (<#=GetTwoWayEqualityExpression(ba, "currentTargetValue", $"this.{ba.TwoWayStateFieldName}.TargetValue")#>)
                         {
                             return;
                         }

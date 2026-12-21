@@ -450,6 +450,22 @@ End Namespace
                 Public Depth As Integer
                 Public TargetValue As T
             End Structure
+<#+                 if (guardedTwoWayBindAssignments.Any(NeedsTwoWayObjectEqualityHelper)) #>
+<#+                 {#>
+
+            Private Shared Function AreTwoWayTargetValuesEqual(left As Global.System.Object, right As Global.System.Object) As Boolean
+                If Global.System.Object.ReferenceEquals(left, right) Then
+                    Return True
+                End If
+                If left Is Nothing OrElse right Is Nothing Then
+                    Return False
+                End If
+                If TypeOf left Is Global.System.String OrElse left.GetType().IsValueType Then
+                    Return left.Equals(right)
+                End If
+                Return False
+            End Function
+<#+                 }#>
 
             ' Fields for two-way binding target update state.
 <#+                 foreach (BindAssignment ba in guardedTwoWayBindAssignments)#>
@@ -1296,6 +1312,29 @@ End Namespace
         End Sub
 <#+ } #>
 
+<#+ private bool NeedsTwoWayObjectEqualityHelper(BindAssignment ba)#>
+<#+ {#>
+<#+     if (ba.MemberType.UnderlyingType.IsValueType || ba.MemberType.IsString())#>
+<#+     {#>
+<#+         return false;#>
+<#+     }#>
+<#+     string fullName = ba.MemberType.UnderlyingType.FullName;#>
+<#+     return ba.MemberType.IsObject() || ba.MemberType.UnderlyingType.IsInterface || fullName == "System.ValueType" || fullName == "System.Enum";#>
+<#+ }#>
+
+<#+ private string GetTwoWayEqualityExpression(BindAssignment ba, string currentExpr, string targetExpr)#>
+<#+ {#>
+<#+     if (ba.MemberType.UnderlyingType.IsValueType || ba.MemberType.IsString())#>
+<#+     {#>
+<#+         return $"Global.System.Collections.Generic.EqualityComparer(Of {ba.MemberType.VBName()}).Default.Equals({currentExpr}, {targetExpr})";#>
+<#+     }#>
+<#+     if (NeedsTwoWayObjectEqualityHelper(ba))#>
+<#+     {#>
+<#+         return $"AreTwoWayTargetValuesEqual({currentExpr}, {targetExpr})";#>
+<#+     }#>
+<#+     return $"Global.System.Object.ReferenceEquals({currentExpr}, {targetExpr})";#>
+<#+ }#>
+
 <#+ private void Output_UpdateTwoWay(BindAssignment ba)#>
 <#+ {#>
             Private Sub <#=ba.UpdateTwoWayMethodName#>()
@@ -1303,7 +1342,7 @@ End Namespace
 <#+         if (ba.NeedsTwoWayReentrancyGuard) { #>
                     If Me.<#=ba.TwoWayStateFieldName#>.Depth > 0 Then
                         Dim currentTargetValue As <#=ba.MemberType#> = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba).VBName()#>
-                        If Global.System.Collections.Generic.EqualityComparer(Of <#=ba.MemberType#>).Default.Equals(currentTargetValue, Me.<#=ba.TwoWayStateFieldName#>.TargetValue) Then
+                        If <#=GetTwoWayEqualityExpression(ba, "currentTargetValue", $"Me.{ba.TwoWayStateFieldName}.TargetValue")#> Then
                             Return
                         End If
                         Me.<#=ba.TwoWayStateFieldName#>.TargetValue = currentTargetValue

@@ -259,6 +259,24 @@ namespace LibManagedDll
             set => SetValue(CustomStructProperty, value);
         }
 
+        public static readonly DependencyProperty SelectedItemObjectProperty =
+            DependencyProperty.Register(nameof(SelectedItemObject), typeof(object), typeof(TwoWayEnumBindingPage), new PropertyMetadata(null));
+
+        public object SelectedItemObject
+        {
+            get => GetValue(SelectedItemObjectProperty);
+            set => SetValue(SelectedItemObjectProperty, value);
+        }
+
+        public static readonly DependencyProperty NullableIntProperty =
+            DependencyProperty.Register(nameof(NullableInt), typeof(int?), typeof(TwoWayEnumBindingPage), new PropertyMetadata(null));
+
+        public int? NullableInt
+        {
+            get => (int?)GetValue(NullableIntProperty);
+            set => SetValue(NullableIntProperty, value);
+        }
+
         public string FormatAmount(int amount) => $"${amount}.00";
 
         public void ParseAmount(string text)

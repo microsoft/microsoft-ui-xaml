@@ -1606,12 +1606,40 @@ this.Write("\r\n    template <typename T>\r\n    struct TwoWayTargetUpdateState\
         ") = delete;\r\n    };\r\n\r\n    template <typename T, typename = void>\r\n    struct Ha" +
         "sEqualityOperator : std::false_type {};\r\n\r\n    template <typename T>\r\n    struct" +
         " HasEqualityOperator<T, decltype(void(std::declval<const T&>() == std::declval<c" +
-        "onst T&>()))> : std::true_type {};\r\n\r\n    template <typename T>\r\n    static type" +
-        "name std::enable_if<std::is_trivially_copyable<T>::value, bool>::type CompareVal" +
-        "ueStruct(const T& left, const T& right, long)\r\n    {\r\n        return ::memcmp(&l" +
-        "eft, &right, sizeof(T)) == 0;\r\n    }\r\n\r\n    template <typename T>\r\n    static ty" +
-        "pename std::enable_if<!std::is_trivially_copyable<T>::value, bool>::type Compare" +
-        "ValueStruct(const T&, const T&, long)\r\n    {\r\n        return false;\r\n    }\r\n");
+        "onst T&>()))> : std::true_type {};\r\n\r\n    static bool AreValuesEqual(::Platform:" +
+        ":String^ left, ::Platform::String^ right)\r\n    {\r\n        return left == right;\r" +
+        "\n    }\r\n\r\n    template <typename T>\r\n    static bool AreValuesEqual(T^ left, T^ " +
+        "right)\r\n    {\r\n        if (left == right)\r\n        {\r\n            return true;\r\n" +
+        "        }\r\n        if (left == nullptr || right == nullptr)\r\n        {\r\n        " +
+        "    return false;\r\n        }\r\n        auto leftString = dynamic_cast<::Platform:" +
+        ":String^>(left);\r\n        auto rightString = dynamic_cast<::Platform::String^>(r" +
+        "ight);\r\n        if (leftString != nullptr && rightString != nullptr)\r\n        {\r" +
+        "\n            return leftString == rightString;\r\n        }\r\n        auto leftDoub" +
+        "le = dynamic_cast<::Platform::IBox<double>^>(left);\r\n        auto rightDouble = " +
+        "dynamic_cast<::Platform::IBox<double>^>(right);\r\n        if (leftDouble != nullp" +
+        "tr && rightDouble != nullptr)\r\n        {\r\n            return AreValuesEqual(left" +
+        "Double->Value, rightDouble->Value);\r\n        }\r\n        auto leftFloat = dynamic" +
+        "_cast<::Platform::IBox<float>^>(left);\r\n        auto rightFloat = dynamic_cast<:" +
+        ":Platform::IBox<float>^>(right);\r\n        if (leftFloat != nullptr && rightFloat" +
+        " != nullptr)\r\n        {\r\n            return AreValuesEqual(leftFloat->Value, rig" +
+        "htFloat->Value);\r\n        }\r\n        auto leftProp = dynamic_cast<::Windows::Fou" +
+        "ndation::IPropertyValue^>(left);\r\n        auto rightProp = dynamic_cast<::Window" +
+        "s::Foundation::IPropertyValue^>(right);\r\n        if (leftProp != nullptr && righ" +
+        "tProp != nullptr)\r\n        {\r\n            return left->Equals(right);\r\n        }" +
+        "\r\n        return false;\r\n    }\r\n\r\n    template <typename T>\r\n    static typename" +
+        " std::enable_if<std::is_floating_point<T>::value, bool>::type CompareValueStruct" +
+        "(const T& left, const T& right, long)\r\n    {\r\n        return left == right || (!" +
+        "(left == left) && !(right == right));\r\n    }\r\n\r\n    template <typename T>\r\n    s" +
+        "tatic typename std::enable_if<!std::is_floating_point<T>::value && HasEqualityOp" +
+        "erator<T>::value, bool>::type CompareValueStruct(const T& left, const T& right, " +
+        "long)\r\n    {\r\n        return left == right;\r\n    }\r\n\r\n    template <typename T>\r" +
+        "\n    static typename std::enable_if<!std::is_floating_point<T>::value && !HasEqu" +
+        "alityOperator<T>::value && std::is_trivially_copyable<T>::value, bool>::type Com" +
+        "pareValueStruct(const T& left, const T& right, long)\r\n    {\r\n        return ::me" +
+        "mcmp(&left, &right, sizeof(T)) == 0;\r\n    }\r\n\r\n    template <typename T>\r\n    st" +
+        "atic typename std::enable_if<!std::is_floating_point<T>::value && !HasEqualityOp" +
+        "erator<T>::value && !std::is_trivially_copyable<T>::value, bool>::type CompareVa" +
+        "lueStruct(const T&, const T&, long)\r\n    {\r\n        return false;\r\n    }\r\n");
 
                  foreach (var entry in GetCppCXValueStructTypes(guardedTwoWayBindAssignments))
                  {
@@ -1624,8 +1652,8 @@ this.Write(", typename std::enable_if<std::is_same<U, ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(structName));
 
-this.Write(">::value && !HasEqualityOperator<U>::value, int>::type = 0>\r\n    static bool Comp" +
-        "areValueStruct(const U& left, const U& right, int)\r\n    {\r\n        return ");
+this.Write(">::value, int>::type = 0>\r\n    static bool CompareValueStruct(const U& left, cons" +
+        "t U& right, int)\r\n    {\r\n        return ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(String.Join(" && ", entry.Value.Select(f => $"AreValuesEqual(left.{f.Name}, right.{f.Name})"))));
 
@@ -1634,19 +1662,7 @@ this.Write(";\r\n    }\r\n");
                  }
 this.Write(@"
     template <typename T>
-    static bool AreValuesEqual(T^ left, T^ right)
-    {
-        return left == right || (left != nullptr && left->Equals(right));
-    }
-
-    template <typename T>
-    static typename std::enable_if<HasEqualityOperator<T>::value, bool>::type AreValuesEqual(const T& left, const T& right)
-    {
-        return left == right || (!(left == left) && !(right == right));
-    }
-
-    template <typename T>
-    static typename std::enable_if<!HasEqualityOperator<T>::value, bool>::type AreValuesEqual(const T& left, const T& right)
+    static bool AreValuesEqual(const T& left, const T& right)
     {
         return CompareValueStruct(left, right, 0);
     }
@@ -1664,7 +1680,7 @@ this.Write(@"
         {
             return AreValuesEqual(leftBox->Value, rightBox->Value);
         }
-        return left != nullptr && left->Equals(right);
+        return AreValuesEqual(left, right);
     }
 
     // Fields for two-way binding target update state.
@@ -2396,6 +2412,11 @@ this.Write("\r\n");
          {
              return;
          }
+         if (t.IsBoxedType())
+         {
+             visit(t.GetBoxedType());
+             return;
+         }
          if (t.IsGenericType)
          {
              if (fullName.StartsWith("System.Nullable`1", StringComparison.Ordinal))
@@ -2431,10 +2452,26 @@ this.Write("\r\n");
      }
      return ordered;
  }
+ private XamlType GetBoxedCompareInnerType(BindAssignment ba)
+ {
+     if (ba.BindStatus.HasFlag(BindStatus.HasConverter))
+     {
+         return null;
+     }
+     if (ba.NeedsBox && !ba.ValueType.IsString() && !ba.ValueType.IsBoxedType())
+     {
+         return ba.ValueType;
+     }
+     if (ba.MemberType.IsObject() && ba.ValueType.IsBoxedType())
+     {
+         return ba.ValueType.SchemaContext.GetXamlType(ba.ValueType.GetBoxedType());
+     }
+     return null;
+ }
  private void Output_UpdateTwoWay(BindAssignment ba)
  {
-     bool usesBoxedCompare = ba.NeedsBox && !ba.ValueType.IsString() && !ba.ValueType.IsBoxedType() && !ba.BindStatus.HasFlag(BindStatus.HasConverter); 
-     string equalityCall = usesBoxedCompare ? $"AreBoxedValuesEqual<{ba.ValueType.CppCXName()}>(currentTargetValue, this->{ba.TwoWayStateFieldName}.TargetValue)" : $"AreValuesEqual(currentTargetValue, this->{ba.TwoWayStateFieldName}.TargetValue)"; 
+     XamlType boxedCompareType = GetBoxedCompareInnerType(ba); 
+     string equalityCall = boxedCompareType != null ? $"AreBoxedValuesEqual<{boxedCompareType.CppCXName()}>(currentTargetValue, this->{ba.TwoWayStateFieldName}.TargetValue)" : $"AreValuesEqual(currentTargetValue, this->{ba.TwoWayStateFieldName}.TargetValue)"; 
 this.Write("\r\n    void ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdateTwoWayMethodName));

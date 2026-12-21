@@ -11,6 +11,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
 {
     using System.Collections.Generic;
     using System.Linq;
+    using System.Reflection;
+    using System.Xaml;
+    using Microsoft.UI.Xaml.Markup.Compiler.Lmr;
     using System;
     
     /// <summary>
@@ -321,28 +324,53 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                     "     struct HasEqualityOperator : std::false_type {};\r\n\r\n        template <typen" +
                     "ame T>\r\n        struct HasEqualityOperator<T, std::void_t<decltype(std::declval<" +
                     "T const&>() == std::declval<T const&>())>> : std::true_type {};\r\n\r\n        templ" +
-                    "ate <typename T>\r\n        static bool AreValuesEqual(T const& left, T const& rig" +
-                    "ht)\r\n        {\r\n            if constexpr (HasEqualityOperator<T>::value)\r\n      " +
-                    "      {\r\n                return left == right || (!(left == left) && !(right == " +
-                    "right));\r\n            }\r\n            else if constexpr (std::is_trivially_copyab" +
-                    "le_v<T>)\r\n            {\r\n                return ::memcmp(&left, &right, sizeof(T" +
-                    ")) == 0;\r\n            }\r\n            else\r\n            {\r\n                return" +
-                    " false;\r\n            }\r\n        }\r\n\r\n        template <typename T>\r\n        stat" +
-                    "ic bool AreValuesEqual(::winrt::Windows::Foundation::IReference<T> const& left, " +
-                    "::winrt::Windows::Foundation::IReference<T> const& right)\r\n        {\r\n          " +
-                    "  if (!left || !right)\r\n            {\r\n                return !left && !right;\r\n" +
-                    "            }\r\n            return AreValuesEqual(left.Value(), right.Value());\r\n" +
-                    "        }\r\n\r\n        template <typename T>\r\n        static bool AreValuesEqual(s" +
-                    "td::optional<T> const& left, std::optional<T> const& right)\r\n        {\r\n        " +
-                    "    if (!left.has_value() || !right.has_value())\r\n            {\r\n               " +
-                    " return !left.has_value() && !right.has_value();\r\n            }\r\n            ret" +
-                    "urn AreValuesEqual(left.value(), right.value());\r\n        }\r\n\r\n        // Fields" +
-                    " for two-way binding target update state.\r\n");
+                    "ate <typename T>\r\n        static bool CompareValueStruct(T const& left, T const&" +
+                    " right, long)\r\n        {\r\n            if constexpr (std::is_floating_point_v<T>)" +
+                    "\r\n            {\r\n                return left == right || (!(left == left) && !(r" +
+                    "ight == right));\r\n            }\r\n            else if constexpr (HasEqualityOpera" +
+                    "tor<T>::value)\r\n            {\r\n                return left == right;\r\n          " +
+                    "  }\r\n            else if constexpr (std::is_trivially_copyable_v<T>)\r\n          " +
+                    "  {\r\n                return ::memcmp(&left, &right, sizeof(T)) == 0;\r\n          " +
+                    "  }\r\n            else\r\n            {\r\n                return false;\r\n           " +
+                    " }\r\n        }\r\n");
+      foreach (var entry in GetCppWinRTValueStructTypes(guardedTwoWayBindAssignments)) { 
+          string structName = XamlSchemaCodeInfo.GetFullGenericNestedName(entry.Key, ProgrammingLanguage.CppWinRT, true); 
+            this.Write("\r\n        template <typename U = ");
+            this.Write(this.ToStringHelper.ToStringWithCulture(structName));
+            this.Write(", typename std::enable_if<std::is_same_v<U, ");
+            this.Write(this.ToStringHelper.ToStringWithCulture(structName));
+            this.Write(">, int>::type = 0>\r\n        static bool CompareValueStruct(U const& left, U const" +
+                    "& right, int)\r\n        {\r\n            return ");
+            this.Write(this.ToStringHelper.ToStringWithCulture(String.Join(" && ", entry.Value.Select(f => $"AreValuesEqual(left.{f.Name}, right.{f.Name})"))));
+            this.Write(";\r\n        }\r\n");
+      } 
+            this.Write("\r\n        template <typename T>\r\n        static bool AreValuesEqual(T const& left" +
+                    ", T const& right)\r\n        {\r\n            return CompareValueStruct(left, right," +
+                    " 0);\r\n        }\r\n\r\n        template <typename T>\r\n        static bool AreValuesE" +
+                    "qual(::winrt::Windows::Foundation::IReference<T> const& left, ::winrt::Windows::" +
+                    "Foundation::IReference<T> const& right)\r\n        {\r\n            if (!left || !ri" +
+                    "ght)\r\n            {\r\n                return !left && !right;\r\n            }\r\n   " +
+                    "         return AreValuesEqual(left.Value(), right.Value());\r\n        }\r\n\r\n     " +
+                    "   template <typename T>\r\n        static bool AreBoxedValuesEqual(::winrt::Windo" +
+                    "ws::Foundation::IInspectable const& left, ::winrt::Windows::Foundation::IInspect" +
+                    "able const& right)\r\n        {\r\n            if (left == right)\r\n            {\r\n  " +
+                    "              return true;\r\n            }\r\n            if (!left || !right)\r\n   " +
+                    "         {\r\n                return false;\r\n            }\r\n            if (auto l" +
+                    "eftRef = left.try_as<::winrt::Windows::Foundation::IReference<T>>())\r\n          " +
+                    "  {\r\n                if (auto rightRef = right.try_as<::winrt::Windows::Foundati" +
+                    "on::IReference<T>>())\r\n                {\r\n                    return AreValuesEq" +
+                    "ual(leftRef.Value(), rightRef.Value());\r\n                }\r\n            }\r\n     " +
+                    "       if constexpr (!std::is_same_v<T, ::winrt::hstring>)\r\n            {\r\n     " +
+                    "           if (auto leftStr = left.try_as<::winrt::Windows::Foundation::IReferen" +
+                    "ce<::winrt::hstring>>())\r\n                {\r\n                    if (auto rightS" +
+                    "tr = right.try_as<::winrt::Windows::Foundation::IReference<::winrt::hstring>>())" +
+                    "\r\n                    {\r\n                        return leftStr.Value() == right" +
+                    "Str.Value();\r\n                    }\r\n                }\r\n            }\r\n         " +
+                    "   return false;\r\n        }\r\n\r\n        // Fields for two-way binding target upda" +
+                    "te state.\r\n");
       foreach (var ba in guardedTwoWayBindAssignments) { 
-          bool usesUnboxedCompare = ba.NeedsBox && !ba.ValueType.IsBoxedType() && !ba.BindStatus.HasFlag(BindStatus.HasConverter); 
-          string stateType = usesUnboxedCompare ? $"std::optional<{ba.ValueType.CppWinRTName()}>" : ba.MemberType.CppWinRTName(); 
             this.Write("        TwoWayTargetUpdateState<");
-            this.Write(this.ToStringHelper.ToStringWithCulture(stateType));
+            this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType.CppWinRTName()));
             this.Write("> ");
             this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
             this.Write("{};\r\n");
@@ -872,9 +900,91 @@ this.Write("                        }\r\n                    });\r\n");
 
      Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.None); 
  } 
+ private List<KeyValuePair<Type, FieldInfo[]>> GetCppWinRTValueStructTypes(IEnumerable<BindAssignment> assignments)
+ {
+     var seen = new HashSet<string>(StringComparer.Ordinal);
+     var ordered = new List<KeyValuePair<Type, FieldInfo[]>>();
+     Action<Type> visit = null;
+     visit = (Type t) =>
+     {
+         if (t == null || !t.IsValueType || t.IsPrimitive || t.IsEnum)
+         {
+             return;
+         }
+         string fullName = t.FullName;
+         if (string.IsNullOrEmpty(fullName) ||
+             fullName == "System.Guid" ||
+             fullName == "System.TimeSpan" ||
+             fullName == "System.DateTimeOffset" ||
+             fullName == "Windows.Foundation.TimeSpan" ||
+             fullName == "Windows.Foundation.DateTime" ||
+             fullName == "Windows.Foundation.HResult" ||
+             fullName == "Windows.Foundation.EventRegistrationToken" ||
+             fullName.StartsWith("Windows.Foundation.Numerics.", StringComparison.Ordinal) ||
+             fullName.StartsWith("System.Numerics.", StringComparison.Ordinal))
+         {
+             return;
+         }
+         if (t.IsBoxedType())
+         {
+             visit(t.GetBoxedType());
+             return;
+         }
+         if (t.IsGenericType)
+         {
+             if (fullName.StartsWith("System.Nullable`1", StringComparison.Ordinal))
+             {
+                 foreach (Type arg in t.GetGenericArguments())
+                 {
+                     visit(arg);
+                 }
+             }
+             return;
+         }
+         if (!seen.Add(fullName))
+         {
+             return;
+         }
+         FieldInfo[] fields = t.GetFieldsLmr(BindingFlags.Public | BindingFlags.Instance)
+             .Where(f => !f.IsStatic && !f.IsLiteral)
+             .ToArray();
+         if (fields.Length == 0)
+         {
+             return;
+         }
+         foreach (FieldInfo field in fields)
+         {
+             visit(field.FieldType);
+         }
+         ordered.Add(new KeyValuePair<Type, FieldInfo[]>(t, fields));
+     };
+     foreach (BindAssignment ba in assignments)
+     {
+         visit(ba.MemberType?.UnderlyingType);
+         visit(ba.ValueType?.UnderlyingType);
+     }
+     return ordered;
+ }
+ private XamlType GetBoxedCompareInnerType(BindAssignment ba)
+ {
+     if (ba.BindStatus.HasFlag(BindStatus.HasConverter))
+     {
+         return null;
+     }
+     if (ba.NeedsBox && !ba.ValueType.IsBoxedType())
+     {
+         return ba.ValueType;
+     }
+     if (ba.MemberType.IsObject() && ba.ValueType.IsBoxedType())
+     {
+         return ba.ValueType.SchemaContext.GetXamlType(ba.ValueType.GetBoxedType());
+     }
+     return null;
+ }
  private void Output_UpdateTwoWay(BindAssignment ba)
  {
-     bool usesUnboxedCompare = ba.NeedsBox && !ba.ValueType.IsBoxedType() && !ba.BindStatus.HasFlag(BindStatus.HasConverter); 
+     XamlType boxedCompareType = GetBoxedCompareInnerType(ba); 
+     string equalityCall = boxedCompareType != null ? $"AreBoxedValuesEqual<{boxedCompareType.CppWinRTName()}>(currentTargetValue, {ba.TwoWayStateFieldName}.TargetValue)" : $"AreValuesEqual(currentTargetValue, {ba.TwoWayStateFieldName}.TargetValue)"; 
 this.Write("\r\n        void ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdateTwoWayMethodName));
@@ -884,51 +994,21 @@ this.Write("()\r\n        {\r\n            if (IsInitialized())\r\n            {
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
 
-this.Write(".Depth > 0)\r\n                {\r\n");
-
-     if (usesUnboxedCompare) { 
-this.Write("                    auto currentInspectable = ");
+this.Write(".Depth > 0)\r\n                {\r\n                    auto currentTargetValue = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba).CppWinRTName()));
 
-this.Write(";\r\n                    auto currentTargetValue = currentInspectable ? currentInsp" +
-        "ectable.try_as<");
+this.Write(";\r\n                    if (");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ValueType));
+this.Write(this.ToStringHelper.ToStringWithCulture(equalityCall));
 
-this.Write(">() : std::optional<");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ValueType));
-
-this.Write(">{};\r\n                    if (AreValuesEqual(currentTargetValue, ");
+this.Write(")\r\n                    {\r\n                        return;\r\n                    }\r" +
+        "\n                    ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
 
-this.Write(".TargetValue))\r\n                    {\r\n                        return;\r\n         " +
-        "           }\r\n                    ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
-
-this.Write(".TargetValue = currentTargetValue;\r\n");
-
-     } else { 
-this.Write("                    auto currentTargetValue = ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba).CppWinRTName()));
-
-this.Write(";\r\n                    if (AreValuesEqual(currentTargetValue, ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
-
-this.Write(".TargetValue))\r\n                    {\r\n                        return;\r\n         " +
-        "           }\r\n                    ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
-
-this.Write(".TargetValue = currentTargetValue;\r\n");
-
-     } 
-this.Write("                }\r\n                // Update Two Way binding\r\n");
+this.Write(".TargetValue = currentTargetValue;\r\n                }\r\n                // Update " +
+        "Two Way binding\r\n");
 
      MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
      if (bindBackStep != null) { 
@@ -956,8 +1036,6 @@ this.Write("            }\r\n        }\r\n");
  } 
  private void Output_SetTwoWay(BindAssignment ba)
  {
-     bool usesUnboxedCompare = ba.NeedsBox && !ba.ValueType.IsBoxedType() && !ba.BindStatus.HasFlag(BindStatus.HasConverter); 
-     if (!usesUnboxedCompare || ba.BindStatus.HasFlag(BindStatus.HasFallbackValue) || ba.ConnectionIdElement.CanBeInstantiatedLater) { 
 this.Write("\r\n        void ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.SetTwoWayMethodName));
@@ -972,42 +1050,14 @@ this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
 
 this.Write(" targetValue)\r\n        {\r\n");
 
-         if (ba.MemberType.IsNullable && ba.BindStatus.HasFlag(BindStatus.HasTargetNullValue)) { 
+     if (ba.MemberType.IsNullable && ba.BindStatus.HasFlag(BindStatus.HasTargetNullValue)) { 
 this.Write("            if (!targetValue)\r\n            {\r\n                targetValue = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType.GetStringToThing(ba.TargetNullValueExpression, false).CppWinRTName()));
 
 this.Write(";\r\n            }\r\n");
 
-         } 
-         if (usesUnboxedCompare) { 
-this.Write("            auto stateValue = targetValue ? targetValue.try_as<");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ValueType));
-
-this.Write(">() : std::optional<");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ValueType));
-
-this.Write(">{};\r\n            TwoWayTargetUpdateScope<std::optional<");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ValueType));
-
-this.Write(">> updateScope{ ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
-
-this.Write(", stateValue };\r\n            Set_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
-
-this.Write("_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
-
-this.Write("(targetObj, targetValue, std::nullopt);\r\n");
-
-         } else { 
+     } 
 this.Write("            TwoWayTargetUpdateScope<");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
@@ -1018,7 +1068,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
 
 this.Write(", targetValue };\r\n");
 
-             if (ba.MemberType.IsNullable) { 
+     if (ba.MemberType.IsNullable) { 
 this.Write("            Set_");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
@@ -1029,7 +1079,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
 
 this.Write("(targetObj, targetValue, std::nullopt);\r\n");
 
-             } else { 
+     } else { 
 this.Write("            Set_");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
@@ -1040,48 +1090,9 @@ this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
 
 this.Write("(targetObj, targetValue);\r\n");
 
-             } 
-         } 
+     } 
 this.Write("        }\r\n");
 
-     } 
-     if (usesUnboxedCompare) { 
-this.Write("\r\n        void ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.SetTwoWayMethodName));
-
-this.Write("(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberTargetType));
-
-this.Write(" const& targetObj, ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ValueType));
-
-this.Write(" const& targetValue)\r\n        {\r\n            auto boxedValue = ::winrt::box_value" +
-        "(targetValue);\r\n            std::optional<");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ValueType));
-
-this.Write("> stateValue{ targetValue };\r\n            TwoWayTargetUpdateScope<std::optional<");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ValueType));
-
-this.Write(">> updateScope{ ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
-
-this.Write(", stateValue };\r\n            Set_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
-
-this.Write("_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
-
-this.Write("(targetObj, boxedValue, std::nullopt);\r\n        }\r\n");
-
-     } 
  } 
  void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) 
  { 
@@ -1452,8 +1463,6 @@ this.Write("            }\r\n");
 
      } else if (ba.NeedsTwoWayReentrancyGuard) { 
          var potentiallyBoxedValue = ba.NeedsBox ? $"::winrt::box_value({value})" : value; 
-         var useUnboxedOverload = !isFallback && includeDeferredSet && ba.NeedsBox && !ba.ValueType.IsBoxedType() && !ba.BindStatus.HasFlag(BindStatus.HasConverter); 
-         var callArg = useUnboxedOverload ? value : potentiallyBoxedValue; 
          if (element.NeedsNullCheckBeforeSetValue) {
 this.Write("            if (auto targetObj = ");
 
@@ -1465,7 +1474,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(ba.SetTwoWayMethodName));
 
 this.Write("(targetObj, ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(callArg));
+this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
 
 this.Write(");\r\n            }\r\n");
 
@@ -1492,7 +1501,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression))
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(callArg));
+this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
 
 this.Write(");\r\n");
 

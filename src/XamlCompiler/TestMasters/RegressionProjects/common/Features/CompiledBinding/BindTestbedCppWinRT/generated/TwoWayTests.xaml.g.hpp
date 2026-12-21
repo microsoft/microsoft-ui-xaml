@@ -986,11 +986,15 @@ namespace winrt::BindTestbed::implementation
         struct HasEqualityOperator<T, std::void_t<decltype(std::declval<T const&>() == std::declval<T const&>())>> : std::true_type {};
 
         template <typename T>
-        static bool AreValuesEqual(T const& left, T const& right)
+        static bool CompareValueStruct(T const& left, T const& right, long)
         {
-            if constexpr (HasEqualityOperator<T>::value)
+            if constexpr (std::is_floating_point_v<T>)
             {
                 return left == right || (!(left == left) && !(right == right));
+            }
+            else if constexpr (HasEqualityOperator<T>::value)
+            {
+                return left == right;
             }
             else if constexpr (std::is_trivially_copyable_v<T>)
             {
@@ -1000,6 +1004,18 @@ namespace winrt::BindTestbed::implementation
             {
                 return false;
             }
+        }
+
+        template <typename U = ::winrt::Windows::UI::Color, typename std::enable_if<std::is_same_v<U, ::winrt::Windows::UI::Color>, int>::type = 0>
+        static bool CompareValueStruct(U const& left, U const& right, int)
+        {
+            return AreValuesEqual(left.A, right.A) && AreValuesEqual(left.R, right.R) && AreValuesEqual(left.G, right.G) && AreValuesEqual(left.B, right.B);
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(T const& left, T const& right)
+        {
+            return CompareValueStruct(left, right, 0);
         }
 
         template <typename T>
@@ -1013,13 +1029,34 @@ namespace winrt::BindTestbed::implementation
         }
 
         template <typename T>
-        static bool AreValuesEqual(std::optional<T> const& left, std::optional<T> const& right)
+        static bool AreBoxedValuesEqual(::winrt::Windows::Foundation::IInspectable const& left, ::winrt::Windows::Foundation::IInspectable const& right)
         {
-            if (!left.has_value() || !right.has_value())
+            if (left == right)
             {
-                return !left.has_value() && !right.has_value();
+                return true;
             }
-            return AreValuesEqual(left.value(), right.value());
+            if (!left || !right)
+            {
+                return false;
+            }
+            if (auto leftRef = left.try_as<::winrt::Windows::Foundation::IReference<T>>())
+            {
+                if (auto rightRef = right.try_as<::winrt::Windows::Foundation::IReference<T>>())
+                {
+                    return AreValuesEqual(leftRef.Value(), rightRef.Value());
+                }
+            }
+            if constexpr (!std::is_same_v<T, ::winrt::hstring>)
+            {
+                if (auto leftStr = left.try_as<::winrt::Windows::Foundation::IReference<::winrt::hstring>>())
+                {
+                    if (auto rightStr = right.try_as<::winrt::Windows::Foundation::IReference<::winrt::hstring>>())
+                    {
+                        return leftStr.Value() == rightStr.Value();
+                    }
+                }
+            }
+            return false;
         }
 
         // Fields for two-way binding target update state.
@@ -1027,8 +1064,8 @@ namespace winrt::BindTestbed::implementation
         TwoWayTargetUpdateState<double> twoWayState_obj11_Value{};
         TwoWayTargetUpdateState<double> twoWayState_obj12_Value{};
         TwoWayTargetUpdateState<double> twoWayState_obj15_Width{};
-        TwoWayTargetUpdateState<std::optional<::winrt::hstring>> twoWayState_obj17_Content{};
-        TwoWayTargetUpdateState<std::optional<int32_t>> twoWayState_obj18_Content{};
+        TwoWayTargetUpdateState<::winrt::Windows::Foundation::IInspectable> twoWayState_obj17_Content{};
+        TwoWayTargetUpdateState<::winrt::Windows::Foundation::IInspectable> twoWayState_obj18_Content{};
         TwoWayTargetUpdateState<::winrt::Windows::Foundation::IInspectable> twoWayState_obj19_Content{};
         TwoWayTargetUpdateState<::winrt::BindTestbedModel::IEmployee> twoWayState_obj20_Employee{};
         TwoWayTargetUpdateState<::winrt::BindTestbedModel::IEmployee> twoWayState_obj22_Employee{};
@@ -1270,7 +1307,7 @@ namespace winrt::BindTestbed::implementation
                 // TwoWayTests.xaml line 60
                 Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj13, ::winrt::to_hstring(obj));
                 // TwoWayTests.xaml line 80
-                SetTwoWay_18_Content(obj18, obj);
+                SetTwoWay_18_Content(obj18, ::winrt::box_value(obj));
             }
         }
 
@@ -1331,7 +1368,7 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TwoWayTests.xaml line 78
-                SetTwoWay_17_Content(obj17, obj);
+                SetTwoWay_17_Content(obj17, ::winrt::box_value(obj));
             }
         }
 
@@ -1597,9 +1634,8 @@ namespace winrt::BindTestbed::implementation
             {
                 if (twoWayState_obj17_Content.Depth > 0)
                 {
-                    auto currentInspectable = obj17.Content();
-                    auto currentTargetValue = currentInspectable ? currentInspectable.try_as<::winrt::hstring>() : std::optional<::winrt::hstring>{};
-                    if (AreValuesEqual(currentTargetValue, twoWayState_obj17_Content.TargetValue))
+                    auto currentTargetValue = obj17.Content();
+                    if (AreBoxedValuesEqual<::winrt::hstring>(currentTargetValue, twoWayState_obj17_Content.TargetValue))
                     {
                         return;
                     }
@@ -1616,12 +1652,10 @@ namespace winrt::BindTestbed::implementation
             }
         }
 
-        void SetTwoWay_17_Content(::winrt::Microsoft::UI::Xaml::Controls::ContentControl const& targetObj, ::winrt::hstring const& targetValue)
+        void SetTwoWay_17_Content(::winrt::Microsoft::UI::Xaml::Controls::ContentControl const& targetObj, ::winrt::Windows::Foundation::IInspectable targetValue)
         {
-            auto boxedValue = ::winrt::box_value(targetValue);
-            std::optional<::winrt::hstring> stateValue{ targetValue };
-            TwoWayTargetUpdateScope<std::optional<::winrt::hstring>> updateScope{ twoWayState_obj17_Content, stateValue };
-            Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(targetObj, boxedValue, std::nullopt);
+            TwoWayTargetUpdateScope<::winrt::Windows::Foundation::IInspectable> updateScope{ twoWayState_obj17_Content, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(targetObj, targetValue, std::nullopt);
         }
 
         void UpdateTwoWay_18_Content()
@@ -1630,9 +1664,8 @@ namespace winrt::BindTestbed::implementation
             {
                 if (twoWayState_obj18_Content.Depth > 0)
                 {
-                    auto currentInspectable = obj18.Content();
-                    auto currentTargetValue = currentInspectable ? currentInspectable.try_as<int32_t>() : std::optional<int32_t>{};
-                    if (AreValuesEqual(currentTargetValue, twoWayState_obj18_Content.TargetValue))
+                    auto currentTargetValue = obj18.Content();
+                    if (AreBoxedValuesEqual<int32_t>(currentTargetValue, twoWayState_obj18_Content.TargetValue))
                     {
                         return;
                     }
@@ -1649,12 +1682,10 @@ namespace winrt::BindTestbed::implementation
             }
         }
 
-        void SetTwoWay_18_Content(::winrt::Microsoft::UI::Xaml::Controls::ContentControl const& targetObj, int32_t const& targetValue)
+        void SetTwoWay_18_Content(::winrt::Microsoft::UI::Xaml::Controls::ContentControl const& targetObj, ::winrt::Windows::Foundation::IInspectable targetValue)
         {
-            auto boxedValue = ::winrt::box_value(targetValue);
-            std::optional<int32_t> stateValue{ targetValue };
-            TwoWayTargetUpdateScope<std::optional<int32_t>> updateScope{ twoWayState_obj18_Content, stateValue };
-            Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(targetObj, boxedValue, std::nullopt);
+            TwoWayTargetUpdateScope<::winrt::Windows::Foundation::IInspectable> updateScope{ twoWayState_obj18_Content, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(targetObj, targetValue, std::nullopt);
         }
 
         void UpdateTwoWay_19_Content()
@@ -1664,7 +1695,7 @@ namespace winrt::BindTestbed::implementation
                 if (twoWayState_obj19_Content.Depth > 0)
                 {
                     auto currentTargetValue = obj19.Content();
-                    if (AreValuesEqual(currentTargetValue, twoWayState_obj19_Content.TargetValue))
+                    if (AreBoxedValuesEqual<int32_t>(currentTargetValue, twoWayState_obj19_Content.TargetValue))
                     {
                         return;
                     }

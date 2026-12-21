@@ -897,7 +897,31 @@ this.Write(" = false;\r\n");
              {
 this.Write("\r\n            private struct TwoWayTargetUpdateState<T>\r\n            {\r\n         " +
         "       public int Depth;\r\n                public T TargetValue;\r\n            }\r\n" +
-        "\r\n            // Fields for two-way binding target update state.\r\n");
+        "");
+
+                 if (guardedTwoWayBindAssignments.Any(NeedsTwoWayObjectEqualityHelper)) 
+                 {
+this.Write(@"
+            private static bool AreTwoWayTargetValuesEqual(object left, object right)
+            {
+                if (global::System.Object.ReferenceEquals(left, right))
+                {
+                    return true;
+                }
+                if (left == null || right == null)
+                {
+                    return false;
+                }
+                if (left is string || left.GetType().IsValueType)
+                {
+                    return left.Equals(right);
+                }
+                return false;
+            }
+");
+
+                 }
+this.Write("\r\n            // Fields for two-way binding target update state.\r\n");
 
                  foreach (BindAssignment ba in guardedTwoWayBindAssignments)
                  {
@@ -1791,11 +1815,12 @@ this.Write("                    default:\r\n                    {\r\n           
          }
          if (NeedsUnionUnwrapping(bindUniverse)) 
          { 
-this.Write("\r\n            // Unwraps C# union values (which are boxed IUnion instances) when the " +
-        "item isn\'t already of the\r\n            // template\'s data type, so that eg. a unio" +
-        "n of Dog and Cat can bind to a template for either type.\r\n            private st" +
-        "atic global::System.Object UnwrapUnion(global::System.Object value)\r\n           " +
-        " {\r\n                if (!(value is ");
+this.Write(@"
+            // Unwraps C# union values (which are boxed IUnion instances) when the item isn't already of the
+            // template's data type, so that eg. a union of Dog and Cat can bind to a template for either type.
+            private static global::System.Object UnwrapUnion(global::System.Object value)
+            {
+                if (!(value is ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.DataRootType));
 
@@ -1803,8 +1828,8 @@ this.Write(") && value is ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IUnion)));
 
-this.Write(" union)\r\n                {\r\n                    return union.Value;\r\n    " +
-        "            }\r\n                return value;\r\n            }\r\n");
+this.Write(" union)\r\n                {\r\n                    return union.Value;\r\n            " +
+        "    }\r\n                return value;\r\n            }\r\n");
 
          } 
 this.Write("\r\n            public bool SetDataRoot(global::System.Object newDataRoot)\r\n       " +
@@ -2733,6 +2758,27 @@ this.Write("\r\n");
 this.Write("        }\r\n");
 
  } 
+ private bool NeedsTwoWayObjectEqualityHelper(BindAssignment ba)
+ {
+     if (ba.MemberType.UnderlyingType.IsValueType || ba.MemberType.IsString())
+     {
+         return false;
+     }
+     string fullName = ba.MemberType.UnderlyingType.FullName;
+     return ba.MemberType.IsObject() || ba.MemberType.UnderlyingType.IsInterface || fullName == "System.ValueType" || fullName == "System.Enum";
+ }
+ private string GetTwoWayEqualityExpression(BindAssignment ba, string currentExpr, string targetExpr)
+ {
+     if (ba.MemberType.UnderlyingType.IsValueType || ba.MemberType.IsString())
+     {
+         return $"global::System.Collections.Generic.EqualityComparer<{ba.MemberType.CSharpName()}>.Default.Equals({currentExpr}, {targetExpr})";
+     }
+     if (NeedsTwoWayObjectEqualityHelper(ba))
+     {
+         return $"AreTwoWayTargetValuesEqual({currentExpr}, {targetExpr})";
+     }
+     return $"global::System.Object.ReferenceEquals({currentExpr}, {targetExpr})";
+ }
  private void Output_UpdateTwoWay(BindAssignment ba)
  {
 this.Write("            private void ");
@@ -2751,17 +2797,12 @@ this.Write(".Depth > 0)\r\n                    {\r\n                        var 
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba).CSharpName()));
 
-this.Write(";\r\n                        if (global::System.Collections.Generic.EqualityCompare" +
-        "r<");
+this.Write(";\r\n                        if (");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+this.Write(this.ToStringHelper.ToStringWithCulture(GetTwoWayEqualityExpression(ba, "currentTargetValue", $"this.{ba.TwoWayStateFieldName}.TargetValue")));
 
-this.Write(">.Default.Equals(currentTargetValue, this.");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
-
-this.Write(".TargetValue))\r\n                        {\r\n                            return;\r\n " +
-        "                       }\r\n                        this.");
+this.Write(")\r\n                        {\r\n                            return;\r\n              " +
+        "          }\r\n                        this.");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
 

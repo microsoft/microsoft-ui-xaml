@@ -50,10 +50,18 @@ namespace UnitTests
                 $"Generated code did not match '{pattern}':{Environment.NewLine}{code}");
         }
 
+        /// <summary>
+        /// Dynamically compiles the compiler-generated C# bindings against minimal in-memory WinUI stubs.
+        /// Static codegen/master assertions only verify generated syntax; executing the generated bindings
+        /// proves runtime recursion suppression, synchronous coercion write-back, nested updates, and
+        /// exception unwinding without requiring a full UWP/WinUI XAML runtime host.
+        /// The stubs model WinUI's CValue / PropertyValue::AreEqual notification rules (app enums,
+        /// app-defined structs, and NaN notify on re-assignment; primitives/strings deduplicate) and
+        /// RangeBase value clamping, and intentionally do not emulate the visual tree, dispatcher,
+        /// or full dependency property coercion/validation pipelines.
+        /// </summary>
         private static Assembly CompileGeneratedCSharpWithStubs(string generatedCode, string harnessCode)
         {
-            // Minimal in-memory stubs reproducing WinUI's documented DP behavior where boxed enum/struct
-            // assignments trigger RegisterPropertyChangedCallback even when the underlying value is unchanged.
             const string runtimeStubs = @"
 using System;
 using System.Collections.Generic;
@@ -93,6 +101,15 @@ namespace Microsoft.UI.Xaml
             return _values.TryGetValue(dp, out var val) ? val : null;
         }
 
+        private static bool AlwaysNotifiesInWinUI(object value)
+        {
+            if (value == null) return false;
+            if (value is double d && double.IsNaN(d)) return true;
+            if (value is float f && float.IsNaN(f)) return true;
+            var t = value.GetType();
+            return t.IsEnum || (t.IsValueType && !t.IsPrimitive);
+        }
+
         public void SetValue(DependencyProperty dp, object value)
         {
             if (ThrowOnSet != null && ThrowOnSet(dp, value))
@@ -100,14 +117,14 @@ namespace Microsoft.UI.Xaml
                 throw new InvalidOperationException(""Simulated setter failure"");
             }
 
-            // Mirror WinUI's CValue / PropertyValue::AreEqual semantics: built-in primitives
-            // (string, int, double, bool) compare by value and skip duplicate notifications,
-            // whereas app-defined enums/structs box as PropertyType_OtherType and always notify.
+            // Mirror WinUI's CValue / PropertyValue::AreEqual semantics: built-in non-NaN primitives
+            // and strings compare by value and skip duplicate notifications, whereas app-defined
+            // enums/structs box as PropertyType_OtherType and NaN fails equality, so they always notify.
             bool hasOld = _values.TryGetValue(dp, out var oldVal);
-            bool isAppEnumOrStruct = (value != null && value.GetType().IsEnum) || (oldVal != null && oldVal.GetType().IsEnum);
+            bool alwaysNotifies = AlwaysNotifiesInWinUI(value) || AlwaysNotifiesInWinUI(oldVal);
             _values[dp] = value;
 
-            if (hasOld && !isAppEnumOrStruct && Equals(oldVal, value))
+            if (hasOld && !alwaysNotifies && Equals(oldVal, value))
             {
                 return;
             }
@@ -175,6 +192,12 @@ namespace Microsoft.UI.Xaml
 
     public class FrameworkElement : DependencyObject
     {
+        public static readonly DependencyProperty WidthProperty = new DependencyProperty(""Width"");
+        public double Width
+        {
+            get => GetValue(WidthProperty) is double d ? d : double.NaN;
+            set => SetValue(WidthProperty, value);
+        }
         public object DataContext { get; set; }
         public ResourceDictionary Resources { get; } = new ResourceDictionary();
         public event Action<FrameworkElement, object> Loading;
@@ -266,6 +289,7 @@ namespace Microsoft.UI.Xaml.Controls
     public class Page : ContentControl { }
     public class StackPanel : Microsoft.UI.Xaml.FrameworkElement { }
     public class Grid : Microsoft.UI.Xaml.FrameworkElement { }
+    public class Border : Microsoft.UI.Xaml.FrameworkElement { }
 
     public class TextBox : Microsoft.UI.Xaml.FrameworkElement
     {
@@ -301,6 +325,10 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
             get => GetValue(ValueProperty) is double d ? d : 0.0;
             set
             {
+                if (double.IsNaN(value))
+                {
+                    throw new ArgumentException(""RangeBase.Value rejects NaN in WinUI."");
+                }
                 // Mirrors CRangeBase::SetValue synchronous coercion.
                 double coerced = value < Minimum ? Minimum : (value > Maximum ? Maximum : value);
                 SetValue(ValueProperty, coerced);
@@ -345,6 +373,33 @@ namespace LibManagedDll
         MyEnum1,
         MyEnum2,
         MyEnum7
+    }
+
+    public struct MyCustomValueStruct
+    {
+        public double Value;
+        public int Kind;
+        public string Label;
+    }
+
+    public class CustomStructHost : Microsoft.UI.Xaml.FrameworkElement
+    {
+        public static readonly Microsoft.UI.Xaml.DependencyProperty CustomStructProperty =
+            new Microsoft.UI.Xaml.DependencyProperty(""CustomStruct"");
+
+        public int CustomStructSetCount { get; private set; }
+        public Func<MyCustomValueStruct, MyCustomValueStruct> CoerceCustomStruct;
+
+        public MyCustomValueStruct CustomStruct
+        {
+            get => GetValue(CustomStructProperty) is MyCustomValueStruct v ? v : default(MyCustomValueStruct);
+            set
+            {
+                CustomStructSetCount++;
+                MyCustomValueStruct coerced = CoerceCustomStruct != null ? CoerceCustomStruct(value) : value;
+                SetValue(CustomStructProperty, coerced);
+            }
+        }
     }
 
     public partial class TwoWayEnumBindingPage : Microsoft.UI.Xaml.Controls.Page, System.ComponentModel.INotifyPropertyChanged
@@ -397,9 +452,16 @@ namespace LibManagedDll
             new Microsoft.UI.Xaml.DependencyProperty(""Amount"");
         public static readonly Microsoft.UI.Xaml.DependencyProperty SliderValueProperty =
             new Microsoft.UI.Xaml.DependencyProperty(""SliderValue"");
+        public static readonly Microsoft.UI.Xaml.DependencyProperty CustomStructProperty =
+            new Microsoft.UI.Xaml.DependencyProperty(""CustomStruct"");
+        public static readonly Microsoft.UI.Xaml.DependencyProperty SelectedItemObjectProperty =
+            new Microsoft.UI.Xaml.DependencyProperty(""SelectedItemObject"");
 
         public int SelectedEnumSetCount { get; private set; }
         public int PeerEnumSetCount { get; private set; }
+        public int SliderValueSetCount { get; private set; }
+        public int CustomStructSetCount { get; private set; }
+        public int SelectedItemObjectSetCount { get; private set; }
         public Func<string, string> NormalizeCode;
         public bool CallBindingsUpdateInSelectedEnumSetter;
 
@@ -447,7 +509,31 @@ namespace LibManagedDll
         public double SliderValue
         {
             get => GetValue(SliderValueProperty) is double d ? d : 50.0;
-            set => SetValue(SliderValueProperty, value);
+            set
+            {
+                SliderValueSetCount++;
+                SetValue(SliderValueProperty, value);
+            }
+        }
+
+        public MyCustomValueStruct CustomStruct
+        {
+            get => GetValue(CustomStructProperty) is MyCustomValueStruct v ? v : default(MyCustomValueStruct);
+            set
+            {
+                CustomStructSetCount++;
+                SetValue(CustomStructProperty, value);
+            }
+        }
+
+        public object SelectedItemObject
+        {
+            get => GetValue(SelectedItemObjectProperty);
+            set
+            {
+                SelectedItemObjectSetCount++;
+                SetValue(SelectedItemObjectProperty, value);
+            }
         }
 
         public string FormatAmount(int amount) => $""${amount}.00"";
@@ -499,7 +585,7 @@ namespace LibManagedDll
             }
         }
 
-        private static void RunCompiledScenario(string innerXaml, string scenarioBody)
+        private static void RunCompiledScenario(string innerXaml, string scenarioBody, string extraTypes = "")
         {
             string generated = GenerateForScenario(innerXaml);
             string harness = $@"
@@ -508,7 +594,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using LibManagedDll;
-
+{extraTypes}
 public static class Harness
 {{
     public static void Run()
@@ -999,21 +1085,102 @@ public static class Harness
         [TestMethod]
         public void TwoWayBinding_DoubleNaN_DoesNotRecurse()
         {
+            // FrameworkElement.Width genuinely accepts double.NaN ("Auto") in WinUI and re-notifies on NaN
+            // (unlike RangeBase.Value, which rejects NaN). Without echo suppression, the DP callback recurses
+            // and exceeds MaxAllowedDepth.
             RunCompiledScenario(
-                "<Slider Value='{x:Bind SliderValue, Mode=TwoWay}'/>",
+                "<Border Width='{x:Bind SliderValue, Mode=TwoWay}'/>",
                 @"
                 var page = new TwoWayEnumBindingPage();
-                var slider = new Slider { Minimum = 0.0, Maximum = 100.0 };
+                var border = new Border();
                 var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
-                bindings.Connect(2, slider);
+                bindings.Connect(2, border);
                 page.RaiseLoading();
 
+                int setsBefore = page.SliderValueSetCount;
                 page.SliderValue = double.NaN;
 
-                if (!double.IsNaN(slider.Value))
-                    throw new Exception($""Expected Slider.Value=NaN, got {slider.Value}"");
+                if (!double.IsNaN(border.Width))
+                    throw new Exception($""Expected Border.Width=NaN, got {border.Width}"");
                 if (!double.IsNaN(page.SliderValue))
-                    throw new Exception($""Expected SliderValue=NaN, got {page.SliderValue}"");");
+                    throw new Exception($""Expected SliderValue=NaN, got {page.SliderValue}"");
+                if (page.SliderValueSetCount != setsBefore + 1)
+                    throw new Exception($""Expected exactly 1 source write (echo suppressed), got {page.SliderValueSetCount - setsBefore}"");");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_CustomStruct_SourceAndTargetRoundTripsDoNotRecurse()
+        {
+            RunCompiledScenario(
+                "<dll:CustomStructHost CustomStruct='{x:Bind CustomStruct, Mode=TwoWay}'/>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var host = new CustomStructHost();
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, host);
+                page.RaiseLoading();
+
+                // Source-driven struct update: DependencyObject.SetValue always notifies for app-defined structs,
+                // so removing the reentrancy guard recurses and throws MaxAllowedDepth exceeded.
+                var initial = new MyCustomValueStruct { Value = double.NaN, Kind = 1, Label = ""first"" };
+                int setsBefore = page.CustomStructSetCount;
+                page.CustomStruct = initial;
+                if (page.CustomStructSetCount != setsBefore + 1)
+                    throw new Exception($""Expected 1 source write on source-driven struct update, got {page.CustomStructSetCount - setsBefore}"");
+                if (!double.IsNaN(host.CustomStruct.Value) || host.CustomStruct.Kind != 1 || host.CustomStruct.Label != ""first"")
+                    throw new Exception($""Expected target struct (NaN,1,first), got ({host.CustomStruct.Value},{host.CustomStruct.Kind},{host.CustomStruct.Label})"");
+
+                // Synchronous coercion changing only a finite field while Value stays NaN must write back.
+                host.CoerceCustomStruct = s => new MyCustomValueStruct { Value = double.NaN, Kind = 2, Label = s.Label };
+                page.CustomStruct = new MyCustomValueStruct { Value = double.NaN, Kind = 1, Label = ""coerced"" };
+                if (page.CustomStruct.Kind != 2 || page.CustomStruct.Label != ""coerced"")
+                    throw new Exception($""Expected coerced Kind=2 to write back, got Kind={page.CustomStruct.Kind}, Label={page.CustomStruct.Label}"");
+
+                // Target-driven struct update propagates back to source without recursing back into target.
+                host.CoerceCustomStruct = null;
+                var fromTarget = new MyCustomValueStruct { Value = 42.5, Kind = 9, Label = ""target"" };
+                int targetSetsBefore = host.CustomStructSetCount;
+                host.CustomStruct = fromTarget;
+                if (page.CustomStruct.Value != 42.5 || page.CustomStruct.Kind != 9 || page.CustomStruct.Label != ""target"")
+                    throw new Exception($""Expected target-driven struct update to reach source, got ({page.CustomStruct.Value},{page.CustomStruct.Kind},{page.CustomStruct.Label})"");
+                if (host.CustomStructSetCount > targetSetsBefore + 2)
+                    throw new Exception($""Unexpected target bounce count: {host.CustomStructSetCount - targetSetsBefore}"");");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_DistinctReferenceObjectWithEqualValue_PropagatesTargetReplacement()
+        {
+            RunCompiledScenario(
+                "<ComboBox SelectedItem='{x:Bind SelectedItemObject, Mode=TwoWay}'/>",
+                @"
+                var itemA = new ValueEqualItem(1, ""A"");
+                var itemB = new ValueEqualItem(1, ""B"");
+                if (!itemA.Equals(itemB))
+                    throw new Exception(""Precondition: itemA and itemB must be value-equal by Id."");
+
+                var page = new TwoWayEnumBindingPage();
+                var combo = new ComboBox();
+                combo.CoerceSelectedItem = v => object.ReferenceEquals(v, itemA) ? itemB : v;
+
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, combo);
+                page.RaiseLoading();
+
+                page.SelectedItemObject = itemA;
+
+                if (!object.ReferenceEquals(combo.SelectedItem, itemB))
+                    throw new Exception(""Expected target ComboBox.SelectedItem to hold itemB."");
+                if (!object.ReferenceEquals(page.SelectedItemObject, itemB))
+                    throw new Exception(""Expected distinct reference object itemB with equal Id to propagate back to source instead of being suppressed as an echo."");",
+                @"
+                public sealed class ValueEqualItem
+                {
+                    public int Id { get; }
+                    public string Tag { get; }
+                    public ValueEqualItem(int id, string tag) { Id = id; Tag = tag; }
+                    public override bool Equals(object obj) => obj is ValueEqualItem other && other.Id == Id;
+                    public override int GetHashCode() => Id.GetHashCode();
+                }");
         }
 
         [TestMethod]
@@ -1146,8 +1313,9 @@ public static class Harness
                 CodeGenLanguage.CSharp);
 
             AssertGenerated(code, @"private struct TwoWayTargetUpdateState<T>");
+            AssertGenerated(code, @"private static bool AreTwoWayTargetValuesEqual\(object left, object right\)");
             AssertGenerated(code, @"private TwoWayTargetUpdateState<global::System\.Object> twoWayState_obj2_SelectedItem;");
-            AssertGenerated(code, @"private void UpdateTwoWay_2_SelectedItem\(\)\s*\{\s*if \(this\.initialized\)\s*\{\s*if \(this\.twoWayState_obj2_SelectedItem\.Depth > 0\)\s*\{\s*var currentTargetValue = this\.obj2\.SelectedItem;\s*if \(global::System\.Collections\.Generic\.EqualityComparer<global::System\.Object>\.Default\.Equals\(currentTargetValue, this\.twoWayState_obj2_SelectedItem\.TargetValue\)\)\s*\{\s*return;\s*\}\s*this\.twoWayState_obj2_SelectedItem\.TargetValue = currentTargetValue;\s*\}");
+            AssertGenerated(code, @"private void UpdateTwoWay_2_SelectedItem\(\)\s*\{\s*if \(this\.initialized\)\s*\{\s*if \(this\.twoWayState_obj2_SelectedItem\.Depth > 0\)\s*\{\s*var currentTargetValue = this\.obj2\.SelectedItem;\s*if \(AreTwoWayTargetValuesEqual\(currentTargetValue, this\.twoWayState_obj2_SelectedItem\.TargetValue\)\)\s*\{\s*return;\s*\}\s*this\.twoWayState_obj2_SelectedItem\.TargetValue = currentTargetValue;\s*\}");
             AssertGenerated(code, @"private void SetTwoWay_2_SelectedItem\(");
         }
 
@@ -1160,10 +1328,28 @@ public static class Harness
 
             AssertGenerated(code, @"struct TwoWayTargetUpdateState");
             AssertGenerated(code, @"struct TwoWayTargetUpdateScope");
-            AssertGenerated(code, @"TwoWayTargetUpdateState<std::optional<::winrt::LibManagedDll::MyEnum>> twoWayState_obj2_SelectedItem\{\};");
-            AssertGenerated(code, @"void UpdateTwoWay_2_SelectedItem\(\)\s*\{\s*if \(IsInitialized\(\)\)\s*\{\s*if \(twoWayState_obj2_SelectedItem\.Depth > 0\)\s*\{\s*auto currentInspectable = obj2\.SelectedItem\(\);");
+            AssertGenerated(code, @"TwoWayTargetUpdateState<::winrt::Windows::Foundation::IInspectable> twoWayState_obj2_SelectedItem\{\};");
+            AssertGenerated(code, @"void UpdateTwoWay_2_SelectedItem\(\)\s*\{\s*if \(IsInitialized\(\)\)\s*\{\s*if \(twoWayState_obj2_SelectedItem\.Depth > 0\)\s*\{\s*auto currentTargetValue = obj2\.SelectedItem\(\);\s*if \(AreBoxedValuesEqual<::winrt::LibManagedDll::MyEnum>\(currentTargetValue, twoWayState_obj2_SelectedItem\.TargetValue\)\)");
             AssertGenerated(code, @"void SetTwoWay_2_SelectedItem\(");
-            AssertGenerated(code, @"try_as<::winrt::LibManagedDll::MyEnum>");
+            AssertGenerated(code, @"std::is_floating_point_v<T>");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_CppWinRT_NullableToObjectAndCompositeStructNaN()
+        {
+            string xaml = @"<StackPanel>
+                <ContentControl Content='{x:Bind NullableInt, Mode=TwoWay}'/>
+                <dll:CustomStructHost CustomStruct='{x:Bind CustomStruct, Mode=TwoWay}'/>
+            </StackPanel>";
+
+            string code = GeneratePageCode(xaml, CodeGenLanguage.CppWinRT);
+
+            // Nullable<int> -> IInspectable must unbox and compare payloads via AreBoxedValuesEqual<int32_t>,
+            // preserving null separately.
+            AssertGenerated(code, @"AreBoxedValuesEqual<int32_t>\(currentTargetValue, twoWayState_obj2_Content\.TargetValue\)");
+            // Composite struct comparison must compare fields individually and restrict NaN shortcut to floating-point scalars.
+            AssertGenerated(code, @"std::is_floating_point_v<T>");
+            AssertGenerated(code, @"CompareValueStruct\(U const& left, U const& right, int\)\s*\{\s*return AreValuesEqual\(left\.Value, right\.Value\) && AreValuesEqual\(left\.Kind, right\.Kind\) && AreValuesEqual\(left\.Label, right\.Label\);");
         }
 
         [TestMethod]
@@ -1189,8 +1375,9 @@ public static class Harness
                 CodeGenLanguage.VisualBasic);
 
             AssertGenerated(code, @"Private Structure TwoWayTargetUpdateState\(Of T\)");
+            AssertGenerated(code, @"Private Shared Function AreTwoWayTargetValuesEqual\(left As Global\.System\.Object, right As Global\.System\.Object\) As Boolean");
             AssertGenerated(code, @"Private twoWayState_obj2_SelectedItem As TwoWayTargetUpdateState\(Of Global\.System\.Object\)");
-            AssertGenerated(code, @"Private Sub UpdateTwoWay_2_SelectedItem\(\)\s*If Me\.initialized Then\s*If Me\.twoWayState_obj2_SelectedItem\.Depth > 0 Then\s*Dim currentTargetValue As Global\.System\.Object = Me\.obj2\.SelectedItem\s*If Global\.System\.Collections\.Generic\.EqualityComparer\(Of Global\.System\.Object\)\.Default\.Equals\(currentTargetValue, Me\.twoWayState_obj2_SelectedItem\.TargetValue\) Then\s*Return\s*End If\s*Me\.twoWayState_obj2_SelectedItem\.TargetValue = currentTargetValue\s*End If");
+            AssertGenerated(code, @"Private Sub UpdateTwoWay_2_SelectedItem\(\)\s*If Me\.initialized Then\s*If Me\.twoWayState_obj2_SelectedItem\.Depth > 0 Then\s*Dim currentTargetValue As Global\.System\.Object = Me\.obj2\.SelectedItem\s*If AreTwoWayTargetValuesEqual\(currentTargetValue, Me\.twoWayState_obj2_SelectedItem\.TargetValue\) Then\s*Return\s*End If\s*Me\.twoWayState_obj2_SelectedItem\.TargetValue = currentTargetValue\s*End If");
             AssertGenerated(code, @"Private Sub SetTwoWay_2_SelectedItem\(");
         }
 
@@ -1257,6 +1444,18 @@ namespace LibManagedDll
         double Value;
         int Kind;
         ::Platform::String^ Label;
+    }};
+
+    public ref class ValueEqualRefItem sealed
+    {{
+    public:
+        property int Id;
+        ValueEqualRefItem(int id) {{ Id = id; }}
+        bool Equals(::Platform::Object^ other)
+        {{
+            auto item = dynamic_cast<ValueEqualRefItem^>(other);
+            return item != nullptr && item->Id == Id;
+        }}
     }};
 }}
 
@@ -1428,6 +1627,23 @@ int main()
     h.SetTwoWayStruct(s1);
     if (h.structSourceWrites != 1 || h.sourceStruct.Label == nullptr || wcscmp(h.sourceStruct.Label->Data(), L""coerced"") != 0) {{ printf(""FAIL: coerced custom struct writes=%d\n"", h.structSourceWrites); ExitProcess(9); }}
 
+    // 6. Composite struct with NaN + changed finite field (Kind: 7 -> 8) must NOT be suppressed.
+    h.structSourceWrites = 0;
+    h.structCoercer = [&](::LibManagedDll::MyCustomValueStruct s) {{
+        s.Kind = 8;
+        return s;
+    }};
+    h.SetTwoWayStruct(s1);
+    if (h.structSourceWrites != 1 || h.sourceStruct.Kind != 8) {{ printf(""FAIL: NaN+changed Kind writes=%d Kind=%d\n"", h.structSourceWrites, h.sourceStruct.Kind); ExitProcess(10); }}
+
+    // 7. Distinct ref objects compare by identity in AreValuesEqual(T^, T^), even when Equals returns true; strings compare by value.
+    auto refA = ref new ::LibManagedDll::ValueEqualRefItem(1);
+    auto refB = ref new ::LibManagedDll::ValueEqualRefItem(1);
+    if (!refA->Equals(refB)) {{ printf(""FAIL: precondition refA->Equals(refB)\n""); ExitProcess(11); }}
+    if (GeneratedHarness::AreValuesEqual(refA, refB)) {{ printf(""FAIL: distinct ref objects must compare by identity\n""); ExitProcess(12); }}
+    if (GeneratedHarness::AreValuesEqual(static_cast<::Platform::Object^>(refA), static_cast<::Platform::Object^>(refB))) {{ printf(""FAIL: distinct ref objects via Object^ must compare by identity\n""); ExitProcess(13); }}
+    if (!GeneratedHarness::AreValuesEqual(ref new ::Platform::String(L""same""), ref new ::Platform::String(L""same""))) {{ printf(""FAIL: equal strings must compare equal\n""); ExitProcess(14); }}
+
     printf(""CX_RUNTIME_TEST_PASS\n"");
     ExitProcess(0);
 }}
@@ -1476,7 +1692,7 @@ int main()
                 }
             }
 
-            Assert.Fail("Could not locate VsDevCmd.bat or MSVC C++/CX compiler (cl.exe).");
+            Assert.Inconclusive("Could not locate VsDevCmd.bat or MSVC C++/CX compiler (cl.exe); skipping C++/CX runtime execution check.");
             return null;
         }
 
