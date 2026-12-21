@@ -117,11 +117,14 @@ def parse_commit(sha: str, cwd=None) -> StagingCommit:
     resolved = []
     if len(parents.split()) > 1:
         kind = "sync"
-        # Files taken unchanged from main were validated by main's PR pipeline; files that also differ from main's
-        # side are staging's own (conflict resolutions or combined edits) and keep their change-specific tests.
+        # Files taken unchanged from main were validated by main's PR pipeline; files whose merged content differs
+        # from main's tree are staging's own (conflict resolutions or combined edits) and keep their change-specific
+        # tests. Compare with the main commit the sync came from, not the second parent: a conflict resolved on the
+        # sync PR branch is already inside the second parent.
         first, second = parents.split()[:2]
+        upstream = _upstream_main(second, cwd)
         ours = set(_git("diff", "--name-only", first, full, cwd=cwd).splitlines())
-        theirs = set(_git("diff", "--name-only", second, full, cwd=cwd).splitlines())
+        theirs = set(_git("diff", "--name-only", upstream, full, cwd=cwd).splitlines())
         resolved = sorted(f for f in ours & theirs if f)
     elif subject.startswith("Revert "):
         kind = "revert"
@@ -130,6 +133,17 @@ def parse_commit(sha: str, cwd=None) -> StagingCommit:
         owner=owner.group(1) if owner else "", agent=agent.group(1).strip() if agent else "",
         model=model.group(1).strip() if model else "", files=files, dependsOn=depends, tests=tests,
         mergedAt=when.strip(), kind=kind, resolvedFiles=resolved)
+
+
+def _upstream_main(sync_head: str, cwd=None) -> str:
+    """The main commit a sync brought in: the newest main commit in the sync head's history (the sync head itself
+    for a clean sync; the sync PR branch's starting point when a conflict was resolved on that branch)."""
+    for ref in (f"origin/{MAIN_BRANCH}", MAIN_BRANCH):
+        try:
+            return _git("merge-base", ref, sync_head, cwd=cwd).strip()
+        except subprocess.CalledProcessError:
+            continue
+    return sync_head
 
 
 def fork_base(head: str, cwd=None) -> str:
