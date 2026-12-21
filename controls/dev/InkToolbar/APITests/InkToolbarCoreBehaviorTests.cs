@@ -2216,8 +2216,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return loaded ? toolbar : null;
         }
 
-        // Runs uiAction on the UI thread and waits (bounded) for the flyout to reach the expected open state.
-        // Always executes uiAction (callers also pass side-effecting actions such as ActiveTool changes or Clear All).
+        // Runs uiAction on the UI thread exactly once and waits (bounded) for the flyout to reach the expected open state.
         // When closing (opened == false), checks !flyout.IsOpen so a flyout already light-dismissed by transient OS
         // focus loss during high-contrast switching does not time out waiting for a Closed event that already fired.
         // When opening (opened == true), always waits for FlyoutBase.Opened so Opened handlers populate flyout content.
@@ -2228,30 +2227,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             using (var raised = new ManualResetEvent(false))
             {
                 EventHandler<object> handler = (s, e) => raised.Set();
-                RunOnUIThread.Execute(() =>
-                {
-                    if (!opened && !flyout.IsOpen)
-                    {
-                        uiAction();
-                        raised.Set();
-                        return;
-                    }
-                    if (opened) { flyout.Opened += handler; } else { flyout.Closed += handler; }
-                    subscribed = true;
-                });
                 try
                 {
-                    if (!raised.WaitOne(0))
+                    RunOnUIThread.Execute(() =>
                     {
-                        RunOnUIThread.Execute(() =>
+                        if (!opened && !flyout.IsOpen)
                         {
                             uiAction();
-                            if (!opened && !flyout.IsOpen)
-                            {
-                                raised.Set();
-                            }
-                        });
-                    }
+                            raised.Set();
+                            return;
+                        }
+                        if (opened) { flyout.Opened += handler; } else { flyout.Closed += handler; }
+                        subscribed = true;
+                        uiAction();
+                        if (!opened && !flyout.IsOpen)
+                        {
+                            raised.Set();
+                        }
+                    });
                     reached = raised.WaitOne(DefaultWaitTimeInMS);
                     if (!reached && !opened)
                     {
