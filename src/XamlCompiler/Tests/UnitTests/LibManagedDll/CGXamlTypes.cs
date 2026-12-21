@@ -277,6 +277,24 @@ namespace LibManagedDll
             set => SetValue(NullableIntProperty, value);
         }
 
+        public static readonly DependencyProperty NullableCustomStructProperty =
+            DependencyProperty.Register(nameof(NullableCustomStruct), typeof(MyCustomValueStruct?), typeof(TwoWayEnumBindingPage), new PropertyMetadata(null));
+
+        public MyCustomValueStruct? NullableCustomStruct
+        {
+            get => (MyCustomValueStruct?)GetValue(NullableCustomStructProperty);
+            set => SetValue(NullableCustomStructProperty, value);
+        }
+
+        public static readonly DependencyProperty TranslationVectorProperty =
+            DependencyProperty.Register(nameof(TranslationVector), typeof(System.Numerics.Vector3), typeof(TwoWayEnumBindingPage), new PropertyMetadata(default(System.Numerics.Vector3)));
+
+        public System.Numerics.Vector3 TranslationVector
+        {
+            get => (System.Numerics.Vector3)GetValue(TranslationVectorProperty);
+            set => SetValue(TranslationVectorProperty, value);
+        }
+
         public string FormatAmount(int amount) => $"${amount}.00";
 
         public void ParseAmount(string text)
@@ -304,6 +322,15 @@ namespace LibManagedDll
         {
             get => (MyCustomValueStruct)GetValue(CustomStructProperty);
             set => SetValue(CustomStructProperty, value);
+        }
+
+        public static readonly DependencyProperty TranslationVectorProperty =
+            DependencyProperty.Register(nameof(TranslationVector), typeof(System.Numerics.Vector3), typeof(CustomStructHost), new PropertyMetadata(default(System.Numerics.Vector3)));
+
+        public System.Numerics.Vector3 TranslationVector
+        {
+            get => (System.Numerics.Vector3)GetValue(TranslationVectorProperty);
+            set => SetValue(TranslationVectorProperty, value);
         }
     }
 

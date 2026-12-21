@@ -1339,17 +1339,28 @@ public static class Harness
         {
             string xaml = @"<StackPanel>
                 <ContentControl Content='{x:Bind NullableInt, Mode=TwoWay}'/>
-                <dll:CustomStructHost CustomStruct='{x:Bind CustomStruct, Mode=TwoWay}'/>
+                <ContentControl Content='{x:Bind SelectedItemObject, Mode=TwoWay}'/>
+                <ContentControl Content='{x:Bind NullableCustomStruct, Mode=TwoWay}'/>
+                <dll:CustomStructHost TranslationVector='{x:Bind TranslationVector, Mode=TwoWay}'/>
             </StackPanel>";
 
             string code = GeneratePageCode(xaml, CodeGenLanguage.CppWinRT);
 
-            // Nullable<int> -> IInspectable must unbox and compare payloads via AreBoxedValuesEqual<int32_t>,
-            // preserving null separately.
+            // Nullable<int> -> IInspectable unboxes and compares payloads via AreBoxedValuesEqual<int32_t>.
             AssertGenerated(code, @"AreBoxedValuesEqual<int32_t>\(currentTargetValue, twoWayState_obj2_Content\.TargetValue\)");
-            // Composite struct comparison must compare fields individually and restrict NaN shortcut to floating-point scalars.
-            AssertGenerated(code, @"std::is_floating_point_v<T>");
+            // Object-typed source -> IInspectable falls back to AreValuesEqual(IInspectable const&, IInspectable const&)
+            // which handles IPropertyValue boxed payloads (including NaN) while preserving identity for ref objects.
+            AssertGenerated(code, @"static bool AreValuesEqual\(::winrt::Windows::Foundation::IInspectable const& left, ::winrt::Windows::Foundation::IInspectable const& right\)");
+            AssertGenerated(code, @"PropertyType::Double: return AreValuesEqual\(leftProp\.GetDouble\(\), rightProp\.GetDouble\(\)\);");
+            // Nullable-only custom struct unwraps boxed type before IsValueType filtering and gets field-wise comparer.
             AssertGenerated(code, @"CompareValueStruct\(U const& left, U const& right, int\)\s*\{\s*return AreValuesEqual\(left\.Value, right\.Value\) && AreValuesEqual\(left\.Kind, right\.Kind\) && AreValuesEqual\(left\.Label, right\.Label\);");
+            // Numerics Vector3 projects to float3 with lowercase x/y/z fields using NaN-safe AreValuesEqual.
+            AssertGenerated(code, @"AreValuesEqual\(left\.x, right\.x\) && AreValuesEqual\(left\.y, right\.y\) && AreValuesEqual\(left\.z, right\.z\)");
+
+            // C++/CX also maps Vector3/float3 fields to lowercase x/y/z and unwraps nullable custom structs.
+            string cxCode = GeneratePageCode(xaml, CodeGenLanguage.Cpp);
+            AssertGenerated(cxCode, @"AreValuesEqual\(left\.x, right\.x\) && AreValuesEqual\(left\.y, right\.y\) && AreValuesEqual\(left\.z, right\.z\)");
+            AssertGenerated(cxCode, @"AreValuesEqual\(left\.Value, right\.Value\) && AreValuesEqual\(left\.Kind, right\.Kind\) && AreValuesEqual\(left\.Label, right\.Label\)");
         }
 
         [TestMethod]

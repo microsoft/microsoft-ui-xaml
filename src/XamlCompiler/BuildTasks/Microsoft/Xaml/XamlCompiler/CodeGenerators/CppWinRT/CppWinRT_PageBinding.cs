@@ -341,7 +341,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write(this.ToStringHelper.ToStringWithCulture(structName));
             this.Write(">, int>::type = 0>\r\n        static bool CompareValueStruct(U const& left, U const" +
                     "& right, int)\r\n        {\r\n            return ");
-            this.Write(this.ToStringHelper.ToStringWithCulture(String.Join(" && ", entry.Value.Select(f => $"AreValuesEqual(left.{f.Name}, right.{f.Name})"))));
+            this.Write(this.ToStringHelper.ToStringWithCulture(String.Join(" && ", entry.Value.Select(f => { string fn = GetCppProjectedFieldName(entry.Key, f.Name); return $"AreValuesEqual(left.{fn}, right.{fn})"; }))));
             this.Write(";\r\n        }\r\n");
       } 
             this.Write("\r\n        template <typename T>\r\n        static bool AreValuesEqual(T const& left" +
@@ -351,22 +351,64 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                     "Foundation::IReference<T> const& right)\r\n        {\r\n            if (!left || !ri" +
                     "ght)\r\n            {\r\n                return !left && !right;\r\n            }\r\n   " +
                     "         return AreValuesEqual(left.Value(), right.Value());\r\n        }\r\n\r\n     " +
-                    "   template <typename T>\r\n        static bool AreBoxedValuesEqual(::winrt::Windo" +
-                    "ws::Foundation::IInspectable const& left, ::winrt::Windows::Foundation::IInspect" +
-                    "able const& right)\r\n        {\r\n            if (left == right)\r\n            {\r\n  " +
-                    "              return true;\r\n            }\r\n            if (!left || !right)\r\n   " +
-                    "         {\r\n                return false;\r\n            }\r\n            if (auto l" +
-                    "eftRef = left.try_as<::winrt::Windows::Foundation::IReference<T>>())\r\n          " +
-                    "  {\r\n                if (auto rightRef = right.try_as<::winrt::Windows::Foundati" +
-                    "on::IReference<T>>())\r\n                {\r\n                    return AreValuesEq" +
-                    "ual(leftRef.Value(), rightRef.Value());\r\n                }\r\n            }\r\n     " +
-                    "       if constexpr (!std::is_same_v<T, ::winrt::hstring>)\r\n            {\r\n     " +
-                    "           if (auto leftStr = left.try_as<::winrt::Windows::Foundation::IReferen" +
-                    "ce<::winrt::hstring>>())\r\n                {\r\n                    if (auto rightS" +
-                    "tr = right.try_as<::winrt::Windows::Foundation::IReference<::winrt::hstring>>())" +
-                    "\r\n                    {\r\n                        return leftStr.Value() == right" +
-                    "Str.Value();\r\n                    }\r\n                }\r\n            }\r\n         " +
-                    "   return false;\r\n        }\r\n\r\n        // Fields for two-way binding target upda" +
+                    "   static bool AreValuesEqual(::winrt::Windows::Foundation::IInspectable const& " +
+                    "left, ::winrt::Windows::Foundation::IInspectable const& right)\r\n        {\r\n     " +
+                    "       if (left == right)\r\n            {\r\n                return true;\r\n        " +
+                    "    }\r\n            if (!left || !right)\r\n            {\r\n                return f" +
+                    "alse;\r\n            }\r\n            if (auto leftProp = left.try_as<::winrt::Windo" +
+                    "ws::Foundation::IPropertyValue>())\r\n            {\r\n                if (auto righ" +
+                    "tProp = right.try_as<::winrt::Windows::Foundation::IPropertyValue>())\r\n         " +
+                    "       {\r\n                    auto const type = leftProp.Type();\r\n              " +
+                    "      if (type != rightProp.Type())\r\n                    {\r\n                    " +
+                    "    return false;\r\n                    }\r\n                    switch (type)\r\n   " +
+                    "                 {\r\n                    case ::winrt::Windows::Foundation::Prope" +
+                    "rtyType::Boolean: return leftProp.GetBoolean() == rightProp.GetBoolean();\r\n     " +
+                    "               case ::winrt::Windows::Foundation::PropertyType::UInt8: return le" +
+                    "ftProp.GetUInt8() == rightProp.GetUInt8();\r\n                    case ::winrt::Wi" +
+                    "ndows::Foundation::PropertyType::Int16: return leftProp.GetInt16() == rightProp." +
+                    "GetInt16();\r\n                    case ::winrt::Windows::Foundation::PropertyType" +
+                    "::UInt16: return leftProp.GetUInt16() == rightProp.GetUInt16();\r\n               " +
+                    "     case ::winrt::Windows::Foundation::PropertyType::Int32: return leftProp.Get" +
+                    "Int32() == rightProp.GetInt32();\r\n                    case ::winrt::Windows::Fou" +
+                    "ndation::PropertyType::UInt32: return leftProp.GetUInt32() == rightProp.GetUInt3" +
+                    "2();\r\n                    case ::winrt::Windows::Foundation::PropertyType::Int64" +
+                    ": return leftProp.GetInt64() == rightProp.GetInt64();\r\n                    case " +
+                    "::winrt::Windows::Foundation::PropertyType::UInt64: return leftProp.GetUInt64() " +
+                    "== rightProp.GetUInt64();\r\n                    case ::winrt::Windows::Foundation" +
+                    "::PropertyType::Single: return AreValuesEqual(leftProp.GetSingle(), rightProp.Ge" +
+                    "tSingle());\r\n                    case ::winrt::Windows::Foundation::PropertyType" +
+                    "::Double: return AreValuesEqual(leftProp.GetDouble(), rightProp.GetDouble());\r\n " +
+                    "                   case ::winrt::Windows::Foundation::PropertyType::Char16: retu" +
+                    "rn leftProp.GetChar16() == rightProp.GetChar16();\r\n                    case ::wi" +
+                    "nrt::Windows::Foundation::PropertyType::String: return leftProp.GetString() == r" +
+                    "ightProp.GetString();\r\n                    case ::winrt::Windows::Foundation::Pr" +
+                    "opertyType::Guid: return leftProp.GetGuid() == rightProp.GetGuid();\r\n           " +
+                    "         case ::winrt::Windows::Foundation::PropertyType::DateTime: return leftP" +
+                    "rop.GetDateTime() == rightProp.GetDateTime();\r\n                    case ::winrt:" +
+                    ":Windows::Foundation::PropertyType::TimeSpan: return leftProp.GetTimeSpan() == r" +
+                    "ightProp.GetTimeSpan();\r\n                    case ::winrt::Windows::Foundation::" +
+                    "PropertyType::Point: return AreValuesEqual(leftProp.GetPoint().X, rightProp.GetP" +
+                    "oint().X) && AreValuesEqual(leftProp.GetPoint().Y, rightProp.GetPoint().Y);\r\n   " +
+                    "                 case ::winrt::Windows::Foundation::PropertyType::Size: return A" +
+                    "reValuesEqual(leftProp.GetSize().Width, rightProp.GetSize().Width) && AreValuesE" +
+                    "qual(leftProp.GetSize().Height, rightProp.GetSize().Height);\r\n                  " +
+                    "  case ::winrt::Windows::Foundation::PropertyType::Rect:\r\n                    {\r" +
+                    "\n                        auto const lr = leftProp.GetRect();\r\n                  " +
+                    "      auto const rr = rightProp.GetRect();\r\n                        return AreVa" +
+                    "luesEqual(lr.X, rr.X) && AreValuesEqual(lr.Y, rr.Y) && AreValuesEqual(lr.Width, " +
+                    "rr.Width) && AreValuesEqual(lr.Height, rr.Height);\r\n                    }\r\n     " +
+                    "               default: break;\r\n                    }\r\n                }\r\n      " +
+                    "      }\r\n            return false;\r\n        }\r\n\r\n        template <typename T>\r\n" +
+                    "        static bool AreBoxedValuesEqual(::winrt::Windows::Foundation::IInspectab" +
+                    "le const& left, ::winrt::Windows::Foundation::IInspectable const& right)\r\n      " +
+                    "  {\r\n            if (left == right)\r\n            {\r\n                return true;" +
+                    "\r\n            }\r\n            if (!left || !right)\r\n            {\r\n              " +
+                    "  return false;\r\n            }\r\n            if (auto leftRef = left.try_as<::win" +
+                    "rt::Windows::Foundation::IReference<T>>())\r\n            {\r\n                if (a" +
+                    "uto rightRef = right.try_as<::winrt::Windows::Foundation::IReference<T>>())\r\n   " +
+                    "             {\r\n                    return AreValuesEqual(leftRef.Value(), right" +
+                    "Ref.Value());\r\n                }\r\n            }\r\n            return AreValuesEqu" +
+                    "al(left, right);\r\n        }\r\n\r\n        // Fields for two-way binding target upda" +
                     "te state.\r\n");
       foreach (var ba in guardedTwoWayBindAssignments) { 
             this.Write("        TwoWayTargetUpdateState<");
@@ -900,6 +942,28 @@ this.Write("                        }\r\n                    });\r\n");
 
      Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.None); 
  } 
+ private static string GetCppProjectedFieldName(Type structType, string fieldName)
+ {
+     string fullName = structType?.FullName;
+     switch (fullName)
+     {
+         case "Windows.Foundation.Numerics.Vector2":
+         case "Windows.Foundation.Numerics.Vector3":
+         case "Windows.Foundation.Numerics.Vector4":
+         case "Windows.Foundation.Numerics.Quaternion":
+         case "Windows.Foundation.Numerics.Matrix3x2":
+         case "Windows.Foundation.Numerics.Matrix4x4":
+         case "System.Numerics.Vector2":
+         case "System.Numerics.Vector3":
+         case "System.Numerics.Vector4":
+         case "System.Numerics.Quaternion":
+         case "System.Numerics.Matrix3x2":
+         case "System.Numerics.Matrix4x4":
+             return fieldName.ToLowerInvariant();
+         default:
+             return fieldName;
+     }
+ }
  private List<KeyValuePair<Type, FieldInfo[]>> GetCppWinRTValueStructTypes(IEnumerable<BindAssignment> assignments)
  {
      var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -907,7 +971,16 @@ this.Write("                        }\r\n                    });\r\n");
      Action<Type> visit = null;
      visit = (Type t) =>
      {
-         if (t == null || !t.IsValueType || t.IsPrimitive || t.IsEnum)
+         if (t == null)
+         {
+             return;
+         }
+         if (t.IsBoxedType())
+         {
+             visit(t.GetBoxedType());
+             return;
+         }
+         if (!t.IsValueType || t.IsPrimitive || t.IsEnum)
          {
              return;
          }
@@ -919,15 +992,8 @@ this.Write("                        }\r\n                    });\r\n");
              fullName == "Windows.Foundation.TimeSpan" ||
              fullName == "Windows.Foundation.DateTime" ||
              fullName == "Windows.Foundation.HResult" ||
-             fullName == "Windows.Foundation.EventRegistrationToken" ||
-             fullName.StartsWith("Windows.Foundation.Numerics.", StringComparison.Ordinal) ||
-             fullName.StartsWith("System.Numerics.", StringComparison.Ordinal))
+             fullName == "Windows.Foundation.EventRegistrationToken")
          {
-             return;
-         }
-         if (t.IsBoxedType())
-         {
-             visit(t.GetBoxedType());
              return;
          }
          if (t.IsGenericType)

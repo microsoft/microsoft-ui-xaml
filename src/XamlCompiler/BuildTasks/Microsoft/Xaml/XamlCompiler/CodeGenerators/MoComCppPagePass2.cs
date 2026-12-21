@@ -1655,7 +1655,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(structName));
 this.Write(">::value, int>::type = 0>\r\n    static bool CompareValueStruct(const U& left, cons" +
         "t U& right, int)\r\n    {\r\n        return ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(String.Join(" && ", entry.Value.Select(f => $"AreValuesEqual(left.{f.Name}, right.{f.Name})"))));
+this.Write(this.ToStringHelper.ToStringWithCulture(String.Join(" && ", entry.Value.Select(f => { string fn = GetCppCXProjectedFieldName(entry.Key, f.Name); return $"AreValuesEqual(left.{fn}, right.{fn})"; }))));
 
 this.Write(";\r\n    }\r\n");
 
@@ -2396,6 +2396,28 @@ this.Write("\r\n");
 
      Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.TwoTabs); 
  } 
+ private static string GetCppCXProjectedFieldName(Type structType, string fieldName)
+ {
+     string fullName = structType?.FullName;
+     switch (fullName)
+     {
+         case "Windows.Foundation.Numerics.Vector2":
+         case "Windows.Foundation.Numerics.Vector3":
+         case "Windows.Foundation.Numerics.Vector4":
+         case "Windows.Foundation.Numerics.Quaternion":
+         case "Windows.Foundation.Numerics.Matrix3x2":
+         case "Windows.Foundation.Numerics.Matrix4x4":
+         case "System.Numerics.Vector2":
+         case "System.Numerics.Vector3":
+         case "System.Numerics.Vector4":
+         case "System.Numerics.Quaternion":
+         case "System.Numerics.Matrix3x2":
+         case "System.Numerics.Matrix4x4":
+             return fieldName.ToLowerInvariant();
+         default:
+             return fieldName;
+     }
+ }
  private List<KeyValuePair<Type, FieldInfo[]>> GetCppCXValueStructTypes(IEnumerable<BindAssignment> assignments)
  {
      var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -2403,18 +2425,22 @@ this.Write("\r\n");
      Action<Type> visit = null;
      visit = (Type t) =>
      {
-         if (t == null || !t.IsValueType || t.IsPrimitive || t.IsEnum)
-         {
-             return;
-         }
-         string fullName = t.FullName;
-         if (string.IsNullOrEmpty(fullName) || fullName == "System.Guid")
+         if (t == null)
          {
              return;
          }
          if (t.IsBoxedType())
          {
              visit(t.GetBoxedType());
+             return;
+         }
+         if (!t.IsValueType || t.IsPrimitive || t.IsEnum)
+         {
+             return;
+         }
+         string fullName = t.FullName;
+         if (string.IsNullOrEmpty(fullName) || fullName == "System.Guid")
+         {
              return;
          }
          if (t.IsGenericType)
