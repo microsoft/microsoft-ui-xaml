@@ -32,6 +32,12 @@ class ClassifyRunTests(unittest.TestCase):
                        failures=[{"test": "T", "arch": "x64fre", "message": "The operation was canceled."}])
         self.assertEqual(classifier.classify_run(canceled), "infra")
 
+    def test_infra_like_row_does_not_hide_a_real_failure(self):
+        rows = [{"test": "T1", "arch": "x64fre", "message": "The operation was canceled."},
+                {"test": "T2", "arch": "x64fre", "message": "Verify: AreEqual failed: expected 3, got 2"}]
+        self.assertEqual(classifier.classify_run(run(failures=rows)), "test")
+        self.assertEqual(classifier.classify_run(run(infraReason="shard 4 timed out", failures=rows)), "test")
+
     def test_build_error_with_infra_signature_is_infra(self):
         r = run(buildErrors=[{"arch": "x64fre", "file": "", "message": "NuGet restore failed: 503 Service Unavailable"}])
         self.assertEqual(classifier.classify_run(r), "infra")
