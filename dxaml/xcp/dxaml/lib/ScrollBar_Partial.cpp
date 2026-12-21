@@ -10,6 +10,7 @@
 #include "AutomationProperties.h"
 #include "localizedResource.h"
 #include "LayoutCycleDebugSettings.h"
+#include "VisualStateManager.g.h"
 #include <PerfOptIn.h>
 
 #pragma warning(disable:4267) //'var' : conversion from 'size_t' to 'type', possible loss of data
@@ -492,6 +493,20 @@ _Check_return_ HRESULT ScrollBar::SnapNoIndicatorStateToEnd()
 {
     xaml_primitives::ScrollingIndicatorMode scrollingIndicator = xaml_primitives::ScrollingIndicatorMode_None;
     BOOLEAN isIgnored = FALSE;
+
+    // The snap relies on how the default visual state manager handles a request for the current state. A custom
+    // visual state manager gets every request, so it would see a NoIndicator request it didn't see before.
+    ctl::ComPtr<xaml::IFrameworkElement> templateRoot;
+    IFC_RETURN(get_ImplementationRoot(&templateRoot));
+    if (templateRoot)
+    {
+        ctl::ComPtr<xaml::IVisualStateManager> customVisualStateManager;
+        IFC_RETURN(VisualStateManagerFactory::GetCustomVisualStateManagerStatic(templateRoot.Get(), &customVisualStateManager));
+        if (customVisualStateManager)
+        {
+            return S_OK;
+        }
+    }
 
     IFC_RETURN(get_IndicatorMode(&scrollingIndicator));
 

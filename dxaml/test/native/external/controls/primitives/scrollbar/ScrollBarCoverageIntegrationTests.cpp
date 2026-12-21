@@ -11,6 +11,7 @@
 #include <TestCleanupWrapper.h>
 #include <ControlHelper.h>
 #include <DisableErrorReportingScopeGuard.h>
+#include <RuntimeEnabledFeatureOverride.h>
 #include <roapi.h>
 #include <wrl/client.h>
 #include <wrl/wrappers/corewrappers.h>
@@ -92,6 +93,37 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return ::RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Accessibility", L"DynamicScrollbars", RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS || value != 0;
         }
     }
+
+    // Counts the NoIndicator requests that reach a custom visual state manager.
+    ref class NoIndicatorCountingVsm sealed : public xaml::VisualStateManager
+    {
+    public:
+        int GetNoIndicatorCount()
+        {
+            return noIndicatorCount;
+        }
+
+        bool GoToStateCore(
+            xaml_controls::Control^ control,
+            xaml::FrameworkElement^ templateRoot,
+            Platform::String^ stateName,
+            xaml::VisualStateGroup^ group,
+            xaml::VisualState^ state,
+            bool useTransitions
+        ) override
+        {
+            if (stateName == L"NoIndicator")
+            {
+                noIndicatorCount++;
+            }
+
+            return xaml::VisualStateManager::GoToStateCore(
+                control, templateRoot, stateName, group, state, useTransitions);
+        }
+
+    private:
+        int noIndicatorCount{ 0 };
+    };
 
     bool ScrollBarCoverageIntegrationTests::ClassSetup()
     {
@@ -747,6 +779,71 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, verticalPanningRoot->Visibility);
             }
         });
+    }
+
+    void ScrollBarCoverageIntegrationTests::CustomVisualStateManagerGetsSameRequestsWithPerfOptIn()
+    {
+        // ScrollBar requests NoIndicator while applying its template only when scroll bars auto-hide.
+        if (!AreScrollBarsAutoHidden())
+        {
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"Windows 'Always show scrollbars' is enabled (UISettings.AutoHideScrollBars is false); a ScrollBar starts in MouseIndicator.");
+            return;
+        }
+
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(500, 400));
+
+        // Loads a ScrollBar whose template root uses a new counting visual state manager, and returns the number of
+        // NoIndicator requests the manager got while the ScrollBar loaded.
+        auto countNoIndicatorRequests = [](bool perfOptIn)
+        {
+            RuntimeEnabledFeatureOverride perfOptInOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::ForcePerfOptIn, perfOptIn);
+            NoIndicatorCountingVsm^ vsm = nullptr;
+            RunOnUIThread([&]()
+            {
+                vsm = ref new NoIndicatorCountingVsm();
+                xaml::Application::Current->Resources->Insert(L"NoIndicatorCountingVsm", vsm);
+                TestServices::WindowHelper->WindowContent = safe_cast<xaml::UIElement^>(xaml_markup::XamlReader::Load(
+                    L"<Grid " XAML_NAMESPACES L" Width='400' Height='400' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                    L"  <ScrollBar Orientation='Vertical' Width='20' Height='300' HorizontalAlignment='Right' VerticalAlignment='Top'"
+                    L"             Minimum='0' Maximum='100' ViewportSize='20'>"
+                    L"    <ScrollBar.Template>"
+                    L"      <ControlTemplate TargetType='ScrollBar'>"
+                    L"        <Grid VisualStateManager.CustomVisualStateManager='{StaticResource NoIndicatorCountingVsm}'>"
+                    L"          <VisualStateManager.VisualStateGroups>"
+                    L"            <VisualStateGroup x:Name='ScrollingIndicatorStates'>"
+                    L"              <VisualState x:Name='TouchIndicator'/>"
+                    L"              <VisualState x:Name='MouseIndicator'/>"
+                    L"              <VisualState x:Name='NoIndicator'/>"
+                    L"            </VisualStateGroup>"
+                    L"          </VisualStateManager.VisualStateGroups>"
+                    L"        </Grid>"
+                    L"      </ControlTemplate>"
+                    L"    </ScrollBar.Template>"
+                    L"  </ScrollBar>"
+                    L"</Grid>"));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            int count = 0;
+            RunOnUIThread([&]()
+            {
+                count = vsm->GetNoIndicatorCount();
+                TestServices::WindowHelper->WindowContent = nullptr;
+                xaml::Application::Current->Resources->Remove(L"NoIndicatorCountingVsm");
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"PerfOptIn %s: %d NoIndicator requests", perfOptIn ? L"on" : L"off", count);
+            return count;
+        };
+
+        const int requestsWithPerfOptInOff = countNoIndicatorRequests(false);
+        const int requestsWithPerfOptInOn = countNoIndicatorRequests(true);
+
+        // The ScrollBar starts in NoIndicator, so the manager gets at least that request.
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(requestsWithPerfOptInOff, 1);
+        VERIFY_ARE_EQUAL(requestsWithPerfOptInOff, requestsWithPerfOptInOn);
     }
 
 } } } } } } }
