@@ -502,17 +502,18 @@ class ValidationFlowTests(unittest.TestCase):
     def test_test_failure_probes_each_suspect_and_its_parent(self):
         first = commit(self.repo, "src/a.cpp", "Change (#721)")
         second = commit(self.repo, "src/b.cpp", "Change (#722)")
-        head = commit(self.repo, "src/c.cpp", "Change (#723)")
+        third = commit(self.repo, "src/c.cpp", "Change (#723)")
+        head = commit(self.repo, "src/d.cpp", "Change (#724)")
         plan_path, _ = self.plan(head)
         self.finish(plan_path, 610, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})
         incident_id = self.store.list("incidents")[0][0]
         ranked = Path(self.tmp.name) / "ranked.json"
-        ranked.write_text(json.dumps({"status": "ranked", "ranked": [{"pr": 723}, {"pr": 721}]}))
+        ranked.write_text(json.dumps({"status": "ranked", "ranked": [{"pr": 722}]}))
         out = Path(self.tmp.name) / "probe.json"
         code, _ = self.cli("probe-plan", "--incident", incident_id, "--ranked", str(ranked), "--out", str(out))
         self.assertEqual(code, 0)
-        # #723 and its parent #722, then #721, whose parent is the LKG (assumed to pass, not probed).
-        self.assertEqual([p["sha"] for p in json.loads(out.read_text())["probes"]], [head, second, first])
+        # The top suspect #722, its parent #721, then #723 (after the suspect; the failing head needs no probe).
+        self.assertEqual([p["sha"] for p in json.loads(out.read_text())["probes"]], [second, first, third])
 
     def test_probe_record_confirms_while_a_revert_is_pending_and_reevaluates(self):
         first = commit(self.repo, "src/a.cpp", "Change (#731)")
@@ -531,10 +532,10 @@ class ValidationFlowTests(unittest.TestCase):
             return self.store.get("incidents", incident_id).value
 
         record(first, "pass")
-        value = record(second, "fail")
+        # #733 is unprobed and could be a fix (pass): no verdict yet.
+        self.assertEqual(record(second, "fail")["culprits"], [])
+        value = record(third, "fail")
         self.assertEqual((value["state"], value["culprits"]), ("revert-pending", [732]))
-        # A later pass means #732's failure was fixed inside the window: the search continues and the verdict clears.
-        self.assertEqual(record(third, "pass")["culprits"], [])
 
     def test_replayed_actions_keep_an_operator_resume(self):
         from agentstaging.executor import Executor

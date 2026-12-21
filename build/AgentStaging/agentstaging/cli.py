@@ -994,12 +994,16 @@ def cmd_probe_plan(args):
         print(json.dumps(plan, indent=2))
         return 0
     # Probe each top suspect and its parent: the culprit is confirmed only when it fails and its parent passes. The
-    # LKG is the implicit passing parent of the first window commit.
+    # LKG is the implicit passing parent of the first window commit. The top suspect's later commits (newest first)
+    # come next: confirmation also needs them, since a later pass would move the latest pass -> fail transition.
     index = {c.sha: i for i, c in enumerate(commits)}
     targets = []
-    for n in first[:3]:
+    for rank, n in enumerate(first[:3]):
         i = index[by_pr[n].sha]
-        for sha in [commits[i].sha] + ([commits[i - 1].sha] if i > 0 else []):
+        shas = [commits[i].sha] + ([commits[i - 1].sha] if i > 0 else [])
+        if rank == 0:
+            shas += culprit.unprobed_after(commits, results, i)
+        for sha in shas:
             if sha not in results and sha not in targets:
                 targets.append(sha)
     if next_sha and next_sha not in targets and next_sha not in results:
