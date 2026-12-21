@@ -1456,6 +1456,120 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Verify.IsLessThan(Math.Abs(lastRealizationY - (-20.0)), 1.5,
                         $"Mixed-callback reversal must reconcile retained compensation back to Y=-20 (observed {lastRealizationY}).");
                 }
+
+                // 7. After a direct-child 0 -> +27 -> 0 cycle is suppressed and settles with zero cache,
+                //    an immediate fresh 0 -> +27 origin change (no intervening zero-shift pass) must NOT
+                //    be suppressed by leftover reversal history.
+                {
+                    int phase = 0; // 0 = idle/prime, 1 = 0 -> +27 -> 0 cycle, 2 = fresh 0 -> +27
+                    int cycleLayoutPasses = 0;
+                    int cycleMeasures = 0;
+                    int freshMeasures = 0;
+                    var layout = new MockVirtualizingLayout
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            if (context.RealizationRect.Height > 0)
+                            {
+                                if (phase == 0)
+                                {
+                                    context.LayoutOrigin = new Point(0, 0);
+                                }
+                                else if (phase == 1)
+                                {
+                                    cycleMeasures++;
+                                    context.LayoutOrigin = (cycleMeasures == 1) ? new Point(0, 27) : new Point(0, 0);
+                                }
+                                else if (phase == 2)
+                                {
+                                    freshMeasures++;
+                                    context.LayoutOrigin = new Point(0, 27);
+                                }
+                            }
+                            return new Size(200, 600);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                    };
+                    var repeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout };
+                    repeater.LayoutUpdated += (_, _) =>
+                    {
+                        if (phase == 1)
+                        {
+                            cycleLayoutPasses++;
+                        }
+                    };
+                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = repeater };
+                    Content.UpdateLayout();
+
+                    phase = 1;
+                    repeater.InvalidateMeasure();
+                    Content.UpdateLayout();
+                    phase = 0;
+                    Verify.AreEqual(2, cycleLayoutPasses,
+                        $"Direct-child 0 -> +27 -> 0 cycle should settle in 2 layout passes (observed {cycleLayoutPasses}).");
+
+                    phase = 2;
+                    repeater.InvalidateMeasure();
+                    Content.UpdateLayout();
+                    phase = 0;
+                    Verify.IsGreaterThanOrEqual(freshMeasures, 2,
+                        $"Fresh 0 -> +27 origin change immediately after suppression must receive its corrective measure pass (observed {freshMeasures}).");
+                }
+
+                // 8. Mixed-axis compensation (40, 80) + reversal (-40, 0) with stationary X and moving Y (and its transpose):
+                //    the suppressed axis reconciles its own compensation while the other axis resets its stale -80 compensation,
+                //    so RealizationRect on the moving axis becomes visibleWindow(-50) + layoutExtent(+80) + unshiftable(0) = +30
+                //    (stale -80 compensation would leave it displaced at -50).
+                foreach (bool transpose in new[] { false, true })
+                {
+                    int step = 0;
+                    double lastRealizationX = double.NaN;
+                    double lastRealizationY = double.NaN;
+                    ItemsRepeater repeater = null;
+                    var layout = new MockVirtualizingLayout
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            if (context.RealizationRect.Width > 0 && context.RealizationRect.Height > 0)
+                            {
+                                step++;
+                                lastRealizationX = context.RealizationRect.X;
+                                lastRealizationY = context.RealizationRect.Y;
+                                if (step == 1)
+                                {
+                                    context.LayoutOrigin = transpose ? new Point(80, 40) : new Point(40, 80);
+                                }
+                                else if (step == 2)
+                                {
+                                    context.LayoutOrigin = transpose ? new Point(80, 0) : new Point(0, 80);
+                                    repeater.Margin = transpose ? new Thickness(50, 20, 0, 0) : new Thickness(20, 50, 0, 0);
+                                }
+                            }
+                            return new Size(600, 600);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                    };
+                    repeater = new ItemsRepeater
+                    {
+                        HorizontalCacheLength = 0,
+                        VerticalCacheLength = 0,
+                        Layout = layout,
+                        Margin = new Thickness(20, 20, 0, 0),
+                    };
+                    var panel = new Grid { Width = 700, Height = 700 };
+                    panel.Children.Add(repeater);
+                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
+                    Content.UpdateLayout();
+
+                    repeater.InvalidateMeasure();
+                    Content.UpdateLayout();
+                    double expectedX = transpose ? 30.0 : -20.0;
+                    double expectedY = transpose ? -20.0 : 30.0;
+                    Verify.IsLessThan(Math.Abs(lastRealizationX - expectedX), 1.5,
+                        $"Mixed-axis (transpose={transpose}) must reset/reconcile X compensation to {expectedX} (observed {lastRealizationX}).");
+                    Verify.IsLessThan(Math.Abs(lastRealizationY - expectedY), 1.5,
+                        $"Mixed-axis (transpose={transpose}) must reset/reconcile Y compensation to {expectedY} (observed {lastRealizationY}).");
+                }
             });
         }
 

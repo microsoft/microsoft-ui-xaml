@@ -756,6 +756,12 @@ void ViewportManager::OnLayoutUpdated(winrt::IInspectable const& sender, winrt::
             // Assume this is never going to come.
             TryInvalidateMeasure();
         }
+        else
+        {
+            // No axis requested another pass, so this layout sequence has ended; expire shift
+            // history so a later independent origin change at the same viewport is not suppressed.
+            ResetLastUnfulfilledViewportShift();
+        }
     }
 }
 
@@ -1069,7 +1075,8 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
     const bool xShifted = std::abs(m_visibleWindow.X - prevVisibleWindowOrigin.X) > ViewportRoundingTolerance;
     const bool yShifted = std::abs(m_visibleWindow.Y - prevVisibleWindowOrigin.Y) > ViewportRoundingTolerance;
 
-    bool suppressedUnshiftableReversal = false;
+    bool suppressedUnshiftableX = false;
+    bool suppressedUnshiftableY = false;
     if (m_pendingViewportShift != emptyPoint)
     {
         const float pendingX = m_pendingViewportShift.X;
@@ -1080,27 +1087,32 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
         const bool xNeedsMeasure = ConsumeAxisPendingShift(pendingX, xShifted, m_lastUnfulfilledViewportShift.X);
         const bool yNeedsMeasure = ConsumeAxisPendingShift(pendingY, yShifted, m_lastUnfulfilledViewportShift.Y);
 
-        // If a stationary reversal cancels retained LayoutUpdated unshiftable compensation, reconcile
-        // that axis here without letting the m_unshiftableShift reset below re-trigger the cycle.
+        // If a stationary reversal cancels retained LayoutUpdated unshiftable compensation on an axis,
+        // reconcile that axis in place without letting the non-suppressed axis cleanup re-trigger it.
         if (!xShifted && !xNeedsMeasure && pendingX != 0.0f && m_lastUnshiftableShiftContribution.X != 0.0f)
         {
             const float combinedX = m_unshiftableShift.X + pendingX;
             const float reconciledX = std::abs(combinedX) <= PendingViewportShiftTolerance ? 0.0f : combinedX;
             SetUnshiftableShift(reconciledX, m_unshiftableShift.Y);
             m_lastUnshiftableShiftContribution.X = pendingX;
-            suppressedUnshiftableReversal = true;
+            suppressedUnshiftableX = true;
         }
+        else if (pendingX != 0.0f)
+        {
+            m_lastUnshiftableShiftContribution.X = 0.0f;
+        }
+
         if (!yShifted && !yNeedsMeasure && pendingY != 0.0f && m_lastUnshiftableShiftContribution.Y != 0.0f)
         {
             const float combinedY = m_unshiftableShift.Y + pendingY;
             const float reconciledY = std::abs(combinedY) <= PendingViewportShiftTolerance ? 0.0f : combinedY;
             SetUnshiftableShift(m_unshiftableShift.X, reconciledY);
             m_lastUnshiftableShiftContribution.Y = pendingY;
-            suppressedUnshiftableReversal = true;
+            suppressedUnshiftableY = true;
         }
-        if (!suppressedUnshiftableReversal)
+        else if (pendingY != 0.0f)
         {
-            m_lastUnshiftableShiftContribution = {};
+            m_lastUnshiftableShiftContribution.Y = 0.0f;
         }
 
         ResetPendingViewportShift();
@@ -1110,13 +1122,29 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
         }
     }
 
-    if (m_unshiftableShift != emptyPoint)
+    const bool resetUnshiftableX = !suppressedUnshiftableX && m_unshiftableShift.X != 0.0f;
+    const bool resetUnshiftableY = !suppressedUnshiftableY && m_unshiftableShift.Y != 0.0f;
+    if (resetUnshiftableX || resetUnshiftableY)
     {
-        if (!suppressedUnshiftableReversal)
+        SetUnshiftableShift(
+            resetUnshiftableX ? 0.0f : m_unshiftableShift.X,
+            resetUnshiftableY ? 0.0f : m_unshiftableShift.Y);
+        if (resetUnshiftableX)
         {
-            ResetUnshiftableShift();
-            invalidateMeasure = true;
+            m_lastUnshiftableShiftContribution.X = 0.0f;
         }
+        if (resetUnshiftableY)
+        {
+            m_lastUnshiftableShiftContribution.Y = 0.0f;
+        }
+        invalidateMeasure = true;
+    }
+
+    if (!invalidateMeasure && !invalidatedMeasure)
+    {
+        // No axis requested another pass, so this layout sequence has ended; expire shift
+        // history so a later independent origin change at the same viewport is not suppressed.
+        ResetLastUnfulfilledViewportShift();
     }
 
     if (m_visibleWindow == emptyRect && m_layoutExtent != emptyRect)
