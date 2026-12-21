@@ -569,7 +569,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 UniformGridLayoutItemsJustification justification,
                 int maxRowsOrColumns,
                 Thickness padding,
-                int[] jumps)
+                int[] jumps,
+                double viewWidth = 1134,
+                double itemSize = 160,
+                double minColumnSpacing = 2.0,
+                double minRowSpacing = 2.0)
             {
                 ItemsView itemsView = null;
                 ScrollView scrollView = null;
@@ -597,10 +601,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Orientation = orientation,
                         ItemsStretch = stretch,
                         ItemsJustification = justification,
-                        MinColumnSpacing = 2,
-                        MinRowSpacing = 2,
-                        MinItemWidth = 160,
-                        MinItemHeight = 160,
+                        MinColumnSpacing = minColumnSpacing,
+                        MinRowSpacing = minRowSpacing,
+                        MinItemWidth = itemSize,
+                        MinItemHeight = itemSize,
                     };
                     if (maxRowsOrColumns > 0)
                     {
@@ -609,7 +613,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                     itemsView = new ItemsView()
                     {
-                        Width = 1134,
+                        Width = viewWidth,
                         Height = 600,
                         SelectionMode = ItemsViewSelectionMode.None,
                         Padding = padding,
@@ -710,11 +714,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             var repeater = GetItemsRepeater(itemsView);
                             var targetElem = repeater.TryGetElement(targetIndex) as FrameworkElement;
                             Verify.IsNotNull(targetElem, $"{label}: target {targetIndex} container is realized");
+                            if (targetElem == null)
+                            {
+                                return;
+                            }
                             Point targetPos = targetElem.TransformToVisual(scrollView).TransformPoint(new Point(0, 0));
 
                             int expectedLineStart = (targetIndex / itemsPerLine) * itemsPerLine;
                             var lineStartElem = repeater.TryGetElement(expectedLineStart) as FrameworkElement;
                             Verify.IsNotNull(lineStartElem, $"{label}: line start {expectedLineStart} is realized");
+                            if (lineStartElem == null)
+                            {
+                                return;
+                            }
                             Point lineStartPos = lineStartElem.TransformToVisual(scrollView).TransformPoint(new Point(0, 0));
 
                             // Target and its line-start element must share the exact same major coordinate (same row/column),
@@ -791,6 +803,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 "Horizontal_Uniform_Start", 5000, Orientation.Vertical,
                 UniformGridLayoutItemsStretch.None, UniformGridLayoutItemsJustification.Start,
                 0, new Thickness(2, 0, 2, 0), new[] { 1003, 3997, 502 });
+            RunScenario(
+                "Vertical_Max5_Narrow300", 3000, Orientation.Horizontal,
+                UniformGridLayoutItemsStretch.None, UniformGridLayoutItemsJustification.Start,
+                5, new Thickness(0), new[] { 1000, 2002, 500 },
+                viewWidth: 300, itemSize: 100, minColumnSpacing: 0.0, minRowSpacing: 0.0);
+            RunScenario(
+                "Vertical_FractionalSpacing_None", 20000, Orientation.Horizontal,
+                UniformGridLayoutItemsStretch.None, UniformGridLayoutItemsJustification.Start,
+                0, new Thickness(0), new[] { 5000, 18000, 2500 },
+                viewWidth: 1134, itemSize: 160, minColumnSpacing: 0.2, minRowSpacing: 2.0);
         }
 
         [TestMethod]

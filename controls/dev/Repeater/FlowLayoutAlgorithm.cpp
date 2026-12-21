@@ -522,8 +522,8 @@ void FlowLayoutAlgorithm::Generate(
                 }
                 else
                 {
-                    // Fits in this row. put it in the previous position
-                    MinorStart(currentBounds) = MinorStart(previousElementBounds) - Minor(desiredSize) - static_cast<float>(minItemSpacing);
+                    // Fits in this row. put it in the previous position (clamp float underflow at line start to 0).
+                    MinorStart(currentBounds) = std::max(0.0f, MinorStart(previousElementBounds) - Minor(desiredSize) - static_cast<float>(minItemSpacing));
                     MajorStart(currentBounds) = lineOffset;
                     lineMajorSize = std::max(lineMajorSize, MajorSize(currentBounds));
                     lineNeedsReposition = MajorSize(previousElementBounds) != MajorSize(currentBounds);

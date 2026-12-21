@@ -65,13 +65,14 @@ winrt::Size UniformGridLayout::MeasureOverride(
     auto gridState = GetAsGridState(context.LayoutState());
     gridState->EnsureElementSize(availableSize, context, m_minItemWidth, m_minItemHeight, m_itemsStretch, Orientation(), MinRowSpacing(), MinColumnSpacing(), m_maximumRowsOrColumns);
 
+    const unsigned int itemsPerLine = GetItemsPerLine(availableSize, context);
     const auto desiredSize = GetFlowAlgorithm(context).Measure(
         availableSize,
         context,
         true, /* isWrapping*/
         MinItemSpacing(),
         LineSpacing(),
-        m_maximumRowsOrColumns /* maxItemsPerLine */,
+        itemsPerLine /* maxItemsPerLine */,
         OrientationBasedMeasures::GetScrollOrientation(),
         true /* isVirtualizationEnabled */,
         LayoutId());
@@ -141,9 +142,12 @@ winrt::Size UniformGridLayout::Algorithm_GetProvisionalArrangeSize(
 
 bool UniformGridLayout::Algorithm_ShouldBreakLine(
     int /*index*/,
-    double remainingSpace)
+    double /*remainingSpace*/)
 {
-    return remainingSpace < 0;
+    // MeasureOverride passes the effective items-per-line limit (GetItemsPerLine) as maxItemsPerLine
+    // to FlowLayoutAlgorithm::Measure, so FlowLayoutAlgorithm::Generate already breaks lines on the
+    // exact index boundary without 32-bit float rounding drift from fractional item spacing.
+    return false;
 }
 
 winrt::FlowLayoutAnchorInfo UniformGridLayout::Algorithm_GetAnchorForRealizationRect(
@@ -205,7 +209,8 @@ float UniformGridLayout::Algorithm_GetAnchorMinorOffset(
     const winrt::VirtualizingLayoutContext& context)
 {
     const int count = context.ItemCount();
-    if (anchorIndex >= 0 && anchorIndex < count && std::isfinite(Minor(availableSize)))
+    if (anchorIndex >= 0 && anchorIndex < count &&
+        (std::isfinite(Minor(availableSize)) || m_maximumRowsOrColumns < std::numeric_limits<unsigned int>::max()))
     {
         // Extent minor origin is always 0, so pass an empty Rect to compute the line-relative minor offset.
         return MinorStart(GetLayoutRectForDataIndex(availableSize, anchorIndex, winrt::Rect{}, context));
