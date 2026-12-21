@@ -206,22 +206,32 @@ namespace Microsoft.UI.Xaml.Tests.Controls
                     });
 
                     TestServices.WindowHelper.WaitForIdle();
-                    for (int attempt = 0; attempt < 10 && rootRef.IsAlive; attempt++)
-                    {
-                        GC.Collect();
-                    }
-                    Verify.IsFalse(rootRef.IsAlive, $"{testCase.Label}: detached root should be collected before checking");
 
                     if (testCase.SecondGc)
                     {
+                        for (int attempt = 0; attempt < 10 && rootRef.IsAlive; attempt++)
+                        {
+                            GC.Collect();
+                        }
+                        Verify.IsFalse(rootRef.IsAlive, $"{testCase.Label}: detached root should be collected before checking");
                         GC.WaitForPendingFinalizers();
                         GC.Collect();
+                        GC.WaitForPendingFinalizers();
                         TestServices.WindowHelper.WaitForIdle();
                         GC.Collect();
                     }
 
                     UIExecutor.Execute(() =>
                     {
+                        if (!testCase.SecondGc)
+                        {
+                            for (int attempt = 0; attempt < 10 && rootRef.IsAlive; attempt++)
+                            {
+                                GC.Collect();
+                            }
+                            Verify.IsFalse(rootRef.IsAlive, $"{testCase.Label}: detached root should be collected before checking");
+                        }
+
                         bool checkedRaised = false;
                         bool siblingUncheckedRaised = false;
                         button1.Checked += (s, e) => checkedRaised = true;
@@ -246,6 +256,35 @@ namespace Microsoft.UI.Xaml.Tests.Controls
                         }
                     });
                 }
+
+                // Re-entrant detach during peer creation: when DataContextChanged on an unnamed
+                // RadioButton detaches it from an initially unpeered parent, UpdateRadioButtonGroup
+                // must return cleanly without touching unrelated checked orphans while raising Checked.
+                UIExecutor.Execute(() =>
+                {
+                    var checkedOrphan = new XamlControls.RadioButton { IsChecked = true };
+                    var xaml = "<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                               "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>" +
+                               "<Grid><RadioButton x:Name='TargetRadio'/></Grid></Border>";
+                    var outerBorder = (XamlControls.Border)XamlMarkup.XamlReader.Load(xaml);
+                    var target = (XamlControls.RadioButton)outerBorder.FindName("TargetRadio");
+                    bool checkedRaised = false;
+                    target.Checked += (s, e) => checkedRaised = true;
+                    target.DataContextChanged += (s, e) =>
+                    {
+                        if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(target) is XamlControls.Panel parentPanel)
+                        {
+                            parentPanel.Children.Remove(target);
+                        }
+                    };
+                    outerBorder.DataContext = new object();
+
+                    target.IsChecked = true;
+
+                    Verify.AreEqual(true, target.IsChecked, "ReentrantDetach: target should be checked");
+                    Verify.IsTrue(checkedRaised, "ReentrantDetach: Checked event should be raised");
+                    Verify.AreEqual(true, checkedOrphan.IsChecked, "ReentrantDetach: unrelated checked orphan must remain checked");
+                });
             }
             finally
             {
