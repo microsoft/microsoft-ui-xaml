@@ -722,6 +722,14 @@ _Check_return_ HRESULT CXamlIslandRoot::OnIslandGotFocus()
             }
         }
 
+        // UIA creates the island's provider lazily, on its first request. Until then, the focus event for the
+        // element that receives initial focus below has no UIA window to be raised on and is dropped, so screen
+        // readers never announce it. Create the provider now when a UIA client is listening.
+        if (CUIAWindow::AnyUIAClientsAreListening())
+        {
+            GetUIAWindowNoRef();
+        }
+
         IFC_RETURN(jupiterWindow->OnIslandGotFocus(contentRoot));
     }
     return S_OK;
