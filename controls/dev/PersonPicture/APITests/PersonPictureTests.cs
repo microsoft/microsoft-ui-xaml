@@ -335,6 +335,33 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(Visibility.Collapsed, customInitials.Visibility,
                         "Custom template keeping InitialsTextBlock collapsed must not be forced visible.");
                 });
+
+                // Verify an earlier ImageOpened handler releasing the PersonPicture mid-dispatch does not crash.
+                using (var detachedOpened = new AutoResetEvent(false))
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var validAssetPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Assets", "rating_set.png"));
+                        var sharedBitmap = new BitmapImage { DecodePixelWidth = 32 };
+                        sharedBitmap.ImageOpened += (_, _) =>
+                        {
+                            Content = null;
+                            GC.Collect();
+                            GC.WaitForPendingFinalizers();
+                            GC.Collect();
+                            detachedOpened.Set();
+                        };
+                        var transient = new PersonPicture
+                        {
+                            Initials = "DR",
+                            ProfilePicture = sharedBitmap
+                        };
+                        Content = transient;
+                        Content.UpdateLayout();
+                        sharedBitmap.UriSource = new Uri(validAssetPath);
+                    });
+                    Verify.IsTrue(detachedOpened.WaitOne(TimeSpan.FromSeconds(10)), "Shared BitmapImage should complete dispatch cleanly after earlier handler releases PersonPicture.");
+                }
             }
             finally
             {

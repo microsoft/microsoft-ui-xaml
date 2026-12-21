@@ -236,15 +236,48 @@ void PersonPicture::UpdateIfReady()
             RevokeImageSourceEventHandlers();
             m_isImageLoaded = IsImageSourceLoaded(imageSrc);
             m_hasImageFailed = false;
+            auto const weakThis = winrt::make_weak(static_cast<winrt::PersonPicture>(*this));
             if (const auto bitmapImage = imageSrc.try_as<winrt::BitmapImage>())
             {
-                m_bitmapImageOpenedRevoker = bitmapImage.ImageOpened(winrt::auto_revoke, { this, &PersonPicture::OnImageOpened });
-                m_bitmapImageFailedRevoker = bitmapImage.ImageFailed(winrt::auto_revoke, { this, &PersonPicture::OnImageFailed });
+                m_bitmapImageOpenedRevoker = bitmapImage.ImageOpened(
+                    winrt::auto_revoke,
+                    [weakThis](auto const& sender, auto const& args)
+                    {
+                        if (auto const strongThis = weakThis.get())
+                        {
+                            winrt::get_self<PersonPicture>(strongThis)->OnImageOpened(sender, args);
+                        }
+                    });
+                m_bitmapImageFailedRevoker = bitmapImage.ImageFailed(
+                    winrt::auto_revoke,
+                    [weakThis](auto const& sender, auto const& args)
+                    {
+                        if (auto const strongThis = weakThis.get())
+                        {
+                            winrt::get_self<PersonPicture>(strongThis)->OnImageFailed(sender, args);
+                        }
+                    });
             }
             else if (const auto svgImageSource = imageSrc.try_as<winrt::SvgImageSource>())
             {
-                m_svgImageOpenedRevoker = svgImageSource.Opened(winrt::auto_revoke, { this, &PersonPicture::OnSvgImageOpened });
-                m_svgImageOpenFailedRevoker = svgImageSource.OpenFailed(winrt::auto_revoke, { this, &PersonPicture::OnSvgImageOpenFailed });
+                m_svgImageOpenedRevoker = svgImageSource.Opened(
+                    winrt::auto_revoke,
+                    [weakThis](auto const& sender, auto const& args)
+                    {
+                        if (auto const strongThis = weakThis.get())
+                        {
+                            winrt::get_self<PersonPicture>(strongThis)->OnSvgImageOpened(sender, args);
+                        }
+                    });
+                m_svgImageOpenFailedRevoker = svgImageSource.OpenFailed(
+                    winrt::auto_revoke,
+                    [weakThis](auto const& sender, auto const& args)
+                    {
+                        if (auto const strongThis = weakThis.get())
+                        {
+                            winrt::get_self<PersonPicture>(strongThis)->OnSvgImageOpenFailed(sender, args);
+                        }
+                    });
             }
             imageBrush.ImageSource(imageSrc);
         }
