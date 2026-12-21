@@ -19,6 +19,24 @@ class ClassifyRunTests(unittest.TestCase):
     def test_infra_reason_wins(self):
         r = run(infraReason="pool unavailable", buildErrors=[{"arch": "x64fre", "file": "a.cpp", "message": "C2065"}])
         self.assertEqual(classifier.classify_run(r), "infra")
+        self.assertEqual(classifier.classify_run(run(infraReason="changeTests job 'RunDev 2' ended 'Failed'")), "infra")
+
+    def test_real_test_failure_beats_an_infra_problem_in_another_shard(self):
+        # Observed: shard 3 reported the failing test, shard 2 failed on a transient REST error after all its tests
+        # passed. The concrete failure is product evidence.
+        r = run(infraReason="changeTests job 'RunDev_x64fre 2' ended 'Failed' without test failures",
+                failures=[{"test": "InfoBadgeTests.InfoBadgeDisplayKindTest", "arch": "x64fre",
+                           "message": "Verify: Fail: Staging pilot drill"}])
+        self.assertEqual(classifier.classify_run(r), "test")
+        canceled = run(infraReason="changeTests job 'RunDev 2' ended 'Failed'",
+                       failures=[{"test": "T", "arch": "x64fre", "message": "The operation was canceled."}])
+        self.assertEqual(classifier.classify_run(canceled), "infra")
+
+    def test_infra_like_row_does_not_hide_a_real_failure(self):
+        rows = [{"test": "T1", "arch": "x64fre", "message": "The operation was canceled."},
+                {"test": "T2", "arch": "x64fre", "message": "Verify: AreEqual failed: expected 3, got 2"}]
+        self.assertEqual(classifier.classify_run(run(failures=rows)), "test")
+        self.assertEqual(classifier.classify_run(run(infraReason="shard 4 timed out", failures=rows)), "test")
 
     def test_build_error_with_infra_signature_is_infra(self):
         r = run(buildErrors=[{"arch": "x64fre", "file": "", "message": "NuGet restore failed: 503 Service Unavailable"}])

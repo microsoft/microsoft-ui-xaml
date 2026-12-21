@@ -59,15 +59,24 @@ def _as_failure(item) -> TestFailure:
 
 
 def classify_run(run: ValidationRun, infra_signatures=None) -> str:
-    """Return build | test | infra for a failed run. Unclear failures are product (test)."""
+    """Return build | test | infra for a failed run. Unclear failures are product (test).
+
+    Test failures are judged row by row: one failure that matches no infra signature is product evidence, even when
+    other rows (a canceled test) or another job (a transient service error in one shard) look like infra."""
     run = _as_run(run)
-    if run.infraReason or run.failureType == FAILURE_INFRA:
-        return FAILURE_INFRA
     patterns = [re.compile(p, re.IGNORECASE) for p in (
         DEFAULT_INFRA_SIGNATURES if infra_signatures is None else infra_signatures)]
+
+    def infra_like(message):
+        return any(p.search(message or "") for p in patterns)
+
     messages = [f.get("message", "") if isinstance(f, dict) else f.message for f in run.failures]
-    messages += [e.get("message", "") for e in run.buildErrors]
-    if any(p.search(m or "") for p in patterns for m in messages):
+    product_failures = [m for m in messages if not infra_like(m)]
+    if run.infraReason or run.failureType == FAILURE_INFRA:
+        return FAILURE_TEST if product_failures and not run.buildErrors else FAILURE_INFRA
+    if any(infra_like(e.get("message", "")) for e in run.buildErrors):
+        return FAILURE_INFRA
+    if messages and not product_failures:
         return FAILURE_INFRA
     if run.buildErrors or any((leg or {}).get("build") == "fail" for leg in run.legs.values()):
         return FAILURE_BUILD
