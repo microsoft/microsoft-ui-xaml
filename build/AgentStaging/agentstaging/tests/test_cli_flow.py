@@ -106,6 +106,18 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertEqual([c["pr"] for c in plan["window"]], [121], "window is bounded by the fork from main")
         self.assertIn("—", plan["window"][0]["title"])
 
+    def test_sync_merges_do_not_select_change_tests(self):
+        base = git(self.repo, "rev-parse", "HEAD")
+        git(self.repo, "checkout", "-q", "-b", "mainline", base)
+        commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Main change (#900)")
+        git(self.repo, "checkout", "-q", "staging")
+        git(self.repo, "merge", "-q", "--no-ff", "-m", "Merge main into staging/agentic_signoff (1 commits)", "mainline")
+        head = commit(self.repo, "docs/x.md", "Staging change (#901)", "Tests: *.InfoBadgeTests.InfoBadgeDisplayKindTest")
+        _, plan = self.plan(head)
+        self.assertEqual([c["kind"] for c in plan["window"]], ["sync", "agent"])
+        self.assertNotIn("*.NumberBoxTests.*", plan["selectors"])
+        self.assertIn("*.InfoBadgeTests.InfoBadgeDisplayKindTest", plan["selectors"])
+
     def test_green_run_creates_lkg_with_window_and_selectors(self):
         commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Fix NumberBox rounding (#101)",
                "PR-Owner: @alice\nTests: *.NumberBoxTests.ValidateRounding")

@@ -364,6 +364,9 @@ def cmd_validation_plan(args):
         area_owners = config.load_area_owners()
         tests_map = config.load_area_tests()
         for commit in commits:
+            if commit.kind == "sync":
+                # main's own PR pipeline validated these changes; change-specific tests are for staging PRs.
+                continue
             selectors.update(area_tests.selectors_for_files(commit.files, area_owners, tests_map))
             selectors.update(commit.tests)
     from .bvt_admission import bvt_query
