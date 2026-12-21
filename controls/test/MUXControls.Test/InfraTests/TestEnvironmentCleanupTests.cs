@@ -23,6 +23,41 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [Description("GetAssemblyCleanupProcessNames preserves microsoft.photos on local developer runs and enables Hx* cleanup only on isolated CI/Helix test agents.")]
+        public void GetAssemblyCleanupProcessNamesConfinesHxSweepToIsolatedAgents()
+        {
+            // Local developer machine (no CI/Helix env vars) -> only microsoft.photos.
+            var localList = TestEnvironment.GetAssemblyCleanupProcessNames(_ => null);
+            Verify.IsFalse(TestEnvironment.IsIsolatedTestAgent(_ => null), "Local machine should not be treated as an isolated agent.");
+            Verify.AreEqual(1, localList.Count, "Local runs must preserve the effective microsoft.photos-only sweep.");
+            Verify.AreEqual("microsoft.photos", localList[0]);
+
+            // Explicit TF_BUILD=false must remain local.
+            var tfFalseList = TestEnvironment.GetAssemblyCleanupProcessNames(name => name == "TF_BUILD" ? "false" : null);
+            Verify.AreEqual(1, tfFalseList.Count, "TF_BUILD=false must not enable the isolated-agent Hx* sweep.");
+
+            // Isolated agents: TF_BUILD=True, HELIX_WORKITEM_ID, or HELIX_CORRELATION_PAYLOAD.
+            foreach (var envVar in new[]
+            {
+                ("TF_BUILD", "True"),
+                ("TF_BUILD", "true"),
+                ("HELIX_WORKITEM_ID", "MUXControls.InteractionTests.Example"),
+                ("HELIX_CORRELATION_PAYLOAD", @"C:\payload"),
+            })
+            {
+                Func<string, string> env = key => key == envVar.Item1 ? envVar.Item2 : null;
+                Verify.IsTrue(TestEnvironment.IsIsolatedTestAgent(env), $"{envVar.Item1}={envVar.Item2} should be recognized as an isolated test agent.");
+                var agentList = TestEnvironment.GetAssemblyCleanupProcessNames(env);
+                Verify.AreEqual(5, agentList.Count, $"Isolated agent ({envVar.Item1}) should include all 5 cleanup targets.");
+                Verify.IsTrue(System.Linq.Enumerable.Contains(agentList, "microsoft.photos"));
+                Verify.IsTrue(System.Linq.Enumerable.Contains(agentList, "HxAccounts"));
+                Verify.IsTrue(System.Linq.Enumerable.Contains(agentList, "HxCalendarAppImm"));
+                Verify.IsTrue(System.Linq.Enumerable.Contains(agentList, "HxOutlook"));
+                Verify.IsTrue(System.Linq.Enumerable.Contains(agentList, "HxTsr"));
+            }
+        }
+
+        [TestMethod]
         [Description("NormalizeProcessNameForLookup strips only trailing .exe, preserves dotted names like microsoft.photos, and rejects blank inputs.")]
         public void NormalizeProcessNameForLookupPreservesDottedNamesAndRejectsBlankInputs()
         {

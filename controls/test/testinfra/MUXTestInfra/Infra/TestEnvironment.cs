@@ -215,6 +215,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 #endif
         }
 
+        private static readonly string[] DefaultCleanupProcessNames =
+        {
+            "microsoft.photos",
+        };
+
+        private static readonly string[] IsolatedAgentCleanupProcessNames =
+        {
+            "microsoft.photos",
+            "HxAccounts",
+            "HxCalendarAppImm",
+            "HxOutlook",
+            "HxTsr",
+        };
+
+        public static bool IsIsolatedTestAgent(Func<string, string> getEnvironmentVariable = null)
+        {
+            Func<string, string> getEnv = getEnvironmentVariable ?? Environment.GetEnvironmentVariable;
+            if (string.Equals(getEnv("TF_BUILD"), "true", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return !string.IsNullOrWhiteSpace(getEnv("HELIX_WORKITEM_ID")) ||
+                   !string.IsNullOrWhiteSpace(getEnv("HELIX_CORRELATION_PAYLOAD"));
+        }
+
+        public static IReadOnlyList<string> GetAssemblyCleanupProcessNames(Func<string, string> getEnvironmentVariable = null)
+        {
+            return IsIsolatedTestAgent(getEnvironmentVariable)
+                ? IsolatedAgentCleanupProcessNames
+                : DefaultCleanupProcessNames;
+        }
+
         public static void AssemblyCleanupWorker(TestApplicationInfo testAppInfo)
         {
             // This executed in a different context from the tests, so it doesn't have a reference
@@ -224,8 +257,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             app.Close();
 
             Log.Comment("Killing processes we might have inadvertently started...");
-            var killList = new string[] { "microsoft.photos", "HxAccounts", "HxCalendarAppImm", "HxOutlook", "HxTsr" };
-            TerminateProcessesByName(killList);
+            TerminateProcessesByName(GetAssemblyCleanupProcessNames());
         }
 
         public static string NormalizeProcessNameForLookup(string rawName)
