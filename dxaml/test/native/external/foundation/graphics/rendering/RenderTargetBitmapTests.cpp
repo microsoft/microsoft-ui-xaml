@@ -12,6 +12,7 @@
 #include <RuntimeEnabledFeatureOverride.h>
 #include <WUCRenderingScopeGuard.h>
 #include <XamlFileTestEngine.h>
+#include <cmath>
 
 using namespace ::Windows::UI;
 using namespace Microsoft::UI::Composition;
@@ -747,25 +748,30 @@ void RenderTargetBitmapTests::ScaledRenderInternal()
     const int Height = 48;
     const int scale = 125;
 
-    auto renderedEvent = std::make_shared<Event>();
-
-    RenderTargetBitmap^ rtb = nullptr;
-    wf::IAsyncOperation<IBuffer^>^ getPixelsAsyncOperation = nullptr;
-    IBuffer^ buffer = nullptr;
-    Border^ rootBorder = nullptr;
-    RunOnUIThread([&]()
+    auto setScalePercentage = [](int percentage)
     {
-        // This is a static method which changes the current core zoom factor and therefore can be
-        // tested even if we don't have a background task
-        Platform::Object^ factory = nullptr;
-        VERIFY_SUCCEEDED(::Windows::Foundation::GetActivationFactory(wrl::Wrappers::HStringReference(L"Microsoft.UI.Xaml.Media.Imaging.XamlRenderingBackgroundTask").Get(),
+        RunOnUIThread([percentage]()
+        {
+            // This is a static method which changes the current core zoom factor and therefore can be
+            // tested even if we don't have a background task.
+            Platform::Object^ factory = nullptr;
+            VERIFY_SUCCEEDED(::Windows::Foundation::GetActivationFactory(wrl::Wrappers::HStringReference(L"Microsoft.UI.Xaml.Media.Imaging.XamlRenderingBackgroundTask").Get(),
                 reinterpret_cast<IInspectable**>(&factory)));
             IXamlRenderingBackgroundTaskStaticsPrivate^ factoryPrivate = dynamic_cast<IXamlRenderingBackgroundTaskStaticsPrivate^>(factory);
             VERIFY_IS_NOT_NULL(factoryPrivate);
 
-            factoryPrivate->SetScalePercentage(scale);
+            factoryPrivate->SetScalePercentage(percentage);
+        });
+    };
 
-        // Initialize the content to be rendered
+    auto renderedEvent = std::make_shared<Event>();
+
+    RenderTargetBitmap^ rtb = nullptr;
+    Border^ rootBorder = nullptr;
+
+    // Attach WindowContent first so initial content-root/window DPI initialization settles before overriding scale.
+    RunOnUIThread([&]()
+    {
         rootBorder = ref new Border();
         rootBorder->Width = Width;
         rootBorder->Height = Height;
@@ -773,18 +779,71 @@ void RenderTargetBitmapTests::ScaledRenderInternal()
 
         TestServices::WindowHelper->WindowContent = rootBorder;
     });
-
     TestServices::WindowHelper->WaitForIdle();
+
+    struct ScaleRestoreGuard
+    {
+        int percentage;
+        bool active = true;
+        ~ScaleRestoreGuard()
+        {
+            if (active)
+            {
+                try
+                {
+                    RunOnUIThread([p = percentage]()
+                    {
+                        Platform::Object^ factory = nullptr;
+                        if (SUCCEEDED(::Windows::Foundation::GetActivationFactory(wrl::Wrappers::HStringReference(L"Microsoft.UI.Xaml.Media.Imaging.XamlRenderingBackgroundTask").Get(),
+                            reinterpret_cast<IInspectable**>(&factory))))
+                        {
+                            if (auto factoryPrivate = dynamic_cast<IXamlRenderingBackgroundTaskStaticsPrivate^>(factory))
+                            {
+                                factoryPrivate->SetScalePercentage(p);
+                            }
+                        }
+                    });
+                }
+                catch (...)
+                {
+                }
+            }
+        }
+    } restoreScale{ initialScalePercentage };
+
+    setScalePercentage(scale);
+    TestServices::WindowHelper->WaitForIdle();
+
+    // Wait boundedly for the overridden scale to propagate to XamlRoot / WindowHelper before capturing.
+    const float expectedScale = static_cast<float>(scale) / 100.0f;
+    for (int attempt = 0; attempt < 20; ++attempt)
+    {
+        bool scaleApplied = false;
+        RunOnUIThread([&]()
+        {
+            if (rootBorder->XamlRoot != nullptr)
+            {
+                scaleApplied = std::fabs(static_cast<float>(rootBorder->XamlRoot->RasterizationScale) - expectedScale) < 0.01f;
+            }
+        });
+        if (scaleApplied || std::fabs(TestServices::WindowHelper->GetCurrentWindowScale() - expectedScale) < 0.01f)
+        {
+            break;
+        }
+        ::Sleep(50);
+        TestServices::WindowHelper->WaitForIdle();
+    }
 
     int expectedWidth = (Width * scale) / 100;
     int expectedHeight = (Height * scale) / 100;
 
+    renderedEvent->Reset();
     RunOnUIThread([&]()
     {
         rtb = ref new RenderTargetBitmap();
         LOG_OUTPUT(L"Invoking RenderTargetBitmap::RenderAsync: scale=%d width=%d height=%d", scale, Width, Height);
 
-        create_task(rtb->RenderAsync(rootBorder)).then([&renderedEvent] ()
+        create_task(rtb->RenderAsync(rootBorder)).then([renderedEvent]()
         {
             LOG_OUTPUT(L"RenderTargetBitmap::RenderAsync completed.");
             renderedEvent->Set();
@@ -804,21 +863,16 @@ void RenderTargetBitmapTests::ScaledRenderInternal()
     expectedWidth = static_cast<int>(.5 + Width * initialScale);
     expectedHeight = static_cast<int>(.5 + Height * initialScale);
 
+    setScalePercentage(initialScalePercentage);
+    restoreScale.active = false;
+    TestServices::WindowHelper->WaitForIdle();
+
+    renderedEvent->Reset();
     RunOnUIThread([&]()
     {
-        // This is a static method which changes the current core zoom factor and therefore can be
-        // tested even if we don't have a background task
-        Platform::Object^ factory = nullptr;
-        VERIFY_SUCCEEDED(::Windows::Foundation::GetActivationFactory(wrl::Wrappers::HStringReference(L"Microsoft.UI.Xaml.Media.Imaging.XamlRenderingBackgroundTask").Get(),
-                reinterpret_cast<IInspectable**>(&factory)));
-        IXamlRenderingBackgroundTaskStaticsPrivate^ factoryPrivate = dynamic_cast<IXamlRenderingBackgroundTaskStaticsPrivate^>(factory);
-        VERIFY_IS_NOT_NULL(factoryPrivate);
-
-        factoryPrivate->SetScalePercentage(initialScalePercentage);
-
         rtb = ref new RenderTargetBitmap();
 
-        create_task(rtb->RenderAsync(rootBorder, Width, Height)).then([&renderedEvent]()
+        create_task(rtb->RenderAsync(rootBorder, Width, Height)).then([renderedEvent]()
         {
             LOG_OUTPUT(L"RenderTargetBitmap::RenderAsync completed.");
             renderedEvent->Set();
