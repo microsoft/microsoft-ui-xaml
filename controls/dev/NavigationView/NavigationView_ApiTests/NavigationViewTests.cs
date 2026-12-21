@@ -2578,8 +2578,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 return new global::Windows.Foundation.Size(width, height);
             }
 
+            public Action OnArrange { get; set; }
+
             protected override global::Windows.Foundation.Size ArrangeOverride(global::Windows.Foundation.Size finalSize)
             {
+                OnArrange?.Invoke();
                 foreach (var child in Children)
                 {
                     child.Arrange(new global::Windows.Foundation.Rect(0, 0, finalSize.Width, finalSize.Height));
@@ -2660,16 +2663,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Content.UpdateLayout();
             });
 
-            var lowDrained = new ManualResetEvent(false);
-            RunOnUIThread.Execute(() =>
-            {
-                Verify.IsTrue(
-                    Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().TryEnqueue(
-                        Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
-                        () => lowDrained.Set()),
-                    "Failed to enqueue low-priority dispatcher drain.");
-            });
-            Verify.IsTrue(lowDrained.WaitOne(TimeSpan.FromSeconds(5)), "Low-priority dispatcher work should drain.");
+            DrainLowPriorityDispatcherQueue();
 
             RunOnUIThread.Execute(() =>
             {
@@ -2694,57 +2688,55 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        public void VerifyProgrammaticOverflowSelectionEdgeCases()
+        public void VerifyProgrammaticBoxedOverflowItemSyncsIsSelected()
         {
-            // 1. Boxed List<int> data source: promoted container must still sync IsSelected == true.
+            NavigationView navView = null;
+            var loaded = new ManualResetEvent(false);
+            var source = new List<int> { 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009 };
+            RunOnUIThread.Execute(() =>
             {
-                NavigationView navView = null;
-                var loaded = new ManualResetEvent(false);
-                var source = new List<int> { 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009 };
-                RunOnUIThread.Execute(() =>
+                navView = new NavigationView
                 {
-                    navView = new NavigationView
-                    {
-                        PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
-                        IsSettingsVisible = false,
-                        IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
-                        Width = 320,
-                        Height = 200,
-                        MenuItemsSource = source
-                    };
-                    navView.Loaded += (_, _) => loaded.Set();
-                    Content = navView;
-                    Content.UpdateLayout();
-                });
-                Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 320,
+                    Height = 200,
+                    MenuItemsSource = source
+                };
+                navView.Loaded += (_, _) => loaded.Set();
+                Content = navView;
+                Content.UpdateLayout();
+            });
+            Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
 
-                RunOnUIThread.Execute(() =>
-                {
-                    navView.SelectedItem = 1009;
-                    Content.UpdateLayout();
-                });
-                var low1 = new ManualResetEvent(false);
-                RunOnUIThread.Execute(() => Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()
-                    .TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => low1.Set()));
-                Verify.IsTrue(low1.WaitOne(TimeSpan.FromSeconds(5)));
+            RunOnUIThread.Execute(() =>
+            {
+                navView.SelectedItem = 1009;
+                Content.UpdateLayout();
+            });
+            DrainLowPriorityDispatcherQueue();
 
-                RunOnUIThread.Execute(() =>
-                {
-                    Content.UpdateLayout();
-                    var container = navView.ContainerFromMenuItem(1009) as NavigationViewItem;
-                    Verify.IsNotNull(container, "Boxed int overflow item must be promoted and realized.");
-                    Verify.IsTrue(container.IsSelected, "Promoted boxed int container must have IsSelected == true.");
-                });
-            }
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                var container = navView.ContainerFromMenuItem(1009) as NavigationViewItem;
+                Verify.IsNotNull(container, "Boxed int overflow item must be promoted and realized.");
+                Verify.IsTrue(container.IsSelected, "Promoted boxed int container must have IsSelected == true.");
+            });
+        }
 
-            // 2. Overflow parent selected in open flyout followed by programmatic SelectedItem = overflowLeaf
-            //    must cancel the deferred parent move, dismiss the flyout, and promote overflowLeaf.
+        [TestMethod]
+        public void VerifyProgrammaticOverflowLeafAfterDeferredOverflowParentPromotes()
+        {
+            foreach (bool assignInsideParentSelectionChanged in new[] { false, true })
             {
                 NavigationView navView = null;
                 ItemsRepeater primaryRepeater = null;
                 Button overflowButton = null;
                 NavigationViewItem overflowParent = null;
                 NavigationViewItem overflowLeaf = null;
+                bool redirectedFromHandler = false;
                 var loaded = new ManualResetEvent(false);
 
                 RunOnUIThread.Execute(() =>
@@ -2771,6 +2763,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         }
                         navView.MenuItems.Add(item);
                     }
+                    if (assignInsideParentSelectionChanged)
+                    {
+                        navView.SelectionChanged += (_, args) =>
+                        {
+                            if (!redirectedFromHandler && object.ReferenceEquals(args.SelectedItem, overflowParent))
+                            {
+                                redirectedFromHandler = true;
+                                navView.SelectedItem = overflowLeaf;
+                            }
+                        };
+                    }
                     navView.Loaded += (_, _) => loaded.Set();
                     Content = navView;
                     Content.UpdateLayout();
@@ -2785,15 +2788,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Content.UpdateLayout();
 
                     overflowParent.IsSelected = true;
-                    Verify.IsTrue(overflowButton.Flyout.IsOpen, "Precondition: selecting expandable overflow parent keeps flyout open.");
-
-                    navView.SelectedItem = overflowLeaf;
+                    if (!assignInsideParentSelectionChanged)
+                    {
+                        Verify.AreSame(overflowParent, navView.SelectedItem, "Precondition: parent selection must reach NavigationView.");
+                        Verify.IsTrue(overflowButton.Flyout.IsOpen, "Precondition: selecting expandable overflow parent keeps flyout open.");
+                        navView.SelectedItem = overflowLeaf;
+                    }
+                    else
+                    {
+                        Verify.IsTrue(redirectedFromHandler, "Precondition: SelectionChanged handler must redirect from parent to overflow leaf.");
+                    }
                     Content.UpdateLayout();
                 });
-                var low2 = new ManualResetEvent(false);
-                RunOnUIThread.Execute(() => Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()
-                    .TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => low2.Set()));
-                Verify.IsTrue(low2.WaitOne(TimeSpan.FromSeconds(5)));
+                DrainLowPriorityDispatcherQueue();
 
                 RunOnUIThread.Execute(() =>
                 {
@@ -2804,62 +2811,106 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         "Programmatic overflow leaf must be promoted into primary even after selecting an overflow parent.");
                 });
             }
+        }
 
-            // 3. Selecting a wider data-bound overflow item that evicts multiple primary containers must not leave
-            //    stale IsSelected == true on recycled containers.
+        [TestMethod]
+        public void VerifyWideDataBoundOverflowPromotionEvictsAndRecyclesCleanly()
+        {
+            NavigationView navView = null;
+            ItemsRepeater primaryRepeater = null;
+            Button overflowButton = null;
+            var loaded = new ManualResetEvent(false);
+            var items = new List<string>
             {
-                NavigationView navView = null;
-                var loaded = new ManualResetEvent(false);
-                var items = new List<string>
+                "A", "B", "C", "D", "E", "F", "Very Wide Promoted Overflow Item Label"
+            };
+            string wideTarget = items[items.Count - 1];
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView = new NavigationView
                 {
-                    "A", "B", "C", "D", "E", "F", "Very Wide Promoted Overflow Item Label"
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 300,
+                    Height = 200,
+                    MenuItemsSource = items
                 };
-                RunOnUIThread.Execute(() =>
-                {
-                    navView = new NavigationView
-                    {
-                        PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
-                        IsSettingsVisible = false,
-                        IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
-                        Width = 300,
-                        Height = 200,
-                        MenuItemsSource = items
-                    };
-                    navView.Loaded += (_, _) => loaded.Set();
-                    Content = navView;
-                    Content.UpdateLayout();
-                });
-                Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
+                navView.Loaded += (_, _) => loaded.Set();
+                Content = navView;
+                Content.UpdateLayout();
+            });
+            Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
 
-                RunOnUIThread.Execute(() =>
-                {
-                    navView.SelectedItem = items[2];
-                    Content.UpdateLayout();
-                    navView.SelectedItem = items[items.Count - 1];
-                    Content.UpdateLayout();
-                });
-                var low3 = new ManualResetEvent(false);
-                RunOnUIThread.Execute(() => Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()
-                    .TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => low3.Set()));
-                Verify.IsTrue(low3.WaitOne(TimeSpan.FromSeconds(5)));
+            RunOnUIThread.Execute(() =>
+            {
+                primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
+                overflowButton = (Button)VisualTreeUtils.FindVisualChildByName(navView, "TopNavOverflowButton");
+                Verify.IsNotNull(primaryRepeater);
+                Verify.IsNull(navView.ContainerFromMenuItem(wideTarget), "Precondition: wide target must start unrealized in overflow.");
 
-                RunOnUIThread.Execute(() =>
+                navView.SelectedItem = items[2];
+                Content.UpdateLayout();
+                var oldSelectedContainer = navView.ContainerFromMenuItem(items[2]) as NavigationViewItem;
+                Verify.IsNotNull(oldSelectedContainer, "Precondition: items[2] starts realized in primary.");
+                Verify.IsTrue(oldSelectedContainer.IsSelected);
+
+                navView.SelectedItem = wideTarget;
+                Content.UpdateLayout();
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                var promotedContainer = navView.ContainerFromMenuItem(wideTarget) as NavigationViewItem;
+                Verify.IsNotNull(promotedContainer, "Wide overflow target must be promoted and realized.");
+                Verify.AreSame(primaryRepeater, VisualTreeHelper.GetParent(promotedContainer), "Promoted wide target must live in TopNavMenuItemsHost.");
+                Verify.IsTrue(promotedContainer.IsSelected, "Promoted wide target container must have IsSelected == true.");
+
+                // Open the overflow flyout to materialize evicted items using recycled containers and verify none retains IsSelected.
+                overflowButton.Flyout.ShowAt(overflowButton);
+                Content.UpdateLayout();
+
+                var overflowRepeater = VisualTreeUtils.FindVisualChildByName(
+                    (overflowButton.Flyout as Flyout)?.Content as DependencyObject,
+                    "TopNavMenuItemsOverflowHost") as ItemsRepeater;
+                Verify.IsNotNull(overflowRepeater, "TopNavMenuItemsOverflowHost must exist inside overflow flyout.");
+
+                int realizedUnselectedCount = 0;
+                for (int i = 0; i < items.Count; i++)
                 {
-                    Content.UpdateLayout();
-                    foreach (var s in items)
+                    if (overflowRepeater.TryGetElement(i) is NavigationViewItem oc)
                     {
-                        var c = navView.ContainerFromMenuItem(s) as NavigationViewItem;
-                        if (c != null)
+                        Verify.IsFalse(oc.IsSelected,
+                            $"Evicted overflow container [{i}] ('{oc.Content}') retained stale IsSelected=True after recycling.");
+                        realizedUnselectedCount++;
+                    }
+                }
+                foreach (var s in items)
+                {
+                    var c = navView.ContainerFromMenuItem(s) as NavigationViewItem;
+                    if (c != null)
+                    {
+                        bool isTarget = object.ReferenceEquals(s, wideTarget);
+                        Verify.AreEqual(isTarget, c.IsSelected,
+                            $"Data-bound container for '{s}' has unexpected IsSelected after wide overflow eviction.");
+                        if (!isTarget)
                         {
-                            Verify.AreEqual(object.ReferenceEquals(s, items[items.Count - 1]), c.IsSelected,
-                                $"Data-bound container for '{s}' has unexpected IsSelected after wide overflow eviction.");
+                            realizedUnselectedCount++;
                         }
                     }
-                });
-            }
+                }
+                Verify.IsGreaterThan(realizedUnselectedCount, 0, "At least one unselected item container must be realized for recycling verification.");
+                overflowButton.Flyout.Hide();
+            });
+        }
 
-            // 4. Setting SelectedItem = overflowItem synchronously inside MeasureOverride must defer promotion
-            //    instead of throwing E_FAIL during TopNav layout.
+        [TestMethod]
+        public void VerifyProgrammaticOverflowSelectionDuringLayoutDefersCleanly()
+        {
+            foreach (bool triggerInArrange in new[] { false, true })
             {
                 NavigationView navView = null;
                 ItemsRepeater primaryRepeater = null;
@@ -2897,7 +2948,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
                     Verify.IsNull(VisualTreeHelper.GetParent(overflowTarget));
-                    hook.OnMeasure = () =>
+                    Action callback = () =>
                     {
                         if (!triggered)
                         {
@@ -2905,23 +2956,89 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             navView.SelectedItem = overflowTarget;
                         }
                     };
-                    hook.InvalidateMeasure();
+                    if (triggerInArrange)
+                    {
+                        hook.OnArrange = callback;
+                        hook.InvalidateArrange();
+                        primaryRepeater.InvalidateArrange();
+                    }
+                    else
+                    {
+                        hook.OnMeasure = callback;
+                        hook.InvalidateMeasure();
+                        navView.InvalidateMeasure();
+                    }
                     Content.UpdateLayout();
                 });
-                var low4 = new ManualResetEvent(false);
-                RunOnUIThread.Execute(() => Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()
-                    .TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => low4.Set()));
-                Verify.IsTrue(low4.WaitOne(TimeSpan.FromSeconds(5)));
+                DrainLowPriorityDispatcherQueue();
 
                 RunOnUIThread.Execute(() =>
                 {
                     Content.UpdateLayout();
-                    Verify.IsTrue(triggered, "Precondition: MeasureOverride must have set SelectedItem during TopNav layout.");
+                    Verify.IsTrue(triggered, "Precondition: layout callback must have set SelectedItem during TopNav layout.");
                     Verify.AreSame(overflowTarget, navView.SelectedItem);
                     Verify.AreSame(primaryRepeater, VisualTreeHelper.GetParent(overflowTarget),
-                        "Deferred overflow promotion queued during TopNav measure must promote the selected item once layout finishes.");
+                        "Deferred overflow promotion queued during TopNav measure/arrange must promote the selected item once layout finishes.");
                 });
             }
+        }
+
+        [TestMethod]
+        public void VerifyProgrammaticOverflowDataBoundChildWithUnrealizedParentPromotes()
+        {
+            NavigationView navView = null;
+            ItemsRepeater primaryRepeater = null;
+            Category targetParent = null;
+            Category targetChild = null;
+            var loaded = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                targetChild = new Category("Overflow Child", "OC", "Icon", null, true);
+                targetParent = new Category("Overflow Parent 7", "OP7", "Icon", new ObservableCollection<Category> { targetChild }, true);
+                var categories = new ObservableCollection<Category>();
+                for (int i = 0; i < 7; i++)
+                {
+                    categories.Add(new Category($"Top Item {i}", $"TI{i}", "Icon", null, true));
+                }
+                categories.Add(targetParent);
+
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 340,
+                    Height = 200,
+                    MenuItemsSource = categories,
+                    MenuItemTemplate = (DataTemplate)XamlReader.Load(@"
+<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+  <NavigationViewItem Content='{Binding Content}' MenuItemsSource='{Binding Children}'/>
+</DataTemplate>")
+                };
+                navView.Loaded += (_, _) => loaded.Set();
+                Content = navView;
+                Content.UpdateLayout();
+            });
+            Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
+
+            RunOnUIThread.Execute(() =>
+            {
+                primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
+                Verify.IsNull(navView.ContainerFromMenuItem(targetParent), "Precondition: data-bound overflow parent starts unrealized with flyout closed.");
+                navView.SelectedItem = targetChild;
+                Content.UpdateLayout();
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                var parentContainer = navView.ContainerFromMenuItem(targetParent) as NavigationViewItem;
+                Verify.IsNotNull(parentContainer, "Unrealized data-bound overflow parent must be promoted when its child is programmatically selected.");
+                Verify.AreSame(primaryRepeater, VisualTreeHelper.GetParent(parentContainer), "Promoted data-bound parent must reside in TopNavMenuItemsHost.");
+                Verify.IsTrue(parentContainer.IsChildSelected, "Promoted data-bound parent must show IsChildSelected == true.");
+            });
         }
 
         [TestMethod]

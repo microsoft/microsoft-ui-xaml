@@ -95,6 +95,7 @@ public:
     winrt::UIElement MadeAnchor() const { return m_viewportManager.MadeAnchor(); }
     winrt::Point LayoutOrigin() const { return m_layoutOrigin; }
     void LayoutOrigin(winrt::Point value) { m_layoutOrigin = value; }
+    bool IsLayoutInProgress() const { return m_isLayoutInProgress; }
 
     // Pinning APIs
     void PinElement(winrt::UIElement const& element);
