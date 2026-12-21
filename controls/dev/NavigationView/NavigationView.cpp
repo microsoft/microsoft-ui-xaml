@@ -4653,16 +4653,25 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                             {
                                 if (extension)
                                 {
-                                    int nextPhase = 0;
-                                    while (nextPhase != VirtualizationInfo::PhaseReachedEnd && nextPhase >= 0)
+                                    const int currentOriginalIndex = navView->m_topDataProvider.IndexOf(itemBeingMoved);
+                                    if (currentOriginalIndex != s_itemNotFound && !navView->m_topDataProvider.IsItemInPrimaryList(currentOriginalIndex))
                                     {
-                                        int phaseOut = VirtualizationInfo::PhaseReachedEnd;
-                                        extension.ProcessBindings(itemBeingMoved, overflowListIndex, nextPhase, phaseOut);
-                                        if (phaseOut <= nextPhase)
+                                        const int currentOverflowListIndex = navView->m_topDataProvider.ConvertOriginalIndexToIndex(currentOriginalIndex);
+                                        if (overflowRepeater.TryGetElement(currentOverflowListIndex) == realizedOverflow &&
+                                            CachedVisualTreeHelpers::GetDataTemplateComponent(realizedOverflow) == extension)
                                         {
-                                            break;
+                                            int nextPhase = 0;
+                                            while (nextPhase != VirtualizationInfo::PhaseReachedEnd && nextPhase >= 0)
+                                            {
+                                                int phaseOut = VirtualizationInfo::PhaseReachedEnd;
+                                                extension.ProcessBindings(itemBeingMoved, currentOverflowListIndex, nextPhase, phaseOut);
+                                                if (phaseOut <= nextPhase)
+                                                {
+                                                    break;
+                                                }
+                                                nextPhase = phaseOut;
+                                            }
                                         }
-                                        nextPhase = phaseOut;
                                     }
                                 }
                             };
@@ -4675,7 +4684,10 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                                 return;
                             }
                             overflowIndex = navView->m_topDataProvider.IndexOf(itemBeingMoved);
-                            if (overflowIndex == s_itemNotFound || navView->m_topDataProvider.IsItemInPrimaryList(overflowIndex))
+                            if (navView->m_selectionChangeGeneration != generation ||
+                                navView->SelectedItem() != expectedSelectedItem ||
+                                overflowIndex == s_itemNotFound ||
+                                navView->m_topDataProvider.IsItemInPrimaryList(overflowIndex))
                             {
                                 restoreExtensionBindings();
                                 return;
