@@ -118,6 +118,25 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertNotIn("*.NumberBoxTests.*", plan["selectors"])
         self.assertIn("*.InfoBadgeTests.InfoBadgeDisplayKindTest", plan["selectors"])
 
+    def test_sync_conflict_resolutions_keep_change_tests(self):
+        base = git(self.repo, "rev-parse", "HEAD")
+        git(self.repo, "checkout", "-q", "-b", "mainline", base)
+        commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Main change (#910)")
+        commit(self.repo, "controls/dev/InfoBadge/InfoBadge.cpp", "Main change (#911)")
+        git(self.repo, "checkout", "-q", "staging")
+        commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Staging change (#912)")
+        merge = subprocess.run(["git", "merge", "--no-ff", "-m", "Merge main into staging/agentic_signoff (2 commits)",
+                                "mainline"], cwd=self.repo, capture_output=True, text=True)
+        self.assertNotEqual(merge.returncode, 0)  # NumberBox.cpp conflicts
+        (Path(self.repo) / "controls/dev/NumberBox/NumberBox.cpp").write_text("resolved\n", encoding="utf-8")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "--no-edit")
+        _, plan = self.plan(git(self.repo, "rev-parse", "HEAD"))
+        sync = [c for c in plan["window"] if c["kind"] == "sync"][0]
+        self.assertEqual(sync["resolvedFiles"], ["controls/dev/NumberBox/NumberBox.cpp"])
+        self.assertIn("*.NumberBoxTests.*", plan["selectors"])
+        self.assertNotIn("*.InfoBadgeTests.*", plan["selectors"])
+
     def test_green_run_creates_lkg_with_window_and_selectors(self):
         commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Fix NumberBox rounding (#101)",
                "PR-Owner: @alice\nTests: *.NumberBoxTests.ValidateRounding")
