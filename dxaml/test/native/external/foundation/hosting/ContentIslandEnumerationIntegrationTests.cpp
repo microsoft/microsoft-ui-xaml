@@ -516,9 +516,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             xaml_hosting::ElementCompositionPreview::SetImplicitHideAnimation(scene->windowedChild, hide);
         });
         VERIFY_IS_TRUE(SetPopupOpen(ih, scene->windowedPopup, true));
-        list = ReadIslandsUntilPopupSized(ih, scene, c_popupChildWidth + 80.0f, c_popupChildHeight - 30.0f);
+        const float reopenedMinWidth = c_popupChildWidth + 80.0f;
+        const float reopenedMinHeight = c_popupChildHeight - 30.0f;
+        list = ReadIslandsUntilPopupSized(ih, scene, reopenedMinWidth, reopenedMinHeight);
         VERIFY_ARE_EQUAL(2u, list.count);
         VERIFY_IS_TRUE(list.secondIsWindowedPopupIsland);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(list.secondWidth, reopenedMinWidth);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(list.secondHeight, reopenedMinHeight);
         // Ensure at least two composition render frames commit windowedChild as visible so DCompTreeHost tracks its
         // effective visibility and plays the implicit hide animation when the popup closes.
         VERIFY_IS_TRUE(WaitForIslandRenderFrames(ih, 2), L"Reopened popup should render before testing implicit hide.");
