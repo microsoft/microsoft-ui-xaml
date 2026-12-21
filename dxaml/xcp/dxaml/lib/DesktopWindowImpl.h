@@ -38,6 +38,8 @@ namespace DirectUI
         _Check_return_ HRESULT put_TitleImpl(_In_opt_ HSTRING value) override;
         _Check_return_ HRESULT get_PlacementIdImpl(_Out_ HSTRING* value) override;
         _Check_return_ HRESULT put_PlacementIdImpl(_In_opt_ HSTRING value) override;
+        _Check_return_ HRESULT get_HasTransparentBackgroundImpl(_Out_ BOOLEAN* pValue) override;
+        _Check_return_ HRESULT put_HasTransparentBackgroundImpl(_In_ BOOLEAN value) override;
         IFACEMETHOD(add_Activated)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
         IFACEMETHOD(remove_Activated)(EventRegistrationToken tToken) override;
         IFACEMETHOD(add_Closed)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
@@ -74,6 +76,8 @@ namespace DirectUI
         _Check_return_ HRESULT put_SystemBackdropImpl(_In_opt_ xaml::Media::ISystemBackdrop* systemBackdrop) override;
 
         _Check_return_ HRESULT SetXamlIslandRootBackground(_In_opt_ ABI::Windows::UI::Composition::ICompositionBrush* systemBackdropBrush, xaml::Media::ISystemBackdrop* systemBackdrop);
+        _Check_return_ HRESULT UpdateXamlIslandRootTransparency();
+        void ApplyBorderlessTransparencyStyle(bool enable);
 
         // Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop implementation
         IFACEMETHOD(get_SystemBackdrop)(_Outptr_result_maybenull_ ABI::Windows::UI::Composition::ICompositionBrush** systemBackdropBrush) override;
@@ -237,6 +241,9 @@ namespace DirectUI
         const wrl::WeakRef m_weakDispatcherQueue;
         bool m_bMinimizedOrHidden = false;
         bool m_bInitialWindowActivation = true;
+        bool m_hasTransparentBackground = false;
+        bool m_hasSystemBackdrop = false;
+        std::optional<LONG_PTR> m_savedWindowStyle;
 
         // Tracks initial placement progress, presenter eligibility, and saving during window destruction.
         // This is separate from native activation and normal/maximized window state.
