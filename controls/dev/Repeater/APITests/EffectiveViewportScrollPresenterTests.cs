@@ -1570,6 +1570,40 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Verify.IsLessThan(Math.Abs(lastRealizationY - expectedY), 1.5,
                         $"Mixed-axis (transpose={transpose}) must reset/reconcile Y compensation to {expectedY} (observed {lastRealizationY}).");
                 }
+
+                // 9. Staggered alternating two-axis oscillation on an inset repeater:
+                //    (40,0) -> (0,40) -> (-40,0) -> (0,-40) (LayoutOrigin: (40,0) -> (40,40) -> (0,40) -> (0,0) -> ...)
+                //    must settle without hitting a layout cycle because OnOwnerArranged keeps history until both axes settle.
+                {
+                    int step = 0;
+                    var origins = new[] { new Point(40, 0), new Point(40, 40), new Point(0, 40), new Point(0, 0) };
+                    var layout = new MockVirtualizingLayout
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            if (context.RealizationRect.Width > 0 && context.RealizationRect.Height > 0)
+                            {
+                                context.LayoutOrigin = origins[step % origins.Length];
+                                step++;
+                            }
+                            return new Size(600, 600);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                    };
+                    var repeater = new ItemsRepeater
+                    {
+                        HorizontalCacheLength = 0,
+                        VerticalCacheLength = 0,
+                        Layout = layout,
+                        Margin = new Thickness(20, 20, 0, 0),
+                    };
+                    var panel = new Grid { Width = 700, Height = 700 };
+                    panel.Children.Add(repeater);
+                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
+                    Content.UpdateLayout();
+                    Verify.IsLessThanOrEqual(step, 4,
+                        $"Staggered two-axis cycle (40,0) -> (0,40) -> (-40,0) -> (0,-40) must settle cleanly (observed {step} measures).");
+                }
             });
         }
 

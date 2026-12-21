@@ -610,24 +610,15 @@ void ViewportManager::OnOwnerArranged()
         }
     }
 
-    // Once an arrange pass completes with no pending shift and no corrective pass scheduled,
-    // that axis's layout sequence has settled (even when a header-offset repeater retains
-    // m_unshiftableShift); clear history so a later unrelated layout change at the same
+    // Once both axes have settled with no pending shift (and without an active
+    // m_unshiftableShift), clear history so a later unrelated layout change at the same
     // scroll offset still receives its follow-up measure pass.
-    // Check exact zero because ConsumeAxisPendingShift still invalidates for nonzero shifts
-    // up to PendingViewportShiftTolerance (1 DIP) when EffectiveViewportChanged runs next.
-    if (!resetUnshiftable)
+    // Waiting until both axes are idle preserves the other axis's history across staggered
+    // alternating cycles like (40,0) -> (0,40) -> (-40,0) -> (0,-40).
+    if (!resetUnshiftable && m_pendingViewportShift == winrt::Point{})
     {
-        if (m_pendingViewportShift.X == 0.0f)
-        {
-            m_lastUnfulfilledViewportShift.X = 0.0f;
-            m_lastUnshiftableShiftContribution.X = 0.0f;
-        }
-        if (m_pendingViewportShift.Y == 0.0f)
-        {
-            m_lastUnfulfilledViewportShift.Y = 0.0f;
-            m_lastUnshiftableShiftContribution.Y = 0.0f;
-        }
+        ResetLastUnfulfilledViewportShift();
+        m_lastUnshiftableShiftContribution = {};
     }
 
     if (!m_managingViewportDisabled)
