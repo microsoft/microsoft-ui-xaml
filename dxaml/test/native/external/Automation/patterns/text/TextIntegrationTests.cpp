@@ -1610,6 +1610,39 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             addInlineTb(L"UntrimmedInlineWaveTb", 600.0, xaml::TextTrimming::None);
 
             TestServices::WindowHelper->WindowContent = root;
+
+            // Exercise the cached-collapsed-line branch immediately after ArrangeCore (UpdateLayout)
+            // and before DrawCore runs to release lineMetrics.Line.
+            root->UpdateLayout();
+            auto preDrawRtb = safe_cast<xaml_controls::RichTextBlock^>(root->Children->GetAt(0));
+            auto preDrawPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(preDrawRtb);
+            VERIFY_IS_NOT_NULL(preDrawPeer);
+            auto preDrawProvider = dynamic_cast<Microsoft::UI::Xaml::Automation::Provider::ITextProvider^>(
+                preDrawPeer->GetPattern(xaml_automation_peers::PatternInterface::Text));
+            VERIFY_IS_NOT_NULL(preDrawProvider);
+            auto preDrawRange = preDrawProvider->DocumentRange->Clone();
+            preDrawRange->MoveEndpointByRange(
+                Microsoft::UI::Xaml::Automation::Text::TextPatternRangeEndpoint::End,
+                preDrawProvider->DocumentRange,
+                Microsoft::UI::Xaml::Automation::Text::TextPatternRangeEndpoint::Start);
+            preDrawRange->ExpandToEnclosingUnit(Microsoft::UI::Xaml::Automation::Text::TextUnit::Character);
+            bool sawWaveClusterPreDraw = false;
+            int preDrawMoved = 0;
+            for (int step = 0; step < 64; ++step)
+            {
+                auto ch = preDrawRange->GetText(-1);
+                if (ch != nullptr && std::wstring(ch->Data()) == L"\U0001F44B")
+                {
+                    sawWaveClusterPreDraw = true;
+                }
+                preDrawMoved = preDrawRange->Move(Microsoft::UI::Xaml::Automation::Text::TextUnit::Character, 1);
+                if (preDrawMoved == 0)
+                {
+                    break;
+                }
+            }
+            VERIFY_ARE_EQUAL(0, preDrawMoved);
+            VERIFY_IS_TRUE(sawWaveClusterPreDraw);
         });
         TestServices::WindowHelper->WaitForIdle();
 
