@@ -537,6 +537,17 @@ class ValidationFlowTests(unittest.TestCase):
         value = record(third, "fail")
         self.assertEqual((value["state"], value["culprits"]), ("revert-pending", [732]))
 
+        # A slow recorder that wrote #732's result before #733's arrived publishes only now: it must not clear the
+        # newer verdict with its older snapshot.
+        original = FileStore.update
+
+        def stale_snapshot(store, table, key, mutate, *args, **kwargs):
+            value = original(store, table, key, mutate, *args, **kwargs)
+            return {first: "pass", second: "fail"} if table == "probes" else value
+
+        with mock.patch.object(FileStore, "update", stale_snapshot):
+            self.assertEqual(record(second, "fail")["culprits"], [732])
+
     def test_replayed_actions_keep_an_operator_resume(self):
         from agentstaging.executor import Executor
 

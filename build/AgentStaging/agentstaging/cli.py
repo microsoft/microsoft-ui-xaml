@@ -1023,19 +1023,34 @@ def cmd_probe_record(args):
 
     store = _store(args)
     now = now_utc()
-    results = store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
+    store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
     incident = Incident.from_dict(store.get("incidents", args.incident).value)
-    if incident.state == INCIDENT_REVERTING or incident.state in incidents.TERMINAL:
-        print(f"{incident.id} is {incident.state}; probe result recorded, verdict unchanged")
-        return 0
     run = store.get("runs", incident.runId)
     commits = [StagingCommit.from_dict(c) for c in (run.value.get("window", []) if run else [])]
-    next_sha = culprit.next_bisect(commits, results)
-    # Every result re-evaluates the verdict until a revert starts: a later result can move the latest pass -> fail
-    # transition, and an open search clears a verdict that is no longer supported.
-    verdict = culprit.confirm(results, commits) if next_sha is None else \
-        {"status": "searching", "culprits": [], "nextBisect": next_sha}
-    store.update("incidents", incident.id, lambda v: dict(v, culprits=verdict["culprits"]))
+    outcome = {}
+
+    def decide(value):
+        # Decided inside the incident's compare-and-set from the probe results read here: every recorder writes its
+        # result before this point, so a slower recorder never publishes an older snapshot over a newer verdict.
+        outcome.clear()
+        if value.get("state") == INCIDENT_REVERTING or value.get("state") in incidents.TERMINAL:
+            outcome["state"] = value.get("state")
+            return value
+        latest = store.get("probes", args.incident)
+        results = latest.value if latest else {}
+        next_sha = culprit.next_bisect(commits, results)
+        # Every result re-evaluates the verdict until a revert starts: a later result can move the latest
+        # pass -> fail transition, and an open search clears a verdict that is no longer supported.
+        outcome["next"] = next_sha
+        outcome["verdict"] = culprit.confirm(results, commits) if next_sha is None else \
+            {"status": "searching", "culprits": [], "nextBisect": next_sha}
+        return dict(value, culprits=outcome["verdict"]["culprits"])
+
+    store.update("incidents", incident.id, decide)
+    if "state" in outcome:
+        print(f"{incident.id} is {outcome['state']}; probe result recorded, verdict unchanged")
+        return 0
+    verdict, next_sha = outcome["verdict"], outcome["next"]
     if next_sha is None:
         if incident.state == "open":
             incidents.transition(store, incident.id, "culprit-search", "probe", "probe results", now)
