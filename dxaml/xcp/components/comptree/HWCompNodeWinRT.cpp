@@ -202,12 +202,23 @@ HWCompTreeNodeWinRT::~HWCompTreeNodeWinRT()
         CleanupContentVisual();
 
         // A hand off primary visual outlives this comp node. Detach the clip visual chain from it, otherwise the
-        // next comp node will reparent the stale chain under its own clip visuals.
+        // next comp node will reparent the stale chain under its own clip visuals. Skip it if the chain is no longer
+        // under the primary visual (e.g. another comp node sharing the hand off visual already took it).
         for (int i = 0; i < BOTTOMCLIP_Capacity; i++)
         {
             if (m_bottomClipVisuals[i] != nullptr)
             {
-                RemoveWUCSpineVisual(m_primaryVisual.Get(), m_bottomClipVisuals[i].Get());
+                Microsoft::WRL::ComPtr<ixp::IContainerVisual> clipParent;
+                Microsoft::WRL::ComPtr<IUnknown> clipParentIdentity;
+                Microsoft::WRL::ComPtr<IUnknown> primaryIdentity;
+                if (SUCCEEDED(m_bottomClipVisuals[i]->get_Parent(&clipParent)) &&
+                    clipParent != nullptr &&
+                    SUCCEEDED(clipParent.As(&clipParentIdentity)) &&
+                    SUCCEEDED(m_primaryVisual.As(&primaryIdentity)) &&
+                    clipParentIdentity == primaryIdentity)
+                {
+                    RemoveWUCSpineVisual(m_primaryVisual.Get(), m_bottomClipVisuals[i].Get());
+                }
                 break;
             }
         }
