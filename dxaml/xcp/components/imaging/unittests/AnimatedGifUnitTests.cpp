@@ -107,6 +107,10 @@ namespace
 
     // A GIF playback context with test-chosen frame delays. Counts the native decoders the context takes and
     // signals each release. AsyncImageDecoder calls it under its shared state lock.
+    //
+    // The context's first native decoder is the one EncodedImageData created while parsing, which it hands over
+    // without reading the encoded data again (EncodedImageData::CreateWicBitmapDecoder). Every later native decoder
+    // reads the encoded data, and nothing else reads it while frames are decoded.
     class GifPlaybackProbe final : public IImageDecoder
     {
     public:
@@ -120,12 +124,13 @@ namespace
             _Out_ wrl::ComPtr<IWICBitmapSource>& bitmapSource,
             _Out_ std::chrono::milliseconds& frameDelay) override
         {
-            const bool hadDecoder = m_decoder.HasRetainedBitmapDecoder_TestHook();
+            const size_t readsBefore = m_encodedDataReads;
             IFC_RETURN(m_decoder.DecodeFrame(encodedImageData, decodeParams, frameIndex, bitmapSource, frameDelay));
-            if (!hadDecoder && m_decoder.HasRetainedBitmapDecoder_TestHook())
+            if (!m_hasDecoded || m_encodedDataReads != readsBefore)
             {
                 ++m_decodersTaken;
             }
+            m_hasDecoded = true;
             if (frameIndex == m_unreadableFrame)
             {
                 bitmapSource = wrl::Make<UnreadableBitmapSource>(std::move(bitmapSource));
@@ -151,15 +156,18 @@ namespace
             return released;
         }
 
-        // Only read while no decode can change it, or while the context already holds a decoder.
-        bool HasRetainedBitmapDecoder() const { return m_decoder.HasRetainedBitmapDecoder_TestHook(); }
-
         size_t GetDecodersTaken() const { return m_decodersTaken; }
+
+        // Counts reads of the encoded image data. Only written while the data is parsed, before playback starts, and
+        // by DecodeFrame.
+        size_t& EncodedDataReads() { return m_encodedDataReads; }
 
     private:
         WicAnimatedGifDecoder m_decoder;
         FrameDelayPolicy m_frameDelay;
         int m_unreadableFrame;
+        size_t m_encodedDataReads = 0;
+        bool m_hasDecoded = false;
         std::atomic<size_t> m_decodersTaken{ 0 };
         std::mutex m_mutex;
         std::condition_variable m_released;
@@ -230,12 +238,18 @@ namespace
     {
         auto probe = std::make_unique<GifPlaybackProbe>(std::move(frameDelay), unreadableFrame);
 
+        // As GetFileEncodedData, but the probe counts the reads of the encoded data.
+        auto rawData = wil::make_unique_failfast<CountingRawData>(
+            GetFileData(GetImageResourcesPath() + fileName), probe->EncodedDataReads());
+        auto encodedData = std::make_shared<EncodedImageData>(std::move(rawData), 0u);
+        VERIFY_SUCCEEDED(encodedData->Parse(nullptr, wf::Size{ 0, 0 }));
+
         GifPlayback playback;
         playback.frames = make_xref<PresentedFrames>();
         playback.probe = probe.get();
         playback.decoder = std::make_unique<AsyncImageDecoder>(
             std::move(probe),
-            GetFileEncodedData(GetImageResourcesPath() + fileName),
+            std::move(encodedData),
             true /* isAutoPlay */,
             xref::get_weakref(playback.frames));
 
@@ -349,7 +363,6 @@ void AnimatedGifUnitTests::ReleaseDecoderWhenPlaybackEnds()
 
     playback.frames->WaitForFrames(2);
     VERIFY_IS_TRUE(playback.probe->WaitForRelease());
-    VERIFY_IS_FALSE(playback.probe->HasRetainedBitmapDecoder());
     VERIFY_ARE_EQUAL(size_t{1}, playback.probe->GetDecodersTaken());
 }
 
@@ -363,21 +376,19 @@ void AnimatedGifUnitTests::ReleaseDecoderOnStopAndReplay()
 
     auto expected = GetLoopedTransparentCrcs(0, c_loopedTransparentFrameCount);
     VerifyFrameCrcs(expected, playback.frames->WaitForFrames(expected.size()));
-    VERIFY_IS_TRUE(playback.probe->HasRetainedBitmapDecoder());
+    VERIFY_ARE_EQUAL(size_t{1}, playback.probe->GetDecodersTaken());
 
     // Stop presents frame 0 again and releases the native decoder.
     VERIFY_SUCCEEDED(playback.decoder->StopAnimation());
     AppendCrcs(expected, GetLoopedTransparentCrcs(0, 1));
     VerifyFrameCrcs(expected, playback.frames->WaitForFrames(expected.size()));
     VERIFY_IS_TRUE(playback.probe->WaitForRelease());
-    VERIFY_IS_FALSE(playback.probe->HasRetainedBitmapDecoder());
     VERIFY_ARE_EQUAL(size_t{1}, playback.probe->GetDecodersTaken());
 
     // The replay takes one new native decoder for all of its frames and composes them as before.
     VERIFY_SUCCEEDED(playback.decoder->PlayAnimation());
     AppendCrcs(expected, GetLoopedTransparentCrcs(0, c_loopedTransparentFrameCount));
     VerifyFrameCrcs(expected, playback.frames->WaitForFrames(expected.size()));
-    VERIFY_IS_TRUE(playback.probe->HasRetainedBitmapDecoder());
     VERIFY_ARE_EQUAL(size_t{2}, playback.probe->GetDecodersTaken());
 }
 
@@ -396,19 +407,16 @@ void AnimatedGifUnitTests::ReleaseDecoderOnSuspendAndDeviceLoss()
     // Released once the decode of the next frame finishes.
     playback.decoder->SuspendAnimation();
     VERIFY_IS_TRUE(playback.probe->WaitForRelease());
-    VERIFY_IS_FALSE(playback.probe->HasRetainedBitmapDecoder());
 
     // Resume takes one new native decoder, composes the next frames on top of the earlier ones, and keeps it into
     // the next loop.
     VERIFY_SUCCEEDED(playback.decoder->ResumeAnimation());
     AppendCrcs(expected, GetLoopedTransparentCrcs(holdFrame + 1, c_loopedTransparentFrameCount));
     VerifyFrameCrcs(expected, playback.frames->WaitForFrames(expected.size()));
-    VERIFY_IS_TRUE(playback.probe->HasRetainedBitmapDecoder());
     VERIFY_ARE_EQUAL(size_t{2}, playback.probe->GetDecodersTaken());
 
     playback.decoder->CleanupDeviceRelatedResources();
     VERIFY_IS_TRUE(playback.probe->WaitForRelease());
-    VERIFY_IS_FALSE(playback.probe->HasRetainedBitmapDecoder());
 }
 
 void AnimatedGifUnitTests::ReleaseDecoderWhenFrameFailsToRealize()
@@ -425,7 +433,6 @@ void AnimatedGifUnitTests::ReleaseDecoderWhenFrameFailsToRealize()
     VERIFY_ARE_EQUAL(WINCODEC_ERR_BADIMAGE, results[unreadableFrame]);
 
     VERIFY_IS_TRUE(playback.probe->WaitForRelease());
-    VERIFY_IS_FALSE(playback.probe->HasRetainedBitmapDecoder());
     VERIFY_ARE_EQUAL(size_t{1}, playback.probe->GetDecodersTaken());
 }
 
@@ -439,7 +446,6 @@ void AnimatedGifUnitTests::KeepDecoderAcrossLoops()
 
     const auto expected = GetLoopedTransparentCrcs(0, 2 * c_loopedTransparentFrameCount);
     VerifyFrameCrcs(expected, playback.frames->WaitForFrames(expected.size()));
-    VERIFY_IS_TRUE(playback.probe->HasRetainedBitmapDecoder());
     VERIFY_ARE_EQUAL(size_t{1}, playback.probe->GetDecodersTaken());
 }
 

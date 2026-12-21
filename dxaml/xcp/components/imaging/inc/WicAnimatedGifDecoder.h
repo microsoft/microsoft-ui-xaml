@@ -46,8 +46,6 @@ public:
 
     void ReleaseRetainedResources() override;
 
-    bool HasRetainedBitmapDecoder_TestHook() const;
-
     static _Check_return_ HRESULT CreateDeltaFrameSource(
         _In_ const wrl::ComPtr<IWICBitmapDecoder>& spBitmapDecoder,
         int frameIndex,

@@ -207,11 +207,6 @@ void WicAnimatedGifDecoder::ReleaseRetainedResources()
     m_spBitmapDecoder.Reset();
 }
 
-bool WicAnimatedGifDecoder::HasRetainedBitmapDecoder_TestHook() const
-{
-    return m_spBitmapDecoder != nullptr;
-}
-
 _Check_return_ HRESULT WicAnimatedGifDecoder::CreateDeltaFrameSource(
     _In_ const wrl::ComPtr<IWICBitmapDecoder>& spBitmapDecoder,
     int frameIndex,
