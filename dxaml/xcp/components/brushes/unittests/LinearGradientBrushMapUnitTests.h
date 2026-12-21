@@ -14,7 +14,7 @@ public:
     END_TEST_CLASS()
 
     BEGIN_TEST_METHOD(ValidateBrushIsSharedBySameSize)
-        TEST_METHOD_PROPERTY(L"Description", L"Elements with the same size share one WUC brush, in the same frame and in the next one; each other size gets its own.")
+        TEST_METHOD_PROPERTY(L"Description", L"Elements with the same size share one WUC brush and each other size gets its own; ReleaseDCompResources frees the brushes no element holds.")
         TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
     END_TEST_METHOD()
 
@@ -23,8 +23,13 @@ public:
         TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
     END_TEST_METHOD()
 
-    BEGIN_TEST_METHOD(ValidateBrushInUseIsSharedAcrossFrames)
-        TEST_METHOD_PROPERTY(L"Description", L"A brush that an element still uses stays shared with new elements of its size after other sizes render, and a brush no element uses is dropped.")
+    BEGIN_TEST_METHOD(ValidateFewSizesAreKeptAcrossFrames)
+        TEST_METHOD_PROPERTY(L"Description", L"A brush used at only a few sizes keeps all of them, so elements rendered much later still share the brush of their size.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateDroppedBrushStaysAliveOnItsVisual)
+        TEST_METHOD_PROPERTY(L"Description", L"When the map drops sizes, brushes still held by visuals stay alive and unchanged; they're freed once their elements go away.")
         TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
     END_TEST_METHOD()
 };

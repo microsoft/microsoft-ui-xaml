@@ -122,11 +122,17 @@ void LinearGradientBrushMapUnitTests::ValidateBrushIsSharedBySameSize()
         VERIFY_ARE_EQUAL(brushA1.Get(), brushA3.Get());
         wrl::ComPtr<WUComp::ICompositionBrush> brushC = map.GetBrush(BoundsOfSize(300, 50), compositor.Get(), 2);
         VERIFY_ARE_EQUAL(3u, compositor->m_createdBrushCount);
-        VERIFY_ARE_EQUAL(static_cast<size_t>(3), map.m_entries.size());
 
-        LOG_OUTPUT(L"> ReleaseDCompResources drops every brush the map holds.");
+        LOG_OUTPUT(L"> The 200x50 and 300x50 elements go away. ReleaseDCompResources frees their brushes; the 100x50 elements keep theirs.");
+        brushB = nullptr;
+        brushC = nullptr;
         map.ReleaseDCompResources();
-        VERIFY_ARE_EQUAL(static_cast<size_t>(0), map.m_entries.size());
+        VERIFY_ARE_EQUAL(1u, compositor->m_liveBrushCount);
+
+        LOG_OUTPUT(L"> The next element of 100x50 gets a new brush.");
+        wrl::ComPtr<WUComp::ICompositionBrush> brushA4 = map.GetBrush(BoundsOfSize(100, 50), compositor.Get(), 3);
+        VERIFY_ARE_NOT_EQUAL(brushA1.Get(), brushA4.Get());
+        VERIFY_ARE_EQUAL(4u, compositor->m_createdBrushCount);
     }
 
     VERIFY_ARE_EQUAL(0u, compositor->m_liveBrushCount);
@@ -149,9 +155,8 @@ void LinearGradientBrushMapUnitTests::ValidateBrushesOfOldSizesAreReleased()
 
     VERIFY_ARE_EQUAL(frameCount, compositor->m_createdBrushCount);
 
-    LOG_OUTPUT(L"> Only the brushes of the last two sizes may still be alive.");
-    VERIFY_IS_LESS_THAN_OR_EQUAL(map.m_entries.size(), static_cast<size_t>(2));
-    VERIFY_IS_LESS_THAN_OR_EQUAL(compositor->m_liveBrushCount, 2u);
+    LOG_OUTPUT(L"> Only the brushes of a few recent sizes are still alive, not one for each of the %u sizes.", frameCount);
+    VERIFY_IS_LESS_THAN(compositor->m_liveBrushCount, 20u);
 
     LOG_OUTPUT(L"> The current size still gets the brush that's on the visual.");
     wrl::ComPtr<WUComp::ICompositionBrush> brush = map.GetBrush(BoundsOfSize(500.0f + frameCount, 400), compositor.Get(), frameCount + 1);
@@ -159,32 +164,58 @@ void LinearGradientBrushMapUnitTests::ValidateBrushesOfOldSizesAreReleased()
     VERIFY_ARE_EQUAL(frameCount, compositor->m_createdBrushCount);
 }
 
-void LinearGradientBrushMapUnitTests::ValidateBrushInUseIsSharedAcrossFrames()
+void LinearGradientBrushMapUnitTests::ValidateFewSizesAreKeptAcrossFrames()
 {
     wrl::ComPtr<FakeGradientCompositor> compositor;
     compositor.Attach(new FakeGradientCompositor());
 
     LinearGradientBrushMap map;
 
-    LOG_OUTPUT(L"> Frame 1: an element of 100x50 renders, then isn't re-rendered. Its visual keeps the brush.");
-    wrl::ComPtr<WUComp::ICompositionBrush> brushA = map.GetBrush(BoundsOfSize(100, 50), compositor.Get(), 1);
+    LOG_OUTPUT(L"> Frame 1: elements of 10 different widths render. Their visuals keep the brushes.");
+    std::vector<wrl::ComPtr<WUComp::ICompositionBrush>> shown;
+    for (int i = 0; i < 10; i++)
+    {
+        shown.push_back(map.GetBrush(BoundsOfSize(100.0f + i, 32), compositor.Get(), 1));
+    }
 
-    LOG_OUTPUT(L"> Frames 3 and 5: elements of other sizes render.");
-    wrl::ComPtr<WUComp::ICompositionBrush> brushB = map.GetBrush(BoundsOfSize(200, 50), compositor.Get(), 3);
-    wrl::ComPtr<WUComp::ICompositionBrush> brushC = map.GetBrush(BoundsOfSize(300, 50), compositor.Get(), 5);
-    VERIFY_ARE_EQUAL(3u, compositor->m_createdBrushCount);
+    LOG_OUTPUT(L"> Frame 1000: an element of a new width renders.");
+    wrl::ComPtr<WUComp::ICompositionBrush> other = map.GetBrush(BoundsOfSize(300, 32), compositor.Get(), 1000);
+    VERIFY_ARE_EQUAL(11u, compositor->m_createdBrushCount);
 
-    LOG_OUTPUT(L"> Frame 6: a new element of 100x50 shares the brush of the first one.");
-    wrl::ComPtr<WUComp::ICompositionBrush> brushA2 = map.GetBrush(BoundsOfSize(100, 50), compositor.Get(), 6);
-    VERIFY_ARE_EQUAL(brushA.Get(), brushA2.Get());
-    VERIFY_ARE_EQUAL(3u, compositor->m_createdBrushCount);
-
-    LOG_OUTPUT(L"> Frame 7: the 200x50 element was removed. A new size drops its unused brush and keeps the ones in use.");
-    brushB = nullptr;
-    wrl::ComPtr<WUComp::ICompositionBrush> brushD = map.GetBrush(BoundsOfSize(400, 50), compositor.Get(), 7);
-    VERIFY_ARE_EQUAL(static_cast<size_t>(3), map.m_entries.size());
-    VERIFY_ARE_EQUAL(3u, compositor->m_liveBrushCount);
-    VERIFY_ARE_EQUAL(brushC.Get(), map.GetBrush(BoundsOfSize(300, 50), compositor.Get(), 7).Get());
+    LOG_OUTPUT(L"> Frame 1001: new elements of the first widths still share the brushes from frame 1.");
+    for (int i = 0; i < 10; i++)
+    {
+        VERIFY_ARE_EQUAL(shown[i].Get(), map.GetBrush(BoundsOfSize(100.0f + i, 32), compositor.Get(), 1001).Get());
+    }
+    VERIFY_ARE_EQUAL(11u, compositor->m_createdBrushCount);
 }
 
+void LinearGradientBrushMapUnitTests::ValidateDroppedBrushStaysAliveOnItsVisual()
+{
+    wrl::ComPtr<FakeGradientCompositor> compositor;
+    compositor.Attach(new FakeGradientCompositor());
+
+    LinearGradientBrushMap map;
+
+    LOG_OUTPUT(L"> Frame 1: elements of 20 different widths render. Their visuals keep the brushes.");
+    std::vector<wrl::ComPtr<WUComp::ICompositionBrush>> shown;
+    for (int i = 0; i < 20; i++)
+    {
+        shown.push_back(map.GetBrush(BoundsOfSize(100.0f + i, 32), compositor.Get(), 1));
+    }
+    VERIFY_ARE_EQUAL(20u, compositor->m_liveBrushCount);
+
+    LOG_OUTPUT(L"> Frame 10: an element of a new width renders. The map drops the 20 older sizes, but the brushes stay alive on their visuals.");
+    wrl::ComPtr<WUComp::ICompositionBrush> newWidth = map.GetBrush(BoundsOfSize(300, 32), compositor.Get(), 10);
+    VERIFY_ARE_EQUAL(21u, compositor->m_liveBrushCount);
+
+    LOG_OUTPUT(L"> A new element of the first width gets its own brush; the shown one is unchanged.");
+    wrl::ComPtr<WUComp::ICompositionBrush> firstWidthAgain = map.GetBrush(BoundsOfSize(100, 32), compositor.Get(), 10);
+    VERIFY_ARE_NOT_EQUAL(shown[0].Get(), firstWidthAgain.Get());
+    VERIFY_ARE_EQUAL(22u, compositor->m_liveBrushCount);
+
+    LOG_OUTPUT(L"> The 20 elements go away. Their brushes are freed; only the two the map holds stay alive.");
+    shown.clear();
+    VERIFY_ARE_EQUAL(2u, compositor->m_liveBrushCount);
+}
 } } } } } }

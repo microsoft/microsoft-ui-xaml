@@ -7,21 +7,18 @@
 #include <unordered_map>
 #include <fwd/windows.ui.composition.h>
 
-namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace Foundation { namespace Brushes { class LinearGradientBrushMapUnitTests; } } } } } }
-
 // A Xaml LinearGradientBrush may need to create multiple WUC CompositionLinearGradientBrushes if absolute mapping modes or
 // relative transforms are involved. Each WUC brush corresponds to a different sized element using the brush. This class sorts
 // out the mapping between a size and a brush.
 //
 // The visuals that use these WUC brushes keep them alive, so this is only a cache that lets elements with the same size share
-// a brush. Once per frame, when a new size is requested, the cache drops the brushes that no visual uses anymore. Otherwise an
-// element that keeps changing size (e.g. while its window is resized) would keep a WUC brush, with all of its gradient stops,
-// alive for every size it ever had. Brushes that are still in use stay cached, so elements that aren't re-rendered keep
-// sharing their brush with new elements of the same size.
+// a brush. Elements request their brush only when they're re-rendered, so the cache can't tell which brushes are still shown.
+// It keeps every size until it holds more than a few, which covers most brushes, such as the default control border brushes.
+// Beyond that, it drops the sizes that weren't requested in the current or the previous frame. Otherwise an element that keeps
+// changing size (e.g. while its window is resized) would keep a WUC brush, with all of its gradient stops, alive for every
+// size it ever had.
 class LinearGradientBrushMap
 {
-    friend class ::Windows::UI::Xaml::Tests::Foundation::Brushes::LinearGradientBrushMapUnitTests;
-
 public:
     wrl::ComPtr<WUComp::ICompositionBrush> GetBrush(
         _In_ const XRECTF& brushBounds,
@@ -39,9 +36,15 @@ private:
         }
     };
 
-    void ReleaseUnusedBrushes();
+    struct Entry
+    {
+        wrl::ComPtr<WUComp::ICompositionBrush> brush;
+        XUINT32 lastUsedFrame;
+    };
 
-    std::unordered_map<XSIZEF, wrl::ComPtr<WUComp::ICompositionBrush>, SizeHash> m_entries;
-    XUINT32 m_lastReleaseFrame = 0;
-    bool m_hasReleased = false;
+    // Number of sizes the map keeps before it starts dropping sizes that aren't in use.
+    static constexpr size_t c_sizesKeptWithoutCleanup = 16;
+
+    std::unordered_map<XSIZEF, Entry, SizeHash> m_entries;
+    XUINT32 m_lastCleanupFrame = 0;
 };
