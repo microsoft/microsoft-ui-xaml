@@ -101,8 +101,8 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
-    BEGIN_TEST_METHOD(EffectiveViewportWalkThroughUnloadingPopupChild)
-        TEST_METHOD_PROPERTY(L"Description", L"Runs the effective viewport walk through a closed popup's child that is still unloading, so the popup root finds no open popup for it, then reopens the popup.")
+    BEGIN_TEST_METHOD(EffectiveViewportWalkWhileReopeningPopup)
+        TEST_METHOD_PROPERTY(L"Description", L"Reopens a popup that was closed while kept visible, and runs layout from GettingFocus while Open still has it marked as unloading. The popup root's viewport walk then finds no open popup for the child.")
     END_TEST_METHOD()
 
 private:

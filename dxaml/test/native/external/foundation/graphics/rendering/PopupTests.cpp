@@ -1427,7 +1427,7 @@ void PopupTests::CloseWindowWithPopupOpen()
     LOG_OUTPUT(L"Window closed.");
 }
 
-void PopupTests::EffectiveViewportWalkThroughUnloadingPopupChild()
+void PopupTests::EffectiveViewportWalkWhileReopeningPopup()
 {
     const auto& wh = TestServices::WindowHelper;
     TestCleanupWrapper cleanup;
@@ -1435,8 +1435,11 @@ void PopupTests::EffectiveViewportWalkThroughUnloadingPopupChild()
     Grid^ root = nullptr;
     Popup^ popup = nullptr;
     StackPanel^ panel = nullptr;
+    bool keepAliveHeld = false;
     auto viewportChangedCount = std::make_shared<int>(0);
+    auto layoutRunsDuringOpen = std::make_shared<int>(0);
     auto viewportChanged = CreateSafeEventRegistration(FrameworkElement, EffectiveViewportChanged);
+    auto gettingFocus = CreateSafeEventRegistration(StackPanel, GettingFocus);
 
     auto closeOnExit = wil::scope_exit([&]()
     {
@@ -1444,9 +1447,9 @@ void PopupTests::EffectiveViewportWalkThroughUnloadingPopupChild()
         {
             RunOnUIThread([&]()
             {
-                if (panel)
+                if (keepAliveHeld)
                 {
-                    xaml_hosting::ElementCompositionPreview::SetImplicitHideAnimation(panel, nullptr);
+                    wh->ReleaseKeepAlive(popup);
                 }
                 if (popup)
                 {
@@ -1471,7 +1474,6 @@ void PopupTests::EffectiveViewportWalkThroughUnloadingPopupChild()
     RunOnUIThread([&]()
     {
         panel = ref new StackPanel();
-        panel->Width = 200;
         auto button = ref new Button();
         button->Content = L"Button";
         panel->Children->Append(button);
@@ -1479,14 +1481,6 @@ void PopupTests::EffectiveViewportWalkThroughUnloadingPopupChild()
         auto count = viewportChangedCount;
         viewportChanged.Attach(panel, ref new wf::TypedEventHandler<FrameworkElement^, EffectiveViewportChangedEventArgs^>(
             [count](FrameworkElement^, EffectiveViewportChangedEventArgs^) { ++(*count); }));
-
-        // A hide animation far longer than the test keeps the closed popup's child unloading.
-        auto compositor = xaml_hosting::ElementCompositionPreview::GetElementVisual(panel)->Compositor;
-        auto hide = compositor->CreateScalarKeyFrameAnimation();
-        hide->InsertKeyFrame(1.0f, 0.0f);
-        hide->Duration = wf::TimeSpan{ 1000000000LL }; // 100 s
-        hide->Target = L"Opacity";
-        xaml_hosting::ElementCompositionPreview::SetImplicitHideAnimation(panel, hide);
 
         popup = ref new Popup();
         popup->XamlRoot = root->XamlRoot;
@@ -1496,32 +1490,52 @@ void PopupTests::EffectiveViewportWalkThroughUnloadingPopupChild()
     });
     wh->WaitForIdle();
 
+    LOG_OUTPUT(L"Close the popup while it is kept visible. Close marks the popup as unloading.");
     RunOnUIThread([&]()
     {
-        LOG_OUTPUT(L"EffectiveViewportChanged was raised %d time(s) after opening.", *viewportChangedCount);
         VERIFY_IS_GREATER_THAN(*viewportChangedCount, 0);
+        wh->RequestKeepAlive(popup);
+        keepAliveHeld = true;
         popup->IsOpen = false;
     });
     wh->WaitForIdle();
     VERIFY_IS_TRUE(wh->IsKeepingVisible(popup));
 
-    LOG_OUTPUT(L"Run layout on the unloading child. The popup root walks to it and finds no open popup for it.");
+    LOG_OUTPUT(L"Finish the pending close. The popup stays marked as unloading until it is opened again.");
     RunOnUIThread([&]()
     {
-        panel->Width = 220;
-        panel->UpdateLayout();
+        wh->ReleaseKeepAlive(popup);
+        keepAliveHeld = false;
+    });
+    wh->WaitForIdle();
+    VERIFY_IS_FALSE(wh->IsKeepingVisible(popup));
+
+    LOG_OUTPUT(L"Reopen the popup and run layout from GettingFocus, before Open clears the unloading flag.");
+    LOG_OUTPUT(L"The popup root walks to the child, and the lookup for it finds no open popup.");
+    RunOnUIThread([&]()
+    {
+        auto runs = layoutRunsDuringOpen;
+        auto panelNoRef = panel;
+        gettingFocus.Attach(panel, ref new wf::TypedEventHandler<UIElement^, Input::GettingFocusEventArgs^>(
+            [runs, panelNoRef](UIElement^, Input::GettingFocusEventArgs^)
+            {
+                ++(*runs);
+                panelNoRef->UpdateLayout();
+            }));
+
+        *viewportChangedCount = 0;
+        popup->IsOpen = true;
     });
     wh->WaitForIdle();
 
-    LOG_OUTPUT(L"Reopen the popup while its child is still unloading.");
     RunOnUIThread([&]()
     {
-        popup->IsOpen = true;
-        panel->UpdateLayout();
+        LOG_OUTPUT(L"Layout ran %d time(s) from GettingFocus during Open.", *layoutRunsDuringOpen);
+        VERIFY_IS_GREATER_THAN(*layoutRunsDuringOpen, 0);
+        VERIFY_IS_GREATER_THAN(*viewportChangedCount, 0);
         VERIFY_IS_TRUE(popup->IsOpen);
         VERIFY_IS_NOT_NULL(VisualTreeHelper::GetParent(panel));
     });
-    wh->WaitForIdle();
 }
 
 } } } } } }
