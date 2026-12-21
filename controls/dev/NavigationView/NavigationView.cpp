@@ -4636,7 +4636,8 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                             realizedOverflow.IsSelected() &&
                             !realizedOverflow.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()))
                         {
-                            if (auto extension = CachedVisualTreeHelpers::GetDataTemplateComponent(realizedOverflow))
+                            auto extension = CachedVisualTreeHelpers::GetDataTemplateComponent(realizedOverflow);
+                            if (extension)
                             {
                                 extension.Recycle();
                             }
@@ -4648,15 +4649,35 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                             navView->m_recyclingOverflowContainer.set(realizedOverflow);
                             realizedOverflow.IsSelected(false);
 
+                            auto const restoreExtensionBindings = [&]()
+                            {
+                                if (extension)
+                                {
+                                    int nextPhase = 0;
+                                    while (nextPhase != VirtualizationInfo::PhaseReachedEnd && nextPhase >= 0)
+                                    {
+                                        int phaseOut = VirtualizationInfo::PhaseReachedEnd;
+                                        extension.ProcessBindings(itemBeingMoved, overflowListIndex, nextPhase, phaseOut);
+                                        if (phaseOut <= nextPhase)
+                                        {
+                                            break;
+                                        }
+                                        nextPhase = phaseOut;
+                                    }
+                                }
+                            };
+
                             // An app IsSelected property-changed callback may have redirected or cleared SelectedItem,
                             // or mutated the source collection so overflowIndex is stale.
                             if (navView->m_selectionChangeGeneration != generation || navView->SelectedItem() != expectedSelectedItem)
                             {
+                                restoreExtensionBindings();
                                 return;
                             }
                             overflowIndex = navView->m_topDataProvider.IndexOf(itemBeingMoved);
                             if (overflowIndex == s_itemNotFound || navView->m_topDataProvider.IsItemInPrimaryList(overflowIndex))
                             {
+                                restoreExtensionBindings();
                                 return;
                             }
                         }
@@ -5102,6 +5123,15 @@ int NavigationView::GetTopLevelIndexForItem(winrt::IInspectable const& item)
     if (!item)
     {
         return s_itemNotFound;
+    }
+
+    if (m_selectionModel && winrt::get_self<SelectionModel>(m_selectionModel)->IsSelectedItem(item))
+    {
+        auto const selectedIndex = m_selectionModel.SelectedIndex();
+        if (selectedIndex && selectedIndex.GetSize() > 0 && selectedIndex.GetAt(0) == c_footerMenuBlockIndex)
+        {
+            return s_itemNotFound;
+        }
     }
 
     const int index = m_topDataProvider.IndexOf(item);

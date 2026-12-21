@@ -3241,6 +3241,63 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        private sealed class NonNviTemplateSelector : DataTemplateSelector
+        {
+            public DataTemplate TextTemplate { get; set; }
+            protected override DataTemplate SelectTemplateCore(object item) => TextTemplate;
+            protected override DataTemplate SelectTemplateCore(object item, DependencyObject container) => TextTemplate;
+        }
+
+        [TestMethod]
+        public void VerifyNonNviTemplateSelectorRecyclesWithoutNullReference()
+        {
+            NavigationView navView = null;
+            var items = new ObservableCollection<string> { "Sel0", "Sel1", "Sel2", "Sel3", "Sel4", "Sel5", "Sel6", "Sel7" };
+            var loaded = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var selector = new NonNviTemplateSelector
+                {
+                    TextTemplate = (DataTemplate)XamlReader.Load(@"
+<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+  <TextBlock Text='{Binding}'/>
+</DataTemplate>")
+                };
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 300,
+                    Height = 200,
+                    MenuItemsSource = items,
+                    MenuItemTemplateSelector = selector
+                };
+                navView.Loaded += (_, _) => loaded.Set();
+                Content = navView;
+                Content.UpdateLayout();
+            });
+            Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Selecting an unrealized overflow item and removing realized items drives
+                // NavigationViewItemsFactory::RecycleElementCore for factory-wrapped selector containers.
+                navView.SelectedItem = items[items.Count - 1];
+                Content.UpdateLayout();
+                items.RemoveAt(0);
+                Content.UpdateLayout();
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                Verify.AreEqual("Sel7", navView.SelectedItem);
+            });
+        }
+
         [TestMethod]
         public void VerifySelectionChangedOnClearUnderUnselectPrevItemHonorsIsSelected()
         {
