@@ -401,6 +401,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             DragToTargetHelper(obj, obj2, xOffset, yOffset, useMouse: true);
         }
 
+        public static void RunPointerGesture(string gesture, Action inject)
+        {
+            RunPointerGesture(gesture, inject, InputController.ActiveInputType);
+        }
+
+        public static void RunPointerGesture(string gesture, Action inject, PointerInputType activeInputType)
+        {
+            if (activeInputType == PointerInputType.Pen)
+            {
+                // MITA injects pen ClickDrag via RIMPointerInput, which can hit transient Windows error 87 rejections.
+                TouchInjection.Run(gesture, inject);
+            }
+            else
+            {
+                inject();
+            }
+        }
+
         public static void DragToTargetHelper(UIObject obj, UIObject obj2, int xOffset, int yOffset, bool useMouse)
         {
             Point startPoint = obj.GetClickablePoint();
@@ -419,9 +437,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
 
                 if (useMouse)
                 {
-                    // MouseDragToTarget is also called with PointerInputType.Pen active, where PointerInput.ClickDrag
-                    // injects via RIMPointerInput and can hit transient Windows error 87 rejections.
-                    TouchInjection.Run("PointerDrag", () =>
+                    // Retry transient Windows error 87 rejections only when callers have activated pen input.
+                    RunPointerGesture("PenDrag", () =>
                     {
                         PointerInput.Move(startPoint);
                         Log.Comment("Begin Drag.");
@@ -471,7 +488,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
 
                 if (useMouse)
                 {
-                    TouchInjection.Run("PointerDrag", () =>
+                    RunPointerGesture("PenDrag", () =>
                     {
                         PointerInput.Move(startPoint);
                         Log.Comment("Begin Drag.");
