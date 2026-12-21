@@ -199,6 +199,12 @@ public:
     BEGIN_TEST_METHOD(EnsureDwxsEventOrderDuringTabTraversal)
     END_TEST_METHOD()
 
+    TEST_METHOD(DialogHostedIslandAnswersGetDlgCode)
+    TEST_METHOD(DialogTabEntryFocusesFirstOrLastElement)
+    TEST_METHOD(DialogTabSkipsAdjacentEmptyIslands)
+    TEST_METHOD(DialogTabEntryKeepsAppChosenFocus)
+    TEST_METHOD(DialogTabInNestedWin32Dialog)
+
     BEGIN_TEST_METHOD(NavigateFocusDirectionalUsesHintRect)
         TEST_METHOD_PROPERTY(L"Description", L"A directional DesktopWindowXamlSource.NavigateFocus seeds the XY manifold from the request's hint rect: the candidate aligned with the hint rect wins over a nearer, partly aligned one, for each of two hint rects.")
     END_TEST_METHOD()
