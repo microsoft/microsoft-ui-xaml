@@ -200,6 +200,17 @@ HWCompTreeNodeWinRT::~HWCompTreeNodeWinRT()
         CleanupDManipHitTestVisual();
         CleanupChildLinks();
         CleanupContentVisual();
+
+        // A hand off primary visual outlives this comp node. Detach the clip visual chain from it, otherwise the
+        // next comp node will reparent the stale chain under its own clip visuals.
+        for (int i = 0; i < BOTTOMCLIP_Capacity; i++)
+        {
+            if (m_bottomClipVisuals[i] != nullptr)
+            {
+                RemoveWUCSpineVisual(m_primaryVisual.Get(), m_bottomClipVisuals[i].Get());
+                break;
+            }
+        }
     }
 }
 

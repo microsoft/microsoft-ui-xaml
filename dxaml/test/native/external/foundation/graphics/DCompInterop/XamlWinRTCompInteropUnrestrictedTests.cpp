@@ -3467,6 +3467,80 @@ void XamlWinRTCompInteropUnrestrictedTests::HandoffVisualLTEWUC()
     HandoffVisualLTEInternal();
 }
 
+void XamlWinRTCompInteropUnrestrictedTests::HandOffVisualRoundedCornerClipNotLeaked()
+{
+    WUCRenderingScopeGuard wucGuard(DCompRendering::WUCCompleteSynchronousCompTree);
+    const auto& wh = TestServices::WindowHelper;
+
+    std::function<unsigned int(Visual^)> countDescendants = [&](Visual^ visual) -> unsigned int
+    {
+        unsigned int count = 0;
+        ContainerVisual^ container = dynamic_cast<ContainerVisual^>(visual);
+        if (container != nullptr)
+        {
+            auto iterator = container->Children->First();
+            while (iterator->HasCurrent)
+            {
+                count += 1 + countDescendants(iterator->Current);
+                iterator->MoveNext();
+            }
+        }
+        return count;
+    };
+
+    Grid^ grid = nullptr;
+    Visual^ handOffVisual = nullptr;
+    unsigned int initialCount = 0;
+
+    RunOnUIThread([&]()
+    {
+        grid = ref new Grid();
+        grid->Width = 100;
+        grid->Height = 100;
+        grid->CornerRadius = CornerRadiusHelper::FromUniformRadius(8);
+        grid->Background = ref new xaml_media::SolidColorBrush(mu::Colors::Red);
+
+        xaml_shapes::Rectangle^ child = ref new xaml_shapes::Rectangle();
+        child->Fill = ref new xaml_media::SolidColorBrush(mu::Colors::Blue);
+        grid->Children->Append(child);
+
+        Canvas^ root = ref new Canvas();
+        root->Children->Append(grid);
+        wh->WindowContent = root;
+
+        handOffVisual = ElementCompositionPreview::GetElementVisual(grid);
+        VERIFY_IS_NOT_NULL(handOffVisual);
+    });
+    wh->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        initialCount = countDescendants(handOffVisual);
+        LOG_OUTPUT(L"Hand off visual has %u descendant visuals.", initialCount);
+        VERIFY_IS_GREATER_THAN(initialCount, 0u);
+    });
+
+    for (int i = 0; i < 5; i++)
+    {
+        RunOnUIThread([&]() { grid->Visibility = Visibility::Collapsed; });
+        wh->WaitForIdle();
+        RunOnUIThread([&]() { grid->Visibility = Visibility::Visible; });
+        wh->WaitForIdle();
+    }
+
+    RunOnUIThread([&]()
+    {
+        const unsigned int finalCount = countDescendants(handOffVisual);
+        LOG_OUTPUT(L"Hand off visual has %u descendant visuals after toggling Visibility.", finalCount);
+        VERIFY_ARE_EQUAL(initialCount, finalCount);
+
+        handOffVisual = nullptr;
+        grid = nullptr;
+        wh->WindowContent = nullptr;
+    });
+    wh->WaitForIdle();
+}
+
 void XamlWinRTCompInteropUnrestrictedTests::HandInClosedByXamlWUC()
 {
     WUCRenderingScopeGuard wuc(DCompRendering::WUCCompleteSynchronousCompTree);
