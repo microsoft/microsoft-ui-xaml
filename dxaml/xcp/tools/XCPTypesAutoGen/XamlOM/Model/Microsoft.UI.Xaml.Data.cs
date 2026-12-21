@@ -104,6 +104,7 @@ namespace Microsoft.UI.Xaml.Data
     [ClassFlags(CoreTypeIsExternalObjectReference = true, IsISupportInitialize = true, IsMarkupExtension = true)]
     [Implements(typeof(Microsoft.UI.Xaml.ComponentModel.ISupportInitialize))]
     [NativeName("CBinding")]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "9fe108de-6fec-4a38-972d-dd6015ab7621")]
     public class Binding
      : Microsoft.UI.Xaml.Data.BindingBase
@@ -184,6 +185,14 @@ namespace Microsoft.UI.Xaml.Data
 
         [DependencyPropertyModifier(Modifier.Internal)]
         public Microsoft.UI.Xaml.Data.UpdateSourceTrigger UpdateSourceTrigger
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [DependencyPropertyModifier(Modifier.Internal)]
+        public Windows.Foundation.Boolean ValidatesOnNotifyDataErrors
         {
             get;
             set;

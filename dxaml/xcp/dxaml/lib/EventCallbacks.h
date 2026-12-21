@@ -261,6 +261,36 @@ namespace DirectUI
                 xaml_data::INotifyPropertyChanged,
                 xaml_data::IPropertyChangedEventHandler>> PropertyChangedEventCallback;
 
+    // Callback for INotifyDataErrorInfo::ErrorsChanged event
+    template <class TIFACE, class THANDLER>
+    struct NotifyDataErrorInfoTraits
+    {
+        typedef TIFACE event_interface;
+
+        static _Check_return_ HRESULT attach_handler(
+            TIFACE *pSource,
+            THANDLER *pHandler,
+            EventRegistrationToken *pToken)
+        {
+            return pSource->add_ErrorsChanged(pHandler, pToken);
+        }
+
+        static _Check_return_ HRESULT detach_handler(
+            TIFACE *pSource,
+            EventRegistrationToken token)
+        {
+            return pSource->remove_ErrorsChanged(token);
+        }
+    };
+
+    typedef ctl::event_handler<
+            wf::IEventHandler<xaml_data::DataErrorsChangedEventArgs*>,
+            IInspectable,
+            xaml_data::IDataErrorsChangedEventArgs,
+            NotifyDataErrorInfoTraits<
+                xaml_data::INotifyDataErrorInfo,
+                wf::IEventHandler<xaml_data::DataErrorsChangedEventArgs*>>> DataErrorsChangedEventCallback;
+
     interface IDPChangedEventHandler;
     struct DependencyPropertyChangedTraits
     {

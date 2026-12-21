@@ -200,6 +200,12 @@ namespace DirectUI
         _Check_return_ HRESULT ConnectToEffectiveSource();
         _Check_return_ HRESULT DisconnectFromEffectiveSource();
 
+        // INotifyDataErrorInfo validation support
+        _Check_return_ HRESULT AttachToDataErrorSource();
+        _Check_return_ HRESULT DetachFromDataErrorSource();
+        _Check_return_ HRESULT OnDataErrorsChanged(_In_opt_ xaml_data::IDataErrorsChangedEventArgs* pArgs);
+        _Check_return_ HRESULT UpdateValidationErrors();
+
         // Calcuates the effective source
         _Check_return_ HRESULT CalculateEffectiveSource();
 
@@ -280,6 +286,8 @@ namespace DirectUI
         TrackerPtr<Binding> m_tpBinding;
         TrackerPtr<PropertyPathListener> m_tpListener;
         TrackerPtr<IInspectable> m_tpEffectiveSource;
+        TrackerPtr<xaml_data::INotifyDataErrorInfo> m_tpDataErrorSource;
+        ctl::EventPtr<DataErrorsChangedEventCallback> m_epErrorsChangedHandler;
 
         bool m_fListeningToLostFocus = false;
         TrackerPtr<BindingExpressionDPChangedHandler> m_tpSyncHandler;

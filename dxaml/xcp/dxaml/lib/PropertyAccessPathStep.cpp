@@ -79,6 +79,31 @@ bool PropertyAccessPathStep::IsConnected()
 
 _Check_return_
 HRESULT
+PropertyAccessPathStep::GetSource(_Outptr_result_maybenull_ IInspectable **ppSource)
+{
+    *ppSource = nullptr;
+
+    if (!IsConnected())
+    {
+        return S_OK;
+    }
+
+    if (IsInlineDOAccessEnabled() && IsUsingInlineDOAccess())
+    {
+        m_inlineDO.m_tpSource.CopyTo(ppSource);
+        return S_OK;
+    }
+
+    if (m_tpPropertyAccess)
+    {
+        IFC_RETURN(m_tpPropertyAccess->GetSource(ppSource));
+    }
+
+    return S_OK;
+}
+
+_Check_return_
+HRESULT
 PropertyAccessPathStep::GetValue(_Outptr_ IInspectable **ppValue)
 {
     HRESULT hr = S_OK;

@@ -844,6 +844,22 @@ namespace Microsoft.UI.Xaml.Controls
         Windows.Foundation.TimeSpan NewTime{ get; };
     };
 
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    runtimeclass Validation
+    {
+        static Microsoft.UI.Xaml.DependencyProperty HasErrorProperty{ get; };
+        static Boolean GetHasError(Microsoft.UI.Xaml.DependencyObject element);
+        static void SetHasError(Microsoft.UI.Xaml.DependencyObject element, Boolean value);
+        static Microsoft.UI.Xaml.DependencyProperty ErrorsProperty{ get; };
+        static Windows.Foundation.Collections.IVectorView<Object> GetErrors(Microsoft.UI.Xaml.DependencyObject element);
+        static void SetErrors(Microsoft.UI.Xaml.DependencyObject element, Windows.Foundation.Collections.IVectorView<Object> value);
+        static Microsoft.UI.Xaml.DependencyProperty ErrorTemplateProperty{ get; };
+        static Microsoft.UI.Xaml.Controls.ControlTemplate GetErrorTemplate(Microsoft.UI.Xaml.DependencyObject element);
+        static void SetErrorTemplate(Microsoft.UI.Xaml.DependencyObject element, Microsoft.UI.Xaml.Controls.ControlTemplate value);
+    };
+
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     runtimeclass AutoSuggestBoxQuerySubmittedEventArgs

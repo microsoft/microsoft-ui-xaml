@@ -146,6 +146,26 @@ Cleanup:
     RRETURN(hr);
 }
 
+_Check_return_
+HRESULT
+PropertyPathListener::GetLeafSource(_Outptr_result_maybenull_ IInspectable **ppLeafSource)
+{
+    *ppLeafSource = nullptr;
+
+    if (m_tpLast)
+    {
+        IFC_RETURN(m_tpLast->GetSource(ppLeafSource));
+    }
+
+    return S_OK;
+}
+
+const WCHAR*
+PropertyPathListener::GetLeafPropertyName() const
+{
+    return m_tpLast ? m_tpLast->DebugGetPropertyName() : nullptr;
+}
+
 
 _Check_return_ 
 HRESULT 

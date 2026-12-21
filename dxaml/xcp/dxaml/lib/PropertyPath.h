@@ -44,6 +44,9 @@ public:
 
     _Check_return_ HRESULT GetLeafType(_Outptr_ const CClassInfo **ppLeafType);
 
+    _Check_return_ HRESULT GetLeafSource(_Outptr_result_maybenull_ IInspectable **ppLeafSource);
+    const WCHAR* GetLeafPropertyName() const;
+
     // Tracing support
     _Check_return_ HRESULT GetTraceString(_Outptr_ const WCHAR **pszTraceString);
 

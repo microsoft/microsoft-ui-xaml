@@ -3,6 +3,7 @@
 
 #include "precomp.h"
 #include "BindingExpression.g.h"
+#include "Validation.g.h"
 #include "TextBox.g.h"
 #include "UserControl.g.h"
 #include "PropertyPath.h"
@@ -1259,6 +1260,8 @@ BindingExpression::ConnectToEffectiveSource()
     // Update the source of the listener
     IFC(m_tpListener->SetSource(m_tpEffectiveSource.Get()));
 
+    IFC(AttachToDataErrorSource());
+
 Cleanup:
 
     RRETURN(hr);
@@ -1273,6 +1276,8 @@ BindingExpression::DisconnectFromEffectiveSource()
     // initial attach), and therefore don't need to do anything
     if (m_effectiveSourceType != xaml_data::EffectiveSourceType_None)
     {
+        IFC_RETURN(DetachFromDataErrorSource());
+
         // Make sure the listener no longer tries to use us.
         if (m_tpListener != nullptr)
         {
@@ -1285,6 +1290,192 @@ BindingExpression::DisconnectFromEffectiveSource()
 
         IFC_RETURN(DetachFromCollectionViewSource());
     }
+
+    return S_OK;
+}
+
+_Check_return_
+HRESULT
+BindingExpression::AttachToDataErrorSource()
+{
+    BOOLEAN validatesOnNotifyDataErrors = FALSE;
+    IFC_RETURN(m_tpBinding->get_ValidatesOnNotifyDataErrors(&validatesOnNotifyDataErrors));
+    if (!validatesOnNotifyDataErrors)
+    {
+        IFC_RETURN(DetachFromDataErrorSource());
+        return S_OK;
+    }
+
+    ctl::ComPtr<IInspectable> spLeafSource;
+    if (m_tpListener)
+    {
+        IFC_RETURN(m_tpListener->GetLeafSource(&spLeafSource));
+    }
+    if (!spLeafSource)
+    {
+        spLeafSource = m_tpEffectiveSource.Get();
+    }
+
+    ctl::ComPtr<xaml_data::INotifyDataErrorInfo> spDataErrorSource;
+    if (spLeafSource)
+    {
+        spDataErrorSource = ctl::query_interface_cast<xaml_data::INotifyDataErrorInfo>(spLeafSource.Get());
+    }
+
+    if (spDataErrorSource.Get() != m_tpDataErrorSource.Get())
+    {
+        if (m_epErrorsChangedHandler && m_tpDataErrorSource)
+        {
+            IFC_RETURN(m_epErrorsChangedHandler.DetachEventHandler(m_tpDataErrorSource.Get()));
+        }
+
+        SetPtrValue(m_tpDataErrorSource, spDataErrorSource.Get());
+
+        if (m_tpDataErrorSource)
+        {
+            ctl::WeakRefPtr spWeakThis;
+            IFC_RETURN(ctl::AsWeak(this, &spWeakThis));
+
+            IFC_RETURN(m_epErrorsChangedHandler.AttachEventHandler(
+                m_tpDataErrorSource.Get(),
+                [spWeakThis](IInspectable*, xaml_data::IDataErrorsChangedEventArgs* pArgs) mutable -> HRESULT
+                {
+                    ctl::ComPtr<BindingExpression> spThis;
+                    if (SUCCEEDED(spWeakThis.As(&spThis)) && spThis)
+                    {
+                        IFC_RETURN(spThis->OnDataErrorsChanged(pArgs));
+                    }
+                    return S_OK;
+                }));
+        }
+    }
+
+    IFC_RETURN(UpdateValidationErrors());
+    return S_OK;
+}
+
+_Check_return_
+HRESULT
+BindingExpression::DetachFromDataErrorSource()
+{
+    if (m_epErrorsChangedHandler && m_tpDataErrorSource)
+    {
+        IFC_RETURN(m_epErrorsChangedHandler.DetachEventHandler(m_tpDataErrorSource.Get()));
+    }
+
+    m_tpDataErrorSource.Clear();
+
+    if (DependencyObject* pTarget = GetTargetNoRef())
+    {
+        IFC_RETURN(ValidationFactory::SetErrorsStatic(pTarget, nullptr));
+        IFC_RETURN(ValidationFactory::SetHasErrorStatic(pTarget, FALSE));
+    }
+
+    return S_OK;
+}
+
+_Check_return_
+HRESULT
+BindingExpression::OnDataErrorsChanged(_In_opt_ xaml_data::IDataErrorsChangedEventArgs* pArgs)
+{
+    ctl::ComPtr<BindingExpression> spSelfRef(this);
+
+    if (!TryPegTargetReference())
+    {
+        return S_OK;
+    }
+    auto pegReferenceGuard = wil::scope_exit([&]
+    {
+        UnpegTargetReference();
+    });
+
+    const WCHAR* pszLeafProperty = m_tpListener ? m_tpListener->GetLeafPropertyName() : nullptr;
+    bool matchesProperty = true;
+
+    if (pArgs && pszLeafProperty && pszLeafProperty[0] != L'\0')
+    {
+        wrl_wrappers::HString strChangedProperty;
+        IFC_RETURN(pArgs->get_PropertyName(strChangedProperty.GetAddressOf()));
+
+        UINT32 length = 0;
+        const WCHAR* pszChangedProperty = strChangedProperty.GetRawBuffer(&length);
+        if (length > 0)
+        {
+            matchesProperty = (wcscmp(pszChangedProperty, pszLeafProperty) == 0);
+        }
+    }
+
+    if (matchesProperty)
+    {
+        IFC_RETURN(UpdateValidationErrors());
+    }
+
+    return S_OK;
+}
+
+_Check_return_
+HRESULT
+BindingExpression::UpdateValidationErrors()
+{
+    DependencyObject* pTarget = GetTargetNoRef();
+    if (!pTarget)
+    {
+        return S_OK;
+    }
+
+    if (!m_tpDataErrorSource)
+    {
+        IFC_RETURN(ValidationFactory::SetErrorsStatic(pTarget, nullptr));
+        IFC_RETURN(ValidationFactory::SetHasErrorStatic(pTarget, FALSE));
+        return S_OK;
+    }
+
+    wrl_wrappers::HString strPropertyName;
+    const WCHAR* pszLeafProperty = m_tpListener ? m_tpListener->GetLeafPropertyName() : nullptr;
+    if (pszLeafProperty && pszLeafProperty[0] != L'\0')
+    {
+        IFC_RETURN(strPropertyName.Set(pszLeafProperty));
+    }
+
+    ctl::ComPtr<wfc::IIterable<IInspectable*>> spErrorsIterable;
+    IFC_RETURN(m_tpDataErrorSource->GetErrors(strPropertyName.Get(), &spErrorsIterable));
+
+    ctl::ComPtr<TrackerCollection<IInspectable*>> spErrorsCollection;
+    IFC_RETURN(ctl::make<TrackerCollection<IInspectable*>>(&spErrorsCollection));
+
+    if (spErrorsIterable)
+    {
+        ctl::ComPtr<wfc::IIterator<IInspectable*>> spIterator;
+        IFC_RETURN(spErrorsIterable->First(&spIterator));
+
+        if (spIterator)
+        {
+            BOOLEAN hasCurrent = FALSE;
+            IFC_RETURN(spIterator->get_HasCurrent(&hasCurrent));
+            while (hasCurrent)
+            {
+                ctl::ComPtr<IInspectable> spItem;
+                IFC_RETURN(spIterator->get_Current(&spItem));
+                if (spItem)
+                {
+                    IFC_RETURN(spErrorsCollection->Append(spItem.Get()));
+                }
+                IFC_RETURN(spIterator->MoveNext(&hasCurrent));
+            }
+        }
+    }
+
+    UINT32 errorCount = 0;
+    IFC_RETURN(spErrorsCollection->get_Size(&errorCount));
+
+    ctl::ComPtr<wfc::IVectorView<IInspectable*>> spErrorsView;
+    if (errorCount > 0)
+    {
+        IFC_RETURN(spErrorsCollection->GetView(&spErrorsView));
+    }
+
+    IFC_RETURN(ValidationFactory::SetErrorsStatic(pTarget, spErrorsView.Get()));
+    IFC_RETURN(ValidationFactory::SetHasErrorStatic(pTarget, errorCount > 0 ? TRUE : FALSE));
 
     return S_OK;
 }
@@ -1557,6 +1748,7 @@ BindingExpression::SourceChanged()
         return S_OK;
     }
 
+    IFC_RETURN(AttachToDataErrorSource());
     IFC_RETURN(UpdateTarget());
 
     return S_OK;

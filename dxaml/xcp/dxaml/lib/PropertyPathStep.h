@@ -37,6 +37,12 @@ public:
 
     virtual _Check_return_ HRESULT GetType(_Outptr_ const CClassInfo **ppType) = 0;
 
+    virtual _Check_return_ HRESULT GetSource(_Outptr_result_maybenull_ IInspectable **ppSource)
+    {
+        *ppSource = nullptr;
+        return S_OK;
+    }
+
     virtual WCHAR *DebugGetPropertyName() { return nullptr; }
 
 protected:

@@ -160,6 +160,7 @@ namespace DirectUI
     _Check_return_ IActivationFactory* CreateActivationFactory_StackPanel();
     _Check_return_ IActivationFactory* CreateActivationFactory_SymbolIcon();
     _Check_return_ IActivationFactory* CreateActivationFactory_TimePicker();
+    _Check_return_ IActivationFactory* CreateActivationFactory_Validation();
     _Check_return_ IActivationFactory* CreateActivationFactory_ItemIndexRange();
     _Check_return_ IActivationFactory* CreateActivationFactory_RelativeSource();
     _Check_return_ IActivationFactory* CreateActivationFactory_BringIntoViewOptions();
@@ -821,6 +822,7 @@ ACTIVATION_FACTORY_MAP_BEGIN()
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.StackPanel"), &DirectUI::CreateActivationFactory_StackPanel)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.SymbolIcon"), &DirectUI::CreateActivationFactory_SymbolIcon)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.TimePicker"), &DirectUI::CreateActivationFactory_TimePicker)
+    ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.Validation"), &DirectUI::CreateActivationFactory_Validation)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Data.ItemIndexRange"), &DirectUI::CreateActivationFactory_ItemIndexRange)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Data.RelativeSource"), &DirectUI::CreateActivationFactory_RelativeSource)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.BringIntoViewOptions"), &DirectUI::CreateActivationFactory_BringIntoViewOptions)

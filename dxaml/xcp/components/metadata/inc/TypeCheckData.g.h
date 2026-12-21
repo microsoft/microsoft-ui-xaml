@@ -36,6 +36,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 0, 0 },
     // Windows.Foundation.Collections.IVectorView
     { 0, 0 },
+    // Windows.Foundation.Collections.IVectorView
+    { 0, 0 },
     // Byte
     { 140737488355328, 140737488355328 },
     // Char16
@@ -160,6 +162,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 0, 0 },
     // Windows.Foundation.Uri
     { 140737488355329, 140737488355329 },
+    // Microsoft.UI.Xaml.Controls.Validation
+    { 0, 0 },
     // Microsoft.UI.Xaml.Markup.XamlBindingHelper
     { 0, 0 },
     // Microsoft.UI.Xaml.Markup.XamlMarkupHelper

@@ -808,6 +808,7 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 #include "TextOptions.g.h"
 #include "ToolTipService_Partial.h"
 #include "Typography.g.h"
+#include "Validation.g.h"
 #include "XamlBindingHelper.g.h"
 #include "XamlMarkupHelper.g.h"
 #include "XamlRenderingBackgroundTask_Partial.h"
@@ -1543,6 +1544,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
         nullptr, // Core constructor
         nullptr, // Framework constructor
     },
+    // Windows.Foundation.Collections.IVectorView`1[Windows.Foundation.Object]
+    {
+        nullptr, // Core constructor
+        nullptr, // Framework constructor
+    },
     // Windows.Foundation.Byte
     {
         nullptr, // Core constructor
@@ -1851,6 +1857,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
     // Windows.Foundation.Uri
     {
         &OnCoreCreateUri, // Core constructor
+        nullptr, // Framework constructor
+    },
+    // Microsoft.UI.Xaml.Controls.Validation
+    {
+        nullptr, // Core constructor
         nullptr, // Framework constructor
     },
     // Microsoft.UI.Xaml.Markup.XamlBindingHelper
@@ -7230,6 +7241,27 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         &CDependencyObject::EnsureInheritedProperties, // Storage ensure method
         OFFSET(InheritedProperties, m_typography.m_Variants) // Storage offset
     },
+    // Microsoft.UI.Xaml.Controls.Validation.Errors
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.Validation.ErrorTemplate
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.Validation.HasError
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Markup.XamlBindingHelper.DataTemplateComponent
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
@@ -11942,6 +11974,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         0 // Storage offset
     },
     // Microsoft.UI.Xaml.Data.Binding.UpdateSourceTrigger
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Data.Binding.ValidatesOnNotifyDataErrors
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback

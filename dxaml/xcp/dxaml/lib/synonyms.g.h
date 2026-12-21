@@ -527,6 +527,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::Primitives::IToggleSwitchTemplateSettings IToggleSwitchTemplateSettings;
     typedef ABI::Microsoft::UI::Xaml::Controls::Primitives::IToolTipTemplateSettings IToolTipTemplateSettings;
     typedef ABI::Microsoft::UI::Xaml::Data::IBinding IBinding;
+    typedef ABI::Microsoft::UI::Xaml::Data::IBindingFeature_ExperimentalApi IBindingFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Data::IBindingBase IBindingBase;
     typedef ABI::Microsoft::UI::Xaml::Data::IBindingExpression IBindingExpression;
     typedef ABI::Microsoft::UI::Xaml::Data::IBindingExpressionBase IBindingExpressionBase;

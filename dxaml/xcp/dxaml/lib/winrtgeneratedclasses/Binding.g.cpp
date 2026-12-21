@@ -37,6 +37,12 @@ HRESULT DirectUI::BindingGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
     {
         *ppObject = static_cast<DirectUI::ISupportInitialize*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Data::IBindingFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Data::IBindingFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::BindingBase::QueryInterfaceImpl(iid, ppObject));
@@ -157,6 +163,15 @@ IFACEMETHODIMP DirectUI::BindingGenerated::put_UpdateSourceTrigger(ABI::Microsof
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Binding_UpdateSourceTrigger, value));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::BindingGenerated::get_ValidatesOnNotifyDataErrors(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Binding_ValidatesOnNotifyDataErrors, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::BindingGenerated::put_ValidatesOnNotifyDataErrors(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Binding_ValidatesOnNotifyDataErrors, value));
+}
 
 // Events.
 
@@ -240,6 +255,7 @@ IFACEMETHODIMP DirectUI::BindingFactory::CreateInstance(_In_opt_ IInspectable* p
 }
 
 // Dependency properties.
+
 
 
 

@@ -1007,11 +1007,13 @@ namespace Parser
         KnownTypeIndex::PropertyGroupDescription,
         KnownTypeIndex::CollectionViewSortDirection,
         KnownTypeIndex::CollectionViewStringComparison,
+        KnownTypeIndex::Validation,
     };
 
     // Map known type indexes to stable Xbf type indexes
     extern const StableXbfTypeIndex c_aKnownTypeToStableXbfType[KnownTypeCount] =
     {
+        StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
@@ -1084,6 +1086,7 @@ namespace Parser
         StableXbfTypeIndex::ToolTipService,
         StableXbfTypeIndex::Typography,
         StableXbfTypeIndex::Uri,
+        StableXbfTypeIndex::Validation,
         StableXbfTypeIndex::XamlBindingHelper,
         StableXbfTypeIndex::XamlMarkupHelper,
         StableXbfTypeIndex::XamlRenderingBackgroundTask,
@@ -4514,6 +4517,10 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::Validation_Errors,
+        KnownPropertyIndex::Validation_ErrorTemplate,
+        KnownPropertyIndex::Validation_HasError,
+        KnownPropertyIndex::Binding_ValidatesOnNotifyDataErrors,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -4620,6 +4627,9 @@ namespace Parser
         StableXbfPropertyIndex::Typography_StylisticSet8,
         StableXbfPropertyIndex::Typography_StylisticSet9,
         StableXbfPropertyIndex::Typography_Variants,
+        StableXbfPropertyIndex::Validation_Errors,
+        StableXbfPropertyIndex::Validation_ErrorTemplate,
+        StableXbfPropertyIndex::Validation_HasError,
         StableXbfPropertyIndex::XamlBindingHelper_DataTemplateComponent,
         StableXbfPropertyIndex::AppBarButtonTemplateSettings_KeyboardAcceleratorTextMinWidth,
         StableXbfPropertyIndex::AppBarTemplateSettings_ClipRect,
@@ -5294,6 +5304,7 @@ namespace Parser
         StableXbfPropertyIndex::Binding_Source,
         StableXbfPropertyIndex::Binding_TargetNullValue,
         StableXbfPropertyIndex::Binding_UpdateSourceTrigger,
+        StableXbfPropertyIndex::Binding_ValidatesOnNotifyDataErrors,
         StableXbfPropertyIndex::BitmapImage_AutoPlay,
         StableXbfPropertyIndex::BitmapImage_CreateOptions,
         StableXbfPropertyIndex::BitmapImage_DecodePixelHeight,

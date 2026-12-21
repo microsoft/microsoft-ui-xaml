@@ -13,8 +13,27 @@
 
 #include "BindingBase.g.h"
 #include "ISupportInitialize.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __Binding_GUID "9fe108de-6fec-4a38-972d-dd6015ab7621"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Data::IBindingFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Data::IBindingFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_ValidatesOnNotifyDataErrors)(_Out_ BOOLEAN* pValue) override { return This()->get_ValidatesOnNotifyDataErrors(pValue); }
+        IFACEMETHOD(put_ValidatesOnNotifyDataErrors)(BOOLEAN value) override { return This()->put_ValidatesOnNotifyDataErrors(value); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -26,6 +45,9 @@ namespace DirectUI
         public DirectUI::BindingBase
         , public ABI::Microsoft::UI::Xaml::Data::IBinding
         , public DirectUI::ISupportInitialize
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Data::IBindingFeature_ExperimentalApi, BindingGenerated >
+#endif
     {
         friend class DirectUI::Binding;
 
@@ -34,6 +56,9 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(BindingGenerated, DirectUI::BindingBase)
             INTERFACE_ENTRY(BindingGenerated, ABI::Microsoft::UI::Xaml::Data::IBinding)
             INTERFACE_ENTRY(BindingGenerated, DirectUI::ISupportInitialize)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(BindingGenerated, ABI::Microsoft::UI::Xaml::Data::IBindingFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(BindingGenerated, DirectUI::BindingBase)
 
     public:
@@ -75,6 +100,8 @@ namespace DirectUI
         IFACEMETHOD(put_TargetNullValue)(_In_opt_ IInspectable* pValue) override;
         IFACEMETHOD(get_UpdateSourceTrigger)(_Out_ ABI::Microsoft::UI::Xaml::Data::UpdateSourceTrigger* pValue) override;
         IFACEMETHOD(put_UpdateSourceTrigger)(ABI::Microsoft::UI::Xaml::Data::UpdateSourceTrigger value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_ValidatesOnNotifyDataErrors(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_ValidatesOnNotifyDataErrors(BOOLEAN value);
 
         // Events.
 
@@ -117,6 +144,7 @@ namespace DirectUI
         // Static properties.
 
         // Dependency properties.
+        
         
         
         

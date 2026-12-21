@@ -5255,6 +5255,13 @@ namespace Microsoft.UI.Xaml.Data
         Object FallbackValue;
         Object TargetNullValue;
         Microsoft.UI.Xaml.Data.UpdateSourceTrigger UpdateSourceTrigger;
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [interface_name("Microsoft.UI.Xaml.Data.IBindingFeature_ExperimentalApi")]
+        {
+            Boolean ValidatesOnNotifyDataErrors;
+        }
     };
 
 }

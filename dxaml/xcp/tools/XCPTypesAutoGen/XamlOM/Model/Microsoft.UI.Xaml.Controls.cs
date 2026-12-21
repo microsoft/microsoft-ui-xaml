@@ -7876,6 +7876,38 @@ namespace Microsoft.UI.Xaml.Controls
         }
     }
 
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [DXamlIdlGroup("Controls2")]
+    [CodeGen(CodeGenLevel.LookupOnly)]
+    [TypeFlags(IsCreateableFromXAML = false)]
+    [Guids(ClassGuid = "a8c7e4f2-5b1d-4e9a-8c3b-2d6f1a9e4c70")]
+    public static class Validation
+    {
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        public static Windows.Foundation.Boolean AttachedHasError
+        {
+            get;
+            set;
+        }
+
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        [PropertyFlags(IsExcludedFromVisualTree = true)]
+        public static Windows.Foundation.Collections.IVectorView<Windows.Foundation.Object> AttachedErrors
+        {
+            get;
+            set;
+        }
+
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        [PropertyFlags(IsExcludedFromVisualTree = true)]
+        public static Microsoft.UI.Xaml.Controls.ControlTemplate AttachedErrorTemplate
+        {
+            get;
+            set;
+        }
+    }
+
     [global::System.AttributeUsage(global::System.AttributeTargets.Class, AllowMultiple = false, Inherited = true)]
     [IdlAttributeTarget(global::System.AttributeTargets.Class)]
     public class InputPropertyAttribute : global::System.Attribute
