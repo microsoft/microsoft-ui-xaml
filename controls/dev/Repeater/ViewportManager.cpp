@@ -611,18 +611,10 @@ void ViewportManager::OnOwnerArranged()
             if (resetX)
             {
                 m_lastUnshiftableShiftContribution.X = 0.0f;
-                if (m_pendingViewportShift == winrt::Point{})
-                {
-                    m_lastUnfulfilledViewportShift.X = 0.0f;
-                }
             }
             if (resetY)
             {
                 m_lastUnshiftableShiftContribution.Y = 0.0f;
-                if (m_pendingViewportShift == winrt::Point{})
-                {
-                    m_lastUnfulfilledViewportShift.Y = 0.0f;
-                }
             }
             TryInvalidateMeasure();
             resetAny = true;
