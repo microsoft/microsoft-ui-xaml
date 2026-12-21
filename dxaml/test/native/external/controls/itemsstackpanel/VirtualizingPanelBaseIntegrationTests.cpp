@@ -464,11 +464,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void VirtualizingPanelBaseIntegrationTests::VerifyCarouselPanelMeasuresAgainAfterItemMeasureFails()
     {
         TestCleanupWrapper cleanup;
-        auto failsOnce = ref new FailsOncePanel();
+        FailsOncePanel^ failsOnce = nullptr;
         auto items = ref new Platform::Collections::Vector<Platform::Object^>();
-        items->Append(failsOnce);
-        items->Append(ref new Platform::String(L"Second"));
-        items->Append(ref new Platform::String(L"Third"));
+        RunOnUIThread([&]()
+        {
+            failsOnce = ref new FailsOncePanel();
+            items->Append(failsOnce);
+            items->Append(ref new Platform::String(L"Second"));
+            items->Append(ref new Platform::String(L"Third"));
+        });
         auto host = LoadComboBox(items, false /* useItemTemplate */);
         VERIFY_IS_NOT_NULL(host);
         if (!host)
