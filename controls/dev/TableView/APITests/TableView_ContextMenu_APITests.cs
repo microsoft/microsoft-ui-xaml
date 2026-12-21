@@ -16,6 +16,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -570,6 +571,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 f.Recorder.HideAll();
                 f.Recorder.Clear();
             });
+            f.Recorder.WaitForAllClosed();
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
@@ -937,6 +939,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     // Records which tracked flyout opened, its Target, focus at Opening, and what its items see.
     internal sealed class MenuRecorder
     {
+        private const int FlyoutEventTimeoutMs = 5000;
+
         internal sealed class Entry
         {
             public string Name;
@@ -944,10 +948,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             public DependencyObject Target;
             public DependencyObject FocusAtOpening;
             public object ItemsSee;
+            public bool HasOpened;
         }
 
         private readonly List<Entry> _opened = new List<Entry>();
         private readonly List<FlyoutBase> _tracked = new List<FlyoutBase>();
+        private readonly HashSet<FlyoutBase> _unclosed = new HashSet<FlyoutBase>();
+        private ManualResetEvent _allClosedWaiter;
+        private ManualResetEvent _openedWaiter;
 
         public IReadOnlyList<Entry> Opened => _opened;
 
@@ -975,6 +983,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             flyout.Opening += (s, e) =>
             {
+                _unclosed.Add(flyout);
                 var root = flyout.Target?.XamlRoot;
                 _opened.Add(new Entry
                 {
@@ -987,9 +996,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             flyout.Opened += (s, e) =>
             {
                 var entry = _opened.LastOrDefault(o => o.Flyout == flyout);
-                if (entry != null && flyout is MenuFlyout menu && menu.Items.Count > 0)
+                if (entry != null)
                 {
-                    entry.ItemsSee = menu.Items[0].DataContext;
+                    entry.HasOpened = true;
+                    if (flyout is MenuFlyout menu && menu.Items.Count > 0)
+                    {
+                        entry.ItemsSee = menu.Items[0].DataContext;
+                    }
+                    _openedWaiter?.Set();
+                }
+            };
+            flyout.Closed += (s, e) =>
+            {
+                _unclosed.Remove(flyout);
+                if (_unclosed.Count == 0)
+                {
+                    _allClosedWaiter?.Set();
                 }
             };
         }
@@ -998,7 +1020,80 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             foreach (var flyout in _tracked.Where(fl => fl.IsOpen))
             {
+                _unclosed.Add(flyout);
                 flyout.Hide();
+            }
+        }
+
+        // FlyoutBase.Hide() closes the popup synchronously, but OnPresenterUnloaded (which raises
+        // Closed and clears FlyoutMetadata's open flyout) is delivered asynchronously via
+        // FrameworkElement.Unloaded. Waiting for Closed ensures a subsequent ShowAt on the same
+        // flyout, target, and position is not ignored while unload is still queued.
+        public void WaitForAllClosed()
+        {
+            using (var allClosed = new ManualResetEvent(false))
+            {
+                bool needWait = false;
+                RunOnUIThread.Execute(() =>
+                {
+                    if (_unclosed.Count > 0)
+                    {
+                        _allClosedWaiter = allClosed;
+                        needWait = true;
+                    }
+                });
+
+                if (needWait)
+                {
+                    try
+                    {
+                        Verify.IsTrue(allClosed.WaitOne(FlyoutEventTimeoutMs), "Tracked flyouts must raise Closed after Hide.");
+                    }
+                    finally
+                    {
+                        RunOnUIThread.Execute(() =>
+                        {
+                            if (ReferenceEquals(_allClosedWaiter, allClosed))
+                            {
+                                _allClosedWaiter = null;
+                            }
+                        });
+                    }
+                }
+            }
+        }
+
+        public void WaitForPendingOpened()
+        {
+            using (var opened = new ManualResetEvent(false))
+            {
+                bool needWait = false;
+                RunOnUIThread.Execute(() =>
+                {
+                    if (_opened.Count == 1 && !_opened[0].HasOpened)
+                    {
+                        _openedWaiter = opened;
+                        needWait = true;
+                    }
+                });
+
+                if (needWait)
+                {
+                    try
+                    {
+                        Verify.IsTrue(opened.WaitOne(FlyoutEventTimeoutMs), "Tracked flyout must raise Opened after Opening.");
+                    }
+                    finally
+                    {
+                        RunOnUIThread.Execute(() =>
+                        {
+                            if (ReferenceEquals(_openedWaiter, opened))
+                            {
+                                _openedWaiter = null;
+                            }
+                        });
+                    }
+                }
             }
         }
 
@@ -1188,6 +1283,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 f.Recorder.HideAll();
                 f.Recorder.Clear();
             });
+            f.Recorder.WaitForAllClosed();
             IdleSynchronizer.Wait();
         }
 
@@ -1303,6 +1399,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             object expectedItem,
             string context)
         {
+            f.Recorder.WaitForPendingOpened();
             RunOnUIThread.Execute(() =>
             {
                 var opened = f.Recorder.Opened;
