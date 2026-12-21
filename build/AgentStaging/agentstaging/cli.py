@@ -1019,7 +1019,8 @@ def cmd_probe_plan(args):
 
 def cmd_probe_record(args):
     from . import culprit, incidents
-    from .models import Incident, INCIDENT_CULPRIT_CONFIRMED, INCIDENT_REVERTING, INCIDENT_UNCONFIRMED
+    from .models import (Incident, INCIDENT_CULPRIT_CONFIRMED, INCIDENT_CULPRIT_SEARCH, INCIDENT_REVERTING,
+                         INCIDENT_UNCONFIRMED)
 
     store = _store(args)
     now = now_utc()
@@ -1042,27 +1043,25 @@ def cmd_probe_record(args):
         # Every result re-evaluates the verdict until a revert starts: a later result can move the latest
         # pass -> fail transition, and an open search clears a verdict that is no longer supported.
         outcome["next"] = next_sha
-        outcome["verdict"] = culprit.confirm(results, commits) if next_sha is None else \
-            {"status": "searching", "culprits": [], "nextBisect": next_sha}
-        return dict(value, culprits=outcome["verdict"]["culprits"])
+        if next_sha is None:
+            verdict = culprit.confirm(results, commits)
+            confirmed = verdict["status"] == "confirmed"
+            state = INCIDENT_CULPRIT_CONFIRMED if confirmed else INCIDENT_UNCONFIRMED
+            reason = "confirmed by probe" if confirmed else verdict["status"]
+        else:
+            verdict = {"status": "searching", "culprits": [], "nextBisect": next_sha}
+            state, reason = INCIDENT_CULPRIT_SEARCH, f"probing {next_sha}"
+        outcome["verdict"] = verdict
+        return incidents.apply_verdict(value, state, verdict["culprits"], "probe", reason, now)
 
     store.update("incidents", incident.id, decide)
     if "state" in outcome:
         print(f"{incident.id} is {outcome['state']}; probe result recorded, verdict unchanged")
         return 0
-    verdict, next_sha = outcome["verdict"], outcome["next"]
-    if next_sha is None:
-        if incident.state == "open":
-            incidents.transition(store, incident.id, "culprit-search", "probe", "probe results", now)
-        target = INCIDENT_CULPRIT_CONFIRMED if verdict["status"] == "confirmed" else INCIDENT_UNCONFIRMED
-        current = store.get("incidents", incident.id).value.get("state")
-        # A revert may already be pending (a second failure proposes one); the verdict still feeds /approve-revert.
-        if current != target and target in incidents.TRANSITIONS.get(current, set()):
-            reason = "confirmed by probe" if target == INCIDENT_CULPRIT_CONFIRMED else verdict["status"]
-            incidents.transition(store, incident.id, target, "probe", reason, now)
-    else:
-        print(f"{incident.id}: the search continues at {next_sha}; queue WinUI-Staging-Culprit again to probe it")
-    print(json.dumps(verdict, indent=2))
+    if outcome["next"]:
+        print(f"{incident.id}: the search continues at {outcome['next']}; "
+              "queue WinUI-Staging-Culprit again to probe it")
+    print(json.dumps(outcome["verdict"], indent=2))
     return 0
 
 

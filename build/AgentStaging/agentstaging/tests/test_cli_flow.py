@@ -548,6 +548,24 @@ class ValidationFlowTests(unittest.TestCase):
         with mock.patch.object(FileStore, "update", stale_snapshot):
             self.assertEqual(record(second, "fail")["culprits"], [732])
 
+    def test_a_later_head_pass_clears_the_verdict_and_its_state_together(self):
+        parent = commit(self.repo, "src/a.cpp", "Change (#741)")
+        head = commit(self.repo, "src/b.cpp", "Change (#742)")
+        plan_path, _ = self.plan(head)
+        self.finish(plan_path, 630, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})
+        incident_id = self.store.list("incidents")[0][0]
+
+        def record(sha, result):
+            code, _ = self.cli("probe-record", "--incident", incident_id, "--sha", sha, "--result", result)
+            self.assertEqual(code, 0)
+            value = self.store.get("incidents", incident_id).value
+            return value["state"], value["culprits"]
+
+        # The parent passes, so the (implicitly failing) head is confirmed...
+        self.assertEqual(record(parent, "pass"), ("culprit-confirmed", [742]))
+        # ...until the already-queued head probe passes: the failure did not reproduce.
+        self.assertEqual(record(head, "pass"), ("unconfirmed", []))
+
     def test_replayed_actions_keep_an_operator_resume(self):
         from agentstaging.executor import Executor
 

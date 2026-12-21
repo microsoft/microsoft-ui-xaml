@@ -32,8 +32,10 @@ TRANSITIONS = {
     INCIDENT_OPEN: {INCIDENT_CULPRIT_SEARCH, INCIDENT_REVERT_PENDING, INCIDENT_REVERTING} | _CLOSE,
     INCIDENT_CULPRIT_SEARCH: {INCIDENT_CULPRIT_CONFIRMED, INCIDENT_UNCONFIRMED, INCIDENT_REVERT_PENDING,
                               INCIDENT_REVERTING} | _CLOSE,
-    INCIDENT_CULPRIT_CONFIRMED: {INCIDENT_REVERT_PENDING, INCIDENT_REVERTING} | _CLOSE,
-    INCIDENT_UNCONFIRMED: {INCIDENT_REVERT_PENDING, INCIDENT_REVERTING} | _CLOSE,
+    INCIDENT_CULPRIT_CONFIRMED: {INCIDENT_UNCONFIRMED, INCIDENT_CULPRIT_SEARCH, INCIDENT_REVERT_PENDING,
+                                 INCIDENT_REVERTING} | _CLOSE,
+    INCIDENT_UNCONFIRMED: {INCIDENT_CULPRIT_CONFIRMED, INCIDENT_CULPRIT_SEARCH, INCIDENT_REVERT_PENDING,
+                           INCIDENT_REVERTING} | _CLOSE,
     INCIDENT_REVERT_PENDING: {INCIDENT_REVERTING} | _CLOSE,
     INCIDENT_REVERTING: set(_CLOSE),
     INCIDENT_RESOLVED: set(),
@@ -65,6 +67,28 @@ def cluster_key(run: ValidationRun) -> str:
 
 def _entry(now, from_state, to_state, by, reason):
     return {"at": utc_iso(now), "from": from_state, "to": to_state, "by": by, "reason": reason}
+
+
+# Probe results re-evaluate the verdict until a revert starts: a later result can confirm, clear or move it.
+VERDICT_STATES = frozenset({INCIDENT_CULPRIT_SEARCH, INCIDENT_CULPRIT_CONFIRMED, INCIDENT_UNCONFIRMED})
+
+
+def apply_verdict(value, state, culprits, by, reason, now):
+    """Returns the incident record with `culprits` and the search state set together, for use inside one
+    compare-and-set. Before a revert is pending the state follows the verdict (culprit-search while probing,
+    culprit-confirmed or unconfirmed when done); afterwards only the culprits change, which /approve-revert reads."""
+    value = dict(value, culprits=list(culprits))
+    history = list(value.get("history", []))
+    current = value.get("state")
+    if current == INCIDENT_OPEN:
+        history.append(_entry(now, current, INCIDENT_CULPRIT_SEARCH, by, "probe results"))
+        current = INCIDENT_CULPRIT_SEARCH
+    if current in VERDICT_STATES:
+        if current != state:
+            history.append(_entry(now, current, state, by, reason))
+        value["state"] = state
+    value["history"] = history
+    return value
 
 
 def _open_incidents(store):
