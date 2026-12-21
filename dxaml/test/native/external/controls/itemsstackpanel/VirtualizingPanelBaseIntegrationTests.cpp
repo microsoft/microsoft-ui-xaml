@@ -57,6 +57,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         std::wstring m_log;
     };
 
+    // A 150x40 panel whose next measure throws once FailNextMeasure is called.
+    ref class FailsOncePanel sealed : public xaml_controls::Panel
+    {
+    internal:
+        void FailNextMeasure() { m_failNextMeasure = true; }
+
+    protected:
+        virtual ::Windows::Foundation::Size MeasureOverride(::Windows::Foundation::Size) override
+        {
+            if (m_failNextMeasure)
+            {
+                m_failNextMeasure = false;
+                throw ref new Platform::NotImplementedException();
+            }
+            return ::Windows::Foundation::Size(150, 40);
+        }
+
+    private:
+        bool m_failNextMeasure = false;
+    };
+
     // XAML type information for AppCarouselPanel (and a name-only stand-in for its built-in base type).
     ref class AppPanelXamlType sealed : public xaml_markup::IXamlType
     {
@@ -161,13 +182,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // A 200x200 ComboBox re-templated as a ScrollViewer around its ItemsPresenter (CarouselPanel is only valid as a
         // ComboBox items panel), with an AppCarouselPanel items panel and 40-pixel items. The items source is set before
-        // the control enters the tree, so the panel is never measured empty inside the ScrollViewer.
-        xaml_controls::ComboBox^ LoadComboBox(Platform::Object^ items)
+        // the control enters the tree, so the panel is never measured empty inside the ScrollViewer. Without the item
+        // template, UIElement items are shown as they are.
+        xaml_controls::ComboBox^ LoadComboBox(Platform::Object^ items, bool useItemTemplate = true)
         {
             xaml_controls::ComboBox^ host = nullptr;
             RunOnUIThread([&]()
             {
-                auto root = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                std::wstring markup =
                     L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
                     L" xmlns:local='using:Microsoft.UI.Xaml.Tests.Controls.ItemsStackPanel' Width='400' Height='400' HorizontalAlignment='Left' VerticalAlignment='Top'>"
                     L"<ComboBox x:Name='host' Width='200' Height='200' HorizontalAlignment='Left' VerticalAlignment='Top'>"
@@ -175,9 +197,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     L"<ComboBox.ItemContainerStyle><Style TargetType='ComboBoxItem'><Setter Property='MinHeight' Value='0'/><Setter Property='Padding' Value='0'/>"
                     L"<Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ComboBoxItem'><ContentPresenter/></ControlTemplate></Setter.Value></Setter>"
                     L"</Style></ComboBox.ItemContainerStyle>"
-                    L"<ComboBox.ItemsPanel><ItemsPanelTemplate><local:AppCarouselPanel/></ItemsPanelTemplate></ComboBox.ItemsPanel>"
-                    L"<ComboBox.ItemTemplate><DataTemplate><Border Height='40' Width='150'><TextBlock Text='{Binding}'/></Border></DataTemplate></ComboBox.ItemTemplate>"
-                    L"</ComboBox></Grid>"));
+                    L"<ComboBox.ItemsPanel><ItemsPanelTemplate><local:AppCarouselPanel/></ItemsPanelTemplate></ComboBox.ItemsPanel>";
+                if (useItemTemplate)
+                {
+                    markup += L"<ComboBox.ItemTemplate><DataTemplate><Border Height='40' Width='150'><TextBlock Text='{Binding}'/></Border></DataTemplate></ComboBox.ItemTemplate>";
+                }
+                markup += L"</ComboBox></Grid>";
+                auto root = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup.c_str())));
                 host = dynamic_cast<xaml_controls::ComboBox^>(root->FindName(L"host"));
                 if (host)
                 {
@@ -433,6 +459,54 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_GREATER_THAN(resetCount, 0);
         VERIFY_ARE_EQUAL(0, others);
         VERIFY_ARE_EQUAL(std::wstring(L"b0;b1;b2;"), shown);
+    }
+
+    void VirtualizingPanelBaseIntegrationTests::VerifyCarouselPanelMeasuresAgainAfterItemMeasureFails()
+    {
+        TestCleanupWrapper cleanup;
+        auto failsOnce = ref new FailsOncePanel();
+        auto items = ref new Platform::Collections::Vector<Platform::Object^>();
+        items->Append(failsOnce);
+        items->Append(ref new Platform::String(L"Second"));
+        items->Append(ref new Platform::String(L"Third"));
+        auto host = LoadComboBox(items, false /* useItemTemplate */);
+        VERIFY_IS_NOT_NULL(host);
+        if (!host)
+        {
+            return;
+        }
+
+        RunOnUIThread([&]()
+        {
+            auto panel = dynamic_cast<AppCarouselPanel^>(host->ItemsPanelRoot);
+            VERIFY_IS_NOT_NULL(panel);
+            if (!panel)
+            {
+                return;
+            }
+            // Precondition: the failing item is realized, so measuring the panel measures it.
+            VERIFY_IS_NOT_NULL(host->ContainerFromIndex(0));
+
+            failsOnce->FailNextMeasure();
+            failsOnce->InvalidateMeasure();
+            panel->InvalidateMeasure();
+            VERIFY_THROWS_WINRT(host->UpdateLayout(), Platform::NotImplementedException^);
+
+            // The item measures fine now, so the panel must too. A generator left started by the failed measure makes
+            // this one fail with E_UNEXPECTED.
+            panel->InvalidateMeasure();
+            HRESULT hr = S_OK;
+            try
+            {
+                host->UpdateLayout();
+            }
+            catch (Platform::Exception^ e)
+            {
+                hr = e->HResult;
+            }
+            VERIFY_ARE_EQUAL(S_OK, hr);
+            VERIFY_IS_NOT_NULL(host->ContainerFromIndex(2));
+        });
     }
 
 } } } } } }
