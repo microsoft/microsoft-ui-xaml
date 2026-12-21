@@ -3038,6 +3038,81 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsNotNull(parentContainer, "Unrealized data-bound overflow parent must be promoted when its child is programmatically selected.");
                 Verify.AreSame(primaryRepeater, VisualTreeHelper.GetParent(parentContainer), "Promoted data-bound parent must reside in TopNavMenuItemsHost.");
                 Verify.IsTrue(parentContainer.IsChildSelected, "Promoted data-bound parent must show IsChildSelected == true.");
+
+                // Reusing the pooled temporary container in m_topNavRepeater must not fail with a false owner.
+                ((ObservableCollection<Category>)navView.MenuItemsSource).Insert(0, new Category("New Top Item", "NTI", "Icon", null, true));
+                Content.UpdateLayout();
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDeferredDataBoundOverflowSelectionWithOpenFlyoutPreservesSelection()
+        {
+            NavigationView navView = null;
+            ItemsRepeater primaryRepeater = null;
+            Button overflowButton = null;
+            MeasureCallbackPanel hook = null;
+            var items = new ObservableCollection<object>();
+            string target = "Overflow Data Item 7";
+            bool triggered = false;
+            var loaded = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                hook = new MeasureCallbackPanel();
+                hook.Children.Add(new TextBlock { Text = "Hook 0" });
+                items.Add(hook);
+                for (int i = 1; i < 7; i++)
+                {
+                    items.Add($"Overflow Data Item {i}");
+                }
+                items.Add(target);
+
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 280,
+                    Height = 200,
+                    MenuItemsSource = items
+                };
+                navView.Loaded += (_, _) => loaded.Set();
+                Content = navView;
+                Content.UpdateLayout();
+            });
+            Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
+
+            RunOnUIThread.Execute(() =>
+            {
+                primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
+                overflowButton = (Button)VisualTreeUtils.FindVisualChildByName(navView, "TopNavOverflowButton");
+                overflowButton.Flyout.ShowAt(overflowButton);
+                Content.UpdateLayout();
+
+                hook.OnMeasure = () =>
+                {
+                    if (!triggered)
+                    {
+                        triggered = true;
+                        navView.SelectedItem = target;
+                    }
+                };
+                hook.InvalidateMeasure();
+                navView.InvalidateMeasure();
+                Content.UpdateLayout();
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                Verify.IsTrue(triggered, "Precondition: deferred selection ran during layout with overflow flyout open.");
+                Verify.AreEqual(target, navView.SelectedItem, "SelectedItem must stay set after clearing realized overflow container before recycle.");
+                var promoted = navView.ContainerFromMenuItem(target) as NavigationViewItem;
+                Verify.IsNotNull(promoted, "Promoted data-bound container must exist in primary.");
+                Verify.AreSame(primaryRepeater, VisualTreeHelper.GetParent(promoted));
+                Verify.IsTrue(promoted.IsSelected, "Promoted container must keep IsSelected == true.");
             });
         }
 

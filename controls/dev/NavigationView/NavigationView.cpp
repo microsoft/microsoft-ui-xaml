@@ -996,7 +996,7 @@ void NavigationView::OnNavigationViewItemBaseVisibilityPropertyChanged(const win
 
 void NavigationView::OnNavigationViewItemIsSelectedPropertyChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args)
 {
-    if (!m_appliedTemplate)
+    if (!m_appliedTemplate || m_isClearingOverflowContainerForRecycle)
     {
         return;
     }
@@ -4613,8 +4613,9 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                 }
 
                 // If deferred promotion is moving a data-bound item whose overflow container is already
-                // realized and marked IsSelected, clear IsSelected before recycling without disturbing
-                // the selection model or explicit bindings so the pooled container cannot leak IsSelected.
+                // realized and marked IsSelected, clear IsSelected before recycling while suppressing
+                // container-to-model deselection so the pooled container cannot leak IsSelected and
+                // m_selectionModel keeps its selected path intact.
                 if (auto const overflowRepeater = navView->m_topNavRepeaterOverflowView.get())
                 {
                     const int overflowListIndex = navView->m_topDataProvider.ConvertOriginalIndexToIndex(overflowIndex);
@@ -4624,12 +4625,18 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                             realizedOverflow.IsSelected() &&
                             !realizedOverflow.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()))
                         {
-                            auto restoreIgnore = gsl::finally([navView, prevIgnore = navView->m_shouldIgnoreNextSelectionChange]()
+                            auto restoreClear = gsl::finally([navView, prevClear = navView->m_isClearingOverflowContainerForRecycle]()
                             {
-                                navView->m_shouldIgnoreNextSelectionChange = prevIgnore;
+                                navView->m_isClearingOverflowContainerForRecycle = prevClear;
                             });
-                            navView->m_shouldIgnoreNextSelectionChange = true;
+                            navView->m_isClearingOverflowContainerForRecycle = true;
                             realizedOverflow.IsSelected(false);
+
+                            // An app IsSelected property-changed callback may have redirected or cleared SelectedItem.
+                            if (navView->m_selectionChangeGeneration != generation || navView->SelectedItem() != expectedSelectedItem)
+                            {
+                                return;
+                            }
                         }
                     }
                 }
@@ -6254,13 +6261,12 @@ winrt::IndexPath NavigationView::SearchEntireTreeForIndexPath(const winrt::Items
             }
             else
             {
-                auto const getArgs = winrt::ElementFactoryGetArgs();
-                getArgs.Data(itemData);
-                getArgs.Parent(rootRepeater);
-                if (auto const container = m_navigationViewItemsFactory.get()->GetElement(getArgs))
+                // Request and recycle the temporary container with Parent == nullptr consistently so
+                // RecyclePool never records a false owner panel that does not contain this element.
+                if (auto const container = ResolveContainerForItem(itemData))
                 {
                     bool assignedDataContext = false;
-                    auto recycleTemp = gsl::finally([this, container, rootRepeater, &assignedDataContext]()
+                    auto recycleTemp = gsl::finally([this, container, &assignedDataContext]()
                     {
                         if (assignedDataContext)
                         {
@@ -6269,7 +6275,7 @@ winrt::IndexPath NavigationView::SearchEntireTreeForIndexPath(const winrt::Items
                                 fe.DataContext(nullptr);
                             }
                         }
-                        RecycleContainer(container, rootRepeater);
+                        RecycleContainer(container);
                     });
 
                     if (auto const nvi = container.try_as<winrt::NavigationViewItem>())
@@ -6449,14 +6455,10 @@ winrt::NavigationViewItemBase NavigationView::ResolveContainerForItem(const winr
     return nullptr;
 }
 
-void NavigationView::RecycleContainer(const winrt::UIElement& container, const winrt::UIElement& parent)
+void NavigationView::RecycleContainer(const winrt::UIElement& container)
 {
     auto const args = winrt::ElementFactoryRecycleArgs();
     args.Element(container);
-    if (parent)
-    {
-        args.Parent(parent);
-    }
     m_navigationViewItemsFactory.get()->RecycleElement(args);
 }
 
@@ -6844,59 +6846,55 @@ winrt::IInspectable NavigationView::GetChildrenForItemInIndexPath(const winrt::I
                     return GetChildrenForItemInIndexPath(nviItem, ip, forceRealize);
                 }
 
-                if (auto const overflowRepeater = m_topNavRepeaterOverflowView.get())
+                // Request and recycle the temporary container with Parent == nullptr consistently so
+                // RecyclePool never records a false owner panel that does not contain this element.
+                if (auto const container = ResolveContainerForItem(itemData))
                 {
-                    auto const getArgs = winrt::ElementFactoryGetArgs();
-                    getArgs.Data(itemData);
-                    getArgs.Parent(overflowRepeater);
-                    if (auto const container = m_navigationViewItemsFactory.get()->GetElement(getArgs))
+                    bool assignedDataContext = false;
+                    auto recycleTemp = gsl::finally([this, container, &assignedDataContext]()
                     {
-                        bool assignedDataContext = false;
-                        auto recycleTemp = gsl::finally([this, container, overflowRepeater, &assignedDataContext]()
+                        if (assignedDataContext)
                         {
-                            if (assignedDataContext)
+                            if (auto const fe = container.try_as<winrt::FrameworkElement>())
                             {
-                                if (auto const fe = container.try_as<winrt::FrameworkElement>())
-                                {
-                                    fe.DataContext(nullptr);
-                                }
+                                fe.DataContext(nullptr);
                             }
-                            RecycleContainer(container, overflowRepeater);
-                        });
-
-                        if (auto const nvi = container.try_as<winrt::NavigationViewItem>())
-                        {
-                            if (auto extension = CachedVisualTreeHelpers::GetDataTemplateComponent(nvi))
-                            {
-                                extension.Recycle();
-                                int nextPhase = 0;
-                                while (nextPhase != VirtualizationInfo::PhaseReachedEnd && nextPhase >= 0)
-                                {
-                                    int phaseOut = VirtualizationInfo::PhaseReachedEnd;
-                                    extension.ProcessBindings(itemData, topIndex, nextPhase, phaseOut);
-                                    if (phaseOut <= nextPhase)
-                                    {
-                                        break;
-                                    }
-                                    nextPhase = phaseOut;
-                                }
-                            }
-                            else if (container != itemData)
-                            {
-                                auto dataContext = itemData;
-                                if (auto const itemAsFE = itemData.try_as<winrt::FrameworkElement>())
-                                {
-                                    if (auto const itemDC = itemAsFE.DataContext())
-                                    {
-                                        dataContext = itemDC;
-                                    }
-                                }
-                                nvi.DataContext(dataContext);
-                                assignedDataContext = true;
-                            }
-
-                            return GetChildrenForItemInIndexPath(nvi, ip, forceRealize);
                         }
+                        RecycleContainer(container);
+                    });
+
+                    if (auto const nvi = container.try_as<winrt::NavigationViewItem>())
+                    {
+                        if (auto extension = CachedVisualTreeHelpers::GetDataTemplateComponent(nvi))
+                        {
+                            extension.Recycle();
+                            int nextPhase = 0;
+                            while (nextPhase != VirtualizationInfo::PhaseReachedEnd && nextPhase >= 0)
+                            {
+                                int phaseOut = VirtualizationInfo::PhaseReachedEnd;
+                                extension.ProcessBindings(itemData, topIndex, nextPhase, phaseOut);
+                                if (phaseOut <= nextPhase)
+                                {
+                                    break;
+                                }
+                                nextPhase = phaseOut;
+                            }
+                        }
+                        else if (container != itemData)
+                        {
+                            auto dataContext = itemData;
+                            if (auto const itemAsFE = itemData.try_as<winrt::FrameworkElement>())
+                            {
+                                if (auto const itemDC = itemAsFE.DataContext())
+                                {
+                                    dataContext = itemDC;
+                                }
+                            }
+                            nvi.DataContext(dataContext);
+                            assignedDataContext = true;
+                        }
+
+                        return GetChildrenForItemInIndexPath(nvi, ip, forceRealize);
                     }
                 }
             }

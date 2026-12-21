@@ -132,7 +132,7 @@ int TopNavigationViewDataProvider::ConvertIndexToOriginalIndex(int index, Naviga
 {
     if (auto const vector = GetVector(vectorID))
     {
-        return vector->IndexToIndexInOriginalVector(index);
+        return vector->TryIndexToIndexInOriginalVector(index);
     }
     return -1;
 }

@@ -94,7 +94,7 @@ winrt::UIElement ItemTemplateWrapper::GetElement(winrt::ElementFactoryGetArgs co
     if (recyclePool)
     {
         // try to get an element from the recycle pool.
-        element = recyclePool.TryGetElement(L"" /* key */, args.Parent().as<winrt::FrameworkElement>());
+        element = recyclePool.TryGetElement(L"" /* key */, args.Parent().try_as<winrt::FrameworkElement>());
     }
 
     if (!element)
