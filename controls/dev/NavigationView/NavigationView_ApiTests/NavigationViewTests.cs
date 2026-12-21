@@ -3090,15 +3090,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 overflowButton.Flyout.ShowAt(overflowButton);
                 Content.UpdateLayout();
 
+                var overflowRepeater = VisualTreeUtils.FindVisualChildByName(
+                    (overflowButton.Flyout as Flyout)?.Content as DependencyObject,
+                    "TopNavMenuItemsOverflowHost") as ItemsRepeater;
+                Verify.IsNotNull(overflowRepeater);
+
+                NavigationViewItem realizedOverflow = null;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (overflowRepeater.TryGetElement(i) is NavigationViewItem candidate && Equals(candidate.Content, target))
+                    {
+                        realizedOverflow = candidate;
+                        break;
+                    }
+                }
+                Verify.IsNotNull(realizedOverflow, "Precondition: target container must be realized in open overflow flyout.");
+
                 hook.OnMeasure = () =>
                 {
                     if (!triggered)
                     {
                         triggered = true;
-                        navView.SelectedItem = target;
+                        realizedOverflow.IsSelected = true;
                     }
                 };
                 hook.InvalidateMeasure();
+                primaryRepeater.InvalidateMeasure();
                 navView.InvalidateMeasure();
                 Content.UpdateLayout();
             });
@@ -3113,6 +3130,114 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsNotNull(promoted, "Promoted data-bound container must exist in primary.");
                 Verify.AreSame(primaryRepeater, VisualTreeHelper.GetParent(promoted));
                 Verify.IsTrue(promoted.IsSelected, "Promoted container must keep IsSelected == true.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDeferredOverflowRecycleIsSelectedRedirectCancelsStalePromotion()
+        {
+            NavigationView navView = null;
+            ItemsRepeater primaryRepeater = null;
+            Button overflowButton = null;
+            MeasureCallbackPanel hook = null;
+            var items = new ObservableCollection<object>();
+            string target = "Redirect Target 7";
+            string primaryOther = "P1";
+            bool triggered = false;
+            bool redirected = false;
+            var loaded = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                hook = new MeasureCallbackPanel();
+                hook.Children.Add(new TextBlock { Text = "H0" });
+                items.Add(hook);
+                items.Add(primaryOther);
+                for (int i = 2; i < 7; i++)
+                {
+                    items.Add($"Redirect Item {i}");
+                }
+                items.Add(target);
+
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 340,
+                    Height = 200,
+                    MenuItemsSource = items
+                };
+                navView.Loaded += (_, _) => loaded.Set();
+                Content = navView;
+                Content.UpdateLayout();
+            });
+            Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
+
+            RunOnUIThread.Execute(() =>
+            {
+                primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
+                overflowButton = (Button)VisualTreeUtils.FindVisualChildByName(navView, "TopNavOverflowButton");
+                overflowButton.Flyout.ShowAt(overflowButton);
+                Content.UpdateLayout();
+
+                var overflowRepeater = VisualTreeUtils.FindVisualChildByName(
+                    (overflowButton.Flyout as Flyout)?.Content as DependencyObject,
+                    "TopNavMenuItemsOverflowHost") as ItemsRepeater;
+                Verify.IsNotNull(overflowRepeater);
+
+                NavigationViewItem realizedOverflow = null;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (overflowRepeater.TryGetElement(i) is NavigationViewItem candidate && Equals(candidate.Content, target))
+                    {
+                        realizedOverflow = candidate;
+                        break;
+                    }
+                }
+                Verify.IsNotNull(realizedOverflow, "Precondition: target container must be realized in open overflow flyout.");
+                var primaryOtherContainer = navView.ContainerFromMenuItem(primaryOther) as NavigationViewItem;
+                Verify.IsNotNull(primaryOtherContainer, "Precondition: primaryOther must be realized in primary.");
+
+                realizedOverflow.RegisterPropertyChangedCallback(NavigationViewItemBase.IsSelectedProperty, (s, dp) =>
+                {
+                    if (!redirected && triggered && !((NavigationViewItem)s).IsSelected)
+                    {
+                        redirected = true;
+                        primaryOtherContainer.IsSelected = true;
+                    }
+                });
+
+                hook.OnMeasure = () =>
+                {
+                    if (!triggered)
+                    {
+                        triggered = true;
+                        realizedOverflow.IsSelected = true;
+                    }
+                };
+                hook.InvalidateMeasure();
+                primaryRepeater.InvalidateMeasure();
+                navView.InvalidateMeasure();
+                Content.UpdateLayout();
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                Verify.IsTrue(redirected, "Precondition: IsSelected callback must have redirected selection via primaryOtherContainer.IsSelected = true.");
+                Verify.AreEqual(primaryOther, navView.SelectedItem, "IsSelected-based redirect during recycle reset must win over stale deferred promotion.");
+                var primaryOtherContainer = navView.ContainerFromMenuItem(primaryOther) as NavigationViewItem;
+                Verify.IsNotNull(primaryOtherContainer);
+                Verify.IsTrue(primaryOtherContainer.IsSelected);
+                var targetContainer = navView.ContainerFromMenuItem(target) as NavigationViewItem;
+                if (targetContainer != null)
+                {
+                    Verify.AreNotSame(primaryRepeater, VisualTreeHelper.GetParent(targetContainer),
+                        "Stale target must not be promoted into primary after IsSelected-based redirect.");
+                    Verify.IsFalse(targetContainer.IsSelected);
+                }
             });
         }
 

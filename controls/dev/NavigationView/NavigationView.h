@@ -520,7 +520,7 @@ private:
     // Customer select an item from SelectedItem property->ChangeSelection update ListView->LIstView raise OnSelectChange(we want stop here)->change property do do animation again.
     // Customer clicked listview->listview raised OnSelectChange->SelectedItem property changed->ChangeSelection->Undo the selection by SelectedItem(prevItem) (we want it stop here)->ChangeSelection again ->...
     bool m_shouldIgnoreNextSelectionChange{ false };
-    bool m_isClearingOverflowContainerForRecycle{ false };
+    tracker_ref<winrt::NavigationViewItem> m_recyclingOverflowContainer{ this };
     // A flag to track that the selectionchange is caused by selection a item in topnav overflow menu
     bool m_selectionChangeFromOverflowMenu{ false };
     // Flag indicating whether selection change should raise item invoked. This is needed to be able to raise ItemInvoked before SelectionChanged while SelectedItem should point to the clicked item
@@ -530,6 +530,8 @@ private:
     std::optional<winrt::IInspectable> m_itemPendingUnselection;
     // Incremented by every ChangeSelection so an outer call can detect that a reentrant one completed the selection.
     uint32_t m_selectionChangeGeneration{ 0 };
+    // Incremented on top-nav raw data source changes so promotion/lookup can detect mid-callback source mutations.
+    uint32_t m_topDataProviderChangeGeneration{ 0 };
 
     TopNavigationViewLayoutState m_topNavigationMode{ TopNavigationViewLayoutState::Uninitialized };
 

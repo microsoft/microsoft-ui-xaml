@@ -329,8 +329,15 @@ void NavigationView::OnSelectionModelSelectionChanged(const winrt::SelectionMode
             bool deferParentSelection = false;
             if (itemShouldBeMoved)
             {
-                SelectandMoveOverflowItem(selectedItem, selectedIndex, true /*closeFlyout*/);
-                setSelectedItem = false;
+                if (IsTopNavRepeaterLayoutInProgress())
+                {
+                    QueueDeferredOverflowPromotion(selectedItem);
+                }
+                else
+                {
+                    SelectandMoveOverflowItem(selectedItem, selectedIndex, true /*closeFlyout*/);
+                    setSelectedItem = false;
+                }
             }
             else
             {
@@ -808,6 +815,8 @@ void NavigationView::UpdateLeftRepeaterItemSource(const winrt::IInspectable& ite
 
 void NavigationView::UpdateTopNavRepeatersItemSource(const winrt::IInspectable& items)
 {
+    ++m_topDataProviderChangeGeneration;
+
     // Change data source and setup vectors
     m_topDataProvider.SetDataSource(items);
 
@@ -996,7 +1005,7 @@ void NavigationView::OnNavigationViewItemBaseVisibilityPropertyChanged(const win
 
 void NavigationView::OnNavigationViewItemIsSelectedPropertyChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args)
 {
-    if (!m_appliedTemplate || m_isClearingOverflowContainerForRecycle)
+    if (!m_appliedTemplate || (m_recyclingOverflowContainer && sender == m_recyclingOverflowContainer.get()))
     {
         return;
     }
@@ -3891,6 +3900,8 @@ winrt::DependencyObject NavigationView::ContainerFromMenuItem(winrt::IInspectabl
 
 void NavigationView::OnTopNavDataSourceChanged(winrt::NotifyCollectionChangedEventArgs const& args)
 {
+    ++m_topDataProviderChangeGeneration;
+
     CloseTopNavigationViewFlyout();
 
     // Assume that raw data doesn't change very often for navigationview.
@@ -4613,9 +4624,9 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                 }
 
                 // If deferred promotion is moving a data-bound item whose overflow container is already
-                // realized and marked IsSelected, clear IsSelected before recycling while suppressing
-                // container-to-model deselection so the pooled container cannot leak IsSelected and
-                // m_selectionModel keeps its selected path intact.
+                // realized and marked IsSelected, disconnect compiled bindings and clear IsSelected
+                // before recycling while suppressing container-to-model deselection ONLY for this
+                // recycling container (so an app callback selecting another realized item still runs).
                 if (auto const overflowRepeater = navView->m_topNavRepeaterOverflowView.get())
                 {
                     const int overflowListIndex = navView->m_topDataProvider.ConvertOriginalIndexToIndex(overflowIndex);
@@ -4625,15 +4636,26 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                             realizedOverflow.IsSelected() &&
                             !realizedOverflow.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()))
                         {
-                            auto restoreClear = gsl::finally([navView, prevClear = navView->m_isClearingOverflowContainerForRecycle]()
+                            if (auto extension = CachedVisualTreeHelpers::GetDataTemplateComponent(realizedOverflow))
                             {
-                                navView->m_isClearingOverflowContainerForRecycle = prevClear;
+                                extension.Recycle();
+                            }
+
+                            auto restoreRecycling = gsl::finally([navView, prevContainer = navView->m_recyclingOverflowContainer.get()]()
+                            {
+                                navView->m_recyclingOverflowContainer.set(prevContainer);
                             });
-                            navView->m_isClearingOverflowContainerForRecycle = true;
+                            navView->m_recyclingOverflowContainer.set(realizedOverflow);
                             realizedOverflow.IsSelected(false);
 
-                            // An app IsSelected property-changed callback may have redirected or cleared SelectedItem.
+                            // An app IsSelected property-changed callback may have redirected or cleared SelectedItem,
+                            // or mutated the source collection so overflowIndex is stale.
                             if (navView->m_selectionChangeGeneration != generation || navView->SelectedItem() != expectedSelectedItem)
+                            {
+                                return;
+                            }
+                            overflowIndex = navView->m_topDataProvider.IndexOf(itemBeingMoved);
+                            if (overflowIndex == s_itemNotFound || navView->m_topDataProvider.IsItemInPrimaryList(overflowIndex))
                             {
                                 return;
                             }
@@ -4673,6 +4695,13 @@ void NavigationView::PromoteOverflowItemToPrimary(
         }
     };
 
+    // Re-resolve the item before indexing m_attachedData in case a prior callback mutated MenuItemsSource.
+    selectedOverflowItemIndex = m_topDataProvider.IndexOf(itemBeingMoved);
+    if (ownershipLost() || selectedOverflowItemIndex == s_itemNotFound || m_topDataProvider.IsItemInPrimaryList(selectedOverflowItemIndex))
+    {
+        return;
+    }
+
     const auto actualWidth = GetTopNavigationViewActualWidth();
     bool needInvalidMeasure = !m_topDataProvider.IsValidWidthForItem(selectedOverflowItemIndex) || actualWidth <= 0.f;
 
@@ -4711,6 +4740,7 @@ void NavigationView::PromoteOverflowItemToPrimary(
         }
         else
         {
+            const auto dataGeneration = m_topDataProviderChangeGeneration;
             const auto selectedOverflowItemWidth = m_topDataProvider.GetWidthForItem(selectedOverflowItemIndex);
             const auto widthAtLeastToBeRemoved = desiredWidth + selectedOverflowItemWidth - actualWidth;
 
@@ -4739,7 +4769,11 @@ void NavigationView::PromoteOverflowItemToPrimary(
                     {
                         return;
                     }
-                    if (previousTopLevelIndex == s_itemNotFound ||
+                    if (m_topDataProviderChangeGeneration != dataGeneration)
+                    {
+                        needInvalidMeasure = true;
+                    }
+                    else if (previousTopLevelIndex == s_itemNotFound ||
                         std::find(itemsToBeRemoved.begin(), itemsToBeRemoved.end(), previousTopLevelIndex) != itemsToBeRemoved.end())
                     {
                         // Hide the active indicator before deferring animation if its owner is moving into overflow
@@ -4749,21 +4783,28 @@ void NavigationView::PromoteOverflowItemToPrimary(
                         {
                             return;
                         }
+                        if (m_topDataProviderChangeGeneration != dataGeneration)
+                        {
+                            needInvalidMeasure = true;
+                        }
                     }
                 }
 
-                // Keep track of the item being moved in order to know where to animate selection indicator
-                m_lastSelectedItemPendingAnimationInTopNav.set(itemBeingMoved);
-
-                // Exchange items between Primary and Overflow
+                if (!needInvalidMeasure)
                 {
-                    m_topDataProvider.MoveItemsToPrimaryList(itemsToBeAdded);
-                    m_topDataProvider.MoveItemsOutOfPrimaryList(itemsToBeRemoved);
-                }
+                    // Keep track of the item being moved in order to know where to animate selection indicator
+                    m_lastSelectedItemPendingAnimationInTopNav.set(itemBeingMoved);
 
-                if (NeedRearrangeOfTopElementsAfterOverflowSelectionChanged(selectedOverflowItemIndex))
-                {
-                    needInvalidMeasure = true;
+                    // Exchange items between Primary and Overflow
+                    {
+                        m_topDataProvider.MoveItemsToPrimaryList(itemsToBeAdded);
+                        m_topDataProvider.MoveItemsOutOfPrimaryList(itemsToBeRemoved);
+                    }
+
+                    if (NeedRearrangeOfTopElementsAfterOverflowSelectionChanged(selectedOverflowItemIndex))
+                    {
+                        needInvalidMeasure = true;
+                    }
                 }
             }
         }
@@ -6224,10 +6265,11 @@ winrt::IndexPath NavigationView::SearchEntireTreeForIndexPath(const winrt::Items
         {
             const auto vectorID = isOverflowRepeater ? NavigationViewSplitVectorID::OverflowList : NavigationViewSplitVectorID::PrimaryList;
             const int originalIndex = m_topDataProvider.ConvertIndexToOriginalIndex(i, vectorID);
-            if (originalIndex != s_itemNotFound)
+            if (originalIndex == s_itemNotFound)
             {
-                topLevelIndex = originalIndex;
+                continue;
             }
+            topLevelIndex = originalIndex;
         }
 
         auto const ip = winrt::make<IndexPath>(std::vector<int>({ isFooterRepeater ? c_footerMenuBlockIndex : c_mainMenuBlockIndex, topLevelIndex }));
@@ -6263,6 +6305,8 @@ winrt::IndexPath NavigationView::SearchEntireTreeForIndexPath(const winrt::Items
             {
                 // Request and recycle the temporary container with Parent == nullptr consistently so
                 // RecyclePool never records a false owner panel that does not contain this element.
+                const auto dataGenBefore = m_topDataProviderChangeGeneration;
+                winrt::IndexPath foundPath{ nullptr };
                 if (auto const container = ResolveContainerForItem(itemData))
                 {
                     bool assignedDataContext = false;
@@ -6309,11 +6353,34 @@ winrt::IndexPath NavigationView::SearchEntireTreeForIndexPath(const winrt::Items
                             assignedDataContext = true;
                         }
 
-                        if (auto const indexPath = SearchEntireTreeForIndexPath(nvi, data, ip))
+                        foundPath = SearchEntireTreeForIndexPath(nvi, data, ip);
+                    }
+                }
+
+                if (foundPath)
+                {
+                    // Binding or clearing DataContext can run app callbacks that mutate MenuItemsSource;
+                    // refresh the top-level index before returning so the path matches the live source.
+                    if (m_topDataProviderChangeGeneration != dataGenBefore)
+                    {
+                        const int refreshedTopIndex = m_topDataProvider.IndexOf(itemData);
+                        if (refreshedTopIndex == s_itemNotFound)
                         {
-                            return indexPath;
+                            continue;
+                        }
+                        if (refreshedTopIndex != topLevelIndex)
+                        {
+                            std::vector<int> indices;
+                            const int size = foundPath.GetSize();
+                            indices.reserve(size);
+                            for (int idx = 0; idx < size; ++idx)
+                            {
+                                indices.push_back(idx == 1 ? refreshedTopIndex : foundPath.GetAt(idx));
+                            }
+                            return winrt::make<IndexPath>(indices);
                         }
                     }
+                    return foundPath;
                 }
             }
         }
