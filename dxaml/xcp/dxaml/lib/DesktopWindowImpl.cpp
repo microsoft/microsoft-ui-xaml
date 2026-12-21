@@ -1063,18 +1063,46 @@ _Check_return_ HRESULT DesktopWindowImpl::ValidateWidthHeightValue(DOUBLE value)
 //                          IWindowPrivate
 // ----------------------------------------------------------------------
 
+_Check_return_ HRESULT DesktopWindowImpl::get_HasTransparentBackgroundImpl(_Out_ BOOLEAN* pValue)
+{
+    IFCPTR_RETURN(pValue);
+    *pValue = FALSE;
+
+    IFC_RETURN(CheckIsWindowClosed());
+    *pValue = m_hasTransparentBackground ? TRUE : FALSE;
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::put_HasTransparentBackgroundImpl(_In_ BOOLEAN value)
+{
+    IFC_RETURN(CheckIsWindowClosed());
+
+    const bool enable = !!value;
+    if (m_hasTransparentBackground == enable)
+    {
+        return S_OK;
+    }
+
+    m_hasTransparentBackground = enable;
+    ApplyBorderlessTransparencyStyle(enable);
+    IFC_RETURN(UpdateXamlIslandRootTransparency());
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT DesktopWindowImpl::get_TransparentBackgroundImpl(_Out_ BOOLEAN* pValue)
 {
-    IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_WINDOW_DESKTOP_NOT_IMPLEMENTED));
+    IFC_RETURN(get_HasTransparentBackgroundImpl(pValue));
 
-    return E_NOTIMPL;
+    return S_OK;
 }
 
 _Check_return_ HRESULT DesktopWindowImpl::put_TransparentBackgroundImpl(_In_ BOOLEAN value)
 {
-    IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_WINDOW_DESKTOP_NOT_IMPLEMENTED));
+    IFC_RETURN(put_HasTransparentBackgroundImpl(value));
 
-    return E_NOTIMPL;
+    return S_OK;
 }
 
 _Check_return_ HRESULT DesktopWindowImpl::ShowImpl()
@@ -1742,8 +1770,30 @@ LRESULT DesktopWindowImpl::OnMessage(
             return LResultFromHResult(OnActivate(wParam, lParam));
         case WM_NCRBUTTONUP:
             return LResultFromHResult(OnNonClientRegionButtonUp(wParam, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
+        case WM_NCCALCSIZE:
+            if (m_hasTransparentBackground && wParam == TRUE)
+            {
+                return 0;
+            }
+            break;
+        case WM_NCHITTEST:
+            if (m_hasTransparentBackground)
+            {
+                LRESULT nonClientAreaResult = 0;
+                if (m_windowChrome && m_windowChrome->HandleMessage(uMsg, wParam, lParam, &nonClientAreaResult))
+                {
+                    return nonClientAreaResult;
+                }
+                return HTCLIENT;
+            }
+            break;
         case WM_ERASEBKGND:
         {
+            if (m_hasTransparentBackground || ((::GetWindowLongPtrW(m_hwnd.get(), GWL_EXSTYLE) & WS_EX_NOREDIRECTIONBITMAP) != 0))
+            {
+                return 1;
+            }
+
             Theming::Theme appTheme = Theming::Theme::None;
             ctl::ComPtr<xaml::IUIElement> content;
             if(!m_bIsClosed && SUCCEEDED(get_ContentImpl(&content)) && content)
@@ -2983,19 +3033,26 @@ _Check_return_ HRESULT DesktopWindowImpl::put_SystemBackdropImpl(_In_opt_ xaml::
 
 _Check_return_ HRESULT DesktopWindowImpl::SetXamlIslandRootBackground(_In_opt_ ABI::Windows::UI::Composition::ICompositionBrush* systemBackdropBrush, xaml::Media::ISystemBackdrop* systemBackdrop)
 {
+    m_hasSystemBackdrop = (systemBackdrop != nullptr) || (systemBackdropBrush != nullptr);
+    IFC_RETURN(UpdateXamlIslandRootTransparency());
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::UpdateXamlIslandRootTransparency()
+{
     ctl::ComPtr<DirectUI::XamlIslandRoot> xamlIslandRoot;
     ctl::ComPtr<xaml_hosting::IXamlIslandRoot> ixamlIslandRoot = m_desktopWindowXamlSource->GetXamlIslandRootNoRef();
     IFC_RETURN(ixamlIslandRoot.As(&xamlIslandRoot));
     CXamlIslandRoot* cXamlIslandRoot = static_cast<CXamlIslandRoot*>(xamlIslandRoot->GetHandle());
 
-    if (systemBackdrop || systemBackdropBrush)
+    if (m_hasTransparentBackground || m_hasSystemBackdrop)
     {
         // Mark the top-level window as the point where HostBackdrop should be captured
-        // in case the app uses DesktopAcrylic.
+        // in case the app uses DesktopAcrylic or transparent composition.
         IFC_RETURN(Theming_TryEnableHostBackdropBrush(m_hwnd.get()));
 
-        // Remove solid color background - we need transparency for system backdrop to show through. Note that in-app
-        // acrylic will now blend against a transparent background and look wrong.
+        // Remove solid color background so transparent content or system backdrop can show through.
         cXamlIslandRoot->SetHasTransparentBackground(true);
     }
     else
@@ -3005,4 +3062,57 @@ _Check_return_ HRESULT DesktopWindowImpl::SetXamlIslandRootBackground(_In_opt_ A
     }
 
     return S_OK;
+}
+
+void DesktopWindowImpl::ApplyBorderlessTransparencyStyle(bool enable)
+{
+    const HWND hwnd = m_hwnd.get();
+    if (!hwnd)
+    {
+        return;
+    }
+
+    const LONG_PTR currentStyle = ::GetWindowLongPtrW(hwnd, GWL_STYLE);
+
+    if (enable)
+    {
+        if (!m_savedWindowStyle.has_value())
+        {
+            m_savedWindowStyle = currentStyle;
+        }
+
+        constexpr LONG_PTR frameMask = WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU;
+        const LONG_PTR borderlessStyle = (currentStyle & ~frameMask) | WS_POPUP;
+        ::SetWindowLongPtrW(hwnd, GWL_STYLE, borderlessStyle);
+
+        const MARGINS margins = { -1, -1, -1, -1 };
+        ::DwmExtendFrameIntoClientArea(hwnd, &margins);
+
+        const COLORREF borderColor = DWMWA_COLOR_NONE;
+        ::DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &borderColor, sizeof(borderColor));
+    }
+    else
+    {
+        if (m_savedWindowStyle.has_value())
+        {
+            const LONG_PTR restoredStyle = (*m_savedWindowStyle & ~WS_VISIBLE) | (currentStyle & WS_VISIBLE);
+            ::SetWindowLongPtrW(hwnd, GWL_STYLE, restoredStyle);
+            m_savedWindowStyle.reset();
+        }
+
+        const MARGINS margins = { 0, 0, 0, 0 };
+        ::DwmExtendFrameIntoClientArea(hwnd, &margins);
+
+        const COLORREF borderColor = DWMWA_COLOR_DEFAULT;
+        ::DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &borderColor, sizeof(borderColor));
+    }
+
+    ::SetWindowPos(
+        hwnd,
+        nullptr,
+        0,
+        0,
+        0,
+        0,
+        SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }

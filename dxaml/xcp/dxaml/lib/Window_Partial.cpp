@@ -202,6 +202,20 @@ _Check_return_ HRESULT Window::put_PlacementIdImpl(_In_opt_ HSTRING value)
     return S_OK;
 }
 
+_Check_return_ HRESULT Window::get_HasTransparentBackgroundImpl(_Out_ BOOLEAN* pValue)
+{
+    IFC_RETURN(CheckThread());
+    IFC_RETURN(m_spWindowImpl->get_HasTransparentBackgroundImpl(pValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::put_HasTransparentBackgroundImpl(_In_ BOOLEAN value)
+{
+    IFC_RETURN(CheckThread());
+    IFC_RETURN(m_spWindowImpl->put_HasTransparentBackgroundImpl(value));
+    return S_OK;
+}
+
 IFACEMETHODIMP Window::add_Activated(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
 {
     IFC_RETURN(m_spWindowImpl->add_Activated(pHandler, pToken));
