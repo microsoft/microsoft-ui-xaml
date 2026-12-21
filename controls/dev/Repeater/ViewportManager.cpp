@@ -44,7 +44,10 @@ namespace
             lastUnfulfilled != 0.0f &&
             ((pending > 0.0f) != (lastUnfulfilled > 0.0f)) &&
             std::abs(pending + lastUnfulfilled) <= PendingViewportShiftTolerance;
-        lastUnfulfilled = reversing ? 0.0f : pending;
+        // Keep the latest unfulfilled delta across passes so an alternating two-axis cycle
+        // remains suppressed while the other axis drives another measure pass; OnOwnerArranged
+        // clears history once both axes settle.
+        lastUnfulfilled = pending;
         return !reversing;
     }
 }
@@ -723,8 +726,10 @@ void ViewportManager::OnLayoutUpdated(winrt::IInspectable const& sender, winrt::
                 // Suppressed reversal of the previous LayoutUpdated contribution: apply the
                 // reversing delta regardless of the sign of the running total (e.g. +80, -40, +40
                 // returns current from +40 back to +80) and snap near-zero residuals to 0.
+                // Keep lastContribution = pending so a subsequent pass driven by the other axis
+                // can still reconcile if this axis reverses back again.
                 const float combined = current + pending;
-                lastContribution = 0.0f;
+                lastContribution = pending;
                 return std::abs(combined) <= PendingViewportShiftTolerance ? 0.0f : combined;
             }
             return current;
@@ -1064,13 +1069,39 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
     const bool xShifted = std::abs(m_visibleWindow.X - prevVisibleWindowOrigin.X) > ViewportRoundingTolerance;
     const bool yShifted = std::abs(m_visibleWindow.Y - prevVisibleWindowOrigin.Y) > ViewportRoundingTolerance;
 
+    bool suppressedUnshiftableReversal = false;
     if (m_pendingViewportShift != emptyPoint)
     {
+        const float pendingX = m_pendingViewportShift.X;
+        const float pendingY = m_pendingViewportShift.Y;
+
         // When the scroller did not move an axis (e.g., ScrollPresenter skips anchoring during Animation,
         // or anchoring is disabled), break equal-and-opposite extent oscillations across a realization edge.
-        const bool xNeedsMeasure = ConsumeAxisPendingShift(m_pendingViewportShift.X, xShifted, m_lastUnfulfilledViewportShift.X);
-        const bool yNeedsMeasure = ConsumeAxisPendingShift(m_pendingViewportShift.Y, yShifted, m_lastUnfulfilledViewportShift.Y);
-        m_lastUnshiftableShiftContribution = {};
+        const bool xNeedsMeasure = ConsumeAxisPendingShift(pendingX, xShifted, m_lastUnfulfilledViewportShift.X);
+        const bool yNeedsMeasure = ConsumeAxisPendingShift(pendingY, yShifted, m_lastUnfulfilledViewportShift.Y);
+
+        // If a stationary reversal cancels retained LayoutUpdated unshiftable compensation, reconcile
+        // that axis here without letting the m_unshiftableShift reset below re-trigger the cycle.
+        if (!xShifted && !xNeedsMeasure && pendingX != 0.0f && m_lastUnshiftableShiftContribution.X != 0.0f)
+        {
+            const float combinedX = m_unshiftableShift.X + pendingX;
+            const float reconciledX = std::abs(combinedX) <= PendingViewportShiftTolerance ? 0.0f : combinedX;
+            SetUnshiftableShift(reconciledX, m_unshiftableShift.Y);
+            m_lastUnshiftableShiftContribution.X = pendingX;
+            suppressedUnshiftableReversal = true;
+        }
+        if (!yShifted && !yNeedsMeasure && pendingY != 0.0f && m_lastUnshiftableShiftContribution.Y != 0.0f)
+        {
+            const float combinedY = m_unshiftableShift.Y + pendingY;
+            const float reconciledY = std::abs(combinedY) <= PendingViewportShiftTolerance ? 0.0f : combinedY;
+            SetUnshiftableShift(m_unshiftableShift.X, reconciledY);
+            m_lastUnshiftableShiftContribution.Y = pendingY;
+            suppressedUnshiftableReversal = true;
+        }
+        if (!suppressedUnshiftableReversal)
+        {
+            m_lastUnshiftableShiftContribution = {};
+        }
 
         ResetPendingViewportShift();
         if (xNeedsMeasure || yNeedsMeasure)
@@ -1081,8 +1112,11 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
 
     if (m_unshiftableShift != emptyPoint)
     {
-        ResetUnshiftableShift();
-        invalidateMeasure = true;
+        if (!suppressedUnshiftableReversal)
+        {
+            ResetUnshiftableShift();
+            invalidateMeasure = true;
+        }
     }
 
     if (m_visibleWindow == emptyRect && m_layoutExtent != emptyRect)

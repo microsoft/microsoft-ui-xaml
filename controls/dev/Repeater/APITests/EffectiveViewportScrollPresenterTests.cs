@@ -1382,6 +1382,80 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Content.UpdateLayout();
                     Verify.IsGreaterThanOrEqual(xMeasures, 2, $"Horizontal collapse after settling must run follow-up measure (observed {xMeasures}).");
                 }
+
+                // 5. Two-axis alternating oscillation on a repeater inset 20 DIPs on both axes:
+                //    (0,0) -> (-40,-80) -> (0,-40) -> (-40,-80)... must break cleanly rather than alternating
+                //    (false,true)/(true,false) forever across passes driven by the other axis.
+                {
+                    int step = 0;
+                    var layout = new MockVirtualizingLayout
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            if (context.RealizationRect.Height > 0 && context.RealizationRect.Width > 0)
+                            {
+                                step++;
+                                context.LayoutOrigin = (step % 2 == 1) ? new Point(-40, -80) : new Point(0, -40);
+                            }
+                            return new Size(600, 600);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                    };
+                    var repeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout };
+                    var grid = new Grid { Margin = new Thickness(20, 20, 0, 0) };
+                    grid.Children.Add(repeater);
+                    Content = new ScrollPresenter { Width = 300, Height = 300, ContentOrientation = ScrollingContentOrientation.Both, Content = grid };
+                    Content.UpdateLayout();
+                    Verify.IsLessThanOrEqual(step, 4, $"Two-axis alternating oscillation must break cleanly (observed {step}).");
+                }
+
+                // 6. Mixed LayoutUpdated (+40 under a header) followed by a stationary EffectiveViewportChanged (-40)
+                //    must reconcile retained m_unshiftableShift without triggering another measure pass.
+                {
+                    int step = 0;
+                    double lastRealizationY = double.NaN;
+                    var header = new Border { Height = 20, UseLayoutRounding = false };
+                    var layout = new MockVirtualizingLayout
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            lastRealizationY = context.RealizationRect.Y;
+                            if (context.RealizationRect.Height > 0)
+                            {
+                                step++;
+                                if (step == 1)
+                                {
+                                    context.LayoutOrigin = new Point(0, -40);
+                                }
+                                else if (step == 2)
+                                {
+                                    context.LayoutOrigin = new Point(0, 0);
+                                    // Trigger a sub-tolerance (< 0.01 DIP) stationary EffectiveViewportChanged
+                                    // while -40 is pending so OnEffectiveViewportChanged consumes the reversal.
+                                    header.Height = 20.005;
+                                }
+                                else
+                                {
+                                    context.LayoutOrigin = new Point(0, 0);
+                                }
+                            }
+                            return new Size(200, 600);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                    };
+                    var repeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout, UseLayoutRounding = false };
+                    var panel = new StackPanel { UseLayoutRounding = false };
+                    panel.Children.Add(header);
+                    panel.Children.Add(repeater);
+                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
+                    Content.UpdateLayout();
+                    Verify.AreEqual(2, step, $"Mixed LayoutUpdated/EffectiveViewportChanged reversal must settle without a 3rd measure (observed {step}).");
+
+                    repeater.InvalidateMeasure();
+                    Content.UpdateLayout();
+                    Verify.IsLessThan(Math.Abs(lastRealizationY - (-20.0)), 1.5,
+                        $"Mixed-callback reversal must reconcile retained compensation back to Y=-20 (observed {lastRealizationY}).");
+                }
             });
         }
 
