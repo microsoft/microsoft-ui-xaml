@@ -61,11 +61,15 @@ def _as_failure(item) -> TestFailure:
 def classify_run(run: ValidationRun, infra_signatures=None) -> str:
     """Return build | test | infra for a failed run. Unclear failures are product (test)."""
     run = _as_run(run)
-    if run.infraReason or run.failureType == FAILURE_INFRA:
-        return FAILURE_INFRA
     patterns = [re.compile(p, re.IGNORECASE) for p in (
         DEFAULT_INFRA_SIGNATURES if infra_signatures is None else infra_signatures)]
     messages = [f.get("message", "") if isinstance(f, dict) else f.message for f in run.failures]
+    if run.infraReason or run.failureType == FAILURE_INFRA:
+        # A concrete test failure is product evidence even when another job of the run had an infra problem
+        # (for example a transient service error in one shard while another shard reports the failing test).
+        if run.failures and not run.buildErrors and not any(p.search(m or "") for p in patterns for m in messages):
+            return FAILURE_TEST
+        return FAILURE_INFRA
     messages += [e.get("message", "") for e in run.buildErrors]
     if any(p.search(m or "") for p in patterns for m in messages):
         return FAILURE_INFRA
