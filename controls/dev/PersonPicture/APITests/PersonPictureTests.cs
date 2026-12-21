@@ -339,28 +339,44 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // Verify an earlier ImageOpened handler releasing the PersonPicture mid-dispatch does not crash.
                 using (var detachedOpened = new AutoResetEvent(false))
                 {
-                    RunOnUIThread.Execute(() =>
+                    BitmapImage sharedBitmap = null;
+                    RoutedEventHandler onDetachedOpened = null;
+                    try
                     {
-                        var validAssetPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Assets", "rating_set.png"));
-                        var sharedBitmap = new BitmapImage { DecodePixelWidth = 32 };
-                        sharedBitmap.ImageOpened += (_, _) =>
+                        RunOnUIThread.Execute(() =>
                         {
-                            Content = null;
-                            GC.Collect();
-                            GC.WaitForPendingFinalizers();
-                            GC.Collect();
-                            detachedOpened.Set();
-                        };
-                        var transient = new PersonPicture
+                            var validAssetPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Assets", "rating_set.png"));
+                            sharedBitmap = new BitmapImage { DecodePixelWidth = 32 };
+                            onDetachedOpened = (_, _) =>
+                            {
+                                Content = null;
+                                GC.Collect();
+                                GC.WaitForPendingFinalizers();
+                                GC.Collect();
+                                detachedOpened.Set();
+                            };
+                            sharedBitmap.ImageOpened += onDetachedOpened;
+                            var transient = new PersonPicture
+                            {
+                                Initials = "DR",
+                                ProfilePicture = sharedBitmap
+                            };
+                            Content = transient;
+                            Content.UpdateLayout();
+                            sharedBitmap.UriSource = new Uri(validAssetPath);
+                        });
+                        Verify.IsTrue(detachedOpened.WaitOne(TimeSpan.FromSeconds(10)), "Shared BitmapImage should complete dispatch cleanly after earlier handler releases PersonPicture.");
+                    }
+                    finally
+                    {
+                        RunOnUIThread.Execute(() =>
                         {
-                            Initials = "DR",
-                            ProfilePicture = sharedBitmap
-                        };
-                        Content = transient;
-                        Content.UpdateLayout();
-                        sharedBitmap.UriSource = new Uri(validAssetPath);
-                    });
-                    Verify.IsTrue(detachedOpened.WaitOne(TimeSpan.FromSeconds(10)), "Shared BitmapImage should complete dispatch cleanly after earlier handler releases PersonPicture.");
+                            if (sharedBitmap != null && onDetachedOpened != null)
+                            {
+                                sharedBitmap.ImageOpened -= onDetachedOpened;
+                            }
+                        });
+                    }
                 }
 
                 // Verify SvgImageSource Opened collapses initials and OpenFailed keeps initials visible.
@@ -369,42 +385,65 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     PersonPicture svgPersonPicture = null;
                     TextBlock svgInitials = null;
-                    RunOnUIThread.Execute(() =>
+                    SvgImageSource validSvg = null;
+                    SvgImageSource invalidSvg = null;
+                    global::Windows.Foundation.TypedEventHandler<SvgImageSource, SvgImageSourceOpenedEventArgs> onSvgOpened = null;
+                    global::Windows.Foundation.TypedEventHandler<SvgImageSource, SvgImageSourceFailedEventArgs> onSvgFailed = null;
+                    try
                     {
-                        var validSvgPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Assets", "libre-camera-panorama.svg"));
-                        Verify.IsTrue(File.Exists(validSvgPath), $"Expected SVG test asset at {validSvgPath}.");
-                        var validSvg = new SvgImageSource();
-                        validSvg.Opened += (_, _) => svgOpened.Set();
-                        validSvg.UriSource = new Uri(validSvgPath);
-                        svgPersonPicture = new PersonPicture
+                        RunOnUIThread.Execute(() =>
                         {
-                            Initials = "SV",
-                            ProfilePicture = validSvg
-                        };
-                        Content = svgPersonPicture;
-                        Content.UpdateLayout();
-                        svgInitials = (TextBlock)VisualTreeUtils.FindVisualChildByName(svgPersonPicture, "InitialsTextBlock");
-                        Verify.IsNotNull(svgInitials);
-                        Verify.AreEqual(Visibility.Visible, svgInitials.Visibility, "Initials should stay visible while SvgImageSource is pending.");
-                    });
-                    Verify.IsTrue(svgOpened.WaitOne(TimeSpan.FromSeconds(10)), "Valid SvgImageSource should raise Opened.");
+                            var validSvgPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Assets", "libre-camera-panorama.svg"));
+                            Verify.IsTrue(File.Exists(validSvgPath), $"Expected SVG test asset at {validSvgPath}.");
+                            validSvg = new SvgImageSource();
+                            onSvgOpened = (_, _) => svgOpened.Set();
+                            validSvg.Opened += onSvgOpened;
+                            validSvg.UriSource = new Uri(validSvgPath);
+                            svgPersonPicture = new PersonPicture
+                            {
+                                Initials = "SV",
+                                ProfilePicture = validSvg
+                            };
+                            Content = svgPersonPicture;
+                            Content.UpdateLayout();
+                            svgInitials = (TextBlock)VisualTreeUtils.FindVisualChildByName(svgPersonPicture, "InitialsTextBlock");
+                            Verify.IsNotNull(svgInitials);
+                            Verify.AreEqual(Visibility.Visible, svgInitials.Visibility, "Initials should stay visible while SvgImageSource is pending.");
+                        });
+                        Verify.IsTrue(svgOpened.WaitOne(TimeSpan.FromSeconds(10)), "Valid SvgImageSource should raise Opened.");
 
-                    RunOnUIThread.Execute(() =>
-                    {
-                        Verify.AreEqual(Visibility.Collapsed, svgInitials.Visibility, "Initials should collapse once SvgImageSource raises Opened.");
-                        var invalidSvg = new SvgImageSource();
-                        invalidSvg.OpenFailed += (_, _) => svgFailed.Set();
-                        invalidSvg.UriSource = new Uri("ms-appx:///Assets/NonExistentPersonPicture.svg");
-                        svgPersonPicture.ProfilePicture = invalidSvg;
-                        Content.UpdateLayout();
-                        Verify.AreEqual(Visibility.Visible, svgInitials.Visibility, "Initials should restore immediately when switching to an unloaded SvgImageSource.");
-                    });
-                    Verify.IsTrue(svgFailed.WaitOne(TimeSpan.FromSeconds(10)), "Invalid SvgImageSource should raise OpenFailed.");
+                        RunOnUIThread.Execute(() =>
+                        {
+                            Verify.AreEqual(Visibility.Collapsed, svgInitials.Visibility, "Initials should collapse once SvgImageSource raises Opened.");
+                            invalidSvg = new SvgImageSource();
+                            onSvgFailed = (_, _) => svgFailed.Set();
+                            invalidSvg.OpenFailed += onSvgFailed;
+                            invalidSvg.UriSource = new Uri("ms-appx:///Assets/NonExistentPersonPicture.svg");
+                            svgPersonPicture.ProfilePicture = invalidSvg;
+                            Content.UpdateLayout();
+                            Verify.AreEqual(Visibility.Visible, svgInitials.Visibility, "Initials should restore immediately when switching to an unloaded SvgImageSource.");
+                        });
+                        Verify.IsTrue(svgFailed.WaitOne(TimeSpan.FromSeconds(10)), "Invalid SvgImageSource should raise OpenFailed.");
 
-                    RunOnUIThread.Execute(() =>
+                        RunOnUIThread.Execute(() =>
+                        {
+                            Verify.AreEqual(Visibility.Visible, svgInitials.Visibility, "Initials should remain visible after SvgImageSource OpenFailed.");
+                        });
+                    }
+                    finally
                     {
-                        Verify.AreEqual(Visibility.Visible, svgInitials.Visibility, "Initials should remain visible after SvgImageSource OpenFailed.");
-                    });
+                        RunOnUIThread.Execute(() =>
+                        {
+                            if (validSvg != null && onSvgOpened != null)
+                            {
+                                validSvg.Opened -= onSvgOpened;
+                            }
+                            if (invalidSvg != null && onSvgFailed != null)
+                            {
+                                invalidSvg.OpenFailed -= onSvgFailed;
+                            }
+                        });
+                    }
                 }
             }
             finally
