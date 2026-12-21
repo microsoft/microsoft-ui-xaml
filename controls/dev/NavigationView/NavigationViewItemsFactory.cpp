@@ -54,18 +54,15 @@ winrt::UIElement NavigationViewItemsFactory::GetElementCore(winrt::ElementFactor
     // Element is already of expected type, just return it
     if (auto const newItem = newContent.try_as<winrt::NavigationViewItemBase>())
     {
-        // When reusing a recycled data-bound container from the pool, disconnect old compiled bindings
-        // and clear stale IsSelected before ViewManager runs ProcessBindings for the new data item.
-        // This preserves TwoWay {x:Bind IsSelected} (old listeners are detached before reset and new
-        // bindings run right after GetElement) while preventing recycled IsSelected=true from leaking.
+        // When reusing a recycled data-bound container from the pool that has neither a classic {Binding}
+        // nor compiled {x:Bind} (where IDataTemplateComponent::Recycle only releases source listeners and
+        // leaves target-to-source TwoWay callbacks pointing at the previous dataRoot until ProcessBindings),
+        // clear stale IsSelected before ViewManager prepares the container for the new data item.
         if (newItem != args.Data() &&
             ItemsRepeater::TryGetVirtualizationInfo(newItem) &&
-            !newItem.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()))
+            !newItem.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()) &&
+            !CachedVisualTreeHelpers::GetDataTemplateComponent(newItem))
         {
-            if (auto extension = CachedVisualTreeHelpers::GetDataTemplateComponent(newItem))
-            {
-                extension.Recycle();
-            }
             if (newItem.IsSelected())
             {
                 newItem.IsSelected(false);

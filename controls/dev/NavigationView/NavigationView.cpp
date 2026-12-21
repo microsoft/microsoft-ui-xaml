@@ -1373,7 +1373,22 @@ void NavigationView::OnRepeaterElementPrepared(const winrt::ItemsRepeater& ir, c
             // nor fires spurious selection-model updates, while preserving both {Binding} and compiled {x:Bind}
             // IsSelected bindings (recycled stale IsSelected is already cleared in GetElementCore before ProcessBindings).
             const bool isInMenuTree = IsContainerInMenuItemsTree(nvi);
-            auto selectionState = isInMenuTree ? ComputePreparedContainerSelectionState(nvi, ir, args.Index()) : PreparedContainerSelectionState{};
+            auto computeFreshSelectionState = [&]()
+            {
+                if (!isInMenuTree)
+                {
+                    return PreparedContainerSelectionState{};
+                }
+                const auto genBefore = m_selectionChangeGeneration;
+                auto state = ComputePreparedContainerSelectionState(nvi, ir, args.Index());
+                if (m_selectionChangeGeneration != genBefore)
+                {
+                    // Recompute once if a source callback (e.g. GetAt/IndexOf) redirected selection mid-query.
+                    state = ComputePreparedContainerSelectionState(nvi, ir, args.Index());
+                }
+                return state;
+            };
+            auto selectionState = computeFreshSelectionState();
 
             if (item && item != nvi && isInMenuTree && !nvi.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()))
             {
@@ -1387,7 +1402,7 @@ void NavigationView::OnRepeaterElementPrepared(const winrt::ItemsRepeater& ir, c
                     nvi.IsSelected(selectionState.isSelected);
                     if (m_selectionChangeGeneration != generation)
                     {
-                        selectionState = ComputePreparedContainerSelectionState(nvi, ir, args.Index());
+                        selectionState = computeFreshSelectionState();
                     }
                 }
             }
