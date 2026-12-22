@@ -171,20 +171,48 @@ def handle_webhook(store, event: str, payload: dict, teams, owners, now, repo="m
     if cmd is None:
         return 202, {"ignored": "unparsed"}
     # Claim the comment before acting so webhook delivery, its retries and comment polling run a command once.
-    if comment.get("id") is not None:
+    claimed = comment.get("id") is not None
+    if claimed:
         from .store import ConflictError
 
         try:
             store.create("comments", str(comment["id"]), {"at": utc_iso(now), "actor": actor})
         except ConflictError:
             return 202, {"ignored": "already handled"}
+
+    def outcome(result, **extra):
+        # The claim carries the outcome so the dashboard can show exactly what happened to this comment. Reporting
+        # only: a failed write leaves the row unconfirmed and must not stop the poll before queued requests drain.
+        if not claimed:
+            return
+        try:
+            store.update("comments", str(comment["id"]), lambda v: dict(v, action=cmd.name, result=result, **extra))
+        except Exception as error:
+            print(f"##vso[task.logissue type=warning]comment {comment['id']}: could not record outcome "
+                  f"{result}: {str(error)[:200]}")
+
     allowed, reason = commands.authorize(cmd, actor, teams, owners)
     if not allowed:
         audit.record(store, AuditEntry(at=utc_iso(now), actor=actor, action=cmd.name, reason=reason,
-                                       source="github-comment", result="denied"))
+                                       source="github-comment", result="denied",
+                                       details={"commentId": comment.get("id")}))
+        outcome("denied")
         return 200, {"denied": reason}
-    entry = commands.apply_command(cmd, actor, store, now)
+    try:
+        entry = commands.apply_command(cmd, actor, store, now)
+    except Exception:
+        outcome("error")
+        raise
+    # Finish the request handoff before reporting: a retry skips this claimed comment, so a failed status write
+    # must not leave a queued PR command without its PR.
+    request_key = entry.details.get("requestKey")
     issue = payload.get("issue") or {}
-    if issue.get("pull_request") and entry.details.get("requestKey"):
-        store.update("requests", entry.details["requestKey"], lambda v: dict(v, pr=issue.get("number")))
+    if issue.get("pull_request") and request_key:
+        store.update("requests", request_key, lambda v: dict(v, pr=issue.get("number")))
+    # A queued command is only requested here; the Promotion Monitor runs it later and records the result on the
+    # request, which the dashboard follows through `requestKey`.
+    if request_key:
+        outcome("queued", requestKey=request_key)
+    else:
+        outcome("ok")
     return 200, {"ok": True, "audit": entry.to_dict()}

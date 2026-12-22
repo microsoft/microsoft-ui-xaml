@@ -915,6 +915,55 @@ def cmd_merge_gate(args):
 HEALTH_CHECKS = ("teams", "store", "github")
 
 
+def cmd_dashboard_publish(args):
+    """Collect live status (GitHub, Azure DevOps, git) and render it into the Azure DevOps staging dashboard."""
+    from urllib.parse import quote
+    from . import dashboard_ado
+    from .clients import _Http
+    from .dashboard_live import LiveCollector
+
+    project_url = args.ado_url or (os.environ.get("SYSTEM_COLLECTIONURI", "").rstrip("/") + "/"
+                                   + quote(os.environ.get("SYSTEM_TEAMPROJECT", "")))
+    github_token = os.environ.get("GATEKEEPER_TOKEN") or os.environ.get("GITHUB_TOKEN", "")
+    ado_token = os.environ.get("SYSTEM_ACCESSTOKEN") or os.environ.get("ADO_TOKEN", "")
+    if not (args.dashboard_id and project_url.strip("/") and github_token and ado_token):
+        print("dashboard-publish needs --dashboard-id (STAGING_DASHBOARD_ID), the Azure DevOps project URL, a GitHub "
+              "token (GATEKEEPER_TOKEN or GITHUB_TOKEN) and an Azure DevOps token (SYSTEM_ACCESSTOKEN or ADO_TOKEN)")
+        return 2
+    issue = int(args.tracking_issue) if str(args.tracking_issue).isdigit() else None
+    # The recorded state (stall, freeze, kill switch) and the command audit need the state store; without it the
+    # dashboard infers the state from the runs and labels it as inferred.
+    store = _store(args) if (args.store or os.environ.get("AGENT_STAGING_STORE")) else None
+    collector = LiveCollector(args.repo, project_url, lambda: github_token, lambda: ado_token, _git_dir(), issue,
+                              store=store)
+    snapshot = collector.collect()
+    github = f"https://github.com/{args.repo}"
+    try:  # collect() already reported a failing definition lookup; publish without the link
+        validation_id = collector.definition("validation")
+    except Exception:
+        validation_id = None
+    links = {"pipelines": f"{project_url}/_build?definitionScope=%5CAgentStaging",
+             "validationRuns": f"{project_url}/_build?definitionId={validation_id}" if validation_id else "",
+             "prs": f"{github}/pulls?q=is%3Apr+base%3A{quote(STAGING_BRANCH, safe='')}",
+             "trackingIssue": f"{github}/issues/{issue}" if issue else "",
+             "docs": f"{github}/tree/{STAGING_BRANCH}/docs/agent-staging", "github": github,
+             "prSearch": f"{github}/pulls?q=" + quote(f"is:pr base:{STAGING_BRANCH}")}
+    crons = dashboard_ado.read_crons(Path(__file__).resolve().parents[1])
+    sections = dashboard_ado.render_sections(snapshot, links, crons)
+    for error in snapshot["errors"]:
+        print(f"##vso[task.logissue type=warning]dashboard source: {error}")
+    if args.dry_run:
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8")  # the sections use emoji; Windows consoles default to cp1252
+        for name, text in sections.items():
+            print(f"===== {name}\n{text}\n")
+        return 0
+    http = _Http({"Authorization": f"Bearer {ado_token}", "Accept": "application/json"})
+    result = dashboard_ado.publish(http, project_url, args.dashboard_id, sections, args.dashboard_team)
+    print(f"published {len(sections)} sections; status {snapshot['status']}; dashboard eTag {result.get('eTag')}")
+    return 0
+
+
 def cmd_health_check(args):
     """Post a test card to Teams and read/write the state store and GitHub; exit 1 if any selected check fails."""
     from . import notify
@@ -1485,6 +1534,13 @@ def build_parser():
     p = sub.add_parser("health-check"); p.add_argument("--checks", default=",".join(HEALTH_CHECKS))
     p.add_argument("--url", default="", help="pipeline run URL for the test card")
     p.set_defaults(func=cmd_health_check)
+    p = sub.add_parser("dashboard-publish", help="render live status into the Azure DevOps staging dashboard")
+    p.add_argument("--dashboard-id", default=os.environ.get("STAGING_DASHBOARD_ID", ""))
+    p.add_argument("--ado-url", default="", help="https://dev.azure.com/<org>/<project> (default: this pipeline's)")
+    p.add_argument("--tracking-issue", default=os.environ.get("STAGING_TRACKING_ISSUE", ""))
+    p.add_argument("--dashboard-team", default=os.environ.get("STAGING_DASHBOARD_TEAM", ""),
+                   help="team that owns the dashboard (empty: a project dashboard)")
+    p.set_defaults(func=cmd_dashboard_publish)
     p = sub.add_parser("rank-suspects"); p.add_argument("--input", required=True); p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_rank_suspects)
     p = sub.add_parser("merge-queue"); p.set_defaults(func=cmd_merge_queue)
