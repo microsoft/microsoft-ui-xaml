@@ -349,6 +349,9 @@ namespace winrt::BindTestbed::implementation
         // Fields for two-way binding target update state.
         TwoWayTargetUpdateState<::winrt::Windows::Foundation::IReference<double>> twoWayState_obj5_NullableDoubleDP{};
 
+        // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+        uint32_t updateNumber_Model_NullableDoublePropertyDP{};
+
         bool TryGet_Model_NullableDoublePropertyDP(::winrt::Windows::Foundation::IReference<double>& val)
         {
             ::winrt::BindTestbedModel::DataModel obj{nullptr};
@@ -487,11 +490,15 @@ namespace winrt::BindTestbed::implementation
 
         void Update_Model_NullableDoublePropertyDP(::winrt::Windows::Foundation::IReference<double> obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_Model_NullableDoublePropertyDP;
                 Update_Model_M_FunctionReturningNullableDouble_2231344659(phase);
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // NullableTests.xaml line 40
-                SetTwoWay_5_NullableDoubleDP(obj5, obj);
+                if (updateNumber == updateNumber_Model_NullableDoublePropertyDP)
+                {
+                    // NullableTests.xaml line 40
+                    SetTwoWay_5_NullableDoubleDP(obj5, obj);
+                }
             }
         }
 

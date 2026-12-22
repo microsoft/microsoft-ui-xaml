@@ -24,7 +24,7 @@ namespace UnitTests
             _testHelper = new TestHelper();
         }
 
-        private string GeneratePageCode(string innerXaml, CodeGenLanguage language, string extraNamespaces = "")
+        private string GeneratePageCode(string innerXaml, CodeGenLanguage language, string extraNamespaces = "", bool enableDiagnostics = false)
         {
             string page = $@"
 <Page x:Class='LibManagedDll.TwoWayEnumBindingPage'
@@ -36,6 +36,7 @@ namespace UnitTests
 </Page>";
 
             var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "TwoWayBindingReentrancy");
+            context.ProjectInfo.ShouldGenerateDisableXBind = enableDiagnostics;
             DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime | SchemaMode.LoadUserDll);
             List<FileNameAndContentPair> pairs = _testHelper.GenerateCodeBehind(
                 context, new List<string> { page }, schema, language);
@@ -402,6 +403,22 @@ namespace LibManagedDll
         }
     }
 
+    public class TwoWayModel : System.ComponentModel.INotifyPropertyChanged
+    {
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+        private string _name;
+        public string Name
+        {
+            get => _name;
+            set
+            {
+                _name = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Name)));
+            }
+        }
+    }
+
     public partial class TwoWayEnumBindingPage : Microsoft.UI.Xaml.Controls.Page, System.ComponentModel.INotifyPropertyChanged
     {
         public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
@@ -456,6 +473,8 @@ namespace LibManagedDll
             new Microsoft.UI.Xaml.DependencyProperty(""CustomStruct"");
         public static readonly Microsoft.UI.Xaml.DependencyProperty SelectedItemObjectProperty =
             new Microsoft.UI.Xaml.DependencyProperty(""SelectedItemObject"");
+        public static readonly Microsoft.UI.Xaml.DependencyProperty ModelProperty =
+            new Microsoft.UI.Xaml.DependencyProperty(""Model"");
 
         public int SelectedEnumSetCount { get; private set; }
         public int PeerEnumSetCount { get; private set; }
@@ -535,6 +554,14 @@ namespace LibManagedDll
                 SetValue(SelectedItemObjectProperty, value);
             }
         }
+
+        public TwoWayModel Model
+        {
+            get => (TwoWayModel)GetValue(ModelProperty);
+            set => SetValue(ModelProperty, value);
+        }
+
+        public string SameText(string text) => text;
 
         public string FormatAmount(int amount) => $""${amount}.00"";
 
@@ -959,6 +986,66 @@ public static class Harness
         }
 
         [TestMethod]
+        public void TwoWayBinding_SourceChangedWhileChildPathTargetIsSet_ParentPathTargetGetsTheNewValue()
+        {
+            RunCompiledScenario(
+                "<StackPanel><ContentControl Content='{x:Bind Code.Length, Mode=OneWay}'/><TextBox Text='{x:Bind Code, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/></StackPanel>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var length = new ContentControl();
+                var code = new TextBox();
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, length);
+                bindings.Connect(3, code);
+                page.RaiseLoading();
+
+                // An update of Code sets the targets of Code.Length first.
+                length.RegisterPropertyChangedCallback(ContentControl.ContentProperty, (s, dp) => { if (page.Code == ""A"") page.Code = ""BB""; });
+                page.Code = ""A"";
+
+                if (page.Code != ""BB"" || code.Text != ""BB"" || !Equals(length.Content, 2))
+                    throw new Exception($""Expected 'BB' with length 2, got source='{page.Code}', target='{code.Text}', length={length.Content}"");");
+        }
+
+        [TestMethod]
+        [DataRow("{x:Bind Model.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=none}")]
+        [DataRow("{x:Bind SameText(Model.Name), Mode=OneWay, FallbackValue=none}")]
+        public void TwoWayBinding_SourceChangedWhileFallbackValueIsSet_SecondTargetGetsTheNewValue(string firstBinding)
+        {
+            RunCompiledScenario(
+                $@"<StackPanel>
+                    <TextBox Text='{firstBinding}'/>
+                    <TextBox Text='{{x:Bind Model.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=none}}'/>
+                </StackPanel>",
+                @"
+                var page = new TwoWayEnumBindingPage { Model = new TwoWayModel { Name = ""A"" } };
+                var first = new TextBox();
+                var second = new TextBox();
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, first);
+                bindings.Connect(3, second);
+                page.RaiseLoading();
+
+                string trigger = null;
+                TwoWayModel replacement = null;
+                first.RegisterPropertyChangedCallback(TextBox.TextProperty, (s, dp) => { if (first.Text == trigger) page.Model = replacement; });
+
+                // A value replaces the fallback while the fallback is being set.
+                trigger = ""none"";
+                replacement = new TwoWayModel { Name = ""B"" };
+                page.Model = null;
+                if (first.Text != ""B"" || second.Text != ""B"")
+                    throw new Exception($""Expected 'B' in both targets, got '{first.Text}' and '{second.Text}'"");
+
+                // The fallback replaces a value while the value is being set.
+                trigger = ""C"";
+                replacement = null;
+                page.Model = new TwoWayModel { Name = ""C"" };
+                if (first.Text != ""none"" || second.Text != ""none"")
+                    throw new Exception($""Expected the fallback in both targets, got '{first.Text}' and '{second.Text}'"");");
+        }
+
+        [TestMethod]
         public void TwoWayBinding_NestedForwardUpdateInSelectionChangedStillApplies()
         {
             RunCompiledScenario(
@@ -1344,10 +1431,19 @@ public static class Harness
                 AssertGenerated(code, @"SetTwoWay_2_Text_IsApiContractPresent_Windows_Foundation_UniversalApiContract_3");
                 AssertGenerated(code, @"SetTwoWay_2_Text_IsApiContractPresentNot_Windows_Foundation_UniversalApiContract_3");
 
+                string diagnosticsCode = GeneratePageCode(xaml, lang, conditionalNs, enableDiagnostics: true);
+                if (lang != CodeGenLanguage.CppWinRT) // It has no binding diagnostics.
+                {
+                    AssertGenerated(diagnosticsCode, @"isobj2Text_IsApiContractPresent_Windows_Foundation_UniversalApiContract_3Disabled");
+                    AssertGenerated(diagnosticsCode, @"isobj2Text_IsApiContractPresentNot_Windows_Foundation_UniversalApiContract_3Disabled");
+                }
+
                 if (lang == CodeGenLanguage.CSharp)
                 {
                     // Verify generated C# compiles cleanly with no duplicate field or method declarations.
-                    CompileGeneratedCSharpWithStubs(code, "public static class ConditionalHarness { public static void Run() {} }");
+                    const string harness = "public static class ConditionalHarness { public static void Run() {} }";
+                    CompileGeneratedCSharpWithStubs(code, harness);
+                    CompileGeneratedCSharpWithStubs(diagnosticsCode, harness);
                 }
             }
         }
@@ -1454,27 +1550,37 @@ public static class Harness
         }
 
         [TestMethod]
-        public void TwoWayBinding_SecondTargetOfASource_IsSkippedIfOutdated()
+        public void TwoWayBinding_TargetSetAfterAnotherOne_IsSkippedIfOutdated()
         {
             const string twoWay = "<Slider Value='{x:Bind SliderValue, Mode=TwoWay}'/>";
             const string oneWay = "<Slider Value='{x:Bind SliderValue, Mode=OneWay}'/>";
+            const string childPath = "<ContentControl Content='{x:Bind Model.Name.Length, Mode=OneWay}'/>";
+            const string withFallback = "<TextBox Text='{x:Bind Model.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=none}'/>";
 
+            // PATH is the path that both targets use, SETTER the method that sets the second target.
             foreach (var (language, start, check) in new[]
             {
-                (CodeGenLanguage.CSharp, @"int updateNumber = \+\+this\.updateNumber_SliderValue;", @"if \(updateNumber == this\.updateNumber_SliderValue\)\s*\{[^}]*SetTwoWay_3_Value"),
-                (CodeGenLanguage.CppWinRT, @"uint32_t const updateNumber = \+\+updateNumber_SliderValue;", @"if \(updateNumber == updateNumber_SliderValue\)\s*\{[^}]*SetTwoWay_3_Value"),
-                (CodeGenLanguage.Cpp, @"const unsigned int updateNumber = \+\+this->updateNumber_SliderValue;", @"if \(updateNumber == this->updateNumber_SliderValue\)\s*\{[^}]*SetTwoWay_3_Value"),
-                (CodeGenLanguage.VisualBasic, @"Me\.updateNumber_SliderValue \+= 1\s*Dim updateNumber As Long = Me\.updateNumber_SliderValue", @"If updateNumber = Me\.updateNumber_SliderValue Then\s*Me\.SetTwoWay_3_Value"),
+                (CodeGenLanguage.CSharp, @"int updateNumber = \+\+this\.updateNumber_PATH;", @"if \(updateNumber == this\.updateNumber_PATH\)\s*\{[^}]*SETTER\("),
+                (CodeGenLanguage.CppWinRT, @"uint32_t const updateNumber = \+\+updateNumber_PATH;", @"if \(updateNumber == updateNumber_PATH\)\s*\{[^}]*SETTER\("),
+                (CodeGenLanguage.Cpp, @"const unsigned int updateNumber = \+\+this->updateNumber_PATH;", @"if \(updateNumber == this->updateNumber_PATH\)\s*\{[^}]*SETTER\("),
+                (CodeGenLanguage.VisualBasic, @"Me\.updateNumber_PATH \+= 1\s*Dim updateNumber As Long = Me\.updateNumber_PATH", @"If updateNumber = Me\.updateNumber_PATH Then\s*Me\.SETTER\("),
             })
             {
                 foreach (string first in new[] { twoWay, oneWay })
                 {
                     string code = GeneratePageCode($"<StackPanel>{first}{twoWay}</StackPanel>", language);
-                    AssertGenerated(code, start);
-                    AssertGenerated(code, check);
+                    AssertGenerated(code, start.Replace("PATH", "SliderValue"));
+                    AssertGenerated(code, check.Replace("PATH", "SliderValue").Replace("SETTER", "SetTwoWay_3_Value"));
                 }
 
-                // Without a second target nothing can be outdated, and one-way bindings are generated as before.
+                // The targets of a child path are set first, so even the only target of the path itself can be outdated.
+                // Values and fallback values have to be numbered together, because each can replace the other one.
+                string nested = GeneratePageCode($"<StackPanel>{childPath}{withFallback}</StackPanel>", language);
+                AssertGenerated(nested, start.Replace("PATH", "Model_Name") + @"((?!updateNumber).)*Update_Model_Name_Length\(");
+                Assert.AreEqual(2, Regex.Matches(nested, start.Replace("PATH", "Model_Name")).Count, $"Expected a value and a fallback update for {language}:{Environment.NewLine}{nested}");
+                Assert.AreEqual(2, Regex.Matches(nested, check.Replace("PATH", "Model_Name").Replace("SETTER", "SetTwoWay_3_Text")).Count, $"Expected a check in both updates for {language}:{Environment.NewLine}{nested}");
+
+                // Without another target nothing can be outdated, and one-way bindings are generated as before.
                 foreach (string targets in new[] { twoWay, oneWay + oneWay })
                 {
                     string code = GeneratePageCode($"<StackPanel>{targets}</StackPanel>", language);
@@ -1850,6 +1956,13 @@ int main()
                 AssertGenerated(code, @"twoWayState_obj2_LibManagedDll_CustomAttachedRow_Row");
                 AssertGenerated(code, @"UpdateTwoWay_2_Microsoft_UI_Xaml_Controls_Grid_Row");
                 AssertGenerated(code, @"UpdateTwoWay_2_LibManagedDll_CustomAttachedRow_Row");
+
+                if (lang != CodeGenLanguage.CppWinRT) // It has no binding diagnostics.
+                {
+                    string diagnosticsCode = GeneratePageCode(xaml, lang, enableDiagnostics: true);
+                    AssertGenerated(diagnosticsCode, @"isobj2Microsoft_UI_Xaml_Controls_Grid_RowDisabled");
+                    AssertGenerated(diagnosticsCode, @"isobj2LibManagedDll_CustomAttachedRow_RowDisabled");
+                }
             }
         }
 

@@ -828,17 +828,20 @@ namespace BindTestbed
             }
             private void Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked(global::System.Boolean obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked;
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                 {
                     this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked_M_Equals_2609910045(phase);
                 }
-                int updateNumber = ++this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked;
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // CastingTests.xaml line 37
-                    if (!isobj10IsTapEnabledDisabled)
+                    if (updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(this.obj10, obj);
+                        // CastingTests.xaml line 37
+                        if (!isobj10IsTapEnabledDisabled)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(this.obj10, obj);
+                        }
                     }
                     if (updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked)
                     {

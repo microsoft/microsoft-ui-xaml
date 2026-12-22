@@ -983,6 +983,7 @@ End Namespace
 <#+             foreach (BindPathStep bindStep in bindUniverse.BindPathSteps.Values.Where(bindStep => bindStep.IsIncludedInUpdate == true))#>
 <#+             {#>
             Private Sub Update_<#=bindStep.CodeName#>(<#=GetUpdateParams(bindStep)#>)
+<#+                 if (!(bindStep is FunctionStep)) { Output_StartUpdate(bindStep); }#>
 <#+                 if (bindStep.UpdateNeedsBindingsVariable || (bindStep is RootStep && bindUniverse.ElementRootStep != null)) { #>
                 Dim bindings As <#=bindUniverse.BindingsClassName#> = Me
 <#+                 }#>
@@ -993,7 +994,6 @@ End Namespace
 <#+                 Output_Update_Steps(bindStep.ValueType.IsNullable, "Me", bindStep.Children, true, "phase");#>
 <#+                 // Dependents are function bindings: a null value is a valid argument, not an unresolved path.#>
 <#+                 Output_Update_Steps(false, "Me", bindStep.Dependents, false, "phase");#>
-<#+                 if (!(bindStep is FunctionStep)) { Output_StartUpdate(bindStep); }#>
 <#+                 foreach (int distinctPhase in bindStep.DistinctPhases)#>
 <#+                 {#>
 <#+                     Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false);#>
@@ -1018,6 +1018,7 @@ End Namespace
 <#+                 {#>
 
             Private Sub UpdateFallback_<#=bindStep.CodeName#>(phase As Integer)
+<#+                 Output_StartUpdate(bindStep, isFallback: true);#>
 <#+                     foreach (BindPathStep childStep in bindStep.Children.Concat(bindStep.Dependents))#>
 <#+                     {#>
 <#+                         if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue))#>
@@ -1533,13 +1534,32 @@ End Namespace
             End Sub
 <#+     }#>
 
-<#+ private void Output_StartUpdate(BindPathStep bindStep)#>
+<#+ private void Output_StartUpdate(BindPathStep bindStep, bool isFallback = false)#>
 <#+ {#>
-<#+     if (GetAssignmentsThatCanBeOutdated(bindStep).Any())#>
+<#+     var assignments = GetAssignmentsThatCanBeOutdated(bindStep);#>
+<#+     if (assignments.Any(ba => !isFallback || ba.BindStatus.HasFlag(BindStatus.HasFallbackValue)))#>
 <#+     {#>
                 Me.updateNumber_<#=bindStep.CodeName#> += 1
                 Dim updateNumber As Long = Me.updateNumber_<#=bindStep.CodeName#>
 <#+     }#>
+<#+     else if (assignments.Any())#>
+<#+     {#>
+                Me.updateNumber_<#=bindStep.CodeName#> += 1
+<#+     }#>
+<#+ }#>
+
+<#+ private void Output_UnlessOutdated(BindPathStep bindStep, bool canBeOutdated, Action outputAssignment)#>
+<#+ {#>
+<#+     if (!canBeOutdated)#>
+<#+     {#>
+<#+         outputAssignment();#>
+<#+         return;#>
+<#+     }#>
+                If updateNumber = Me.updateNumber_<#=bindStep.CodeName#> Then
+<#+     PushIndent();#>
+<#+     outputAssignment();#>
+<#+     PopIndent();#>
+                End If
 <#+ }#>
 
 <#+ private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult)#>
@@ -1554,18 +1574,7 @@ End Namespace
 <#+         var outdatableAssignments = isFunctionResult || !(bindStep is FunctionStep) ? GetAssignmentsThatCanBeOutdated(bindStep) : new List<IBindAssignment>();#>
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
-<#+             bool canBeOutdated = outdatableAssignments.Contains(bindAssignment);#>
-<#+             if (canBeOutdated)#>
-<#+             {#>
-                If updateNumber = Me.updateNumber_<#=bindStep.CodeName#> Then
-<#+                 PushIndent();#>
-<#+             }#>
-<#+             Output_Binding_SetValue(bindAssignment, isFunctionResult);#>
-<#+             if (canBeOutdated)#>
-<#+             {#>
-<#+                 PopIndent();#>
-                End If
-<#+             }#>
+<#+             Output_UnlessOutdated(bindStep, outdatableAssignments.Contains(bindAssignment), () => Output_Binding_SetValue(bindAssignment, isFunctionResult));#>
 <#+         }#>
 <#+         PopIndent();#>
                 End If
@@ -1580,9 +1589,10 @@ End Namespace
 <#+         string condition =  GetDirectPhaseCondition(phase, isTracking); #>
                 If <#=condition#> Then
 <#+         PushIndent();#>
+<#+         var outdatableAssignments = GetAssignmentsThatCanBeOutdated(bindStep);#>
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
-<#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.VBName(), true);#>
+<#+             Output_UnlessOutdated(bindStep, outdatableAssignments.Contains(bindAssignment), () => Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.VBName(), true));#>
 <#+         }#>
 <#+         PopIndent();#>
                 End If

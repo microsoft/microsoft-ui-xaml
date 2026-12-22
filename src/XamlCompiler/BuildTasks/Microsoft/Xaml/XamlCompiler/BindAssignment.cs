@@ -230,7 +230,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         
         public string DisableFlagName
         {
-            get { return $"is{ConnectionIdElement.ObjectCodeName}{MemberName}Disabled"; }
+            get { return $"is{ConnectionIdElement.ObjectCodeName}{UniqueMemberName}Disabled"; }
         }
 
         public bool NeedsTwoWayReentrancyGuard
@@ -238,7 +238,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             get { return IsTrackingTarget && !NeedsLostFocusForTwoWay; }
         }
 
-        private string TwoWayIdentitySuffix
+        // The member name, extended where one element can have several members of that name: attached properties of different
+        // types, and the conditional XAML variants of a property.
+        private string UniqueMemberName
         {
             get
             {
@@ -255,17 +257,17 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         public string TwoWayStateFieldName
         {
-            get { return $"twoWayState_{ConnectionIdElement.ObjectCodeName}_{TwoWayIdentitySuffix}"; }
+            get { return $"twoWayState_{ConnectionIdElement.ObjectCodeName}_{UniqueMemberName}"; }
         }
 
         public string UpdateTwoWayMethodName
         {
-            get { return $"UpdateTwoWay_{ConnectionIdElement.ConnectionId}_{TwoWayIdentitySuffix}"; }
+            get { return $"UpdateTwoWay_{ConnectionIdElement.ConnectionId}_{UniqueMemberName}"; }
         }
 
         public string SetTwoWayMethodName
         {
-            get { return $"SetTwoWay_{ConnectionIdElement.ConnectionId}_{TwoWayIdentitySuffix}"; }
+            get { return $"SetTwoWay_{ConnectionIdElement.ConnectionId}_{UniqueMemberName}"; }
         }
 
         public LanguageSpecificString GetConverterExpression(LanguageSpecificString objectExpression, bool convertBack)

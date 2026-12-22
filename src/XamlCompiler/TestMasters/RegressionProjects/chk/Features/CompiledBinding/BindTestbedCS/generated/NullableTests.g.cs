@@ -69,6 +69,9 @@ namespace BindTestbed
             // Fields for two-way binding target update state.
             private TwoWayTargetUpdateState<global::System.Nullable<global::System.Double>> twoWayState_obj4_NullableDoubleDP;
 
+            // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+            private int updateNumber_Model_NullableDoublePropertyDP;
+
             private NullableTests_obj1_BindingsTracking bindingsTracking;
 
             public NullableTests_obj1_Bindings()
@@ -314,13 +317,17 @@ namespace BindTestbed
             }
             private void Update_Model_NullableDoublePropertyDP(global::System.Nullable<global::System.Double> obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_Model_NullableDoublePropertyDP;
                 this.Update_Model_M_FunctionReturningNullableDouble_2231344659(phase);
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // NullableTests.xaml line 41
-                    if (!isobj4NullableDoubleDPDisabled)
+                    if (updateNumber == this.updateNumber_Model_NullableDoublePropertyDP)
                     {
-                        this.SetTwoWay_4_NullableDoubleDP(this.obj4, obj);
+                        // NullableTests.xaml line 41
+                        if (!isobj4NullableDoubleDPDisabled)
+                        {
+                            this.SetTwoWay_4_NullableDoubleDP(this.obj4, obj);
+                        }
                     }
                 }
             }

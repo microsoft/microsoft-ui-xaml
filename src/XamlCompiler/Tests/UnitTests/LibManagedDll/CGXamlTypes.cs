@@ -295,6 +295,17 @@ namespace LibManagedDll
             set => SetValue(TranslationVectorProperty, value);
         }
 
+        public static readonly DependencyProperty ModelProperty =
+            DependencyProperty.Register(nameof(Model), typeof(TwoWayModel), typeof(TwoWayEnumBindingPage), new PropertyMetadata(null));
+
+        public TwoWayModel Model
+        {
+            get => (TwoWayModel)GetValue(ModelProperty);
+            set => SetValue(ModelProperty, value);
+        }
+
+        public string SameText(string text) => text;
+
         public string FormatAmount(int amount) => $"${amount}.00";
 
         public void ParseAmount(string text)
@@ -302,6 +313,22 @@ namespace LibManagedDll
             if (int.TryParse(text, out int parsed))
             {
                 Amount = parsed;
+            }
+        }
+    }
+
+    public class TwoWayModel : System.ComponentModel.INotifyPropertyChanged
+    {
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+        private string _name;
+        public string Name
+        {
+            get => _name;
+            set
+            {
+                _name = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Name)));
             }
         }
     }

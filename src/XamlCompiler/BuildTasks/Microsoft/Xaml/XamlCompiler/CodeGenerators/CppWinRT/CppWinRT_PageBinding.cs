@@ -462,11 +462,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write(" obj, int32_t phase)\r\n");
       }
             this.Write("        {\r\n");
+      if (!(bindStep is FunctionStep)) { Output_StartUpdate(bindStep); }
       Output_UpdateChildListeners_Call(bindStep, "obj");
       Output_Update_Steps(bindStep.ValueType.IsNullable, bindStep.Children, true, "phase");
       // Dependents are function bindings: a null value is a valid argument, not an unresolved path.
       Output_Update_Steps(false, bindStep.Dependents, false, "phase");
-      if (!(bindStep is FunctionStep)) { Output_StartUpdate(bindStep); }
       foreach (int distinctPhase in bindStep.DistinctPhases) { 
           Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false);
           Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false);
@@ -484,6 +484,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write("\r\n        void UpdateFallback_");
             this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
             this.Write("(int phase)\r\n        {\r\n");
+          Output_StartUpdate(bindStep, isFallback: true);
           foreach (BindPathStep childStep in bindStep.Children.Concat(bindStep.Dependents)) { 
               if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue)) { 
             this.Write("            UpdateFallback_");
@@ -1386,9 +1387,10 @@ this.Write(");\r\n");
              Output_ApiInformationCall_Pop(step.ApiInformation, Indent.OneTab); 
          }
      }
- private void Output_StartUpdate(BindPathStep bindStep)
+ private void Output_StartUpdate(BindPathStep bindStep, bool isFallback = false)
  {
-     if (GetAssignmentsThatCanBeOutdated(bindStep).Any())
+     var assignments = GetAssignmentsThatCanBeOutdated(bindStep);
+     if (assignments.Any(ba => !isFallback || ba.BindStatus.HasFlag(BindStatus.HasFallbackValue)))
      {
 this.Write("            uint32_t const updateNumber = ++updateNumber_");
 
@@ -1397,6 +1399,34 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
 this.Write(";\r\n");
 
      }
+     else if (assignments.Any())
+     {
+this.Write("            ++updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
+
+this.Write(";\r\n");
+
+     }
+ }
+ private void Output_UnlessOutdated(BindPathStep bindStep, bool canBeOutdated, Action outputAssignment)
+ {
+     if (!canBeOutdated)
+     {
+         outputAssignment();
+         return;
+     }
+this.Write("            if (updateNumber == updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
+
+this.Write(")\r\n            {\r\n");
+
+     PushIndent();
+     outputAssignment();
+     PopIndent();
+this.Write("            }\r\n");
+
  }
  private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult)
  {
@@ -1415,24 +1445,7 @@ this.Write(")\r\n            {\r\n");
          var outdatableAssignments = isFunctionResult || !(bindStep is FunctionStep) ? GetAssignmentsThatCanBeOutdated(bindStep) : new List<IBindAssignment>();
          foreach (BindAssignment bindAssignment in matchingBindAssignments)
          {
-             bool canBeOutdated = outdatableAssignments.Contains(bindAssignment);
-             if (canBeOutdated)
-             {
-this.Write("            if (updateNumber == updateNumber_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
-
-this.Write(")\r\n            {\r\n");
-
-                 PushIndent();
-             }
-             Output_Binding_SetValue(bindAssignment, isFunctionResult);
-             if (canBeOutdated)
-             {
-                 PopIndent();
-this.Write("            }\r\n");
-
-             }
+             Output_UnlessOutdated(bindStep, outdatableAssignments.Contains(bindAssignment), () => Output_Binding_SetValue(bindAssignment, isFunctionResult));
          }
          PopIndent();
 this.Write("            }\r\n");
@@ -1452,9 +1465,10 @@ this.Write(this.ToStringHelper.ToStringWithCulture(condition));
 this.Write(")\r\n            {\r\n");
 
          PushIndent();
+         var outdatableAssignments = GetAssignmentsThatCanBeOutdated(bindStep);
          foreach (BindAssignment bindAssignment in matchingBindAssignments)
          {
-             Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CppWinRTName(), true, true);
+             Output_UnlessOutdated(bindStep, outdatableAssignments.Contains(bindAssignment), () => Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CppWinRTName(), true, true));
          }
          PopIndent();
 this.Write("            }\r\n");

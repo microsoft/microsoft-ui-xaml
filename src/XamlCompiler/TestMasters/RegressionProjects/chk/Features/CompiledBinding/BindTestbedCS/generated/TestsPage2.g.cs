@@ -288,7 +288,7 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.Slider obj48;
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj8RowDisabled = false;
+            private static bool isobj8Microsoft_UI_Xaml_Controls_Grid_RowDisabled = false;
             private static bool isobj9ValueDisabled = false;
             private static bool isobj11TextDisabled = false;
             private static bool isobj11FontSizeDisabled = false;
@@ -302,8 +302,8 @@ namespace BindTestbed
             private static bool isobj18TextDisabled = false;
             private static bool isobj19SourceDisabled = false;
             private static bool isobj21TextDisabled = false;
-            private static bool isobj23AttachedBoolDisabled = false;
-            private static bool isobj24AttachedEmployeeDisabled = false;
+            private static bool isobj23BindTestbedModel_AttachedProperties_AttachedBoolDisabled = false;
+            private static bool isobj24BindTestbedModel_AttachedProperties_AttachedEmployeeDisabled = false;
             private static bool isobj25TextDisabled = false;
             private static bool isobj26VisibilityDisabled = false;
             private static bool isobj32TextDisabled = false;
@@ -315,11 +315,11 @@ namespace BindTestbed
             private static bool isobj39SourceDisabled = false;
             private static bool isobj40AngleDisabled = false;
             private static bool isobj41XDisabled = false;
-            private static bool isobj42ColumnDisabled = false;
-            private static bool isobj43ColumnDisabled = false;
+            private static bool isobj42Microsoft_UI_Xaml_Controls_Grid_ColumnDisabled = false;
+            private static bool isobj43Microsoft_UI_Xaml_Controls_Grid_ColumnDisabled = false;
             private static bool isobj44TextDisabled = false;
             private static bool isobj45TextDisabled = false;
-            private static bool isobj46ColumnDisabled = false;
+            private static bool isobj46Microsoft_UI_Xaml_Controls_Grid_ColumnDisabled = false;
             private static bool isobj47TextDisabled = false;
             private static bool isobj48ValueDisabled = false;
 
@@ -353,6 +353,7 @@ namespace BindTestbed
 
             // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
             private int updateNumber_Model_IntPropWithINPC;
+            private int updateNumber_Model_Employees_I0;
 
             private TestsPage2_obj1_BindingsTracking bindingsTracking;
 
@@ -365,7 +366,7 @@ namespace BindTestbed
             {
                 if (lineNumber == 35 && columnNumber == 37)
                 {
-                    isobj8RowDisabled = true;
+                    isobj8Microsoft_UI_Xaml_Controls_Grid_RowDisabled = true;
                 }
                 else if (lineNumber == 49 && columnNumber == 51)
                 {
@@ -421,11 +422,11 @@ namespace BindTestbed
                 }
                 else if (lineNumber == 209 && columnNumber == 21)
                 {
-                    isobj23AttachedBoolDisabled = true;
+                    isobj23BindTestbedModel_AttachedProperties_AttachedBoolDisabled = true;
                 }
                 else if (lineNumber == 213 && columnNumber == 28)
                 {
-                    isobj24AttachedEmployeeDisabled = true;
+                    isobj24BindTestbedModel_AttachedProperties_AttachedEmployeeDisabled = true;
                 }
                 else if (lineNumber == 214 && columnNumber == 28)
                 {
@@ -473,11 +474,11 @@ namespace BindTestbed
                 }
                 else if (lineNumber == 105 && columnNumber == 36)
                 {
-                    isobj42ColumnDisabled = true;
+                    isobj42Microsoft_UI_Xaml_Controls_Grid_ColumnDisabled = true;
                 }
                 else if (lineNumber == 107 && columnNumber == 49)
                 {
-                    isobj43ColumnDisabled = true;
+                    isobj43Microsoft_UI_Xaml_Controls_Grid_ColumnDisabled = true;
                 }
                 else if (lineNumber == 73 && columnNumber == 32)
                 {
@@ -489,7 +490,7 @@ namespace BindTestbed
                 }
                 else if (lineNumber == 60 && columnNumber == 57)
                 {
-                    isobj46ColumnDisabled = true;
+                    isobj46Microsoft_UI_Xaml_Controls_Grid_ColumnDisabled = true;
                 }
                 else if (lineNumber == 61 && columnNumber == 48)
                 {
@@ -761,7 +762,7 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // TestsPage2.xaml line 35
-                    if (!isobj8RowDisabled)
+                    if (!isobj8Microsoft_UI_Xaml_Controls_Grid_RowDisabled)
                     {
                         XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Grid_Row(this.obj8, obj);
                     }
@@ -844,7 +845,7 @@ namespace BindTestbed
                     if (updateNumber == this.updateNumber_Model_IntPropWithINPC)
                     {
                         // TestsPage2.xaml line 105
-                        if (!isobj42ColumnDisabled)
+                        if (!isobj42Microsoft_UI_Xaml_Controls_Grid_ColumnDisabled)
                         {
                             XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Grid_Column(this.obj42, obj);
                         }
@@ -852,7 +853,7 @@ namespace BindTestbed
                     if (updateNumber == this.updateNumber_Model_IntPropWithINPC)
                     {
                         // TestsPage2.xaml line 60
-                        if (!isobj46ColumnDisabled)
+                        if (!isobj46Microsoft_UI_Xaml_Controls_Grid_ColumnDisabled)
                         {
                             this.SetTwoWay_46_Microsoft_UI_Xaml_Controls_Grid_Column(this.obj46, obj);
                         }
@@ -933,6 +934,7 @@ namespace BindTestbed
             }
             private void Update_Model_Employees_I0(global::BindTestbedModel.IEmployee obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_Model_Employees_I0;
                 this.bindingsTracking.UpdateChildListeners_Model_Employees_I0(obj);
                 if (obj != null)
                 {
@@ -943,10 +945,13 @@ namespace BindTestbed
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // TestsPage2.xaml line 211
-                    if (!isobj24AttachedEmployeeDisabled)
+                    if (updateNumber == this.updateNumber_Model_Employees_I0)
                     {
-                        this.SetTwoWay_24_BindTestbedModel_AttachedProperties_AttachedEmployee(this.obj24, obj);
+                        // TestsPage2.xaml line 211
+                        if (!isobj24BindTestbedModel_AttachedProperties_AttachedEmployeeDisabled)
+                        {
+                            this.SetTwoWay_24_BindTestbedModel_AttachedProperties_AttachedEmployee(this.obj24, obj);
+                        }
                     }
                 }
             }
@@ -1074,7 +1079,7 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // TestsPage2.xaml line 208
-                    if (!isobj23AttachedBoolDisabled)
+                    if (!isobj23BindTestbedModel_AttachedProperties_AttachedBoolDisabled)
                     {
                         XamlBindingSetters.Set_BindTestbedModel_AttachedProperties_AttachedBool(this.obj23, obj);
                     }
@@ -1301,7 +1306,7 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // TestsPage2.xaml line 107
-                    if (!isobj43ColumnDisabled)
+                    if (!isobj43Microsoft_UI_Xaml_Controls_Grid_ColumnDisabled)
                     {
                         XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Grid_Column(this.obj43, (global::System.Int32)this.LookupConverter("DoubleToInt").Convert(obj, typeof(global::System.Int32), "DoItQuick", "Eng"));
                     }

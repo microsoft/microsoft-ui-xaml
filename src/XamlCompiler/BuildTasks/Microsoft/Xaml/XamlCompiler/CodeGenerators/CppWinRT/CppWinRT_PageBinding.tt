@@ -453,11 +453,11 @@
         void Update_<#=bindStep.CodeName#>(<#=bindStep.ValueType#> obj, int32_t phase)
 <#      }#>
         {
+<#      if (!(bindStep is FunctionStep)) { Output_StartUpdate(bindStep); }#>
 <#      Output_UpdateChildListeners_Call(bindStep, "obj");#>
 <#      Output_Update_Steps(bindStep.ValueType.IsNullable, bindStep.Children, true, "phase");#>
 <#      // Dependents are function bindings: a null value is a valid argument, not an unresolved path.#>
 <#      Output_Update_Steps(false, bindStep.Dependents, false, "phase");#>
-<#      if (!(bindStep is FunctionStep)) { Output_StartUpdate(bindStep); }#>
 <#      foreach (int distinctPhase in bindStep.DistinctPhases) { #>
 <#          Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false);#>
 <#          Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false);#>
@@ -475,6 +475,7 @@
 
         void UpdateFallback_<#=bindStep.CodeName#>(int phase)
         {
+<#          Output_StartUpdate(bindStep, isFallback: true);#>
 <#          foreach (BindPathStep childStep in bindStep.Children.Concat(bindStep.Dependents)) { #>
 <#              if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue)) { #>
             UpdateFallback_<#=childStep.CodeName#>(phase);
@@ -1063,12 +1064,32 @@
 <#+         }#>
 <#+     }#>
 
-<#+ private void Output_StartUpdate(BindPathStep bindStep)#>
+<#+ private void Output_StartUpdate(BindPathStep bindStep, bool isFallback = false)#>
 <#+ {#>
-<#+     if (GetAssignmentsThatCanBeOutdated(bindStep).Any())#>
+<#+     var assignments = GetAssignmentsThatCanBeOutdated(bindStep);#>
+<#+     if (assignments.Any(ba => !isFallback || ba.BindStatus.HasFlag(BindStatus.HasFallbackValue)))#>
 <#+     {#>
             uint32_t const updateNumber = ++updateNumber_<#=bindStep.CodeName#>;
 <#+     }#>
+<#+     else if (assignments.Any())#>
+<#+     {#>
+            ++updateNumber_<#=bindStep.CodeName#>;
+<#+     }#>
+<#+ }#>
+
+<#+ private void Output_UnlessOutdated(BindPathStep bindStep, bool canBeOutdated, Action outputAssignment)#>
+<#+ {#>
+<#+     if (!canBeOutdated)#>
+<#+     {#>
+<#+         outputAssignment();#>
+<#+         return;#>
+<#+     }#>
+            if (updateNumber == updateNumber_<#=bindStep.CodeName#>)
+            {
+<#+     PushIndent();#>
+<#+     outputAssignment();#>
+<#+     PopIndent();#>
+            }
 <#+ }#>
 
 <#+ private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult)#>
@@ -1084,19 +1105,7 @@
 <#+         var outdatableAssignments = isFunctionResult || !(bindStep is FunctionStep) ? GetAssignmentsThatCanBeOutdated(bindStep) : new List<IBindAssignment>();#>
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
-<#+             bool canBeOutdated = outdatableAssignments.Contains(bindAssignment);#>
-<#+             if (canBeOutdated)#>
-<#+             {#>
-            if (updateNumber == updateNumber_<#=bindStep.CodeName#>)
-            {
-<#+                 PushIndent();#>
-<#+             }#>
-<#+             Output_Binding_SetValue(bindAssignment, isFunctionResult);#>
-<#+             if (canBeOutdated)#>
-<#+             {#>
-<#+                 PopIndent();#>
-            }
-<#+             }#>
+<#+             Output_UnlessOutdated(bindStep, outdatableAssignments.Contains(bindAssignment), () => Output_Binding_SetValue(bindAssignment, isFunctionResult));#>
 <#+         }#>
 <#+         PopIndent();#>
             }
@@ -1112,9 +1121,10 @@
             if(<#=condition#>)
             {
 <#+         PushIndent();#>
+<#+         var outdatableAssignments = GetAssignmentsThatCanBeOutdated(bindStep);#>
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
-<#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CppWinRTName(), true, true);#>
+<#+             Output_UnlessOutdated(bindStep, outdatableAssignments.Contains(bindAssignment), () => Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CppWinRTName(), true, true));#>
 <#+         }#>
 <#+         PopIndent();#>
             }

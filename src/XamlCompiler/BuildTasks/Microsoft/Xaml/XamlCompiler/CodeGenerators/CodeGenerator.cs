@@ -49,8 +49,14 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             var assignments = bindStep.DistinctPhases
                 .SelectMany(phase => bindStep.BindAssignments.Where(ba => ba.ComputedPhase == phase && ba.IsTrackingSource))
                 .ToList();
-            bool hasGuardedTarget = assignments.Any(ba => ((BindAssignment)ba).NeedsTwoWayReentrancyGuard);
-            return hasGuardedTarget ? assignments.Skip(1).ToList() : new List<IBindAssignment>();
+            if (!assignments.Any(ba => ((BindAssignment)ba).NeedsTwoWayReentrancyGuard))
+            {
+                return new List<IBindAssignment>();
+            }
+
+            // Child paths and functions that use this path come first. Without them, nothing is set before the first assignment.
+            bool isFirstUpdate = !bindStep.Children.Concat(bindStep.Dependents).Any(step => step.IsIncludedInUpdate);
+            return isFirstUpdate ? assignments.Skip(1).ToList() : assignments;
         }
     }
 

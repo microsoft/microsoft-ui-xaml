@@ -75,10 +75,10 @@ namespace Conditionals
             private global::ConditionalControls.TextBlock1 obj18;
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj15TextDisabled = false;
-            private static bool isobj16TextDisabled = false;
-            private static bool isobj17TextDisabled = false;
-            private static bool isobj18TextDisabled = false;
+            private static bool isobj15Text_IsTypePresent_ConditionalControls_V1TypeDisabled = false;
+            private static bool isobj16Text_IsTypePresent_ConditionalControls_V1TypeDisabled = false;
+            private static bool isobj17Text_IsTypePresent_ConditionalControls_V2TypeDisabled = false;
+            private static bool isobj18Text_IsTypePresent_ConditionalControls_V3TypeDisabled = false;
 
             public BindTests_obj14_Bindings()
             {
@@ -88,19 +88,19 @@ namespace Conditionals
             {
                 if (lineNumber == 78 && columnNumber == 53)
                 {
-                    isobj15TextDisabled = true;
+                    isobj15Text_IsTypePresent_ConditionalControls_V1TypeDisabled = true;
                 }
                 else if (lineNumber == 79 && columnNumber == 53)
                 {
-                    isobj16TextDisabled = true;
+                    isobj16Text_IsTypePresent_ConditionalControls_V1TypeDisabled = true;
                 }
                 else if (lineNumber == 80 && columnNumber == 53)
                 {
-                    isobj17TextDisabled = true;
+                    isobj17Text_IsTypePresent_ConditionalControls_V2TypeDisabled = true;
                 }
                 else if (lineNumber == 81 && columnNumber == 53)
                 {
-                    isobj18TextDisabled = true;
+                    isobj18Text_IsTypePresent_ConditionalControls_V3TypeDisabled = true;
                 }
             }
 
@@ -258,7 +258,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // BindTests.xaml line 79
-                    if (!isobj16TextDisabled)
+                    if (!isobj16Text_IsTypePresent_ConditionalControls_V1TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V1Type)
                         {
@@ -274,7 +274,7 @@ namespace Conditionals
                 if ((phase & ((1 << 2) | NOT_PHASED )) != 0)
                 {
                     // BindTests.xaml line 80
-                    if (!isobj17TextDisabled)
+                    if (!isobj17Text_IsTypePresent_ConditionalControls_V2TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V2Type)
                         {
@@ -290,7 +290,7 @@ namespace Conditionals
                 if ((phase & ((1 << 3) | NOT_PHASED )) != 0)
                 {
                     // BindTests.xaml line 81
-                    if (!isobj18TextDisabled)
+                    if (!isobj18Text_IsTypePresent_ConditionalControls_V3TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V3Type)
                         {
@@ -348,7 +348,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // BindTests.xaml line 78
-                    if (!isobj15TextDisabled)
+                    if (!isobj15Text_IsTypePresent_ConditionalControls_V1TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V1Type)
                         {
@@ -368,7 +368,7 @@ namespace Conditionals
             {
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
-                    if (!isobj16TextDisabled)
+                    if (!isobj16Text_IsTypePresent_ConditionalControls_V1TypeDisabled)
                     {
                         this.PendingFunctionBindings["OfficeNumber1_4169577821_M_ToString_371857150_4169577821"] = new InvokeFunctionDelegate(this.Invoke_OfficeNumber1_4169577821_M_ToString_371857150_4169577821); 
                     }
@@ -385,7 +385,7 @@ namespace Conditionals
             {
                 if ((phase & ((1 << 2) | NOT_PHASED )) != 0)
                 {
-                    if (!isobj17TextDisabled)
+                    if (!isobj17Text_IsTypePresent_ConditionalControls_V2TypeDisabled)
                     {
                         this.PendingFunctionBindings["OfficeNumber2_1189802222_M_ToString_371857150_1189802222"] = new InvokeFunctionDelegate(this.Invoke_OfficeNumber2_1189802222_M_ToString_371857150_1189802222); 
                     }
@@ -402,7 +402,7 @@ namespace Conditionals
             {
                 if ((phase & ((1 << 3) | NOT_PHASED )) != 0)
                 {
-                    if (!isobj18TextDisabled)
+                    if (!isobj18Text_IsTypePresent_ConditionalControls_V3TypeDisabled)
                     {
                         this.PendingFunctionBindings["OfficeNumber3_2553856403_M_ToString_371857150_2553856403"] = new InvokeFunctionDelegate(this.Invoke_OfficeNumber3_2553856403_M_ToString_371857150_2553856403); 
                     }
@@ -604,20 +604,20 @@ namespace Conditionals
             }
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj3TextDisabled = false;
-            private static bool isobj8TextDisabled = false;
-            private static bool isobj9TextDisabled = false;
-            private static bool isobj10TextDisabled = false;
-            private static bool isobj11TextDisabled = false;
+            private static bool isobj3Text_IsTypePresent_ConditionalControls_V3TypeDisabled = false;
+            private static bool isobj8Text_IsTypePresent_ConditionalControls_V2TypeDisabled = false;
+            private static bool isobj9Text_IsTypePresent_ConditionalControls_V3TypeDisabled = false;
+            private static bool isobj10Text_IsTypePresent_ConditionalControls_V1TypeDisabled = false;
+            private static bool isobj11Text_IsTypePresent_ConditionalControls_V2TypeDisabled = false;
             private static bool isobj12ItemsSourceDisabled = false;
-            private static bool isobj19TextDisabled = false;
-            private static bool isobj20TextDisabled = false;
-            private static bool isobj24LoadDisabled = false;
-            private static bool isobj25TextDisabled = false;
-            private static bool isobj26TextDisabled = false;
-            private static bool isobj27TextDisabled = false;
-            private static bool isobj28TextDisabled = false;
-            private static bool isobj29TextDisabled = false;
+            private static bool isobj19Text_IsTypePresent_ConditionalControls_V1TypeDisabled = false;
+            private static bool isobj20Text_IsTypePresent_ConditionalControls_V3TypeDisabled = false;
+            private static bool isobj24Load_IsTypePresent_ConditionalControls_V1TypeDisabled = false;
+            private static bool isobj25Text_IsTypePresent_ConditionalControls_V2TypeDisabled = false;
+            private static bool isobj26Text_IsTypePresent_ConditionalControls_V3TypeDisabled = false;
+            private static bool isobj27Text_IsTypePresent_ConditionalControls_V3TypeDisabled = false;
+            private static bool isobj28Text_IsTypePresent_ConditionalControls_V2TypeDisabled = false;
+            private static bool isobj29Text_IsTypePresent_ConditionalControls_V2TypeDisabled = false;
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
 
             private BindTests_obj1_BindingsTracking bindingsTracking;
@@ -631,7 +631,7 @@ namespace Conditionals
             {
                 if (lineNumber == 29 && columnNumber == 28)
                 {
-                    isobj3TextDisabled = true;
+                    isobj3Text_IsTypePresent_ConditionalControls_V3TypeDisabled = true;
                 }
                 else if (lineNumber == 56 && columnNumber == 30)
                 {
@@ -643,19 +643,19 @@ namespace Conditionals
                 }
                 else if (lineNumber == 98 && columnNumber == 33)
                 {
-                    isobj8TextDisabled = true;
+                    isobj8Text_IsTypePresent_ConditionalControls_V2TypeDisabled = true;
                 }
                 else if (lineNumber == 99 && columnNumber == 33)
                 {
-                    isobj9TextDisabled = true;
+                    isobj9Text_IsTypePresent_ConditionalControls_V3TypeDisabled = true;
                 }
                 else if (lineNumber == 92 && columnNumber == 33)
                 {
-                    isobj10TextDisabled = true;
+                    isobj10Text_IsTypePresent_ConditionalControls_V1TypeDisabled = true;
                 }
                 else if (lineNumber == 93 && columnNumber == 33)
                 {
-                    isobj11TextDisabled = true;
+                    isobj11Text_IsTypePresent_ConditionalControls_V2TypeDisabled = true;
                 }
                 else if (lineNumber == 74 && columnNumber == 58)
                 {
@@ -663,11 +663,11 @@ namespace Conditionals
                 }
                 else if (lineNumber == 70 && columnNumber == 41)
                 {
-                    isobj19TextDisabled = true;
+                    isobj19Text_IsTypePresent_ConditionalControls_V1TypeDisabled = true;
                 }
                 else if (lineNumber == 72 && columnNumber == 41)
                 {
-                    isobj20TextDisabled = true;
+                    isobj20Text_IsTypePresent_ConditionalControls_V3TypeDisabled = true;
                 }
                 else if (lineNumber == 63 && columnNumber == 38)
                 {
@@ -683,7 +683,7 @@ namespace Conditionals
                 }
                 else if (lineNumber == 66 && columnNumber == 89)
                 {
-                    isobj24LoadDisabled = true;
+                    isobj24Load_IsTypePresent_ConditionalControls_V1TypeDisabled = true;
                 }
                 else if (lineNumber == 66 && columnNumber == 38)
                 {
@@ -691,23 +691,23 @@ namespace Conditionals
                 }
                 else if (lineNumber == 48 && columnNumber == 62)
                 {
-                    isobj25TextDisabled = true;
+                    isobj25Text_IsTypePresent_ConditionalControls_V2TypeDisabled = true;
                 }
                 else if (lineNumber == 50 && columnNumber == 62)
                 {
-                    isobj26TextDisabled = true;
+                    isobj26Text_IsTypePresent_ConditionalControls_V3TypeDisabled = true;
                 }
                 else if (lineNumber == 52 && columnNumber == 62)
                 {
-                    isobj27TextDisabled = true;
+                    isobj27Text_IsTypePresent_ConditionalControls_V3TypeDisabled = true;
                 }
                 else if (lineNumber == 32 && columnNumber == 35)
                 {
-                    isobj28TextDisabled = true;
+                    isobj28Text_IsTypePresent_ConditionalControls_V2TypeDisabled = true;
                 }
                 else if (lineNumber == 33 && columnNumber == 35)
                 {
-                    isobj29TextDisabled = true;
+                    isobj29Text_IsTypePresent_ConditionalControls_V2TypeDisabled = true;
                 }
             }
 
@@ -933,7 +933,7 @@ namespace Conditionals
                     case 24: // BindTests.xaml line 66
                     {
                         // BindTests.xaml line 66
-                        if (!isobj24LoadDisabled)
+                        if (!isobj24Load_IsTypePresent_ConditionalControls_V1TypeDisabled)
                         {
                             if (BindTests.IsTypePresent_ConditionalControls_V1Type)
                             {
@@ -1039,7 +1039,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 66
-                    if (!isobj24LoadDisabled)
+                    if (!isobj24Load_IsTypePresent_ConditionalControls_V1TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V1Type)
                         {
@@ -1064,7 +1064,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 48
-                    if (!isobj25TextDisabled)
+                    if (!isobj25Text_IsTypePresent_ConditionalControls_V2TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V2Type)
                         {
@@ -1080,7 +1080,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 50
-                    if (!isobj26TextDisabled)
+                    if (!isobj26Text_IsTypePresent_ConditionalControls_V3TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V3Type)
                         {
@@ -1096,7 +1096,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 52
-                    if (!isobj27TextDisabled)
+                    if (!isobj27Text_IsTypePresent_ConditionalControls_V3TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V3Type)
                         {
@@ -1210,7 +1210,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // BindTests.xaml line 29
-                    if (!isobj3TextDisabled)
+                    if (!isobj3Text_IsTypePresent_ConditionalControls_V3TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V3Type)
                         {
@@ -1231,7 +1231,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 98
-                    if (!isobj8TextDisabled)
+                    if (!isobj8Text_IsTypePresent_ConditionalControls_V2TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V2Type)
                         {
@@ -1239,7 +1239,7 @@ namespace Conditionals
                         }
                     }
                     // BindTests.xaml line 93
-                    if (!isobj11TextDisabled)
+                    if (!isobj11Text_IsTypePresent_ConditionalControls_V2TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V2Type)
                         {
@@ -1253,7 +1253,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 99
-                    if (!isobj9TextDisabled)
+                    if (!isobj9Text_IsTypePresent_ConditionalControls_V3TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V3Type)
                         {
@@ -1267,7 +1267,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 92
-                    if (!isobj10TextDisabled)
+                    if (!isobj10Text_IsTypePresent_ConditionalControls_V1TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V1Type)
                         {
@@ -1354,7 +1354,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 70
-                    if (!isobj19TextDisabled)
+                    if (!isobj19Text_IsTypePresent_ConditionalControls_V1TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V1Type)
                         {
@@ -1426,7 +1426,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 72
-                    if (!isobj20TextDisabled)
+                    if (!isobj20Text_IsTypePresent_ConditionalControls_V3TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V3Type)
                         {
@@ -1439,7 +1439,7 @@ namespace Conditionals
             {
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    if (!isobj24LoadDisabled)
+                    if (!isobj24Load_IsTypePresent_ConditionalControls_V1TypeDisabled)
                     {
                         this.PendingFunctionBindings["ConditionalControls_Organization_M_IsNonEmpty_3843776612"] = new InvokeFunctionDelegate(this.Invoke_ConditionalControls_Organization_M_IsNonEmpty_3843776612); 
                     }
@@ -1449,7 +1449,7 @@ namespace Conditionals
             {
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    if (!isobj25TextDisabled)
+                    if (!isobj25Text_IsTypePresent_ConditionalControls_V2TypeDisabled)
                     {
                         this.PendingFunctionBindings["V2Property_1189802222_M_ToString_371857150_1189802222"] = new InvokeFunctionDelegate(this.Invoke_V2Property_1189802222_M_ToString_371857150_1189802222); 
                     }
@@ -1469,7 +1469,7 @@ namespace Conditionals
             {
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    if (!isobj26TextDisabled)
+                    if (!isobj26Text_IsTypePresent_ConditionalControls_V3TypeDisabled)
                     {
                         this.PendingFunctionBindings["V3Property_2553856403_M_ToString_371857150_2553856403"] = new InvokeFunctionDelegate(this.Invoke_V3Property_2553856403_M_ToString_371857150_2553856403); 
                     }
@@ -1497,7 +1497,7 @@ namespace Conditionals
             {
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    if (!isobj27TextDisabled)
+                    if (!isobj27Text_IsTypePresent_ConditionalControls_V3TypeDisabled)
                     {
                         this.PendingFunctionBindings["Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403_M_GetNameV3_371857150_2553856403"] = new InvokeFunctionDelegate(this.Invoke_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403_M_GetNameV3_371857150_2553856403); 
                     }
@@ -1556,7 +1556,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 32
-                    if (!isobj28TextDisabled)
+                    if (!isobj28Text_IsTypePresent_ConditionalControls_V2TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V2Type)
                         {
@@ -1591,7 +1591,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 33
-                    if (!isobj29TextDisabled)
+                    if (!isobj29Text_IsTypePresent_ConditionalControls_V2TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V2Type)
                         {
@@ -1606,7 +1606,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 98
-                    if (!isobj8TextDisabled)
+                    if (!isobj8Text_IsTypePresent_ConditionalControls_V2TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V2Type)
                         {
@@ -1614,7 +1614,7 @@ namespace Conditionals
                         }
                     }
                     // BindTests.xaml line 93
-                    if (!isobj11TextDisabled)
+                    if (!isobj11Text_IsTypePresent_ConditionalControls_V2TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V2Type)
                         {
@@ -1629,7 +1629,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 99
-                    if (!isobj9TextDisabled)
+                    if (!isobj9Text_IsTypePresent_ConditionalControls_V3TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V3Type)
                         {
@@ -1644,7 +1644,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 92
-                    if (!isobj10TextDisabled)
+                    if (!isobj10Text_IsTypePresent_ConditionalControls_V1TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V1Type)
                         {
@@ -1674,7 +1674,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 52
-                    if (!isobj27TextDisabled)
+                    if (!isobj27Text_IsTypePresent_ConditionalControls_V3TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V3Type)
                         {
@@ -1700,7 +1700,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 32
-                    if (!isobj28TextDisabled)
+                    if (!isobj28Text_IsTypePresent_ConditionalControls_V2TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V2Type)
                         {
@@ -1720,7 +1720,7 @@ namespace Conditionals
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // BindTests.xaml line 33
-                    if (!isobj29TextDisabled)
+                    if (!isobj29Text_IsTypePresent_ConditionalControls_V2TypeDisabled)
                     {
                         if (BindTests.IsTypePresent_ConditionalControls_V2Type)
                         {

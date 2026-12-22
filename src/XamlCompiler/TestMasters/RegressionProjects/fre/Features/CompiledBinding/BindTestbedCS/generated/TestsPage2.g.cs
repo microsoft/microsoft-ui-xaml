@@ -300,6 +300,7 @@ namespace BindTestbed
 
             // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
             private int updateNumber_Model_IntPropWithINPC;
+            private int updateNumber_Model_Employees_I0;
 
             private TestsPage2_obj1_BindingsTracking bindingsTracking;
 
@@ -695,6 +696,7 @@ namespace BindTestbed
             }
             private void Update_Model_Employees_I0(global::BindTestbedModel.IEmployee obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_Model_Employees_I0;
                 this.bindingsTracking.UpdateChildListeners_Model_Employees_I0(obj);
                 if (obj != null)
                 {
@@ -705,8 +707,11 @@ namespace BindTestbed
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // TestsPage2.xaml line 211
-                    this.SetTwoWay_24_BindTestbedModel_AttachedProperties_AttachedEmployee(this.obj24, obj);
+                    if (updateNumber == this.updateNumber_Model_Employees_I0)
+                    {
+                        // TestsPage2.xaml line 211
+                        this.SetTwoWay_24_BindTestbedModel_AttachedProperties_AttachedEmployee(this.obj24, obj);
+                    }
                 }
             }
             private void Update_Model_Employees_I0_Visibility(global::System.Boolean obj, int phase)
