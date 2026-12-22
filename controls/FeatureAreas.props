@@ -223,6 +223,9 @@
   <!-- Dependencies for SelectorBar -->
   <PropertyGroup Condition="Exists('InnerLoopAreas.props') And $(SolutionName) == 'MUXControlsInnerLoop' And $(FeatureSelectorBarEnabled) == 'true'">
   </PropertyGroup>
+  <!-- Dependencies for StatusBar -->
+  <PropertyGroup Condition="Exists('InnerLoopAreas.props') And $(SolutionName) == 'MUXControlsInnerLoop' And $(FeatureStatusBarEnabled) == 'true'">
+  </PropertyGroup>
   <!-- Features to include for official build (should be all features) -->
   <PropertyGroup Condition="$(SolutionName) != 'MUXControlsInnerLoop'">
     <FeatureAnimatedVisualPlayerEnabled>true</FeatureAnimatedVisualPlayerEnabled>
@@ -286,6 +289,7 @@
     <FeatureAnnotatedScrollBarEnabled>true</FeatureAnnotatedScrollBarEnabled>
     <FeatureMapControlEnabled>true</FeatureMapControlEnabled>
     <FeatureSelectorBarEnabled>true</FeatureSelectorBarEnabled>
+    <FeatureStatusBarEnabled>true</FeatureStatusBarEnabled>
     <FeatureInkCanvasEnabled>true</FeatureInkCanvasEnabled>
     <FeatureInkToolbarEnabled>true</FeatureInkToolbarEnabled>
     <FeatureSystemBackdropElementEnabled>true</FeatureSystemBackdropElementEnabled>

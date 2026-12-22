@@ -1,0 +1,18 @@
+namespace MU_XC_NAMESPACE
+{
+
+[MUX_PREVIEW]
+[webhosthidden]
+unsealed runtimeclass StatusBarItem : Microsoft.UI.Xaml.Controls.ContentControl
+{
+    StatusBarItem();
+}
+
+[MUX_PREVIEW]
+[webhosthidden]
+unsealed runtimeclass StatusBar : Microsoft.UI.Xaml.Controls.ItemsControl
+{
+    StatusBar();
+}
+
+}

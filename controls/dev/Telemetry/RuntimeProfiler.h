@@ -74,6 +74,8 @@ namespace RuntimeProfiler
         ProfId_ResizeGripper,
         ProfId_GroupedSourceAdapter,
         ProfId_HierarchicalSourceAdapter,
+        ProfId_StatusBar,
+        ProfId_StatusBarItem,
         ProfId_Size // ProfId_Size is the last always.
     } ProfilerClassId;
 
