@@ -134,6 +134,22 @@ class WidgetPlanTests(unittest.TestCase):
         self.assertNotIn("id", widgets[PREFIX + "pipeline"])
 
 
+class LayoutTests(unittest.TestCase):
+    def test_widgets_grow_with_their_content_and_bands_share_a_height(self):
+        short = "### Title\n| a | b |\n|---|---|\n| 1 | 2 |"
+        long = "### Title\n| a | b |\n|---|---|\n" + "\n".join(f"| row {i} | value |" for i in range(40))
+        self.assertGreater(dashboard_ado.estimate_height(long, 5), 3 * dashboard_ado.estimate_height(short, 5))
+        narrow = "word " * 200
+        self.assertGreater(dashboard_ado.estimate_height(narrow, 4), dashboard_ado.estimate_height(narrow, 10))
+        sections = {name: short for name, *_ in dashboard_ado.LAYOUT}
+        sections["notifications"] = long
+        placed = {name: (column, row, cols, rows) for name, column, row, cols, rows in dashboard_ado.layout(sections)}
+        self.assertEqual(placed["incidents"][3], placed["notifications"][3])  # same band, same height
+        self.assertGreater(placed["notifications"][3], placed["status"][3])
+        # Bands stack without gaps or overlaps.
+        self.assertEqual(placed["overrides"][1], placed["incidents"][1] + placed["incidents"][3])
+
+
 class ScheduleTests(unittest.TestCase):
     NOW = datetime(2026, 12, 22, 7, 30, tzinfo=timezone.utc)  # Tue 13:00 IST
 

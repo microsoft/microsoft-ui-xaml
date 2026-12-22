@@ -21,12 +21,13 @@ PREFIX = "agentstaging:"
 ICON = {"pass": "🟢", "fail": "🔴", "running": "🔵", "cancelled": "⚪", "skipped": "⚫", "pending": "⚪", "warn": "🟡",
         "ok": "🟢", "bad": "🔴", "run": "🔵", "idle": "⚪", "-": "▫️", "info": "🔵", "test": "🔴", "build": "🟤",
         "infra": "🟣", "plan": "🟣"}
-# (section, column, row, columnSpan, rowSpan)
-LAYOUT = [
-    ("status", 1, 1, 10, 2), ("pipeline", 1, 3, 10, 3), ("planned", 1, 6, 4, 3), ("runs", 5, 6, 6, 3),
-    ("prs", 1, 9, 10, 4), ("trend", 1, 13, 4, 3), ("promotion", 5, 13, 6, 3), ("incidents", 1, 16, 5, 3),
-    ("notifications", 6, 16, 5, 3), ("overrides", 1, 19, 5, 3), ("pools", 6, 19, 5, 2),
+# Sections laid out side by side per band (section, columnSpan); band heights fit the tallest section's content.
+BANDS = [
+    [("status", 10)], [("pipeline", 10)], [("planned", 4), ("runs", 6)], [("prs", 10)],
+    [("trend", 4), ("promotion", 6)], [("incidents", 5), ("notifications", 5)], [("overrides", 10)], [("pools", 10)],
 ]
+LAYOUT = [(name, 0, 0, columns, 0) for band in BANDS for name, columns in band]  # section names; see layout()
+CELL_PX, GAP_PX, PAD_PX, CHAR_PX = 160, 10, 36, 7.4  # Azure DevOps grid cell, gap, widget padding, average glyph
 COLUMNS = [("waiting-on-review", "Waiting on review"), ("waiting-on-author", "Waiting on author"),
            ("merged-in-staging", "Merged in staging"), ("in-lkg", "Part of LKG"), ("promoted", "Promoted to main")]
 # Pipelines whose cron schedules the "Planned" section lists.
@@ -572,11 +573,76 @@ def render_sections(snapshot, links, crons=None):
 
 # ------------------------------------------------------------------ publishing
 
+_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+
+
+def _visible(text):
+    """Rendered text of a Markdown fragment (link targets, code ticks, emphasis and escapes removed)."""
+    return re.sub(r"\\(.)", r"\1", _LINK.sub(r"\1", text)).replace("**", "").replace("`", "").strip()
+
+
+def estimate_height(markdown, columns):
+    """Approximate rendered height in pixels of a Markdown widget `columns` grid cells wide. Tables size their
+    columns by content, so each column gets a share of the width proportional to its longest cell."""
+    width = columns * CELL_PX + (columns - 1) * GAP_PX - PAD_PX
+    per_line = max(width / CHAR_PX, 10)
+    height, table = PAD_PX, []
+
+    def flush():
+        nonlocal height
+        if not table:
+            return
+        cells = [[_visible(c) for c in row.strip().strip("|").split("|")] for row in table]
+        count = max(len(r) for r in cells)
+        longest = [max((len(r[i]) if i < len(r) else 0) for r in cells) for i in range(count)]
+        weights = [min(max(n, 4), 60) for n in longest]
+        shares = [max(per_line * w / sum(weights), 3) for w in weights]
+        for row in cells:
+            lines = max(-(-len(cell) // int(shares[i])) if cell else 1 for i, cell in enumerate(row))
+            height += 13 + 21 * lines
+        table.clear()
+
+    for line in markdown.splitlines():
+        if line.startswith("|"):
+            if not re.fullmatch(r"\|(:?-+:?\|)+", line.strip()):
+                table.append(line)
+            continue
+        flush()
+        text = _visible(line.lstrip("#").strip())
+        if line.startswith("# "):
+            height += 44 * max(1, -(-len(text) // int(per_line * 0.55)))
+        elif line.startswith("## "):
+            height += 36 * max(1, -(-len(text) // int(per_line * 0.7)))
+        elif line.startswith("### "):
+            height += 32
+        elif not text:
+            height += 8
+        else:
+            height += 21 * max(1, -(-len(text) // int(per_line))) + 8
+    flush()
+    return height
+
+
+def layout(sections):
+    """(section, column, row, columnSpan, rowSpan) for each section: bands stacked top to bottom, each band as tall
+    as its tallest section needs (whole grid rows), so content is neither clipped nor followed by empty space."""
+    out, row = [], 1
+    for band in BANDS:
+        spans = {name: -(-(estimate_height(sections[name], cols) + GAP_PX) // (CELL_PX + GAP_PX)) for name, cols in band}
+        rows = max(1, min(max(spans.values()), 12))
+        column = 1
+        for name, cols in band:
+            out.append((name, column, row, cols, rows))
+            column += cols
+        row += rows
+    return out
+
+
 def plan_widgets(existing, sections):
     """The dashboard's new widget list: one Markdown widget per section, updated in place by name."""
     by_name = {w.get("name"): w for w in existing}
     widgets = []
-    for name, column, row, columns, rows in LAYOUT:
+    for name, column, row, columns, rows in layout(sections):
         old = by_name.get(PREFIX + name, {})
         widget = {"name": PREFIX + name, "contributionId": MARKDOWN, "settings": sections[name],
                   "settingsVersion": {"major": 1, "minor": 0, "patch": 0},
