@@ -33,6 +33,38 @@ namespace DirectUI
                 std::optional<std::unordered_map<IUnknown*, ctl::ComPtr<IUnknown>>> m_identities;
             };
 
+            // Answers GetItemPeerFromChildrenCache for each item of a children enumeration without rescanning the
+            // storage. Reference items are found by COM identity in an index of the storage; boxed values
+            // (IPropertyValue) compare by value, so they keep the ordered PropertyValue::AreEqual search. A lookup
+            // for a single item would build an index only to discard it, so it can use the ordered search instead.
+            class ItemPeerLookup
+            {
+            public:
+                explicit ItemPeerLookup(_In_ ItemsControlAutomationPeer* owner, bool useIndex = true) noexcept
+                    : m_owner(owner), m_useIndex(useIndex) {}
+                ItemPeerLookup(const ItemPeerLookup&) = delete;
+                ItemPeerLookup& operator=(const ItemPeerLookup&) = delete;
+
+                _Check_return_ HRESULT Find(
+                    _In_ IInspectable* item,
+                    _Outptr_result_maybenull_ xaml_automation_peers::IItemAutomationPeer** peer);
+                void Clear() noexcept;
+
+            private:
+                // Indexes further peers of m_indexedStorage, up to count, stopping after the first peer for the item.
+                _Check_return_ HRESULT IndexPeersUntil(
+                    _In_ IUnknown* itemIdentity,
+                    UINT count,
+                    _Outptr_result_maybenull_ xaml_automation_peers::IItemAutomationPeer** peer);
+
+                ItemsControlAutomationPeer* m_owner;
+                bool m_useIndex;
+                ctl::ComPtr<TrackerCollection<xaml_automation_peers::ItemAutomationPeer*>> m_indexedStorage;
+                UINT m_indexedCount = 0;
+                // Item identity -> (identity reference, first peer in storage order with that item).
+                std::unordered_map<IUnknown*, std::pair<ctl::ComPtr<IUnknown>, ctl::ComPtr<xaml_automation_peers::IItemAutomationPeer>>> m_peersByItem;
+            };
+
             // Initializes a new instance of the ButtonAutomationPeer class.
             ItemsControlAutomationPeer();
             ~ItemsControlAutomationPeer() override;
@@ -89,11 +121,13 @@ namespace DirectUI
                 _In_ wfc::IVector<xaml::UIElement*>* pItemsFromItemsHostPanel,
                 _In_ UINT nCount,
                 _In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* pNewChildrenCollection,
-                _Inout_ PeerIdentitySet& peerIdentities);
+                _Inout_ PeerIdentitySet& peerIdentities,
+                _Inout_ ItemPeerLookup& itemPeerLookup);
 
             _Check_return_ HRESULT GetModernItemsControlChildrenChildrenHelper(
                 _In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* pNewChildrenCollection,
-                _Inout_ PeerIdentitySet& peerIdentities);
+                _Inout_ PeerIdentitySet& peerIdentities,
+                _Inout_ ItemPeerLookup& itemPeerLookup);
 
             void ClearCacheCollectionUnsafe(_In_ TrackerCollection<xaml_automation_peers::ItemAutomationPeer*>* unsafeTrackerCollection);
 

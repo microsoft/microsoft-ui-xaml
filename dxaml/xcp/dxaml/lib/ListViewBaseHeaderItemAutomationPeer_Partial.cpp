@@ -101,6 +101,8 @@ IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetChildrenCore(_Outptr_ wf
             INT32 indexRealizedEnd = (indexCacheEnd < (indexStartItem + countItemInGroup - 1) ) ? indexCacheEnd : (indexStartItem + countItemInGroup - 1);
 
             ctl::ComPtr<IDependencyObject> itemContainerAsDO;
+            ItemsControlAutomationPeer::ItemPeerLookup itemPeerLookup(
+                itemsControlAutomationPeerAsAP.Cast<ItemsControlAutomationPeer>(), indexRealizedEnd > indexRealizedStart /* useIndex */);
 
             for (int indexContainer = indexRealizedStart; indexContainer <= indexRealizedEnd ; ++indexContainer)
             {
@@ -113,7 +115,7 @@ IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetChildrenCore(_Outptr_ wf
                     {
                         ctl::ComPtr<xaml_automation_peers::IItemAutomationPeer> itemPeer;
                         BOOLEAN foundInChildrenCache = FALSE;
-                        IFC_RETURN(itemsControlAutomationPeerAsAP.Cast<ItemsControlAutomationPeer>()->GetItemPeerFromChildrenCache(itemAsInspectable.Get(), &itemPeer));
+                        IFC_RETURN(itemPeerLookup.Find(itemAsInspectable.Get(), &itemPeer));
                         if (!itemPeer)
                         {
                             BOOLEAN foundInCache = FALSE;
