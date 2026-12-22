@@ -3,10 +3,13 @@
 
 using Common;
 using MUXControlsTestApp.Utilities;
+using Microsoft.UI.Composition;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using System.Collections.Generic;
 using System.Linq;
 using MUXControlsTestApp;
 
@@ -17,7 +20,7 @@ using WEX.Logging.Interop;
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
     [TestClass]
-    public class ComboBoxTests : ApiTestBase
+    public partial class ComboBoxTests : ApiTestBase
     {
         [TestMethod]
         public void VerifyComboBoxOverlayCornerRadius()
@@ -135,6 +138,40 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsLessThan(panel.Children.IndexOf(backdropElement), panel.Children.IndexOf(scrollViewer), "The backdrop should be drawn under the ScrollViewer.");
                 Verify.IsTrue(scrollViewer.Background is SolidColorBrush brush && brush.Color == Microsoft.UI.Colors.Red, "The app's dropdown background should be drawn over the backdrop.");
                 Verify.IsTrue(backdropElement.SystemBackdrop is MicaBackdrop, "The app's dropdown backdrop should be used.");
+                comboBox.IsDropDownOpen = false;
+            });
+        }
+
+        [TestMethod]
+        public void VerifyComboBoxDropDownBackdropFollowsComboBoxTheme()
+        {
+            ComboBox comboBox = null;
+            ThemeRecordingBackdrop backdrop = null;
+            ElementTheme comboBoxTheme = ElementTheme.Default;
+            RunOnUIThread.Execute(() =>
+            {
+                backdrop = new ThemeRecordingBackdrop();
+                comboBox = new ComboBox();
+                comboBox.Resources["ComboBoxDropDownSystemBackdrop"] = backdrop;
+                comboBox.Items.Add("Item 1");
+                comboBox.Items.Add("Item 2");
+                var stackPanel = new StackPanel();
+                stackPanel.Children.Add(comboBox);
+                Content = stackPanel;
+                Content.UpdateLayout();
+
+                // The default configuration takes its theme from XamlRoot.Content, so give the ComboBox the other theme
+                // (a Dark ComboBox in a Light window, or the reverse).
+                var contentTheme = ((FrameworkElement)comboBox.XamlRoot.Content).ActualTheme;
+                comboBoxTheme = contentTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+                comboBox.RequestedTheme = comboBoxTheme;
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual((SystemBackdropTheme)comboBoxTheme, backdrop.Theme, "The dropdown's backdrop should take the ComboBox's theme.");
                 comboBox.IsDropDownOpen = false;
             });
         }
@@ -775,5 +812,31 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return comboBox;
         }
 
+        private partial class ThemeRecordingBackdrop : SystemBackdrop
+        {
+            // The targets are managed wrappers of native backdrop link targets. Keep them alive so their finalizer doesn't
+            // release the native objects on the finalizer thread (see CommandBarFlyoutCoverageTests.RecordingBackdrop).
+            private static readonly List<object> s_keepAlive = new List<object>();
+
+            private ICompositionSupportsSystemBackdrop _target;
+            private XamlRoot _xamlRoot;
+
+            public SystemBackdropTheme? Theme => _target != null ? GetDefaultSystemBackdropConfiguration(_target, _xamlRoot)?.Theme : null;
+
+            protected override void OnTargetConnected(ICompositionSupportsSystemBackdrop connectedTarget, XamlRoot xamlRoot)
+            {
+                lock (s_keepAlive) { s_keepAlive.Add(connectedTarget); }
+                base.OnTargetConnected(connectedTarget, xamlRoot);
+                _target = connectedTarget;
+                _xamlRoot = xamlRoot;
+            }
+
+            protected override void OnTargetDisconnected(ICompositionSupportsSystemBackdrop disconnectedTarget)
+            {
+                lock (s_keepAlive) { s_keepAlive.Add(disconnectedTarget); }
+                base.OnTargetDisconnected(disconnectedTarget);
+                _target = null;
+            }
+        }
     }
 }
