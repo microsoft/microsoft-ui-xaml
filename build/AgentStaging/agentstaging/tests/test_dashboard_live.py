@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from agentstaging.dashboard_live import (  # noqa: E402
     classify_pr,
+    current_lkg,
     parse_cut,
     parse_finish,
     parse_plan,
@@ -74,6 +75,19 @@ class RunTests(unittest.TestCase):
         self.assertEqual(summarize_run(build(result="succeeded"))["outcome"], "skipped")
         self.assertEqual(summarize_run(build(status="inProgress", result=None, finishTime=None))["outcome"], "running")
         self.assertEqual(summarize_run(build(result="canceled"), stages(build="canceled"))["outcome"], "cancelled")
+
+    def test_a_failed_plan_is_a_failed_run_not_a_skip(self):
+        run = summarize_run(build(result="failed"), stages(build="skipped", finish="skipped"), {})
+        self.assertEqual((run["outcome"], run["failureType"], run["infra"]), ("fail", "plan", "fail"))
+        day = trend([run], NOW, days=2)[-1]  # queued 19:00 UTC on 21 Dec = 22 Dec IST
+        self.assertEqual((day["infra"], day["last"]), (1, "fail"))
+
+    def test_current_lkg_follows_the_pointer_after_an_invalidation(self):
+        tags = [{"tag": "staging-lkg/20261222-0400", "sha": "n" * 40, "createdAt": "2026-12-22T04:00:00Z"},
+                {"tag": "staging-lkg/20261218-1117", "sha": "o" * 40, "createdAt": "2026-12-18T06:17:00Z"}]
+        self.assertEqual(current_lkg(tags, {"sha": "o" * 40, "createdAt": "x"})["tag"], "staging-lkg/20261218-1117")
+        self.assertEqual(current_lkg(tags, None)["tag"], "staging-lkg/20261222-0400")
+        self.assertIsNone(current_lkg([], None))
 
     def test_status_precedence(self):
         failed = summarize_run(build(), stages(build="succeeded"), {"result": "fail", "failureType": "test"})

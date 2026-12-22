@@ -71,6 +71,41 @@ class RenderTests(unittest.TestCase):
         found = {i["id"]: i["state"] for i in incidents(snapshot())}
         self.assertEqual(found, {"INC-202612211855-1": "open", "INC-202612211337-1": "superseded"})
 
+    def test_unreadable_frozen_flag_is_unknown_not_open(self):
+        s = render_sections(dict(snapshot(), frozen=None), {})
+        self.assertIn("intake state unknown", s["status"])
+        self.assertIn("state unknown", s["pipeline"])
+        self.assertNotIn("intake open", s["status"])
+
+
+class PublishCommandTests(unittest.TestCase):
+    def test_publishes_without_the_validation_link_when_the_definition_lookup_fails(self):
+        import io
+        import os
+        from contextlib import redirect_stdout
+        from unittest import mock
+        from agentstaging import cli
+
+        class Collector:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def collect(self):
+                return dict(snapshot(), errors=["validation runs: 503"])
+
+            def definition(self, key):
+                raise RuntimeError("503")
+
+        out = io.StringIO()
+        env = {"GITHUB_TOKEN": "t", "ADO_TOKEN": "t", "GATEKEEPER_TOKEN": "", "SYSTEM_ACCESSTOKEN": ""}
+        with mock.patch.dict(os.environ, env), mock.patch("agentstaging.dashboard_live.LiveCollector", Collector), \
+                redirect_stdout(out):
+            code = cli.main(["--dry-run", "dashboard-publish", "--dashboard-id", "d", "--ado-url", "https://ado/p"])
+        self.assertEqual(code, 0)
+        self.assertIn("dashboard source: validation runs: 503", out.getvalue())
+        self.assertIn("run the Validation pipeline", out.getvalue())
+        self.assertNotIn("definitionId=", out.getvalue())
+
 
 class WidgetPlanTests(unittest.TestCase):
     def test_updates_managed_widgets_in_place_keeps_charts_and_drops_other_markdown(self):

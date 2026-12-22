@@ -934,8 +934,12 @@ def cmd_dashboard_publish(args):
     collector = LiveCollector(args.repo, project_url, lambda: github_token, lambda: ado_token, _git_dir(), issue)
     snapshot = collector.collect()
     github = f"https://github.com/{args.repo}"
+    try:  # collect() already reported a failing definition lookup; publish without the link
+        validation_id = collector.definition("validation")
+    except Exception:
+        validation_id = None
     links = {"pipelines": f"{project_url}/_build?definitionScope=%5CAgentStaging",
-             "validationRuns": f"{project_url}/_build?definitionId={collector.definition('validation')}",
+             "validationRuns": f"{project_url}/_build?definitionId={validation_id}" if validation_id else "",
              "prs": f"{github}/pulls?q=is%3Apr+base%3A{quote(STAGING_BRANCH, safe='')}",
              "trackingIssue": f"{github}/issues/{issue}" if issue else "",
              "docs": f"{github}/tree/{STAGING_BRANCH}/docs/agent-staging"}

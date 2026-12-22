@@ -17,7 +17,7 @@ BUILD_CHART = "ms.vss-dashboards-web.Microsoft.VisualStudioOnline.Dashboards.Bui
 PREFIX = "agentstaging:"
 ICON = {"pass": "🟢", "fail": "🔴", "running": "🔵", "cancelled": "⚪", "skipped": "⚫", "pending": "⚪", "warn": "🟡",
         "ok": "🟢", "bad": "🔴", "run": "🔵", "idle": "⚪", "-": "▫️", "info": "🔵", "test": "🔴", "build": "🟤",
-        "infra": "🟣"}
+        "infra": "🟣", "plan": "🟣"}
 # (section, column, row, columnSpan, rowSpan); build-history widgets are placed by pipeline name.
 LAYOUT = [
     ("status", 1, 1, 6, 2), ("pipeline", 1, 3, 10, 2), ("prs", 1, 5, 10, 3), ("runs", 1, 8, 6, 3),
@@ -159,13 +159,16 @@ def render_sections(snapshot, links):
     open_reverts = [p for p in reverts if p["state"] == "OPEN"]
     pools = snapshot.get("pools", [])
     status = snapshot["status"]
+    frozen = snapshot.get("frozen")  # None: the frozen flag could not be read (shown as unknown, never as open)
+    intake = {True: ("warn", "fix/revert only"), False: ("ok", "open")}.get(frozen, ("warn", "state unknown"))
+    intake_text = {True: "intake frozen (fix/revert only)", False: "intake open"}.get(
+        frozen, "⚠️ intake state unknown (frozen flag unreadable)")
     sections = {}
 
     lkg_age = (now - _dt(latest["createdAt"])).total_seconds() / 86400 if latest else 99
     kpis = [
         (f"{ICON[_status_tone(status)]} **{status}**",
-         ("intake frozen (fix/revert only)" if snapshot.get("frozen") else "intake open")
-         + (f" · last run {last['outcome']} {_ago(last['finishedAt'], now)}" if last else "")),
+         intake_text + (f" · last run {last['outcome']} {_ago(last['finishedAt'], now)}" if last else "")),
         (f"{ICON['ok' if lkg_age <= 2 else 'warn']} **{_short(latest['sha'])}**" if latest else "⚪ **none**",
          f"{latest['tag'].replace('staging-lkg/', '')} · {_ago(latest['createdAt'], now)} · "
          f"{latest.get('commitsSince', 0)} commits since" if latest else "no LKG yet"),
@@ -207,7 +210,7 @@ def render_sections(snapshot, links):
         ("Agent PRs", "run" if waiting else "idle", f"{waiting} open"),
         ("Review + sign-off", "warn" if board.get("waiting-on-author") else "ok",
          f"{len(board.get('waiting-on-review', []))} review · {len(board.get('waiting-on-author', []))} author"),
-        ("Merge queue", "warn" if snapshot.get("frozen") else "ok", "fix/revert only" if snapshot.get("frozen") else "open"),
+        ("Merge queue", *intake),
         ("Staging branch", _status_tone(status), f"{latest.get('commitsSince', 0) if latest else '?'} since LKG"),
         ("Plan (every 6 h)", "bad" if status == "stalled" else "ok", "stalled" if status == "stalled" else "scheduled"),
         ("Build x64+arm64", tone.get(stages.get("build"), "idle"), stages.get("build", "-")),
@@ -228,11 +231,12 @@ def render_sections(snapshot, links):
     ]
     lane3 = [
         ("Finish (fail)", "bad" if last and last["outcome"] == "fail" else "idle", "test or build failure"),
-        ("Freeze + notify", "bad" if snapshot.get("frozen") else "idle", "frozen" if snapshot.get("frozen") else "-"),
+        ("Freeze + notify", "bad" if frozen else "warn" if frozen is None else "idle",
+         "frozen" if frozen else "unknown" if frozen is None else "-"),
         ("Culprit search", *rec(recent["culprit"])),
         ("Probes", *rec(recent["probe"])),
         ("Revert PR", "warn" if open_reverts else "idle", "open" if open_reverts else "-"),
-        ("Merge queue", "warn" if snapshot.get("frozen") else "ok", "revert lands"),
+        ("Merge queue", intake[0], "revert lands"),
     ]
 
     def lane(steps):

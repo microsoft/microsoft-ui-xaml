@@ -78,6 +78,15 @@ def parse_finish(text):
     return out
 
 
+def current_lkg(tags, pointer):
+    """The current LKG is the `latest` pointer tag (moved back when the newest LKG is invalidated), shown with the
+    newest historical tag at that commit; the newest tag only when there is no pointer. Tags are newest first."""
+    if not pointer or not pointer.get("sha"):
+        return dict(tags[0]) if tags else None
+    match = next((t for t in tags if t["sha"] == pointer["sha"]), None)
+    return dict(match) if match else {"tag": LKG_POINTER_TAG, "sha": pointer["sha"], "createdAt": pointer["createdAt"]}
+
+
 def parse_plan(text):
     for line in (text or "").splitlines():
         match = PLAN_RE.search(_ANSI.sub("", line))
@@ -117,22 +126,26 @@ def summarize_run(build, records=None, finish=None):
         by_name = {r.get("name"): r for r in records if r.get("type") == "Stage"}
         stages = {key: _record_status(by_name.get(name)) for key, name in STAGES.items()}
     status = build.get("status")
+    finish = dict(finish or {})
     if status != "completed":
         outcome = "running"
     elif build.get("result") == "canceled":
         outcome = "cancelled"
     elif records is None or stages.get("build") in ("skipped", "-"):
-        outcome = "skipped"
+        # Plan-only runs: skipped when Plan succeeded (nothing to validate); a failed Plan is a failed run.
+        outcome = "skipped" if build.get("result") in ("succeeded", "partiallySucceeded") else "fail"
+        if outcome == "fail" and not finish.get("failureType"):
+            finish["failureType"] = "plan"
     else:
-        outcome = (finish or {}).get("result") or ("pass" if build.get("result") == "succeeded" else "fail")
-    failure_type = (finish or {}).get("failureType", "")
-    infra = "-" if outcome in ("running", "skipped") else "fail" if failure_type == "infra" else \
+        outcome = finish.get("result") or ("pass" if build.get("result") == "succeeded" else "fail")
+    failure_type = finish.get("failureType", "")
+    infra = "-" if outcome in ("running", "skipped") else "fail" if failure_type in ("infra", "plan") else \
         "cancelled" if outcome == "cancelled" else "pass"
     return {
         "id": build.get("id"), "url": (build.get("_links") or {}).get("web", {}).get("href", ""),
         "sha": build.get("sourceVersion", ""), "queuedAt": _iso(queued), "finishedAt": _iso(finished),
         "minutes": minutes, "status": status, "outcome": outcome, "failureType": failure_type,
-        "incident": (finish or {}).get("incident", ""), "stages": stages, "infra": infra,
+        "incident": finish.get("incident", ""), "stages": stages, "infra": infra,
         "reason": build.get("reason", ""),
     }
 
@@ -168,7 +181,7 @@ def trend(runs, now, days=30):
         if run["outcome"] == "pass":
             bucket["pass"] += 1
         elif run["outcome"] == "fail":
-            kind = run["failureType"] if run["failureType"] in ("test", "build", "infra") else "test"
+            kind = {"test": "test", "build": "build", "infra": "infra", "plan": "infra"}.get(run["failureType"], "test")
             bucket[kind] += 1
         elif run["outcome"] in ("cancelled", "skipped"):
             bucket[run["outcome"]] += 1
@@ -367,12 +380,10 @@ class LiveCollector:
         return out
 
     def frozen(self):
-        try:
-            variable = self._gh().request("GET", f"https://api.github.com/repos/{self.repo}/actions/variables/"
-                                                 f"STAGING_FROZEN")
-            return str((variable or {}).get("value", "")).lower() == "true"
-        except ClientError:
-            return None
+        """True or False from the STAGING_FROZEN Actions variable; raises when it cannot be read (shown as unknown)."""
+        variable = self._gh().request("GET", f"https://api.github.com/repos/{self.repo}/actions/variables/"
+                                             f"STAGING_FROZEN")
+        return str((variable or {}).get("value", "")).lower() == "true"
 
     def tracking_comments(self):
         if not self.issue:
@@ -389,13 +400,15 @@ class LiveCollector:
                  f"+refs/tags/{LKG_TAG_PREFIX}*:refs/tags/{LKG_TAG_PREFIX}*")
         rows = self.git("for-each-ref", f"refs/tags/{LKG_TAG_PREFIX}", "--sort=-creatordate",
                         "--format=%(refname:short)|%(*objectname)%(objectname)|%(creatordate:iso-strict)").splitlines()
-        tags = []
+        tags, pointer = [], None
         for row in rows:
             name, sha, created = (row.split("|") + ["", ""])[:3]
-            if name != LKG_POINTER_TAG:
+            if name == LKG_POINTER_TAG:
+                pointer = {"sha": sha[:40], "createdAt": created}
+            else:
                 tags.append({"tag": name, "sha": sha[:40], "createdAt": created})
         head = self.git("rev-parse", f"origin/{STAGING_BRANCH}")
-        latest = tags[0] if tags else None
+        latest = current_lkg(tags, pointer)
         if latest:
             latest["commitsSince"] = int(self.git("rev-list", "--count", "--first-parent",
                                                   f"{latest['sha']}..origin/{STAGING_BRANCH}") or 0)
