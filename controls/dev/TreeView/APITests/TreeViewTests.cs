@@ -741,6 +741,55 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             VerifySelectionAcrossTemplateReplacement(isContentMode: false);
         }
 
+        // Without the fix, SelectedItems keeps the first item with no matching SelectedNodes entry.
+        [TestMethod]
+        public void TreeViewRetemplateDoesNotRestoreSelectedItemBeforeLayoutInMultipleMode()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { SelectionMode = TreeViewSelectionMode.Multiple };
+                treeView.ItemsSource = new ObservableCollection<TreeViewItemSource>
+                {
+                    new TreeViewItemSource { Content = "First" },
+                    new TreeViewItemSource { Content = "Second" }
+                };
+                var firstNode = treeView.RootNodes[0];
+                var secondNode = treeView.RootNodes[1];
+                var firstItem = firstNode.Content;
+                var secondItem = secondNode.Content;
+
+                treeView.Template = CreateSelectionTestTemplate();
+                Content = treeView;
+                treeView.ApplyTemplate();
+                var oldList = treeView.FindVisualChildByName("ListControl") as TreeViewList;
+                Verify.IsNotNull(oldList);
+
+                treeView.SelectedItem = firstItem;
+                var initialSelection = CaptureSelection(treeView);
+                Verify.AreEqual(1, initialSelection.Nodes.Length, "SelectedNodes count before replacing the template");
+                Verify.AreEqual(firstNode, initialSelection.Nodes[0]);
+                Verify.AreEqual(1, initialSelection.Items.Length, "SelectedItems count before replacing the template");
+                Verify.AreEqual(firstItem, initialSelection.Items[0]);
+
+                treeView.Template = CreateSelectionTestTemplate();
+                treeView.ApplyTemplate();
+                var replacementSelection = CaptureSelection(treeView);
+                Verify.AreEqual(0, replacementSelection.Nodes.Length, "SelectedNodes count immediately after replacing the template");
+                Verify.AreEqual(0, replacementSelection.Items.Length, "SelectedItems count immediately after replacing the template");
+
+                var newList = treeView.FindVisualChildByName("ListControl") as TreeViewList;
+                Verify.IsNotNull(newList);
+                Verify.AreNotSame(oldList, newList);
+
+                treeView.SelectedNodes.Add(secondNode);
+                var updatedSelection = CaptureSelection(treeView);
+                Verify.AreEqual(1, updatedSelection.Nodes.Length, "SelectedNodes count after adding the second node");
+                Verify.AreEqual(secondNode, updatedSelection.Nodes[0]);
+                Verify.AreEqual(1, updatedSelection.Items.Length, "SelectedItems count after adding the second node");
+                Verify.AreEqual(secondItem, updatedSelection.Items[0]);
+            });
+        }
+
         private void VerifySelectionAcrossTemplateReplacement(bool isContentMode)
         {
             RunOnUIThread.Execute(() =>
