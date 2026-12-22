@@ -1016,36 +1016,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 RunCachedPageStateTriggerNavigationRounds(staleTriggers, cleanupObjects);
 
-                CollectAndDrainUIThread(cleanupObjects);
+                WaitAndGCWithRetries(cleanupObjects);
                 RunOnUIThread.Execute(() => CheckLeaks(cleanupObjects));
             }
             finally
             {
                 RunOnUIThread.Execute(() => Content = null);
                 MUXControlsTestApp.TrackingStateTrigger.ResetTracking();
-            }
-        }
-
-        private static void CollectAndDrainUIThread(Dictionary<string, WeakReference> objects)
-        {
-            for (int pass = 0; pass < 5 && objects.Values.Any(r => r.IsAlive); pass++)
-            {
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                GC.Collect();
-                var lowDrained = new global::System.Threading.Tasks.TaskCompletionSource<bool>(
-                    global::System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
-                RunOnUIThread.Execute(() =>
-                {
-                    var dq = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-                    Verify.IsNotNull(dq, "Expected a DispatcherQueue on the UI thread.");
-                    Verify.IsTrue(
-                        dq.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => lowDrained.TrySetResult(true)),
-                        "Failed to enqueue low-priority UI thread drain callback.");
-                });
-                Verify.IsTrue(
-                    lowDrained.Task.Wait(TimeSpan.FromSeconds(5)),
-                    "Timed out waiting for low-priority UI thread drain.");
             }
         }
 
@@ -1171,7 +1148,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 // While the cached Page is still live on the final visit, all deferred triggers from
                 // earlier visits must already be unreferenced and collectable.
-                CollectAndDrainUIThread(staleTriggers);
+                WaitAndGCWithRetries(staleTriggers);
                 RunOnUIThread.Execute(() => CheckLeaks(staleTriggers));
             }
             finally
