@@ -109,6 +109,174 @@ void ItemAutomationPeer::ReleaseEventsSourceLink()
     }
 
     ReleaseInterface(pContainerPeer);
+
+    // Children walks can link containers that the reverse lookup above doesn't find: a container that has since been
+    // recycled, or another container of an item that is repeated across groups. Clear those that still forward here.
+    ctl::WeakRefPtr linkedContainerPeerWeak = std::move(m_linkedContainerPeer);
+    m_linkedContainerPeer.Reset();
+    std::vector<ctl::WeakRefPtr> moreLinkedContainerPeers = std::move(m_moreLinkedContainerPeers);
+    m_moreLinkedContainerPeers.clear();
+
+    auto clearLink = [this](ctl::WeakRefPtr& containerPeerWeak)
+    {
+        auto containerPeer = containerPeerWeak.AsOrNull<xaml_automation_peers::IAutomationPeer>();
+        bool forwardsHere = false;
+        if (containerPeer && SUCCEEDED(ForwardsHere(containerPeer.Cast<AutomationPeer>(), forwardsHere)) && forwardsHere)
+        {
+            IGNOREHR(containerPeer.Cast<AutomationPeer>()->put_EventsSource(nullptr));
+        }
+    };
+    clearLink(linkedContainerPeerWeak);
+    for (auto& containerPeerWeak : moreLinkedContainerPeers)
+    {
+        clearLink(containerPeerWeak);
+    }
+}
+
+_Check_return_ HRESULT ItemAutomationPeer::ForwardsHere(_In_ AutomationPeer* pContainerPeer, _Out_ bool& forwardsHere)
+{
+    ctl::ComPtr<xaml_automation_peers::IAutomationPeer> eventsSource;
+    IFC_RETURN(pContainerPeer->get_EventsSource(&eventsSource));
+    forwardsHere = eventsSource && eventsSource.Cast<AutomationPeer>() == static_cast<AutomationPeer*>(this);
+    return S_OK;
+}
+
+// Makes pContainerPeer forward its events to this peer, and remembers it so that ReleaseEventsSourceLink clears the
+// link even if the reverse lookup would resolve the item to another container or to none.
+_Check_return_ HRESULT ItemAutomationPeer::LinkContainerPeer(_In_ xaml_automation_peers::IAutomationPeer* pContainerPeer)
+{
+    auto containerPeer = static_cast<AutomationPeer*>(pContainerPeer);
+
+    bool isLinked = false;
+    IFC_RETURN(ForwardsHere(containerPeer, isLinked));
+    if (!isLinked)
+    {
+        ctl::ComPtr<xaml_automation_peers::IAutomationPeer> thisAsAP;
+        IFC_RETURN(ctl::do_query_interface(thisAsAP, this));
+        IFC_RETURN(containerPeer->put_EventsSource(thisAsAP.Get()));
+    }
+
+    // Usually the item has one container, remembered inline, and later walks link the same container again. Further
+    // containers remembered for an item repeated across groups are checked below even then, as they can be recycled
+    // while only the inline container's group is walked.
+    auto linkedContainerPeer = m_linkedContainerPeer.AsOrNull<xaml_automation_peers::IAutomationPeer>();
+    const bool isInline = linkedContainerPeer && linkedContainerPeer.Cast<AutomationPeer>() == containerPeer;
+    if (isInline && m_moreLinkedContainerPeers.empty())
+    {
+        return S_OK;
+    }
+
+    bool keepInline = isInline;
+    if (linkedContainerPeer && !isInline)
+    {
+        IFC_RETURN(KeepLinkedContainerPeer(linkedContainerPeer.Cast<AutomationPeer>(), keepInline));
+    }
+
+    // Further containers (an item repeated across groups) go to the vector. Forget those that are no longer linked.
+    bool isRemembered = false;
+    auto it = m_moreLinkedContainerPeers.begin();
+    while (it != m_moreLinkedContainerPeers.end())
+    {
+        bool keep = false;
+        auto moreLinkedContainerPeer = it->AsOrNull<xaml_automation_peers::IAutomationPeer>();
+        if (moreLinkedContainerPeer)
+        {
+            if (moreLinkedContainerPeer.Cast<AutomationPeer>() == containerPeer)
+            {
+                // Moves inline below if the inline link is no longer kept.
+                isRemembered = keepInline && !isInline;
+                keep = isRemembered;
+            }
+            else
+            {
+                IFC_RETURN(KeepLinkedContainerPeer(moreLinkedContainerPeer.Cast<AutomationPeer>(), keep));
+            }
+        }
+        it = keep ? it + 1 : m_moreLinkedContainerPeers.erase(it);
+    }
+
+    if (!isInline && !isRemembered)
+    {
+        ctl::WeakRefPtr containerPeerWeak;
+        IFC_RETURN(ctl::AsWeak(pContainerPeer, &containerPeerWeak));
+        if (keepInline)
+        {
+            m_moreLinkedContainerPeers.push_back(std::move(containerPeerWeak));
+        }
+        else
+        {
+            m_linkedContainerPeer = std::move(containerPeerWeak);
+        }
+    }
+
+    if (m_moreLinkedContainerPeers.empty() && m_moreLinkedContainerPeers.capacity() != 0)
+    {
+        // The item is no longer linked from several containers: release the storage.
+        std::vector<ctl::WeakRefPtr>().swap(m_moreLinkedContainerPeers);
+    }
+
+    return S_OK;
+}
+
+// Whether a remembered container peer stays remembered: it still forwards to this peer and its container still holds
+// this peer's item. A recycled container keeps forwarding to the peer of the item it held until something links it
+// again, so a container peer that forwards here without holding the item (recycled or destroyed) is unlinked.
+_Check_return_ HRESULT ItemAutomationPeer::KeepLinkedContainerPeer(_In_ AutomationPeer* pContainerPeer, _Out_ bool& keep)
+{
+    IFC_RETURN(ForwardsHere(pContainerPeer, keep));
+    if (keep)
+    {
+        IFC_RETURN(ContainerHoldsItem(pContainerPeer, keep));
+        if (!keep)
+        {
+            IFC_RETURN(pContainerPeer->put_EventsSource(nullptr));
+        }
+    }
+    return S_OK;
+}
+
+// Whether the owner of pContainerPeer holds this peer's item in this peer's items control. A container peer whose
+// owner is gone doesn't. Reports true when it can't be determined.
+_Check_return_ HRESULT ItemAutomationPeer::ContainerHoldsItem(_In_ AutomationPeer* pContainerPeer, _Out_ bool& holdsItem)
+{
+    holdsItem = true;
+
+    auto containerPeer = ctl::query_interface_cast<xaml_automation_peers::IFrameworkElementAutomationPeer>(static_cast<xaml_automation_peers::IAutomationPeer*>(pContainerPeer));
+    auto itemsControlPeer = m_wpItemsControlAutomationPeer.AsOrNull<xaml_automation_peers::IItemsControlAutomationPeer>();
+    if (!containerPeer || !itemsControlPeer || !m_tpItem)
+    {
+        return S_OK;
+    }
+
+    // get_Owner fails with UIA_E_ELEMENTNOTAVAILABLE once the owner element is gone.
+    ctl::ComPtr<xaml::IUIElement> itemsControlAsUIE;
+    HRESULT hr = itemsControlPeer.Cast<ItemsControlAutomationPeer>()->get_Owner(&itemsControlAsUIE);
+    if (hr == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE))
+    {
+        return S_OK;
+    }
+    IFC_RETURN(hr);
+
+    ctl::ComPtr<xaml::IUIElement> container;
+    hr = containerPeer.Cast<FrameworkElementAutomationPeer>()->get_Owner(&container);
+    if (hr == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE))
+    {
+        holdsItem = false;
+        return S_OK;
+    }
+    IFC_RETURN(hr);
+
+    auto containerAsDO = container.AsOrNull<xaml::IDependencyObject>();
+    auto itemsControl = itemsControlAsUIE.AsOrNull<xaml_controls::IItemsControl>();
+    if (!containerAsDO || !itemsControl)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<IInspectable> itemFromContainer;
+    IFC_RETURN(itemsControl.Cast<ItemsControl>()->GetItemOrContainerFromContainer(containerAsDO.Get(), &itemFromContainer));
+    IFC_RETURN(PropertyValue::AreEqual(itemFromContainer.Get(), m_tpItem.Get(), &holdsItem));
+    return S_OK;
 }
 
 
@@ -226,9 +394,24 @@ Cleanup:
 
 _Check_return_ HRESULT ItemAutomationPeer::GetContainerPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppContainerPeer, _Outptr_opt_ xaml::IUIElement** ppContainer)
 {
+    ctl::ComPtr<xaml::IUIElement> spContainer;
+    IFC_RETURN(GetContainer(&spContainer));
+    IFC_RETURN(GetContainerPeerFromContainer(spContainer.Get(), ppContainerPeer));
+
+    if (ppContainer != nullptr)
+    {
+        IFC_RETURN(spContainer.MoveTo(ppContainer));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ItemAutomationPeer::GetContainerPeerFromContainer(
+    _In_opt_ xaml::IUIElement* pContainer,
+    _Outptr_result_maybenull_ xaml_automation_peers::IAutomationPeer** ppContainerPeer)
+{
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = nullptr;
-    xaml::IUIElement* pContainer = nullptr;
     xaml::IFrameworkElement* pContainerAsFrameworkElement = nullptr;
 
     xaml_automation_peers::IFrameworkElementAutomationPeer* pFrameworkElementAutomationPeer = nullptr;
@@ -236,7 +419,6 @@ _Check_return_ HRESULT ItemAutomationPeer::GetContainerPeer(_Outptr_ xaml_automa
     IActivationFactory* pActivationFactory = nullptr;
     IInspectable* inner = nullptr;
 
-    IFC(GetContainer(&pContainer));
     if (pContainer != nullptr)
     {
         IFC(static_cast<UIElement*>(pContainer)->GetOrCreateAutomationPeer(&pContainerPeer));
@@ -257,14 +439,7 @@ _Check_return_ HRESULT ItemAutomationPeer::GetContainerPeer(_Outptr_ xaml_automa
     *ppContainerPeer = pContainerPeer;
     pContainerPeer = nullptr;
 
-    if (ppContainer != nullptr)
-    {
-        *ppContainer = pContainer;
-        pContainer = nullptr;
-    }
-
 Cleanup:
-    ReleaseInterface(pContainer);
     ReleaseInterface(pContainerAsFrameworkElement);
     ReleaseInterface(pContainerPeer);
     ReleaseInterface(pFrameworkElementAutomationPeer);
