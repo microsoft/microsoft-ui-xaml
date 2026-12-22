@@ -9,6 +9,7 @@
 #include <SafeEventRegistration.h>
 #include <TestEvent.h>
 #include <wrl.h>
+#include <Microsoft.UI.Xaml.hosting.referencetracker.h>
 #include "..\..\FrameworkTestHelpers.h"
 #if defined(MUX_TIP_REAL)
 #define wil_details_GetKernelBaseModuleHandle() GetModuleHandleW(L"kernelbase.dll")
@@ -374,6 +375,83 @@ void CoreShutdownTests::DisconnectedDependencyObjectHasNoDispatcher()
     VERIFY_IS_TRUE(dispatcherQueueIsNull);
 
     // Release the element deliberately off the UI thread, after the core is gone.
+    preservedElement = nullptr;
+}
+
+// An object that outlives XAML shutdown is destroyed on another thread, usually the finalizer. Objects built on a
+// DependencyObject, such as the controls library's, release what they hold through its tracker handles (for
+// example their event handlers), so once the core is gone those calls must work from that thread.
+void CoreShutdownTests::TrackerHandlesWorkOffThreadAfterCoreShutdown()
+{
+    class TrackedValue final : public WRL::RuntimeClass<IInspectable>
+    {
+        InspectableClass(L"LifetimeTests.TrackedValue", BaseTrust);
+    };
+
+    TestServices::WindowHelper->InitializeXaml();
+
+    xaml_controls::Grid^ preservedElement = nullptr;
+    WRL::ComPtr<::ITrackerOwner> owner;
+    ::TrackerHandle handle = nullptr;
+    auto shutdownGuard = wil::scope_exit([]
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+    });
+
+    auto value = WRL::Make<TrackedValue>();
+    VERIFY_IS_NOT_NULL(value.Get());
+    WRL::ComPtr<IUnknown> expected;
+    VERIFY_SUCCEEDED(value.As(&expected));
+
+    HRESULT qi = E_FAIL;
+    HRESULT create = E_FAIL;
+    HRESULT set = E_FAIL;
+    {
+        // The cleanup wrapper must finish before the manual shutdown below, so it lives in this scope.
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([&]
+        {
+            preservedElement = ref new xaml_controls::Grid();
+            qi = reinterpret_cast<IUnknown*>(preservedElement)->QueryInterface(IID_PPV_ARGS(&owner));
+            if (SUCCEEDED(qi))
+            {
+                create = owner->CreateTrackerHandle(&handle);
+                if (SUCCEEDED(create))
+                {
+                    set = owner->SetTrackerValue(handle, expected.Get());
+                }
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+    VERIFY_ARE_EQUAL(S_OK, qi);
+    VERIFY_ARE_EQUAL(S_OK, create);
+    VERIFY_ARE_EQUAL(S_OK, set);
+
+    WRL::ComPtr<IUnknown> read;
+    VERIFY_IS_FALSE(owner->TryGetSafeTrackerValue(handle, &read), L"While XAML runs, the test thread is rejected.");
+
+    shutdownGuard.reset();
+
+    LOG_OUTPUT(L"After shutdown the test thread can use the preserved element's tracker handles.");
+    VERIFY_IS_TRUE(owner->TryGetSafeTrackerValue(handle, &read));
+    WRL::ComPtr<IUnknown> readIdentity;
+    if (read)
+    {
+        VERIFY_SUCCEEDED(read.As(&readIdentity));
+    }
+    VERIFY_ARE_EQUAL(expected.Get(), readIdentity.Get());
+
+    ::TrackerHandle secondHandle = nullptr;
+    VERIFY_ARE_EQUAL(S_OK, owner->CreateTrackerHandle(&secondHandle));
+    VERIFY_ARE_EQUAL(S_OK, owner->SetTrackerValue(secondHandle, expected.Get()));
+    VERIFY_ARE_EQUAL(S_OK, owner->DeleteTrackerHandle(secondHandle));
+
+    VERIFY_ARE_EQUAL(S_OK, owner->SetTrackerValue(handle, nullptr));
+    VERIFY_ARE_EQUAL(S_OK, owner->DeleteTrackerHandle(handle));
+
+    // Release the element deliberately off the UI thread, after the core is gone.
+    owner = nullptr;
     preservedElement = nullptr;
 }
 

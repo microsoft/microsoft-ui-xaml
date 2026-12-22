@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 using MUXControlsTestApp.Utilities;
@@ -1146,6 +1147,137 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
 
             return null;
+        }
+    }
+
+    // Isolated, not ApiTestBase: after XAML shuts down on a second thread the shared Setup/Cleanup would hang.
+    [TestClass]
+    public class ReleaseAfterThreadExitTests
+    {
+        // Holds the controls past their thread's shutdown, like an app view model would.
+        private static object[] s_keepAlive;
+
+        [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
+        [TestProperty("Description", "Verifies controls are destroyed, not leaked, when the finalizer releases them after their UI thread shut down its DispatcherQueue and exited.")]
+        public void VerifyControlsReleasedAfterTheirThreadExitedAreDestroyed()
+        {
+            string[] names = { "CommandBarFlyout", "InfoBar" };
+            var nativeWeakReferences = new IntPtr[names.Length];
+            var managedWeakReferences = new WeakReference[names.Length];
+            Microsoft.UI.Dispatching.DispatcherQueue queue = null;
+            Exception failure = null;
+
+            var thread = new global::System.Threading.Thread(() =>
+            {
+                try
+                {
+                    var controller = Microsoft.UI.Dispatching.DispatcherQueueController.CreateOnCurrentThread();
+                    var xaml = Microsoft.UI.Xaml.Hosting.WindowsXamlManager.InitializeForCurrentThread();
+                    queue = controller.DispatcherQueue;
+
+                    CreateControls(nativeWeakReferences, managedWeakReferences);
+
+                    // Let the work XAML posted while starting on this thread run before the queue shuts down.
+                    controller.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => controller.DispatcherQueue.EnqueueEventLoopExit());
+                    controller.DispatcherQueue.RunEventLoop();
+
+                    controller.ShutdownQueue();
+                    xaml.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                }
+            });
+            thread.SetApartmentState(global::System.Threading.ApartmentState.STA);
+            thread.Start();
+
+            try
+            {
+                Verify.IsTrue(thread.Join(TimeSpan.FromSeconds(60)), "The secondary UI thread should finish shutting down XAML.");
+                Verify.IsNull(failure, $"Secondary UI thread failed: {failure}");
+                Verify.IsFalse(queue.TryEnqueue(() => { }), "Precondition: the controls' DispatcherQueue must reject work once it has shut down.");
+
+                // The finalizer thread releases the last references, after the controls' thread has exited.
+                s_keepAlive = null;
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+
+                for (int i = 0; i < names.Length; i++)
+                {
+                    Verify.IsFalse(managedWeakReferences[i].IsAlive, $"Precondition: the {names[i]} RCW should be collected.");
+                    Verify.IsFalse(IsAlive(nativeWeakReferences[i]), $"{names[i]} should be destroyed once its last reference is released.");
+                }
+            }
+            finally
+            {
+                foreach (IntPtr weakReference in nativeWeakReferences)
+                {
+                    if (weakReference != IntPtr.Zero)
+                    {
+                        Marshal.Release(weakReference);
+                    }
+                }
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void CreateControls(IntPtr[] nativeWeakReferences, WeakReference[] managedWeakReferences)
+        {
+            // The flyout's destructor calls into its command vectors, which belong to the same thread.
+            var commandBarFlyout = new CommandBarFlyout();
+            commandBarFlyout.PrimaryCommands.Add(new AppBarButton { Label = "Copy" });
+            // An app handler: the InfoBar keeps it in a tracker handle, which its destructor releases.
+            int closedCount = 0;
+            var infoBar = new InfoBar { Title = "Info" };
+            infoBar.Closed += (sender, args) => closedCount++;
+            s_keepAlive = new object[] { commandBarFlyout, infoBar };
+
+            for (int i = 0; i < s_keepAlive.Length; i++)
+            {
+                nativeWeakReferences[i] = GetNativeWeakReference(s_keepAlive[i]);
+                managedWeakReferences[i] = new WeakReference(s_keepAlive[i]);
+            }
+        }
+
+        // A native weak reference does not keep the object alive, and stops resolving once the object is destroyed.
+        private static unsafe IntPtr GetNativeWeakReference(object control)
+        {
+            Guid iidWeakReferenceSource = new Guid("00000038-0000-0000-C000-000000000046");
+            int hr = Marshal.QueryInterface(((WinRT.IWinRTObject)control).NativeObject.ThisPtr, ref iidWeakReferenceSource, out IntPtr weakReferenceSource);
+            Verify.AreEqual(0, hr, "QI IWeakReferenceSource");
+
+            try
+            {
+                // IWeakReferenceSource::GetWeakReference is vtable slot 3.
+                IntPtr weakReference = IntPtr.Zero;
+                void** weakSourceVtbl = *(void***)weakReferenceSource;
+                hr = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)weakSourceVtbl[3])(weakReferenceSource, &weakReference);
+                Verify.AreEqual(0, hr, "IWeakReferenceSource::GetWeakReference");
+                return weakReference;
+            }
+            finally
+            {
+                Marshal.Release(weakReferenceSource);
+            }
+        }
+
+        private static unsafe bool IsAlive(IntPtr weakReference)
+        {
+            // IWeakReference::Resolve is vtable slot 3.
+            Guid iidInspectable = new Guid("AF86E2E0-B12D-4C6A-9C5A-D7AA65101E90");
+            IntPtr target = IntPtr.Zero;
+            void** weakRefVtbl = *(void***)weakReference;
+            ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)weakRefVtbl[3])(weakReference, &iidInspectable, &target);
+            if (target == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            Marshal.Release(target);
+            return true;
         }
     }
 }
