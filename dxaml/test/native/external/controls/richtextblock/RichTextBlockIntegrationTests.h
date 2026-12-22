@@ -37,6 +37,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that BaselineOffset includes the top padding and grows with the font size.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyInlineRichTextBlockRealignsWhenBaselineChanges)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that an inline RichTextBlock stays on the line baseline when its padding moves between top and bottom without changing its desired size.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyDisconnectChildrenRecursiveClearsRichTextBlockContent)
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that VisualTreeHelper.DisconnectChildrenRecursive clears the RichTextBlock blocks, nested inlines and embedded elements only inside the disconnected subtree.")
         END_TEST_METHOD()

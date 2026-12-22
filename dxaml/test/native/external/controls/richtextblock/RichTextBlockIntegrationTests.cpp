@@ -476,6 +476,65 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void RichTextBlockIntegrationTests::VerifyInlineRichTextBlockRealignsWhenBaselineChanges()
+    {
+        TestCleanupWrapper cleanup;
+        constexpr float padding = 20.0f;
+        xaml_controls::RichTextBlock^ host = nullptr;
+        xaml_controls::RichTextBlock^ child = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            host = CreateRichTextBlock(300, 14, L"Segoe UI");
+            host->UseLayoutRounding = false;
+            child = CreateRichTextBlock(50, 14, L"Segoe UI");
+            child->UseLayoutRounding = false;
+            child->Padding = xaml::ThicknessHelper::FromLengths(0, padding, 0, 0);
+            AppendParagraphWithRun(child, L"Ag");
+
+            auto paragraph = ref new xaml_docs::Paragraph();
+            auto run = ref new xaml_docs::Run();
+            run->Text = L"Ag ";
+            paragraph->Inlines->Append(run);
+            auto container = ref new xaml_docs::InlineUIContainer();
+            container->Child = child;
+            paragraph->Inlines->Append(container);
+            host->Blocks->Append(paragraph);
+
+            auto root = CreateTopLeftPanel();
+            root->Children->Append(host);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        wf::Size initialSize;
+        auto verifyPlacement = [&]()
+        {
+            const auto offset = child->TransformToVisual(host)->TransformPoint(wf::Point(0, 0));
+            const auto size = child->DesiredSize;
+            VerifyAreClose(initialSize.Width, size.Width, L"Inline child desired width");
+            VerifyAreClose(initialSize.Height, size.Height, L"Inline child desired height");
+            VerifyAreClose(static_cast<float>(host->BaselineOffset),
+                offset.Y + static_cast<float>(child->BaselineOffset), L"Inline child baseline in host coordinates");
+        };
+        RunOnUIThread([&]()
+        {
+            initialSize = child->DesiredSize;
+            VERIFY_IS_GREATER_THAN(initialSize.Height, padding);
+            verifyPlacement();
+        });
+
+        for (const float topPadding : { 0.0f, padding })
+        {
+            RunOnUIThread([&]()
+            {
+                child->Padding = xaml::ThicknessHelper::FromLengths(0, topPadding, 0, padding - topPadding);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread(verifyPlacement);
+        }
+    }
+
     void RichTextBlockIntegrationTests::VerifyDisconnectChildrenRecursiveClearsRichTextBlockContent()
     {
         TestCleanupWrapper cleanup;

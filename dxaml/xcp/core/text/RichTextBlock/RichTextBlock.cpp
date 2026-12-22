@@ -1423,6 +1423,27 @@ _Check_return_ HRESULT CRichTextBlock::MeasureOverride(
     IFC_RETURN(GetValueByIndex(KnownPropertyIndex::UIElement_HighContrastAdjustment, &highContrastAdjustment));
     IFC_RETURN(OnHighContrastAdjustmentChanged(static_cast<DirectUI::ElementHighContrastAdjustment>(highContrastAdjustment.AsEnum())));
 
+    // The host may need to reformat the line even when only the inline child's baseline changes.
+    if (auto* container = do_pointer_cast<CInlineUIContainer>(GetLogicalParentNoRef());
+        container && !GetIsMeasureDuringArrange())
+    {
+        auto* parent = GetUIElementParentInternal();
+        if (parent && (parent->OfTypeByIndex<KnownTypeIndex::RichTextBlock>()
+            || parent->OfTypeByIndex<KnownTypeIndex::RichTextBlockOverflow>()))
+        {
+            float cachedWidth, cachedHeight, cachedBaseline;
+            container->GetChildLayoutCache(&cachedWidth, &cachedHeight, &cachedBaseline);
+
+            float baseline;
+            IFC_RETURN(GetBaselineOffset(&baseline));
+            auto* layoutManager = VisualTree::GetLayoutManagerForElement(this);
+            if (baseline != cachedBaseline && (!layoutManager || layoutManager->GetTransitioningElement() != this))
+            {
+                parent->OnChildDesiredSizeChanged(this);
+            }
+        }
+    }
+
     return S_OK;
 }
 
