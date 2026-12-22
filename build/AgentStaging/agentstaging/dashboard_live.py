@@ -150,25 +150,21 @@ def summarize_run(build, records=None, finish=None):
     }
 
 
-def _last_command(overrides, prefix):
-    return max((o["at"] for o in overrides or [] if o["command"].startswith(prefix)), default="")
+def staging_status(frozen, runs, plan, recorded=None):
+    """Overall state: kill-switch > stalled > frozen > failing > running > healthy (runs newest first).
 
-
-def staging_status(frozen, runs, plan, overrides=()):
-    """Overall state: stalled > frozen > failing > running > healthy (runs newest first).
-
-    The stall is read from the latest run (Plan's skip reason or Finish's stalled flag); a `/staging resume` or
-    `/staging pause` posted after that run is the newer state, since no run has observed it yet."""
+    `recorded` is the controller's stored PipelineState; it decides kill switch, stall and freeze when available. A
+    posted slash command is only a request until the Promotion Monitor applies it, so comments never change the state.
+    Without the store, the stall is inferred from the newest run (Plan's skip reason or Finish's stalled flag)."""
     validated = [r for r in runs if r["outcome"] not in ("skipped", "running", "cancelled")]
-    stalled = "stalled" in (plan or {}).get("reason", "") or bool(validated and validated[0].get("stalled"))
-    if (plan or {}).get("run") or (runs and runs[0]["outcome"] == "running"):
-        stalled = False  # the newest run's Plan went ahead, so the pipeline is no longer stalled
-    observed = max(runs[0]["queuedAt"] if runs else "", validated[0]["finishedAt"] if validated else "")
-    resumed, paused = _last_command(overrides, "/staging resume"), _last_command(overrides, "/staging pause")
-    if paused > observed and paused > resumed:
-        stalled = True
-    elif resumed > observed and resumed > paused:
-        stalled = False
+    if recorded is not None:
+        if recorded.get("killSwitch"):
+            return "kill-switch"
+        stalled, frozen = bool(recorded.get("stalled")), bool(recorded.get("frozen"))
+    else:
+        stalled = "stalled" in (plan or {}).get("reason", "") or bool(validated and validated[0].get("stalled"))
+        if (plan or {}).get("run") or (runs and runs[0]["outcome"] == "running"):
+            stalled = False  # the newest run's Plan went ahead, so the pipeline is no longer stalled
     if stalled:
         return "stalled"
     if frozen:
@@ -178,6 +174,26 @@ def staging_status(frozen, runs, plan, overrides=()):
     if runs and runs[0]["outcome"] == "running":
         return "running"
     return "healthy"
+
+
+def request_states(overrides, audit):
+    """Marks each posted slash command applied, denied or pending from the audit trail the Promotion Monitor writes
+    when it handles a command (`audit` None: no store, so the outcome is unconfirmed)."""
+    from .commands import parse_command
+
+    out = []
+    for o in overrides:
+        state = "unconfirmed"
+        cmd = parse_command(o["command"])
+        if audit is not None:
+            state = "pending" if cmd else "not a command"
+            for entry in audit:
+                if cmd and entry.get("action") == cmd.name and str(entry.get("actor", "")).lower() == o["actor"].lower() \
+                        and entry.get("at", "") >= o["at"][:19]:
+                    state = {"ok": "applied", "denied": "denied"}.get(entry.get("result"), entry.get("result") or "applied")
+                    break
+        out.append(dict(o, state=state))
+    return out
 
 
 def trend(runs, now, days=30):
@@ -230,8 +246,9 @@ def pool_summary(name, agents):
 class LiveCollector:
     """Reads GitHub, Azure DevOps and the local git clone. Tokens come from callables so they can be refreshed."""
 
-    def __init__(self, repo, ado_url, github_token, ado_token, git_dir, tracking_issue=None, days=30, opener=None):
-        self.repo, self.git_dir, self.issue, self.days = repo, git_dir, tracking_issue, days
+    def __init__(self, repo, ado_url, github_token, ado_token, git_dir, tracking_issue=None, days=30, opener=None,
+                 store=None):
+        self.repo, self.git_dir, self.issue, self.days, self.store = repo, git_dir, tracking_issue, days, store
         self.ado_url = ado_url.rstrip("/")
         self.ado_org_url = self.ado_url.rsplit("/", 1)[0]
         self.github_token, self.ado_token, self.opener = github_token, ado_token, opener
@@ -414,6 +431,14 @@ class LiveCollector:
         except ClientError:
             return []
 
+    # --- state store (the controller's recorded state; only the pipeline identity can read it)
+    def recorded_state(self):
+        stored = self.store.get("state", "pipeline")
+        return stored.value if stored else {}
+
+    def audit(self, since):
+        return [stored.value for _, stored in self.store.list("audit") if stored.value.get("at", "") >= since]
+
     # --- git
     def lkg(self, warnings=None):
         try:
@@ -468,14 +493,18 @@ class LiveCollector:
                 board[column].append(pr)
         promotions = guard("promotion PRs", lambda: self.pull_requests(
             f"repo:{self.repo} is:pr base:{MAIN_BRANCH} label:promotion"), [])
-        frozen = guard("frozen flag", self.frozen, None)
-        overrides = slash_commands(guard("tracking issue", self.tracking_comments, []))
+        recorded = guard("state store", self.recorded_state, None) if self.store is not None else None
+        frozen = bool(recorded.get("frozen")) if recorded is not None else guard("frozen flag", self.frozen, None)
+        audit = guard("audit", lambda: self.audit(_iso(now - timedelta(days=3))), None) \
+            if self.store is not None else None
+        overrides = request_states(slash_commands(guard("tracking issue", self.tracking_comments, [])), audit)
         latest_records = guard("timeline", lambda: next(
             (self.timeline({"id": r["id"], "status": r["status"]}) for r in runs if r["outcome"] != "skipped"), []),
             [])
         return {
             "generatedAt": _iso(now), "source": "live", "repo": self.repo, "stagingBranch": STAGING_BRANCH,
-            "status": staging_status(frozen, runs, plan, overrides), "frozen": frozen, "plan": plan,
+            "status": staging_status(frozen, runs, plan, recorded), "frozen": frozen, "plan": plan,
+            "recorded": recorded,
             "lkg": lkg, "runs": [r for r in runs if r["outcome"] != "skipped"][:25],
             "skippedRuns": sum(1 for r in runs if r["outcome"] == "skipped"),
             "trend": trend(runs, now, self.days), "prBoard": board,

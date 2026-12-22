@@ -39,6 +39,7 @@ HEADLINE = {
     "failing": "the last validation run failed",
     "running": "a validation run is in progress",
     "healthy": "the last validation run passed",
+    "kill-switch": "the kill switch is on; intake and automation are stopped until `/staging kill-switch off`",
 }
 
 
@@ -94,7 +95,8 @@ def _commit(sha, github):
 
 
 def _status_tone(status):
-    return {"healthy": "ok", "running": "run", "failing": "warn", "frozen": "warn", "stalled": "bad"}.get(status, "idle")
+    return {"healthy": "ok", "running": "run", "failing": "warn", "frozen": "warn", "stalled": "bad",
+            "kill-switch": "bad"}.get(status, "idle")
 
 
 # ------------------------------------------------------------------ schedules
@@ -262,6 +264,9 @@ def planned(snapshot, crons, now, links):
     # Only a run whose Finish recorded a result marks its head as validated; a run that failed in Plan recorded
     # nothing, so the planner tries that head again.
     validated = next((r for r in snapshot["runs"] if r.get("stages", {}).get("finish") in ("pass", "fail")), None)
+    recorded = snapshot.get("recorded")
+    if recorded is not None:  # the planner's own record of the last validated head
+        validated = {"sha": recorded.get("lastValidatedSha", "")}
     head = snapshot["lkg"].get("head", "")
     latest = snapshot["lkg"].get("latest")
     open_promo = next((p for p in snapshot.get("promotions", []) if p["state"] == "OPEN"), None)
@@ -405,11 +410,17 @@ def render_sections(snapshot, links, crons=None):
         else "**Last run** none",
         f"**Next run** {_when(next_validation[0])} IST" if next_validation else "",
         f"**Intake** " + {True: "frozen (fix/revert only)", False: "open"}.get(snapshot.get("frozen"), "unknown"),
+        "**State** recorded" if snapshot.get("recorded") is not None else "**State** inferred from runs",
     ]
+    waiting = [o for o in snapshot.get("overrides", []) if o.get("state") in ("pending", "unconfirmed", "denied")
+               and (now - (_dt(o["at"]) or now)).total_seconds() < 86400]
+    requests = ["**Requests:** " + " · ".join(
+        f"{_link(o['command'], o['url'])} by {_md(o['actor'])} {_ago(o['at'], now)}: **{o['state']}**"
+        for o in waiting[:4]) + " (the Promotion Monitor applies commands every 10 minutes)"] if waiting else []
     sections["status"] = "\n".join(
         [f"# {TITLE}", f"## {ICON[_status_tone(status)]} Staging is {status.upper()}: "
          f"{HEADLINE.get(status, '').format(failures=failures)}",
-         " · ".join(f for f in facts if f), "", "### Action needed" if todo else "### ✅ No action needed"]
+         " · ".join(f for f in facts if f)] + requests + ["", "### Action needed" if todo else "### ✅ No action needed"]
         + ([_table(["#", "What", "How"], [[i + 1, what, how] for i, (what, how) in enumerate(todo)])] if todo else [])
         + ["", f"Updated {_when(now)} IST, every 30 minutes"
            + "".join(f" · {_link(name, url)}" for name, url in (("Pipelines", links.get("pipelines")),
@@ -560,9 +571,9 @@ def render_sections(snapshot, links, crons=None):
             ["Emergency stop", "`/staging kill-switch on <reason>` (off to release)"],
         ]),
         "", "**Recent overrides**",
-        _table(["When (IST)", "Who", "Command"],
-               [[_when(o["at"]), _md(o["actor"]), _link(o["command"], o["url"])] for o in snapshot.get("overrides", [])[:6]]
-               or [["none", "", ""]])])
+        _table(["When (IST)", "Who", "Command", "State"],
+               [[_when(o["at"]), _md(o["actor"]), _link(o["command"], o["url"]), o.get("state", "unconfirmed")]
+                for o in snapshot.get("overrides", [])[:6]] or [["none", "", "", ""]])])
 
     sections["pools"] = "### Machine pools\n" + _table(
         ["Pool", "Online", "Busy", "Idle", "Offline", "Busy %", "Staging jobs"],

@@ -12,6 +12,7 @@ from agentstaging.dashboard_live import (  # noqa: E402
     parse_finish,
     parse_plan,
     pool_summary,
+    request_states,
     slash_commands,
     staging_status,
     summarize_run,
@@ -98,15 +99,25 @@ class RunTests(unittest.TestCase):
         self.assertEqual(staging_status(False, [failed], {}), "failing")
         self.assertEqual(staging_status(False, [passed], {}), "healthy")
 
-    def test_a_resume_posted_after_the_stall_ends_it_before_the_next_run(self):
+    def test_recorded_state_decides_and_comments_are_only_requests(self):
         stalled = dict(summarize_run(build(), stages(build="succeeded"), {"result": "fail", "failureType": "test"}),
                        stalled=True)
-        resume = {"at": "2026-12-22T08:28:01Z", "command": "/staging resume pilot"}
-        self.assertEqual(staging_status(True, [stalled], {}, [resume]), "frozen")
-        older = dict(resume, at="2026-12-21T08:00:00Z")  # before the run that stalled
-        self.assertEqual(staging_status(True, [stalled], {}, [older]), "stalled")
-        pause = {"at": "2026-12-22T09:00:00Z", "command": "/staging pause maintenance"}
-        self.assertEqual(staging_status(True, [stalled], {}, [resume, pause]), "stalled")
+        # A resume comment alone never ends the stall; the recorded state does once the monitor applied it.
+        self.assertEqual(staging_status(True, [stalled], {}), "stalled")
+        self.assertEqual(staging_status(True, [stalled], {}, {"stalled": False, "frozen": True}), "frozen")
+        self.assertEqual(staging_status(False, [stalled], {}, {"stalled": True}), "stalled")
+        self.assertEqual(staging_status(False, [stalled], {}, {"killSwitch": True}), "kill-switch")
+
+    def test_requests_are_applied_denied_or_pending_from_the_audit_trail(self):
+        overrides = [{"at": "2026-12-22T09:00:00Z", "actor": "Op", "command": "/staging resume revert merged"},
+                     {"at": "2026-12-22T09:05:00Z", "actor": "op", "command": "/staging pause maintenance"},
+                     {"at": "2026-12-22T09:06:00Z", "actor": "x", "command": "/staging run-now please"}]
+        audit = [{"at": "2026-12-22T09:02:52Z", "actor": "op", "action": "staging.resume", "result": "ok"},
+                 {"at": "2026-12-22T09:12:00Z", "actor": "x", "action": "staging.run-now", "result": "denied"},
+                 {"at": "2026-12-22T08:00:00Z", "actor": "op", "action": "staging.pause", "result": "ok"}]  # older
+        states = [o["state"] for o in request_states(overrides, audit)]
+        self.assertEqual(states, ["applied", "pending", "denied"])
+        self.assertEqual({o["state"] for o in request_states(overrides, None)}, {"unconfirmed"})
 
     def test_a_newer_run_that_planned_to_validate_ends_the_stall(self):
         stalled = dict(summarize_run(build(), stages(build="succeeded"), {"result": "fail", "failureType": "test"}),

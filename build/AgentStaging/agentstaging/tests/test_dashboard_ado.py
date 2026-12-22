@@ -83,6 +83,16 @@ class RenderTests(unittest.TestCase):
         found = {i["id"]: i["state"] for i in incidents(snapshot())}
         self.assertEqual(found, {"INC-202612211855-1": "open", "INC-202612211337-1": "superseded"})
 
+    def test_recorded_state_and_pending_requests_are_shown(self):
+        snap = dict(snapshot(), recorded={"stalled": False, "frozen": True, "lastValidatedSha": "b" * 40},
+                    overrides=[{"at": "2026-12-22T04:50:00Z", "actor": "op", "command": "/staging resume x",
+                                "url": "u", "state": "pending"}])
+        s = render_sections(snap, LINKS, CRONS)
+        self.assertIn("**State** recorded", s["status"])
+        self.assertIn("**pending**", s["status"])
+        self.assertIn("| pending |", s["overrides"])
+        self.assertIn("**State** inferred from runs", render_sections(snapshot(), LINKS, CRONS)["status"])
+
     def test_unreadable_frozen_flag_is_unknown_not_open(self):
         s = render_sections(dict(snapshot(), frozen=None), {})
         self.assertIn("**Intake** unknown", s["status"])

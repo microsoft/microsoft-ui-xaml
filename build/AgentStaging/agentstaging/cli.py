@@ -931,7 +931,11 @@ def cmd_dashboard_publish(args):
               "token (GATEKEEPER_TOKEN or GITHUB_TOKEN) and an Azure DevOps token (SYSTEM_ACCESSTOKEN or ADO_TOKEN)")
         return 2
     issue = int(args.tracking_issue) if str(args.tracking_issue).isdigit() else None
-    collector = LiveCollector(args.repo, project_url, lambda: github_token, lambda: ado_token, _git_dir(), issue)
+    # The recorded state (stall, freeze, kill switch) and the command audit need the state store; without it the
+    # dashboard infers the state from the runs and labels it as inferred.
+    store = _store(args) if (args.store or os.environ.get("AGENT_STAGING_STORE")) else None
+    collector = LiveCollector(args.repo, project_url, lambda: github_token, lambda: ado_token, _git_dir(), issue,
+                              store=store)
     snapshot = collector.collect()
     github = f"https://github.com/{args.repo}"
     try:  # collect() already reported a failing definition lookup; publish without the link
