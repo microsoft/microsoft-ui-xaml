@@ -130,6 +130,10 @@ HRESULT DirectUI::GridFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IGridStatics*>(this);
     }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IGridStatics2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IGridStatics2*>(this);
+    }
     else
     {
         RRETURN(ctl::BetterAggregableCoreObjectActivationFactory::QueryInterfaceImpl(iid, ppObject));
@@ -301,6 +305,32 @@ IFACEMETHODIMP DirectUI::GridFactory::GetColumnSpan(_In_ ABI::Microsoft::UI::Xam
 IFACEMETHODIMP DirectUI::GridFactory::SetColumnSpan(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, INT value)
 {
     RRETURN(SetColumnSpanStatic(pElement, value));
+}
+_Check_return_ HRESULT DirectUI::GridFactory::GetIsSharedSizeScopeStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
+{
+    RRETURN(DependencyObject::GetAttachedValueByKnownIndex(static_cast<DirectUI::UIElement*>(pElement), KnownPropertyIndex::Grid_IsSharedSizeScope, pValue));
+}
+
+_Check_return_ HRESULT DirectUI::GridFactory::SetIsSharedSizeScopeStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value)
+{
+    RRETURN(DependencyObject::SetAttachedValueByKnownIndex(static_cast<DirectUI::UIElement*>(pElement), KnownPropertyIndex::Grid_IsSharedSizeScope, value));
+}
+
+
+IFACEMETHODIMP DirectUI::GridFactory::get_IsSharedSizeScopeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_IsSharedSizeScope, ppValue));
+}
+
+
+IFACEMETHODIMP DirectUI::GridFactory::GetIsSharedSizeScope(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetIsSharedSizeScopeStatic(pElement, pValue));
+}
+
+IFACEMETHODIMP DirectUI::GridFactory::SetIsSharedSizeScope(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value)
+{
+    RRETURN(SetIsSharedSizeScopeStatic(pElement, value));
 }
 
 // Static properties.

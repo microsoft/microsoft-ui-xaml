@@ -130,6 +130,7 @@ static_assert(sizeof(CColorKeyFrame::m_keyTime) == sizeof(nullptr_t), "Incorrect
 static_assert(sizeof(CColorKeyFrame::m_uValue) == sizeof(uint32_t), "Incorrect size for CColorKeyFrame::m_uValue");
 static_assert(sizeof(CColumnDefinition::m_eUserMaxSize) == sizeof(float), "Incorrect size for CColumnDefinition::m_eUserMaxSize");
 static_assert(sizeof(CColumnDefinition::m_eUserMinSize) == sizeof(float), "Incorrect size for CColumnDefinition::m_eUserMinSize");
+static_assert(sizeof(CColumnDefinition::m_strSharedSizeGroup) == sizeof(xstring_ptr), "Incorrect size for CColumnDefinition::m_strSharedSizeGroup");
 static_assert(sizeof(CColumnDefinition::m_pUserSize) == sizeof(XGRIDLENGTH), "Incorrect size for CColumnDefinition::m_pUserSize");
 static_assert(sizeof(CCompositeTransform::m_ptCenter.x) == sizeof(float), "Incorrect size for CCompositeTransform::m_ptCenter.x");
 static_assert(sizeof(CCompositeTransform::m_ptCenter.y) == sizeof(float), "Incorrect size for CCompositeTransform::m_ptCenter.y");
@@ -584,6 +585,7 @@ static_assert(sizeof(CRotateTransform::m_ptCenter.y) == sizeof(float), "Incorrec
 static_assert(sizeof(CRowDefinition::m_pUserSize) == sizeof(XGRIDLENGTH), "Incorrect size for CRowDefinition::m_pUserSize");
 static_assert(sizeof(CRowDefinition::m_eUserMaxSize) == sizeof(float), "Incorrect size for CRowDefinition::m_eUserMaxSize");
 static_assert(sizeof(CRowDefinition::m_eUserMinSize) == sizeof(float), "Incorrect size for CRowDefinition::m_eUserMinSize");
+static_assert(sizeof(CRowDefinition::m_strSharedSizeGroup) == sizeof(xstring_ptr), "Incorrect size for CRowDefinition::m_strSharedSizeGroup");
 static_assert(sizeof(CRun::m_pTextFormatting->m_nFlowDirection) == sizeof(uint8_t), "Incorrect size for CRun::m_pTextFormatting->m_nFlowDirection");
 static_assert(sizeof(CRun::m_strText) == sizeof(xstring_ptr), "Incorrect size for CRun::m_strText");
 static_assert(sizeof(CScaleTransform::m_ptCenter.x) == sizeof(float), "Incorrect size for CScaleTransform::m_ptCenter.x");
@@ -7713,6 +7715,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Controls.ColumnDefinition.SharedSizeGroup
+    {
+        (METHODPFN)OFFSET(CColumnDefinition, m_strSharedSizeGroup), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Controls.ColumnDefinition.Width
     {
         (METHODPFN)OFFSET(CColumnDefinition, m_pUserSize), // Offset. Cast to METHODPFN to force it into the union.
@@ -8745,6 +8754,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     // Microsoft.UI.Xaml.Controls.RowDefinition.MinHeight
     {
         (METHODPFN)OFFSET(CRowDefinition, m_eUserMinSize), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.RowDefinition.SharedSizeGroup
+    {
+        (METHODPFN)OFFSET(CRowDefinition, m_strSharedSizeGroup), // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset
@@ -15739,6 +15755,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         &CUIElement::NWSetContentDirty, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.Grid.IsSharedSizeScope
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset
     },

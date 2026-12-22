@@ -13190,7 +13190,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First enter property = UnknownObject.UnknownProperty
         0, // First render property = UnknownObject.UnknownProperty
         0, // First object property = UnknownObject.UnknownProperty
-        12, // Property slot count
+        13, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.Primitives.ComboBoxTemplateSettings
     {
@@ -14261,7 +14261,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First enter property = UnknownObject.UnknownProperty
         0, // First render property = UnknownObject.UnknownProperty
         0, // First object property = UnknownObject.UnknownProperty
-        12, // Property slot count
+        13, // Property slot count
     },
     // Microsoft.UI.Xaml.ScalarTransition
     {
@@ -24389,6 +24389,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::ColumnDefinition, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::AffectMeasure) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::StoreDoubleAsFloat)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.ColumnDefinition.SharedSizeGroup
+    {
+        KnownPropertyIndex::ColumnDefinition_SharedSizeGroup, // Index name
+        KnownTypeIndex::String, // Property type
+        KnownTypeIndex::ColumnDefinition, // Declaring type
+        KnownTypeIndex::ColumnDefinition, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::AffectMeasure) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.ColumnDefinition.Width
     {
         KnownPropertyIndex::ColumnDefinition_Width, // Index name
@@ -25572,6 +25580,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::RowDefinition, // Declaring type
         KnownTypeIndex::RowDefinition, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::AffectMeasure) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::StoreDoubleAsFloat)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.RowDefinition.SharedSizeGroup
+    {
+        KnownPropertyIndex::RowDefinition_SharedSizeGroup, // Index name
+        KnownTypeIndex::String, // Property type
+        KnownTypeIndex::RowDefinition, // Declaring type
+        KnownTypeIndex::RowDefinition, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::AffectMeasure) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
     // Microsoft.UI.Xaml.Internal.SecondaryContentRelationship.Curves
     {
@@ -33565,6 +33581,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Grid, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.Grid.IsSharedSizeScope
+    {
+        KnownPropertyIndex::Grid_IsSharedSizeScope, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::Grid, // Declaring type
+        KnownTypeIndex::UIElement, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::AffectMeasure) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.Grid.Padding
     {
         KnownPropertyIndex::Grid_Padding, // Index name
@@ -38979,7 +39003,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::DependencyObject_Column, // ColorKeyFrame_Value
     KnownPropertyIndex::ColumnDefinition_MaxWidth, // ColumnDefinition_ActualWidth
     KnownPropertyIndex::ColumnDefinition_MinWidth, // ColumnDefinition_MaxWidth
-    KnownPropertyIndex::ColumnDefinition_Width, // ColumnDefinition_MinWidth
+    KnownPropertyIndex::ColumnDefinition_SharedSizeGroup, // ColumnDefinition_MinWidth
+    KnownPropertyIndex::ColumnDefinition_Width, // ColumnDefinition_SharedSizeGroup
     KnownPropertyIndex::DependencyObject_Column, // ColumnDefinition_Width
     KnownPropertyIndex::ComboBoxTemplateSettings_DropDownContentMinWidth, // ComboBoxTemplateSettings_DropDownClosedHeight
     KnownPropertyIndex::ComboBoxTemplateSettings_DropDownOffset, // ComboBoxTemplateSettings_DropDownContentMinWidth
@@ -39127,7 +39152,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::RowDefinition_Height, // RowDefinition_ActualHeight
     KnownPropertyIndex::RowDefinition_MaxHeight, // RowDefinition_Height
     KnownPropertyIndex::RowDefinition_MinHeight, // RowDefinition_MaxHeight
-    KnownPropertyIndex::DependencyObject_Column, // RowDefinition_MinHeight
+    KnownPropertyIndex::RowDefinition_SharedSizeGroup, // RowDefinition_MinHeight
+    KnownPropertyIndex::DependencyObject_Column, // RowDefinition_SharedSizeGroup
     KnownPropertyIndex::SecondaryContentRelationship_IsDescendant, // SecondaryContentRelationship_Curves
     KnownPropertyIndex::SecondaryContentRelationship_ShouldTargetClip, // SecondaryContentRelationship_IsDescendant
     KnownPropertyIndex::DependencyObject_Column, // SecondaryContentRelationship_ShouldTargetClip
@@ -40126,7 +40152,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Grid_ColumnSpacing, // Grid_ColumnDefinitions
     KnownPropertyIndex::Grid_ColumnSpan, // Grid_ColumnSpacing
     KnownPropertyIndex::Grid_CornerRadius, // Grid_ColumnSpan
-    KnownPropertyIndex::Grid_Padding, // Grid_CornerRadius
+    KnownPropertyIndex::Grid_IsSharedSizeScope, // Grid_CornerRadius
+    KnownPropertyIndex::Grid_Padding, // Grid_IsSharedSizeScope
     KnownPropertyIndex::Grid_Row, // Grid_Padding
     KnownPropertyIndex::Grid_RowDefinitions, // Grid_Row
     KnownPropertyIndex::Grid_RowSpacing, // Grid_RowDefinitions
@@ -40957,7 +40984,8 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     8, // ColumnDefinition_ActualWidth
     9, // ColumnDefinition_MaxWidth
     10, // ColumnDefinition_MinWidth
-    11, // ColumnDefinition_Width
+    11, // ColumnDefinition_SharedSizeGroup
+    12, // ColumnDefinition_Width
     8, // ComboBoxTemplateSettings_DropDownClosedHeight
     9, // ComboBoxTemplateSettings_DropDownContentMinWidth
     10, // ComboBoxTemplateSettings_DropDownOffset
@@ -41105,6 +41133,7 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     9, // RowDefinition_Height
     10, // RowDefinition_MaxHeight
     11, // RowDefinition_MinHeight
+    12, // RowDefinition_SharedSizeGroup
     8, // SecondaryContentRelationship_Curves
     9, // SecondaryContentRelationship_IsDescendant
     10, // SecondaryContentRelationship_ShouldTargetClip
@@ -42104,6 +42133,7 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     146, // Grid_ColumnSpacing
     132, // Grid_ColumnSpan
     147, // Grid_CornerRadius
+    0, // Grid_IsSharedSizeScope
     148, // Grid_Padding
     129, // Grid_Row
     149, // Grid_RowDefinitions
@@ -42934,6 +42964,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"ActualWidth"),
     XSTRING_PTR_STORAGE(L"MaxWidth"),
     XSTRING_PTR_STORAGE(L"MinWidth"),
+    XSTRING_PTR_STORAGE(L"SharedSizeGroup"),
     XSTRING_PTR_STORAGE(L"Width"),
     XSTRING_PTR_STORAGE(L"DropDownClosedHeight"),
     XSTRING_PTR_STORAGE(L"DropDownContentMinWidth"),
@@ -43082,6 +43113,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"Height"),
     XSTRING_PTR_STORAGE(L"MaxHeight"),
     XSTRING_PTR_STORAGE(L"MinHeight"),
+    XSTRING_PTR_STORAGE(L"SharedSizeGroup"),
     XSTRING_PTR_STORAGE(L"Curves"),
     XSTRING_PTR_STORAGE(L"IsDescendant"),
     XSTRING_PTR_STORAGE(L"ShouldTargetClip"),
@@ -44081,6 +44113,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"ColumnSpacing"),
     XSTRING_PTR_STORAGE(L"ColumnSpan"),
     XSTRING_PTR_STORAGE(L"CornerRadius"),
+    XSTRING_PTR_STORAGE(L"IsSharedSizeScope"),
     XSTRING_PTR_STORAGE(L"Padding"),
     XSTRING_PTR_STORAGE(L"Row"),
     XSTRING_PTR_STORAGE(L"RowDefinitions"),

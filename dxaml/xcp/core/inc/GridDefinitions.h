@@ -98,6 +98,16 @@ public:
         m_effectiveMinSize = std::max(m_effectiveMinSize, newValue);
     }
 
+    const xstring_ptr& GetSharedSizeGroup() const
+    {
+        return m_strSharedSizeGroup;
+    }
+
+    bool HasSharedSizeGroup() const
+    {
+        return !m_strSharedSizeGroup.IsNullOrEmpty();
+    }
+
     _Check_return_ static HRESULT ActualSize(
         _In_ CDependencyObject *pObject,
         _In_ XUINT32 cArgs,
@@ -114,6 +124,7 @@ public:
     XGRIDLENGTH m_pUserSize     = { DirectUI::GridUnitType::Star, {}, 1.0f };
     XFLOAT m_eUserMinSize       = 0.0f;
     XFLOAT m_eUserMaxSize       = std::numeric_limits<float>::infinity();
+    xstring_ptr m_strSharedSizeGroup;
 
 private:
     float m_effectiveMinSize                    = 0.0f;

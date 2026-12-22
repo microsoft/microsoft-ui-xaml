@@ -3790,6 +3790,7 @@ namespace Microsoft.UI.Xaml.Controls
 
     [NativeName("CRowDefinition")]
     [Guids(ClassGuid = "e74b21a7-8081-4f19-bade-3fb9abda1ce5")]
+    [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [ClassFlags(HasTypeConverter = true)]
     [ContentProperty(nameof(Height))]
     public sealed class RowDefinition
@@ -3832,11 +3833,22 @@ namespace Microsoft.UI.Xaml.Controls
             private set;
         }
 
+        [Version(2)]
+        [PropertyFlags(AffectsMeasure = true)]
+        [NativeStorageType(ValueType.valueString)]
+        [OffsetFieldName("m_strSharedSizeGroup")]
+        public Windows.Foundation.String SharedSizeGroup
+        {
+            get;
+            set;
+        }
+
         public RowDefinition() { }
     }
 
     [NativeName("CColumnDefinition")]
     [Guids(ClassGuid = "21210372-dbf3-4f19-91ba-ee08043b5de8")]
+    [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [ClassFlags(HasTypeConverter = true)]
     [ContentProperty(nameof(Width))]
     public sealed class ColumnDefinition
@@ -3879,12 +3891,23 @@ namespace Microsoft.UI.Xaml.Controls
             private set;
         }
 
+        [Version(2)]
+        [PropertyFlags(AffectsMeasure = true)]
+        [NativeStorageType(ValueType.valueString)]
+        [OffsetFieldName("m_strSharedSizeGroup")]
+        public Windows.Foundation.String SharedSizeGroup
+        {
+            get;
+            set;
+        }
+
         public ColumnDefinition() { }
     }
 
     [NativeName("CGrid")]
     [ClassFlags(AreMeasureAndArrangeSealed = true)]
     [Guids(ClassGuid = "e23a1571-80e7-4fb5-a754-3e513559137a")]
+    [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     public class Grid
      : Microsoft.UI.Xaml.Controls.Panel
     {
@@ -3947,6 +3970,16 @@ namespace Microsoft.UI.Xaml.Controls
         [OffsetFieldName("m_pLayoutProperties")]
         [StorageGroupNames("EnsureGroupStorage", "FrameworkElementGroupStorage", "m_nGridColumnSpan")]
         public static Windows.Foundation.Int32 AttachedColumnSpan
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.UIElement))]
+        [PropertyFlags(AffectsMeasure = true)]
+        [NativeStorageType(ValueType.valueBool)]
+        public static Windows.Foundation.Boolean AttachedIsSharedSizeScope
         {
             get;
             set;

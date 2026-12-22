@@ -3504,6 +3504,9 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        ColumnDefinition_SharedSizeGroup = 2492,
+        RowDefinition_SharedSizeGroup = 2493,
+        Grid_IsSharedSizeScope = 2494,
     }
 
     // Define the stable XBF event indices
@@ -4935,6 +4938,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.ColumnDefinition_ActualWidth, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ColumnDefinition.ActualWidth", StableXbfTypeIndex.Double, StableXbfTypeIndex.ColumnDefinition, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ColumnDefinition_MaxWidth, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ColumnDefinition.MaxWidth", StableXbfTypeIndex.Double, StableXbfTypeIndex.ColumnDefinition, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ColumnDefinition_MinWidth, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ColumnDefinition.MinWidth", StableXbfTypeIndex.Double, StableXbfTypeIndex.ColumnDefinition, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ColumnDefinition_SharedSizeGroup, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ColumnDefinition.SharedSizeGroup", StableXbfTypeIndex.String, StableXbfTypeIndex.ColumnDefinition, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ColumnDefinition_Width, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ColumnDefinition.Width", StableXbfTypeIndex.GridLength, StableXbfTypeIndex.ColumnDefinition, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ComboBoxTemplateSettings_DropDownClosedHeight, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.ComboBoxTemplateSettings.DropDownClosedHeight", StableXbfTypeIndex.Double, StableXbfTypeIndex.ComboBoxTemplateSettings, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ComboBoxTemplateSettings_DropDownContentMinWidth, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.ComboBoxTemplateSettings.DropDownContentMinWidth", StableXbfTypeIndex.Double, StableXbfTypeIndex.ComboBoxTemplateSettings, XamlPropertyFlags.None) },
@@ -5083,6 +5087,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.RowDefinition_Height, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.RowDefinition.Height", StableXbfTypeIndex.GridLength, StableXbfTypeIndex.RowDefinition, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.RowDefinition_MaxHeight, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.RowDefinition.MaxHeight", StableXbfTypeIndex.Double, StableXbfTypeIndex.RowDefinition, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.RowDefinition_MinHeight, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.RowDefinition.MinHeight", StableXbfTypeIndex.Double, StableXbfTypeIndex.RowDefinition, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.RowDefinition_SharedSizeGroup, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.RowDefinition.SharedSizeGroup", StableXbfTypeIndex.String, StableXbfTypeIndex.RowDefinition, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.SecondaryContentRelationship_Curves, new XamlPropertyInfo("Microsoft.UI.Xaml.Internal.SecondaryContentRelationship.Curves", StableXbfTypeIndex.ParametricCurveCollection, StableXbfTypeIndex.SecondaryContentRelationship, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.SecondaryContentRelationship_IsDescendant, new XamlPropertyInfo("Microsoft.UI.Xaml.Internal.SecondaryContentRelationship.IsDescendant", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.SecondaryContentRelationship, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.SecondaryContentRelationship_ShouldTargetClip, new XamlPropertyInfo("Microsoft.UI.Xaml.Internal.SecondaryContentRelationship.ShouldTargetClip", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.SecondaryContentRelationship, XamlPropertyFlags.None) },
@@ -6082,6 +6087,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.Grid_ColumnSpacing, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Grid.ColumnSpacing", StableXbfTypeIndex.Double, StableXbfTypeIndex.Grid, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Grid_ColumnSpan, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Grid.ColumnSpan", StableXbfTypeIndex.Int32, StableXbfTypeIndex.Grid, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.Grid_CornerRadius, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Grid.CornerRadius", StableXbfTypeIndex.CornerRadius, StableXbfTypeIndex.Grid, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.Grid_IsSharedSizeScope, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Grid.IsSharedSizeScope", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Grid, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.Grid_Padding, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Grid.Padding", StableXbfTypeIndex.Thickness, StableXbfTypeIndex.Grid, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Grid_Row, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Grid.Row", StableXbfTypeIndex.Int32, StableXbfTypeIndex.Grid, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.Grid_RowDefinitions, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Grid.RowDefinitions", StableXbfTypeIndex.RowDefinitionCollection, StableXbfTypeIndex.Grid, XamlPropertyFlags.IsVisualTreeProperty) },

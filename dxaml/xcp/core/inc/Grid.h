@@ -190,6 +190,20 @@ private:
 
     float GetColumnSpacing() const;
 
+    CUIElement* FindSharedSizeScope() const;
+
+    void UpdateSharedSizeScope();
+
+    void LeaveSharedSizeScope();
+
+    float GetSharedSizeGroupSize(_In_ const xstring_ptr& groupName) const;
+
+    void UpdateSharedSizeGroupSize(
+        _In_ const CDefinitionBase* const definition,
+        float measuredSize);
+
+    void SyncSharedSizeGroups(_In_ const CDefinitionCollectionBase* const definitions);
+
 protected:
     CGrid(_In_ CCoreServices *pCore)
         : CPanel(pCore)
@@ -230,6 +244,7 @@ private:
     CDefinitionBase** m_ppTempDefinitions = nullptr;                // Temporary definitions storage.
     XUINT32 m_cTempDefinitions = 0;                                 // Size in elements of temporary definitions storage
 
+    CUIElement* m_pSharedSizeScopeNoRef = nullptr;                  // Active ancestor (or self) with Grid.IsSharedSizeScope=true.
 
     GridFlags m_gridFlags = GridFlags::None;                        // Internal grid flags used for layout processing. Should have enough bits to fit all flags set by SetGridFlag.
 };

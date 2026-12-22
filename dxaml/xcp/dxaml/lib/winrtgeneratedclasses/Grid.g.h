@@ -17,6 +17,13 @@
 
 #define __Grid_GUID "e23a1571-80e7-4fb5-a754-3e513559137a"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Grid;
@@ -99,10 +106,12 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IGridFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IGridStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IGridStatics2
     {
         BEGIN_INTERFACE_MAP(GridFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(GridFactory, ABI::Microsoft::UI::Xaml::Controls::IGridFactory)
             INTERFACE_ENTRY(GridFactory, ABI::Microsoft::UI::Xaml::Controls::IGridStatics)
+            INTERFACE_ENTRY(GridFactory, ABI::Microsoft::UI::Xaml::Controls::IGridStatics2)
         END_INTERFACE_MAP(GridFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
@@ -143,6 +152,11 @@ namespace DirectUI
         IFACEMETHOD(get_ColumnSpanProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(GetColumnSpan)(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, _Out_ INT* pValue);
         IFACEMETHOD(SetColumnSpan)(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, INT value);
+        static _Check_return_ HRESULT GetIsSharedSizeScopeStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue);
+        static _Check_return_ HRESULT SetIsSharedSizeScopeStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value);
+        IFACEMETHOD(get_IsSharedSizeScopeProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(GetIsSharedSizeScope)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue);
+        IFACEMETHOD(SetIsSharedSizeScope)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value);
 
         // Static methods.
 

@@ -42,6 +42,7 @@ _Check_return_ HRESULT CRowDefinition::OnPropertyChanged(_In_ const PropertyChan
         case KnownPropertyIndex::RowDefinition_Height:
         case KnownPropertyIndex::RowDefinition_MaxHeight:
         case KnownPropertyIndex::RowDefinition_MinHeight:
+        case KnownPropertyIndex::RowDefinition_SharedSizeGroup:
         {
             CDependencyObject* pParent = GetParentInternal(false);
             if (pParent && pParent->OfTypeByIndex<KnownTypeIndex::Grid>())
@@ -64,6 +65,7 @@ _Check_return_ HRESULT CColumnDefinition::OnPropertyChanged(_In_ const PropertyC
         case KnownPropertyIndex::ColumnDefinition_Width:
         case KnownPropertyIndex::ColumnDefinition_MaxWidth:
         case KnownPropertyIndex::ColumnDefinition_MinWidth:
+        case KnownPropertyIndex::ColumnDefinition_SharedSizeGroup:
         {
             CDependencyObject* pParent = GetParentInternal(false);
             if (pParent && pParent->OfTypeByIndex<KnownTypeIndex::Grid>())

@@ -5,11 +5,42 @@
 #include "definitioncollection.h"
 #include <StructPropertyValue.h>
 #include <stack_vector.h>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
 
 #undef max
 
+namespace
+{
+    struct SharedSizeGroupState
+    {
+        std::unordered_map<const CDefinitionBase*, float> memberSizes;
+        std::unordered_set<CGrid*> participatingGrids;
+        float sharedSize = 0.0f;
+    };
+
+    struct SharedSizeScopeState
+    {
+        std::unordered_map<std::wstring, SharedSizeGroupState> groups;
+        std::unordered_set<CGrid*> grids;
+    };
+
+    std::unordered_map<CUIElement*, SharedSizeScopeState>& GetSharedSizeScopes()
+    {
+        static thread_local std::unordered_map<CUIElement*, SharedSizeScopeState> s_scopes;
+        return s_scopes;
+    }
+
+    std::wstring ToSharedSizeGroupKey(_In_ const xstring_ptr& groupName)
+    {
+        return std::wstring(groupName.GetBuffer(), groupName.GetCount());
+    }
+}
+
 CGrid::~CGrid()
 {
+    LeaveSharedSizeScope();
     ReleaseInterface(m_pRows);
     ReleaseInterface(m_pColumns);
     ReleaseInterface(m_pColumnDefinitions);
@@ -187,6 +218,8 @@ void CGrid::ValidateDefinitions(
             ? LayoutRound(def->GetUserMaxSize())
             : def->GetUserMaxSize();
 
+        const bool isShared = (m_pSharedSizeScopeNoRef != nullptr) && def->HasSharedSizeGroup();
+
         switch (def->GetUserSizeType())
         {
             case DirectUI::GridUnitType::Pixel:
@@ -200,7 +233,7 @@ void CGrid::ValidateDefinitions(
                 def->SetEffectiveUnitType(DirectUI::GridUnitType::Auto);
                 break;
             case DirectUI::GridUnitType::Star:
-                if (treatStarAsAuto)
+                if (treatStarAsAuto || isShared)
                 {
                     def->SetEffectiveUnitType(DirectUI::GridUnitType::Auto);
                 }
@@ -993,6 +1026,8 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
 
     if (IsWithoutRowAndColumnDefinitions())
     {
+        LeaveSharedSizeScope();
+
         // If this Grid has no user-defined rows or columns, it is possible
         // to shortcut this MeasureOverride.
         auto children = static_cast<CUIElementCollection*>(GetChildren());
@@ -1019,6 +1054,8 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
             ClearGridFlags(GridFlags::DefinitionsChanged);
             IFC_RETURN(InitializeDefinitionStructure());
         }
+
+        UpdateSharedSizeScope();
 
         ValidateDefinitions(m_pRows, innerAvailableSize.height == std::numeric_limits<float>::infinity() /* treatStarAsAuto */);
         ValidateDefinitions(m_pColumns, innerAvailableSize.width == std::numeric_limits<float>::infinity() /* treatStarAsAuto */);
@@ -1235,6 +1272,12 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
         // Finally, measure Group4.
         IFC_RETURN(MeasureCellsGroup(cellGroups.group4, childrenCount, rowSpacing, columnSpacing, FALSE, FALSE, cellCacheVector));
 
+        if (m_pSharedSizeScopeNoRef != nullptr)
+        {
+            SyncSharedSizeGroups(m_pRows);
+            SyncSharedSizeGroups(m_pColumns);
+        }
+
         desiredSize.width = GetDesiredInnerSize(m_pColumns) + combinedColumnSpacing;
         desiredSize.height = GetDesiredInnerSize(m_pRows) + combinedRowSpacing;
     }
@@ -1356,8 +1399,9 @@ void CGrid::SetFinalSize(
     for(XUINT32 i=0; i < definitions->GetCount(); i++)
     {
         CDefinitionBase* pDef = static_cast<CDefinitionBase*>(definitions->GetItemImpl(i));
+        const bool isShared = (m_pSharedSizeScopeNoRef != nullptr) && pDef->HasSharedSizeGroup();
 
-        if (pDef->GetUserSizeType() == DirectUI::GridUnitType::Star)
+        if (pDef->GetUserSizeType() == DirectUI::GridUnitType::Star && !isShared)
         {
              //if star definition, setup values for distribution calculation
 
@@ -1409,8 +1453,19 @@ void CGrid::SetFinalSize(
                         : pDef->GetUserSizeValue();
                     break;
                 case DirectUI::GridUnitType::Auto:
+                case DirectUI::GridUnitType::Star:
                     userSize = pDef->GetEffectiveMinSize();
                     break;
+            }
+
+            if (isShared)
+            {
+                float sharedSize = GetSharedSizeGroupSize(pDef->GetSharedSizeGroup());
+                if (useLayoutRounding)
+                {
+                    sharedSize = LayoutRound(sharedSize);
+                }
+                userSize = std::max(userSize, sharedSize);
             }
 
             pDef->SetMeasureArrangeSize(std::max(pDef->GetEffectiveMinSize(), std::min(userSize, userMaxSize)));
@@ -1708,4 +1763,197 @@ float CGrid::GetColumnSpacing() const
 bool CGrid::IsWithoutRowAndColumnDefinitions() const
 {
     return (m_pRowDefinitions == nullptr || m_pRowDefinitions->size() == 0) && (m_pColumnDefinitions == nullptr || m_pColumnDefinitions->size() == 0);
+}
+
+CUIElement* CGrid::FindSharedSizeScope() const
+{
+    CUIElement* current = const_cast<CGrid*>(this);
+    while (current != nullptr)
+    {
+        if (!current->IsPropertyDefaultByIndex(KnownPropertyIndex::Grid_IsSharedSizeScope))
+        {
+            CValue value;
+            if (SUCCEEDED(current->GetValueByIndex(KnownPropertyIndex::Grid_IsSharedSizeScope, &value)) &&
+                value.AsBool())
+            {
+                return current;
+            }
+        }
+
+        current = current->GetUIElementParentInternal(false);
+    }
+
+    return nullptr;
+}
+
+void CGrid::UpdateSharedSizeScope()
+{
+    CUIElement* newScope = FindSharedSizeScope();
+    if (newScope == m_pSharedSizeScopeNoRef)
+    {
+        return;
+    }
+
+    LeaveSharedSizeScope();
+
+    if (newScope != nullptr)
+    {
+        m_pSharedSizeScopeNoRef = newScope;
+        GetSharedSizeScopes()[newScope].grids.insert(this);
+    }
+}
+
+void CGrid::LeaveSharedSizeScope()
+{
+    if (m_pSharedSizeScopeNoRef == nullptr)
+    {
+        return;
+    }
+
+    auto& scopes = GetSharedSizeScopes();
+    auto scopeIt = scopes.find(m_pSharedSizeScopeNoRef);
+    if (scopeIt != scopes.end())
+    {
+        auto& scope = scopeIt->second;
+        scope.grids.erase(this);
+
+        auto removeCollectionMembers = [](SharedSizeGroupState& group, const CDefinitionCollectionBase* defs)
+        {
+            if (!defs)
+            {
+                return;
+            }
+
+            for (const auto& cdo : *defs)
+            {
+                group.memberSizes.erase(static_cast<const CDefinitionBase*>(cdo));
+            }
+        };
+
+        for (auto groupIt = scope.groups.begin(); groupIt != scope.groups.end(); )
+        {
+            auto& group = groupIt->second;
+            if (group.participatingGrids.erase(this) > 0)
+            {
+                removeCollectionMembers(group, m_pRows);
+                removeCollectionMembers(group, m_pColumns);
+                removeCollectionMembers(group, m_pRowDefinitions);
+                removeCollectionMembers(group, m_pColumnDefinitions);
+
+                float newSharedSize = 0.0f;
+                for (const auto& entry : group.memberSizes)
+                {
+                    newSharedSize = std::max(newSharedSize, entry.second);
+                }
+
+                if (XcpAbsF(newSharedSize - group.sharedSize) > REAL_EPSILON)
+                {
+                    group.sharedSize = newSharedSize;
+                    for (CGrid* otherGrid : group.participatingGrids)
+                    {
+                        if (otherGrid && otherGrid != this)
+                        {
+                            otherGrid->InvalidateMeasure();
+                        }
+                    }
+                }
+            }
+
+            if (group.participatingGrids.empty())
+            {
+                groupIt = scope.groups.erase(groupIt);
+            }
+            else
+            {
+                ++groupIt;
+            }
+        }
+
+        if (scope.grids.empty())
+        {
+            scopes.erase(scopeIt);
+        }
+    }
+
+    m_pSharedSizeScopeNoRef = nullptr;
+}
+
+float CGrid::GetSharedSizeGroupSize(_In_ const xstring_ptr& groupName) const
+{
+    if (m_pSharedSizeScopeNoRef == nullptr || groupName.IsNullOrEmpty())
+    {
+        return 0.0f;
+    }
+
+    auto& scopes = GetSharedSizeScopes();
+    auto scopeIt = scopes.find(m_pSharedSizeScopeNoRef);
+    if (scopeIt == scopes.end())
+    {
+        return 0.0f;
+    }
+
+    auto groupIt = scopeIt->second.groups.find(ToSharedSizeGroupKey(groupName));
+    if (groupIt == scopeIt->second.groups.end())
+    {
+        return 0.0f;
+    }
+
+    return groupIt->second.sharedSize;
+}
+
+void CGrid::UpdateSharedSizeGroupSize(
+    _In_ const CDefinitionBase* const definition,
+    float measuredSize)
+{
+    if (m_pSharedSizeScopeNoRef == nullptr || !definition->HasSharedSizeGroup())
+    {
+        return;
+    }
+
+    auto& scope = GetSharedSizeScopes()[m_pSharedSizeScopeNoRef];
+    auto& group = scope.groups[ToSharedSizeGroupKey(definition->GetSharedSizeGroup())];
+    group.participatingGrids.insert(this);
+    group.memberSizes[definition] = measuredSize;
+
+    float newSharedSize = 0.0f;
+    for (const auto& entry : group.memberSizes)
+    {
+        newSharedSize = std::max(newSharedSize, entry.second);
+    }
+
+    if (XcpAbsF(newSharedSize - group.sharedSize) > REAL_EPSILON)
+    {
+        group.sharedSize = newSharedSize;
+        for (CGrid* otherGrid : group.participatingGrids)
+        {
+            if (otherGrid && otherGrid != this)
+            {
+                otherGrid->InvalidateMeasure();
+            }
+        }
+    }
+}
+
+void CGrid::SyncSharedSizeGroups(_In_ const CDefinitionCollectionBase* const definitions)
+{
+    if (m_pSharedSizeScopeNoRef == nullptr || definitions == nullptr)
+    {
+        return;
+    }
+
+    for (auto& cdo : *definitions)
+    {
+        auto def = static_cast<CDefinitionBase*>(cdo);
+        if (def->HasSharedSizeGroup())
+        {
+            UpdateSharedSizeGroupSize(def, def->GetEffectiveMinSize());
+            float sharedSize = GetSharedSizeGroupSize(def->GetSharedSizeGroup());
+            if (GetUseLayoutRounding())
+            {
+                sharedSize = LayoutRound(sharedSize);
+            }
+            const float clampedSharedSize = std::min(sharedSize, std::max(def->GetUserMaxSize(), def->GetEffectiveMinSize()));
+            def->UpdateEffectiveMinSize(clampedSharedSize);
+        }
+    }
 }
