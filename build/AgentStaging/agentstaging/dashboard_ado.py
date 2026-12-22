@@ -13,7 +13,8 @@ from urllib.parse import quote
 
 from . import STAGING_BRANCH
 
-DASHBOARD_NAME = "WinUI agentic signoff staging pipeline"
+TITLE = "WinUI agentic signoff staging pipeline"
+DASHBOARD_NAME = "WinUI agentic signoff staging"  # Azure DevOps allows at most 32 characters; TITLE heads the page
 IST = timezone(timedelta(hours=5, minutes=30))
 MARKDOWN = "ms.vss-dashboards-web.Microsoft.VisualStudioOnline.Dashboards.MarkdownWidget"
 PREFIX = "agentstaging:"
@@ -403,7 +404,7 @@ def render_sections(snapshot, links, crons=None):
         f"**Intake** " + {True: "frozen (fix/revert only)", False: "open"}.get(snapshot.get("frozen"), "unknown"),
     ]
     sections["status"] = "\n".join(
-        [f"## {ICON[_status_tone(status)]} Staging is {status.upper()}: "
+        [f"# {TITLE}", f"## {ICON[_status_tone(status)]} Staging is {status.upper()}: "
          f"{HEADLINE.get(status, '').format(failures=failures)}",
          " · ".join(f for f in facts if f), "", "### Action needed" if todo else "### ✅ No action needed"]
         + ([_table(["#", "What", "How"], [[i + 1, what, how] for i, (what, how) in enumerate(todo)])] if todo else [])
@@ -592,5 +593,6 @@ def publish(http, project_url, dashboard_id, sections):
     dashboard = http.request("GET", url)
     body = {k: v for k, v in dashboard.items() if k not in ("_links", "url", "widgets")}
     body["name"] = DASHBOARD_NAME
+    body["description"] = f"{TITLE}: live status, calls to action, planned runs, PRs, runs and recovery"
     body["widgets"] = plan_widgets(dashboard.get("widgets", []), sections)
     return http.request("PUT", url, body)

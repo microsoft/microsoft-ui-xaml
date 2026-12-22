@@ -18,7 +18,7 @@ path (`/build/AzurePipelinesTemplates/...`).
 | `WinUI-Staging-Culprit` | Queued by agentstaging | `rank-suspects` (deterministic, in-repo), `probe-plan`, queues probe runs (WI-44) |
 | `WinUI-Staging-Probe` | Queued by the culprit pipeline, on the probe commit | Builds one commit on the failing architecture, runs the failing tests, `probe-record` (WI-44) |
 | `WinUI-Staging-Revert` | Queued by agentstaging | `agentstaging revert-execute` for an incident, pushing as the Gatekeeper App (WI-47) |
-| `WinUI-Staging-Dashboard` | `15,45 * * * *` on `staging/agentic_signoff` | `agentstaging dashboard-publish`: renders live status (PR board, runs, trend, LKG, promotion, incidents, notifications, overrides, machine pools) into the Azure DevOps "WinUI agentic signoff staging pipeline" dashboard (WI-55) |
+| `WinUI-Staging-Dashboard` | `15,45 * * * *` on `staging/agentic_signoff` | `agentstaging dashboard-publish`: renders live status (PR board, runs, trend, LKG, promotion, incidents, notifications, overrides, machine pools) into the Azure DevOps "WinUI agentic signoff staging" dashboard (WI-55) |
 | `WinUI-Staging-HealthCheck` | Manual | `agentstaging health-check`: posts a test card to the Teams webhook, writes and reads one state-store record, reads the staging branch with the GitHub token. Run after changing a secret or connection |
 
 `WinUI-Staging-AgentReview.yml` is documented with the review work items.
@@ -168,7 +168,7 @@ Contributor on the staging storage account (WI-10).
 5. Grant the project build service identity: Queue builds on `\AgentStaging` pipelines (Culprit queues Probe;
    process-requests queues Validation, SyncMain, Promotion, Culprit and Revert) and on `WinUI-GitHub-PR` (the
    PromotionMonitor reruns failed jobs); Edit work items in the staging area paths (ADO tasks); Edit on the
-   "WinUI agentic signoff staging pipeline" dashboard and Reader on the agent pools the staging jobs use (WinUI-Staging-Dashboard).
+   "WinUI agentic signoff staging" dashboard and Reader on the agent pools the staging jobs use (WinUI-Staging-Dashboard).
 6. Run ShadowBvt manually once and check that `shadow-results` contains both architectures.
 
 ## Blockers and risks

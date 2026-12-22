@@ -2,7 +2,7 @@
 
 ## Azure DevOps dashboard (live view)
 
-The "WinUI agentic signoff staging pipeline" dashboard in the WinUI Azure DevOps project is the live view. The `WinUI-Staging-Dashboard`
+The "WinUI agentic signoff staging" dashboard in the WinUI Azure DevOps project is the live view. The `WinUI-Staging-Dashboard`
 pipeline runs `python -m agentstaging dashboard-publish` every 30 minutes: `agentstaging/dashboard_live.py` reads
 GitHub (pull requests, the frozen flag, slash commands on the tracking issue), Azure DevOps (staging runs, their stages
 and logs, agent pools) and git (LKG tags, PR ancestry), and `agentstaging/dashboard_ado.py` renders one Markdown widget per section (the publisher owns the dashboard

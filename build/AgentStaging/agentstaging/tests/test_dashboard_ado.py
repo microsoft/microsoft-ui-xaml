@@ -57,6 +57,8 @@ class RenderTests(unittest.TestCase):
     def test_sections_reflect_the_live_state(self):
         s = render_sections(snapshot(), LINKS, CRONS)
         self.assertEqual(set(s), {name for name, *_ in dashboard_ado.LAYOUT})
+        self.assertIn("# WinUI agentic signoff staging pipeline", s["status"])
+        self.assertLessEqual(len(dashboard_ado.DASHBOARD_NAME), 32)
         self.assertIn("## 🔴 Staging is STALLED: validation is paused after 3 consecutive failures", s["status"])
         self.assertIn("**Intake** frozen", s["status"])
         self.assertIn("Sign off revert PR [#7](https://pr/7)", s["status"])
