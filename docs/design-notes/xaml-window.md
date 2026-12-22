@@ -108,6 +108,9 @@ What to expect:
 * A window without a border draws no frame at all while it is transparent. The sizing frame is invisible, but it's still
   there: the window can be resized from its edges if `OverlappedPresenter.IsResizable` is true. The rounded corners that
   Windows 11 gives windows are part of the frame, so they go too. Use rounded content instead.
+* A borderless transparent window has no system border and nothing that shows it's the active window, including in high
+  contrast, so the app has to draw its own.
+* With a border, the caption buttons can keep an opaque background. The app controls it through `AppWindow.TitleBar`.
 * `SystemBackdrop` still draws when it's set, so it covers the desktop. The two properties are independent, and either can be
   changed without affecting the other.
 * Transparent pixels still receive pointer input. Clicks don't go through to the window behind.

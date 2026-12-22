@@ -527,6 +527,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(TransparentBackgroundResourceInMarkup)
+            TEST_METHOD_PROPERTY(L"Description", L"HasTransparentBackground accepts a Boolean resource in markup and rejects a resource of another type.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(TransparentBackgroundClearsWindowSurface)
             TEST_METHOD_PROPERTY(L"Description", L"Turning HasTransparentBackground on or off, before or after activation, replaces everything already painted on the window.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

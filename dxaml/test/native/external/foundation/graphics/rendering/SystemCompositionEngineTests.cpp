@@ -5,6 +5,8 @@
 #include "SystemCompositionEngineTests.h"
 #include <XamlTailored.h>
 #include "FileLoader.h"
+#include <TestCleanupWrapper.h>
+#include <TransparentWindowTestHelpers.h>
 #include <wrl.h>
 
 using namespace Microsoft::UI::Xaml;
@@ -218,5 +220,29 @@ void SystemCompositionEngineTests::VerifySystemEngineEquivalentImpl()
             L"System-engine object is not Windows.UI.Composition.Compositor - system composition engine routing is not active");
     });
 }
+
+#ifdef MUX_PRERELEASE
+void SystemCompositionEngineTests::TransparentWindowShowsWindowBehind()
+{
+    TestServices::ErrorHandlingHelper->IgnoreLeaksForTest();
+    TestCleanupWrapper cleanup;
+
+    bool isSystemEngine = false;
+    RunOnUIThread([&]()
+    {
+        auto compositor = Microsoft::UI::Xaml::Hosting::ElementCompositionPreview::GetElementVisual(ref new Grid())->Compositor;
+        isSystemEngine = Microsoft::UI::Composition::CompositionEngine::GetForSystemEngine(compositor) != nullptr;
+    });
+    if (!isSystemEngine)
+    {
+        WEX::Logging::Log::Result(WEX::Logging::TestResults::Blocked,
+            L"XAML isn't using the system composition engine, so this run can't check it.");
+        return;
+    }
+
+    // MicaBackdrop doesn't draw with this engine, so leave SystemBackdrop to the Window tests.
+    TransparentWindow::VerifyShowsWindowBehind(TransparentWindow::CheckSystemBackdrop::No);
+}
+#endif // MUX_PRERELEASE
 
 } } } } } }
