@@ -964,6 +964,174 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TestServices::WindowHelper->WaitForIdle();
         }
 
+        namespace
+        {
+            // Loads a control with the visual states of GitHub issue #8675 and the given Storyboard as the transition from Normal to
+            // Animate, and puts it in the Normal state.
+            ContentControl^ LoadControlInNormalState(const std::wstring& transitionStoryboard)
+            {
+                // XAML does not render while the session's display is off, so WaitForIdle would time out.
+                TestServices::WindowHelper->SimulateDisplayStatusChanged(true);
+
+                const std::wstring markup =
+                    L"<ContentControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <ContentControl.Template>"
+                    L"    <ControlTemplate TargetType='ContentControl'>"
+                    L"      <Grid>"
+                    L"        <VisualStateManager.VisualStateGroups>"
+                    L"          <VisualStateGroup x:Name='CommonStates'>"
+                    L"            <VisualState x:Name='Normal'>"
+                    L"              <VisualState.Setters><Setter Target='AnimatedContent.Opacity' Value='0' /></VisualState.Setters>"
+                    L"            </VisualState>"
+                    L"            <VisualState x:Name='Animate'>"
+                    L"              <VisualState.Setters><Setter Target='AnimatedContent.Opacity' Value='1' /></VisualState.Setters>"
+                    L"            </VisualState>"
+                    L"            <VisualStateGroup.Transitions>"
+                    L"              <VisualTransition From='Normal' To='Animate'>" + transitionStoryboard + L"</VisualTransition>"
+                    L"            </VisualStateGroup.Transitions>"
+                    L"          </VisualStateGroup>"
+                    L"        </VisualStateManager.VisualStateGroups>"
+                    L"        <Rectangle x:Name='AnimatedContent' Fill='Red' Width='100' Height='100' Opacity='0' />"
+                    L"      </Grid>"
+                    L"    </ControlTemplate>"
+                    L"  </ContentControl.Template>"
+                    L"</ContentControl>";
+
+                ContentControl^ control = nullptr;
+                RunOnUIThread([&]() {
+                    control = safe_cast<ContentControl^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup.c_str())));
+                    TestServices::WindowHelper->WindowContent = control;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]() {
+                    VERIFY_IS_TRUE(VisualStateManager::GoToState(control, L"Normal", false /* useTransitions */));
+                });
+                return control;
+            }
+
+            // UI thread only.
+            UIElement^ GetAnimatedContent(ContentControl^ control)
+            {
+                auto root = safe_cast<FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(control, 0));
+                return safe_cast<UIElement^>(root->FindName(L"AnimatedContent"));
+            }
+
+            // UI thread only. Reading the groups creates the states and transitions that are deferred until then.
+            VisualStateGroup^ GetCommonStates(ContentControl^ control)
+            {
+                auto root = safe_cast<FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(control, 0));
+                return VisualStateManager::GetVisualStateGroups(root)->GetAt(0);
+            }
+        }
+
+        void VsmIntegrationTests::AnimationsDisabledEndlessAnimationTransitionReachesDestinationState()
+        {
+            TestCleanupWrapper cleanup;
+            RuntimeEnabledFeatureOverride featureDisableGlobalAnimations(
+                RuntimeFeatureBehavior::RuntimeEnabledFeature::DisableGlobalAnimations, true);
+
+            LOG_OUTPUT(L"Loading a control with the transition of GitHub issue #8675.");
+            ContentControl^ control = LoadControlInNormalState(
+                L"<Storyboard>"
+                L"  <DoubleAnimation Storyboard.TargetName='AnimatedContent' Storyboard.TargetProperty='Opacity' Duration='0:0:1'"
+                L"      From='0' To='1' AutoReverse='True' RepeatBehavior='Forever' />"
+                L"</Storyboard>");
+
+            auto events = std::make_shared<std::vector<std::wstring>>();
+            auto makeHandler = [events](const wchar_t* eventName) {
+                return ref new VisualStateChangedEventHandler([events, eventName](Platform::Object^, VisualStateChangedEventArgs^ args) {
+                    const std::wstring oldState = args->OldState != nullptr ? args->OldState->Name->Data() : L"(none)";
+                    const std::wstring newState = args->NewState != nullptr ? args->NewState->Name->Data() : L"(none)";
+                    events->push_back(std::wstring(eventName) + L": " + oldState + L" to " + newState);
+                });
+            };
+            auto changingRegistration = CreateSafeEventRegistration(xaml::VisualStateGroup, CurrentStateChanging);
+            auto changedRegistration = CreateSafeEventRegistration(xaml::VisualStateGroup, CurrentStateChanged);
+
+            RunOnUIThread([&]() {
+                VisualStateGroup^ group = GetCommonStates(control);
+                changingRegistration.Attach(group, makeHandler(L"Changing"));
+                changedRegistration.Attach(group, makeHandler(L"Changed"));
+                VERIFY_IS_TRUE(VisualStateManager::GoToState(control, L"Animate", true /* useTransitions */));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]() {
+                for (const auto& event : *events)
+                {
+                    LOG_OUTPUT(L"%s", event.c_str());
+                }
+                const std::vector<std::wstring> expectedEvents = { L"Changing: Normal to Animate", L"Changed: Normal to Animate" };
+                VERIFY_IS_TRUE(*events == expectedEvents);
+                VERIFY_IS_TRUE(GetCommonStates(control)->CurrentState->Name == L"Animate");
+                VERIFY_ARE_EQUAL(1.0, GetAnimatedContent(control)->Opacity);
+            });
+        }
+
+        void VsmIntegrationTests::AnimationsDisabledEndlessStoryboardTransitionReachesDestinationState()
+        {
+            TestCleanupWrapper cleanup;
+            RuntimeEnabledFeatureOverride featureDisableGlobalAnimations(
+                RuntimeFeatureBehavior::RuntimeEnabledFeature::DisableGlobalAnimations, true);
+
+            // The Storyboard has a Duration, so it is endless only because of its own RepeatBehavior.
+            ContentControl^ control = LoadControlInNormalState(
+                L"<Storyboard Duration='0:0:3' RepeatBehavior='Forever'>"
+                L"  <DoubleAnimation Storyboard.TargetName='AnimatedContent' Storyboard.TargetProperty='Opacity' Duration='0:0:1'"
+                L"      From='0' To='1' RepeatBehavior='Forever' />"
+                L"</Storyboard>");
+
+            RunOnUIThread([&]() {
+                LOG_OUTPUT(L"The visual states are still deferred here, as in an app that never reads VisualStateGroups.");
+                VERIFY_IS_TRUE(VisualStateManager::GoToState(control, L"Animate", true /* useTransitions */));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]() {
+                VERIFY_ARE_EQUAL(1.0, GetAnimatedContent(control)->Opacity);
+                VERIFY_IS_TRUE(GetCommonStates(control)->CurrentState->Name == L"Animate");
+            });
+        }
+
+        void VsmIntegrationTests::AnimationsDisabledLimitedRepeatTransitionAppliesFirstAndLastFrame()
+        {
+            TestCleanupWrapper cleanup;
+            RuntimeEnabledFeatureOverride featureDisableGlobalAnimations(
+                RuntimeFeatureBehavior::RuntimeEnabledFeature::DisableGlobalAnimations, true);
+
+            // The animation is endless, but the Storyboard ends after 1.5 seconds, in the middle of an iteration.
+            ContentControl^ control = LoadControlInNormalState(
+                L"<Storyboard RepeatBehavior='0:0:1.5'>"
+                L"  <DoubleAnimation Storyboard.TargetName='AnimatedContent' Storyboard.TargetProperty='Opacity' Duration='0:0:1'"
+                L"      From='0.25' To='0.75' RepeatBehavior='Forever' />"
+                L"</Storyboard>");
+
+            auto completedCount = std::make_shared<int>(0);
+            auto completedRegistration = CreateSafeEventRegistration(xaml_animation::Storyboard, Completed);
+            RunOnUIThread([&]() {
+                completedRegistration.Attach(GetCommonStates(control)->Transitions->GetAt(0)->Storyboard,
+                    ref new wf::EventHandler<Platform::Object^>([completedCount](Platform::Object^, Platform::Object^) { ++*completedCount; }));
+
+                UIElement^ content = GetAnimatedContent(control);
+                std::vector<double> values;
+                auto token = content->RegisterPropertyChangedCallback(UIElement::OpacityProperty,
+                    ref new DependencyPropertyChangedCallback([&](DependencyObject^, DependencyProperty^) { values.push_back(content->Opacity); }));
+                VERIFY_IS_TRUE(VisualStateManager::GoToState(control, L"Animate", true /* useTransitions */));
+                content->UnregisterPropertyChangedCallback(UIElement::OpacityProperty, token);
+
+                const std::vector<double> firstAndLastFrame = { 0.25, 0.5 };
+                VERIFY_IS_TRUE(values == firstAndLastFrame);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]() {
+                VERIFY_ARE_EQUAL(1, *completedCount);
+                VERIFY_IS_TRUE(GetCommonStates(control)->CurrentState->Name == L"Animate");
+                VERIFY_ARE_EQUAL(1.0, GetAnimatedContent(control)->Opacity);
+            });
+        }
+
         Platform::String^ VsmIntegrationTests::GetPathToFiles() const
         {
             // Get the deployment directory, and then append our test's directory to the end

@@ -106,6 +106,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     L"applied.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(AnimationsDisabledEndlessAnimationTransitionReachesDestinationState)
+                TEST_METHOD_PROPERTY(L"Description", L"When system animations are disabled, a VisualTransition whose animation repeats forever "
+                    L"is skipped: GoToState succeeds, the destination state applies and its events are raised once (GitHub issue #8675).")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(AnimationsDisabledEndlessStoryboardTransitionReachesDestinationState)
+                TEST_METHOD_PROPERTY(L"Description", L"When system animations are disabled, a VisualTransition whose Storyboard has a Duration "
+                    L"and repeats forever is skipped: GoToState succeeds and the destination state applies.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(AnimationsDisabledLimitedRepeatTransitionAppliesFirstAndLastFrame)
+                TEST_METHOD_PROPERTY(L"Description", L"When system animations are disabled, a VisualTransition whose Storyboard limits an animation "
+                    L"that repeats forever is not skipped: its first and last frame apply and its Storyboard completes.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(VerifyGeneratedTransitionBetweenEmptyAndSetter)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies that VisualTransition animations are generated for properties interpolating "
                     L"back and forth between an empty VisualState and a VisualState that uses Setters to set those properties.")
