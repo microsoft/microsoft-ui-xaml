@@ -221,6 +221,7 @@ _Check_return_ HRESULT CInputManager::RegisterFrameworkInputView()
 _Check_return_ HRESULT CInputManager::NotifyFocusChanged(_In_opt_ CDependencyObject* pFocusedElement, _In_ bool bringIntoView, _In_ bool animateIfBringIntoView)
 {
     IFC_RETURN(m_inputPaneProcessor.NotifyFocusChanged(pFocusedElement, bringIntoView, animateIfBringIntoView));
+    IFC_RETURN(m_contentRoot.UpdateDefaultedButtons(pFocusedElement));
     return S_OK;
 }
 

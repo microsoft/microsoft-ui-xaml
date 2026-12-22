@@ -15,6 +15,23 @@
 
 #define __Button_GUID "17182bd4-1444-4239-bca2-8b91ee62e565"
 
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IButton2, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IButton2, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_IsCancel)(_Out_ BOOLEAN* pValue) override { return This()->get_IsCancel(pValue); }
+        IFACEMETHOD(put_IsCancel)(BOOLEAN value) override { return This()->put_IsCancel(value); }
+        IFACEMETHOD(get_IsDefault)(_Out_ BOOLEAN* pValue) override { return This()->get_IsDefault(pValue); }
+        IFACEMETHOD(put_IsDefault)(BOOLEAN value) override { return This()->put_IsDefault(value); }
+        IFACEMETHOD(get_IsDefaulted)(_Out_ BOOLEAN* pValue) override { return This()->get_IsDefaulted(pValue); }
+    };
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Button;
@@ -23,6 +40,7 @@ namespace DirectUI
     class __declspec(novtable) ButtonGenerated:
         public DirectUI::ButtonBase
         , public ABI::Microsoft::UI::Xaml::Controls::IButton
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IButton2, ButtonGenerated >
     {
         friend class DirectUI::Button;
 
@@ -30,6 +48,7 @@ namespace DirectUI
 
         BEGIN_INTERFACE_MAP(ButtonGenerated, DirectUI::ButtonBase)
             INTERFACE_ENTRY(ButtonGenerated, ABI::Microsoft::UI::Xaml::Controls::IButton)
+            INTERFACE_ENTRY(ButtonGenerated, ABI::Microsoft::UI::Xaml::Controls::IButton2)
         END_INTERFACE_MAP(ButtonGenerated, DirectUI::ButtonBase)
 
     public:
@@ -51,6 +70,12 @@ namespace DirectUI
         // Properties.
         IFACEMETHOD(get_Flyout)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase** ppValue) override;
         IFACEMETHOD(put_Flyout)(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase* pValue) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsCancel(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_IsCancel(BOOLEAN value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsDefault(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_IsDefault(BOOLEAN value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsDefaulted(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT put_IsDefaulted(BOOLEAN value);
 
         // Events.
 
@@ -80,10 +105,12 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IButtonFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IButtonStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IButtonStatics2
     {
         BEGIN_INTERFACE_MAP(ButtonFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(ButtonFactory, ABI::Microsoft::UI::Xaml::Controls::IButtonFactory)
             INTERFACE_ENTRY(ButtonFactory, ABI::Microsoft::UI::Xaml::Controls::IButtonStatics)
+            INTERFACE_ENTRY(ButtonFactory, ABI::Microsoft::UI::Xaml::Controls::IButtonStatics2)
         END_INTERFACE_MAP(ButtonFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
@@ -94,6 +121,9 @@ namespace DirectUI
 
         // Dependency properties.
         IFACEMETHOD(get_FlyoutProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_IsDefaultProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_IsCancelProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_IsDefaultedProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
 
         // Attached properties.
 

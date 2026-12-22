@@ -1081,7 +1081,7 @@ namespace Microsoft.UI.Xaml.Controls
 
     [CodeGen(partial: true)]
     [NativeName("CButton")]
-    [VersionPostfix(2, "WithFlyout")]
+    [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "17182bd4-1444-4239-bca2-8b91ee62e565")]
     public class Button
      : Microsoft.UI.Xaml.Controls.Primitives.ButtonBase
@@ -1093,6 +1093,27 @@ namespace Microsoft.UI.Xaml.Controls
         {
             get;
             set;
+        }
+
+        [Version(2)]
+        public Windows.Foundation.Boolean IsDefault
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        public Windows.Foundation.Boolean IsCancel
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        public Windows.Foundation.Boolean IsDefaulted
+        {
+            get;
+            internal set;
         }
     }
 

@@ -1235,6 +1235,9 @@ namespace FxCallbacks
     _Check_return_ HRESULT Button_SuppressFlyoutOpening(_In_ CButton* button)
         { return DirectUI::Button::SuppressFlyoutOpening(button); }
 
+    _Check_return_ HRESULT Button_InvokeDefaultOrCancel(_In_ CButton* button)
+        { return DirectUI::Button::InvokeDefaultOrCancel(button); }
+
     _Check_return_ HRESULT ElementSoundPlayerService_RequestInteractionSoundForElement(_In_ DirectUI::ElementSoundKind sound, _In_ CDependencyObject* pControl)
         { return DirectUI::ElementSoundPlayerService::RequestInteractionSoundForElementStatic(sound, pControl); }
 

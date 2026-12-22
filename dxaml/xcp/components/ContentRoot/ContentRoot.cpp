@@ -19,6 +19,9 @@
 #include <akexport.h>
 
 #include "CKeyboardAcceleratorCollection.h"
+#include "Button.h"
+#include "TextBoxBase.h"
+#include "DOPointerCast.h"
 
 #include "XamlIslandRoot.h"
 
@@ -277,6 +280,9 @@ _Check_return_ HRESULT CContentRoot::Close()
     m_akExport.SetVisualTree(nullptr);
     m_akExport.SetFocusManager(nullptr);
 
+    m_defaultButtons.clear();
+    m_cancelButtons.clear();
+
     ContentRootCoordinator* coordinator = m_coreServices.GetContentRootCoordinator();
     coordinator->RemoveContentRoot(this);
 
@@ -354,6 +360,181 @@ void CContentRoot::RemoveFromLiveKeyboardAccelerators(_In_ CKeyboardAcceleratorC
             m_allLiveKeyboardAccelerators.erase(it);
         }
     }
+}
+
+namespace
+{
+    void RegisterButtonInList(
+        _Inout_ std::vector<xref::weakref_ptr<CButton>>& list,
+        _In_ CButton* button)
+    {
+        const auto weakButton = xref::get_weakref(button);
+        bool alreadyPresent = false;
+        list.erase(
+            std::remove_if(
+                list.begin(),
+                list.end(),
+                [&](const xref::weakref_ptr<CButton>& entry)
+                {
+                    if (entry.expired())
+                    {
+                        return true;
+                    }
+                    if (entry == weakButton)
+                    {
+                        alreadyPresent = true;
+                    }
+                    return false;
+                }),
+            list.end());
+
+        if (!alreadyPresent)
+        {
+            list.push_back(weakButton);
+        }
+    }
+
+    void UnregisterButtonFromList(
+        _Inout_ std::vector<xref::weakref_ptr<CButton>>& list,
+        _In_ CButton* button)
+    {
+        const auto weakButton = xref::get_weakref(button);
+        list.erase(
+            std::remove_if(
+                list.begin(),
+                list.end(),
+                [&](const xref::weakref_ptr<CButton>& entry)
+                {
+                    return entry.expired() || entry == weakButton;
+                }),
+            list.end());
+    }
+
+    bool IsButtonEligibleForDefaultOrCancel(_In_ CButton* button)
+    {
+        if (!button->IsActive() || !button->IsEnabled() || !button->IsVisible())
+        {
+            return false;
+        }
+
+        // Verify all UIElement ancestors are visible.
+        for (CUIElement* ancestor = do_pointer_cast<CUIElement>(button->GetParentInternal(false));
+             ancestor != nullptr;
+             ancestor = do_pointer_cast<CUIElement>(ancestor->GetParentInternal(false)))
+        {
+            if (!ancestor->IsVisible())
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    CButton* GetActiveButtonFromList(_Inout_ std::vector<xref::weakref_ptr<CButton>>& list)
+    {
+        list.erase(
+            std::remove_if(
+                list.begin(),
+                list.end(),
+                [](const xref::weakref_ptr<CButton>& entry) { return entry.expired(); }),
+            list.end());
+
+        for (auto it = list.rbegin(); it != list.rend(); ++it)
+        {
+            auto button = it->lock_noref();
+            if (button != nullptr && IsButtonEligibleForDefaultOrCancel(button))
+            {
+                return button;
+            }
+        }
+
+        return nullptr;
+    }
+
+    bool DoesFocusedElementHandleEnter(_In_opt_ CDependencyObject* focusedElement)
+    {
+        if (focusedElement == nullptr)
+        {
+            return false;
+        }
+
+        if (focusedElement->OfTypeByIndex<KnownTypeIndex::ButtonBase>())
+        {
+            return true;
+        }
+
+        if (auto textBoxBase = do_pointer_cast<CTextBoxBase>(focusedElement))
+        {
+            if (textBoxBase->AcceptsReturn())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
+void CContentRoot::RegisterDefaultButton(_In_ CButton* button)
+{
+    RegisterButtonInList(m_defaultButtons, button);
+}
+
+void CContentRoot::UnregisterDefaultButton(_In_ CButton* button)
+{
+    UnregisterButtonFromList(m_defaultButtons, button);
+}
+
+void CContentRoot::RegisterCancelButton(_In_ CButton* button)
+{
+    RegisterButtonInList(m_cancelButtons, button);
+}
+
+void CContentRoot::UnregisterCancelButton(_In_ CButton* button)
+{
+    UnregisterButtonFromList(m_cancelButtons, button);
+}
+
+CButton* CContentRoot::GetActiveDefaultButtonNoRef()
+{
+    return GetActiveButtonFromList(m_defaultButtons);
+}
+
+CButton* CContentRoot::GetActiveCancelButtonNoRef()
+{
+    return GetActiveButtonFromList(m_cancelButtons);
+}
+
+_Check_return_ HRESULT CContentRoot::UpdateDefaultedButtons(_In_opt_ CDependencyObject* focusedElement)
+{
+    if (m_defaultButtons.empty() || IsShuttingDown())
+    {
+        return S_OK;
+    }
+
+    CButton* activeDefault = GetActiveDefaultButtonNoRef();
+    const bool focusedHandlesEnter = DoesFocusedElementHandleEnter(focusedElement);
+
+    std::vector<xref_ptr<CButton>> snapshot;
+    snapshot.reserve(m_defaultButtons.size());
+    for (const auto& weakEntry : m_defaultButtons)
+    {
+        if (auto strong = weakEntry.lock())
+        {
+            snapshot.push_back(std::move(strong));
+        }
+    }
+
+    for (const auto& button : snapshot)
+    {
+        const bool isDefaulted =
+            (button.get() == activeDefault) &&
+            (focusedElement == activeDefault || !focusedHandlesEnter);
+        IFC_RETURN(button->SetIsDefaulted(isDefaulted));
+    }
+
+    return S_OK;
 }
 
 IInspectable* CContentRoot::GetOrCreateXamlRootNoRef()

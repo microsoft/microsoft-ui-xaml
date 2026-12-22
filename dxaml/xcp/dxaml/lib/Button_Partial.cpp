@@ -59,8 +59,48 @@ _Check_return_ HRESULT Button::ChangeVisualState(
         IFC(GoToState(bUseTransitions, L"Unfocused", &bIgnored));
     }
 
+    BOOLEAN bIsDefaulted = FALSE;
+    IFC(get_IsDefaulted(&bIsDefaulted));
+    IFC(GoToState(bUseTransitions, bIsDefaulted ? L"Defaulted" : L"NotDefaulted", &bIgnored));
+
 Cleanup:
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT Button::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
+{
+    IFC_RETURN(ButtonGenerated::OnPropertyChanged2(args));
+
+    switch (args.m_pDP->GetIndex())
+    {
+        case KnownPropertyIndex::Button_IsDefault:
+            IFC_RETURN(static_cast<CButton*>(GetHandle())->OnIsDefaultChanged(!!args.m_pNewValue->AsBool()));
+            break;
+
+        case KnownPropertyIndex::Button_IsCancel:
+            IFC_RETURN(static_cast<CButton*>(GetHandle())->OnIsCancelChanged(!!args.m_pNewValue->AsBool()));
+            break;
+
+        case KnownPropertyIndex::Button_IsDefaulted:
+            IFC_RETURN(UpdateVisualState());
+            break;
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Button::OnIsEnabledChanged(_In_ DirectUI::IsEnabledChangedEventArgs* pArgs)
+{
+    IFC_RETURN(ButtonGenerated::OnIsEnabledChanged(pArgs));
+    IFC_RETURN(static_cast<CButton*>(GetHandle())->UpdateDefaultedState());
+    return S_OK;
+}
+
+_Check_return_ HRESULT Button::OnVisibilityChanged()
+{
+    IFC_RETURN(ButtonGenerated::OnVisibilityChanged());
+    IFC_RETURN(static_cast<CButton*>(GetHandle())->UpdateDefaultedState());
+    return S_OK;
 }
 
 // Raises the Click routed event.
@@ -175,5 +215,22 @@ _Check_return_ HRESULT Button::OnProcessKeyboardAcceleratorsImplLocal(_In_ xaml_
     ASSERT(ctl::is<IButton>(buttonPeer));
 
     buttonPeer.Cast<Button>()->m_suppressFlyoutOpening = true;
+    return S_OK;
+}
+
+/* static */ _Check_return_ HRESULT Button::InvokeDefaultOrCancel(_In_ CButton* button)
+{
+    ctl::ComPtr<DependencyObject> buttonPeer;
+    IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(button, &buttonPeer));
+    ASSERT(ctl::is<IButton>(buttonPeer));
+
+    auto buttonControl = buttonPeer.Cast<Button>();
+    BOOLEAN isEnabled = FALSE;
+    IFC_RETURN(buttonControl->get_IsEnabled(&isEnabled));
+    if (isEnabled)
+    {
+        IFC_RETURN(buttonControl->ProgrammaticClick());
+    }
+
     return S_OK;
 }

@@ -275,6 +275,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IBitmapIconSource IBitmapIconSource;
     typedef ABI::Microsoft::UI::Xaml::Controls::IBorder IBorder;
     typedef ABI::Microsoft::UI::Xaml::Controls::IButton IButton;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IButton2 IButton2;
     typedef ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePicker ICalendarDatePicker;
     typedef ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerFeature_HeaderPlacement ICalendarDatePickerFeature_HeaderPlacement;
     typedef ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerDateChangedEventArgs ICalendarDatePickerDateChangedEventArgs;

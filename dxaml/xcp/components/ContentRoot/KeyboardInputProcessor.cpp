@@ -33,6 +33,7 @@
 
 #include "DOPointerCast.h"
 #include "TextBoxBase.h"
+#include "Button.h"
 
 using namespace ContentRootInput;
 
@@ -183,6 +184,27 @@ _Check_return_ HRESULT KeyboardInputProcessor::ProcessKeyboardInput(
             wsy::VirtualKeyModifiers keyModifiers = wsy::VirtualKeyModifiers::VirtualKeyModifiers_None;
             IFCFAILFAST(CoreImports::Input_GetKeyboardModifiers(&keyModifiers));
             *handled = KeyboardAcceleratorUtility::ProcessGlobalAccelerators(virtualKey, keyModifiers, contentRoot->GetAllLiveKeyboardAccelerators());
+        }
+
+        if (!*handled && !handledShouldNotImpedeTextInput && modifierKeys == 0)
+        {
+            CButton* targetButton = nullptr;
+            if (virtualKey == wsy::VirtualKey_Enter)
+            {
+                targetButton = contentRoot->GetActiveDefaultButtonNoRef();
+            }
+            else if (virtualKey == wsy::VirtualKey_Escape)
+            {
+                targetButton = contentRoot->GetActiveCancelButtonNoRef();
+            }
+
+            if (targetButton != nullptr)
+            {
+                xref_ptr<CButton> strongTarget(targetButton);
+                IFC_RETURN(FxCallbacks::Button_InvokeDefaultOrCancel(strongTarget.get()));
+                *handled = true;
+                m_fKeyDownHandled = true;
+            }
         }
 
         break;
