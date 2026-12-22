@@ -448,8 +448,10 @@ class LiveCollector:
         try:
             return self._gh().request("GET", f"https://api.github.com/repos/{self.repo}/issues/{self.issue}/comments"
                                              f"?per_page=100&sort=created&direction=desc") or []
-        except ClientError:
-            return []
+        except ClientError as error:
+            # Status only: the response body can echo request details and must not reach the dashboard.
+            raise RuntimeError(f"GitHub returned {error.status} reading tracking issue #{self.issue} comments") \
+                from None
 
     # --- state store (the controller's recorded state; only the pipeline identity can read it)
     def recorded_state(self):
@@ -525,7 +527,8 @@ class LiveCollector:
             f"repo:{self.repo} is:pr base:{MAIN_BRANCH} label:promotion"), [])
         recorded = guard("state store", self.recorded_state, None) if self.store is not None else None
         frozen = bool(recorded.get("frozen")) if recorded is not None else guard("frozen flag", self.frozen, None)
-        posted = slash_commands(guard("tracking issue", self.tracking_comments, []))
+        comments = guard("tracking issue", self.tracking_comments, None)
+        posted = slash_commands(comments or [])
         outcomes = guard("command outcomes", lambda: self.comment_outcomes(o["id"] for o in posted), None) \
             if self.store is not None else None
         overrides = request_states(posted, outcomes, now)
@@ -542,7 +545,7 @@ class LiveCollector:
             "reverts": [p for p in prs if "revert" in p["labels"]],
             "promotions": promotions, "promotionCuts": guard("promotion runs", lambda: self.promotion_cuts(now), []),
             "recovery": guard("recovery runs", lambda: self.recovery_runs(now), []),
-            "overrides": overrides,
+            "overrides": overrides, "overridesUnavailable": comments is None,
             "pools": guard("pools", lambda: self.pools(latest_records), []),
             "trackingIssue": self.issue, "errors": errors,
         }

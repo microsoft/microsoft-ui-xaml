@@ -581,7 +581,9 @@ def render_sections(snapshot, links, crons=None):
         "", "**Recent overrides**",
         _table(["When (IST)", "Who", "Command", "State"],
                [[_when(o["at"]), _md(o["actor"]), _link(o["command"], o["url"]), o.get("state", "unconfirmed")]
-                for o in snapshot.get("overrides", [])[:6]] or [["none", "", "", ""]])])
+                for o in snapshot.get("overrides", [])[:6]]
+               or [["⚠️ unavailable: the tracking issue comments could not be read"
+                    if snapshot.get("overridesUnavailable") else "none", "", "", ""]])])
 
     sections["pools"] = "### Machine pools\n" + _table(
         ["Pool", "Online", "Busy", "Idle", "Offline", "Busy %", "Staging jobs"],

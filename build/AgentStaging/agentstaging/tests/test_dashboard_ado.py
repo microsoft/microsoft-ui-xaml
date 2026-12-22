@@ -92,6 +92,9 @@ class RenderTests(unittest.TestCase):
         self.assertIn("**pending**", s["status"])
         self.assertIn("| pending |", s["overrides"])
         self.assertIn("**State** inferred from runs", render_sections(snapshot(), LINKS, CRONS)["status"])
+        unread = render_sections(dict(snapshot(), overrides=[], overridesUnavailable=True), LINKS, CRONS)
+        self.assertIn("unavailable", unread["overrides"])
+        self.assertIn("| none |", render_sections(dict(snapshot(), overrides=[]), LINKS, CRONS)["overrides"])
 
     def test_unreadable_frozen_flag_is_unknown_not_open(self):
         s = render_sections(dict(snapshot(), frozen=None), {})

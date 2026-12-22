@@ -165,6 +165,22 @@ class GitSourceTests(unittest.TestCase):
                 collector.lkg(warnings)
             self.assertTrue(warnings and "git fetch failed" in warnings[0])
 
+    def test_unreadable_tracking_issue_is_reported_without_the_response_body(self):
+        from agentstaging.clients import ClientError
+        from agentstaging.dashboard_live import LiveCollector
+
+        collector = LiveCollector("o/r", "https://ado/o/p", lambda: "", lambda: "", ".", tracking_issue=7)
+
+        class FailingHttp:
+            def request(self, *args, **kwargs):
+                raise ClientError(502, "Bad Gateway", "https://api.github.com/x", body="secret-ish body")
+
+        collector._gh = lambda: FailingHttp()
+        with self.assertRaises(RuntimeError) as raised:
+            collector.tracking_comments()
+        self.assertIn("502", str(raised.exception))
+        self.assertNotIn("secret-ish", str(raised.exception))
+
 
 class MiscTests(unittest.TestCase):
     def test_slash_commands_and_pools(self):
