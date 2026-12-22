@@ -80,7 +80,7 @@ def _parse_line(line: str):
             return Command(f"staging.{sub}", [], reason)
         if sub == "interval":
             value, reason = _split(reason, 1)
-            if value and value[0] in ("1", "2", "3", "4"):
+            if value and value[0] in ("1", "2", "3", "4", "6"):
                 return Command("staging.interval", [value[0]], reason)
             return None
         if sub == "kill-switch":

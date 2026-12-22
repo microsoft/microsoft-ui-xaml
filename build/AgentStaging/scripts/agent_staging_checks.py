@@ -129,8 +129,8 @@ def validate_pipeline_owners(owners):
         if not isinstance(schedules.get(key), str) or not TIME_RE.match(schedules[key]):
             errors.append(f"schedules.{key} must be HH:MM (24h)")
     interval = schedules.get("validationIntervalHours")
-    if not isinstance(interval, int) or isinstance(interval, bool) or not 1 <= interval <= 4:
-        errors.append("schedules.validationIntervalHours must be an integer between 1 and 4")
+    if not isinstance(interval, int) or isinstance(interval, bool) or interval not in (1, 2, 3, 4, 6):
+        errors.append("schedules.validationIntervalHours must be 1, 2, 3, 4 or 6")
 
     starts = []
     for index, entry in enumerate(owners.get("rotation", [])):

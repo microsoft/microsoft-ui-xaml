@@ -7,9 +7,9 @@ accountable owner are listed in `.github/agent-staging/pipeline-owners.json`. Al
 
 | Time | Event | Owner action |
 | --- | --- | --- |
-| 03:00 | `main` is merged into staging | Resolve merge conflicts if the sync PR fails |
-| 08:00 | Promotion PR from LKG to `main` | Check that 2 human reviewers are assigned and the full pipeline is running |
-| Hourly | Build plus BVT over `LKG..head` | Act on failure notifications |
+| 03:00 | `main` is merged into staging (skipped while frozen) | Resolve merge conflicts if the sync PR fails |
+| 08:00 (weekdays) | Promotion PR from a new LKG to `main` (skipped while frozen or without a new LKG) | Check that 2 human reviewers are assigned and the full pipeline is running; after 3 working days without a promotion you get an alert |
+| 03:30, 09:30, 15:30, 21:30 | Build plus BVT over `LKG..head` | Act on failure notifications |
 
 ## Failure notifications
 

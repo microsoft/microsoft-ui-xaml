@@ -14,7 +14,7 @@
   "schedules": {
     "syncFromMainIst": "03:00",
     "promotionIst": "08:00",
-    "validationIntervalHours": 1
+    "validationIntervalHours": 6
   },
   "failurePolicy": {
     "bvtAttempts": 3,

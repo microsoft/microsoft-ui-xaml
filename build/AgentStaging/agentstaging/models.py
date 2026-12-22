@@ -127,6 +127,7 @@ class PipelineState(Record):
     validationIntervalHours: int = 1
     promotionPaused: bool = False
     promotionAttempts: int = 0
+    promotionStaleNotifiedOn: str = ""  # IST date of the last "no promotion for N working days" alert
 
 
 # Incident states. Transitions are enforced by incidents.py.

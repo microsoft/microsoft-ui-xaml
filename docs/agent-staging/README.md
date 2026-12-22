@@ -3,7 +3,7 @@
 To submit a change, see [contributing.md](contributing.md).
 
 Agent-authored PRs land in `staging/agentic_signoff` with a reduced, scheduled validation instead of the full
-per-PR pipeline. Staging is promoted to `main` daily through the existing, unchanged `WinUI-GitHub-PR` pipeline
+per-PR pipeline. Staging is promoted to `main` on weekdays, when there is a new LKG, through the existing, unchanged `WinUI-GitHub-PR` pipeline
 plus two human area experts.
 
 ## Flow
@@ -19,14 +19,14 @@ plus two human area experts.
    authored the PR counts as signed off). Both come from the `Staging Merge Gate` workflow. Independently of any
    workflow, the staging ruleset also requires at least one approval from the sign-off team and approval of the
    most recent push by someone other than its pusher.
-2. **Scheduled validation (hourly, configurable 1 to 4 hours)**: x64fre and arm64fre build plus the BVT
+2. **Scheduled validation (every 6 hours: 03:30, 09:30, 15:30 and 21:30 IST; configurable to 1 to 4 hours)**: x64fre and arm64fre build plus the BVT
    (`test/bvt/bvt-manifest.json`, at most 50 tests) on Win11 25H2 x64fre over `LKG..head`. arm64 is build-only, as in `main`. A green run advances LKG.
 3. **Failure handling**: an agent finds the culprit PR, notifies the PR owner and pipeline owners, and opens an
    ADO task. If no fix lands before the next run, the culprit and dependent PRs are reverted. BVT failures get
    3 attempts; infra failures only notify; 3 consecutive failed runs stall the pipeline until an operator
    resumes it.
-4. **Sync (03:00 IST)**: `main` is merged into staging.
-5. **Promotion (08:00 IST)**: a PR from LKG to `main` (true merge, not squash) runs the full `WinUI-GitHub-PR`
+4. **Sync (03:00 IST)**: `main` is merged into staging (skipped while staging is frozen).
+5. **Promotion (weekdays 08:00 IST, only from a new LKG while staging is not frozen)**: a PR from LKG to `main` (true merge, not squash) runs the full `WinUI-GitHub-PR`
    pipeline, the agent batch review and 2 human reviewers picked from `.github/area-owners.yml`. At most one
    promotion PR is open at a time.
 

@@ -35,7 +35,7 @@ use `/agent-review resolve confirm|refute <reason>`.
 
 ## Promotion PR
 
-The daily promotion PR is cut at 08:00 IST from the newest promotable LKG and is never pushed to. The Promotion
+The promotion PR is cut on weekdays at 08:00 IST from the newest promotable LKG (skipped while frozen or without a new LKG) and is never pushed to. The Promotion
 Monitor comments `/azp run` to start `WinUI-GitHub-PR` for each new merge candidate (again after `main` moves,
 retrying every 30 min up to 3 times before notifying the pipeline owner), takes no run-based action until GitHub
 reports a merge candidate, and drops a merge, rerun or failure action if the candidate changed before it executes. It
