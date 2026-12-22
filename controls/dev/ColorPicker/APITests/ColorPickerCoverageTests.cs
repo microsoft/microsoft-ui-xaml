@@ -34,7 +34,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private const int CheckerSize = 4;
 
         // Scenario: replace the whole text of the Red and Alpha text boxes in one step, as a paste does, with numbers in every
-        //     format the ColorPicker parses (leading space, sign) and with text that contains letters.
+        //     format the ColorPicker parses (leading space, sign, non-ASCII digits) and with text that contains letters.
         // Expected: the numbers are kept and change the colour; text with letters is rejected and changes nothing.
         // Failure means: ColorPicker's BeforeTextChanging filter rejects input that TryParseInt accepts, or lets letters in.
         [TestMethod]
@@ -53,6 +53,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             VerifyTextBoxInput(picker, "RedTextBox", "+128", "+128", () => picker.Color.R, 128);
             VerifyTextBoxInput(picker, "RedTextBox", " 64", " 64", () => picker.Color.R, 64);
             VerifyTextBoxInput(picker, "RedTextBox", "12a", " 64", () => picker.Color.R, 64);
+            VerifyTextBoxInput(picker, "RedTextBox", "\uFF19\uFF16", "\uFF19\uFF16", () => picker.Color.R, 96); // Full-width 96
+            VerifyTextBoxInput(picker, "RedTextBox", "\u0663\u0662", "\u0663\u0662", () => picker.Color.R, 32); // Arabic-Indic 32
+            VerifyTextBoxInput(picker, "RedTextBox", "-", "-", () => picker.Color.R, 32); // The beginning of a number
+            VerifyTextBoxInput(picker, "RedTextBox", " 64", " 64", () => picker.Color.R, 64);
             VerifyTextBoxInput(picker, "RedTextBox", "foo", " 64", () => picker.Color.R, 64);
             VerifyTextBoxInput(picker, "AlphaTextBox", "+100%", "+100%", () => picker.Color.A, 255);
             VerifyTextBoxInput(picker, "AlphaTextBox", "0%", "0%", () => picker.Color.A, 0);
@@ -65,6 +69,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 var textBox = VisualTreeUtils.FindVisualChildByName(picker, textBoxName) as TextBox;
                 Verify.IsNotNull(textBox, textBoxName);
+                if (textBox == null)
+                {
+                    return;
+                }
+
                 textBox.Text = input;
             });
             IdleSynchronizer.Wait();
@@ -72,6 +81,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 var textBox = VisualTreeUtils.FindVisualChildByName(picker, textBoxName) as TextBox;
+                if (textBox == null)
+                {
+                    return;
+                }
+
                 Verify.AreEqual(expectedText, textBox.Text, $"Text of {textBoxName} after '{input}'");
                 Verify.AreEqual(expectedChannel, getChannel(), $"Colour channel after '{input}'");
             });

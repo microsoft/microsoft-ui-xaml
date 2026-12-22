@@ -121,6 +121,10 @@
     <value>Opacity</value>
     <comment>The label for the text box to edit the opacity.</comment>
   </data>
+  <data name="ColorPickerInvalidNumberNotification" xml:space="preserve">
+    <value>Only whole numbers are allowed</value>
+    <comment>Read by a screen reader when the user types or pastes something other than a whole number into one of the text boxes for a color channel.</comment>
+  </data>
   <data name="AutomationNameAlphaSlider" xml:space="preserve">
     <value>Opacity</value>
     <comment>The automation name for the opacity slider.</comment>

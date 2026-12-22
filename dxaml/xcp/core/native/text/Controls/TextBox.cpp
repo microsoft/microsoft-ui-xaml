@@ -395,9 +395,9 @@ _Check_return_ HRESULT CTextBox::UpdateTextProperty(_In_ const bool notifyProper
 
             IFC_RETURN(SetTextServicesBuffer(m_strText));
 
-            ITextSelection2* pSelection = nullptr;
-            IFC_RETURN(GetSelection(&pSelection));
-            IFC_RETURN(pSelection->SetRange(lastSelectionStart, lastSelectionStart + lastLength));
+            wrl::ComPtr<ITextSelection2> spSelection;
+            IFC_RETURN(GetSelection(&spSelection));
+            IFC_RETURN(spSelection->SetRange(lastSelectionStart, lastSelectionStart + lastLength));
 
             return S_OK;
         }

@@ -826,8 +826,8 @@ void ColorPicker::OnTextBoxLostFocus(winrt::IInspectable const& sender, winrt::R
 
 namespace
 {
-    // True if the text is a whole number in a format TryParseInt accepts (leading white space, an optional sign and
-    // digits), or the beginning of one, such as an empty string or a lone sign.
+    // True if TryParseInt accepts the text, or if it's the beginning of such text: empty, white space or a lone sign.
+    // TryParseInt decides which digits count, so this also takes full-width or Arabic-Indic digits, for example.
     // If allowTrailingPercent is true, the text may also end in a single '%'.
     bool IsWholeNumberOrPrefix(std::wstring_view text, bool allowTrailingPercent)
     {
@@ -842,37 +842,57 @@ namespace
             ++it;
         }
 
-        return std::all_of(it, text.end(), [](wchar_t ch) { return ch >= L'0' && ch <= L'9'; });
+        // TryParseInt needs null-terminated text, so give it a copy.
+        return it == text.end() || TryParseInt(std::wstring{ text }).has_value();
+    }
+
+    void RejectInvalidNumber(winrt::TextBox const& textBox, winrt::TextBoxBeforeTextChangingEventArgs const& args, bool allowTrailingPercent)
+    {
+        const auto newText = args.NewText();
+        if (IsWholeNumberOrPrefix(newText, allowTrailingPercent))
+        {
+            return;
+        }
+
+        // An IME composition can leave invalid text behind, because it isn't validated while it's in progress.
+        // Let the user delete that text one character at a time.
+        const auto currentText = textBox.Text();
+        if (newText.size() < currentText.size() && !IsWholeNumberOrPrefix(currentText, allowTrailingPercent))
+        {
+            return;
+        }
+
+        args.Cancel(true);
+
+        // The text doesn't change, so tell screen reader users why.
+        if (const auto peer = winrt::FrameworkElementAutomationPeer::FromElement(textBox))
+        {
+            peer.RaiseNotificationEvent(
+                winrt::AutomationNotificationKind::ActionAborted,
+                winrt::AutomationNotificationProcessing::ImportantMostRecent,
+                ResourceAccessor::GetLocalizedStringResource(SR_ColorPickerInvalidNumberNotification),
+                L"ColorPickerInvalidNumberNotificationActivityId");
+        }
     }
 }
 
 // The RGB and HSV text boxes only take whole numbers. Reject letters and other characters as they're typed or pasted,
 // instead of accepting them and rolling them back on LostFocus. This way Narrator never announces a value
 // the ColorPicker is going to throw away.
-void ColorPicker::OnNumericTextBoxBeforeTextChanging(winrt::TextBox const& /*sender*/, winrt::TextBoxBeforeTextChangingEventArgs const& args)
+void ColorPicker::OnNumericTextBoxBeforeTextChanging(winrt::TextBox const& sender, winrt::TextBoxBeforeTextChangingEventArgs const& args)
 {
-    if (m_updatingControls)
+    if (!m_updatingControls)
     {
-        return;
-    }
-
-    if (!IsWholeNumberOrPrefix(args.NewText(), false /* allowTrailingPercent */))
-    {
-        args.Cancel(true);
+        RejectInvalidNumber(sender, args, false /* allowTrailingPercent */);
     }
 }
 
 // Same as OnNumericTextBoxBeforeTextChanging, but the alpha text box keeps a trailing '%'.
-void ColorPicker::OnAlphaTextBoxBeforeTextChanging(winrt::TextBox const& /*sender*/, winrt::TextBoxBeforeTextChangingEventArgs const& args)
+void ColorPicker::OnAlphaTextBoxBeforeTextChanging(winrt::TextBox const& sender, winrt::TextBoxBeforeTextChangingEventArgs const& args)
 {
-    if (m_updatingControls)
+    if (!m_updatingControls)
     {
-        return;
-    }
-
-    if (!IsWholeNumberOrPrefix(args.NewText(), true /* allowTrailingPercent */))
-    {
-        args.Cancel(true);
+        RejectInvalidNumber(sender, args, true /* allowTrailingPercent */);
     }
 }
 
