@@ -22,8 +22,9 @@ unsealed runtimeclass AcrylicBrush : Microsoft.UI.Xaml.Media.XamlCompositionBrus
 
     Boolean AlwaysUseFallback { get; set; };
 
+    [MUX_PREVIEW]
     [MUX_DEFAULT_VALUE("true")]
-    Boolean IsNoiseEnabled { get; set; };
+    Boolean IsNoiseEnabled{ get; set; };
 
     [MUX_PUBLIC]
     {
@@ -35,6 +36,8 @@ unsealed runtimeclass AcrylicBrush : Microsoft.UI.Xaml.Media.XamlCompositionBrus
     static Microsoft.UI.Xaml.DependencyProperty TintOpacityProperty { get; };
     static Microsoft.UI.Xaml.DependencyProperty TintTransitionDurationProperty { get; };
     static Microsoft.UI.Xaml.DependencyProperty AlwaysUseFallbackProperty { get; };
+
+    [MUX_PREVIEW]
     static Microsoft.UI.Xaml.DependencyProperty IsNoiseEnabledProperty { get; };
 
     [MUX_PUBLIC]

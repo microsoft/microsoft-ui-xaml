@@ -97,10 +97,12 @@ namespace MUXControlsTestApp
 
         private void IsNoiseEnabledButton_IsCheckedChanged(object sender, RoutedEventArgs e)
         {
+            #if MUX_PRERELEASE
             if (_acrylicBrush != null)
             {
                 _acrylicBrush.IsNoiseEnabled = IsNoiseEnabledButton.IsChecked == true;
             }
+            #endif
         }
 
         private void TintOpacity_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
