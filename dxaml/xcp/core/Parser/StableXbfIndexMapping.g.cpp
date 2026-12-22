@@ -1007,6 +1007,7 @@ namespace Parser
         KnownTypeIndex::PropertyGroupDescription,
         KnownTypeIndex::CollectionViewSortDirection,
         KnownTypeIndex::CollectionViewStringComparison,
+        KnownTypeIndex::TextSearch,
     };
 
     // Map known type indexes to stable Xbf type indexes
@@ -1081,6 +1082,7 @@ namespace Parser
         StableXbfTypeIndex::ParserServiceProvider,
         StableXbfTypeIndex::StyleSelector,
         StableXbfTypeIndex::TextOptions,
+        StableXbfTypeIndex::TextSearch,
         StableXbfTypeIndex::ToolTipService,
         StableXbfTypeIndex::Typography,
         StableXbfTypeIndex::Uri,
@@ -4514,6 +4516,10 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::TextSearch_Text,
+        KnownPropertyIndex::TextSearch_TextPath,
+        KnownPropertyIndex::ItemsControl_IsTextSearchCaseSensitive,
+        KnownPropertyIndex::ItemsControl_IsTextSearchEnabled,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -4571,6 +4577,8 @@ namespace Parser
         StableXbfPropertyIndex::TextOptions_TextFormattingMode,
         StableXbfPropertyIndex::TextOptions_TextHintingMode,
         StableXbfPropertyIndex::TextOptions_TextRenderingMode,
+        StableXbfPropertyIndex::TextSearch_Text,
+        StableXbfPropertyIndex::TextSearch_TextPath,
         StableXbfPropertyIndex::ToolTipService_KeyboardAcceleratorToolTip,
         StableXbfPropertyIndex::ToolTipService_KeyboardAcceleratorToolTipObject,
         StableXbfPropertyIndex::ToolTipService_Placement,
@@ -5876,6 +5884,8 @@ namespace Parser
         StableXbfPropertyIndex::ItemsControl_GroupStyleSelector,
         StableXbfPropertyIndex::ItemsControl_IsGrouping,
         StableXbfPropertyIndex::ItemsControl_IsItemsHostInvalid,
+        StableXbfPropertyIndex::ItemsControl_IsTextSearchCaseSensitive,
+        StableXbfPropertyIndex::ItemsControl_IsTextSearchEnabled,
         StableXbfPropertyIndex::ItemsControl_ItemContainerStyle,
         StableXbfPropertyIndex::ItemsControl_ItemContainerStyleSelector,
         StableXbfPropertyIndex::ItemsControl_ItemContainerTransitions,

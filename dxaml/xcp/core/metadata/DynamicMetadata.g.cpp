@@ -806,6 +806,7 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 #include "ParserServiceProvider_Partial.h"
 #include "StyleSelector_Partial.h"
 #include "TextOptions.g.h"
+#include "TextSearch.g.h"
 #include "ToolTipService_Partial.h"
 #include "Typography.g.h"
 #include "XamlBindingHelper.g.h"
@@ -1834,6 +1835,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
         nullptr, // Framework constructor
     },
     // Microsoft.UI.Xaml.TextOptions
+    {
+        nullptr, // Core constructor
+        nullptr, // Framework constructor
+    },
+    // Microsoft.UI.Xaml.Controls.TextSearch
     {
         nullptr, // Core constructor
         nullptr, // Framework constructor
@@ -6886,6 +6892,20 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         &CUIElement::NWSetContentAndBoundsDirty, // Render changed callback
         &CUIElement::EnsureInheritedProperties, // Storage ensure method
         OFFSET(InheritedProperties, m_textOptions.m_textRenderingMode) // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.TextSearch.Text
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.TextSearch.TextPath
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
     },
     // Microsoft.UI.Xaml.Controls.ToolTipService.KeyboardAcceleratorToolTip
     {
@@ -16018,6 +16038,20 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     // Microsoft.UI.Xaml.Controls.ItemsControl.IsItemsHostInvalid
     {
         (METHODPFN)OFFSET(CItemsControl, m_bItemsHostInvalid), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.ItemsControl.IsTextSearchCaseSensitive
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.ItemsControl.IsTextSearchEnabled
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset

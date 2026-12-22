@@ -382,6 +382,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemContainerGenerator IItemContainerGenerator;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsControl IItemsControl;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsControlOverrides IItemsControlOverrides;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IItemsControl2 IItemsControl2;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsPanelTemplate IItemsPanelTemplate;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsPresenter IItemsPresenter;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsStackPanel IItemsStackPanel;
@@ -460,6 +461,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::ITextControlCopyingToClipboardEventArgs ITextControlCopyingToClipboardEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITextControlCuttingToClipboardEventArgs ITextControlCuttingToClipboardEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITextControlPasteEventArgs ITextControlPasteEventArgs;
+    typedef ABI::Microsoft::UI::Xaml::Controls::ITextSearch ITextSearch;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITimePicker ITimePicker;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITimePickerFeature_HeaderPlacement ITimePickerFeature_HeaderPlacement;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITimePickerSelectedValueChangedEventArgs ITimePickerSelectedValueChangedEventArgs;

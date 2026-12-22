@@ -154,6 +154,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 140737488355329, 140737488355329 },
     // Microsoft.UI.Xaml.TextOptions
     { 0, 0 },
+    // Microsoft.UI.Xaml.Controls.TextSearch
+    { 0, 0 },
     // Microsoft.UI.Xaml.Controls.ToolTipService
     { 0, 0 },
     // Microsoft.UI.Xaml.Documents.Typography

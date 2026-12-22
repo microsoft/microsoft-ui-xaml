@@ -546,6 +546,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::Object, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor)), // Type flags
     },
+    // Microsoft.UI.Xaml.Controls.TextSearch
+    {
+        KnownTypeIndex::TextSearch, // Index name
+        KnownTypeIndex::Object, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor)), // Type flags
+    },
     // Microsoft.UI.Xaml.Controls.ToolTipService
     {
         KnownTypeIndex::ToolTipService, // Index name
@@ -6580,6 +6586,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         XSTRING_PTR_STORAGE(L"TextOptions"), // Name
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.TextOptions"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml, // Declaring namespace index
+    },
+    // Microsoft.UI.Xaml.Controls.TextSearch
+    {
+        XSTRING_PTR_STORAGE(L"TextSearch"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.TextSearch"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml_Controls, // Declaring namespace index
     },
     // Microsoft.UI.Xaml.Controls.ToolTipService
     {
@@ -12823,6 +12835,15 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First object property = UnknownObject.UnknownProperty
         0, // Property slot count
     },
+    // Microsoft.UI.Xaml.Controls.TextSearch
+    {
+        KnownPropertyIndex::TextSearch_Text, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property = UnknownObject.UnknownProperty
+        0, // First render property = UnknownObject.UnknownProperty
+        0, // First object property = UnknownObject.UnknownProperty
+        0, // Property slot count
+    },
     // Microsoft.UI.Xaml.Controls.ToolTipService
     {
         KnownPropertyIndex::ToolTipService_KeyboardAcceleratorToolTip, // First property
@@ -18428,7 +18449,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        174, // Property slot count
+        176, // Property slot count
     },
     // Microsoft.UI.Xaml.Shapes.Line
     {
@@ -18887,7 +18908,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        194, // Property slot count
+        196, // Property slot count
     },
     // Microsoft.UI.Xaml.Documents.BlockCollection
     {
@@ -18977,7 +18998,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        174, // Property slot count
+        176, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.ContentDialog
     {
@@ -19130,7 +19151,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        177, // Property slot count
+        179, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.MenuFlyoutSeparator
     {
@@ -19229,7 +19250,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        180, // Property slot count
+        182, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.Primitives.SelectorItem
     {
@@ -19319,7 +19340,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        205, // Property slot count
+        207, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.ComboBoxItem
     {
@@ -19346,7 +19367,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        181, // Property slot count
+        183, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.FlipViewItem
     {
@@ -19391,7 +19412,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        183, // Property slot count
+        185, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.ListBoxItem
     {
@@ -19418,7 +19439,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        203, // Property slot count
+        205, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.ListViewBaseItem
     {
@@ -19535,7 +19556,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        203, // Property slot count
+        205, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.GridViewItem
     {
@@ -19553,7 +19574,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        203, // Property slot count
+        205, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.ListViewItem
     {
@@ -21136,6 +21157,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     GUID{} /*GUID_NULL*/,
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::IStyleSelector),
     GUID{} /*GUID_NULL*/,
+    __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITextSearch),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::IToolTipService),
     __uuidof(ABI::Microsoft::UI::Xaml::Documents::ITypography),
     __uuidof(ABI::Windows::Foundation::IUriRuntimeClass),
@@ -22075,7 +22097,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
 };
 
 // Types that can be referenced from XAML.
-extern const MetaDataTypeName c_aTypeNames[947] =
+extern const MetaDataTypeName c_aTypeNames[948] =
 {
     { KnownTypeIndex::UnknownType },
     { KnownTypeIndex::Hub },
@@ -22232,6 +22254,7 @@ extern const MetaDataTypeName c_aTypeNames[947] =
     { KnownTypeIndex::StackPanel },
     { KnownTypeIndex::Storyboard },
     { KnownTypeIndex::SymbolIcon },
+    { KnownTypeIndex::TextSearch },
     { KnownTypeIndex::TimePicker },
     { KnownTypeIndex::Transition },
     { KnownTypeIndex::Typography },
@@ -23444,6 +23467,22 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::TextOptions, // Declaring type
         KnownTypeIndex::UIElement, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsInheritedProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsStorageGroup)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.TextSearch.Text
+    {
+        KnownPropertyIndex::TextSearch_Text, // Index name
+        KnownTypeIndex::String, // Property type
+        KnownTypeIndex::TextSearch, // Declaring type
+        KnownTypeIndex::DependencyObject, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.TextSearch.TextPath
+    {
+        KnownPropertyIndex::TextSearch_TextPath, // Index name
+        KnownTypeIndex::String, // Property type
+        KnownTypeIndex::TextSearch, // Declaring type
+        KnownTypeIndex::DependencyObject, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
     // Microsoft.UI.Xaml.Controls.ToolTipService.KeyboardAcceleratorToolTip
     {
@@ -33885,6 +33924,22 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::ItemsControl, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.ItemsControl.IsTextSearchCaseSensitive
+    {
+        KnownPropertyIndex::ItemsControl_IsTextSearchCaseSensitive, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::ItemsControl, // Declaring type
+        KnownTypeIndex::ItemsControl, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.ItemsControl.IsTextSearchEnabled
+    {
+        KnownPropertyIndex::ItemsControl_IsTextSearchEnabled, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::ItemsControl, // Declaring type
+        KnownTypeIndex::ItemsControl, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerStyle
     {
         KnownPropertyIndex::ItemsControl_ItemContainerStyle, // Index name
@@ -38862,6 +38917,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::TextOptions_TextHintingMode, // TextOptions_TextFormattingMode
     KnownPropertyIndex::TextOptions_TextRenderingMode, // TextOptions_TextHintingMode
     KnownPropertyIndex::UnknownType_UnknownProperty, // TextOptions_TextRenderingMode
+    KnownPropertyIndex::TextSearch_TextPath, // TextSearch_Text
+    KnownPropertyIndex::UnknownType_UnknownProperty, // TextSearch_TextPath
     KnownPropertyIndex::ToolTipService_KeyboardAcceleratorToolTipObject, // ToolTipService_KeyboardAcceleratorToolTip
     KnownPropertyIndex::ToolTipService_Placement, // ToolTipService_KeyboardAcceleratorToolTipObject
     KnownPropertyIndex::ToolTipService_PlacementTarget, // ToolTipService_Placement
@@ -40166,7 +40223,9 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::ItemsControl_GroupStyleSelector, // ItemsControl_GroupStyle
     KnownPropertyIndex::ItemsControl_IsGrouping, // ItemsControl_GroupStyleSelector
     KnownPropertyIndex::ItemsControl_IsItemsHostInvalid, // ItemsControl_IsGrouping
-    KnownPropertyIndex::ItemsControl_ItemContainerStyle, // ItemsControl_IsItemsHostInvalid
+    KnownPropertyIndex::ItemsControl_IsTextSearchCaseSensitive, // ItemsControl_IsItemsHostInvalid
+    KnownPropertyIndex::ItemsControl_IsTextSearchEnabled, // ItemsControl_IsTextSearchCaseSensitive
+    KnownPropertyIndex::ItemsControl_ItemContainerStyle, // ItemsControl_IsTextSearchEnabled
     KnownPropertyIndex::ItemsControl_ItemContainerStyleSelector, // ItemsControl_ItemContainerStyle
     KnownPropertyIndex::ItemsControl_ItemContainerTransitions, // ItemsControl_ItemContainerStyleSelector
     KnownPropertyIndex::ItemsControl_Items, // ItemsControl_ItemContainerTransitions
@@ -40839,6 +40898,8 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     0, // TextOptions_TextFormattingMode
     0, // TextOptions_TextHintingMode
     0, // TextOptions_TextRenderingMode
+    0, // TextSearch_Text
+    0, // TextSearch_TextPath
     0, // ToolTipService_KeyboardAcceleratorToolTip
     0, // ToolTipService_KeyboardAcceleratorToolTipObject
     0, // ToolTipService_Placement
@@ -42144,15 +42205,17 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     162, // ItemsControl_GroupStyleSelector
     163, // ItemsControl_IsGrouping
     164, // ItemsControl_IsItemsHostInvalid
-    165, // ItemsControl_ItemContainerStyle
-    166, // ItemsControl_ItemContainerStyleSelector
-    167, // ItemsControl_ItemContainerTransitions
-    168, // ItemsControl_Items
-    169, // ItemsControl_ItemsHost
-    170, // ItemsControl_ItemsPanel
-    171, // ItemsControl_ItemsSource
-    172, // ItemsControl_ItemTemplate
-    173, // ItemsControl_ItemTemplateSelector
+    165, // ItemsControl_IsTextSearchCaseSensitive
+    166, // ItemsControl_IsTextSearchEnabled
+    167, // ItemsControl_ItemContainerStyle
+    168, // ItemsControl_ItemContainerStyleSelector
+    169, // ItemsControl_ItemContainerTransitions
+    170, // ItemsControl_Items
+    171, // ItemsControl_ItemsHost
+    172, // ItemsControl_ItemsPanel
+    173, // ItemsControl_ItemsSource
+    174, // ItemsControl_ItemTemplate
+    175, // ItemsControl_ItemTemplateSelector
     145, // Line_X1
     146, // Line_X2
     147, // Line_Y1
@@ -42378,26 +42441,26 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     166, // AppBarElementContainer_IsCompact
     167, // AppBarElementContainer_IsInOverflow
     168, // AppBarElementContainer_UseOverflowStyle
-    174, // AutoSuggestBox_AutoMaximizeSuggestionArea
-    175, // AutoSuggestBox_Description
-    176, // AutoSuggestBox_ErrorTemplate
-    177, // AutoSuggestBox_HasValidationErrors
-    178, // AutoSuggestBox_Header
-    179, // AutoSuggestBox_HeaderPlacement
-    180, // AutoSuggestBox_InputValidationKind
-    181, // AutoSuggestBox_InputValidationMode
-    182, // AutoSuggestBox_IsSuggestionListOpen
-    183, // AutoSuggestBox_LightDismissOverlayMode
-    184, // AutoSuggestBox_MaxSuggestionListHeight
-    185, // AutoSuggestBox_PlaceholderText
-    186, // AutoSuggestBox_QueryIcon
-    187, // AutoSuggestBox_Text
-    188, // AutoSuggestBox_TextBoxStyle
-    189, // AutoSuggestBox_TextMemberPath
-    190, // AutoSuggestBox_UpdateTextOnSelect
-    191, // AutoSuggestBox_ValidationCommand
-    192, // AutoSuggestBox_ValidationContext
-    193, // AutoSuggestBox_ValidationErrors
+    176, // AutoSuggestBox_AutoMaximizeSuggestionArea
+    177, // AutoSuggestBox_Description
+    178, // AutoSuggestBox_ErrorTemplate
+    179, // AutoSuggestBox_HasValidationErrors
+    180, // AutoSuggestBox_Header
+    181, // AutoSuggestBox_HeaderPlacement
+    182, // AutoSuggestBox_InputValidationKind
+    183, // AutoSuggestBox_InputValidationMode
+    184, // AutoSuggestBox_IsSuggestionListOpen
+    185, // AutoSuggestBox_LightDismissOverlayMode
+    186, // AutoSuggestBox_MaxSuggestionListHeight
+    187, // AutoSuggestBox_PlaceholderText
+    188, // AutoSuggestBox_QueryIcon
+    189, // AutoSuggestBox_Text
+    190, // AutoSuggestBox_TextBoxStyle
+    191, // AutoSuggestBox_TextMemberPath
+    192, // AutoSuggestBox_UpdateTextOnSelect
+    193, // AutoSuggestBox_ValidationCommand
+    194, // AutoSuggestBox_ValidationContext
+    195, // AutoSuggestBox_ValidationErrors
     10, // BlockCollection_ContentProperty
     165, // ButtonBase_ClickMode
     166, // ButtonBase_Command
@@ -42545,9 +42608,9 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     164, // MenuFlyoutItem_PreventDismissOnPointer
     165, // MenuFlyoutItem_TemplateSettings
     166, // MenuFlyoutItem_Text
-    174, // MenuFlyoutPresenter_IsDefaultShadowEnabled
-    175, // MenuFlyoutPresenter_SystemBackdrop
-    176, // MenuFlyoutPresenter_TemplateSettings
+    176, // MenuFlyoutPresenter_IsDefaultShadowEnabled
+    177, // MenuFlyoutPresenter_SystemBackdrop
+    178, // MenuFlyoutPresenter_TemplateSettings
     160, // MenuFlyoutSubItem_Icon
     161, // MenuFlyoutSubItem_Items
     162, // MenuFlyoutSubItem_Text
@@ -42559,12 +42622,12 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     165, // ScrollBar_IndicatorMode
     166, // ScrollBar_Orientation
     167, // ScrollBar_ViewportSize
-    174, // Selector_IsSelectionActive
-    175, // Selector_IsSynchronizedWithCurrentItem
-    176, // Selector_SelectedIndex
-    177, // Selector_SelectedItem
-    178, // Selector_SelectedValue
-    179, // Selector_SelectedValuePath
+    176, // Selector_IsSelectionActive
+    177, // Selector_IsSynchronizedWithCurrentItem
+    178, // Selector_SelectedIndex
+    179, // Selector_SelectedItem
+    180, // Selector_SelectedValue
+    181, // Selector_SelectedValuePath
     165, // SelectorItem_IsSelected
     165, // Slider_Header
     166, // Slider_HeaderPlacement
@@ -42589,31 +42652,31 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     171, // ToolTip_VerticalOffset
     165, // WindowChrome_CaptionVisibility
     170, // Button_Flyout
-    180, // ComboBox_Description
-    181, // ComboBox_ErrorTemplate
-    182, // ComboBox_HasValidationErrors
-    183, // ComboBox_Header
-    184, // ComboBox_HeaderPlacement
-    185, // ComboBox_HeaderTemplate
-    186, // ComboBox_InputValidationKind
-    187, // ComboBox_InputValidationMode
-    188, // ComboBox_IsDropDownOpen
-    189, // ComboBox_IsEditable
-    190, // ComboBox_IsSelectionBoxHighlighted
-    191, // ComboBox_IsTextSearchEnabled
-    192, // ComboBox_LightDismissOverlayMode
-    193, // ComboBox_MaxDropDownHeight
-    194, // ComboBox_PlaceholderForeground
-    195, // ComboBox_PlaceholderText
-    196, // ComboBox_SelectionBoxItem
-    197, // ComboBox_SelectionBoxItemTemplate
-    198, // ComboBox_SelectionChangedTrigger
-    199, // ComboBox_TemplateSettings
-    200, // ComboBox_Text
-    201, // ComboBox_TextBoxStyle
-    202, // ComboBox_ValidationCommand
-    203, // ComboBox_ValidationContext
-    204, // ComboBox_ValidationErrors
+    182, // ComboBox_Description
+    183, // ComboBox_ErrorTemplate
+    184, // ComboBox_HasValidationErrors
+    185, // ComboBox_Header
+    186, // ComboBox_HeaderPlacement
+    187, // ComboBox_HeaderTemplate
+    188, // ComboBox_InputValidationKind
+    189, // ComboBox_InputValidationMode
+    190, // ComboBox_IsDropDownOpen
+    191, // ComboBox_IsEditable
+    192, // ComboBox_IsSelectionBoxHighlighted
+    193, // ComboBox_IsTextSearchEnabled
+    194, // ComboBox_LightDismissOverlayMode
+    195, // ComboBox_MaxDropDownHeight
+    196, // ComboBox_PlaceholderForeground
+    197, // ComboBox_PlaceholderText
+    198, // ComboBox_SelectionBoxItem
+    199, // ComboBox_SelectionBoxItemTemplate
+    200, // ComboBox_SelectionChangedTrigger
+    201, // ComboBox_TemplateSettings
+    202, // ComboBox_Text
+    203, // ComboBox_TextBoxStyle
+    204, // ComboBox_ValidationCommand
+    205, // ComboBox_ValidationContext
+    206, // ComboBox_ValidationErrors
     170, // CommandBar_CommandBarOverflowPresenterStyle
     171, // CommandBar_CommandBarTemplateSettings
     172, // CommandBar_DefaultLabelPosition
@@ -42621,34 +42684,34 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     174, // CommandBar_OverflowButtonVisibility
     175, // CommandBar_PrimaryCommands
     176, // CommandBar_SecondaryCommands
-    180, // FlipView_UseTouchAnimationsForAllNavigation
+    182, // FlipView_UseTouchAnimationsForAllNavigation
     170, // HyperlinkButton_NavigateUri
-    180, // ListBox_SelectedItems
-    181, // ListBox_SelectionMode
-    182, // ListBox_SingleSelectionFollowsFocus
-    180, // ListViewBase_CanDragItems
-    181, // ListViewBase_CanReorderItems
-    182, // ListViewBase_DataFetchSize
-    183, // ListViewBase_Footer
-    184, // ListViewBase_FooterTemplate
-    185, // ListViewBase_FooterTransitions
-    186, // ListViewBase_Header
-    187, // ListViewBase_HeaderTemplate
-    188, // ListViewBase_HeaderTransitions
-    189, // ListViewBase_IncrementalLoadingThreshold
-    190, // ListViewBase_IncrementalLoadingTrigger
-    191, // ListViewBase_IsActiveView
-    192, // ListViewBase_IsItemClickEnabled
-    193, // ListViewBase_IsMultiSelectCheckBoxEnabled
-    194, // ListViewBase_IsSwipeEnabled
-    195, // ListViewBase_IsZoomedInView
-    196, // ListViewBase_ReorderMode
-    197, // ListViewBase_SelectedItems
-    198, // ListViewBase_SelectedRanges
-    199, // ListViewBase_SelectionMode
-    200, // ListViewBase_SemanticZoomOwner
-    201, // ListViewBase_ShowsScrollingPlaceholders
-    202, // ListViewBase_SingleSelectionFollowsFocus
+    182, // ListBox_SelectedItems
+    183, // ListBox_SelectionMode
+    184, // ListBox_SingleSelectionFollowsFocus
+    182, // ListViewBase_CanDragItems
+    183, // ListViewBase_CanReorderItems
+    184, // ListViewBase_DataFetchSize
+    185, // ListViewBase_Footer
+    186, // ListViewBase_FooterTemplate
+    187, // ListViewBase_FooterTransitions
+    188, // ListViewBase_Header
+    189, // ListViewBase_HeaderTemplate
+    190, // ListViewBase_HeaderTransitions
+    191, // ListViewBase_IncrementalLoadingThreshold
+    192, // ListViewBase_IncrementalLoadingTrigger
+    193, // ListViewBase_IsActiveView
+    194, // ListViewBase_IsItemClickEnabled
+    195, // ListViewBase_IsMultiSelectCheckBoxEnabled
+    196, // ListViewBase_IsSwipeEnabled
+    197, // ListViewBase_IsZoomedInView
+    198, // ListViewBase_ReorderMode
+    199, // ListViewBase_SelectedItems
+    200, // ListViewBase_SelectedRanges
+    201, // ListViewBase_SelectionMode
+    202, // ListViewBase_SemanticZoomOwner
+    203, // ListViewBase_ShowsScrollingPlaceholders
+    204, // ListViewBase_SingleSelectionFollowsFocus
     166, // ListViewBaseItem_IsDraggable
     170, // RepeatButton_Delay
     171, // RepeatButton_Interval
@@ -42816,6 +42879,8 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"TextFormattingMode"),
     XSTRING_PTR_STORAGE(L"TextHintingMode"),
     XSTRING_PTR_STORAGE(L"TextRenderingMode"),
+    XSTRING_PTR_STORAGE(L"Text"),
+    XSTRING_PTR_STORAGE(L"TextPath"),
     XSTRING_PTR_STORAGE(L"KeyboardAcceleratorToolTip"),
     XSTRING_PTR_STORAGE(L"KeyboardAcceleratorToolTipObject"),
     XSTRING_PTR_STORAGE(L"Placement"),
@@ -44121,6 +44186,8 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"GroupStyleSelector"),
     XSTRING_PTR_STORAGE(L"IsGrouping"),
     XSTRING_PTR_STORAGE(L"IsItemsHostInvalid"),
+    XSTRING_PTR_STORAGE(L"IsTextSearchCaseSensitive"),
+    XSTRING_PTR_STORAGE(L"IsTextSearchEnabled"),
     XSTRING_PTR_STORAGE(L"ItemContainerStyle"),
     XSTRING_PTR_STORAGE(L"ItemContainerStyleSelector"),
     XSTRING_PTR_STORAGE(L"ItemContainerTransitions"),
@@ -44765,113 +44832,113 @@ UINT MapTypeNameLengthToSearchRange(_In_ UINT nLength, _Out_ UINT* pnEndIndex)
             *pnEndIndex = 120;
             return 91;
         case 10:
-            *pnEndIndex = 160;
+            *pnEndIndex = 161;
             return 120;
         case 11:
-            *pnEndIndex = 193;
-            return 160;
+            *pnEndIndex = 194;
+            return 161;
         case 12:
-            *pnEndIndex = 231;
-            return 193;
+            *pnEndIndex = 232;
+            return 194;
         case 13:
-            *pnEndIndex = 261;
-            return 231;
+            *pnEndIndex = 262;
+            return 232;
         case 14:
-            *pnEndIndex = 299;
-            return 261;
+            *pnEndIndex = 300;
+            return 262;
         case 15:
-            *pnEndIndex = 346;
-            return 299;
+            *pnEndIndex = 347;
+            return 300;
         case 16:
-            *pnEndIndex = 385;
-            return 346;
+            *pnEndIndex = 386;
+            return 347;
         case 17:
-            *pnEndIndex = 419;
-            return 385;
+            *pnEndIndex = 420;
+            return 386;
         case 18:
-            *pnEndIndex = 459;
-            return 419;
+            *pnEndIndex = 460;
+            return 420;
         case 19:
-            *pnEndIndex = 512;
-            return 459;
+            *pnEndIndex = 513;
+            return 460;
         case 20:
-            *pnEndIndex = 560;
-            return 512;
+            *pnEndIndex = 561;
+            return 513;
         case 21:
-            *pnEndIndex = 594;
-            return 560;
+            *pnEndIndex = 595;
+            return 561;
         case 22:
-            *pnEndIndex = 645;
-            return 594;
+            *pnEndIndex = 646;
+            return 595;
         case 23:
-            *pnEndIndex = 685;
-            return 645;
+            *pnEndIndex = 686;
+            return 646;
         case 24:
-            *pnEndIndex = 719;
-            return 685;
+            *pnEndIndex = 720;
+            return 686;
         case 25:
-            *pnEndIndex = 754;
-            return 719;
+            *pnEndIndex = 755;
+            return 720;
         case 26:
-            *pnEndIndex = 782;
-            return 754;
+            *pnEndIndex = 783;
+            return 755;
         case 27:
-            *pnEndIndex = 797;
-            return 782;
+            *pnEndIndex = 798;
+            return 783;
         case 28:
-            *pnEndIndex = 818;
-            return 797;
+            *pnEndIndex = 819;
+            return 798;
         case 29:
-            *pnEndIndex = 838;
-            return 818;
+            *pnEndIndex = 839;
+            return 819;
         case 30:
-            *pnEndIndex = 860;
-            return 838;
+            *pnEndIndex = 861;
+            return 839;
         case 31:
-            *pnEndIndex = 872;
-            return 860;
+            *pnEndIndex = 873;
+            return 861;
         case 32:
-            *pnEndIndex = 889;
-            return 872;
+            *pnEndIndex = 890;
+            return 873;
         case 33:
-            *pnEndIndex = 903;
-            return 889;
+            *pnEndIndex = 904;
+            return 890;
         case 34:
-            *pnEndIndex = 916;
-            return 903;
+            *pnEndIndex = 917;
+            return 904;
         case 35:
-            *pnEndIndex = 922;
-            return 916;
+            *pnEndIndex = 923;
+            return 917;
         case 36:
-            *pnEndIndex = 928;
-            return 922;
+            *pnEndIndex = 929;
+            return 923;
         case 37:
-            *pnEndIndex = 933;
-            return 928;
+            *pnEndIndex = 934;
+            return 929;
         case 38:
-            *pnEndIndex = 936;
-            return 933;
+            *pnEndIndex = 937;
+            return 934;
         case 39:
-            *pnEndIndex = 941;
-            return 936;
-        case 40:
             *pnEndIndex = 942;
-            return 941;
-        case 41:
+            return 937;
+        case 40:
             *pnEndIndex = 943;
             return 942;
-        case 42:
+        case 41:
             *pnEndIndex = 944;
             return 943;
-        case 43:
+        case 42:
             *pnEndIndex = 945;
             return 944;
-        case 49:
+        case 43:
             *pnEndIndex = 946;
             return 945;
-        case 50:
+        case 49:
             *pnEndIndex = 947;
             return 946;
+        case 50:
+            *pnEndIndex = 948;
+            return 947;
         default:
             *pnEndIndex = 0;
             return 0;

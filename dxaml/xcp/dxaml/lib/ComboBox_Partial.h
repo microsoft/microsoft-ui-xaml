@@ -192,6 +192,11 @@ namespace DirectUI
         _Check_return_ HRESULT OnItemsChanged(
             _In_ wfc::IVectorChangedEventArgs* e) override;
 
+        bool ShouldHandleSelectorTextSearch() const override
+        {
+            return false;
+        }
+
     private:
 
         _Check_return_ HRESULT GetNonPannablePopupLayout(

@@ -4161,12 +4161,34 @@ namespace Microsoft.UI.Xaml.Controls
         internal ItemCollection() { }
     }
 
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental, ForcePrimaryInterfaceGeneration = true)]
+    [CodeGen(CodeGenLevel.LookupOnly)]
+    [TypeFlags(IsCreateableFromXAML = false)]
+    [Guids(ClassGuid = "6c8e4d12-9b3a-4f7c-8e21-5d9a0c3b7f44")]
+    public static class TextSearch
+    {
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        public static Windows.Foundation.String AttachedText
+        {
+            get;
+            set;
+        }
+
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        public static Windows.Foundation.String AttachedTextPath
+        {
+            get;
+            set;
+        }
+    }
+
     [CodeGen(partial: true)]
     [NativeName("CItemsControl")]
     [ContentProperty("Items")]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IItemContainerMapping))]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IGroupHeaderMapping))]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IContainerRecyclingContext))]
+    [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "efe0d15e-beaa-4da1-9ddd-91a40dae27d5")]
     public class ItemsControl
      : Microsoft.UI.Xaml.Controls.Control
@@ -4307,6 +4329,22 @@ namespace Microsoft.UI.Xaml.Controls
         {
             get;
             internal set;
+        }
+
+        [Version(2)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Boolean IsTextSearchEnabled
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Boolean IsTextSearchCaseSensitive
+        {
+            get;
+            set;
         }
 
         public ItemsControl() { }

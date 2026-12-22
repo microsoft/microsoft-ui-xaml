@@ -1007,6 +1007,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription = 986,
         CollectionViewSortDirection = 987,
         CollectionViewStringComparison = 988,
+        TextSearch = 989,
     }
 
     // Define the stable XBF property indices
@@ -3504,6 +3505,10 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        TextSearch_Text = 2492,
+        TextSearch_TextPath = 2493,
+        ItemsControl_IsTextSearchCaseSensitive = 2494,
+        ItemsControl_IsTextSearchEnabled = 2495,
     }
 
     // Define the stable XBF event indices
@@ -3942,6 +3947,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfTypeIndex.ParserServiceProvider, new XamlTypeInfo("Microsoft.UI.Xaml.Markup.ParserServiceProvider", StableXbfTypeIndex.Object, XamlTypeFlags.None) },
             { StableXbfTypeIndex.StyleSelector, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.StyleSelector", StableXbfTypeIndex.Object, XamlTypeFlags.None) },
             { StableXbfTypeIndex.TextOptions, new XamlTypeInfo("Microsoft.UI.Xaml.TextOptions", StableXbfTypeIndex.Object, XamlTypeFlags.None) },
+            { StableXbfTypeIndex.TextSearch, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.TextSearch", StableXbfTypeIndex.Object, XamlTypeFlags.None) },
             { StableXbfTypeIndex.ToolTipService, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.ToolTipService", StableXbfTypeIndex.Object, XamlTypeFlags.None) },
             { StableXbfTypeIndex.Typography, new XamlTypeInfo("Microsoft.UI.Xaml.Documents.Typography", StableXbfTypeIndex.Object, XamlTypeFlags.None) },
             { StableXbfTypeIndex.Uri, new XamlTypeInfo("Windows.Foundation.Uri", StableXbfTypeIndex.Object, XamlTypeFlags.None) },
@@ -4817,6 +4823,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.TextOptions_TextFormattingMode, new XamlPropertyInfo("Microsoft.UI.Xaml.TextOptions.TextFormattingMode", StableXbfTypeIndex.TextFormattingMode, StableXbfTypeIndex.TextOptions, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.TextOptions_TextHintingMode, new XamlPropertyInfo("Microsoft.UI.Xaml.TextOptions.TextHintingMode", StableXbfTypeIndex.TextHintingMode, StableXbfTypeIndex.TextOptions, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.TextOptions_TextRenderingMode, new XamlPropertyInfo("Microsoft.UI.Xaml.TextOptions.TextRenderingMode", StableXbfTypeIndex.TextRenderingMode, StableXbfTypeIndex.TextOptions, XamlPropertyFlags.IsAttached) },
+            { StableXbfPropertyIndex.TextSearch_Text, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextSearch.Text", StableXbfTypeIndex.String, StableXbfTypeIndex.TextSearch, XamlPropertyFlags.IsAttached) },
+            { StableXbfPropertyIndex.TextSearch_TextPath, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextSearch.TextPath", StableXbfTypeIndex.String, StableXbfTypeIndex.TextSearch, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.ToolTipService_KeyboardAcceleratorToolTip, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTipService.KeyboardAcceleratorToolTip", StableXbfTypeIndex.Object, StableXbfTypeIndex.ToolTipService, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.ToolTipService_KeyboardAcceleratorToolTipObject, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTipService.KeyboardAcceleratorToolTipObject", StableXbfTypeIndex.ToolTip, StableXbfTypeIndex.ToolTipService, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.ToolTipService_Placement, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTipService.Placement", StableXbfTypeIndex.PlacementMode, StableXbfTypeIndex.ToolTipService, XamlPropertyFlags.IsAttached) },
@@ -6122,6 +6130,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.ItemsControl_GroupStyleSelector, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.GroupStyleSelector", StableXbfTypeIndex.GroupStyleSelector, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ItemsControl_IsGrouping, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.IsGrouping", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ItemsControl_IsItemsHostInvalid, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.IsItemsHostInvalid", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ItemsControl_IsTextSearchCaseSensitive, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.IsTextSearchCaseSensitive", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ItemsControl_IsTextSearchEnabled, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.IsTextSearchEnabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ItemsControl_ItemContainerStyle, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerStyle", StableXbfTypeIndex.Style, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ItemsControl_ItemContainerStyleSelector, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerStyleSelector", StableXbfTypeIndex.StyleSelector, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ItemsControl_ItemContainerTransitions, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions", StableXbfTypeIndex.TransitionCollection, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.IsVisualTreeProperty) },

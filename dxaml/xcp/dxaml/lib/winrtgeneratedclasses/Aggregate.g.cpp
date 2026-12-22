@@ -514,6 +514,7 @@ using namespace DirectUI;
 #include "TextControlCopyingToClipboardEventArgs.g.cpp"
 #include "TextControlCuttingToClipboardEventArgs.g.cpp"
 #include "TextControlPasteEventArgs.g.cpp"
+#include "TextSearch.g.cpp"
 #include "TimePicker.g.cpp"
 #include "TimePickerSelectedValueChangedEventArgs.g.cpp"
 #include "TimePickerValueChangedEventArgs.g.cpp"

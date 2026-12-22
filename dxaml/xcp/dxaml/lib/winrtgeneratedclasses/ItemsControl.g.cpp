@@ -58,6 +58,10 @@ HRESULT DirectUI::ItemsControlGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
     {
         *ppObject = static_cast<DirectUI::IGroupHeaderMapping*>(this);
     }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IItemsControl2)))
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IItemsControl2>(this);
+    }
     else
     {
         RRETURN(DirectUI::Control::QueryInterfaceImpl(iid, ppObject));
@@ -112,6 +116,24 @@ _Check_return_ HRESULT DirectUI::ItemsControlGenerated::get_IsItemsHostInvalid(_
 _Check_return_ HRESULT DirectUI::ItemsControlGenerated::put_IsItemsHostInvalid(BOOLEAN value)
 {
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_IsItemsHostInvalid, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ItemsControlGenerated::get_IsTextSearchCaseSensitive(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_IsTextSearchCaseSensitive, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ItemsControlGenerated::put_IsTextSearchCaseSensitive(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_IsTextSearchCaseSensitive, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ItemsControlGenerated::get_IsTextSearchEnabled(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_IsTextSearchEnabled, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ItemsControlGenerated::put_IsTextSearchEnabled(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_IsTextSearchEnabled, value));
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_ItemContainerGenerator(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IItemContainerGenerator** ppValue)
 {
@@ -896,6 +918,10 @@ HRESULT DirectUI::ItemsControlFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IItemsControlStatics*>(this);
     }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IItemsControlStatics2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IItemsControlStatics2*>(this);
+    }
     else
     {
         RRETURN(ctl::BetterAggregableCoreObjectActivationFactory::QueryInterfaceImpl(iid, ppObject));
@@ -975,6 +1001,14 @@ IFACEMETHODIMP DirectUI::ItemsControlFactory::get_GroupStyleSelectorProperty(_Ou
 IFACEMETHODIMP DirectUI::ItemsControlFactory::get_IsGroupingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_IsGrouping, ppValue));
+}
+IFACEMETHODIMP DirectUI::ItemsControlFactory::get_IsTextSearchEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_IsTextSearchEnabled, ppValue));
+}
+IFACEMETHODIMP DirectUI::ItemsControlFactory::get_IsTextSearchCaseSensitiveProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_IsTextSearchCaseSensitive, ppValue));
 }
 
 // Attached properties.

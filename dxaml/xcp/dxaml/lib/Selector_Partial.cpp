@@ -19,6 +19,8 @@
 #include "PropertyPathParser.h"
 #include "PropertyPath.h"
 #include "Callback.h"
+#include "TextSearch.g.h"
+#include "CharacterReceivedRoutedEventArgs.g.h"
 
 using namespace xaml_data;
 using namespace DirectUI;
@@ -103,6 +105,21 @@ _Check_return_
     IFC(ctl::make(&spSelectedRanges));
     SetPtrValue(m_tpSelectedRangesImpl, spSelectedRanges);
 
+    {
+        ctl::ComPtr<wf::ITypedEventHandler<xaml::UIElement*, xaml_input::CharacterReceivedRoutedEventArgs*>> characterReceivedHandler;
+        CharacterReceivedEventSourceType* characterReceivedEventSource = nullptr;
+
+        characterReceivedHandler.Attach(
+            new ClassMemberEventHandler<
+            Selector,
+            xaml_primitives::ISelector,
+            wf::ITypedEventHandler<xaml::UIElement*, xaml_input::CharacterReceivedRoutedEventArgs*>,
+            IUIElement,
+            xaml_input::ICharacterReceivedRoutedEventArgs>(this, &Selector::OnSelectorCharacterReceived, true /* subscribingToSelf */));
+        IFC(GetCharacterReceivedEventSourceNoRef(&characterReceivedEventSource));
+        IFC(characterReceivedEventSource->AddHandler(characterReceivedHandler.Get(), false /* handledEventsToo */));
+    }
+
 Cleanup:
     return hr;
 }
@@ -165,6 +182,10 @@ _Check_return_ HRESULT Selector::OnPropertyChanged2(_In_ const PropertyChangedPa
         IFC(CValueBoxer::UnboxObjectValue(args.m_pOldValue, /* pTargetType */ nullptr, &spOldValue));
         IFC(CValueBoxer::UnboxObjectValue(args.m_pNewValue, /* pTargetType */ nullptr, &spNewValue));
         IFC(OnSelectedValuePathChanged(spOldValue.Get(), spNewValue.Get()));
+        break;
+    case KnownPropertyIndex::ItemsControl_DisplayMemberPath:
+    case KnownPropertyIndex::TextSearch_TextPath:
+        m_spTextSearchPropertyPathListener.Reset();
         break;
     case KnownPropertyIndex::ItemsControl_ItemsHost:
         // If Items host changes we need to make sure scrolling components are re-hooked.
@@ -4700,4 +4721,324 @@ _Check_return_ HRESULT Selector::IsSelectionPatternApplicable(
 void Selector::SetAllowCustomValues(bool allow)
 {
     m_customValuesAllowed = allow;
+}
+
+bool Selector::HasTextSearchTimedOut() const
+{
+    const int timeOutInMilliseconds = 1000;
+    auto now = Jupiter::HighResolutionClock::now();
+    return (now - m_timeSinceLastTextSearchChar) > std::chrono::milliseconds(timeOutInMilliseconds);
+}
+
+_Check_return_ HRESULT Selector::EnsureTextSearchPropertyPathListener(
+    _Inout_ ctl::ComPtr<PropertyPathListener>& spPropertyPathListener)
+{
+    if (!spPropertyPathListener)
+    {
+        wrl_wrappers::HString strPath;
+        IFC_RETURN(TextSearchFactory::GetTextPathStatic(this, strPath.GetAddressOf()));
+
+        if (strPath.IsEmpty())
+        {
+            IFC_RETURN(get_DisplayMemberPath(strPath.ReleaseAndGetAddressOf()));
+        }
+
+        if (!strPath.IsEmpty())
+        {
+            auto pPropertyPathParser = std::make_unique<PropertyPathParser>();
+            IFC_RETURN(pPropertyPathParser->SetSource(WindowsGetStringRawBuffer(strPath.Get(), nullptr), FALSE));
+            IFC_RETURN(ctl::make<PropertyPathListener>(
+                nullptr,
+                pPropertyPathParser.get(),
+                false /*fListenToChanges*/,
+                false /*fUseWeakReferenceForSource*/,
+                &spPropertyPathListener));
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Selector::TryGetTextSearchStringForItem(
+    _In_ IInspectable* item,
+    _In_ INT itemIndex,
+    _In_opt_ PropertyPathListener* pathListener,
+    _Out_ HSTRING* value)
+{
+    IFCPTR_RETURN(item);
+    IFCPTR_RETURN(value);
+    *value = nullptr;
+
+    ctl::ComPtr<IInspectable> spObject(item);
+
+    // 1. Check TextSearch.Text attached property on the item itself if it is a DependencyObject.
+    ctl::ComPtr<xaml::IDependencyObject> spItemDO = spObject.AsOrNull<xaml::IDependencyObject>();
+    if (spItemDO)
+    {
+        wrl_wrappers::HString strAttachedText;
+        IFC_RETURN(TextSearchFactory::GetTextStatic(spItemDO.Get(), strAttachedText.GetAddressOf()));
+        if (!strAttachedText.IsEmpty())
+        {
+            *value = strAttachedText.Detach();
+            return S_OK;
+        }
+    }
+
+    // 2. Check TextSearch.Text attached property on the realized item container if distinct from the item.
+    if (itemIndex >= 0)
+    {
+        ctl::ComPtr<xaml::IDependencyObject> spContainer;
+        IFC_RETURN(ContainerFromIndex(itemIndex, &spContainer));
+        if (spContainer && (!spItemDO || !ctl::are_equal(spContainer.Get(), spItemDO.Get())))
+        {
+            wrl_wrappers::HString strAttachedText;
+            IFC_RETURN(TextSearchFactory::GetTextStatic(spContainer.Get(), strAttachedText.GetAddressOf()));
+            if (!strAttachedText.IsEmpty())
+            {
+                *value = strAttachedText.Detach();
+                return S_OK;
+            }
+        }
+    }
+
+    // 3. Evaluate TextSearch.TextPath / DisplayMemberPath or convert the item to string.
+    ctl::ComPtr<IInspectable> spBoxedValue;
+    ctl::ComPtr<xaml_data::ICustomPropertyProvider> spObjectPropertyAccessor;
+    ctl::ComPtr<wf::IStringable> spStringable;
+
+    if (SUCCEEDED(spObject.As(&spObjectPropertyAccessor)))
+    {
+        if (pathListener != nullptr)
+        {
+            IFC_RETURN(pathListener->SetSource(spObject.Get()));
+            IFC_RETURN(pathListener->GetValue(&spBoxedValue));
+        }
+        else
+        {
+            IFC_RETURN(spObjectPropertyAccessor->GetStringRepresentation(value));
+            return S_OK;
+        }
+    }
+    else
+    {
+        spBoxedValue = spObject;
+    }
+
+    if (spBoxedValue != nullptr)
+    {
+        if (SUCCEEDED(spBoxedValue.As(&spStringable)))
+        {
+            IFC_RETURN(spStringable->ToString(value));
+        }
+        else
+        {
+            IFC_RETURN(FrameworkElement::GetStringFromObject(spBoxedValue.Get(), value));
+        }
+    }
+    else
+    {
+        IFC_RETURN(FrameworkElement::GetStringFromObject(item, value));
+    }
+
+    return S_OK;
+}
+
+bool Selector::TextSearchStartsWith(
+    _In_ const wrl_wrappers::HString& strSource,
+    _In_ const wrl_wrappers::HString& strPrefix,
+    _In_ bool isCaseSensitive)
+{
+    UINT32 lenSource = 0;
+    UINT32 lenPrefix = 0;
+
+    const wchar_t* bufferSource = strSource.GetRawBuffer(&lenSource);
+    const wchar_t* bufferPrefix = strPrefix.GetRawBuffer(&lenPrefix);
+
+    if (lenPrefix > lenSource)
+    {
+        return false;
+    }
+
+    if (isCaseSensitive)
+    {
+        return wcsncmp(bufferSource, bufferPrefix, lenPrefix) == 0;
+    }
+
+    return FindNLSStringEx(
+        LOCALE_NAME_USER_DEFAULT,
+        FIND_STARTSWITH | NORM_IGNORECASE | NORM_IGNOREKANATYPE | NORM_IGNOREWIDTH | NORM_LINGUISTIC_CASING | LINGUISTIC_IGNOREDIACRITIC,
+        bufferSource, lenSource,
+        bufferPrefix, lenPrefix,
+        nullptr, /* pcchFound */
+        nullptr, /* lpVersionInformation */
+        nullptr, /* lpReserved */
+        0 /* sortHandle */) >= 0;
+}
+
+bool Selector::TextSearchStringsEqual(
+    _In_ const wrl_wrappers::HString& str1,
+    _In_ const wrl_wrappers::HString& str2,
+    _In_ bool isCaseSensitive)
+{
+    UINT32 lenStr1 = 0;
+    UINT32 lenStr2 = 0;
+
+    const wchar_t* buffer1 = str1.GetRawBuffer(&lenStr1);
+    const wchar_t* buffer2 = str2.GetRawBuffer(&lenStr2);
+
+    if (lenStr1 != lenStr2)
+    {
+        return false;
+    }
+
+    if (isCaseSensitive)
+    {
+        return wcscmp(buffer1, buffer2) == 0;
+    }
+
+    return _wcsicmp(buffer1, buffer2) == 0;
+}
+
+_Check_return_ HRESULT Selector::OnSelectorCharacterReceived(
+    _In_ xaml::IUIElement* pSender,
+    _In_ xaml_input::ICharacterReceivedRoutedEventArgs* pArgs)
+{
+    if (!ShouldHandleSelectorTextSearch())
+    {
+        return S_OK;
+    }
+
+    BOOLEAN handled = FALSE;
+    IFC_RETURN(pArgs->get_Handled(&handled));
+    if (handled)
+    {
+        return S_OK;
+    }
+
+    BOOLEAN isTextSearchEnabled = FALSE;
+    IFC_RETURN(get_IsTextSearchEnabled(&isTextSearchEnabled));
+    if (!isTextSearchEnabled)
+    {
+        return S_OK;
+    }
+
+    WCHAR keyCode = 0;
+    IFC_RETURN(pArgs->get_Character(&keyCode));
+
+    if (keyCode < L' ' || keyCode == VK_ESCAPE || keyCode == VK_BACK)
+    {
+        return S_OK;
+    }
+
+    bool matched = false;
+    IFC_RETURN(ProcessSelectorTextSearch(keyCode, &matched));
+    if (matched)
+    {
+        IFC_RETURN(pArgs->put_Handled(TRUE));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Selector::ProcessSelectorTextSearch(
+    _In_ WCHAR keyCode,
+    _Out_ bool* matched)
+{
+    *matched = false;
+
+    ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spItems;
+    ctl::ComPtr<wfc::IVector<IInspectable*>> spItemsVector;
+    UINT itemCount = 0;
+
+    IFC_RETURN(get_Items(&spItems));
+    IFC_RETURN(spItems.As(&spItemsVector));
+    IFC_RETURN(spItemsVector->get_Size(&itemCount));
+    if (itemCount == 0)
+    {
+        return S_OK;
+    }
+
+    bool createdNewString = false;
+    if (HasTextSearchTimedOut())
+    {
+        m_textSearchString.Release();
+        createdNewString = true;
+    }
+
+    m_timeSinceLastTextSearchChar = Jupiter::HighResolutionClock::now();
+
+    const UINT maxNumCharacters = 256;
+    if (m_textSearchString.Length() <= maxNumCharacters)
+    {
+        WCHAR toConcat[2] = { keyCode, L'\0' };
+        IFC_RETURN(m_textSearchString.Concat(wrl_wrappers::HStringReference(toConcat, 1), m_textSearchString));
+    }
+
+    INT currentSelectedIndex = -1;
+    IFC_RETURN(get_SelectedIndex(&currentSelectedIndex));
+
+    INT searchIndex = currentSelectedIndex;
+    if (createdNewString)
+    {
+        if (searchIndex < static_cast<INT>(itemCount) - 1)
+        {
+            searchIndex++;
+        }
+        else
+        {
+            searchIndex = 0;
+        }
+    }
+    else
+    {
+        searchIndex = (searchIndex >= 0) ? searchIndex : 0;
+    }
+
+    BOOLEAN isCaseSensitive = FALSE;
+    IFC_RETURN(get_IsTextSearchCaseSensitive(&isCaseSensitive));
+
+    IFC_RETURN(EnsureTextSearchPropertyPathListener(m_spTextSearchPropertyPathListener));
+
+    INT foundIndex = -1;
+    for (UINT i = 0; i < itemCount; i++)
+    {
+        ctl::ComPtr<IInspectable> spItem;
+        IFC_RETURN(spItemsVector->GetAt(searchIndex, &spItem));
+
+        if (spItem)
+        {
+            wrl_wrappers::HString strItem;
+            IFC_RETURN(TryGetTextSearchStringForItem(
+                spItem.Get(),
+                searchIndex,
+                m_spTextSearchPropertyPathListener.Get(),
+                strItem.GetAddressOf()));
+
+            if (!strItem.IsEmpty())
+            {
+                IFC_RETURN(strItem.TrimStart(wrl_wrappers::HStringReference(L" "), strItem));
+
+                if (TextSearchStartsWith(strItem, m_textSearchString, !!isCaseSensitive))
+                {
+                    foundIndex = searchIndex;
+                    break;
+                }
+            }
+        }
+
+        searchIndex++;
+        if (searchIndex == static_cast<INT>(itemCount))
+        {
+            searchIndex = 0;
+        }
+    }
+
+    if (foundIndex >= 0)
+    {
+        IFC_RETURN(put_SelectedIndex(foundIndex));
+        IFC_RETURN(SetFocusedItem(foundIndex, TRUE /*shouldScrollIntoView*/));
+        *matched = true;
+    }
+
+    return S_OK;
 }

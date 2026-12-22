@@ -1314,6 +1314,19 @@ namespace Microsoft.UI.Xaml.Controls
         Boolean Handled;
     };
 
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [webhosthidden]
+    [default_interface]
+    runtimeclass TextSearch
+    {
+        static Microsoft.UI.Xaml.DependencyProperty TextProperty{ get; };
+        static String GetText(Microsoft.UI.Xaml.DependencyObject element);
+        static void SetText(Microsoft.UI.Xaml.DependencyObject element, String value);
+        static Microsoft.UI.Xaml.DependencyProperty TextPathProperty{ get; };
+        static String GetTextPath(Microsoft.UI.Xaml.DependencyObject element);
+        static void SetTextPath(Microsoft.UI.Xaml.DependencyObject element, String value);
+    };
+
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     [default_interface]
@@ -1895,6 +1908,14 @@ namespace Microsoft.UI.Xaml.Controls
         overridable void OnItemTemplateChanged(Microsoft.UI.Xaml.DataTemplate oldItemTemplate, Microsoft.UI.Xaml.DataTemplate newItemTemplate);
         overridable void OnItemTemplateSelectorChanged(Microsoft.UI.Xaml.Controls.DataTemplateSelector oldItemTemplateSelector, Microsoft.UI.Xaml.Controls.DataTemplateSelector newItemTemplateSelector);
         overridable void OnGroupStyleSelectorChanged(Microsoft.UI.Xaml.Controls.GroupStyleSelector oldGroupStyleSelector, Microsoft.UI.Xaml.Controls.GroupStyleSelector newGroupStyleSelector);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        {
+            Boolean IsTextSearchEnabled;
+            Boolean IsTextSearchCaseSensitive;
+            static Microsoft.UI.Xaml.DependencyProperty IsTextSearchEnabledProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty IsTextSearchCaseSensitiveProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 3)]

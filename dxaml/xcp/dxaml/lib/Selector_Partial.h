@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include "Clock.h"
 #include "Selection.h"
 #include "Selector.g.h"
 
@@ -339,6 +340,30 @@ namespace DirectUI
         _Check_return_ HRESULT UpdateVisibleAndCachedItemsSelectionAndVisualState(
             _In_ bool updateIsSelected);
 
+        virtual bool ShouldHandleSelectorTextSearch() const
+        {
+            return true;
+        }
+
+        _Check_return_ HRESULT EnsureTextSearchPropertyPathListener(
+            _Inout_ ctl::ComPtr<PropertyPathListener>& spPropertyPathListener);
+
+        _Check_return_ HRESULT TryGetTextSearchStringForItem(
+            _In_ IInspectable* item,
+            _In_ INT itemIndex,
+            _In_opt_ PropertyPathListener* pathListener,
+            _Out_ HSTRING* value);
+
+        static bool TextSearchStartsWith(
+            _In_ const wrl_wrappers::HString& strSource,
+            _In_ const wrl_wrappers::HString& strPrefix,
+            _In_ bool isCaseSensitive);
+
+        static bool TextSearchStringsEqual(
+            _In_ const wrl_wrappers::HString& str1,
+            _In_ const wrl_wrappers::HString& str2,
+            _In_ bool isCaseSensitive);
+
     // SelectorItem's methods
     private:
         friend class SelectorItem;
@@ -634,5 +659,19 @@ namespace DirectUI
         // SelectedItem might be set before ItemsSource is set, in which case the SelectedItem
         // value in m_itemPendingSelection until ItemsSource is set.
         TrackerPtr<IInspectable> m_itemPendingSelection;
+
+        _Check_return_ HRESULT OnSelectorCharacterReceived(
+            _In_ xaml::IUIElement* pSender,
+            _In_ xaml_input::ICharacterReceivedRoutedEventArgs* pArgs);
+
+        _Check_return_ HRESULT ProcessSelectorTextSearch(
+            _In_ WCHAR keyCode,
+            _Out_ bool* matched);
+
+        bool HasTextSearchTimedOut() const;
+
+        wrl_wrappers::HString m_textSearchString;
+        Jupiter::HighResolutionClock::time_point m_timeSinceLastTextSearchChar;
+        ctl::ComPtr<PropertyPathListener> m_spTextSearchPropertyPathListener;
     };
 }

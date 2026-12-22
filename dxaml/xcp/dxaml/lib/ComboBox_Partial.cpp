@@ -1304,6 +1304,10 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
         ResetItemLayoutHeightCache();
         break;
 
+    case KnownPropertyIndex::TextSearch_TextPath:
+        m_spPropertyPathListener.Reset();
+        break;
+
     case KnownPropertyIndex::ItemsControl_ItemTemplate:
     case KnownPropertyIndex::ItemsControl_ItemTemplateSelector:
     case KnownPropertyIndex::ItemsControl_ItemContainerStyle:
@@ -4090,6 +4094,9 @@ _Check_return_ HRESULT ComboBox::SearchItemSourceIndex(_In_ WCHAR keyCode, _In_ 
     wrl_wrappers::HString strItem;
     foundIndex = -1;
 
+    BOOLEAN isCaseSensitive = FALSE;
+    IFC_RETURN(get_IsTextSearchCaseSensitive(&isCaseSensitive));
+
     IFC_RETURN(EnsurePropertyPathListener());
 
     // Iterate through all of the items. Try to get a string out of the item; if it matches, break. If not, keep looking.
@@ -4100,7 +4107,7 @@ _Check_return_ HRESULT ComboBox::SearchItemSourceIndex(_In_ WCHAR keyCode, _In_ 
 
         if (spItem)
         {
-            IFC_RETURN(TryGetStringValue(spItem.Get(), m_spPropertyPathListener.Get(), strItem.GetAddressOf()));
+            IFC_RETURN(TryGetTextSearchStringForItem(spItem.Get(), searchIndex, m_spPropertyPathListener.Get(), strItem.GetAddressOf()));
 
             if (strItem == nullptr)
             {
@@ -4115,14 +4122,14 @@ _Check_return_ HRESULT ComboBox::SearchItemSourceIndex(_In_ WCHAR keyCode, _In_ 
             // On Editable mode Backspace should only search for exact matches. This prevents auto-complete from stopping backspacing.
             if (searchExactMatch || IsEditable() && keyCode == VK_BACK)
             {
-                if (AreStringsEqual(strItem, m_searchString))
+                if (Selector::TextSearchStringsEqual(strItem, m_searchString, !!isCaseSensitive))
                 {
                     foundIndex = searchIndex;
 
                     break;
                 }
             }
-            else if (ComboBox::StartsWithIgnoreLinguisticSemantics(strItem, m_searchString))
+            else if (Selector::TextSearchStartsWith(strItem, m_searchString, !!isCaseSensitive))
             {
                 foundIndex = searchIndex;
 
@@ -6483,23 +6490,7 @@ _Check_return_ HRESULT ComboBox::ClearSelectedIndexOverrideForVisualStates()
 
 _Check_return_ HRESULT ComboBox::EnsurePropertyPathListener()
 {
-    if (!m_spPropertyPathListener)
-    {
-        wrl_wrappers::HString strDisplayMemberPath;
-        IFC_RETURN(get_DisplayMemberPath(strDisplayMemberPath.GetAddressOf()));
-
-        if (!strDisplayMemberPath.IsEmpty())
-        {
-            // If we don't have one cached, create the property path listener
-            // If strDisplayMemberPath contains something (a path), then use that to inform our PropertyPathListener.
-            auto pPropertyPathParser = std::make_unique<PropertyPathParser>();
-
-            IFC_RETURN(pPropertyPathParser->SetSource(WindowsGetStringRawBuffer(strDisplayMemberPath.Get(), nullptr), FALSE));
-
-            IFC_RETURN(ctl::make<PropertyPathListener>(nullptr, pPropertyPathParser.get(), false /*fListenToChanges*/, false /*fUseWeakReferenceForSource*/, &m_spPropertyPathListener));
-        }
-    }
-
+    IFC_RETURN(EnsureTextSearchPropertyPathListener(m_spPropertyPathListener));
     return S_OK;
 }
 

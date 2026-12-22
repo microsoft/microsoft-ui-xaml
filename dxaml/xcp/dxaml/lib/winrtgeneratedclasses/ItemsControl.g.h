@@ -17,6 +17,22 @@
 
 #define __ItemsControl_GUID "efe0d15e-beaa-4da1-9ddd-91a40dae27d5"
 
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IItemsControl2, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IItemsControl2, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_IsTextSearchCaseSensitive)(_Out_ BOOLEAN* pValue) override { return This()->get_IsTextSearchCaseSensitive(pValue); }
+        IFACEMETHOD(put_IsTextSearchCaseSensitive)(BOOLEAN value) override { return This()->put_IsTextSearchCaseSensitive(value); }
+        IFACEMETHOD(get_IsTextSearchEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsTextSearchEnabled(pValue); }
+        IFACEMETHOD(put_IsTextSearchEnabled)(BOOLEAN value) override { return This()->put_IsTextSearchEnabled(value); }
+    };
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ItemsControl;
@@ -39,6 +55,7 @@ namespace DirectUI
         , public ABI::Microsoft::UI::Xaml::Controls::IItemContainerMapping
         , public DirectUI::IContainerRecyclingContext
         , public DirectUI::IGroupHeaderMapping
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IItemsControl2, ItemsControlGenerated >
     {
         friend class DirectUI::ItemsControl;
 
@@ -50,6 +67,7 @@ namespace DirectUI
             INTERFACE_ENTRY(ItemsControlGenerated, ABI::Microsoft::UI::Xaml::Controls::IItemContainerMapping)
             INTERFACE_ENTRY(ItemsControlGenerated, DirectUI::IContainerRecyclingContext)
             INTERFACE_ENTRY(ItemsControlGenerated, DirectUI::IGroupHeaderMapping)
+            INTERFACE_ENTRY(ItemsControlGenerated, ABI::Microsoft::UI::Xaml::Controls::IItemsControl2)
         END_INTERFACE_MAP(ItemsControlGenerated, DirectUI::Control)
 
     public:
@@ -78,6 +96,10 @@ namespace DirectUI
         virtual _Check_return_ HRESULT put_IsGrouping(BOOLEAN value);
         virtual _Check_return_ HRESULT get_IsItemsHostInvalid(_Out_ BOOLEAN* pValue);
         _Check_return_ HRESULT put_IsItemsHostInvalid(BOOLEAN value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsTextSearchCaseSensitive(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_IsTextSearchCaseSensitive(BOOLEAN value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsTextSearchEnabled(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_IsTextSearchEnabled(BOOLEAN value);
         IFACEMETHOD(get_ItemContainerGenerator)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IItemContainerGenerator** ppValue) override;
         IFACEMETHOD(get_ItemContainerStyle)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue) override;
         IFACEMETHOD(put_ItemContainerStyle)(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue) override;
@@ -161,10 +183,12 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IItemsControlFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IItemsControlStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IItemsControlStatics2
     {
         BEGIN_INTERFACE_MAP(ItemsControlFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(ItemsControlFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsControlFactory)
             INTERFACE_ENTRY(ItemsControlFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsControlStatics)
+            INTERFACE_ENTRY(ItemsControlFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsControlStatics2)
         END_INTERFACE_MAP(ItemsControlFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
@@ -188,6 +212,8 @@ namespace DirectUI
         
         IFACEMETHOD(get_GroupStyleSelectorProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_IsGroupingProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_IsTextSearchEnabledProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_IsTextSearchCaseSensitiveProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
 
         // Attached properties.
 
