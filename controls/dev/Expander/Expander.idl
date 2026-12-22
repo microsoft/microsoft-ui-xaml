@@ -30,6 +30,11 @@ unsealed runtimeclass Expander : Microsoft.UI.Xaml.Controls.ContentControl
     event Windows.Foundation.TypedEventHandler<Expander, ExpanderExpandingEventArgs> Expanding;
     event Windows.Foundation.TypedEventHandler<Expander, ExpanderCollapsedEventArgs> Collapsed;
 
+    [MUX_PREVIEW]
+    {
+        event Windows.Foundation.TypedEventHandler<Expander, ExpanderExpandedEventArgs> Expanded;
+    }
+
     [MUX_PROPERTY_NEEDS_DP_FIELD]
     ExpanderTemplateSettings TemplateSettings{ get; };
 
@@ -60,6 +65,13 @@ runtimeclass ExpanderExpandingEventArgs
 [default_interface]
 [webhosthidden]
 runtimeclass ExpanderCollapsedEventArgs
+{
+}
+
+[MUX_PREVIEW]
+[default_interface]
+[webhosthidden]
+runtimeclass ExpanderExpandedEventArgs
 {
 }
 

@@ -27,6 +27,7 @@ public:
 
 
     void RaiseExpandingEvent(const winrt::Expander& container);
+    void RaiseExpandedEvent(const winrt::Expander& container);
     void RaiseCollapsedEvent(const winrt::Expander& container);
 
     void OnIsExpandedPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);

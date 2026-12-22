@@ -96,6 +96,13 @@ void Expander::RaiseExpandingEvent(const winrt::Expander& container)
     m_expandingEventSource(*this, nullptr);
 }
 
+void Expander::RaiseExpandedEvent(const winrt::Expander& container)
+{
+#ifdef MUX_PRERELEASE
+    m_expandedEventSource(*this, nullptr);
+#endif
+}
+
 void Expander::RaiseCollapsedEvent(const winrt::Expander& container)
 {
     m_collapsedEventSource(*this, nullptr);
@@ -118,7 +125,7 @@ void Expander::OnIsExpandedPropertyChanged(const winrt::DependencyPropertyChange
 
     if (isExpanded)
     {
-        // Available for an 'Expanded' event
+        RaiseExpandedEvent(*this);
     }
     else
     {

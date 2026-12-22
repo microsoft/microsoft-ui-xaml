@@ -90,5 +90,37 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreNotEqual(AutomationProperties.GetAccessibilityView(button), AccessibilityView.Raw);
             });
         }
+
+#if MUX_PRERELEASE
+        [TestMethod]
+        public void ExpanderExpandedEventTest()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var expander = new Expander()
+                {
+                    Header = "Header",
+                    Content = new TextBlock() { Text = "Content" }
+                };
+
+                var events = new System.Collections.Generic.List<string>();
+                expander.Expanding += (sender, args) => events.Add("Expanding");
+                expander.Expanded += (sender, args) => events.Add("Expanded");
+                expander.Collapsed += (sender, args) => events.Add("Collapsed");
+
+                Content = expander;
+                Content.UpdateLayout();
+
+                expander.IsExpanded = true;
+                Verify.AreEqual(2, events.Count);
+                Verify.AreEqual("Expanding", events[0]);
+                Verify.AreEqual("Expanded", events[1]);
+
+                expander.IsExpanded = false;
+                Verify.AreEqual(3, events.Count);
+                Verify.AreEqual("Collapsed", events[2]);
+            });
+        }
+#endif
     }
 }
