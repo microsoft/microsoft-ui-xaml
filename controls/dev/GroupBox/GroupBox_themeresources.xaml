@@ -1,0 +1,39 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <StaticResource x:Key="GroupBoxBackground" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+            <StaticResource x:Key="GroupBoxBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+            <StaticResource x:Key="GroupBoxForeground" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="GroupBoxHeaderBackground" ResourceKey="CardBackgroundFillColorSecondaryBrush" />
+            <StaticResource x:Key="GroupBoxHeaderForeground" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="GroupBoxHeaderBorderBrush" ResourceKey="DividerStrokeColorDefaultBrush" />
+            <Thickness x:Key="GroupBoxBorderThickness">1</Thickness>
+            <Thickness x:Key="GroupBoxHeaderBorderThickness">0,0,0,1</Thickness>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <StaticResource x:Key="GroupBoxBackground" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+            <StaticResource x:Key="GroupBoxBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+            <StaticResource x:Key="GroupBoxForeground" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="GroupBoxHeaderBackground" ResourceKey="CardBackgroundFillColorSecondaryBrush" />
+            <StaticResource x:Key="GroupBoxHeaderForeground" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="GroupBoxHeaderBorderBrush" ResourceKey="DividerStrokeColorDefaultBrush" />
+            <Thickness x:Key="GroupBoxBorderThickness">1</Thickness>
+            <Thickness x:Key="GroupBoxHeaderBorderThickness">0,0,0,1</Thickness>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+            <StaticResource x:Key="GroupBoxBackground" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="GroupBoxBorderBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="GroupBoxForeground" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="GroupBoxHeaderBackground" ResourceKey="SystemColorButtonFaceColorBrush" />
+            <StaticResource x:Key="GroupBoxHeaderForeground" ResourceKey="SystemColorButtonTextColorBrush" />
+            <StaticResource x:Key="GroupBoxHeaderBorderBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <Thickness x:Key="GroupBoxBorderThickness">2</Thickness>
+            <Thickness x:Key="GroupBoxHeaderBorderThickness">0,0,0,2</Thickness>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+    <Thickness x:Key="GroupBoxHeaderPadding">16,10,16,10</Thickness>
+    <Thickness x:Key="GroupBoxContentPadding">16</Thickness>
+</ResourceDictionary>

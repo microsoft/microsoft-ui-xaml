@@ -55,6 +55,7 @@
     <Import Project="$(MSBuildThisFileDirectory)dev\NumberBox\NumberBox.vcxitems" Label="Shared" Condition="$(FeatureNumberBoxEnabled) == 'true' Or $(FeatureNumberBoxEnabled) == 'productOnly'" />
     <Import Project="$(MSBuildThisFileDirectory)dev\RadialGradientBrush\RadialGradientBrush.vcxitems" Label="Shared" Condition="$(FeatureRadialGradientBrushEnabled) == 'true' Or $(FeatureRadialGradientBrushEnabled) == 'productOnly'" />
     <Import Project="$(MSBuildThisFileDirectory)dev\Expander\Expander.vcxitems" Label="Shared" Condition="$(FeatureExpanderEnabled) == 'true' Or $(FeatureExpanderEnabled) == 'productOnly'" />
+    <Import Project="$(MSBuildThisFileDirectory)dev\GroupBox\GroupBox.vcxitems" Label="Shared" Condition="$(FeatureGroupBoxEnabled) == 'true' Or $(FeatureGroupBoxEnabled) == 'productOnly'" />
     <Import Project="$(MSBuildThisFileDirectory)dev\PagerControl\PagerControl.vcxitems" Label="Shared" Condition="$(FeaturePagerControlEnabled) == 'true' Or $(FeaturePagerControlEnabled) == 'productOnly'" />
     <Import Project="$(MSBuildThisFileDirectory)dev\InfoBar\InfoBar.vcxitems" Label="Shared" Condition="$(FeatureInfoBarEnabled) == 'true' Or $(FeatureInfoBarEnabled) == 'productOnly'" />
     <Import Project="$(MSBuildThisFileDirectory)dev\Breadcrumb\Breadcrumb.vcxitems" Label="Shared" Condition="$(FeatureBreadcrumbEnabled) == 'true' Or $(FeatureBreadcrumbEnabled) == 'productOnly'" />

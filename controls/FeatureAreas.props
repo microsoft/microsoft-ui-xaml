@@ -220,6 +220,9 @@
   <!-- Dependencies for MapControl -->
   <PropertyGroup Condition="Exists('InnerLoopAreas.props') And $(SolutionName) == 'MUXControlsInnerLoop' And $(FeatureMapControlEnabled) == 'true'">
   </PropertyGroup>
+  <!-- Dependencies for GroupBox -->
+  <PropertyGroup Condition="Exists('InnerLoopAreas.props') And $(SolutionName) == 'MUXControlsInnerLoop' And $(FeatureGroupBoxEnabled) == 'true'">
+  </PropertyGroup>
   <!-- Dependencies for SelectorBar -->
   <PropertyGroup Condition="Exists('InnerLoopAreas.props') And $(SolutionName) == 'MUXControlsInnerLoop' And $(FeatureSelectorBarEnabled) == 'true'">
   </PropertyGroup>
@@ -272,6 +275,7 @@
     <FeatureRadialGradientBrushEnabled>true</FeatureRadialGradientBrushEnabled>
     <FeatureInfoBarEnabled>true</FeatureInfoBarEnabled>
     <FeatureExpanderEnabled>true</FeatureExpanderEnabled>
+    <FeatureGroupBoxEnabled>true</FeatureGroupBoxEnabled>
     <FeaturePagerControlEnabled>true</FeaturePagerControlEnabled>
     <FeatureBreadcrumbEnabled>true</FeatureBreadcrumbEnabled>
     <FeaturePipsPagerEnabled>true</FeaturePipsPagerEnabled>

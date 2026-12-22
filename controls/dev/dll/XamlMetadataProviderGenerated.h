@@ -1171,6 +1171,34 @@ Entry c_typeEntries[] =
     },
     {
         /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.GroupBox",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make_self<XamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.GroupBox",
+                /* Arg 2 - BaseTypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.ContentControl",
+                /* Arg 3 - Activator func */ 
+                (std::function<winrt::IInspectable()>)[](){ return ActivateInstanceWithFactory<winrt::IGroupBoxFactory>(L"Microsoft.UI.Xaml.Controls.GroupBox"); },
+                /* Arg 4 - Populate properties func */ 
+                (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
+                {
+                    winrt::IGroupBoxStatics statics = GetFactory<winrt::IGroupBoxStatics>(L"Microsoft.UI.Xaml.Controls.GroupBox");
+                    {
+                        xamlType.AddDPMember(L"Header", L"Object", statics.HeaderProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"HeaderTemplate", L"Microsoft.UI.Xaml.DataTemplate", statics.HeaderTemplateProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"HeaderTemplateSelector", L"Microsoft.UI.Xaml.Controls.DataTemplateSelector", statics.HeaderTemplateSelectorProperty(), false /* isContent */);
+                    }
+
+                });
+
+            return static_cast<winrt::IXamlType>(*xamlType);
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
         L"Microsoft.UI.Xaml.Controls.ImageIcon",
         /* Arg2 CreateXamlTypeCallback */ 
         []()
@@ -9336,6 +9364,7 @@ std::wstring_view c_knownNamespacePrefixes[] =
 #include "DesktopAcrylicBackdrop.properties.h"
 #include "Expander.properties.h"
 #include "FlowLayout.properties.h"
+#include "GroupBox.properties.h"
 #include "ImageIcon.properties.h"
 #include "ImageIconSource.properties.h"
 #include "InfoBadge.properties.h"
@@ -9446,6 +9475,7 @@ void ClearTypeProperties()
     DesktopAcrylicBackdropProperties::ClearProperties();
     ExpanderProperties::ClearProperties();
     FlowLayoutProperties::ClearProperties();
+    GroupBoxProperties::ClearProperties();
     ImageIconProperties::ClearProperties();
     ImageIconSourceProperties::ClearProperties();
     InfoBadgeProperties::ClearProperties();

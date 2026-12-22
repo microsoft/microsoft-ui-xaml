@@ -1,0 +1,24 @@
+namespace MU_XC_NAMESPACE
+{
+
+[MUX_PREVIEW]
+[webhosthidden]
+unsealed runtimeclass GroupBox : Microsoft.UI.Xaml.Controls.ContentControl
+{
+    GroupBox();
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    Object Header{ get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    Microsoft.UI.Xaml.DataTemplate HeaderTemplate{ get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    Microsoft.UI.Xaml.Controls.DataTemplateSelector HeaderTemplateSelector{ get; set; };
+
+    static Microsoft.UI.Xaml.DependencyProperty HeaderProperty{ get; };
+    static Microsoft.UI.Xaml.DependencyProperty HeaderTemplateProperty{ get; };
+    static Microsoft.UI.Xaml.DependencyProperty HeaderTemplateSelectorProperty{ get; };
+}
+
+}
