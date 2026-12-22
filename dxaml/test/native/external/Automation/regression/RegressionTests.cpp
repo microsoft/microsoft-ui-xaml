@@ -42,6 +42,37 @@ namespace RegressionMocks
             return dynamic_cast<xaml::UIElement^>(item) != nullptr;
         }
     };
+
+    // ItemsControl peer that reports each item before it creates the item's peer.
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class ItemPeerCreationAutomationPeer sealed : public xaml_automation_peers::ItemsControlAutomationPeer
+    {
+    public:
+        ItemPeerCreationAutomationPeer(xaml_controls::ItemsControl^ owner) : ItemsControlAutomationPeer(owner) {}
+
+    internal:
+        std::function<void(Platform::Object^)> ItemPeerCreating;
+
+    protected:
+        xaml_automation_peers::ItemAutomationPeer^ OnCreateItemAutomationPeer(Platform::Object^ item) override
+        {
+            if (ItemPeerCreating)
+            {
+                ItemPeerCreating(item);
+            }
+            return ref new RegressionItemAutomationPeer(item, this);
+        }
+    };
+
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class ItemPeerCreationItemsControl sealed : public xaml_controls::ItemsControl
+    {
+    protected:
+        xaml_automation_peers::AutomationPeer^ OnCreateAutomationPeer() override
+        {
+            return ref new ItemPeerCreationAutomationPeer(this);
+        }
+    };
 }
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Automation { namespace Regression {
@@ -1102,6 +1133,346 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 ++published;
             }
             VERIFY_ARE_EQUAL(containerGroup->Size, published);
+            TestServices::WindowHelper->WindowContent = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void RegressionTests::ValidateItemPeerLookupAcrossEnumerations()
+    {
+        TestCleanupWrapper cleanup;
+        // 0: GridView, 1: ItemsControl with a custom peer, 2: grouped GridView (header peers),
+        // 3: grouped GridView with a StackPanel (group item peers).
+        for (int controlType = 0; controlType < 4; ++controlType)
+        {
+            const bool grouped = controlType >= 2;
+            xaml_controls::ItemsControl^ control = nullptr;
+            xaml::Data::CollectionViewSource^ view = nullptr;
+            Platform::Collections::Vector<Platform::Object^>^ items = nullptr;
+            xaml_automation_peers::AutomationPeer^ peer = nullptr;
+            Platform::Collections::Vector<xaml_automation_peers::AutomationPeer^>^ before = nullptr;
+
+            // Item peers in publication order; grouped lists publish them under their group headers.
+            auto getItemPeers = [&]()
+            {
+                auto result = ref new Platform::Collections::Vector<xaml_automation_peers::AutomationPeer^>();
+                for (xaml_automation_peers::AutomationPeer^ child : peer->GetChildren())
+                {
+                    if (grouped)
+                    {
+                        for (xaml_automation_peers::AutomationPeer^ groupChild : child->GetChildren())
+                        {
+                            if (dynamic_cast<xaml_automation_peers::ItemAutomationPeer^>(groupChild))
+                            {
+                                result->Append(groupChild);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        result->Append(child);
+                    }
+                }
+                return result;
+            };
+
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"Item peer lookup case: control=%d", controlType);
+                control = controlType == 1 ? static_cast<xaml_controls::ItemsControl^>(ref new RegressionItemsControl()) : ref new xaml_controls::GridView();
+                control->Width = 500;
+                control->Height = 600;
+                if (controlType == 3)
+                {
+                    control->ItemsPanel = safe_cast<xaml_controls::ItemsPanelTemplate^>(xaml::Markup::XamlReader::Load(
+                        L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><StackPanel /></ItemsPanelTemplate>"));
+                }
+
+                // Reference items match by identity; strings and boxed integers match by value.
+                auto shared = ref new RegressionDataItem(L"shared");
+                Platform::Object^ firstFive = 5;
+                Platform::Object^ secondFive = 5;
+                items = ref new Platform::Collections::Vector<Platform::Object^>();
+                items->Append(shared);
+                items->Append(ref new RegressionDataItem(L"b"));
+                items->Append(ref new Platform::String(L"text"));
+                items->Append(shared);
+                items->Append(ref new Platform::String(L"text"));
+                items->Append(firstFive);
+                items->Append(secondFive);
+                items->Append(ref new RegressionDataItem(L"c"));
+                if (grouped)
+                {
+                    auto otherGroup = ref new Platform::Collections::Vector<Platform::Object^>();
+                    otherGroup->Append(ref new RegressionDataItem(L"d"));
+                    otherGroup->Append(ref new RegressionDataItem(L"e"));
+                    auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+                    groups->Append(items);
+                    groups->Append(otherGroup);
+                    view = ref new xaml::Data::CollectionViewSource();
+                    view->IsSourceGrouped = true;
+                    view->Source = groups;
+                    control->ItemsSource = view->View;
+                    auto style = ref new xaml_controls::GroupStyle();
+                    style->HeaderTemplate = safe_cast<xaml::DataTemplate^>(xaml::Markup::XamlReader::Load(
+                        L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='Group header' /></DataTemplate>"));
+                    control->GroupStyle->Append(style);
+                }
+                else
+                {
+                    control->ItemsSource = items;
+                }
+                auto root = ref new xaml_controls::Grid();
+                root->Children->Append(control);
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(control);
+                VERIFY_IS_NOT_NULL(peer);
+                // Without existing peers, the first enumeration of the custom ItemsControl creates a peer for every
+                // occurrence of a repeated item. Later enumerations keep the first one, as the ordered search did.
+                auto firstPass = getItemPeers();
+                before = getItemPeers();
+                VERIFY_ARE_EQUAL(grouped ? 7u : 5u, before->Size);
+                if (controlType == 1)
+                {
+                    VERIFY_ARE_EQUAL(8u, firstPass->Size);
+                    const unsigned int firstOccurrences[] = { 0, 1, 2, 5, 7 };
+                    for (unsigned int i = 0; i < before->Size && i < ARRAYSIZE(firstOccurrences) && firstOccurrences[i] < firstPass->Size; ++i)
+                    {
+                        VERIFY_IS_TRUE(AreSamePeer(firstPass->GetAt(firstOccurrences[i]), before->GetAt(i)));
+                    }
+                }
+
+                // Later enumerations find the same peers in the same order.
+                for (int pass = 0; pass < 2; ++pass)
+                {
+                    auto again = getItemPeers();
+                    VERIFY_ARE_EQUAL(before->Size, again->Size);
+                    for (unsigned int i = 0; i < again->Size; ++i)
+                    {
+                        VERIFY_IS_TRUE(AreSamePeer(before->GetAt(i), again->GetAt(i)));
+                    }
+                }
+                if (grouped)
+                {
+                    for (xaml_automation_peers::AutomationPeer^ group : peer->GetChildren())
+                    {
+                        ValidateItemPeerChildren(group, true);
+                    }
+                }
+                else
+                {
+                    ValidateItemPeerChildren(peer, true);
+                    items->InsertAt(0, ref new RegressionDataItem(L"front"));
+                    items->Append(ref new Platform::String(L"text"));
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                if (!grouped)
+                {
+                    // Existing items keep their peers; the new equal string reuses the existing value peer.
+                    auto after = getItemPeers();
+                    VERIFY_ARE_EQUAL(6u, after->Size);
+                    for (unsigned int i = 0; i < before->Size; ++i)
+                    {
+                        VERIFY_IS_TRUE(AreSamePeer(before->GetAt(i), after->GetAt(i + 1)));
+                    }
+                    ValidateItemPeerChildren(peer, true);
+                }
+                TestServices::WindowHelper->WindowContent = nullptr;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        // Group header peers create peers for items the list has not published yet and append them to the list
+        // peer's children storage while they enumerate; later lookups in the same and in other enumerations find them.
+        xaml_controls::ListView^ groupedList = nullptr;
+        xaml::Data::CollectionViewSource^ view = nullptr;
+        Platform::Collections::Vector<Platform::Object^>^ firstGroup = nullptr;
+        Platform::Collections::Vector<Platform::Object^>^ lastGroup = nullptr;
+        xaml_automation_peers::AutomationPeer^ listPeer = nullptr;
+
+        auto getItemPeers = [](xaml_automation_peers::AutomationPeer^ parent)
+        {
+            auto result = ref new Platform::Collections::Vector<xaml_automation_peers::AutomationPeer^>();
+            for (xaml_automation_peers::AutomationPeer^ child : parent->GetChildren())
+            {
+                if (dynamic_cast<xaml_automation_peers::ItemAutomationPeer^>(child))
+                {
+                    result->Append(child);
+                }
+            }
+            return result;
+        };
+
+        // Enumerates the header of the group that holds the item twice; both calls return the same peers once each.
+        auto getHeaderItemPeers = [&](Platform::Object^ item)
+        {
+            auto header = safe_cast<xaml::UIElement^>(groupedList->GroupHeaderContainerFromItemContainer(groupedList->ContainerFromItem(item)));
+            auto headerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(header);
+            auto first = getItemPeers(headerPeer);
+            auto second = getItemPeers(headerPeer);
+            VERIFY_IS_TRUE(first->Size > 0);
+            VERIFY_ARE_EQUAL(first->Size, second->Size);
+            for (unsigned int i = 0; i < first->Size && i < second->Size; ++i)
+            {
+                VERIFY_IS_TRUE(AreSamePeer(first->GetAt(i), second->GetAt(i)));
+            }
+            ValidateItemPeerChildren(headerPeer, true);
+            return first;
+        };
+
+        // The list's own enumeration publishes the peers the header enumerations created.
+        auto verifyPublished = [&](Platform::Collections::Vector<xaml_automation_peers::AutomationPeer^>^ peers)
+        {
+            auto published = ref new Platform::Collections::Vector<xaml_automation_peers::AutomationPeer^>();
+            for (xaml_automation_peers::AutomationPeer^ header : listPeer->GetChildren())
+            {
+                for (xaml_automation_peers::AutomationPeer^ itemPeer : getItemPeers(header))
+                {
+                    published->Append(itemPeer);
+                }
+            }
+            for (xaml_automation_peers::AutomationPeer^ itemPeer : peers)
+            {
+                bool found = false;
+                for (xaml_automation_peers::AutomationPeer^ publishedPeer : published)
+                {
+                    found = found || AreSamePeer(itemPeer, publishedPeer);
+                }
+                VERIFY_IS_TRUE(found);
+            }
+        };
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Item peer lookup case: group headers enumerated before the list");
+            groupedList = ref new xaml_controls::ListView();
+            groupedList->Width = 400;
+            groupedList->Height = 300;
+            auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int g = 0; g < 8; ++g)
+            {
+                auto group = ref new Platform::Collections::Vector<Platform::Object^>();
+                for (int i = 0; i < 30; ++i)
+                {
+                    group->Append(ref new RegressionDataItem(ref new Platform::String((L"group" + std::to_wstring(g) + L"-" + std::to_wstring(i)).c_str())));
+                }
+                groups->Append(group);
+                firstGroup = g == 0 ? group : firstGroup;
+                lastGroup = group;
+            }
+            // The same object twice in one group.
+            lastGroup->SetAt(lastGroup->Size - 2, lastGroup->GetAt(lastGroup->Size - 1));
+            view = ref new xaml::Data::CollectionViewSource();
+            view->IsSourceGrouped = true;
+            view->Source = groups;
+            groupedList->ItemsSource = view->View;
+            auto style = ref new xaml_controls::GroupStyle();
+            style->HeaderTemplate = safe_cast<xaml::DataTemplate^>(xaml::Markup::XamlReader::Load(
+                L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='Group header' /></DataTemplate>"));
+            groupedList->GroupStyle->Append(style);
+            auto root = ref new xaml_controls::Grid();
+            root->Children->Append(groupedList);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            listPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(groupedList);
+            VERIFY_IS_NOT_NULL(listPeer);
+            // No list enumeration yet: the header creates the children storage and appends to it.
+            verifyPublished(getHeaderItemPeers(firstGroup->GetAt(0)));
+            groupedList->ScrollIntoView(lastGroup->GetAt(lastGroup->Size - 1));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // The newly realized items of the last group are not in the storage the list published before scrolling.
+            verifyPublished(getHeaderItemPeers(lastGroup->GetAt(lastGroup->Size - 1)));
+            TestServices::WindowHelper->WindowContent = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void RegressionTests::ValidateItemPeerLookupAfterReentrantEnumeration()
+    {
+        TestCleanupWrapper cleanup;
+        RegressionMocks::ItemPeerCreationItemsControl^ control = nullptr;
+        Platform::Collections::Vector<Platform::Object^>^ items = nullptr;
+        RegressionMocks::ItemPeerCreationAutomationPeer^ peer = nullptr;
+        wfc::IVector<xaml_automation_peers::AutomationPeer^>^ primed = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            control = ref new RegressionMocks::ItemPeerCreationItemsControl();
+            items = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int i = 0; i < 4; ++i)
+            {
+                items->Append(ref new RegressionDataItem(ref new Platform::String((L"item" + std::to_wstring(i)).c_str())));
+            }
+            control->ItemsSource = items;
+            auto root = ref new xaml_controls::Grid();
+            root->Children->Append(control);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            peer = safe_cast<RegressionMocks::ItemPeerCreationAutomationPeer^>(
+                xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(control));
+            primed = peer->GetChildren();
+            VERIFY_ARE_EQUAL(4u, primed->Size);
+            items->Append(ref new RegressionDataItem(L"new0"));
+            items->Append(ref new RegressionDataItem(L"new1"));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // While the outer enumeration creates the first new item's peer, a nested enumeration replaces the
+            // children storage and creates the second new item's peer.
+            auto firstNewItem = items->GetAt(4);
+            bool nestedStarted = false;
+            wfc::IVector<xaml_automation_peers::AutomationPeer^>^ nested = nullptr;
+            peer->ItemPeerCreating = [&](Platform::Object^ item)
+            {
+                if (!nestedStarted && AreSamePeer(item, firstNewItem))
+                {
+                    nestedStarted = true;
+                    nested = peer->GetChildren();
+                }
+            };
+            auto outer = peer->GetChildren();
+            peer->ItemPeerCreating = nullptr;
+
+            VERIFY_IS_NOT_NULL(nested);
+            VERIFY_ARE_EQUAL(6u, nested->Size);
+            VERIFY_ARE_EQUAL(6u, outer->Size);
+            for (unsigned int i = 0; i < 4; ++i)
+            {
+                VERIFY_IS_TRUE(AreSamePeer(primed->GetAt(i), nested->GetAt(i)));
+                VERIFY_IS_TRUE(AreSamePeer(primed->GetAt(i), outer->GetAt(i)));
+            }
+            VERIFY_IS_TRUE(AreSamePeer(nested->GetAt(5), outer->GetAt(5)), L"The outer enumeration reuses the peer the nested one created.");
+
+            auto again = peer->GetChildren();
+            VERIFY_ARE_EQUAL(outer->Size, again->Size);
+            for (unsigned int i = 0; i < outer->Size && i < again->Size; ++i)
+            {
+                VERIFY_IS_TRUE(AreSamePeer(outer->GetAt(i), again->GetAt(i)));
+            }
+            ValidateItemPeerChildren(peer, true);
             TestServices::WindowHelper->WindowContent = nullptr;
         });
         TestServices::WindowHelper->WaitForIdle();

@@ -106,6 +106,7 @@ IFACEMETHODIMP GroupItemAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xa
             IFC(pItemsFromItemsHostPanel->get_Size(&nCount));
             if(nCount > 0)
             {
+                ItemsControlAutomationPeer::ItemPeerLookup itemPeerLookup(static_cast<ItemsControlAutomationPeer*>(pItemsControlAutomationPeer), nCount > 1 /* useIndex */);
                 IFC(peerIdentities.Seed(pAPChildren));
                 for(UINT i = 0; i < nCount; i++)
                 {
@@ -116,7 +117,7 @@ IFACEMETHODIMP GroupItemAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xa
 
                     if(pItem != NULL)
                     {
-                        IFC(static_cast<ItemsControlAutomationPeer*>(pItemsControlAutomationPeer)->GetItemPeerFromChildrenCache(pItem, &pItemPeer));
+                        IFC(itemPeerLookup.Find(pItem, &pItemPeer));
                         if(!pItemPeer)
                         {
                             BOOLEAN bFoundInCache = FALSE;
