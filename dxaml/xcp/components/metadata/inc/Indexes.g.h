@@ -2434,6 +2434,8 @@ enum class KnownPropertyIndex: UINT16
     Hyperlink_XYFocusUpNavigationStrategy,
     IconSourceElement_IconSource,
     ItemCollection_ContentProperty,
+    ItemsControl_AlternationCount,
+    ItemsControl_AlternationIndex,
     ItemsControl_DisplayMemberPath,
     ItemsControl_GroupStyle,
     ItemsControl_GroupStyleSelector,

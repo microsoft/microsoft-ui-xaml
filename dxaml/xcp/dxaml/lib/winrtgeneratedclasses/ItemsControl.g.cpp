@@ -58,6 +58,12 @@ HRESULT DirectUI::ItemsControlGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
     {
         *ppObject = static_cast<DirectUI::IGroupHeaderMapping*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IItemsControlFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IItemsControlFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::Control::QueryInterfaceImpl(iid, ppObject));
@@ -68,6 +74,15 @@ HRESULT DirectUI::ItemsControlGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 }
 
 // Properties.
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ItemsControlGenerated::get_AlternationCount(_Out_ INT* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_AlternationCount, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ItemsControlGenerated::put_AlternationCount(INT value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_AlternationCount, value));
+}
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_DisplayMemberPath(_Out_ HSTRING* pValue)
 {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_DisplayMemberPath, pValue));
@@ -896,6 +911,12 @@ HRESULT DirectUI::ItemsControlFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IItemsControlStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IItemsControlStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IItemsControlStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
     else
     {
         RRETURN(ctl::BetterAggregableCoreObjectActivationFactory::QueryInterfaceImpl(iid, ppObject));
@@ -976,8 +997,28 @@ IFACEMETHODIMP DirectUI::ItemsControlFactory::get_IsGroupingProperty(_Out_ ABI::
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_IsGrouping, ppValue));
 }
+IFACEMETHODIMP DirectUI::ItemsControlFactory::get_AlternationCountProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_AlternationCount, ppValue));
+}
 
 // Attached properties.
+_Check_return_ HRESULT DirectUI::ItemsControlFactory::GetAlternationIndexStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
+{
+    RRETURN(DependencyObject::GetAttachedValueByKnownIndex(static_cast<DirectUI::DependencyObject*>(pElement), KnownPropertyIndex::ItemsControl_AlternationIndex, pValue));
+}
+
+
+IFACEMETHODIMP DirectUI::ItemsControlFactory::get_AlternationIndexProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_AlternationIndex, ppValue));
+}
+
+
+IFACEMETHODIMP DirectUI::ItemsControlFactory::GetAlternationIndex(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
+{
+    RRETURN(GetAlternationIndexStatic(pElement, pValue));
+}
 
 // Static properties.
 

@@ -4514,6 +4514,8 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::ItemsControl_AlternationCount,
+        KnownPropertyIndex::ItemsControl_AlternationIndex,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -5871,6 +5873,8 @@ namespace Parser
         StableXbfPropertyIndex::Hyperlink_XYFocusUpNavigationStrategy,
         StableXbfPropertyIndex::IconSourceElement_IconSource,
         StableXbfPropertyIndex::ItemCollection_ContentProperty,
+        StableXbfPropertyIndex::ItemsControl_AlternationCount,
+        StableXbfPropertyIndex::ItemsControl_AlternationIndex,
         StableXbfPropertyIndex::ItemsControl_DisplayMemberPath,
         StableXbfPropertyIndex::ItemsControl_GroupStyle,
         StableXbfPropertyIndex::ItemsControl_GroupStyleSelector,

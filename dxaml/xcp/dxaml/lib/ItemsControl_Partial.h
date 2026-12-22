@@ -350,6 +350,16 @@ namespace DirectUI
             _In_ IInspectable* pOldValue,
             _In_ IInspectable* pNewValue);
 
+        _Check_return_ HRESULT OnAlternationCountChanged();
+
+        _Check_return_ HRESULT UpdateAlternationIndexForContainer(
+            _In_ xaml::IDependencyObject* pContainer,
+            _In_ INT index,
+            _In_ INT alternationCount);
+
+        _Check_return_ HRESULT UpdateAlternationIndices(
+            _In_ INT startIndex);
+
         _Check_return_ HRESULT ClearContainers(
             _In_ BOOLEAN bHostIsReplaced);
 

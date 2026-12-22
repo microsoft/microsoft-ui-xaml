@@ -1895,6 +1895,17 @@ namespace Microsoft.UI.Xaml.Controls
         overridable void OnItemTemplateChanged(Microsoft.UI.Xaml.DataTemplate oldItemTemplate, Microsoft.UI.Xaml.DataTemplate newItemTemplate);
         overridable void OnItemTemplateSelectorChanged(Microsoft.UI.Xaml.Controls.DataTemplateSelector oldItemTemplateSelector, Microsoft.UI.Xaml.Controls.DataTemplateSelector newItemTemplateSelector);
         overridable void OnGroupStyleSelectorChanged(Microsoft.UI.Xaml.Controls.GroupStyleSelector oldGroupStyleSelector, Microsoft.UI.Xaml.Controls.GroupStyleSelector newGroupStyleSelector);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IItemsControlStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IItemsControlFeature_ExperimentalApi")]
+        {
+            Int32 AlternationCount;
+            static Microsoft.UI.Xaml.DependencyProperty AlternationCountProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty AlternationIndexProperty{ get; };
+            static Int32 GetAlternationIndex(Microsoft.UI.Xaml.DependencyObject element);
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 3)]

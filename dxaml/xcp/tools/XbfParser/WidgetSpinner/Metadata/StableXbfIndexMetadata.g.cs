@@ -3504,6 +3504,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        ItemsControl_AlternationCount = 2492,
+        ItemsControl_AlternationIndex = 2493,
     }
 
     // Define the stable XBF event indices
@@ -6117,6 +6119,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.Hyperlink_XYFocusUpNavigationStrategy, new XamlPropertyInfo("Microsoft.UI.Xaml.Documents.Hyperlink.XYFocusUpNavigationStrategy", StableXbfTypeIndex.XYFocusNavigationStrategy, StableXbfTypeIndex.Hyperlink, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.IconSourceElement_IconSource, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.IconSourceElement.IconSource", StableXbfTypeIndex.IconSource, StableXbfTypeIndex.IconSourceElement, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.ItemCollection_ContentProperty, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemCollection.ContentProperty", StableXbfTypeIndex.DependencyObject, StableXbfTypeIndex.ItemCollection, XamlPropertyFlags.IsVisualTreeProperty) },
+            { StableXbfPropertyIndex.ItemsControl_AlternationCount, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.AlternationCount", StableXbfTypeIndex.Int32, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ItemsControl_AlternationIndex, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.AlternationIndex", StableXbfTypeIndex.Int32, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.ItemsControl_DisplayMemberPath, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.DisplayMemberPath", StableXbfTypeIndex.String, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ItemsControl_GroupStyle, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.GroupStyle", StableXbfTypeIndex.UnknownType, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ItemsControl_GroupStyleSelector, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.GroupStyleSelector", StableXbfTypeIndex.GroupStyleSelector, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },

@@ -18423,12 +18423,12 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
     },
     // Microsoft.UI.Xaml.Controls.ItemsControl
     {
-        KnownPropertyIndex::ItemsControl_DisplayMemberPath, // First property
+        KnownPropertyIndex::ItemsControl_AlternationCount, // First property
         KnownPropertyIndex::ItemsControl_Items, // Content property
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        174, // Property slot count
+        175, // Property slot count
     },
     // Microsoft.UI.Xaml.Shapes.Line
     {
@@ -18887,7 +18887,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        194, // Property slot count
+        195, // Property slot count
     },
     // Microsoft.UI.Xaml.Documents.BlockCollection
     {
@@ -18972,12 +18972,12 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
     },
     // Microsoft.UI.Xaml.Controls.CommandBarOverflowPresenter
     {
-        KnownPropertyIndex::ItemsControl_DisplayMemberPath, // First property
+        KnownPropertyIndex::ItemsControl_AlternationCount, // First property
         KnownPropertyIndex::ItemsControl_Items, // Content property
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        174, // Property slot count
+        175, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.ContentDialog
     {
@@ -19130,7 +19130,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        177, // Property slot count
+        178, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.MenuFlyoutSeparator
     {
@@ -19229,7 +19229,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        180, // Property slot count
+        181, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.Primitives.SelectorItem
     {
@@ -19319,7 +19319,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        205, // Property slot count
+        206, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.ComboBoxItem
     {
@@ -19346,7 +19346,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        181, // Property slot count
+        182, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.FlipViewItem
     {
@@ -19391,7 +19391,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        183, // Property slot count
+        184, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.ListBoxItem
     {
@@ -19418,7 +19418,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        203, // Property slot count
+        204, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.ListViewBaseItem
     {
@@ -19535,7 +19535,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        203, // Property slot count
+        204, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.GridViewItem
     {
@@ -19553,7 +19553,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        203, // Property slot count
+        204, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.ListViewItem
     {
@@ -33845,6 +33845,22 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::ItemCollection, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.ItemsControl.AlternationCount
+    {
+        KnownPropertyIndex::ItemsControl_AlternationCount, // Index name
+        KnownTypeIndex::Int32, // Property type
+        KnownTypeIndex::ItemsControl, // Declaring type
+        KnownTypeIndex::ItemsControl, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.ItemsControl.AlternationIndex
+    {
+        KnownPropertyIndex::ItemsControl_AlternationIndex, // Index name
+        KnownTypeIndex::Int32, // Property type
+        KnownTypeIndex::ItemsControl, // Declaring type
+        KnownTypeIndex::DependencyObject, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.ItemsControl.DisplayMemberPath
     {
         KnownPropertyIndex::ItemsControl_DisplayMemberPath, // Index name
@@ -40162,6 +40178,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Span_Inlines, // Hyperlink_XYFocusUpNavigationStrategy
     KnownPropertyIndex::IconElement_Foreground, // IconSourceElement_IconSource
     KnownPropertyIndex::PresentationFrameworkCollection_Count, // ItemCollection_ContentProperty
+    KnownPropertyIndex::ItemsControl_AlternationIndex, // ItemsControl_AlternationCount
+    KnownPropertyIndex::ItemsControl_DisplayMemberPath, // ItemsControl_AlternationIndex
     KnownPropertyIndex::ItemsControl_GroupStyle, // ItemsControl_DisplayMemberPath
     KnownPropertyIndex::ItemsControl_GroupStyleSelector, // ItemsControl_GroupStyle
     KnownPropertyIndex::ItemsControl_IsGrouping, // ItemsControl_GroupStyleSelector
@@ -40420,7 +40438,7 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::AutoSuggestBox_ValidationCommand, // AutoSuggestBox_UpdateTextOnSelect
     KnownPropertyIndex::AutoSuggestBox_ValidationContext, // AutoSuggestBox_ValidationCommand
     KnownPropertyIndex::AutoSuggestBox_ValidationErrors, // AutoSuggestBox_ValidationContext
-    KnownPropertyIndex::ItemsControl_DisplayMemberPath, // AutoSuggestBox_ValidationErrors
+    KnownPropertyIndex::ItemsControl_AlternationCount, // AutoSuggestBox_ValidationErrors
     KnownPropertyIndex::TextElementCollection_ContentProperty, // BlockCollection_ContentProperty
     KnownPropertyIndex::ButtonBase_Command, // ButtonBase_ClickMode
     KnownPropertyIndex::ButtonBase_CommandParameter, // ButtonBase_Command
@@ -40570,7 +40588,7 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Control_Background, // MenuFlyoutItem_Text
     KnownPropertyIndex::MenuFlyoutPresenter_SystemBackdrop, // MenuFlyoutPresenter_IsDefaultShadowEnabled
     KnownPropertyIndex::MenuFlyoutPresenter_TemplateSettings, // MenuFlyoutPresenter_SystemBackdrop
-    KnownPropertyIndex::ItemsControl_DisplayMemberPath, // MenuFlyoutPresenter_TemplateSettings
+    KnownPropertyIndex::ItemsControl_AlternationCount, // MenuFlyoutPresenter_TemplateSettings
     KnownPropertyIndex::MenuFlyoutSubItem_Items, // MenuFlyoutSubItem_Icon
     KnownPropertyIndex::MenuFlyoutSubItem_Text, // MenuFlyoutSubItem_Items
     KnownPropertyIndex::Control_Background, // MenuFlyoutSubItem_Text
@@ -40587,7 +40605,7 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Selector_SelectedItem, // Selector_SelectedIndex
     KnownPropertyIndex::Selector_SelectedValue, // Selector_SelectedItem
     KnownPropertyIndex::Selector_SelectedValuePath, // Selector_SelectedValue
-    KnownPropertyIndex::ItemsControl_DisplayMemberPath, // Selector_SelectedValuePath
+    KnownPropertyIndex::ItemsControl_AlternationCount, // Selector_SelectedValuePath
     KnownPropertyIndex::ContentControl_Content, // SelectorItem_IsSelected
     KnownPropertyIndex::Slider_HeaderPlacement, // Slider_Header
     KnownPropertyIndex::Slider_HeaderTemplate, // Slider_HeaderPlacement
@@ -42139,20 +42157,22 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     40, // Hyperlink_XYFocusUpNavigationStrategy
     134, // IconSourceElement_IconSource
     9, // ItemCollection_ContentProperty
-    160, // ItemsControl_DisplayMemberPath
-    161, // ItemsControl_GroupStyle
-    162, // ItemsControl_GroupStyleSelector
-    163, // ItemsControl_IsGrouping
-    164, // ItemsControl_IsItemsHostInvalid
-    165, // ItemsControl_ItemContainerStyle
-    166, // ItemsControl_ItemContainerStyleSelector
-    167, // ItemsControl_ItemContainerTransitions
-    168, // ItemsControl_Items
-    169, // ItemsControl_ItemsHost
-    170, // ItemsControl_ItemsPanel
-    171, // ItemsControl_ItemsSource
-    172, // ItemsControl_ItemTemplate
-    173, // ItemsControl_ItemTemplateSelector
+    160, // ItemsControl_AlternationCount
+    0, // ItemsControl_AlternationIndex
+    161, // ItemsControl_DisplayMemberPath
+    162, // ItemsControl_GroupStyle
+    163, // ItemsControl_GroupStyleSelector
+    164, // ItemsControl_IsGrouping
+    165, // ItemsControl_IsItemsHostInvalid
+    166, // ItemsControl_ItemContainerStyle
+    167, // ItemsControl_ItemContainerStyleSelector
+    168, // ItemsControl_ItemContainerTransitions
+    169, // ItemsControl_Items
+    170, // ItemsControl_ItemsHost
+    171, // ItemsControl_ItemsPanel
+    172, // ItemsControl_ItemsSource
+    173, // ItemsControl_ItemTemplate
+    174, // ItemsControl_ItemTemplateSelector
     145, // Line_X1
     146, // Line_X2
     147, // Line_Y1
@@ -42378,26 +42398,26 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     166, // AppBarElementContainer_IsCompact
     167, // AppBarElementContainer_IsInOverflow
     168, // AppBarElementContainer_UseOverflowStyle
-    174, // AutoSuggestBox_AutoMaximizeSuggestionArea
-    175, // AutoSuggestBox_Description
-    176, // AutoSuggestBox_ErrorTemplate
-    177, // AutoSuggestBox_HasValidationErrors
-    178, // AutoSuggestBox_Header
-    179, // AutoSuggestBox_HeaderPlacement
-    180, // AutoSuggestBox_InputValidationKind
-    181, // AutoSuggestBox_InputValidationMode
-    182, // AutoSuggestBox_IsSuggestionListOpen
-    183, // AutoSuggestBox_LightDismissOverlayMode
-    184, // AutoSuggestBox_MaxSuggestionListHeight
-    185, // AutoSuggestBox_PlaceholderText
-    186, // AutoSuggestBox_QueryIcon
-    187, // AutoSuggestBox_Text
-    188, // AutoSuggestBox_TextBoxStyle
-    189, // AutoSuggestBox_TextMemberPath
-    190, // AutoSuggestBox_UpdateTextOnSelect
-    191, // AutoSuggestBox_ValidationCommand
-    192, // AutoSuggestBox_ValidationContext
-    193, // AutoSuggestBox_ValidationErrors
+    175, // AutoSuggestBox_AutoMaximizeSuggestionArea
+    176, // AutoSuggestBox_Description
+    177, // AutoSuggestBox_ErrorTemplate
+    178, // AutoSuggestBox_HasValidationErrors
+    179, // AutoSuggestBox_Header
+    180, // AutoSuggestBox_HeaderPlacement
+    181, // AutoSuggestBox_InputValidationKind
+    182, // AutoSuggestBox_InputValidationMode
+    183, // AutoSuggestBox_IsSuggestionListOpen
+    184, // AutoSuggestBox_LightDismissOverlayMode
+    185, // AutoSuggestBox_MaxSuggestionListHeight
+    186, // AutoSuggestBox_PlaceholderText
+    187, // AutoSuggestBox_QueryIcon
+    188, // AutoSuggestBox_Text
+    189, // AutoSuggestBox_TextBoxStyle
+    190, // AutoSuggestBox_TextMemberPath
+    191, // AutoSuggestBox_UpdateTextOnSelect
+    192, // AutoSuggestBox_ValidationCommand
+    193, // AutoSuggestBox_ValidationContext
+    194, // AutoSuggestBox_ValidationErrors
     10, // BlockCollection_ContentProperty
     165, // ButtonBase_ClickMode
     166, // ButtonBase_Command
@@ -42545,9 +42565,9 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     164, // MenuFlyoutItem_PreventDismissOnPointer
     165, // MenuFlyoutItem_TemplateSettings
     166, // MenuFlyoutItem_Text
-    174, // MenuFlyoutPresenter_IsDefaultShadowEnabled
-    175, // MenuFlyoutPresenter_SystemBackdrop
-    176, // MenuFlyoutPresenter_TemplateSettings
+    175, // MenuFlyoutPresenter_IsDefaultShadowEnabled
+    176, // MenuFlyoutPresenter_SystemBackdrop
+    177, // MenuFlyoutPresenter_TemplateSettings
     160, // MenuFlyoutSubItem_Icon
     161, // MenuFlyoutSubItem_Items
     162, // MenuFlyoutSubItem_Text
@@ -42559,12 +42579,12 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     165, // ScrollBar_IndicatorMode
     166, // ScrollBar_Orientation
     167, // ScrollBar_ViewportSize
-    174, // Selector_IsSelectionActive
-    175, // Selector_IsSynchronizedWithCurrentItem
-    176, // Selector_SelectedIndex
-    177, // Selector_SelectedItem
-    178, // Selector_SelectedValue
-    179, // Selector_SelectedValuePath
+    175, // Selector_IsSelectionActive
+    176, // Selector_IsSynchronizedWithCurrentItem
+    177, // Selector_SelectedIndex
+    178, // Selector_SelectedItem
+    179, // Selector_SelectedValue
+    180, // Selector_SelectedValuePath
     165, // SelectorItem_IsSelected
     165, // Slider_Header
     166, // Slider_HeaderPlacement
@@ -42589,31 +42609,31 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     171, // ToolTip_VerticalOffset
     165, // WindowChrome_CaptionVisibility
     170, // Button_Flyout
-    180, // ComboBox_Description
-    181, // ComboBox_ErrorTemplate
-    182, // ComboBox_HasValidationErrors
-    183, // ComboBox_Header
-    184, // ComboBox_HeaderPlacement
-    185, // ComboBox_HeaderTemplate
-    186, // ComboBox_InputValidationKind
-    187, // ComboBox_InputValidationMode
-    188, // ComboBox_IsDropDownOpen
-    189, // ComboBox_IsEditable
-    190, // ComboBox_IsSelectionBoxHighlighted
-    191, // ComboBox_IsTextSearchEnabled
-    192, // ComboBox_LightDismissOverlayMode
-    193, // ComboBox_MaxDropDownHeight
-    194, // ComboBox_PlaceholderForeground
-    195, // ComboBox_PlaceholderText
-    196, // ComboBox_SelectionBoxItem
-    197, // ComboBox_SelectionBoxItemTemplate
-    198, // ComboBox_SelectionChangedTrigger
-    199, // ComboBox_TemplateSettings
-    200, // ComboBox_Text
-    201, // ComboBox_TextBoxStyle
-    202, // ComboBox_ValidationCommand
-    203, // ComboBox_ValidationContext
-    204, // ComboBox_ValidationErrors
+    181, // ComboBox_Description
+    182, // ComboBox_ErrorTemplate
+    183, // ComboBox_HasValidationErrors
+    184, // ComboBox_Header
+    185, // ComboBox_HeaderPlacement
+    186, // ComboBox_HeaderTemplate
+    187, // ComboBox_InputValidationKind
+    188, // ComboBox_InputValidationMode
+    189, // ComboBox_IsDropDownOpen
+    190, // ComboBox_IsEditable
+    191, // ComboBox_IsSelectionBoxHighlighted
+    192, // ComboBox_IsTextSearchEnabled
+    193, // ComboBox_LightDismissOverlayMode
+    194, // ComboBox_MaxDropDownHeight
+    195, // ComboBox_PlaceholderForeground
+    196, // ComboBox_PlaceholderText
+    197, // ComboBox_SelectionBoxItem
+    198, // ComboBox_SelectionBoxItemTemplate
+    199, // ComboBox_SelectionChangedTrigger
+    200, // ComboBox_TemplateSettings
+    201, // ComboBox_Text
+    202, // ComboBox_TextBoxStyle
+    203, // ComboBox_ValidationCommand
+    204, // ComboBox_ValidationContext
+    205, // ComboBox_ValidationErrors
     170, // CommandBar_CommandBarOverflowPresenterStyle
     171, // CommandBar_CommandBarTemplateSettings
     172, // CommandBar_DefaultLabelPosition
@@ -42621,34 +42641,34 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     174, // CommandBar_OverflowButtonVisibility
     175, // CommandBar_PrimaryCommands
     176, // CommandBar_SecondaryCommands
-    180, // FlipView_UseTouchAnimationsForAllNavigation
+    181, // FlipView_UseTouchAnimationsForAllNavigation
     170, // HyperlinkButton_NavigateUri
-    180, // ListBox_SelectedItems
-    181, // ListBox_SelectionMode
-    182, // ListBox_SingleSelectionFollowsFocus
-    180, // ListViewBase_CanDragItems
-    181, // ListViewBase_CanReorderItems
-    182, // ListViewBase_DataFetchSize
-    183, // ListViewBase_Footer
-    184, // ListViewBase_FooterTemplate
-    185, // ListViewBase_FooterTransitions
-    186, // ListViewBase_Header
-    187, // ListViewBase_HeaderTemplate
-    188, // ListViewBase_HeaderTransitions
-    189, // ListViewBase_IncrementalLoadingThreshold
-    190, // ListViewBase_IncrementalLoadingTrigger
-    191, // ListViewBase_IsActiveView
-    192, // ListViewBase_IsItemClickEnabled
-    193, // ListViewBase_IsMultiSelectCheckBoxEnabled
-    194, // ListViewBase_IsSwipeEnabled
-    195, // ListViewBase_IsZoomedInView
-    196, // ListViewBase_ReorderMode
-    197, // ListViewBase_SelectedItems
-    198, // ListViewBase_SelectedRanges
-    199, // ListViewBase_SelectionMode
-    200, // ListViewBase_SemanticZoomOwner
-    201, // ListViewBase_ShowsScrollingPlaceholders
-    202, // ListViewBase_SingleSelectionFollowsFocus
+    181, // ListBox_SelectedItems
+    182, // ListBox_SelectionMode
+    183, // ListBox_SingleSelectionFollowsFocus
+    181, // ListViewBase_CanDragItems
+    182, // ListViewBase_CanReorderItems
+    183, // ListViewBase_DataFetchSize
+    184, // ListViewBase_Footer
+    185, // ListViewBase_FooterTemplate
+    186, // ListViewBase_FooterTransitions
+    187, // ListViewBase_Header
+    188, // ListViewBase_HeaderTemplate
+    189, // ListViewBase_HeaderTransitions
+    190, // ListViewBase_IncrementalLoadingThreshold
+    191, // ListViewBase_IncrementalLoadingTrigger
+    192, // ListViewBase_IsActiveView
+    193, // ListViewBase_IsItemClickEnabled
+    194, // ListViewBase_IsMultiSelectCheckBoxEnabled
+    195, // ListViewBase_IsSwipeEnabled
+    196, // ListViewBase_IsZoomedInView
+    197, // ListViewBase_ReorderMode
+    198, // ListViewBase_SelectedItems
+    199, // ListViewBase_SelectedRanges
+    200, // ListViewBase_SelectionMode
+    201, // ListViewBase_SemanticZoomOwner
+    202, // ListViewBase_ShowsScrollingPlaceholders
+    203, // ListViewBase_SingleSelectionFollowsFocus
     166, // ListViewBaseItem_IsDraggable
     170, // RepeatButton_Delay
     171, // RepeatButton_Interval
@@ -44116,6 +44136,8 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"XYFocusUpNavigationStrategy"),
     XSTRING_PTR_STORAGE(L"IconSource"),
     XSTRING_PTR_STORAGE(L"ContentProperty"),
+    XSTRING_PTR_STORAGE(L"AlternationCount"),
+    XSTRING_PTR_STORAGE(L"AlternationIndex"),
     XSTRING_PTR_STORAGE(L"DisplayMemberPath"),
     XSTRING_PTR_STORAGE(L"GroupStyle"),
     XSTRING_PTR_STORAGE(L"GroupStyleSelector"),

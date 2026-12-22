@@ -382,6 +382,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemContainerGenerator IItemContainerGenerator;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsControl IItemsControl;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsControlOverrides IItemsControlOverrides;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IItemsControlFeature_ExperimentalApi IItemsControlFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsPanelTemplate IItemsPanelTemplate;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsPresenter IItemsPresenter;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsStackPanel IItemsStackPanel;

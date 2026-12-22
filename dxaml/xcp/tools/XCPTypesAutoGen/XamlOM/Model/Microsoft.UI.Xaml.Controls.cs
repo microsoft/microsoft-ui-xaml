@@ -4168,6 +4168,7 @@ namespace Microsoft.UI.Xaml.Controls
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IGroupHeaderMapping))]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IContainerRecyclingContext))]
     [Guids(ClassGuid = "efe0d15e-beaa-4da1-9ddd-91a40dae27d5")]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     public class ItemsControl
      : Microsoft.UI.Xaml.Controls.Control
     {
@@ -4304,6 +4305,24 @@ namespace Microsoft.UI.Xaml.Controls
         [TypeTable(IsExcludedFromCore = true)]
         [PropertyFlags(IsSetterImplVirtual = true)]
         public Windows.Foundation.Boolean IsGrouping
+        {
+            get;
+            internal set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Int32 AlternationCount
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        [TypeTable(IsExcludedFromCore = true)]
+        [ReadOnly]
+        public static Windows.Foundation.Int32 AttachedAlternationIndex
         {
             get;
             internal set;

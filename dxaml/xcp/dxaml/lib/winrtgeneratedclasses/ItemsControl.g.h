@@ -14,8 +14,27 @@
 #include "Control.g.h"
 #include "IContainerRecyclingContext.g.h"
 #include "IGroupHeaderMapping.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __ItemsControl_GUID "efe0d15e-beaa-4da1-9ddd-91a40dae27d5"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IItemsControlFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IItemsControlFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_AlternationCount)(_Out_ INT* pValue) override { return This()->get_AlternationCount(pValue); }
+        IFACEMETHOD(put_AlternationCount)(INT value) override { return This()->put_AlternationCount(value); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -39,6 +58,9 @@ namespace DirectUI
         , public ABI::Microsoft::UI::Xaml::Controls::IItemContainerMapping
         , public DirectUI::IContainerRecyclingContext
         , public DirectUI::IGroupHeaderMapping
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IItemsControlFeature_ExperimentalApi, ItemsControlGenerated >
+#endif
     {
         friend class DirectUI::ItemsControl;
 
@@ -50,6 +72,9 @@ namespace DirectUI
             INTERFACE_ENTRY(ItemsControlGenerated, ABI::Microsoft::UI::Xaml::Controls::IItemContainerMapping)
             INTERFACE_ENTRY(ItemsControlGenerated, DirectUI::IContainerRecyclingContext)
             INTERFACE_ENTRY(ItemsControlGenerated, DirectUI::IGroupHeaderMapping)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(ItemsControlGenerated, ABI::Microsoft::UI::Xaml::Controls::IItemsControlFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(ItemsControlGenerated, DirectUI::Control)
 
     public:
@@ -69,6 +94,8 @@ namespace DirectUI
         }
 
         // Properties.
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_AlternationCount(_Out_ INT* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_AlternationCount(INT value);
         IFACEMETHOD(get_DisplayMemberPath)(_Out_ HSTRING* pValue) override;
         IFACEMETHOD(put_DisplayMemberPath)(_In_opt_ HSTRING value) override;
         IFACEMETHOD(get_GroupStyle)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Controls::GroupStyle*>** ppValue) override;
@@ -161,10 +188,16 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IItemsControlFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IItemsControlStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::IItemsControlStaticsFeature_ExperimentalApi
+#endif
     {
         BEGIN_INTERFACE_MAP(ItemsControlFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(ItemsControlFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsControlFactory)
             INTERFACE_ENTRY(ItemsControlFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsControlStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(ItemsControlFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsControlStaticsFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(ItemsControlFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
@@ -188,8 +221,12 @@ namespace DirectUI
         
         IFACEMETHOD(get_GroupStyleSelectorProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_IsGroupingProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_AlternationCountProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
 
         // Attached properties.
+        static _Check_return_ HRESULT GetAlternationIndexStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue);
+        IFACEMETHOD(get_AlternationIndexProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(GetAlternationIndex)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue);
 
         // Static methods.
         IFACEMETHOD(GetItemsOwner)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IItemsControl** ppReturnValue) override;

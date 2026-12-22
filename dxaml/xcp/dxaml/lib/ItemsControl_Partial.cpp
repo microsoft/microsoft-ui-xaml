@@ -194,6 +194,9 @@ _Check_return_ HRESULT ItemsControl::OnPropertyChanged2(_In_ const PropertyChang
     case KnownPropertyIndex::ItemsControl_ItemsHost:
         ItemsControl::TraceVirtualizationEnabledByModernPanel();
         break;
+    case KnownPropertyIndex::ItemsControl_AlternationCount:
+        IFC(OnAlternationCountChanged());
+        break;
     }
 
 Cleanup:
@@ -1185,6 +1188,24 @@ _Check_return_
         }
     }
 
+    {
+        INT alternationCount = 0;
+        IFC(get_AlternationCount(&alternationCount));
+        if (alternationCount > 0)
+        {
+            if (action == wfc::CollectionChange_ItemInserted || action == wfc::CollectionChange_ItemRemoved)
+            {
+                UINT changedIndex = 0;
+                IFC(pArgs->get_Index(&changedIndex));
+                IFC(UpdateAlternationIndices(static_cast<INT>(changedIndex)));
+            }
+            else if (action == wfc::CollectionChange_Reset)
+            {
+                IFC(UpdateAlternationIndices(0));
+            }
+        }
+    }
+
 Cleanup:
     RRETURN(hr);
 }
@@ -1403,9 +1424,25 @@ _Check_return_
     {
     case CollectionChange::ItemInserted:
         IFC_RETURN(AddContainerForPosition(position));
+        {
+            INT alternationCount = 0;
+            IFC_RETURN(get_AlternationCount(&alternationCount));
+            if (alternationCount > 0)
+            {
+                IFC_RETURN(UpdateAlternationIndices(position.Index));
+            }
+        }
         break;
     case CollectionChange::ItemRemoved:
         IFC_RETURN(RemoveContainerForPosition(position));
+        {
+            INT alternationCount = 0;
+            IFC_RETURN(get_AlternationCount(&alternationCount));
+            if (alternationCount > 0)
+            {
+                IFC_RETURN(UpdateAlternationIndices(position.Index));
+            }
+        }
         break;
     case CollectionChange::ItemChanged:
         IFC_RETURN(RemoveContainerForPosition(position));
@@ -1908,6 +1945,21 @@ ItemsControl::PrepareItemContainer(
 
         IFC(PreProcessContentPreparation(pContainer, pItem));
 
+        {
+            INT alternationCount = 0;
+            IFC(get_AlternationCount(&alternationCount));
+            if (alternationCount > 0)
+            {
+                INT itemIndex = -1;
+                IFC(IndexFromContainerImpl(pContainer, &itemIndex));
+                IFC(UpdateAlternationIndexForContainer(pContainer, itemIndex, alternationCount));
+            }
+            else
+            {
+                IFC(UpdateAlternationIndexForContainer(pContainer, -1, alternationCount));
+            }
+        }
+
         if (pVirtualizationInformation == nullptr || !pVirtualizationInformation->GetMaySkipPreparation())
         {
             IFC(PrepareContainerForItemOverrideProtected(pContainer, pItem));
@@ -1922,6 +1974,62 @@ ItemsControl::PrepareItemContainer(
 Cleanup:
     XamlTelemetry::PrepareContainerEnd(pContainer ? static_cast<DependencyObject*>(pContainer)->GetHandle() : nullptr, GetHandle());
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT ItemsControl::OnAlternationCountChanged()
+{
+    IFC_RETURN(UpdateAlternationIndices(0));
+    return S_OK;
+}
+
+_Check_return_ HRESULT ItemsControl::UpdateAlternationIndexForContainer(
+    _In_ xaml::IDependencyObject* pContainer,
+    _In_ INT index,
+    _In_ INT alternationCount)
+{
+    if (!pContainer)
+    {
+        return S_OK;
+    }
+
+    DependencyObject* pDO = static_cast<DependencyObject*>(pContainer);
+    if (alternationCount > 0 && index >= 0)
+    {
+        IFC_RETURN(pDO->SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_AlternationIndex, index % alternationCount));
+    }
+    else
+    {
+        IFC_RETURN(pDO->ClearValueByKnownIndex(KnownPropertyIndex::ItemsControl_AlternationIndex));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ItemsControl::UpdateAlternationIndices(_In_ INT startIndex)
+{
+    if (!m_tpItems || !m_tpMapping)
+    {
+        return S_OK;
+    }
+
+    INT alternationCount = 0;
+    IFC_RETURN(get_AlternationCount(&alternationCount));
+
+    UINT itemCount = 0;
+    IFC_RETURN(m_tpItems->get_Size(&itemCount));
+
+    const UINT beginIndex = startIndex > 0 ? static_cast<UINT>(startIndex) : 0;
+    for (UINT i = beginIndex; i < itemCount; ++i)
+    {
+        ctl::ComPtr<xaml::IDependencyObject> spContainer;
+        IFC_RETURN(m_tpMapping->ContainerFromIndex(static_cast<INT>(i), &spContainer));
+        if (spContainer)
+        {
+            IFC_RETURN(UpdateAlternationIndexForContainer(spContainer.Get(), static_cast<INT>(i), alternationCount));
+        }
+    }
+
+    return S_OK;
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -1945,6 +2053,8 @@ ItemsControl::ClearContainerForItem(
         VirtualizationInformation *pVirtualizationInformation = spContainerAsUIE ? spContainerAsUIE.Cast<UIElement>()->GetVirtualizationInformation() : nullptr;
 
         IFC(ClearContainerForItemOverrideProtected(pContainer, pItem));
+
+        IFC(UpdateAlternationIndexForContainer(pContainer, -1, 0));
 
         if (pVirtualizationInformation != nullptr)
         {
