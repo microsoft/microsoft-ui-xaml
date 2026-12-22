@@ -1,0 +1,33 @@
+namespace MU_XC_NAMESPACE
+{
+
+[MUX_PREVIEW]
+[webhosthidden]
+enum Dock
+{
+    Left = 0,
+    Top = 1,
+    Right = 2,
+    Bottom = 3,
+};
+
+[MUX_PREVIEW]
+[webhosthidden]
+[MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+[MUX_PROPERTY_CHANGED_CALLBACK_METHODNAME("OnPropertyChanged")]
+unsealed runtimeclass DockPanel : Microsoft.UI.Xaml.Controls.Panel
+{
+    DockPanel();
+
+    [MUX_DEFAULT_VALUE("true")]
+    Boolean LastChildFill{ get; set; };
+    static Microsoft.UI.Xaml.DependencyProperty LastChildFillProperty{ get; };
+
+    [MUX_DEFAULT_VALUE("winrt::Dock::Left")]
+    [MUX_PROPERTY_CHANGED_CALLBACK_METHODNAME("OnDockPropertyChanged")]
+    static Microsoft.UI.Xaml.DependencyProperty DockProperty{ get; };
+    static Dock GetDock(Microsoft.UI.Xaml.UIElement element);
+    static void SetDock(Microsoft.UI.Xaml.UIElement element, Dock value);
+}
+
+}

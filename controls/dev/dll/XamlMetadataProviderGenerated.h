@@ -722,6 +722,55 @@ Entry c_typeEntries[] =
     },
     {
         /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.Dock",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make<EnumXamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.Dock",
+                /* Arg 2 - CreateFromString func */ 
+                (std::function<winrt::IInspectable(hstring)>)[](hstring fromString)
+                {
+                    if (fromString == L"Left") return box_value(winrt::Dock::Left);
+                    if (fromString == L"Top") return box_value(winrt::Dock::Top);
+                    if (fromString == L"Right") return box_value(winrt::Dock::Right);
+                    if (fromString == L"Bottom") return box_value(winrt::Dock::Bottom);
+                    throw winrt::hresult_invalid_argument();
+                });
+
+            return static_cast<winrt::IXamlType>(*xamlType);
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.DockPanel",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make_self<XamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.DockPanel",
+                /* Arg 2 - BaseTypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.Panel",
+                /* Arg 3 - Activator func */ 
+                (std::function<winrt::IInspectable()>)[](){ return ActivateInstanceWithFactory<winrt::IDockPanelFactory>(L"Microsoft.UI.Xaml.Controls.DockPanel"); },
+                /* Arg 4 - Populate properties func */ 
+                (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
+                {
+                    winrt::IDockPanelStatics statics = GetFactory<winrt::IDockPanelStatics>(L"Microsoft.UI.Xaml.Controls.DockPanel");
+                    {
+                        xamlType.AddDPMember(L"Dock", L"Microsoft.UI.Xaml.Controls.Dock", statics.DockProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"LastChildFill", L"Boolean", statics.LastChildFillProperty(), false /* isContent */);
+                    }
+                }
+            );
+
+            return static_cast<winrt::IXamlType>(*xamlType);
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
         L"Microsoft.UI.Xaml.Controls.DropDownButton",
         /* Arg2 CreateXamlTypeCallback */ 
         []()
@@ -9332,6 +9381,7 @@ std::wstring_view c_knownNamespacePrefixes[] =
 #include "CommandBarFlyoutCommandBarAutomationProperties.properties.h"
 #include "CommandBarFlyoutCommandBarTemplateSettings.properties.h"
 #include "CornerRadiusFilterConverter.properties.h"
+#include "DockPanel.properties.h"
 #include "CornerRadiusToThicknessConverter.properties.h"
 #include "DesktopAcrylicBackdrop.properties.h"
 #include "Expander.properties.h"
@@ -9442,6 +9492,7 @@ void ClearTypeProperties()
     CommandBarFlyoutCommandBarAutomationPropertiesProperties::ClearProperties();
     CommandBarFlyoutCommandBarTemplateSettingsProperties::ClearProperties();
     CornerRadiusFilterConverterProperties::ClearProperties();
+    DockPanelProperties::ClearProperties();
     CornerRadiusToThicknessConverterProperties::ClearProperties();
     DesktopAcrylicBackdropProperties::ClearProperties();
     ExpanderProperties::ClearProperties();
