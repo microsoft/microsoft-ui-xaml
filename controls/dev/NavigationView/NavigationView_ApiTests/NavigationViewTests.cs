@@ -2688,6 +2688,89 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifySelectedItemChangedDuringOverflowPromotionClearingStaysInPrimary()
+        {
+            NavigationView navView = null;
+            ItemsRepeater primaryRepeater = null;
+            NavigationViewItem wideOverflowItem = null;
+            NavigationViewItem redirectTarget = null;
+            var loaded = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 500,
+                    Height = 200
+                };
+                for (int i = 0; i < 5; i++)
+                {
+                    navView.MenuItems.Add(new NavigationViewItem { Content = $"Item {i}", Width = 80 });
+                }
+                // The bar has no room for another 80px item, so promoting this one has to remove at least two of them.
+                wideOverflowItem = new NavigationViewItem { Content = "Wide overflow item", Width = 200 };
+                navView.MenuItems.Add(wideOverflowItem);
+                navView.SelectedItem = navView.MenuItems[0];
+
+                navView.Loaded += (_, _) => loaded.Set();
+                Content = navView;
+                Content.UpdateLayout();
+            });
+            Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)), "NavigationView should finish initial load before testing promotion.");
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                primaryRepeater = VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost") as ItemsRepeater;
+                int primaryCount = primaryRepeater?.ItemsSourceView?.Count ?? 0;
+                Verify.IsGreaterThanOrEqual(primaryCount, 3, "Precondition: at least three items start in primary.");
+                Verify.IsNull(VisualTreeHelper.GetParent(wideOverflowItem), "Precondition: the wide item starts in overflow.");
+                if (primaryCount < 3)
+                {
+                    return;
+                }
+
+                // Promotion removes items from the end of the bar, so this one is next in line when the last item is cleared.
+                redirectTarget = primaryRepeater.ItemsSourceView.GetAt(primaryCount - 2) as NavigationViewItem;
+
+                // The handler redirects on every clear, including those raised by the measure passes that follow.
+                primaryRepeater.ElementClearing += (_, _) => navView.SelectedItem = redirectTarget;
+
+                navView.SelectedItem = wideOverflowItem;
+                Verify.AreSame(redirectTarget, navView.SelectedItem,
+                    "Precondition: promotion must clear an item, and so redirect the selection, before the SelectedItem setter returns.");
+                Content.UpdateLayout();
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNotNull(redirectTarget, "Precondition: the redirect target must be a primary NavigationViewItem.");
+                if (redirectTarget == null)
+                {
+                    return;
+                }
+
+                Content.UpdateLayout();
+                Verify.AreSame(redirectTarget, navView.SelectedItem, "New SelectedItem set from ElementClearing must win.");
+                Verify.IsTrue(redirectTarget.IsSelected);
+                Verify.IsFalse(wideOverflowItem.IsSelected);
+                Verify.AreSame(primaryRepeater, VisualTreeHelper.GetParent(redirectTarget),
+                    "New SelectedItem set from ElementClearing must stay in TopNavMenuItemsHost.");
+
+                var indicator = VisualTreeUtils.FindVisualChildByName(redirectTarget, "SelectionIndicator") as UIElement;
+                Verify.IsNotNull(indicator);
+                if (indicator != null)
+                {
+                    Verify.AreEqual(1.0, indicator.Opacity, "New SelectedItem set from ElementClearing must show the selection indicator.");
+                }
+            });
+        }
+
+        [TestMethod]
         public void VerifyProgrammaticBoxedOverflowItemSyncsIsSelected()
         {
             NavigationView navView = null;

@@ -4828,10 +4828,32 @@ void NavigationView::PromoteOverflowItemToPrimary(
                     // Keep track of the item being moved in order to know where to animate selection indicator
                     m_lastSelectedItemPendingAnimationInTopNav.set(itemBeingMoved);
 
+                    // Removing an item raises ElementClearing, where a handler can select another item. If that item is in overflow, its
+                    // own promotion is already queued. If it is in primary it can be next in itemsToBeRemoved, so stop and undo.
+                    auto const isCanceled = [this, &ownershipLost]()
+                    {
+                        return ownershipLost() && !m_pendingDeferredOverflowPromotionItem;
+                    };
+
                     // Exchange items between Primary and Overflow
                     {
                         m_topDataProvider.MoveItemsToPrimaryList(itemsToBeAdded);
-                        m_topDataProvider.MoveItemsOutOfPrimaryList(itemsToBeRemoved);
+                        for (const auto index : itemsToBeRemoved)
+                        {
+                            if (isCanceled())
+                            {
+                                break;
+                            }
+                            m_topDataProvider.MoveItemsOutOfPrimaryList({ index });
+                        }
+                    }
+
+                    if (isCanceled())
+                    {
+                        // The removals made room for an item that is no longer selected. The caller invalidates measure, which
+                        // makes room again and keeps the new SelectedItem in primary.
+                        m_topDataProvider.MoveItemsToPrimaryList(itemsToBeRemoved);
+                        return;
                     }
 
                     if (NeedRearrangeOfTopElementsAfterOverflowSelectionChanged(selectedOverflowItemIndex))
@@ -6349,22 +6371,22 @@ winrt::IndexPath NavigationView::SearchEntireTreeForIndexPath(const winrt::Items
                 // RecyclePool never records a false owner panel that does not contain this element.
                 const auto dataGenBefore = m_topDataProviderChangeGeneration;
                 winrt::IndexPath foundPath{ nullptr };
-                if (auto const container = ResolveContainerForItem(itemData))
+                if (auto const temporaryContainer = ResolveContainerForItem(itemData))
                 {
                     bool assignedDataContext = false;
-                    auto recycleTemp = gsl::finally([this, container, &assignedDataContext]()
+                    auto recycleTemp = gsl::finally([this, temporaryContainer, &assignedDataContext]()
                     {
                         if (assignedDataContext)
                         {
-                            if (auto const fe = container.try_as<winrt::FrameworkElement>())
+                            if (auto const fe = temporaryContainer.try_as<winrt::FrameworkElement>())
                             {
                                 fe.DataContext(nullptr);
                             }
                         }
-                        RecycleContainer(container);
+                        RecycleContainer(temporaryContainer);
                     });
 
-                    if (auto const nvi = container.try_as<winrt::NavigationViewItem>())
+                    if (auto const nvi = temporaryContainer.try_as<winrt::NavigationViewItem>())
                     {
                         if (auto extension = CachedVisualTreeHelpers::GetDataTemplateComponent(nvi))
                         {
@@ -6381,7 +6403,7 @@ winrt::IndexPath NavigationView::SearchEntireTreeForIndexPath(const winrt::Items
                                 nextPhase = phaseOut;
                             }
                         }
-                        else if (container != itemData)
+                        else if (temporaryContainer != itemData)
                         {
                             auto dataContext = itemData;
                             if (auto const itemAsFE = itemData.try_as<winrt::FrameworkElement>())
