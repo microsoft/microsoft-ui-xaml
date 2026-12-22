@@ -225,6 +225,8 @@ steps:
       }
       nuget install $env:LkgVcToolsName -version $env:LkgVcToolsVersion -source $(WinUILKGCompilerFeedUri) -ConfigFile $(Build.SourcesDirectory)\nuget.config
     displayName: Install native compiler override
+    # Without an override, Directory.Build.props leaves the image's own compiler in place.
+    condition: and(succeeded(), ne(variables['compilerOverridePackageName'], ''))
 
   # Inject the Azure Maps token into the MapControl test page. Standalone only — the MapControl
   # test page is part of MUXControls.sln test infra which monobuild does NOT build (gated by IsMonobuild).

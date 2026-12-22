@@ -44,6 +44,8 @@ public:
         _Out_ std::chrono::milliseconds& frameDelay
         ) override;
 
+    void ReleaseRetainedResources() override;
+
     static _Check_return_ HRESULT CreateDeltaFrameSource(
         _In_ const wrl::ComPtr<IWICBitmapDecoder>& spBitmapDecoder,
         int frameIndex,

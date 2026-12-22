@@ -43,14 +43,6 @@ namespace System.Windows.Markup
         }
 
         /// <summary>
-        ///  The XAML compiler never evaluates markup extensions: reflecting over the static members of an arbitrary type isn't Native AOT compatible.
-        /// </summary>
-        public override object ProvideValue(IServiceProvider serviceProvider)
-        {
-            throw new NotSupportedException();
-        }
-
-        /// <summary>
         ///  The static field or property represented by a string.  This string is
         ///  of the format Prefix:ClassName.FieldOrPropertyName.  The Prefix is 
         ///  optional, and refers to the XML prefix in a Xaml file.

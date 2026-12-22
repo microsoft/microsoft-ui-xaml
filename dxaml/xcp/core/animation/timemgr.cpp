@@ -410,6 +410,11 @@ Cleanup:
     m_pSnappedTimelineHeadNoRef = nullptr;
     m_processIATargets = FALSE;
 
+    if (!newTimelinesOnly && !tickOnlyTimers)
+    {
+        TraceActiveWUCAnimations();
+    }
+
     RRETURN(hr);
 }
 

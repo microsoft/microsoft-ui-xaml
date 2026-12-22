@@ -1193,13 +1193,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // Opens the flyout for the target; while it opens, moves the command of the given kind (offered by the flyout in its
-        // secondary or primary commands) to the end of the primary commands; then invokes it there and waits until idle.
-        // Verifies that the flyout stays open and, for a command that the flyout itself put in the secondary commands, that
-        // the rebuilt command set has it back there instead of in the primary commands.
+        // secondary or primary commands) to the end of the primary commands and adds a sentinel command; then invokes it there
+        // and waits until idle. Verifies that the flyout stays open, that running the command rebuilt the command set (the
+        // sentinel is gone, wherever the flyout originally placed the command) and, for a command that the flyout itself put
+        // in the secondary commands, that the rebuilt command set has it back there instead of in the primary commands.
         private void ExecuteTextCommandFromPrimaryCommands(TextCommandBarFlyout flyout, FrameworkElement target, StandardUICommandKind kind)
         {
             string openingError = null;
             bool wasSecondary = false;
+            AppBarButton sentinel = null;
             EventHandler<object> onOpening = (s, a) =>
             {
                 // An exception escaping this handler would take down the test host: record the problem, verify on the test thread.
@@ -1214,6 +1216,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     openingError = kind + " is not offered by the flyout.";
                 }
+                sentinel = new AppBarButton() { Label = "Sentinel" };
+                flyout.PrimaryCommands.Add(sentinel);
             };
 
             RunOnUIThread.Execute(() => flyout.Opening += onOpening);
@@ -1227,12 +1231,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
             Verify.IsNull(openingError, "Precondition: " + openingError);
 
-            RunOnUIThread.Execute(() => InvokeButton(FindCommand(flyout.PrimaryCommands, kind)));
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(sentinel != null && flyout.PrimaryCommands.Contains(sentinel), "Precondition: the sentinel command is a primary command.");
+                InvokeButton(FindCommand(flyout.PrimaryCommands, kind));
+            });
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
             {
                 Verify.IsTrue(flyout.IsOpen, "Running " + kind + " from the primary commands does not close the flyout.");
+                Verify.IsFalse(flyout.PrimaryCommands.Contains(sentinel), "Running " + kind + " from the primary commands rebuilds the commands, removing the sentinel command.");
                 if (wasSecondary)
                 {
                     Verify.IsNull(FindCommand(flyout.PrimaryCommands, kind), kind + " is no longer a primary command after the commands were rebuilt.");

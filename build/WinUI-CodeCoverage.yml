@@ -55,6 +55,18 @@ parameters:
 variables:
 - template: AzurePipelinesTemplates\WinUI-Versions.yml
 - template: AzurePipelinesTemplates\WinUI-BuildVariables.yml
+# Use the build image the OneBranch hosts pre-cache instead of the digest pinned in
+# WinUI-BuildVariables.yml. Pulling an un-cached image takes 50-67 minutes, and this pipeline's
+# GitHub App service connection issues a token at job start that expires after 60 minutes, so the
+# checkout that follows the pull fails with "could not read Username for 'https://github.com'".
+- name: WindowsContainerImage
+  value: 'onebranch.azurecr.io/windows/ltsc2025/vse2026:latest'
+# The pin exists because newer images' STL headers reject the LKG compiler override (STL1001). These
+# binaries never ship, so build with the image's own compiler, which always matches its headers.
+- name: compilerOverridePackageName
+  value: ''
+- name: compilerOverrideNupkgVersion
+  value: ''
 - group: WinUITeamKeyVault-Secrets  # This pipeline must be granted access to this group, or
                                     # secret-dependent steps fail.
 - group: WinUI-Variable-Library

@@ -73,6 +73,7 @@ public sealed partial class MainWindow : Window
         CpuPanel.Owner = AppWindow.Id;
         FramesPanel.Source = session;
         DllsPanel.SetSource(session);
+        AnimationsPanel.SetSource(session);
         ObjectsPanel.Source = session;
         LaunchPanel.Source = session;
         CpuPanel.Source = session;

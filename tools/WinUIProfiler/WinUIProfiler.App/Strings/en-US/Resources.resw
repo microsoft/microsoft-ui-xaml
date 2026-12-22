@@ -361,6 +361,41 @@
   <data name="DllsSearch.AutomationProperties.Name" xml:space="preserve"><value>Search DLL paths</value></data>
   <data name="DllsNoMatches" xml:space="preserve"><value>No DLL paths match your search.</value></data>
   <data name="DllsUnavailable" xml:space="preserve"><value>This session file predates DLL load recording.</value></data>
+  <data name="AnimationsTab.Header" xml:space="preserve"><value>Animations</value></data>
+  <data name="AnimationsDescription.Text" xml:space="preserve"><value>The storyboards running now: those whose latest state in the runtime's animation bookkeeping (its StoryboardActivity and AnimationActivity records) is Active, and that no paused, stopped or filling parent storyboard holds, longest running first. They are candidates to investigate, not causes: a storyboard nobody stops is a common cause of a VSync leak, but the bookkeeping doesn't record which storyboard, if any, made the UI thread request a frame. To confirm a candidate, check whether the ticks stop when it's stopped. A running storyboard is observed about once a second. One not observed for over 3 seconds is marked unconfirmed: it may have stopped while the runtime's limits omitted its last records, or it ticks rarely. A selected storyboard's timelines from an earlier run, such as ones removed before it restarted, are marked. Times are in ms from the recording start.</value></data>
+  <data name="AnimationsReadError.Title" xml:space="preserve"><value>Couldn't read the animation bookkeeping</value></data>
+  <data name="AnimationsNoSession" xml:space="preserve"><value>Start or open a recording to see the storyboards running in it.</value></data>
+  <data name="AnimationsNoRecords" xml:space="preserve"><value>This recording has no StoryboardActivity or AnimationActivity records. The WinUI runtime must write them, and the Microsoft-Windows-XAML-Profiler provider must be enabled.</value></data>
+  <data name="AnimationsSummary" xml:space="preserve"><value>{0:N0} of {1:N0} storyboards active at {2} ms ({6:N0} unconfirmed: not observed for over 3 seconds); {3:N0} destroyed while active, without being stopped. {4:N0} timelines. Records omitted by the runtime's limits: {5:N0}.</value></data>
+  <data name="AnimationsActiveHeader" xml:space="preserve"><value>Active storyboards ({0})</value></data>
+  <data name="AnimationsTimelinesHeader" xml:space="preserve"><value>Select a storyboard to see its timelines</value></data>
+  <data name="AnimationsTimelinesFor" xml:space="preserve"><value>Timelines in {0}</value></data>
+  <data name="AnimationsHistoryHeader" xml:space="preserve"><value>Lifecycle</value></data>
+  <data name="AnimationsHistoryFor" xml:space="preserve"><value>Lifecycle of {0}</value></data>
+  <data name="AnimationsActiveList.AutomationProperties.Name" xml:space="preserve"><value>Active storyboards</value></data>
+  <data name="AnimationsTimelineList.AutomationProperties.Name" xml:space="preserve"><value>Timelines in the selected storyboard</value></data>
+  <data name="AnimationsHistoryList.AutomationProperties.Name" xml:space="preserve"><value>Lifecycle of the selected storyboard</value></data>
+  <data name="AnimationsStoryboard.Text" xml:space="preserve"><value>Storyboard</value></data>
+  <data name="AnimationsParent.Text" xml:space="preserve"><value>In</value></data>
+  <data name="AnimationsActiveSince.Text" xml:space="preserve"><value>Active since (ms)</value></data>
+  <data name="AnimationsActiveFor.Text" xml:space="preserve"><value>Active for</value></data>
+  <data name="AnimationsLastObserved.Text" xml:space="preserve"><value>Last observed</value></data>
+  <data name="AnimationsChildren.Text" xml:space="preserve"><value>Children</value></data>
+  <data name="AnimationsIndependent.Text" xml:space="preserve"><value>Independent</value></data>
+  <data name="AnimationsOmitted.Text" xml:space="preserve"><value>Omitted</value></data>
+  <data name="AnimationsTimeline.Text" xml:space="preserve"><value>Timeline</value></data>
+  <data name="AnimationsKind.Text" xml:space="preserve"><value>Kind</value></data>
+  <data name="AnimationsLastOperation.Text" xml:space="preserve"><value>Last operation</value></data>
+  <data name="AnimationsTime.Text" xml:space="preserve"><value>Time (ms)</value></data>
+  <data name="AnimationsSource.Text" xml:space="preserve"><value>Record</value></data>
+  <data name="AnimationsOperation.Text" xml:space="preserve"><value>Operation</value></data>
+  <data name="AnimationsState.Text" xml:space="preserve"><value>State</value></data>
+  <data name="AnimationsAgo" xml:space="preserve"><value>{0} ago</value></data>
+  <data name="AnimationsYes" xml:space="preserve"><value>Yes</value></data>
+  <data name="AnimationsNo" xml:space="preserve"><value>No</value></data>
+  <data name="AnimationsRun" xml:space="preserve"><value>run</value></data>
+  <data name="AnimationsEarlierRun" xml:space="preserve"><value>earlier run</value></data>
+  <data name="AnimationsUnconfirmed" xml:space="preserve"><value>unconfirmed</value></data>
   <data name="OpenSessionFile.Content" xml:space="preserve"><value>Open session file...</value></data>
   <data name="FramesReadError.Title" xml:space="preserve"><value>Could not read the session file</value></data>
   <data name="FramesNoFile" xml:space="preserve"><value>No session file. Connect to a target, open a recorded trace, or open a saved session file.</value></data>
