@@ -246,6 +246,36 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::PeerIdentitySet::Seed(
     return S_OK;
 }
 
+_Check_return_ HRESULT ItemsControlAutomationPeer::PeerIdentitySet::Seed(
+    _In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* peers)
+{
+    UINT count = 0;
+    IFC_RETURN(peers->get_Size(&count));
+    for (UINT index = 0; index < count; ++index)
+    {
+        ctl::ComPtr<xaml_automation_peers::IItemAutomationPeer> peer;
+        IFC_RETURN(peers->GetAt(index, &peer));
+        if (peer)
+        {
+            bool added = false;
+            IFC_RETURN(TryAdd(peer.Get(), added));
+        }
+    }
+    return S_OK;
+}
+
+_Check_return_ HRESULT ItemsControlAutomationPeer::PeerIdentitySet::Contains(_In_ IUnknown* peer, _Out_ bool& contains) const
+{
+    contains = false;
+    if (m_identities)
+    {
+        ctl::ComPtr<IUnknown> identity;
+        IFC_RETURN(peer->QueryInterface(IID_PPV_ARGS(identity.ReleaseAndGetAddressOf())));
+        contains = m_identities->find(identity.Get()) != m_identities->end();
+    }
+    return S_OK;
+}
+
 _Check_return_ HRESULT
 ItemsControlAutomationPeer::GetItemsControlChildrenChildrenHelper(_In_ xaml_controls::IItemsControl* pOwner,
     _In_ wfc::IVector<xaml::UIElement*>* pItemsFromItemsHostPanel,
@@ -1315,9 +1345,9 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::ReleaseItemPeerStorage(
 {
     HRESULT hr = S_OK;
     xaml_automation_peers::IItemAutomationPeer* pItemPeer = NULL;
-    UINT index = 0;
-    BOOLEAN found = FALSE;
+    bool found = false;
     UINT nCount = 0;
+    PeerIdentitySet newChildPeers;
 
     // Releasing our peer may cause this ItemsControlAutomationPeer to be destroyed. Make sure that
     // we don't get destroyed until we're done with the following work, to avoid accessing members
@@ -1329,23 +1359,33 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::ReleaseItemPeerStorage(
         IFC(m_tpItemPeerStorage->get_Size(&nCount));
         if(nCount > 0)
         {
+            // Peers are matched by COM identity. Index the new children once instead of searching them for
+            // every old peer; nothing outside this peer can reach that collection. The pattern storage is searched
+            // as it is at each step, because releasing a peer can run app code that adds peers to it.
+            if(pItemPeerStorage)
+            {
+                IFC(newChildPeers.Seed(pItemPeerStorage));
+            }
+
             for(UINT i = 0; i < nCount; i++)
             {
                 IFC(m_tpItemPeerStorage->GetAt(i, &pItemPeer));
-                if(pItemPeerStorage)
+                if(pItemPeer)
                 {
-                    IFC(pItemPeerStorage->IndexOf(pItemPeer, &index, &found));
+                    IFC(newChildPeers.Contains(pItemPeer, found));
+                    if(!found && m_tpItemPeerStorageForPattern)
+                    {
+                        UINT index = 0;
+                        BOOLEAN foundInPatternStorage = FALSE;
+                        IFC(m_tpItemPeerStorageForPattern->IndexOf(pItemPeer, &index, &foundInPatternStorage));
+                        found = !!foundInPatternStorage;
+                    }
+                    if(!found)
+                    {
+                        static_cast<ItemAutomationPeer*>(pItemPeer)->ReleaseEventsSourceLink();
+                        static_cast<ItemAutomationPeer*>(pItemPeer)->ReleaseItemAndParent();
+                    }
                 }
-                if(!found && m_tpItemPeerStorageForPattern)
-                {
-                    IFC(m_tpItemPeerStorageForPattern->IndexOf(pItemPeer, &index, &found));
-                }
-                if(!found)
-                {
-                    static_cast<ItemAutomationPeer*>(pItemPeer)->ReleaseEventsSourceLink();
-                    static_cast<ItemAutomationPeer*>(pItemPeer)->ReleaseItemAndParent();
-                }
-                found = FALSE;
                 ReleaseInterface(pItemPeer);
             }
         }
@@ -1353,6 +1393,7 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::ReleaseItemPeerStorage(
 
 Cleanup:
     ReleaseInterface(pItemPeer);
+    newChildPeers.Clear();
     m_tpItemPeerStorage.Clear();
     ctl::release_interface_nonull(this);
     RRETURN(hr);
