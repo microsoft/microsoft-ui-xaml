@@ -245,7 +245,8 @@ namespace DirectUI
         bool m_bInitialWindowActivation = true;
         bool m_hasTransparentBackground = false;
         bool m_hasSystemBackdrop = false;
-        bool m_isDwmFrameRenderingDisabled = false;
+        bool m_isFrameHidden = false;
+        bool m_ownsDwmFramePolicy = false;
 
         // Tracks initial placement progress, presenter eligibility, and saving during window destruction.
         // This is separate from native activation and normal/maximized window state.
