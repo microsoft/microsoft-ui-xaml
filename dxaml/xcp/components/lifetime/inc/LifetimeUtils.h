@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include <memory>
+#include <utility>
+
 #include "AutoPeg.h"
 #include "LifetimeExterns.h"
 #include "WeakReferenceSourceNoThreadId.h"
@@ -10,6 +13,20 @@
 
 namespace ctl
 {
+    // Detach the storage before callbacks run so reentrant cleanup cannot iterate or destroy it again.
+    template <typename TCollection, typename TCallback>
+    void for_each_detached(std::unique_ptr<TCollection>& collection, TCallback&& callback)
+    {
+        auto detachedCollection = std::move(collection);
+        if (detachedCollection != nullptr)
+        {
+            for (auto& entry : *detachedCollection)
+            {
+                callback(entry);
+            }
+        }
+    }
+
     // Resolve a weak reference
     template <class T>
     _Check_return_ HRESULT resolve_weakref(_In_ IWeakReference *pWeakRef, _Out_ T*& pStrongRef)

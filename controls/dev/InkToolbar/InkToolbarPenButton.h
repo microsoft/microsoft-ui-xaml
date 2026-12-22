@@ -51,12 +51,18 @@ public:
     winrt::IVector<winrt::Brush> GetHighContrastPalette(int highContrastAdjustment);
     bool IsHighContrast();
 
+    // Called by InkToolbar when the system high-contrast theme changes: rebuilds the high-contrast palette
+    // (when HC is on) and re-selects SelectedBrush from the now-active palette.
+    void RefreshForHighContrast(int highContrastAdjustment);
+
 protected:
     ~InkToolbarPenButton() {}
 
 private:
     // Sets SelectedBrush from the active (normal or high-contrast) palette at the given index (UWP).
     void SetSelectedBrushByIndex(int index);
+    // Sets SelectedBrushIndex and SelectedBrush together from the active palette.
+    void SelectBrushIndex(int index);
     // Pushes the selected color name into AutomationProperties.HelpText (UWP UpdatePenButtonHelpText).
     void UpdatePenButtonHelpText();
     static double RelativeLuminance(winrt::Windows::UI::Color const& c);
@@ -67,6 +73,8 @@ private:
     int m_highContrastModeBrushIndex{ -1 };
     // High-contrast palette (UWP m_highContrastPalette): the contrast-filtered colors shown in HC mode.
     winrt::IVector<winrt::Brush> m_highContrastPalette{ nullptr };
+    // Index of the system color in m_highContrastPalette (always present), -1 if the palette is empty.
+    int m_highContrastSystemColorIndex{ -1 };
     winrt::Windows::UI::ViewManagement::AccessibilitySettings m_accessibilitySettings{ nullptr };
 };
 

@@ -14,16 +14,17 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
         unsigned int size = static_cast<unsigned int>(validVisualStates.size());
         va_list vl;
 
-        // The following warning is for passing a non-trivially-constructible argument to a variable method.  This parameter is not
-        // used so this should not matter.  It just needs to be the last required argument to this function before the optional ones
-        // begin.  The warning is telling us that it will not construct/destruct the parameter.  But it is already constructed so
-        // that does not matter.
-#pragma warning (suppress: 4840)
-        va_start(vl, validVisualStates);
+        va_start(vl, firstState);
+        const wchar_t* expectedState = firstState;
 
         for (unsigned int i = 0; i < size; ++i)
         {
-            VERIFY_IS_TRUE(std::find(validVisualStates.begin(), validVisualStates.end(), va_arg(vl, const wchar_t*)) != validVisualStates.end());
+            VERIFY_IS_TRUE(std::any_of(validVisualStates.begin(), validVisualStates.end(),
+                [expectedState](const wchar_t* actualState) { return std::wcscmp(actualState, expectedState) == 0; }));
+            if (i + 1 < size)
+            {
+                expectedState = va_arg(vl, const wchar_t*);
+            }
         }
 
         va_end(vl);
@@ -130,6 +131,8 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
             VERIFY_SUCCEEDED(DirectUI::Components::VisualStatesHelper::GetValidVisualStatesListViewBaseItem(criteria, validVisualStates));
 
             ValidateStates(validVisualStates, L"Unfocused", L"Normal", L"MultiSelectDisabled", L"SelectionIndicatorDisabled", L"Disabled", L"NoReorderHint", L"NotDragging");
+            VERIFY_ARE_EQUAL(0, std::wcscmp(L"Normal", validVisualStates[3]));
+            VERIFY_ARE_EQUAL(0, std::wcscmp(L"Disabled", validVisualStates[4]));
         }
 
         // unfocused disabled selected
@@ -140,7 +143,27 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
 
             VERIFY_SUCCEEDED(DirectUI::Components::VisualStatesHelper::GetValidVisualStatesListViewBaseItem(criteria, validVisualStates));
 
-            ValidateStates(validVisualStates, L"Unfocused", L"Selected", L"MultiSelectDisabled", L"SelectionIndicatorDisabled", L"Disabled", L"NoReorderHint", L"NotDragging");
+            ValidateStates(validVisualStates, L"Unfocused", L"Selected", L"MultiSelectDisabled", L"SelectionIndicatorDisabled", L"Disabled", L"NoReorderHint", L"NotDragging", L"SelectedDisabled");
+            VERIFY_ARE_EQUAL(0, std::wcscmp(L"Selected", validVisualStates[3]));
+            VERIFY_ARE_EQUAL(0, std::wcscmp(L"Disabled", validVisualStates[4]));
+            VERIFY_ARE_EQUAL(0, std::wcscmp(L"SelectedDisabled", validVisualStates[5]));
+        }
+
+        // A disabled selected drag placeholder must retain priority over the combined state.
+        {
+            DirectUI::Components::VisualStatesHelper::ListViewBaseItemVisualStatesCriteria criteria;
+            criteria.isSelected = true;
+            criteria.isDragging = true;
+            criteria.isInsideListView = true;
+            criteria.isItemDragPrimary = true;
+            criteria.isDragVisualCaptured = true;
+            criteria.canReorder = true;
+
+            VERIFY_SUCCEEDED(DirectUI::Components::VisualStatesHelper::GetValidVisualStatesListViewBaseItem(criteria, validVisualStates));
+
+            ValidateStates(validVisualStates, L"Unfocused", L"MultiSelectDisabled", L"SelectionIndicatorDisabled", L"Selected", L"Disabled", L"SelectedDisabled", L"NoReorderHint", L"ReorderedPlaceholder");
+            VERIFY_ARE_EQUAL(0, std::wcscmp(L"SelectedDisabled", validVisualStates[5]));
+            VERIFY_ARE_EQUAL(0, std::wcscmp(L"ReorderedPlaceholder", validVisualStates.back()));
         }
 
         // focused normal
@@ -238,7 +261,7 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
 
             VERIFY_SUCCEEDED(DirectUI::Components::VisualStatesHelper::GetValidVisualStatesListViewBaseItem(criteria, validVisualStates));
 
-            ValidateStates(validVisualStates, L"Unfocused", L"Selected", L"MultiSelectEnabled", L"SelectionIndicatorDisabled", L"Disabled", L"NoReorderHint", L"NotDragging");
+            ValidateStates(validVisualStates, L"Unfocused", L"Selected", L"MultiSelectEnabled", L"SelectionIndicatorDisabled", L"Disabled", L"NoReorderHint", L"NotDragging", L"SelectedDisabled");
         }
 
         // indicator-select unfocused normal
@@ -286,7 +309,7 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
 
             VERIFY_SUCCEEDED(DirectUI::Components::VisualStatesHelper::GetValidVisualStatesListViewBaseItem(criteria, validVisualStates));
 
-            ValidateStates(validVisualStates, L"Unfocused", L"Selected", L"MultiSelectDisabled", L"Disabled", L"NoReorderHint", L"NotDragging", L"SelectionIndicatorEnabled");
+            ValidateStates(validVisualStates, L"Unfocused", L"Selected", L"MultiSelectDisabled", L"Disabled", L"NoReorderHint", L"NotDragging", L"SelectionIndicatorEnabled", L"SelectedDisabled");
         }
 
         // enabled selected dragging primary

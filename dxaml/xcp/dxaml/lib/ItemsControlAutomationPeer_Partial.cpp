@@ -211,11 +211,78 @@ Cleanup:
     RRETURN(hr);
 }
 
+_Check_return_ HRESULT ItemsControlAutomationPeer::PeerIdentitySet::TryAdd(_In_ IUnknown* peer, _Out_ bool& added)
+{
+    added = false;
+    ctl::ComPtr<IUnknown> identity;
+    IFC_RETURN(peer->QueryInterface(IID_PPV_ARGS(identity.ReleaseAndGetAddressOf())));
+
+    // Table allocations use the component's existing fail-fast allocator.
+    if (!m_identities)
+    {
+        m_identities.emplace();
+    }
+    auto key = identity.Get();
+    added = m_identities->try_emplace(key, std::move(identity)).second;
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ItemsControlAutomationPeer::PeerIdentitySet::Seed(
+    _In_ wfc::IVector<xaml_automation_peers::AutomationPeer*>* peers)
+{
+    UINT count = 0;
+    IFC_RETURN(peers->get_Size(&count));
+    for (UINT index = 0; index < count; ++index)
+    {
+        ctl::ComPtr<xaml_automation_peers::IAutomationPeer> peer;
+        IFC_RETURN(peers->GetAt(index, &peer));
+        if (peer)
+        {
+            bool added = false;
+            IFC_RETURN(TryAdd(peer.Get(), added));
+        }
+    }
+    return S_OK;
+}
+
+_Check_return_ HRESULT ItemsControlAutomationPeer::PeerIdentitySet::Seed(
+    _In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* peers)
+{
+    UINT count = 0;
+    IFC_RETURN(peers->get_Size(&count));
+    for (UINT index = 0; index < count; ++index)
+    {
+        ctl::ComPtr<xaml_automation_peers::IItemAutomationPeer> peer;
+        IFC_RETURN(peers->GetAt(index, &peer));
+        if (peer)
+        {
+            bool added = false;
+            IFC_RETURN(TryAdd(peer.Get(), added));
+        }
+    }
+    return S_OK;
+}
+
+_Check_return_ HRESULT ItemsControlAutomationPeer::PeerIdentitySet::Contains(_In_ IUnknown* peer, _Out_ bool& contains) const
+{
+    contains = false;
+    if (m_identities)
+    {
+        ctl::ComPtr<IUnknown> identity;
+        IFC_RETURN(peer->QueryInterface(IID_PPV_ARGS(identity.ReleaseAndGetAddressOf())));
+        contains = m_identities->find(identity.Get()) != m_identities->end();
+    }
+    return S_OK;
+}
+
 _Check_return_ HRESULT
 ItemsControlAutomationPeer::GetItemsControlChildrenChildrenHelper(_In_ xaml_controls::IItemsControl* pOwner,
     _In_ wfc::IVector<xaml::UIElement*>* pItemsFromItemsHostPanel,
     _In_ UINT nCount,
-    _In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* pNewChildrenCollection)
+    _In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* pNewChildrenCollection,
+    _Inout_ PeerIdentitySet& peerIdentities,
+    _Inout_ ItemPeerLookup& itemPeerLookup)
 {
     HRESULT hr = S_OK;
     xaml_automation_peers::IItemAutomationPeer* pItemPeer = NULL;
@@ -234,7 +301,7 @@ ItemsControlAutomationPeer::GetItemsControlChildrenChildrenHelper(_In_ xaml_cont
 
         if(pItem != NULL)
         {
-            IFC(GetItemPeerFromChildrenCache(pItem, &pItemPeer));
+            IFC(itemPeerLookup.Find(pItem, &pItemPeer));
             if(!pItemPeer)
             {
                 BOOLEAN bFoundInCache = FALSE;
@@ -252,7 +319,12 @@ ItemsControlAutomationPeer::GetItemsControlChildrenChildrenHelper(_In_ xaml_cont
                 {
                     IFC(ctl::do_query_interface(pItemPeerAsAP, pItemPeer));
                     IFC(static_cast<AutomationPeer*>(pContainerItemPeer)->put_EventsSource(pItemPeerAsAP));
-                    IFC(pNewChildrenCollection->Append(pItemPeer));
+                    bool added = false;
+                    IFC(peerIdentities.TryAdd(pItemPeer, added));
+                    if (added)
+                    {
+                        IFC(pNewChildrenCollection->Append(pItemPeer));
+                    }
                 }
             }
         }
@@ -275,7 +347,10 @@ Cleanup:
     RRETURN(hr);
 }
 
-_Check_return_ HRESULT ItemsControlAutomationPeer::GetModernItemsControlChildrenChildrenHelper(_In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* pNewChildrenCollection)
+_Check_return_ HRESULT ItemsControlAutomationPeer::GetModernItemsControlChildrenChildrenHelper(
+    _In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* pNewChildrenCollection,
+    _Inout_ PeerIdentitySet& peerIdentities,
+    _Inout_ ItemPeerLookup& itemPeerLookup)
 {
     HRESULT hr = S_OK;
     INT firstCacheIndex = -1;
@@ -284,7 +359,6 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::GetModernItemsControlChildren
     ctl::ComPtr<IInspectable> spItemAsInspectable;
     ctl::ComPtr<xaml_automation_peers::IItemAutomationPeer> spItemPeer;
 
-    ctl::ComPtr<xaml_automation_peers::IAutomationPeer> spItemPeerAsAP;
     ctl::ComPtr<xaml_automation_peers::IAutomationPeer> spContainerItemPeer;
     ctl::ComPtr<IModernCollectionBasePanel> spModernPanel;
     ctl::ComPtr<xaml_controls::IPanel> spItemsHostPanel;
@@ -311,7 +385,7 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::GetModernItemsControlChildren
                 IFC(spOwnerAsItemsControl.Cast<ItemsControl>()->GetItemOrContainerFromContainer(spItemContainerAsDO.Get(), &spItemAsInspectable));
                 if (spItemAsInspectable)
                 {
-                    IFC(GetItemPeerFromChildrenCache(spItemAsInspectable.Get(), &spItemPeer));
+                    IFC(itemPeerLookup.Find(spItemAsInspectable.Get(), &spItemPeer));
                     if (!spItemPeer)
                     {
                         BOOLEAN bFoundInCache = FALSE;
@@ -323,12 +397,19 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::GetModernItemsControlChildren
                     }
                     if (spItemPeer)
                     {
-                        IFC(spItemPeer.Cast<ItemAutomationPeer>()->GetContainerPeer(&spContainerItemPeer));
+                        IFC(GetContainerPeerForRealizedContainer(spItemPeer.Cast<ItemAutomationPeer>(), spItemContainerAsDO.Get(), &spContainerItemPeer));
                         if (spContainerItemPeer)
                         {
-                            IFC(spItemPeer.As(&spItemPeerAsAP));
-                            IFC(spContainerItemPeer.Cast<AutomationPeer>()->put_EventsSource(spItemPeerAsAP.Get()));
-                            IFC(pNewChildrenCollection->Append(spItemPeer.Get()));
+                            // Reused data peers must not appear twice in the sibling chain. Only the container where
+                            // a peer is first published forwards to it; LinkContainerPeer remembers that container so
+                            // that releasing the peer clears the link.
+                            bool added = false;
+                            IFC(peerIdentities.TryAdd(spItemPeer.Get(), added));
+                            if (added)
+                            {
+                                IFC(spItemPeer.Cast<ItemAutomationPeer>()->LinkContainerPeer(spContainerItemPeer.Get()));
+                                IFC(pNewChildrenCollection->Append(spItemPeer.Get()));
+                            }
                         }
                     }
                 }
@@ -365,6 +446,8 @@ ItemsControlAutomationPeer::GetItemsControlChildrenChildren(
         {
             ctl::ComPtr<IModernCollectionBasePanel> spModernPanel;
             ctl::ComPtr<TrackerCollection<xaml::Automation::Peers::ItemAutomationPeer*>> spNewChildrenCollection;
+            PeerIdentitySet peerIdentities;
+            ItemPeerLookup itemPeerLookup(this);
 
             IFC_RETURN(ctl::make(&spNewChildrenCollection));
 
@@ -398,7 +481,7 @@ ItemsControlAutomationPeer::GetItemsControlChildrenChildren(
                                 }
                             }
                         }
-                        IFC_RETURN(GetModernItemsControlChildrenChildrenHelper(spNewChildrenCollection.Get()));
+                        IFC_RETURN(GetModernItemsControlChildrenChildrenHelper(spNewChildrenCollection.Get(), peerIdentities, itemPeerLookup));
                     }
                 }
                 else
@@ -440,7 +523,7 @@ ItemsControlAutomationPeer::GetItemsControlChildrenChildren(
                                         IFC_RETURN(spGroupItemItemsFromItemsHostPanel.Get()->get_Size(&nGroupItemCount));
 
                                         IFC_RETURN(GetItemsControlChildrenChildrenHelper(spGroupItemIItemsControl.Cast<ItemsControl>(), spGroupItemItemsFromItemsHostPanel.Get(),
-                                            nGroupItemCount, spNewChildrenCollection.Get()));
+                                            nGroupItemCount, spNewChildrenCollection.Get(), peerIdentities, itemPeerLookup));
 
                                     }
                                 }
@@ -455,7 +538,7 @@ ItemsControlAutomationPeer::GetItemsControlChildrenChildren(
                 if (spModernPanel)
                 {
                     UINT nItems = 0;
-                    IFC_RETURN(GetModernItemsControlChildrenChildrenHelper(spNewChildrenCollection.Get()));
+                    IFC_RETURN(GetModernItemsControlChildrenChildrenHelper(spNewChildrenCollection.Get(), peerIdentities, itemPeerLookup));
                     IFC_RETURN(spNewChildrenCollection->get_Size(&nItems));
 
                     for (UINT idx = 0; idx < nItems; idx++)
@@ -486,7 +569,7 @@ ItemsControlAutomationPeer::GetItemsControlChildrenChildren(
                         {
                             ctl::ComPtr<xaml::Automation::Peers::IItemAutomationPeer> spItemPeer;
 
-                            IFC_RETURN(GetItemPeerFromChildrenCache(spItem.Get(), &spItemPeer));
+                            IFC_RETURN(itemPeerLookup.Find(spItem.Get(), &spItemPeer));
                             if(!spItemPeer)
                             {
                                 BOOLEAN bFoundInCache = FALSE;
@@ -508,8 +591,13 @@ ItemsControlAutomationPeer::GetItemsControlChildrenChildren(
                                     ctl::ComPtr<xaml::Automation::Peers::IAutomationPeer> spItemPeerAsAP;
                                     IFC_RETURN(spItemPeer.As(&spItemPeerAsAP));
                                     IFC_RETURN(pContainerItemPeer.Cast<AutomationPeer>()->put_EventsSource(spItemPeerAsAP.Get()));
-                                    IFC_RETURN(pAPChildren->Append(spItemPeerAsAP.Get()));
-                                    IFC_RETURN(spNewChildrenCollection->Append(spItemPeer.Get()));
+                                    bool added = false;
+                                    IFC_RETURN(peerIdentities.TryAdd(spItemPeer.Get(), added));
+                                    if (added)
+                                    {
+                                        IFC_RETURN(pAPChildren->Append(spItemPeerAsAP.Get()));
+                                        IFC_RETURN(spNewChildrenCollection->Append(spItemPeer.Get()));
+                                    }
                                 }
                             }
                         }
@@ -517,6 +605,7 @@ ItemsControlAutomationPeer::GetItemsControlChildrenChildren(
                 }
             }
 
+            itemPeerLookup.Clear();
             IFC_RETURN(ReleaseItemPeerStorage(spNewChildrenCollection.Get()));
 
             SetPtrValue(m_tpItemPeerStorage, std::move(spNewChildrenCollection));
@@ -950,6 +1039,172 @@ Cleanup:
     RRETURN(hr);
 }
 
+_Check_return_ HRESULT ItemsControlAutomationPeer::ItemPeerLookup::Find(
+    _In_ IInspectable* item,
+    _Outptr_result_maybenull_ xaml_automation_peers::IItemAutomationPeer** peer)
+{
+    *peer = nullptr;
+
+    ctl::ComPtr<wf::IPropertyValue> itemAsPropertyValue;
+    itemAsPropertyValue.Attach(ctl::get_property_value(item));
+    if (!m_useIndex || itemAsPropertyValue)
+    {
+        IFC_RETURN(m_owner->GetItemPeerFromChildrenCache(item, peer));
+        return S_OK;
+    }
+
+    // QueryInterface can run app code, so resolve the item's identity before reading the storage.
+    auto identity = ctl::query_interface_cast<IUnknown>(item);
+
+    // The storage is only replaced, cleared or appended to. A different collection, including one installed by a
+    // reentrant enumeration, is indexed anew; peers appended to the indexed collection are indexed when needed.
+    auto liveStorage = m_owner->m_tpItemPeerStorage.Get();
+    UINT count = 0;
+    if (liveStorage)
+    {
+        IFC_RETURN(liveStorage->get_Size(&count));
+    }
+    if (liveStorage != m_indexedStorage.Get() || count < m_indexedCount)
+    {
+        Clear();
+
+        // Releasing the old index can run app code that replaces the storage again, so read it afterwards.
+        m_indexedStorage = m_owner->m_tpItemPeerStorage.Get();
+        count = 0;
+        if (m_indexedStorage)
+        {
+            IFC_RETURN(m_indexedStorage->get_Size(&count));
+        }
+    }
+
+    // A reference item equals another item only when both are the same object. The index holds the first peer of
+    // each item among the peers indexed so far, which is a prefix of the storage, so a hit is the first match.
+    auto found = m_peersByItem.find(identity.Get());
+    if (found != m_peersByItem.end())
+    {
+        IFC_RETURN(found->second.second.CopyTo(peer));
+        return S_OK;
+    }
+
+    IFC_RETURN(IndexPeersUntil(identity.Get(), count, peer));
+
+    // Indexing queries the peers' items, which can run app code. If that replaced the storage, or extended it before
+    // the item was found, answer from the live storage with the ordered search instead.
+    auto storageAfterIndexing = m_owner->m_tpItemPeerStorage.Get();
+    UINT countAfterIndexing = 0;
+    if (storageAfterIndexing)
+    {
+        IFC_RETURN(storageAfterIndexing->get_Size(&countAfterIndexing));
+    }
+    if (storageAfterIndexing != m_indexedStorage.Get() || (!*peer && countAfterIndexing > count))
+    {
+        ReleaseInterface(*peer);
+        IFC_RETURN(m_owner->GetItemPeerFromChildrenCache(item, peer));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ItemsControlAutomationPeer::ItemPeerLookup::IndexPeersUntil(
+    _In_ IUnknown* itemIdentity,
+    UINT count,
+    _Outptr_result_maybenull_ xaml_automation_peers::IItemAutomationPeer** peer)
+{
+    *peer = nullptr;
+
+    // Like the ordered search, stop at the first peer for the item, so later lookups resume where this one ended.
+    while (m_indexedCount < count && !*peer)
+    {
+        ctl::ComPtr<xaml_automation_peers::IItemAutomationPeer> itemPeer;
+        ctl::ComPtr<IInspectable> itemFromPeer;
+        IFC_RETURN(m_indexedStorage->GetAt(m_indexedCount, &itemPeer));
+        if (itemPeer)
+        {
+            IFC_RETURN(itemPeer.Cast<ItemAutomationPeer>()->get_Item(&itemFromPeer));
+        }
+        ++m_indexedCount;
+
+        if (itemFromPeer)
+        {
+            auto identity = ctl::query_interface_cast<IUnknown>(itemFromPeer.Get());
+            auto key = identity.Get();
+            // The first peer for an item wins.
+            auto entry = m_peersByItem.try_emplace(key, std::move(identity), std::move(itemPeer)).first;
+            if (key == itemIdentity)
+            {
+                IFC_RETURN(entry->second.second.CopyTo(peer));
+            }
+        }
+    }
+
+    return S_OK;
+}
+
+void ItemsControlAutomationPeer::ItemPeerLookup::Clear() noexcept
+{
+    m_peersByItem.clear();
+    m_indexedStorage = nullptr;
+    m_indexedCount = 0;
+}
+
+// pRealizedContainer was just enumerated from the owner's items host. While it holds pItemPeer's item (before and after
+// its peer is created), use it instead of resolving the item back to a container, which compares the item with every
+// realized container. Otherwise fall back to that resolution.
+// Callers link only the container where a peer is first published in a walk, through
+// ItemAutomationPeer::LinkContainerPeer, which remembers it so that releasing the peer clears that link even where the
+// reverse lookup finds another container (an item repeated across groups) or none (a recycled container).
+_Check_return_ HRESULT ItemsControlAutomationPeer::GetContainerPeerForRealizedContainer(
+    _In_ ItemAutomationPeer* pItemPeer,
+    _In_ xaml::IDependencyObject* pRealizedContainer,
+    _Outptr_result_maybenull_ xaml_automation_peers::IAutomationPeer** ppContainerPeer)
+{
+    *ppContainerPeer = nullptr;
+
+    ctl::ComPtr<xaml_automation_peers::IItemsControlAutomationPeer> spItemPeerParent;
+    IFC_RETURN(pItemPeer->get_ItemsControlAutomationPeer(&spItemPeerParent));
+
+    if (spItemPeerParent.Cast<ItemsControlAutomationPeer>() == this)
+    {
+        ctl::ComPtr<xaml::IUIElement> spOwner;
+        IFC_RETURN(get_Owner(&spOwner));
+
+        // App code can change what the container holds: creating the item peer runs before this call, and creating the
+        // container's peer below can run the container's OnCreateAutomationPeer. Check before and after.
+        auto containerHoldsPeerItem = [&](bool& holdsItem) -> HRESULT
+        {
+            holdsItem = false;
+            ctl::ComPtr<IInspectable> spItemFromPeer;
+            IFC_RETURN(pItemPeer->get_Item(&spItemFromPeer));
+            if (spItemFromPeer)
+            {
+                ctl::ComPtr<IInspectable> spItemFromContainer;
+                IFC_RETURN(spOwner.Cast<ItemsControl>()->GetItemOrContainerFromContainer(pRealizedContainer, &spItemFromContainer));
+                IFC_RETURN(PropertyValue::AreEqual(spItemFromContainer.Get(), spItemFromPeer.Get(), &holdsItem));
+            }
+            return S_OK;
+        };
+
+        bool holdsItem = false;
+        IFC_RETURN(containerHoldsPeerItem(holdsItem));
+        if (holdsItem)
+        {
+            ctl::ComPtr<xaml::IUIElement> spContainer;
+            ctl::ComPtr<xaml_automation_peers::IAutomationPeer> spContainerPeer;
+            IFC_RETURN(ctl::do_query_interface(spContainer, pRealizedContainer));
+            IFC_RETURN(ItemAutomationPeer::GetContainerPeerFromContainer(spContainer.Get(), &spContainerPeer));
+            IFC_RETURN(containerHoldsPeerItem(holdsItem));
+            if (holdsItem)
+            {
+                *ppContainerPeer = spContainerPeer.Detach();
+                return S_OK;
+            }
+        }
+    }
+
+    IFC_RETURN(pItemPeer->GetContainerPeer(ppContainerPeer));
+    return S_OK;
+}
+
 _Check_return_ HRESULT ItemsControlAutomationPeer::CreateItemAutomationPeerImpl(_In_ IInspectable* item, _Outptr_ xaml_automation_peers::IItemAutomationPeer** returnValue)
 {
     *returnValue = nullptr;
@@ -1193,6 +1448,39 @@ Cleanup:
     RRETURN(hr);
 }
 
+// Returns whether both collections hold the same peers in the same order.
+static _Check_return_ HRESULT HasSamePeerSequence(
+    _In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* first,
+    _In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* second,
+    _Out_ bool& same)
+{
+    same = false;
+
+    UINT firstCount = 0;
+    UINT secondCount = 0;
+    IFC_RETURN(first->get_Size(&firstCount));
+    IFC_RETURN(second->get_Size(&secondCount));
+    if (firstCount != secondCount)
+    {
+        return S_OK;
+    }
+
+    for (UINT i = 0; i < firstCount; ++i)
+    {
+        ctl::ComPtr<xaml_automation_peers::IItemAutomationPeer> firstPeer;
+        ctl::ComPtr<xaml_automation_peers::IItemAutomationPeer> secondPeer;
+        IFC_RETURN(first->GetAt(i, &firstPeer));
+        IFC_RETURN(second->GetAt(i, &secondPeer));
+        if (firstPeer.Get() != secondPeer.Get())
+        {
+            return S_OK;
+        }
+    }
+
+    same = true;
+    return S_OK;
+}
+
 // We have to release the Item from ItemAPs if only m_pItemPeerStorage was referring to ItemAPs in this object.
 // so as we break the circular chain, but we don't want to release those items if we are referring to them otherwise
 // within this object. So we basically call this methode when we want to release m_pItemPeerStorage. pItemPeerStorage
@@ -1202,9 +1490,9 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::ReleaseItemPeerStorage(
 {
     HRESULT hr = S_OK;
     xaml_automation_peers::IItemAutomationPeer* pItemPeer = NULL;
-    UINT index = 0;
-    BOOLEAN found = FALSE;
+    bool found = false;
     UINT nCount = 0;
+    PeerIdentitySet newChildPeers;
 
     // Releasing our peer may cause this ItemsControlAutomationPeer to be destroyed. Make sure that
     // we don't get destroyed until we're done with the following work, to avoid accessing members
@@ -1216,23 +1504,45 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::ReleaseItemPeerStorage(
         IFC(m_tpItemPeerStorage->get_Size(&nCount));
         if(nCount > 0)
         {
+            // Rebuilding the children of an unchanged list yields the same peers in the same order,
+            // which retains every old peer.
+            if(pItemPeerStorage)
+            {
+                bool samePeers = false;
+                IFC(HasSamePeerSequence(m_tpItemPeerStorage.Get(), pItemPeerStorage, samePeers));
+                if(samePeers)
+                {
+                    goto Cleanup;
+                }
+            }
+
+            // Peers are matched by COM identity. Index the new children once instead of searching them for
+            // every old peer; nothing outside this peer can reach that collection. The pattern storage is searched
+            // as it is at each step, because releasing a peer can run app code that adds peers to it.
+            if(pItemPeerStorage)
+            {
+                IFC(newChildPeers.Seed(pItemPeerStorage));
+            }
+
             for(UINT i = 0; i < nCount; i++)
             {
                 IFC(m_tpItemPeerStorage->GetAt(i, &pItemPeer));
-                if(pItemPeerStorage)
+                if(pItemPeer)
                 {
-                    IFC(pItemPeerStorage->IndexOf(pItemPeer, &index, &found));
+                    IFC(newChildPeers.Contains(pItemPeer, found));
+                    if(!found && m_tpItemPeerStorageForPattern)
+                    {
+                        UINT index = 0;
+                        BOOLEAN foundInPatternStorage = FALSE;
+                        IFC(m_tpItemPeerStorageForPattern->IndexOf(pItemPeer, &index, &foundInPatternStorage));
+                        found = !!foundInPatternStorage;
+                    }
+                    if(!found)
+                    {
+                        static_cast<ItemAutomationPeer*>(pItemPeer)->ReleaseEventsSourceLink();
+                        static_cast<ItemAutomationPeer*>(pItemPeer)->ReleaseItemAndParent();
+                    }
                 }
-                if(!found && m_tpItemPeerStorageForPattern)
-                {
-                    IFC(m_tpItemPeerStorageForPattern->IndexOf(pItemPeer, &index, &found));
-                }
-                if(!found)
-                {
-                    static_cast<ItemAutomationPeer*>(pItemPeer)->ReleaseEventsSourceLink();
-                    static_cast<ItemAutomationPeer*>(pItemPeer)->ReleaseItemAndParent();
-                }
-                found = FALSE;
                 ReleaseInterface(pItemPeer);
             }
         }
@@ -1240,6 +1550,7 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::ReleaseItemPeerStorage(
 
 Cleanup:
     ReleaseInterface(pItemPeer);
+    newChildPeers.Clear();
     m_tpItemPeerStorage.Clear();
     ctl::release_interface_nonull(this);
     RRETURN(hr);

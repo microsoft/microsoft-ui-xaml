@@ -1758,6 +1758,67 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Node mode A(A0,A1),B, Multiple selection; Invoke pattern on A0's peer (what Voice Access "click A0" does).
+        // Expected: ItemInvoked is raised once for A0, the selection does not change, and A0 has Keyboard focus so its
+        //   focus rectangle is drawn. A following Space then toggles A0's selection on the visible item (ADO 62851374).
+        // Failure means: TreeViewItemAutomationPeer's Invoke pattern leaves the invoked item with Pointer focus (no focus
+        //   rectangle), or no longer forwards to the ListView invoke (ItemInvoked/selection behavior changed).
+        [TestMethod]
+        public void TreeViewItemPeerInvokeGivesKeyboardFocus()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = CreateLaidOutTreeView(out var nodeA, out var nodeA0, out var nodeA1, out var nodeB);
+                treeView.SelectionMode = TreeViewSelectionMode.Multiple;
+                treeView.Expand(nodeA);
+                Content.UpdateLayout();
+
+                var invoked = new List<object>();
+                treeView.ItemInvoked += (sender, args) => invoked.Add(args.InvokedItem);
+
+                var invokeProvider = GetItemPeer(treeView, nodeA0).GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+                Verify.IsNotNull(invokeProvider, "TreeViewItem peer should expose the Invoke pattern");
+                invokeProvider.Invoke();
+
+                var container = treeView.ContainerFromNode(nodeA0) as TreeViewItem;
+                Verify.AreEqual(1, invoked.Count, "ItemInvoked should be raised once");
+                Verify.AreEqual(nodeA0, invoked[0]);
+                Verify.AreEqual(0, treeView.SelectedNodes.Count, "Invoke should not change the selection");
+                Verify.AreEqual(FocusState.Keyboard, container.FocusState, "The invoked item should have Keyboard focus");
+            });
+        }
+
+        // Scenario: Node mode A(A0,A1),B, Multiple selection, with an ItemInvoked handler that moves focus to a Button
+        //   outside the TreeView; Invoke pattern on B's peer.
+        // Expected: the Button keeps focus; B is not focused.
+        // Failure means: the TreeViewItem Invoke pattern takes focus back after the app's ItemInvoked handler moved it.
+        [TestMethod]
+        public void TreeViewItemPeerInvokeKeepsFocusMovedByItemInvoked()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView() { Width = 400, Height = 300, SelectionMode = TreeViewSelectionMode.Multiple };
+                var nodeA = new TreeViewNode() { Content = "A" };
+                var nodeB = new TreeViewNode() { Content = "B" };
+                treeView.RootNodes.Add(nodeA);
+                treeView.RootNodes.Add(nodeB);
+                var otherButton = new Button() { Content = "Other" };
+                var panel = new StackPanel();
+                panel.Children.Add(otherButton);
+                panel.Children.Add(treeView);
+                Content = panel;
+                Content.UpdateLayout();
+
+                treeView.ItemInvoked += (sender, args) => otherButton.Focus(FocusState.Programmatic);
+
+                var invokeProvider = GetItemPeer(treeView, nodeB).GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+                invokeProvider.Invoke();
+
+                Verify.AreNotEqual(FocusState.Unfocused, otherButton.FocusState, "The Button focused by ItemInvoked should keep focus");
+                Verify.AreEqual(FocusState.Unfocused, (treeView.ContainerFromNode(nodeB) as TreeViewItem).FocusState);
+            });
+        }
+
         // Scenario: Node mode A(A0,A1),B, Multiple selection; AddToSelection on A and B, RemoveFromSelection on A.
         // Expected: SelectedNodes contains A and B, both IsSelected; after removal only B remains selected.
         // Failure means: TreeViewItemAutomationPeer::AddToSelection/RemoveFromSelection (UpdateSelection) no
@@ -3246,6 +3307,59 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Content mode (item template TreeViewItem with ItemsSource and Content bindings, no IsExpanded
+        //   binding), items 0(0.0,0.1,0.2) and 1; the app expands RootNodes[0] in TreeView.Loaded, after the rows'
+        //   templates were applied.
+        // Expected: after the dispatcher runs, RootNodes[0] is still expanded and the list shows 5 rows.
+        // Failure means: TreeViewItem::OnApplyTemplate again queues a copy of the row's IsExpanded (false, equal to the
+        //   node's at that time) to the node; it runs after Loaded and collapses the node that the app expanded.
+        [TestMethod]
+        public void TreeViewContentModeNodeExpandedInLoadedStaysExpanded()
+        {
+            TreeView treeView = null;
+            bool expandedInLoaded = false;
+            bool rowExistedInLoaded = false;
+            RunOnUIThread.Execute(() =>
+            {
+                var item0 = new TreeViewItemSource() { Content = "0" };
+                item0.Children.Add(new TreeViewItemSource() { Content = "0.0" });
+                item0.Children.Add(new TreeViewItemSource() { Content = "0.1" });
+                item0.Children.Add(new TreeViewItemSource() { Content = "0.2" });
+                var data = new ObservableCollection<TreeViewItemSource>() { item0, new TreeViewItemSource() { Content = "1" } };
+
+                treeView = XamlReader.Load(@"
+                    <TreeView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                              Width='400' Height='400' ItemsSource='{Binding}'>
+                        <TreeView.ItemTemplate>
+                            <DataTemplate>
+                                <TreeViewItem ItemsSource='{Binding Children}' Content='{Binding Content}'/>
+                            </DataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>") as TreeView;
+                treeView.DataContext = data;
+                treeView.Loaded += (sender, args) =>
+                {
+                    rowExistedInLoaded = treeView.ContainerFromNode(treeView.RootNodes[0]) != null;
+                    treeView.RootNodes[0].IsExpanded = true;
+                    expandedInLoaded = true;
+                };
+                // No UpdateLayout here: as in an app, the rows' templates are applied and TreeView.Loaded is raised
+                // in the same frame, before the dispatcher runs work that was queued during that layout.
+                Content = treeView;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(expandedInLoaded, "Loaded was raised");
+                Verify.IsTrue(rowExistedInLoaded, "Precondition: the first row exists when Loaded is raised");
+                var listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+                Verify.IsTrue(treeView.RootNodes[0].IsExpanded, "The node expanded in Loaded stays expanded");
+                Verify.IsFalse(treeView.RootNodes[1].IsExpanded);
+                Verify.AreEqual(5, listControl.Items.Count);
+            });
+        }
+
         // Scenario: Node mode A(A0,A1),B; DropTarget pattern from the list peer with no drag in progress.
         // Expected: DropEffect is ""; DropEffects throws E_NOTIMPL (0x80004001), a documented product gap.
         // Failure means: TreeViewListAutomationPeer::DropEffect/DropEffects changed; if DropEffects is now
@@ -3703,6 +3817,133 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     VerifyRowsAndIndexOf("Clear the children of B", replaced);
                 }
             });
+        }
+
+        // Scenario: Node mode, 140 collapsed roots N0..N139 (N0 has a child), so the rows span 3 of the flat list's storage
+        //           blocks (rows 0-63, 64-127, 128-139). Through the flat list (TreeViewList.ItemsSource): put N0 also in
+        //           row 1 (same block), then also in row 69 (another block), put N1 in row 0 and then in row 1, and write
+        //           back N0 and N69. Then, in the 3-block layout, write N70 to row 130 and then to row 5, and N10 to row 132
+        //           and then to row 80, and write back the original nodes; finally expand N0.
+        // Expected: every write replaces one row in place (one ItemChanged event, same Count). IndexOf returns the FIRST row
+        //           that holds a node, wherever its other rows are (same block, a later block, or an earlier and a later
+        //           block written in either order: N70 -> 5, N10 -> 10), the row of a node that is only in a later block,
+        //           and -1 for a node that was overwritten everywhere. After writing back the original nodes the rows match
+        //           the tree again, IndexOf finds every row, and expanding N0 inserts its child row.
+        // A failure means: ViewModel::IndexOfItem (indexed_list::find_first) does not return the first of several rows, or
+        //           ViewModel::SetAt (indexed_list::replace) leaves stale or missing entries in the row lookup.
+        [TestMethod]
+        public void TreeViewFlatListIndexOfReturnsTheFirstRowOfARepeatedNode()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    const int rootCount = 140;
+                    var roots = Enumerable.Range(0, rootCount).Select(i => MakeNode("N" + i)).ToArray();
+                    roots[0].Children.Add(MakeNode("N0.0"));
+                    var treeView = ShowTreeView(roots);
+                    var flatList = (IList<object>)((TreeViewList)VisualTreeUtils.FindVisualChildByName(treeView, "ListControl")).ItemsSource;
+                    using (var recorder = new FlatListRecorder(treeView))
+                    {
+                        Verify.AreEqual(rootCount, flatList.Count, "Precondition: one row per root");
+                        recorder.VerifyRowsMatchTree("Precondition");
+
+                        void VerifyRow(int row, string expected, string when) =>
+                            Verify.AreEqual(expected, DescribeItem(flatList[row]), $"{when}: row {row}");
+
+                        void VerifyIndexOfEveryRoot(string when)
+                        {
+                            for (int i = 0; i < flatList.Count; i++)
+                            {
+                                int index = flatList.IndexOf(roots[i]);
+                                if (index != i)
+                                {
+                                    Verify.Fail($"{when}: IndexOf(N{i}) is {index}, expected {i}");
+                                    break;
+                                }
+                            }
+                        }
+
+                        flatList[1] = roots[0];
+                        Verify.AreEqual(rootCount, flatList.Count, "N0 in row 1: Count does not change");
+                        VerifyRow(0, "N0", "N0 in row 1");
+                        VerifyRow(1, "N0", "N0 in row 1");
+                        VerifyRow(2, "N2", "N0 in row 1");
+                        Verify.AreEqual(0, flatList.IndexOf(roots[0]), "N0 in rows 0 and 1: IndexOf returns the first row");
+                        Verify.AreEqual(-1, flatList.IndexOf(roots[1]), "N0 in row 1: the overwritten N1 is not found");
+
+                        flatList[69] = roots[0];
+                        VerifyRow(69, "N0", "N0 in row 69");
+                        VerifyRow(68, "N68", "N0 in row 69");
+                        Verify.AreEqual(0, flatList.IndexOf(roots[0]), "N0 in rows 0, 1 and 69: IndexOf returns the first row");
+                        Verify.AreEqual(-1, flatList.IndexOf(roots[69]), "N0 in row 69: the overwritten N69 is not found");
+
+                        flatList[0] = roots[1];
+                        VerifyRow(0, "N1", "N1 in row 0");
+                        Verify.AreEqual(0, flatList.IndexOf(roots[1]), "N1 in row 0: IndexOf finds it");
+                        Verify.AreEqual(1, flatList.IndexOf(roots[0]), "N0 in rows 1 and 69: IndexOf returns row 1");
+
+                        flatList[1] = roots[1];
+                        VerifyRow(1, "N1", "N1 in row 1");
+                        Verify.AreEqual(0, flatList.IndexOf(roots[1]), "N1 in rows 0 and 1: IndexOf returns the first row");
+                        Verify.AreEqual(69, flatList.IndexOf(roots[0]), "N0 only in row 69 (the second block): IndexOf finds it there");
+
+                        flatList[0] = roots[0];
+                        flatList[69] = roots[69];
+                        Verify.AreEqual(rootCount, flatList.Count, "After writing back: Count does not change");
+                        Verify.AreEqual("=1,=69,=0,=1,=0,=69", String.Join(",", recorder.Events), "One ItemChanged event per write, at the written row");
+                        recorder.VerifyRowsMatchTree("After writing back the original nodes");
+                        VerifyIndexOfEveryRoot("After writing back");
+
+                        // Three blocks: a node whose rows are in all three blocks, written in two different orders, so the
+                        // result cannot depend on the order in which the lookup visits the blocks.
+                        flatList[130] = roots[70];
+                        VerifyRow(130, "N70", "N70 in row 130");
+                        Verify.AreEqual(70, flatList.IndexOf(roots[70]), "N70 in rows 70 and 130: IndexOf returns row 70");
+                        Verify.AreEqual(-1, flatList.IndexOf(roots[130]), "N70 in row 130: the overwritten N130 is not found");
+                        flatList[5] = roots[70];
+                        VerifyRow(5, "N70", "N70 in row 5");
+                        Verify.AreEqual(5, flatList.IndexOf(roots[70]), "N70 in rows 5, 70 and 130 (three blocks): IndexOf returns row 5");
+                        Verify.AreEqual(-1, flatList.IndexOf(roots[5]), "N70 in row 5: the overwritten N5 is not found");
+
+                        flatList[132] = roots[10];
+                        VerifyRow(132, "N10", "N10 in row 132");
+                        Verify.AreEqual(10, flatList.IndexOf(roots[10]), "N10 in rows 10 and 132: IndexOf returns row 10");
+                        flatList[80] = roots[10];
+                        VerifyRow(80, "N10", "N10 in row 80");
+                        Verify.AreEqual(10, flatList.IndexOf(roots[10]), "N10 in rows 10, 80 and 132 (three blocks): IndexOf returns row 10");
+                        Verify.AreEqual(-1, flatList.IndexOf(roots[132]), "N10 in row 132: the overwritten N132 is not found");
+                        Verify.AreEqual(-1, flatList.IndexOf(roots[80]), "N10 in row 80: the overwritten N80 is not found");
+
+                        flatList[130] = roots[130];
+                        flatList[5] = roots[5];
+                        flatList[132] = roots[132];
+                        flatList[80] = roots[80];
+                        Verify.AreEqual(rootCount, flatList.Count, "After writing back the three-block rows: Count does not change");
+                        Verify.AreEqual("=1,=69,=0,=1,=0,=69,=130,=5,=132,=80,=130,=5,=132,=80", String.Join(",", recorder.Events),
+                            "One ItemChanged event per write, at the written row (three-block writes included)");
+                        recorder.VerifyRowsMatchTree("After writing back the three-block rows");
+                        VerifyIndexOfEveryRoot("After writing back the three-block rows");
+
+                        roots[0].IsExpanded = true;
+                        Content.UpdateLayout();
+                        Verify.AreEqual(rootCount + 1, flatList.Count, "Expanding N0 adds its child row");
+                        VerifyRow(1, "N0.0", "After expanding N0");
+                        Verify.AreEqual(1, flatList.IndexOf(roots[0].Children[0]), "IndexOf finds N0's child row");
+                        Verify.AreEqual(2, flatList.IndexOf(roots[1]), "IndexOf finds N1 after the inserted row");
+                        recorder.VerifyRowsMatchTree("After expanding N0");
+                    }
+                }
+                catch (Exception e)
+                {
+                    Verify.Fail("Unexpected exception on the UI thread: " + e);
+                }
+                finally
+                {
+                    Content = null;
+                }
+            });
+            IdleSynchronizer.Wait();
         }
 
         // Benchmark. It never fails on timing, and only logs the time in ms, including layout, to collapse and expand a

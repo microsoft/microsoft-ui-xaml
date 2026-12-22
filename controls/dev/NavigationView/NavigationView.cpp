@@ -543,7 +543,7 @@ void NavigationView::OnApplyTemplate()
         winrt::AutomationProperties::SetName(topNavOverflowButton, ResourceAccessor::GetLocalizedStringResource(SR_NavigationOverflowButtonName));
         topNavOverflowButton.Content(box_value(ResourceAccessor::GetLocalizedStringResource(SR_NavigationOverflowButtonText)));
         auto visual = winrt::ElementCompositionPreview::GetElementVisual(topNavOverflowButton);
-        CreateAndAttachHeaderAnimation(visual);
+        CreateAndAttachHeaderAnimation(visual, *this);
 
         auto const toolTip = winrt::ToolTipService::GetToolTip(topNavOverflowButton);
         if (!toolTip)
@@ -1567,10 +1567,10 @@ void NavigationView::OnRootSplitViewSizeChanged(const winrt::IInspectable& /*sen
     UpdateRootSplitViewClip(args.NewSize());
 }
 
-// SplitView's pane transitions give its content its final size and then slide it in with a render transform,
-// so for the first frames of a close the content extends past the SplitView (#10983). Clip RootSplitView
-// horizontally to its own bounds. The rect extends one height above and below so that vertical overflow
-// (e.g. focus visuals at the top/bottom edges) is not cut off.
+// A retemplated or generic.xaml SplitView's pane transitions give its content its final size and then slide it
+// in with a render transform, so for the first frames of a close the content extends past the SplitView (#10983).
+// Clip RootSplitView horizontally to its own bounds. The rect extends one height above and below so that vertical
+// overflow (e.g. focus visuals at the top/bottom edges) is not cut off.
 void NavigationView::UpdateRootSplitViewClip(winrt::Size const& size)
 {
     if (auto splitView = m_rootSplitView.get())
@@ -5559,15 +5559,20 @@ void NavigationView::RaiseDisplayModeChanged(const winrt::NavigationViewDisplayM
     m_displayModeChangedEventSource(*this, *eventArgs);
 }
 
-// This method attaches the series of animations which are fired off dependent upon the amount
-// of space give and the length of the strings involved. It occurs upon re-rendering.
-void NavigationView::CreateAndAttachHeaderAnimation(const winrt::Visual& visual)
+void NavigationView::CreateAndAttachHeaderAnimation(const winrt::Visual& visual, const winrt::NavigationView& navigationView)
 {
-    auto compositor = visual.Compositor();
-    auto cubicFunction = compositor.CreateCubicBezierEasingFunction({ 0.0f, 0.35f }, { 0.15f, 1.0f });
+    const auto compositor = visual.Compositor();
+    // The map and the animation are editable through the visual. Only the keyframe's private easing curve can be reused.
+    winrt::CubicBezierEasingFunction standaloneEasing{ nullptr };
+    auto& easing = navigationView ? winrt::get_self<NavigationView>(navigationView)->m_headerOffsetEasing : standaloneEasing;
+    if (!easing || easing.Compositor() != compositor)
+    {
+        easing = compositor.CreateCubicBezierEasingFunction({ 0.0f, 0.35f }, { 0.15f, 1.0f });
+    }
+
     auto moveAnimation = compositor.CreateVector3KeyFrameAnimation();
     moveAnimation.Target(L"Offset");
-    moveAnimation.InsertExpressionKeyFrame(1.0f, L"this.FinalValue", cubicFunction);
+    moveAnimation.InsertExpressionKeyFrame(1.0f, L"this.FinalValue", easing);
     moveAnimation.Duration(200ms);
 
     auto collection = compositor.CreateImplicitAnimationCollection();

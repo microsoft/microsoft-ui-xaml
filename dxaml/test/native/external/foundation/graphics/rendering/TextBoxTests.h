@@ -42,6 +42,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(LinesStartingWithZeroWidthCharactersRenderAfterTyping)
+                TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+                TEST_METHOD_PROPERTY(L"Description", L"A multi-line TextBox whose lines start with zero-width characters (a combining mark, a zero-width space, a zero-width joiner) followed by text accepts typed text at its end, and after the partial redraw each line's text is still drawn.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
         private:
             inline Platform::String^ GetResourcesPath() const;
         };

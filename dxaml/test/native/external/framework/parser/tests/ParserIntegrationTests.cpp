@@ -16,6 +16,7 @@
 #include <collection.h>
 #include <algorithm>
 #include <RuntimeEnabledFeatureOverride.h>
+#include "..\..\FrameworkTestHelpers.h"
 
 #include <CustomTypeMetadataProvider.h>
 #include <ParserTests.CustomButton.h>
@@ -1288,6 +1289,31 @@ L"<Control xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
                     L"  ColumnDefinitions='50, a, *'>"
                     L"</Grid>")), Platform::Exception^);
             });
+
+            LOG_OUTPUT(L"Definition collection initialization fails for a string that ends with a comma");
+            HRESULT trailingCommaColumns = S_OK;
+            HRESULT trailingCommaRows = S_OK;
+            RunOnUIThread([&]()
+            {
+                trailingCommaColumns = Helpers::CaptureHResult([]()
+                {
+                    xaml_markup::XamlReader::Load(
+                        L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                        L"  ColumnDefinitions='50, *,'>"
+                        L"</Grid>");
+                });
+                trailingCommaRows = Helpers::CaptureHResult([]()
+                {
+                    xaml_markup::XamlReader::Load(
+                        L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                        L"  RowDefinitions='*, Auto,'>"
+                        L"</Grid>");
+                });
+            });
+            LOG_OUTPUT(L"Trailing comma loads returned 0x%08X (columns) and 0x%08X (rows)", trailingCommaColumns, trailingCommaRows);
+            // XamlReader.Load reports the rejected definition string as E_XAMLPARSEFAILED.
+            VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, trailingCommaColumns);
+            VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, trailingCommaRows);
         };
         
         LOG_OUTPUT(L"Testing with XBFv2");

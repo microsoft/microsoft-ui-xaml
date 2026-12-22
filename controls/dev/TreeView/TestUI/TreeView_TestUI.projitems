@@ -10,6 +10,9 @@
     <Import_RootNamespace>TreeView_TestUI</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)TreeViewCoverageTestPage.xaml.cs">
+      <DependentUpon>TreeViewCoverageTestPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="$(MSBuildThisFileDirectory)TreeViewItemsSourceTestPage.xaml.cs">
       <DependentUpon>TreeViewItemsSourceTestPage.xaml</DependentUpon>
     </Compile>
@@ -34,6 +37,10 @@
     <Compile Include="$(MSBuildThisFileDirectory)VirtualizingDataSource.cs" />
   </ItemGroup>
   <ItemGroup>
+    <Page Include="$(MSBuildThisFileDirectory)TreeViewCoverageTestPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="$(MSBuildThisFileDirectory)TreeViewItemsSourceTestPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>

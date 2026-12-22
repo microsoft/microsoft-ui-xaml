@@ -24,10 +24,12 @@
   <ItemGroup>
     <ClInclude Include="statetriggers\StateTriggerTests.h" />
     <ClInclude Include="vsmsetters\VsmSettersTests.h" />
+    <ClInclude Include="vsmsetters\VsmSetterRuntimeMutationTests.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="statetriggers\StateTriggerTests.cpp" />
     <ClCompile Include="vsmsetters\VsmSettersTests.cpp" />
+    <ClCompile Include="vsmsetters\VsmSetterRuntimeMutationTests.cpp" />
     <ClCompile Include="TypeInfo.cpp" />
   </ItemGroup>
   <ItemGroup>

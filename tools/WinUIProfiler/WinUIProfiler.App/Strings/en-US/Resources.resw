@@ -166,10 +166,10 @@
   <data name="SnapshotResourceDelta" xml:space="preserve"><value>Delta (After - Before)</value></data>
   <data name="SnapshotResourceValue" xml:space="preserve"><value>Value</value></data>
   <data name="SnapshotResourceUnavailable" xml:space="preserve"><value>Unavailable</value></data>
-  <data name="SnapshotResourceNotRecorded" xml:space="preserve"><value>Resources were not recorded in this older snapshot.</value></data>
+  <data name="SnapshotResourceNotRecorded" xml:space="preserve"><value>Resources were not recorded in this older snapshot. The captured trees remain usable. Take a new snapshot with a target runtime that supports the matching private resource contract; older counters cannot be recovered.</value></data>
   <data name="SnapshotResourceAvailable" xml:space="preserve"><value>Resource snapshot available.</value></data>
-  <data name="SnapshotResourceUnsupported" xml:space="preserve"><value>IXamlDiagnosticsPrivate resource snapshots are unavailable in this target ({0}).</value></data>
-  <data name="SnapshotResourceFailed" xml:space="preserve"><value>GetResourceSnapShot failed ({0}).</value></data>
+  <data name="SnapshotResourceUnsupported" xml:space="preserve"><value>The target does not expose the matching IXamlDiagnosticsPrivate resource contract ({0}). Public tree capture is independent and remains usable. Check the target runtime's diagnostics support; enabling a provider or elevating the profiler cannot add a missing interface. This result does not identify the required runtime version.</value></data>
+  <data name="SnapshotResourceFailed" xml:space="preserve"><value>GetResourceSnapShot failed ({0}); its cause is not established. The captured trees remain usable, but these counters are unknown, not zero. Retry the capture and inspect the error with the target runtime's diagnostics.</value></data>
   <data name="SnapshotResourceStatusFormat" xml:space="preserve"><value>Before: {0} After: {1}</value></data>
   <data name="SnapshotResourceBytesFormat" xml:space="preserve"><value>{0} (bytes)</value></data>
   <data name="SnapshotResourceAllocCount" xml:space="preserve"><value>Cumulative allocation calls</value></data>
@@ -315,7 +315,7 @@
   <data name="PrivateCommit" xml:space="preserve"><value>Private commit (long dash)</value></data>
   <data name="Unavailable" xml:space="preserve"><value>Unavailable</value></data>
   <data name="Waiting" xml:space="preserve"><value>Waiting for an authenticated TAP hello and process samples.</value></data>
-  <data name="MetricLimitations.Text" xml:space="preserve"><value>CPU uses processor-time utilization, not frequency-adjusted utility. GPU uses the busiest process GPU Engine counter, not the sum of parallel engines. Values can differ from Task Manager's refresh/aggregation. Missing and warm-up readings break graph lines. XAML ETW events, and those of the marker configuration's providers, are saved to a session file while connected or while a recorded trace is read; the Launch, Frames and Objects tabs show them.</value></data>
+  <data name="MetricLimitations.Text" xml:space="preserve"><value>CPU uses processor-time utilization, not frequency-adjusted utility. GPU uses the busiest process GPU Engine counter, not the sum of parallel engines. Values can differ from Task Manager's refresh/aggregation. Missing and warm-up readings break graph lines. Live process readings are saved with their recording, subject to its size limit. Saved charts navigate retained two-minute windows without decimation. Imported ETL traces and older recordings do not contain these readings. The Launch, Frames and Objects tabs show recorded events.</value></data>
   <data name="TraceMetricsNote.Text" xml:space="preserve"><value>A recorded trace has no running process, so there are no live metrics or tree snapshots for it. The Launch, Frames and Objects tabs show its events.</value></data>
   <data name="TargetSearch.PlaceholderText" xml:space="preserve"><value>Search name, AUMID, or PID</value></data>
   <data name="TargetSearch.AutomationProperties.Name" xml:space="preserve"><value>Search name, AUMID, or PID</value></data>
@@ -332,7 +332,21 @@
   <data name="TargetSummaryPrivateFormat" xml:space="preserve"><value>Target: {0} {1} | private WinUI from {2}</value></data>
   <data name="TraceSummaryFormat" xml:space="preserve"><value>Trace: {0}</value></data>
   <data name="TraceSummaryProcessFormat" xml:space="preserve"><value>Trace: {0} | PID {1}</value></data>
-  <data name="LiveMetricsTab.Header" xml:space="preserve"><value>Live metrics</value></data>
+  <data name="LiveMetricsTab.Header" xml:space="preserve"><value>Process metrics</value></data>
+  <data name="PreviousMetrics.Content" xml:space="preserve"><value>Earlier</value></data>
+  <data name="PreviousMetrics.AutomationProperties.Name" xml:space="preserve"><value>Earlier retained process metric window</value></data>
+  <data name="NextMetrics.Content" xml:space="preserve"><value>Later</value></data>
+  <data name="NextMetrics.AutomationProperties.Name" xml:space="preserve"><value>Later retained process metric window</value></data>
+  <data name="LatestMetrics.Content" xml:space="preserve"><value>Latest</value></data>
+  <data name="LatestMetrics.AutomationProperties.Name" xml:space="preserve"><value>Latest retained process metric window</value></data>
+  <data name="MetricReadError.Title" xml:space="preserve"><value>Could not read saved process metrics</value></data>
+  <data name="MetricHistoryStatus.AutomationProperties.Name" xml:space="preserve"><value>Saved process metric coverage and window</value></data>
+  <data name="MetricsLoading" xml:space="preserve"><value>Loading saved process metrics...</value></data>
+  <data name="MetricsReadFailed" xml:space="preserve"><value>Saved process metrics could not be read. See the error above.</value></data>
+  <data name="MetricsNotRecorded" xml:space="preserve"><value>Process metrics were not recorded in this session. Older recordings and imported ETL traces do not contain live process readings.</value></data>
+  <data name="MetricsNoRetainedSamples" xml:space="preserve"><value>No process metric readings remain within this recording's size limit.</value></data>
+  <data name="MetricsRecordedFormat" xml:space="preserve"><value>{0:N2} - {1:N2} s since first acquisition | {2:N0} readings in this window | {3:N0} acquisitions recorded</value></data>
+  <data name="MetricsRetainedFormat" xml:space="preserve"><value>{0:N2} - {1:N2} s since first acquisition | {2:N0} readings in this window | {3:N0} acquisitions recorded | Older readings were trimmed; retained metrics start at {4:N2} s.</value></data>
   <data name="FramesTab.Header" xml:space="preserve"><value>Frames</value></data>
   <data name="DllsTab.Header" xml:space="preserve"><value>Dlls</value></data>
   <data name="DllsLoadTime.Text" xml:space="preserve"><value>Load time (ms)</value></data>
@@ -400,6 +414,22 @@
   <data name="InterestingEmpty" xml:space="preserve"><value>No regions of interest. A region starts at a navigation, XAML initialization, a flyout, menu or content dialog, or a window focus change.</value></data>
   <data name="SlowEmpty" xml:space="preserve"><value>No tick took more than 16.7 ms.</value></data>
   <data name="InterestingTitleFormat" xml:space="preserve"><value>{0} | thread {1} | {2:N1} ms to {3:N1} ms | {4:N1} ms</value></data>
+  <data name="AttributionHeader.Text" xml:space="preserve"><value>Where the time went</value></data>
+  <data name="AttributionHeader.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>The selected tick's or region's time on its UI thread: CPU samples, the runtime's Start/Stop phases (exclusive time is the time each was the innermost open phase) and the waits the runtime reports. The CLI's attribution command gives the same, and with --scheduling, wait reasons from the original ETL.</value></data>
+  <data name="AttributionReading" xml:space="preserve"><value>Attributing the selected interval…</value></data>
+  <data name="AttributionFailedFormat" xml:space="preserve"><value>This interval can't be attributed: {0}</value></data>
+  <data name="AttributionCpuFormat" xml:space="preserve"><value>Sampled CPU: {0:N3} ms of {1:N3} ms ({2:N0}%) · not observed running: {3:N3} ms · {4:N0} samples</value></data>
+  <data name="AttributionCpuUnavailableFormat" xml:space="preserve"><value>Sampled CPU ({0}): {1}</value></data>
+  <data name="AttributionWaitNameFormat" xml:space="preserve"><value>{0} (runtime wait)</value></data>
+  <data name="AttributionPhaseFormat" xml:space="preserve"><value>{0} · {1:N3} ms exclusive ({2:N0}%) · {3:N3} ms sampled CPU · {4:N3} ms inclusive · {5:N0}×</value></data>
+  <data name="AttributionPhaseNoCpuFormat" xml:space="preserve"><value>{0} · {1:N3} ms exclusive ({2:N0}%) · {3:N3} ms inclusive · {4:N0}×</value></data>
+  <data name="AttributionUnpairedFormat" xml:space="preserve"><value> · {0:N0} without a recorded start or stop</value></data>
+  <data name="AttributionMorePhasesFormat" xml:space="preserve"><value>Other phases: {0:N0}, {1:N3} ms exclusive</value></data>
+  <data name="AttributionOutsideFormat" xml:space="preserve"><value>Outside every phase · {0:N3} ms ({1:N0}%) · {2:N3} ms sampled CPU</value></data>
+  <data name="AttributionOutsideNoCpuFormat" xml:space="preserve"><value>Outside every phase · {0:N3} ms ({1:N0}%)</value></data>
+  <data name="AttributionRuntimeWaitFormat" xml:space="preserve"><value>Runtime-reported waits: {0:N3} ms</value></data>
+  <data name="AttributionFunctionsHeader" xml:space="preserve"><value>Functions with the most samples in it (self):</value></data>
+  <data name="AttributionFunctionFormat" xml:space="preserve"><value>{0} · {1:N0} samples</value></data>
   <data name="Buckets.AutomationProperties.Name" xml:space="preserve"><value>Event group</value></data>
   <data name="BucketAll.Text" xml:space="preserve"><value>All</value></data>
   <data name="BucketXaml.Text" xml:space="preserve"><value>XAML</value></data>

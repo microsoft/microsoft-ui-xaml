@@ -53,6 +53,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"With TabNavigation=Local on an ItemsStackPanel ListView with leading and trailing empty groups, Tab visits the leading empty group header first, then every group header and item in order (including the trailing empty group header), then leaves the list; Shift+Tab re-enters on the last item.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(LeftRightMoveWithinHorizontalGroupPanel)
+            TEST_METHOD_PROPERTY(L"Description", L"In a legacy grouped ListView whose group panels are horizontal StackPanels, Right/Left move to the next/previous item of the group; with FlowDirection=RightToLeft, Left moves to the next item and Right to the previous one; Up from the first item of a group after an empty group keeps focus on that item.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(FocusedGroupHeaderKeysAndListFocus)
+            TEST_METHOD_PROPERTY(L"Description", L"In an ItemsStackPanel ListView, Down from an empty group's header moves focus off it, Focus() on the (non-tab-stop) ListView keeps focus on the focused group header, Home/End from a header with only disabled items (also a single disabled item) keep focus on a header, Tab back into the list after its last focused item was disabled focuses a header or item, and focusing a tab-stop ListView after the groups before a focused header were removed succeeds and leaves focus on the ListView or one of its items.")
+        END_TEST_METHOD()
+
     private:
         static xaml_controls::ListView^ LoadGroupedList(Platform::String^ xamlString, Platform::Collections::Vector<Platform::Object^>^ groups);
     };

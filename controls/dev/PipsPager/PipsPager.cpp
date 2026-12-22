@@ -126,8 +126,8 @@ void PipsPager::OnApplyTemplate()
         }
     }(GetTemplateChildT<winrt::FxScrollViewer>(c_pipsPagerScrollViewerName, *this));
 
-    m_defaultPipSize = GetDesiredPipSize(NormalPipStyle());
-    m_selectedPipSize = GetDesiredPipSize(SelectedPipStyle());
+    // A template callback can request a viewport size before the orientation state is applied.
+    m_pipSizesDirty = true;
     OnNavigationButtonVisibilityChanged(PreviousButtonVisibility(), c_previousPageButtonCollapsedVisualState, c_previousPageButtonDisabledVisualState);
     OnNavigationButtonVisibilityChanged(NextButtonVisibility(), c_nextPageButtonCollapsedVisualState, c_nextPageButtonDisabledVisualState);
     UpdatePipsItems(NumberOfPages(), MaxVisiblePips());
@@ -141,7 +141,10 @@ void PipsPager::RaiseSelectedIndexChanged()
     m_selectedIndexChangedEventSource(*this, *args);
 }
 
-winrt::Size PipsPager::GetDesiredPipSize(const winrt::Style& style) {
+void PipsPager::MeasurePipSize(const winrt::Style& style, PipSize& pipSize)
+{
+    const auto revision = ++pipSize.revision;
+    winrt::Size desiredSize{};
     if (auto const repeater = m_pipsPagerRepeater.get())
     {
         if (auto const itemTemplate = repeater.ItemTemplate().try_as<winrt::DataTemplate>())
@@ -150,12 +153,16 @@ winrt::Size PipsPager::GetDesiredPipSize(const winrt::Style& style) {
             {
                 ApplyStyleToPipAndUpdateOrientation(element, style);
                 element.Measure({ std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity() });
-                return element.DesiredSize();
+                desiredSize = element.DesiredSize();
             }
         }
     }
-   
-    return { 0.0, 0.0 };
+
+    // Applying or measuring a custom pip can trigger a newer measurement of the same style slot.
+    if (revision == pipSize.revision)
+    {
+        pipSize.value = desiredSize;
+    }
 }
 
 void PipsPager::OnKeyDown(const winrt::KeyRoutedEventArgs& args) {
@@ -290,19 +297,25 @@ double PipsPager::CalculateScrollViewerSize(const double defaultPipSize, const d
 }
 
 void PipsPager::SetScrollViewerMaxSize() {
+    if (std::exchange(m_pipSizesDirty, false))
+    {
+        MeasurePipSize(NormalPipStyle(), m_defaultPipSize);
+        MeasurePipSize(SelectedPipStyle(), m_selectedPipSize);
+    }
+
     if (const auto scrollViewer = m_pipsPagerScrollViewer.get())
     {
         if (Orientation() == winrt::Orientation::Horizontal)
         {
-            const auto scrollViewerWidth = CalculateScrollViewerSize(m_defaultPipSize.Width, m_selectedPipSize.Width, NumberOfPages(), MaxVisiblePips());
+            const auto scrollViewerWidth = CalculateScrollViewerSize(m_defaultPipSize.value.Width, m_selectedPipSize.value.Width, NumberOfPages(), MaxVisiblePips());
             scrollViewer.MaxWidth(scrollViewerWidth);
-            scrollViewer.MaxHeight(std::max(m_defaultPipSize.Height, m_selectedPipSize.Height));
+            scrollViewer.MaxHeight(std::max(m_defaultPipSize.value.Height, m_selectedPipSize.value.Height));
         }
         else
         {
-            const auto scrollViewerHeight = CalculateScrollViewerSize(m_defaultPipSize.Height, m_selectedPipSize.Height, NumberOfPages(), MaxVisiblePips());
+            const auto scrollViewerHeight = CalculateScrollViewerSize(m_defaultPipSize.value.Height, m_selectedPipSize.value.Height, NumberOfPages(), MaxVisiblePips());
             scrollViewer.MaxHeight(scrollViewerHeight);
-            scrollViewer.MaxWidth(std::max(m_defaultPipSize.Width, m_selectedPipSize.Width));
+            scrollViewer.MaxWidth(std::max(m_defaultPipSize.value.Width, m_selectedPipSize.value.Width));
         }
     }
 }
@@ -476,8 +489,7 @@ void PipsPager::OnOrientationChanged()
             }
         }
     }
-    m_defaultPipSize = GetDesiredPipSize(NormalPipStyle());
-    m_selectedPipSize = GetDesiredPipSize(SelectedPipStyle());
+    m_pipSizesDirty = true;
     SetScrollViewerMaxSize();
     if (const auto selectedPip = GetSelectedItem())
     {
@@ -753,13 +765,13 @@ void PipsPager::OnPropertyChanged(const winrt::DependencyPropertyChangedEventArg
         }
         else if (property == NormalPipStyleProperty())
         {
-            m_defaultPipSize = GetDesiredPipSize(NormalPipStyle());
+            MeasurePipSize(NormalPipStyle(), m_defaultPipSize);
             SetScrollViewerMaxSize();
             UpdateSelectedPip(SelectedPageIndex());
         }
         else if (property == SelectedPipStyleProperty())
         {
-            m_selectedPipSize = GetDesiredPipSize(SelectedPipStyle());
+            MeasurePipSize(SelectedPipStyle(), m_selectedPipSize);
             SetScrollViewerMaxSize();
             UpdateSelectedPip(SelectedPageIndex());
         }

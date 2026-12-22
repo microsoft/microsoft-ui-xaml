@@ -36,6 +36,22 @@
 #   coverage-summary.json / coverage-summary.csv
 #       One row per view (Combined first, then each module) - consumed by
 #       New-CoverageHtmlReport.ps1 and Merge-CodeCoverage.ps1.
+#   excluded-files.csv
+#       Every source file left out of the reports, with the reason and its line counts.
+#   excluded-lines.csv
+#       Every ETW / telemetry line removed from a file that is otherwise kept (see TELEMETRY).
+#
+# FILE FILTER: only source files tracked in git count (pass -TrackedFilesList, e.g. the output of
+# `git ls-files`). Build output (BuildOutput\, obj\ - e.g. C++/WinRT and MIDL generated code),
+# restored NuGet packages and files outside the build's sources root are excluded from every
+# output above, including the Code Coverage tab. Without -TrackedFilesList only build output,
+# NuGet packages and files outside the sources root are excluded.
+#
+# TELEMETRY: with -SourceRoot (a checkout of the built commit), ETW / telemetry code is left out
+# of every output above as well (CoverageTools.cs, TelemetryFilter): telemetry-only files (listed
+# in excluded-files.csv) and, in other files, blocks guarded only by an ETW enabled check, ETW /
+# telemetry statements and trace-only scope_exit declarations (listed in excluded-lines.csv). It is decided from the source text
+# and the ETW manifests tracked in git, so the same commit always gives the same result.
 #
 # EXPERIMENTAL QUALITY.
 
@@ -55,14 +71,35 @@ param(
 
     # Matches the build-agent sources root at the start of a path (C:\__w\1\s\, D:\a\1\s\, ...).
     # PerModuleFolders inserts the DLL folder right after it so the tab still strips the root.
-    [string]$SourcesRootPattern = '^[A-Za-z]:[\\/]+(__w|a|_work)[\\/]+\d+[\\/]+s[\\/]+'
+    [string]$SourcesRootPattern = '^[A-Za-z]:[\\/]+(__w|a|_work)[\\/]+\d+[\\/]+s[\\/]+',
+
+    # File listing the repo-relative paths of the files tracked in git (one per line, '/' or '\'
+    # separators), e.g. `git ls-files`. See FILE FILTER above.
+    [string]$TrackedFilesList = '',
+
+    # Checkout of the built commit. When given, ETW / telemetry code is left out of every number
+    # (see TELEMETRY above); without it nothing is excluded for telemetry.
+    [string]$SourceRoot = ''
 )
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Xml
+. (Join-Path $PSScriptRoot 'CoverageTools.ps1')
 
 $inv = [System.Globalization.CultureInfo]::InvariantCulture
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
+
+$trackedFiles = $null
+if ($TrackedFilesList) {
+    $trackedFiles = [System.IO.File]::ReadAllLines($TrackedFilesList, [System.Text.Encoding]::UTF8)
+}
+$fileFilter = [WinUICoverage.CoverageFileFilter]::new($trackedFiles, $SourcesRootPattern)
+if ($fileFilter.UsesGitFileList) {
+    Write-Host "File filter: only the $($fileFilter.TrackedFileCount) files tracked in git."
+} else {
+    Write-Host "File filter: excluding build output, NuGet packages and files outside the sources root (no git file list)."
+}
+$telemetryFilter = New-CoverageTelemetryFilter -SourceRoot $SourceRoot -TrackedFiles $trackedFiles -FileFilter $fileFilter
 
 function New-FileMap {
     [pscustomobject]@{
@@ -89,6 +126,9 @@ function Get-SafeName {
 
 # -- Parse: module (Cobertura package) -> file -> line -> max hits. ---------------------------
 $modules = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)
+# Files left out by the file filter, tracked the same way so excluded-files.csv can report them.
+$excludedModules = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)
+$excludedReasons = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::OrdinalIgnoreCase)
 $rawClassCount = 0
 $rawLineCount = 0
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -98,6 +138,7 @@ foreach ($inputPath in $InputCobertura) {
     Write-Host "Streaming $inputPath ..."
     $reader = [System.Xml.XmlReader]::Create($inputPath)
     $currentModule = $null
+    $currentModuleName = $null
     $currentDict = $null
     $existing = 0
     try {
@@ -109,6 +150,7 @@ foreach ($inputPath in $InputCobertura) {
                     if (-not $name) { $name = '(unnamed)' }
                     if (-not $modules.ContainsKey($name)) { $modules[$name] = New-FileMap }
                     $currentModule = $modules[$name]
+                    $currentModuleName = $name
                     $currentDict = $null
                 }
                 'class' {
@@ -117,10 +159,19 @@ foreach ($inputPath in $InputCobertura) {
                         # Defensive: a class outside any <package>. Attribute it to a placeholder.
                         if (-not $modules.ContainsKey('(unnamed)')) { $modules['(unnamed)'] = New-FileMap }
                         $currentModule = $modules['(unnamed)']
+                        $currentModuleName = '(unnamed)'
                     }
                     $fn = $reader.GetAttribute('filename')
                     if (-not $fn) { $fn = $reader.GetAttribute('name') }
-                    $currentDict = Get-LineDict -FileMap $currentModule -File $fn
+                    $reason = $fileFilter.GetExclusionReason($fn)
+                    if (-not $reason -and $telemetryFilter) { $reason = $telemetryFilter.GetFileReason($fn) }
+                    if ($reason) {
+                        if (-not $excludedModules.ContainsKey($currentModuleName)) { $excludedModules[$currentModuleName] = New-FileMap }
+                        $excludedReasons[$fn] = $reason
+                        $currentDict = Get-LineDict -FileMap $excludedModules[$currentModuleName] -File $fn
+                    } else {
+                        $currentDict = Get-LineDict -FileMap $currentModule -File $fn
+                    }
                 }
                 'line' {
                     if ($null -eq $currentDict) { continue }
@@ -147,6 +198,27 @@ if ($modules.Count -eq 0) {
 }
 
 $moduleNames = @($modules.Keys | Sort-Object { $_.ToLowerInvariant() })
+
+# ETW / telemetry lines in the kept files: remove them (before Combined is built) and keep a record.
+$excludedLines = New-Object System.Collections.Generic.List[object]
+if ($telemetryFilter) {
+    foreach ($m in $moduleNames) {
+        $map = $modules[$m]
+        foreach ($fn in @($map.Order)) {
+            $dict = $map.Files[$fn]
+            $removed = $telemetryFilter.RemoveLines($fn, $dict)
+            if ($removed.Count -eq 0) { continue }
+            $rel = $fileFilter.ToRepoRelative($fn)
+            foreach ($r in $removed) {
+                $excludedLines.Add([pscustomobject]@{ Module = $m; File = $rel; Line = $r.Line; Hits = $r.Hits; Rule = $r.Rule })
+            }
+            if ($dict.Count -eq 0) {
+                [void]$map.Files.Remove($fn)
+                [void]$map.Order.Remove($fn)
+            }
+        }
+    }
+}
 
 # Combined view: union of every module's lines, deduped globally by (file, line).
 $combined = New-FileMap
@@ -346,6 +418,31 @@ $views | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $OutputDir 'coverage-s
 $views | Select-Object View, Label, Files, TotalLines, CoveredLines, LineCoverage |
     Export-Csv (Join-Path $OutputDir 'coverage-summary.csv') -NoTypeInformation -Encoding UTF8
 
+# Files left out by the file filter, one row per (DLL, file).
+$excludedRows = New-Object System.Collections.Generic.List[object]
+foreach ($m in @($excludedModules.Keys | Sort-Object { $_.ToLowerInvariant() })) {
+    foreach ($row in (Get-FileStats -FileMap $excludedModules[$m]).Rows) {
+        $excludedRows.Add([pscustomobject]@{
+            Module         = Get-DllName $m
+            File           = $fileFilter.ToRepoRelative($row.File)
+            Reason         = $excludedReasons[$row.File]
+            CoverableLines = $row.TotalLines
+            CoveredLines   = $row.CoveredLines
+        })
+    }
+}
+$excludedRows | Sort-Object Module, Reason, File |
+    Export-Csv (Join-Path $OutputDir 'excluded-files.csv') -NoTypeInformation -Encoding UTF8
+
+# ETW / telemetry lines removed from kept files, one row per (DLL, file, line).
+foreach ($row in $excludedLines) { $row.Module = Get-DllName $row.Module }
+$excludedLinesPath = Join-Path $OutputDir 'excluded-lines.csv'
+if ($excludedLines.Count -gt 0) {
+    $excludedLines | Select-Object Module, File, Line, Hits, Rule | Export-Csv $excludedLinesPath -NoTypeInformation -Encoding UTF8
+} else {
+    Set-Content -Path $excludedLinesPath -Value '"Module","File","Line","Hits","Rule"' -Encoding UTF8
+}
+
 Write-Host "`n=== Corrected coverage (deduped by file+line; matches the ADO Code Coverage tab) ==="
 foreach ($v in $views) {
     Write-Host ("  {0,-60} {1,6:N2}%  ({2:N0} / {3:N0} lines, {4:N0} files)" -f $v.Label, $v.LineCoverage, $v.CoveredLines, $v.TotalLines, $v.Files)
@@ -360,5 +457,19 @@ if ($moduleNames.Count -gt 1) {
 if ($PublishLayout -eq 'PerModuleFolders' -and $moduleNames.Count -gt 1) {
     $tabPct = if ($publishedTotal -gt 0) { 100.0 * $publishedCovered / $publishedTotal } else { 0 }
     Write-Host ("  Code Coverage tab overview (each DLL's files under its own folder, summed): {0:N2}% ({1:N0} / {2:N0} lines)" -f $tabPct, $publishedCovered, $publishedTotal)
+}
+if ($excludedRows.Count -gt 0) {
+    Write-Host "  Excluded by the file filter (see excluded-files.csv):"
+    foreach ($g in ($excludedRows | Group-Object Module, Reason | Sort-Object Name)) {
+        $lines = ($g.Group | Measure-Object -Property CoverableLines -Sum).Sum
+        Write-Host ("    {0,-75} {1,5:N0} files {2,9:N0} lines" -f $g.Name, $g.Count, $lines)
+    }
+}
+if ($excludedLines.Count -gt 0) {
+    Write-Host "  ETW/telemetry lines removed from kept files (see excluded-lines.csv):"
+    foreach ($g in ($excludedLines | Group-Object Module, Rule | Sort-Object Name)) {
+        $covered = @($g.Group | Where-Object { $_.Hits -gt 0 }).Count
+        Write-Host ("    {0,-75} {1,9:N0} lines ({2:N0} covered)" -f $g.Name, $g.Count, $covered)
+    }
 }
 Write-Host "Published Cobertura ($PublishLayout): $publishedPath"
