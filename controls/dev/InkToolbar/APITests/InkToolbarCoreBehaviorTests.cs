@@ -1931,12 +1931,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(expected[i], actual[i] ?? 0u, $"{step}: high-contrast palette color {i} (ARGB).");
                 }
             });
-            bool isOpen = false;
-            RunOnUIThread.Execute(() => isOpen = flyout.IsOpen);
-            if (isOpen)
-            {
-                RunAndWaitForFlyout(flyout, false, $"{step}: the pen dropdown", () => dropDown.Collapse());
-            }
+            CloseFlyoutIfOpen(flyout, $"{step}: the pen dropdown", () => dropDown.Collapse());
         }
 
         private static uint ToArgb(WinColor c)
@@ -2241,6 +2236,46 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() => opened = flyout.IsOpen);
             }
             return opened;
+        }
+
+        // Closes flyout on the UI thread when still open and waits for Closed, eliminating the TOCTOU window between
+        // checking IsOpen and subscribing to Closed while still waiting for Flyout.Closed when the flyout was open.
+        private static void CloseFlyoutIfOpen(FlyoutBase flyout, string description, Action uiAction)
+        {
+            bool subscribed = false;
+            bool wasOpen = false;
+            using (var closed = new ManualResetEvent(false))
+            {
+                EventHandler<object> handler = (s, e) => closed.Set();
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (!flyout.IsOpen)
+                        {
+                            return;
+                        }
+                        wasOpen = true;
+                        flyout.Closed += handler;
+                        subscribed = true;
+                        uiAction();
+                    });
+                    if (wasOpen && !closed.WaitOne(DefaultWaitTimeInMS))
+                    {
+                        bool stillOpen = true;
+                        RunOnUIThread.Execute(() => stillOpen = flyout.IsOpen);
+                        Verify.IsFalse(stillOpen, $"{description} should close.");
+                    }
+                }
+                finally
+                {
+                    if (subscribed)
+                    {
+                        RunOnUIThread.Execute(() => flyout.Closed -= handler);
+                    }
+                }
+            }
+            IdleSynchronizer.Wait();
         }
 
         // Runs uiAction on the UI thread and waits (bounded) for the flyout to raise Opened or Closed.
