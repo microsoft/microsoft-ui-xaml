@@ -30,7 +30,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyToolTipAnimationSettingOnlySkipsThemeFades)
-            TEST_METHOD_PROPERTY(L"Description", L"With 'Fade or slide ToolTips into view' off (SPI_SETTOOLTIPANIMATION), a ToolTip with the default template closes its popup right away, also when it is reopened immediately, while a custom Closed storyboard still completes before the popup closes.")
+            TEST_METHOD_PROPERTY(L"Description", L"With 'Fade or slide ToolTips into view' off (SPI_SETTOOLTIPANIMATION), a ToolTip with the default template closes without waiting for a fade and can be reopened immediately, while a custom template still plays its Closed storyboard, even one with only the theme fades.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyToolTipRegistrationFollowsOwnerReentryAndReplacement)
