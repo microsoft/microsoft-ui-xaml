@@ -60,6 +60,8 @@ private:
     void OnBackButtonClick(winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args);
     void OnPaneToggleButtonClick(winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args);
     void OnSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args);
+    void OnLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
+    void OnXamlRootChanged(const winrt::XamlRoot& sender, const winrt::XamlRootChangedEventArgs& args);
     void OnFlowDirectionChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args);
     void OnIconLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable& args);
     void OnContentLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable& args);
@@ -79,6 +81,8 @@ private:
     winrt::Button::Click_revoker m_backButtonClickRevoker{};
     winrt::Button::Click_revoker m_paneToggleButtonClickRevoker{};
     winrt::FrameworkElement::SizeChanged_revoker m_sizeChangedRevoker;
+    winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
+    winrt::XamlRoot::Changed_revoker m_xamlRootChangedRevoker{};
     winrt::FrameworkElement::LayoutUpdated_revoker m_iconLayoutUpdatedRevoker{};
     winrt::FrameworkElement::LayoutUpdated_revoker m_contentLayoutUpdatedRevoker{};
     // Add a cached AppWindow field to avoid repeated GetFromWindowId calls

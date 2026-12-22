@@ -24,6 +24,7 @@ TitleBar::TitleBar()
     SetDefaultStyleKey(this);
 
     m_sizeChangedRevoker = SizeChanged(winrt::auto_revoke, { this, &TitleBar::OnSizeChanged });
+    m_loadedRevoker = Loaded(winrt::auto_revoke, { this, &TitleBar::OnLoaded });
     m_flowDirectionChangedRevoker = RegisterPropertyChanged(*this, winrt::FrameworkElement::FlowDirectionProperty(), { this, &TitleBar::OnFlowDirectionChanged });
 }
 
@@ -32,6 +33,8 @@ TitleBar::~TitleBar()
     TITLEBAR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
 
     m_sizeChangedRevoker.revoke();
+    m_loadedRevoker.revoke();
+    m_xamlRootChangedRevoker.revoke();
     m_flowDirectionChangedRevoker.revoke();
 
     if (m_inputActivationChangedToken.value)
@@ -188,11 +191,35 @@ void TitleBar::OnSizeChanged(const winrt::IInspectable& sender, const winrt::Siz
         }
     }
 
-    // The insets are in physical pixels, so the padding columns change when the window moves
-    // to a monitor with a different scale, which also raises SizeChanged.
-    UpdatePadding();
     UpdateDragRegion();
     UpdateIconRegion();
+}
+
+void TitleBar::OnLoaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
+{
+    TITLEBAR_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
+
+    // Loaded is raised again when the TitleBar moves to another XamlRoot. Assigning the revoker drops the
+    // subscription to the previous one.
+    if (const auto xamlRoot = XamlRoot())
+    {
+        m_xamlRootChangedRevoker = xamlRoot.Changed(winrt::auto_revoke, { this, &TitleBar::OnXamlRootChanged });
+    }
+    else
+    {
+        m_xamlRootChangedRevoker.revoke();
+    }
+
+    UpdatePadding();
+}
+
+void TitleBar::OnXamlRootChanged(const winrt::XamlRoot& /*sender*/, const winrt::XamlRootChangedEventArgs& /*args*/)
+{
+    TITLEBAR_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
+
+    // The caption insets are in physical pixels, so the padding columns depend on RasterizationScale. A TitleBar can
+    // keep its size in DIPs through a scale change, so SizeChanged isn't enough to refresh them.
+    UpdatePadding();
 }
 
 void TitleBar::OnFlowDirectionChanged(const winrt::DependencyObject& /*sender*/, const winrt::DependencyProperty& /*args*/)

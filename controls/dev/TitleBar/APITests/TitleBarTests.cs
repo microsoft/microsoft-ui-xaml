@@ -574,6 +574,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: a TitleBar with a fixed logical size, whose padding columns are overwritten with a wrong width; then the
+        //           window is resized, which raises XamlRoot.Changed but not the TitleBar's SizeChanged.
+        // Expected: the padding columns match the caption insets again.
+        // A failure means: TitleBar doesn't refresh its padding on XamlRoot.Changed, which is also the signal for a
+        //                  RasterizationScale change, so a fixed-size TitleBar keeps stale padding after a DPI change (#10344).
+        //                  The scale itself can't be changed from here: it comes from the monitor the window is on.
+        [TestMethod]
+        public void VerifyPaddingColumnsAreRefreshedOnXamlRootChanged()
+        {
+            using (var host = new TitleBarWindowHost(() => new TitleBar() { Width = 400, HorizontalAlignment = HorizontalAlignment.Left }))
+            {
+                ColumnDefinition leftColumn = null;
+                ColumnDefinition rightColumn = null;
+                var xamlRootChanged = new AutoResetEvent(false);
+                int sizeChangedCount = 0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var layoutRoot = GetTemplatePart(host.TitleBar, "PART_LayoutRoot");
+                    leftColumn = (ColumnDefinition)layoutRoot.FindName("LeftPaddingColumn");
+                    rightColumn = (ColumnDefinition)layoutRoot.FindName("RightPaddingColumn");
+                    leftColumn.Width = new GridLength(33);
+                    rightColumn.Width = new GridLength(44);
+                });
+                host.WaitForLayout();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    host.TitleBar.SizeChanged += (sender, args) => sizeChangedCount++;
+                    host.TitleBar.XamlRoot.Changed += (sender, args) => xamlRootChanged.Set();
+                    var size = host.Window.AppWindow.Size;
+                    host.Window.AppWindow.Resize(new SizeInt32(size.Width - 60, size.Height - 40));
+                });
+                Verify.IsTrue(xamlRootChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for XamlRoot.Changed");
+                host.WaitForLayout();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var appTitleBar = host.Window.AppWindow.TitleBar;
+                    double scale = host.TitleBar.XamlRoot.RasterizationScale;
+                    Verify.AreEqual(0, sizeChangedCount, "The TitleBar keeps its logical size");
+                    VerifyColumnWidth(appTitleBar.LeftInset / scale, leftColumn);
+                    VerifyColumnWidth(appTitleBar.RightInset / scale, rightColumn);
+                });
+            }
+        }
+
         private static void VerifyColumnWidth(double expectedWidth, ColumnDefinition column)
         {
             Verify.IsTrue(Math.Abs(expectedWidth - column.Width.Value) < 0.5,
