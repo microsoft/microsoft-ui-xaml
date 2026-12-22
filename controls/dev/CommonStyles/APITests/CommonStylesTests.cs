@@ -1035,7 +1035,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(d2, datePicker.SelectedDate);
                 VerifyFormattedDate(d2, "{day.integer(2)}", "{month.abbreviated}", "{year.abbreviated(2)}", global::Windows.Globalization.CalendarIdentifiers.Gregorian);
 
-                // Updating Header or AutomationProperties.Name inside SelectedDateChanged must still refresh the button's accessible label.
+                // Updating Header or AutomationProperties.Name inside SelectedDateChanged must still refresh the button's
+                // formatted date without duplicating the parent's label on FlyoutButton (GitHub issue #8296).
                 datePicker.SelectedDateChanged += (s, e) =>
                 {
                     datePicker.Header = "UpdatedAppointment";
@@ -1043,9 +1044,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 };
                 datePicker.SelectedDate = d1;
                 var handlerDateAutoName = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(flyoutButton);
+                var expectedHandlerDate = FormatDate(d1, "day month.full year", global::Windows.Globalization.CalendarIdentifiers.Gregorian);
                 Verify.IsTrue(
+                    handlerDateAutoName.Contains(expectedHandlerDate),
+                    $"Expected automation name '{handlerDateAutoName}' to contain '{expectedHandlerDate}'.");
+                Verify.IsFalse(
                     handlerDateAutoName.Contains("HandlerDateLabel"),
-                    $"Expected automation name '{handlerDateAutoName}' to contain 'HandlerDateLabel'.");
+                    $"Expected flyout button automation name '{handlerDateAutoName}' not to duplicate parent label 'HandlerDateLabel'.");
+                Verify.AreEqual(
+                    "HandlerDateLabel",
+                    Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(datePicker).GetName());
 
                 // Legacy FlyoutButton-only template still uses the cached shortdate formatter and invalidates on CalendarIdentifier change.
                 var legacyTemplate = (ControlTemplate)XamlReader.Load(
@@ -1199,7 +1207,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(expectedCoerced, timePicker.SelectedTime);
                 VerifyFormattedTime(expectedCoerced, global::Windows.Globalization.ClockIdentifiers.TwelveHour);
 
-                // Updating Header or AutomationProperties.Name inside SelectedTimeChanged must still refresh the button's accessible label.
+                // Updating Header or AutomationProperties.Name inside SelectedTimeChanged must still refresh the button's
+                // formatted time without duplicating the parent's label on FlyoutButton (GitHub issue #8296).
                 timePicker.MinuteIncrement = 1;
                 timePicker.SelectedTimeChanged += (s, e) =>
                 {
@@ -1208,9 +1217,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 };
                 timePicker.SelectedTime = t3;
                 var handlerTimeAutoName = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(flyoutButton);
+                var expectedHandlerTime = FormatTime(t3, "shorttime", global::Windows.Globalization.ClockIdentifiers.TwelveHour);
                 Verify.IsTrue(
+                    handlerTimeAutoName.Contains(expectedHandlerTime),
+                    $"Expected automation name '{handlerTimeAutoName}' to contain '{expectedHandlerTime}'.");
+                Verify.IsFalse(
                     handlerTimeAutoName.Contains("HandlerTimeLabel"),
-                    $"Expected automation name '{handlerTimeAutoName}' to contain 'HandlerTimeLabel'.");
+                    $"Expected flyout button automation name '{handlerTimeAutoName}' not to duplicate parent label 'HandlerTimeLabel'.");
+                Verify.AreEqual(
+                    "HandlerTimeLabel",
+                    Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(timePicker).GetName());
 
                 // Legacy FlyoutButton-only template still uses cached GetTimeFormatter and invalidates on ClockIdentifier change.
                 var legacyTemplate = (ControlTemplate)XamlReader.Load(
