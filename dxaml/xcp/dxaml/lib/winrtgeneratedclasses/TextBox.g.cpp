@@ -46,6 +46,10 @@ HRESULT DirectUI::TextBoxGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITextBoxPriv2*>(this);
     }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITextBox2)))
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::ITextBox2>(this);
+    }
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_HeaderPlacement)) && Feature_HeaderPlacement::IsEnabled())
     {
@@ -80,6 +84,15 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::put_AcceptsReturn(BOOLEAN value)
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_AcceptsReturn, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::TextBoxGenerated::get_AcceptsTab(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_AcceptsTab, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::TextBoxGenerated::put_AcceptsTab(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_AcceptsTab, value));
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_CanPasteClipboardContent(_Out_ BOOLEAN* pValue)
 {
@@ -269,6 +282,10 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::put_IsTextPredictionEnabled(BOOLEAN v
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_IsTextPredictionEnabled, value));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::TextBoxGenerated::get_LineCount(_Out_ INT* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_LineCount, pValue));
+}
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_MaxLength(_Out_ INT* pValue)
 {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_MaxLength, pValue));
@@ -277,6 +294,24 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::put_MaxLength(INT value)
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_MaxLength, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::TextBoxGenerated::get_MaxLines(_Out_ INT* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_MaxLines, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::TextBoxGenerated::put_MaxLines(INT value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_MaxLines, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::TextBoxGenerated::get_MinLines(_Out_ INT* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_MinLines, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::TextBoxGenerated::put_MinLines(INT value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_MinLines, value));
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_PlaceholderForeground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
@@ -1498,6 +1533,10 @@ HRESULT DirectUI::TextBoxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITextBoxStatics*>(this);
     }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITextBoxStatics2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITextBoxStatics2*>(this);
+    }
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_HeaderPlacement)))
     {
@@ -1651,6 +1690,22 @@ IFACEMETHODIMP DirectUI::TextBoxFactory::get_ProofingMenuFlyoutProperty(_Out_ AB
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_DescriptionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_Description, ppValue));
+}
+IFACEMETHODIMP DirectUI::TextBoxFactory::get_AcceptsTabProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_AcceptsTab, ppValue));
+}
+IFACEMETHODIMP DirectUI::TextBoxFactory::get_MinLinesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_MinLines, ppValue));
+}
+IFACEMETHODIMP DirectUI::TextBoxFactory::get_MaxLinesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_MaxLines, ppValue));
+}
+IFACEMETHODIMP DirectUI::TextBoxFactory::get_LineCountProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_LineCount, ppValue));
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {

@@ -197,6 +197,12 @@ _Check_return_ HRESULT CTextBox::SetValue(_In_ const SetValueParams& args)
             IFC(OnAcceptsReturnChanged());
             break;
 
+        case KnownPropertyIndex::TextBox_MinLines:
+        case KnownPropertyIndex::TextBox_MaxLines:
+            InvalidateView();
+            InvalidateMeasure();
+            break;
+
         case KnownPropertyIndex::TextBox_MaxLength:
             IFC(OnMaxLengthChanged());
             break;
@@ -614,6 +620,21 @@ bool CTextBox::AcceptsReturn() const
     return m_bAcceptsReturn;
 }
 
+bool CTextBox::AcceptsTab() const
+{
+    return m_bAcceptsTab;
+}
+
+XINT32 CTextBox::GetMinLines() const
+{
+    return m_minLines;
+}
+
+XINT32 CTextBox::GetMaxLines() const
+{
+    return m_maxLines;
+}
+
 //---------------------------------------------------------------------------
 //
 //  Synopsis:
@@ -734,6 +755,8 @@ _Check_return_ HRESULT CTextBox::ValidateSetValueArguments(
         case KnownPropertyIndex::TextBox_SelectionStart:
         case KnownPropertyIndex::TextBox_SelectionLength:
         case KnownPropertyIndex::TextBox_MaxLength:
+        case KnownPropertyIndex::TextBox_MinLines:
+        case KnownPropertyIndex::TextBox_MaxLines:
             if (!IsPositiveInteger(value))
             {
                 IFC_RETURN(E_INVALIDARG);
@@ -987,5 +1010,24 @@ _Check_return_ HRESULT CTextBox::CanRedo(
     }
 
     pResult->SetBool(do_pointer_cast<CTextBoxBase>(pObject)->CanRedo());
+    return S_OK;
+}
+
+/* static */
+_Check_return_ HRESULT CTextBox::GetLineCount(
+    _In_ CDependencyObject* pObject,
+    _In_ uint32_t cArgs,
+    _Inout_updates_(cArgs) CValue* ppArgs,
+    _In_opt_ IInspectable* pValueOuter,
+    _Out_ CValue* pResult)
+{
+    auto textBox = do_pointer_cast<CTextBox>(pObject);
+
+    if (!textBox || cArgs != 0)
+    {
+        IFC_RETURN(E_INVALIDARG);
+    }
+
+    pResult->SetSigned(do_pointer_cast<CTextBoxBase>(pObject)->GetLineCount());
     return S_OK;
 }

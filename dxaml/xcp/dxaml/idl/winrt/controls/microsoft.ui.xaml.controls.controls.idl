@@ -2218,6 +2218,18 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty DesiredCandidateWindowAlignmentProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty TextReadingOrderProperty{ get; };
     
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        {
+            Boolean AcceptsTab;
+            Int32 MinLines;
+            Int32 MaxLines;
+            Int32 LineCount{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty AcceptsTabProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty MinLinesProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty MaxLinesProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty LineCountProperty{ get; };
+        }
+    
         [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         [feature(Feature_HeaderPlacement)]
         [static_name("Microsoft.UI.Xaml.Controls.ITextBoxStaticsFeature_HeaderPlacement")]

@@ -122,6 +122,9 @@ public:
     virtual bool IsReadOnly() const;
     virtual bool IsPassword() const;
     virtual bool AcceptsReturn() const; // TODO: make this protected again once RichEdit GetNaturalSize EMU bug 152434 is fixed.
+    virtual bool AcceptsTab() const;
+    virtual XINT32 GetMinLines() const;
+    virtual XINT32 GetMaxLines() const;
     virtual bool IsPasswordRevealed() const;
 
     _Check_return_ HRESULT Cut();
@@ -135,6 +138,7 @@ public:
     bool CanPasteClipboardContent() const;
     bool CanUndo() const;
     bool CanRedo() const;
+    XINT32 GetLineCount() const;
 
     // Raises the event and then returns whether or not it was handled by the app.
     bool RaiseCutEventAndCheckIfHandled();
@@ -485,6 +489,8 @@ public:
     XINT32 m_iMaxLength = 0;
     XINT32 m_iSelectionStart = 0;
     XINT32 m_iSelectionLength = 0;
+    XINT32 m_minLines = 0;
+    XINT32 m_maxLines = 0;
 
 protected:
     XUINT32 m_lastMessage = WM_NULL;
@@ -560,6 +566,7 @@ private:
 public:
     bool m_bIsReadOnly = false;
     bool m_bAcceptsReturn = false;
+    bool m_bAcceptsTab = false;
     bool m_isColorFontEnabled = true;
     bool m_ensureRectVisibleEnabled = true;
     bool m_bPreventKeyboardDisplayOnProgrammaticFocus = false;

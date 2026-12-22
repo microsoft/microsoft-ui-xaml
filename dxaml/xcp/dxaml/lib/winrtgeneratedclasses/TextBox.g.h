@@ -25,6 +25,25 @@
 #endif
 #define __TextBox_GUID "67027aca-57cd-4690-85b9-823162cd6eff"
 
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::ITextBox2, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::ITextBox2, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_AcceptsTab)(_Out_ BOOLEAN* pValue) override { return This()->get_AcceptsTab(pValue); }
+        IFACEMETHOD(put_AcceptsTab)(BOOLEAN value) override { return This()->put_AcceptsTab(value); }
+        IFACEMETHOD(get_LineCount)(_Out_ INT* pValue) override { return This()->get_LineCount(pValue); }
+        IFACEMETHOD(get_MaxLines)(_Out_ INT* pValue) override { return This()->get_MaxLines(pValue); }
+        IFACEMETHOD(put_MaxLines)(INT value) override { return This()->put_MaxLines(value); }
+        IFACEMETHOD(get_MinLines)(_Out_ INT* pValue) override { return This()->get_MinLines(pValue); }
+        IFACEMETHOD(put_MinLines)(INT value) override { return This()->put_MinLines(value); }
+    };
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class TextBox;
@@ -41,6 +60,7 @@ namespace DirectUI
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBox
         , public ABI::Microsoft::UI::Xaml::Controls::ITelemetryCollectionPriv
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxPriv2
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::ITextBox2, TextBoxGenerated >
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_HeaderPlacement
 #endif
@@ -57,6 +77,7 @@ namespace DirectUI
             INTERFACE_ENTRY(TextBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITextBox)
             INTERFACE_ENTRY(TextBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITelemetryCollectionPriv)
             INTERFACE_ENTRY(TextBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITextBoxPriv2)
+            INTERFACE_ENTRY(TextBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITextBox2)
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(TextBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_HeaderPlacement)
 #endif
@@ -104,6 +125,8 @@ namespace DirectUI
         // Properties.
         IFACEMETHOD(get_AcceptsReturn)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_AcceptsReturn)(BOOLEAN value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_AcceptsTab(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_AcceptsTab(BOOLEAN value);
         IFACEMETHOD(get_CanPasteClipboardContent)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(get_CanRedo)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(get_CanUndo)(_Out_ BOOLEAN* pValue) override;
@@ -144,8 +167,13 @@ namespace DirectUI
         IFACEMETHOD(put_IsTelemetryCollectionEnabled)(BOOLEAN value) override;
         IFACEMETHOD(get_IsTextPredictionEnabled)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_IsTextPredictionEnabled)(BOOLEAN value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_LineCount(_Out_ INT* pValue);
         IFACEMETHOD(get_MaxLength)(_Out_ INT* pValue) override;
         IFACEMETHOD(put_MaxLength)(INT value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_MaxLines(_Out_ INT* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_MaxLines(INT value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_MinLines(_Out_ INT* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_MinLines(INT value);
         IFACEMETHOD(get_PlaceholderForeground)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue) override;
         IFACEMETHOD(put_PlaceholderForeground)(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue) override;
         IFACEMETHOD(get_PlaceholderText)(_Out_ HSTRING* pValue) override;
@@ -269,6 +297,7 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxStatics2
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_HeaderPlacement
 #endif
@@ -276,6 +305,7 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(TextBoxFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(TextBoxFactory, ABI::Microsoft::UI::Xaml::Controls::ITextBoxFactory)
             INTERFACE_ENTRY(TextBoxFactory, ABI::Microsoft::UI::Xaml::Controls::ITextBoxStatics)
+            INTERFACE_ENTRY(TextBoxFactory, ABI::Microsoft::UI::Xaml::Controls::ITextBoxStatics2)
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(TextBoxFactory, ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_HeaderPlacement)
 #endif
@@ -319,6 +349,10 @@ namespace DirectUI
         IFACEMETHOD(get_SelectionFlyoutProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_ProofingMenuFlyoutProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_DescriptionProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_AcceptsTabProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_MinLinesProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_MaxLinesProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_LineCountProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_HeaderPlacementProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_HEADERPLACEMENT_OVERRIDE;
         
         

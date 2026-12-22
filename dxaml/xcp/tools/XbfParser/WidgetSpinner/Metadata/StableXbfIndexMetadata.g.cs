@@ -3504,6 +3504,10 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        TextBox_AcceptsTab = 2492,
+        TextBox_LineCount = 2493,
+        TextBox_MaxLines = 2494,
+        TextBox_MinLines = 2495,
     }
 
     // Define the stable XBF event indices
@@ -6279,6 +6283,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.StackPanel_Spacing, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.StackPanel.Spacing", StableXbfTypeIndex.Double, StableXbfTypeIndex.StackPanel, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.SymbolIcon_Symbol, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.SymbolIcon.Symbol", StableXbfTypeIndex.Symbol, StableXbfTypeIndex.SymbolIcon, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextBox_AcceptsReturn, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.AcceptsReturn", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.TextBox_AcceptsTab, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.AcceptsTab", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextBox_CanPasteClipboardContent, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.CanPasteClipboardContent", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextBox_CanRedo, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.CanRedo", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextBox_CanUndo, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.CanUndo", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
@@ -6300,7 +6305,10 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.TextBox_IsSpellCheckEnabled, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.IsSpellCheckEnabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextBox_IsTelemetryCollectionEnabled, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.IsTelemetryCollectionEnabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextBox_IsTextPredictionEnabled, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.IsTextPredictionEnabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.TextBox_LineCount, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.LineCount", StableXbfTypeIndex.Int32, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextBox_MaxLength, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.MaxLength", StableXbfTypeIndex.Int32, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.TextBox_MaxLines, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.MaxLines", StableXbfTypeIndex.Int32, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.TextBox_MinLines, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.MinLines", StableXbfTypeIndex.Int32, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextBox_PlaceholderForeground, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.PlaceholderForeground", StableXbfTypeIndex.Brush, StableXbfTypeIndex.TextBox, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.TextBox_PlaceholderText, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.PlaceholderText", StableXbfTypeIndex.String, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextBox_PreventEditFocusLoss, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.PreventEditFocusLoss", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },

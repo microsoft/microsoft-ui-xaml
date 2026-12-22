@@ -4514,6 +4514,10 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::TextBox_AcceptsTab,
+        KnownPropertyIndex::TextBox_LineCount,
+        KnownPropertyIndex::TextBox_MaxLines,
+        KnownPropertyIndex::TextBox_MinLines,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -6033,6 +6037,7 @@ namespace Parser
         StableXbfPropertyIndex::StackPanel_Spacing,
         StableXbfPropertyIndex::SymbolIcon_Symbol,
         StableXbfPropertyIndex::TextBox_AcceptsReturn,
+        StableXbfPropertyIndex::TextBox_AcceptsTab,
         StableXbfPropertyIndex::TextBox_CanPasteClipboardContent,
         StableXbfPropertyIndex::TextBox_CanRedo,
         StableXbfPropertyIndex::TextBox_CanUndo,
@@ -6054,7 +6059,10 @@ namespace Parser
         StableXbfPropertyIndex::TextBox_IsSpellCheckEnabled,
         StableXbfPropertyIndex::TextBox_IsTelemetryCollectionEnabled,
         StableXbfPropertyIndex::TextBox_IsTextPredictionEnabled,
+        StableXbfPropertyIndex::TextBox_LineCount,
         StableXbfPropertyIndex::TextBox_MaxLength,
+        StableXbfPropertyIndex::TextBox_MaxLines,
+        StableXbfPropertyIndex::TextBox_MinLines,
         StableXbfPropertyIndex::TextBox_PlaceholderForeground,
         StableXbfPropertyIndex::TextBox_PlaceholderText,
         StableXbfPropertyIndex::TextBox_PreventEditFocusLoss,

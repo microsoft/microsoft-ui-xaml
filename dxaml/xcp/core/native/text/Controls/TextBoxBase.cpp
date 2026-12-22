@@ -1312,6 +1312,20 @@ bool CTextBoxBase::CanRedo() const
     return false;
 }
 
+XINT32 CTextBoxBase::GetLineCount() const
+{
+    if (m_pTextServices)
+    {
+        LRESULT lineCount = 0;
+        if (SUCCEEDED(m_pTextServices->TxSendMessage(EM_GETLINECOUNT, 0, 0, &lineCount)))
+        {
+            return static_cast<XINT32>(lineCount);
+        }
+    }
+
+    return 0;
+}
+
 bool CTextBoxBase::RaiseCutEventAndCheckIfHandled()
 {
     const KnownEventIndex cutEventIndex = GetCutPropertyID();
@@ -2433,6 +2447,22 @@ _Check_return_ HRESULT CTextBoxBase::OnKeyDown(_In_ CEventArgs* pEventArgs)
 
             pKeyEventArgs->m_bHandled = TRUE;
         }
+        else if (pKeyEventArgs->m_platformKeyCode == wsy::VirtualKey::VirtualKey_Tab &&
+                 AcceptsTab() &&
+                 !IsReadOnly() &&
+                 !pKeyEventArgs->IsCtrlPressed() &&
+                 !pKeyEventArgs->IsAltPressed() &&
+                 !pKeyEventArgs->IsShiftPressed())
+        {
+            wrl::ComPtr<ITextSelection2> spSelection;
+            IFC_RETURN(GetSelection(&spSelection));
+
+            wil::unique_bstr bstrTab(SysAllocString(L"\t"));
+            IFCOOMFAILFAST(bstrTab.get());
+            IFC_RETURN(spSelection->TypeText(bstrTab.get()));
+
+            pKeyEventArgs->m_bHandled = TRUE;
+        }
         else if (pKeyEventArgs->m_platformKeyCode == wsy::VirtualKey::VirtualKey_PageUp || pKeyEventArgs->m_platformKeyCode == wsy::VirtualKey::VirtualKey_PageDown)
         {
             XRECTF caretRectBefore = GetView()->GetCaretRect();
@@ -2789,6 +2819,11 @@ _Check_return_ HRESULT CTextBoxBase::OnCharacterReceived(_In_ CEventArgs* pEvent
     pCharacterReceivedArgs = static_cast<CCharacterReceivedRoutedEventArgs*>(pEventArgs);
     ASSERT(!pCharacterReceivedArgs->m_bHandled);
 
+    if (AcceptsTab() && pCharacterReceivedArgs->m_platformKeyCode == L'\t')
+    {
+        return S_OK;
+    }
+
     if (pCharacterReceivedArgs->m_platformKeyCode)
     {
         XUINT32 message = WM_NULL;
@@ -3139,6 +3174,21 @@ bool CTextBoxBase::IsPassword() const
 bool CTextBoxBase::AcceptsReturn() const
 {
     return false;
+}
+
+bool CTextBoxBase::AcceptsTab() const
+{
+    return false;
+}
+
+XINT32 CTextBoxBase::GetMinLines() const
+{
+    return 0;
+}
+
+XINT32 CTextBoxBase::GetMaxLines() const
+{
+    return 0;
 }
 
 //---------------------------------------------------------------------------

@@ -49,6 +49,14 @@ public:
         _Out_ CValue* pResult
     );
 
+    _Check_return_ static HRESULT GetLineCount(
+        _In_ CDependencyObject* pObject,
+        _In_ uint32_t cArgs,
+        _Inout_updates_(cArgs) CValue* ppArgs,
+        _In_opt_ IInspectable* pValueOuter,
+        _Out_ CValue* pResult
+    );
+
     // CDependencyObject/CUIElement/CFrameworkElement overrides.
     KnownTypeIndex GetTypeIndex() const final;
     _Check_return_ HRESULT OnApplyTemplate() override;
@@ -88,6 +96,9 @@ protected:
     _Check_return_ HRESULT OnAcceptsReturnChanged() final;
     _Check_return_ HRESULT UpdateVisualState() final;
     bool AcceptsReturn() const final;
+    bool AcceptsTab() const final;
+    XINT32 GetMinLines() const final;
+    XINT32 GetMaxLines() const final;
 
     KnownEventIndex GetPastePropertyID() const final;
     KnownEventIndex GetCopyPropertyID() const final;

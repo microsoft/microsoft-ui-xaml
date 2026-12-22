@@ -667,6 +667,7 @@ static_assert(sizeof(CTextBlock::m_textReadingOrder) == sizeof(uint8_t), "Incorr
 static_assert(sizeof(CTextBlock::m_textTrimming) == sizeof(uint8_t), "Incorrect size for CTextBlock::m_textTrimming");
 static_assert(sizeof(CTextBlock::m_textWrapping) == sizeof(uint8_t), "Incorrect size for CTextBlock::m_textWrapping");
 static_assert(sizeof(CTextBox::m_bAcceptsReturn) == sizeof(bool), "Incorrect size for CTextBox::m_bAcceptsReturn");
+static_assert(sizeof(CTextBox::m_bAcceptsTab) == sizeof(bool), "Incorrect size for CTextBox::m_bAcceptsTab");
 static_assert(sizeof(CTextBox::m_textAlignment) == sizeof(uint8_t), "Incorrect size for CTextBox::m_textAlignment");
 static_assert(sizeof(CTextBox::m_pInputScope) == sizeof(nullptr_t), "Incorrect size for CTextBox::m_pInputScope");
 static_assert(sizeof(CTextBox::m_isColorFontEnabled) == sizeof(bool), "Incorrect size for CTextBox::m_isColorFontEnabled");
@@ -676,6 +677,8 @@ static_assert(sizeof(CTextBox::m_isSpellCheckEnabled) == sizeof(bool), "Incorrec
 static_assert(sizeof(CTextBox::m_bIsTelemetryCollectionEnabled) == sizeof(bool), "Incorrect size for CTextBox::m_bIsTelemetryCollectionEnabled");
 static_assert(sizeof(CTextBox::m_isTextPredictionEnabled) == sizeof(bool), "Incorrect size for CTextBox::m_isTextPredictionEnabled");
 static_assert(sizeof(CTextBox::m_iMaxLength) == sizeof(int32_t), "Incorrect size for CTextBox::m_iMaxLength");
+static_assert(sizeof(CTextBox::m_maxLines) == sizeof(int32_t), "Incorrect size for CTextBox::m_maxLines");
+static_assert(sizeof(CTextBox::m_minLines) == sizeof(int32_t), "Incorrect size for CTextBox::m_minLines");
 static_assert(sizeof(CTextBox::m_preventEditFocusLoss) == sizeof(bool), "Incorrect size for CTextBox::m_preventEditFocusLoss");
 static_assert(sizeof(CTextBox::m_bPreventKeyboardDisplayOnProgrammaticFocus) == sizeof(bool), "Incorrect size for CTextBox::m_bPreventKeyboardDisplayOnProgrammaticFocus");
 static_assert(sizeof(CTextBox::m_strSelectedText) == sizeof(xstring_ptr), "Incorrect size for CTextBox::m_strSelectedText");
@@ -17121,6 +17124,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Controls.TextBox.AcceptsTab
+    {
+        (METHODPFN)OFFSET(CTextBox, m_bAcceptsTab), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Controls.TextBox.CanPasteClipboardContent
     {
         &CTextBox::CanPasteClipboardContent, // Property method
@@ -17268,9 +17278,30 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Controls.TextBox.LineCount
+    {
+        &CTextBox::GetLineCount, // Property method
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Controls.TextBox.MaxLength
     {
         (METHODPFN)OFFSET(CTextBox, m_iMaxLength), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.TextBox.MaxLines
+    {
+        (METHODPFN)OFFSET(CTextBox, m_maxLines), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.TextBox.MinLines
+    {
+        (METHODPFN)OFFSET(CTextBox, m_minLines), // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset

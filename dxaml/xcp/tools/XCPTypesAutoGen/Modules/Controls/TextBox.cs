@@ -9,6 +9,7 @@ namespace Microsoft.UI.Xaml.Controls
     [InstanceCountTelemetry]
     [Platform("Feature_HeaderPlacement", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
     [Platform("Feature_InputValidation", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
+    [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "67027aca-57cd-4690-85b9-823162cd6eff")]
     [NativeName("CTextBox")]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.ITextBoxPriv2))]
@@ -299,6 +300,44 @@ namespace Microsoft.UI.Xaml.Controls
         {
             get;
             set;
+        }
+
+        // Version 2
+        [Version(2)]
+        [NativeStorageType(ValueType.valueBool)]
+        [OffsetFieldName("m_bAcceptsTab")]
+        public Windows.Foundation.Boolean AcceptsTab
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        [PropertyFlags(AffectsMeasure = true)]
+        [NativeStorageType(ValueType.valueSigned)]
+        [OffsetFieldName("m_minLines")]
+        public Windows.Foundation.Int32 MinLines
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        [PropertyFlags(AffectsMeasure = true)]
+        [NativeStorageType(ValueType.valueSigned)]
+        [OffsetFieldName("m_maxLines")]
+        public Windows.Foundation.Int32 MaxLines
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        [NativeMethod("CTextBox", "GetLineCount")]
+        [NativeStorageType(ValueType.valueSigned)]
+        public Windows.Foundation.Int32 LineCount
+        {
+            get;
         }
 
         // Velocity

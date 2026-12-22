@@ -1693,6 +1693,37 @@ _Check_return_ HRESULT CTextBoxView::MeasureOverride(
 
     desiredSize.height = MIN(availableSize.height, m_requestedSize.height);
 
+    const XINT32 minLines = m_pTextControl->GetMinLines();
+    const XINT32 maxLines = m_pTextControl->GetMaxLines();
+    if (minLines > 0 || maxLines > 0)
+    {
+        XFLOAT lineHeight = 0.0f;
+        const XINT32 lineCount = m_pTextControl->GetLineCount();
+        if (lineCount > 0 && m_requestedSize.height > 0.0f)
+        {
+            lineHeight = m_requestedSize.height / static_cast<XFLOAT>(lineCount);
+        }
+        else if (m_pTextFormatting != nullptr)
+        {
+            lineHeight = m_pTextFormatting->GetScaledFontSize(GetContext()->GetFontScale());
+        }
+
+        if (lineHeight > 0.0f)
+        {
+            XFLOAT constrainedHeight = m_requestedSize.height;
+            if (minLines > 0)
+            {
+                constrainedHeight = MAX(constrainedHeight, lineHeight * static_cast<XFLOAT>(minLines));
+            }
+            if (maxLines > 0)
+            {
+                const XINT32 effectiveMaxLines = (minLines > 0 && maxLines < minLines) ? minLines : maxLines;
+                constrainedHeight = MIN(constrainedHeight, lineHeight * static_cast<XFLOAT>(effectiveMaxLines));
+            }
+            desiredSize.height = MIN(availableSize.height, constrainedHeight);
+        }
+    }
+
     if (m_spCaretElement)
     {
         IFC_RETURN(m_spCaretElement->Measure(availableSize));

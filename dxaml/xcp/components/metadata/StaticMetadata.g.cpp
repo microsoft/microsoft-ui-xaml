@@ -18716,7 +18716,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         167, // First enter property = Microsoft.UI.Xaml.Controls.TextBox.InputScope
         154, // First render property = Microsoft.UI.Xaml.Controls.TextBox.InputScope
         166, // First object property = Microsoft.UI.Xaml.Controls.TextBox.InputScope
-        201, // Property slot count
+        205, // Property slot count
     },
     // Microsoft.UI.Xaml.Internal.TextBoxBase
     {
@@ -35141,6 +35141,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::TextBox, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.TextBox.AcceptsTab
+    {
+        KnownPropertyIndex::TextBox_AcceptsTab, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::TextBox, // Declaring type
+        KnownTypeIndex::TextBox, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.TextBox.CanPasteClipboardContent
     {
         KnownPropertyIndex::TextBox_CanPasteClipboardContent, // Index name
@@ -35309,6 +35317,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::TextBox, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.TextBox.LineCount
+    {
+        KnownPropertyIndex::TextBox_LineCount, // Index name
+        KnownTypeIndex::Int32, // Property type
+        KnownTypeIndex::TextBox, // Declaring type
+        KnownTypeIndex::TextBox, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPropMethodCall)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.TextBox.MaxLength
     {
         KnownPropertyIndex::TextBox_MaxLength, // Index name
@@ -35316,6 +35332,22 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::TextBox, // Declaring type
         KnownTypeIndex::TextBox, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.TextBox.MaxLines
+    {
+        KnownPropertyIndex::TextBox_MaxLines, // Index name
+        KnownTypeIndex::Int32, // Property type
+        KnownTypeIndex::TextBox, // Declaring type
+        KnownTypeIndex::TextBox, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::AffectMeasure) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.TextBox.MinLines
+    {
+        KnownPropertyIndex::TextBox_MinLines, // Index name
+        KnownTypeIndex::Int32, // Property type
+        KnownTypeIndex::TextBox, // Declaring type
+        KnownTypeIndex::TextBox, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::AffectMeasure) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
     // Microsoft.UI.Xaml.Controls.TextBox.PlaceholderForeground
     {
@@ -40323,7 +40355,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::StackPanel_Spacing, // StackPanel_Padding
     KnownPropertyIndex::Panel_Background, // StackPanel_Spacing
     KnownPropertyIndex::IconElement_Foreground, // SymbolIcon_Symbol
-    KnownPropertyIndex::TextBox_CanPasteClipboardContent, // TextBox_AcceptsReturn
+    KnownPropertyIndex::TextBox_AcceptsTab, // TextBox_AcceptsReturn
+    KnownPropertyIndex::TextBox_CanPasteClipboardContent, // TextBox_AcceptsTab
     KnownPropertyIndex::TextBox_CanRedo, // TextBox_CanPasteClipboardContent
     KnownPropertyIndex::TextBox_CanUndo, // TextBox_CanRedo
     KnownPropertyIndex::TextBox_CharacterCasing, // TextBox_CanUndo
@@ -40344,8 +40377,11 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::TextBox_IsSpellCheckEnabled, // TextBox_IsReadOnly
     KnownPropertyIndex::TextBox_IsTelemetryCollectionEnabled, // TextBox_IsSpellCheckEnabled
     KnownPropertyIndex::TextBox_IsTextPredictionEnabled, // TextBox_IsTelemetryCollectionEnabled
-    KnownPropertyIndex::TextBox_MaxLength, // TextBox_IsTextPredictionEnabled
-    KnownPropertyIndex::TextBox_PlaceholderForeground, // TextBox_MaxLength
+    KnownPropertyIndex::TextBox_LineCount, // TextBox_IsTextPredictionEnabled
+    KnownPropertyIndex::TextBox_MaxLength, // TextBox_LineCount
+    KnownPropertyIndex::TextBox_MaxLines, // TextBox_MaxLength
+    KnownPropertyIndex::TextBox_MinLines, // TextBox_MaxLines
+    KnownPropertyIndex::TextBox_PlaceholderForeground, // TextBox_MinLines
     KnownPropertyIndex::TextBox_PlaceholderText, // TextBox_PlaceholderForeground
     KnownPropertyIndex::TextBox_PreventEditFocusLoss, // TextBox_PlaceholderText
     KnownPropertyIndex::TextBox_PreventKeyboardDisplayOnProgrammaticFocus, // TextBox_PreventEditFocusLoss
@@ -42301,46 +42337,50 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     149, // StackPanel_Spacing
     134, // SymbolIcon_Symbol
     160, // TextBox_AcceptsReturn
-    161, // TextBox_CanPasteClipboardContent
-    162, // TextBox_CanRedo
-    163, // TextBox_CanUndo
-    164, // TextBox_CharacterCasing
-    165, // TextBox_Description
-    166, // TextBox_DesiredCandidateWindowAlignment
-    167, // TextBox_ErrorTemplate
-    168, // TextBox_HasValidationErrors
-    169, // TextBox_Header
-    170, // TextBox_HeaderPlacement
-    171, // TextBox_HeaderTemplate
-    172, // TextBox_HorizontalTextAlignment
-    173, // TextBox_InputScope
-    174, // TextBox_InputValidationKind
-    175, // TextBox_InputValidationMode
-    176, // TextBox_IsColorFontEnabled
-    177, // TextBox_IsCoreDesktopPopupMenuEnabled
-    178, // TextBox_IsReadOnly
-    179, // TextBox_IsSpellCheckEnabled
-    180, // TextBox_IsTelemetryCollectionEnabled
-    181, // TextBox_IsTextPredictionEnabled
-    182, // TextBox_MaxLength
-    183, // TextBox_PlaceholderForeground
-    184, // TextBox_PlaceholderText
-    185, // TextBox_PreventEditFocusLoss
-    186, // TextBox_PreventKeyboardDisplayOnProgrammaticFocus
-    187, // TextBox_ProofingMenuFlyout
-    188, // TextBox_SelectedText
-    189, // TextBox_SelectionFlyout
-    190, // TextBox_SelectionHighlightColor
-    191, // TextBox_SelectionHighlightColorWhenNotFocused
-    192, // TextBox_SelectionLength
-    193, // TextBox_SelectionStart
-    194, // TextBox_Text
-    195, // TextBox_TextAlignment
-    196, // TextBox_TextReadingOrder
-    197, // TextBox_TextWrapping
-    198, // TextBox_ValidationCommand
-    199, // TextBox_ValidationContext
-    200, // TextBox_ValidationErrors
+    161, // TextBox_AcceptsTab
+    162, // TextBox_CanPasteClipboardContent
+    163, // TextBox_CanRedo
+    164, // TextBox_CanUndo
+    165, // TextBox_CharacterCasing
+    166, // TextBox_Description
+    167, // TextBox_DesiredCandidateWindowAlignment
+    168, // TextBox_ErrorTemplate
+    169, // TextBox_HasValidationErrors
+    170, // TextBox_Header
+    171, // TextBox_HeaderPlacement
+    172, // TextBox_HeaderTemplate
+    173, // TextBox_HorizontalTextAlignment
+    174, // TextBox_InputScope
+    175, // TextBox_InputValidationKind
+    176, // TextBox_InputValidationMode
+    177, // TextBox_IsColorFontEnabled
+    178, // TextBox_IsCoreDesktopPopupMenuEnabled
+    179, // TextBox_IsReadOnly
+    180, // TextBox_IsSpellCheckEnabled
+    181, // TextBox_IsTelemetryCollectionEnabled
+    182, // TextBox_IsTextPredictionEnabled
+    183, // TextBox_LineCount
+    184, // TextBox_MaxLength
+    185, // TextBox_MaxLines
+    186, // TextBox_MinLines
+    187, // TextBox_PlaceholderForeground
+    188, // TextBox_PlaceholderText
+    189, // TextBox_PreventEditFocusLoss
+    190, // TextBox_PreventKeyboardDisplayOnProgrammaticFocus
+    191, // TextBox_ProofingMenuFlyout
+    192, // TextBox_SelectedText
+    193, // TextBox_SelectionFlyout
+    194, // TextBox_SelectionHighlightColor
+    195, // TextBox_SelectionHighlightColorWhenNotFocused
+    196, // TextBox_SelectionLength
+    197, // TextBox_SelectionStart
+    198, // TextBox_Text
+    199, // TextBox_TextAlignment
+    200, // TextBox_TextReadingOrder
+    201, // TextBox_TextWrapping
+    202, // TextBox_ValidationCommand
+    203, // TextBox_ValidationContext
+    204, // TextBox_ValidationErrors
     160, // Thumb_IsDragging
     142, // TickBar_Fill
     160, // TimePicker_ClockIdentifier
@@ -44278,6 +44318,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"Spacing"),
     XSTRING_PTR_STORAGE(L"Symbol"),
     XSTRING_PTR_STORAGE(L"AcceptsReturn"),
+    XSTRING_PTR_STORAGE(L"AcceptsTab"),
     XSTRING_PTR_STORAGE(L"CanPasteClipboardContent"),
     XSTRING_PTR_STORAGE(L"CanRedo"),
     XSTRING_PTR_STORAGE(L"CanUndo"),
@@ -44299,7 +44340,10 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"IsSpellCheckEnabled"),
     XSTRING_PTR_STORAGE(L"IsTelemetryCollectionEnabled"),
     XSTRING_PTR_STORAGE(L"IsTextPredictionEnabled"),
+    XSTRING_PTR_STORAGE(L"LineCount"),
     XSTRING_PTR_STORAGE(L"MaxLength"),
+    XSTRING_PTR_STORAGE(L"MaxLines"),
+    XSTRING_PTR_STORAGE(L"MinLines"),
     XSTRING_PTR_STORAGE(L"PlaceholderForeground"),
     XSTRING_PTR_STORAGE(L"PlaceholderText"),
     XSTRING_PTR_STORAGE(L"PreventEditFocusLoss"),
