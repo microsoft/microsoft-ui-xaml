@@ -256,6 +256,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_IS_TRUE(AreSamePeer(children->GetAt(i), after->GetAt(i)));
                 VERIFY_IS_NOT_NULL(safe_cast<xaml_automation_peers::ItemAutomationPeer^>(after->GetAt(i))->Item);
             }
+            children = after;
+
+            // Same peers in a different order: none of them is dropped.
+            auto moved = items->GetAt(5);
+            items->RemoveAt(5);
+            items->InsertAt(2, moved);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto reordered = peer->GetChildren();
+            VERIFY_ARE_EQUAL(6u, reordered->Size);
+            const unsigned int expected[] = { 0, 1, 5, 2, 3, 4 };
+            for (unsigned int i = 0; i < reordered->Size; ++i)
+            {
+                VERIFY_IS_TRUE(AreSamePeer(children->GetAt(expected[i]), reordered->GetAt(i)));
+                VERIFY_IS_NOT_NULL(safe_cast<xaml_automation_peers::ItemAutomationPeer^>(reordered->GetAt(i))->Item);
+            }
             TestServices::WindowHelper->WindowContent = nullptr;
         });
         TestServices::WindowHelper->WaitForIdle();
