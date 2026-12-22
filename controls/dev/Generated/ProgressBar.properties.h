@@ -12,6 +12,9 @@ public:
     void IsIndeterminate(bool value);
     bool IsIndeterminate();
 
+    void Orientation(winrt::Orientation const& value);
+    winrt::Orientation Orientation();
+
     void ShowError(bool value);
     bool ShowError();
 
@@ -22,11 +25,13 @@ public:
     winrt::ProgressBarTemplateSettings TemplateSettings();
 
     static winrt::DependencyProperty IsIndeterminateProperty() { return s_IsIndeterminateProperty; }
+    static winrt::DependencyProperty OrientationProperty() { return s_OrientationProperty; }
     static winrt::DependencyProperty ShowErrorProperty() { return s_ShowErrorProperty; }
     static winrt::DependencyProperty ShowPausedProperty() { return s_ShowPausedProperty; }
     static winrt::DependencyProperty TemplateSettingsProperty() { return s_TemplateSettingsProperty; }
 
     static GlobalDependencyProperty s_IsIndeterminateProperty;
+    static GlobalDependencyProperty s_OrientationProperty;
     static GlobalDependencyProperty s_ShowErrorProperty;
     static GlobalDependencyProperty s_ShowPausedProperty;
     static GlobalDependencyProperty s_TemplateSettingsProperty;
@@ -35,6 +40,10 @@ public:
     static void ClearProperties();
 
     static void OnIsIndeterminatePropertyChanged(
+        winrt::DependencyObject const& sender,
+        winrt::DependencyPropertyChangedEventArgs const& args);
+
+    static void OnOrientationPropertyChanged(
         winrt::DependencyObject const& sender,
         winrt::DependencyPropertyChangedEventArgs const& args);
 

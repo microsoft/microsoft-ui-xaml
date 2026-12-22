@@ -31,6 +31,10 @@ unsealed runtimeclass ProgressBar : Microsoft.UI.Xaml.Controls.Primitives.RangeB
     Boolean IsIndeterminate{ get; set; };
 
     [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("winrt::Orientation::Horizontal")]
+    Microsoft.UI.Xaml.Controls.Orientation Orientation{ get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
     Boolean ShowError{ get; set; };
 
     [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
@@ -40,6 +44,7 @@ unsealed runtimeclass ProgressBar : Microsoft.UI.Xaml.Controls.Primitives.RangeB
     ProgressBarTemplateSettings TemplateSettings{ get; };
 
     static Microsoft.UI.Xaml.DependencyProperty IsIndeterminateProperty{ get; };
+    static Microsoft.UI.Xaml.DependencyProperty OrientationProperty{ get; };
     static Microsoft.UI.Xaml.DependencyProperty ShowErrorProperty{ get; };
     static Microsoft.UI.Xaml.DependencyProperty ShowPausedProperty{ get; };
 }

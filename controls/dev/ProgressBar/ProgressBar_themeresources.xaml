@@ -27,7 +27,9 @@
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
   <x:Double x:Key="ProgressBarMinHeight">3</x:Double>
+  <x:Double x:Key="ProgressBarMinWidth">3</x:Double>
   <x:Double x:Key="ProgressBarTrackHeight">1</x:Double>
+  <x:Double x:Key="ProgressBarTrackWidth">1</x:Double>
   <CornerRadius x:Key="ProgressBarCornerRadius">1.5</CornerRadius>
   <CornerRadius x:Key="ProgressBarTrackCornerRadius">0.5</CornerRadius>
 </ResourceDictionary>

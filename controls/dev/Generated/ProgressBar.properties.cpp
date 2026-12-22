@@ -14,6 +14,7 @@ namespace winrt::Microsoft::UI::Xaml::Controls
 #include "ProgressBar.g.cpp"
 
 GlobalDependencyProperty ProgressBarProperties::s_IsIndeterminateProperty{ nullptr };
+GlobalDependencyProperty ProgressBarProperties::s_OrientationProperty{ nullptr };
 GlobalDependencyProperty ProgressBarProperties::s_ShowErrorProperty{ nullptr };
 GlobalDependencyProperty ProgressBarProperties::s_ShowPausedProperty{ nullptr };
 GlobalDependencyProperty ProgressBarProperties::s_TemplateSettingsProperty{ nullptr };
@@ -35,6 +36,17 @@ void ProgressBarProperties::EnsureProperties()
                 false /* isAttached */,
                 ValueHelper<bool>::BoxedDefaultValue(),
                 winrt::PropertyChangedCallback(&OnIsIndeterminatePropertyChanged));
+    }
+    if (!s_OrientationProperty)
+    {
+        s_OrientationProperty =
+            InitializeDependencyProperty(
+                L"Orientation",
+                winrt::name_of<winrt::Orientation>(),
+                winrt::name_of<winrt::ProgressBar>(),
+                false /* isAttached */,
+                ValueHelper<winrt::Orientation>::BoxValueIfNecessary(winrt::Orientation::Horizontal),
+                winrt::PropertyChangedCallback(&OnOrientationPropertyChanged));
     }
     if (!s_ShowErrorProperty)
     {
@@ -74,6 +86,7 @@ void ProgressBarProperties::EnsureProperties()
 void ProgressBarProperties::ClearProperties()
 {
     s_IsIndeterminateProperty = nullptr;
+    s_OrientationProperty = nullptr;
     s_ShowErrorProperty = nullptr;
     s_ShowPausedProperty = nullptr;
     s_TemplateSettingsProperty = nullptr;
@@ -85,6 +98,14 @@ void ProgressBarProperties::OnIsIndeterminatePropertyChanged(
 {
     auto owner = sender.as<winrt::ProgressBar>();
     winrt::get_self<ProgressBar>(owner)->OnIsIndeterminatePropertyChanged(args);
+}
+
+void ProgressBarProperties::OnOrientationPropertyChanged(
+    winrt::DependencyObject const& sender,
+    winrt::DependencyPropertyChangedEventArgs const& args)
+{
+    auto owner = sender.as<winrt::ProgressBar>();
+    winrt::get_self<ProgressBar>(owner)->OnOrientationPropertyChanged(args);
 }
 
 void ProgressBarProperties::OnShowErrorPropertyChanged(
@@ -114,6 +135,19 @@ void ProgressBarProperties::IsIndeterminate(bool value)
 bool ProgressBarProperties::IsIndeterminate()
 {
     return ValueHelper<bool>::CastOrUnbox(static_cast<ProgressBar*>(this)->GetValue(s_IsIndeterminateProperty));
+}
+
+void ProgressBarProperties::Orientation(winrt::Orientation const& value)
+{
+    [[gsl::suppress(con)]]
+    {
+    static_cast<ProgressBar*>(this)->SetValue(s_OrientationProperty, ValueHelper<winrt::Orientation>::BoxValueIfNecessary(value));
+    }
+}
+
+winrt::Orientation ProgressBarProperties::Orientation()
+{
+    return ValueHelper<winrt::Orientation>::CastOrUnbox(static_cast<ProgressBar*>(this)->GetValue(s_OrientationProperty));
 }
 
 void ProgressBarProperties::ShowError(bool value)

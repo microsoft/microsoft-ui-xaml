@@ -27,6 +27,16 @@
                       <RepositionThemeAnimation TargetName="DeterminateProgressBarIndicator" FromHorizontalOffset="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.IndicatorLengthDelta}" />
                     </Storyboard>
                   </VisualTransition>
+                  <VisualTransition From="UpdatingVertical" To="Determinate">
+                    <Storyboard>
+                      <RepositionThemeAnimation TargetName="DeterminateProgressBarIndicator" FromVerticalOffset="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.IndicatorLengthDelta}" />
+                    </Storyboard>
+                  </VisualTransition>
+                  <VisualTransition From="UpdatingErrorVertical" To="Error">
+                    <Storyboard>
+                      <RepositionThemeAnimation TargetName="DeterminateProgressBarIndicator" FromVerticalOffset="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.IndicatorLengthDelta}" />
+                    </Storyboard>
+                  </VisualTransition>
                   <VisualTransition From="Paused" To="Determinate">
                     <Storyboard>
                       <ColorAnimation Storyboard.TargetName="DeterminateProgressBarIndicator" Storyboard.TargetProperty="(Shape.Fill).(SolidColorBrush.Color)" To="{TemplateBinding Foreground}" Duration="0:0:0.167" />
@@ -72,11 +82,52 @@
                       </DoubleAnimationUsingKeyFrames>
                     </Storyboard>
                   </VisualTransition>
+                  <VisualTransition From="IndeterminateVertical" To="Determinate">
+                    <Storyboard>
+                      <FadeInThemeAnimation TargetName="IndeterminateProgressBarIndicator" />
+                      <FadeInThemeAnimation TargetName="IndeterminateProgressBarIndicator2" />
+                      <FadeInThemeAnimation TargetName="ProgressBarTrack" />
+                    </Storyboard>
+                  </VisualTransition>
+                  <VisualTransition From="IndeterminatePausedVertical" To="IndeterminateVertical">
+                    <Storyboard>
+                      <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="Opacity" Storyboard.TargetName="IndeterminateProgressBarIndicator">
+                        <DiscreteDoubleKeyFrame KeyTime="0" Value="0" />
+                      </DoubleAnimationUsingKeyFrames>
+                      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="IndeterminateProgressBarIndicator2" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)">
+                        <SplineDoubleKeyFrame KeyTime="0:0:0.333" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ContainerAnimationEndPosition}" KeySpline="1.0, 0.0, 1.0, 1.0" />
+                      </DoubleAnimationUsingKeyFrames>
+                      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ProgressBarTrack" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)">
+                        <SplineDoubleKeyFrame KeyTime="0:0:0" Value="0" KeySpline="1.0, 0.0, 1.0, 1.0" />
+                        <SplineDoubleKeyFrame KeyTime="0:0:0.5" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ContainerAnimationEndPosition}" KeySpline="1.0, 0.0, 1.0, 1.0" />
+                      </DoubleAnimationUsingKeyFrames>
+                    </Storyboard>
+                  </VisualTransition>
+                  <VisualTransition From="IndeterminateErrorVertical" To="IndeterminateVertical">
+                    <Storyboard>
+                      <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="Opacity" Storyboard.TargetName="IndeterminateProgressBarIndicator">
+                        <DiscreteDoubleKeyFrame KeyTime="0" Value="0" />
+                      </DoubleAnimationUsingKeyFrames>
+                      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="IndeterminateProgressBarIndicator2" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)">
+                        <SplineDoubleKeyFrame KeyTime="0:0:0.333" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ContainerAnimationEndPosition}" KeySpline="1.0, 0.0, 1.0, 1.0" />
+                      </DoubleAnimationUsingKeyFrames>
+                      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ProgressBarTrack" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)">
+                        <SplineDoubleKeyFrame KeyTime="0:0:0" Value="0" KeySpline="1.0, 0.0, 1.0, 1.0" />
+                        <SplineDoubleKeyFrame KeyTime="0:0:0.5" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ContainerAnimationEndPosition}" KeySpline="1.0, 0.0, 1.0, 1.0" />
+                      </DoubleAnimationUsingKeyFrames>
+                    </Storyboard>
+                  </VisualTransition>
                 </VisualStateGroup.Transitions>
                 <VisualState x:Name="Normal" />
                 <VisualState x:Name="Determinate" />
                 <VisualState x:Name="Updating" />
+                <VisualState x:Name="UpdatingVertical" />
                 <VisualState x:Name="UpdatingError">
+                  <VisualState.Setters>
+                    <Setter Target="DeterminateProgressBarIndicator.(Shape.Fill).(SolidColorBrush.Color)" Value="{ThemeResource ProgressBarErrorForegroundColor}" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="UpdatingErrorVertical">
                   <VisualState.Setters>
                     <Setter Target="DeterminateProgressBarIndicator.(Shape.Fill).(SolidColorBrush.Color)" Value="{ThemeResource ProgressBarErrorForegroundColor}" />
                   </VisualState.Setters>
@@ -150,11 +201,89 @@
                     </DoubleAnimationUsingKeyFrames>
                   </Storyboard>
                 </VisualState>
+                <VisualState x:Name="IndeterminateVertical">
+                  <VisualState.Setters>
+                    <Setter Target="IndeterminateProgressBarIndicator.Opacity" Value="1" />
+                    <Setter Target="IndeterminateProgressBarIndicator2.Opacity" Value="1" />
+                    <Setter Target="ProgressBarTrack.Opacity" Value="0" />
+                  </VisualState.Setters>
+                  <Storyboard RepeatBehavior="Forever">
+                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="IndeterminateProgressBarIndicator" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)">
+                      <DiscreteDoubleKeyFrame KeyTime="0" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ContainerAnimationStartPosition}" />
+                      <SplineDoubleKeyFrame KeyTime="0:0:1.5" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ContainerAnimationEndPosition}" KeySpline="0.4, 0.0, 0.6, 1.0" />
+                      <DiscreteDoubleKeyFrame KeyTime="0:0:2" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ContainerAnimationEndPosition}" />
+                    </DoubleAnimationUsingKeyFrames>
+                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="IndeterminateProgressBarIndicator2" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)">
+                      <DiscreteDoubleKeyFrame KeyTime="0" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.Container2AnimationStartPosition}" />
+                      <DiscreteDoubleKeyFrame KeyTime="0:0:0.75" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.Container2AnimationStartPosition}" />
+                      <SplineDoubleKeyFrame KeyTime="0:0:2" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.Container2AnimationEndPosition}" KeySpline="0.4, 0.0, 0.6, 1.0" />
+                    </DoubleAnimationUsingKeyFrames>
+                  </Storyboard>
+                </VisualState>
+                <VisualState x:Name="IndeterminateErrorVertical">
+                  <VisualState.Setters>
+                    <Setter Target="IndeterminateProgressBarIndicator.Opacity" Value="0" />
+                    <Setter Target="DeterminateProgressBarIndicator.Opacity" Value="0" />
+                    <Setter Target="IndeterminateProgressBarIndicator2.Opacity" Value="1" />
+                    <Setter Target="ProgressBarTrack.Opacity" Value="0" />
+                  </VisualState.Setters>
+                  <Storyboard>
+                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="IndeterminateProgressBarIndicator2" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)">
+                      <SplineDoubleKeyFrame KeyTime="0:0:0.167" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.Container2AnimationEndPosition}" KeySpline="1.0, 1.0, 0.0, 1.0" />
+                      <SplineDoubleKeyFrame KeyTime="0:0:0.167" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.Container2AnimationStartPosition}" KeySpline="1.0, 1.0, 0.0, 1.0" />
+                      <SplineDoubleKeyFrame KeyTime="0:0:0.75" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ContainerAnimationMidPosition}" KeySpline="0.0, 0.0, 0.0, 1.0" />
+                    </DoubleAnimationUsingKeyFrames>
+                    <ColorAnimation Storyboard.TargetName="IndeterminateProgressBarIndicator2" Storyboard.TargetProperty="(Shape.Fill).(SolidColorBrush.Color)" To="{ThemeResource ProgressBarErrorForegroundColor}" Duration="0:0:0.167" />
+                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ProgressBarTrack" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)">
+                      <SplineDoubleKeyFrame KeyTime="0:0:0" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.Container2AnimationStartPosition}" KeySpline="0.0, 0.0, 0.0, 1.0" />
+                      <SplineDoubleKeyFrame KeyTime="0:0:0.75" Value="0" KeySpline="0.0, 0.0, 0.0, 1.0" />
+                    </DoubleAnimationUsingKeyFrames>
+                  </Storyboard>
+                </VisualState>
+                <VisualState x:Name="IndeterminatePausedVertical">
+                  <VisualState.Setters>
+                    <Setter Target="IndeterminateProgressBarIndicator.Opacity" Value="0" />
+                    <Setter Target="DeterminateProgressBarIndicator.Opacity" Value="0" />
+                    <Setter Target="IndeterminateProgressBarIndicator2.Opacity" Value="1" />
+                    <Setter Target="ProgressBarTrack.Opacity" Value="0" />
+                  </VisualState.Setters>
+                  <Storyboard>
+                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="IndeterminateProgressBarIndicator2" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)">
+                      <SplineDoubleKeyFrame KeyTime="0:0:0.167" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.Container2AnimationEndPosition}" KeySpline="1.0, 1.0, 0.0, 1.0" />
+                      <SplineDoubleKeyFrame KeyTime="0:0:0.167" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.Container2AnimationStartPosition}" KeySpline="1.0, 1.0, 0.0, 1.0" />
+                      <SplineDoubleKeyFrame KeyTime="0:0:0.75" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ContainerAnimationMidPosition}" KeySpline="0.0, 0.0, 0.0, 1.0" />
+                    </DoubleAnimationUsingKeyFrames>
+                    <ColorAnimation Storyboard.TargetName="IndeterminateProgressBarIndicator2" Storyboard.TargetProperty="(Shape.Fill).(SolidColorBrush.Color)" To="{ThemeResource ProgressBarPausedForegroundColor}" Duration="0:0:0.167" />
+                    <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ProgressBarTrack" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)">
+                      <SplineDoubleKeyFrame KeyTime="0:0:0" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.Container2AnimationStartPosition}" KeySpline="0.0, 0.0, 0.0, 1.0" />
+                      <SplineDoubleKeyFrame KeyTime="0:0:0.75" Value="0" KeySpline="0.0, 0.0, 0.0, 1.0" />
+                    </DoubleAnimationUsingKeyFrames>
+                  </Storyboard>
+                </VisualState>
+              </VisualStateGroup>
+              <VisualStateGroup x:Name="OrientationStates">
+                <VisualState x:Name="Horizontal" />
+                <VisualState x:Name="Vertical">
+                  <VisualState.Setters>
+                    <Setter Target="ProgressBarContainer.Height" Value="NaN" />
+                    <Setter Target="ProgressBarContainer.Width" Value="{StaticResource ProgressBarMinWidth}" />
+                    <Setter Target="ProgressBarTrack.Height" Value="NaN" />
+                    <Setter Target="ProgressBarTrack.Width" Value="{ThemeResource ProgressBarTrackWidth}" />
+                    <Setter Target="ProgressBarTrack.HorizontalAlignment" Value="Center" />
+                    <Setter Target="ProgressBarTrack.VerticalAlignment" Value="Stretch" />
+                    <Setter Target="DeterminateProgressBarIndicator.HorizontalAlignment" Value="Stretch" />
+                    <Setter Target="DeterminateProgressBarIndicator.VerticalAlignment" Value="Bottom" />
+                    <Setter Target="IndeterminateProgressBarIndicator.HorizontalAlignment" Value="Stretch" />
+                    <Setter Target="IndeterminateProgressBarIndicator.VerticalAlignment" Value="Bottom" />
+                    <Setter Target="IndeterminateProgressBarIndicator2.HorizontalAlignment" Value="Stretch" />
+                    <Setter Target="IndeterminateProgressBarIndicator2.VerticalAlignment" Value="Bottom" />
+                  </VisualState.Setters>
+                </VisualState>
               </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>
             <Border x:Name="ProgressBarRoot" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" CornerRadius="{TemplateBinding CornerRadius}">
               <Border Clip="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ClipRect}">
-                <Grid Height="{TemplateBinding MinHeight}">
+                <Grid x:Name="ProgressBarContainer" Height="{TemplateBinding MinHeight}">
                   <Rectangle x:Name="ProgressBarTrack" Fill="{TemplateBinding Background}" Height="{ThemeResource ProgressBarTrackHeight}" Width="{TemplateBinding Width}" VerticalAlignment="Center" RadiusX="{Binding Source={StaticResource ProgressBarTrackCornerRadius}, Converter={StaticResource TopLeftCornerRadiusDoubleValueConverter}}" RadiusY="{Binding Source={StaticResource ProgressBarTrackCornerRadius}, Converter={StaticResource BottomRightCornerRadiusDoubleValueConverter}}">
                     <Rectangle.RenderTransform>
                       <CompositeTransform />
