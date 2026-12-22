@@ -704,5 +704,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(expectedButton2LayoutSlot, LayoutInformation.GetLayoutSlot(button2), "Verify LayoutSlot of button 2 (wrapped to new column)");
             });
         }
+
+        [TestMethod]
+        public void VerifyItemWidthAndItemHeightDefaultsAndLayout()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                WrapPanel panel = new WrapPanel();
+                Verify.IsTrue(double.IsNaN(panel.ItemWidth), "ItemWidth should default to NaN");
+                Verify.IsTrue(double.IsNaN(panel.ItemHeight), "ItemHeight should default to NaN");
+
+                panel.Width = 260;
+                panel.Height = 200;
+                panel.Orientation = Orientation.Horizontal;
+                panel.ItemWidth = 120;
+                panel.ItemHeight = 60;
+                panel.ItemSpacing = 10;
+                panel.LineSpacing = 5;
+
+                var button1 = new Button { Content = "Button1", Width = 40, Height = 20 };
+                var button2 = new Button { Content = "Button2", Width = 80, Height = 40 };
+                var button3 = new Button { Content = "Button3", Width = 60, Height = 30 };
+
+                panel.Children.Add(button1);
+                panel.Children.Add(button2);
+                panel.Children.Add(button3);
+
+                Content = panel;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(new Rect { X = 0, Y = 0, Width = 120, Height = 60 }, LayoutInformation.GetLayoutSlot(button1), "Verify uniform cell slot for button 1");
+                Verify.AreEqual(new Rect { X = 130, Y = 0, Width = 120, Height = 60 }, LayoutInformation.GetLayoutSlot(button2), "Verify uniform cell slot for button 2");
+                Verify.AreEqual(new Rect { X = 0, Y = 65, Width = 120, Height = 60 }, LayoutInformation.GetLayoutSlot(button3), "Verify uniform cell slot for button 3 wrapped to next row");
+            });
+        }
     }
 }

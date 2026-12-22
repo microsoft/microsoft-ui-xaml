@@ -15,7 +15,9 @@ void WrapPanel::OnPropertyChanged(winrt::DependencyPropertyChangedEventArgs cons
         dependencyProperty == s_PaddingProperty ||
         dependencyProperty == s_ItemSpacingProperty ||
         dependencyProperty == s_LineSpacingProperty ||
-        dependencyProperty == s_OrientationProperty)
+        dependencyProperty == s_OrientationProperty ||
+        dependencyProperty == s_ItemWidthProperty ||
+        dependencyProperty == s_ItemHeightProperty)
     {
         InvalidateMeasure();
         InvalidateArrange();
@@ -26,9 +28,14 @@ void WrapPanel::OnPropertyChanged(winrt::DependencyPropertyChangedEventArgs cons
 winrt::Size WrapPanel::MeasureOverride(winrt::Size const& availableSize)
 {
     const auto padding = Padding();
+    const double itemWidth = ItemWidth();
+    const double itemHeight = ItemHeight();
+    const bool hasItemWidth = !std::isnan(itemWidth);
+    const bool hasItemHeight = !std::isnan(itemHeight);
+
     const winrt::Size childAvailableSize{
-        availableSize.Width - (float)padding.Left - (float)padding.Right,
-        availableSize.Height - (float)padding.Top - (float)padding.Bottom
+        hasItemWidth ? static_cast<float>(std::max(0.0, itemWidth)) : availableSize.Width - (float)padding.Left - (float)padding.Right,
+        hasItemHeight ? static_cast<float>(std::max(0.0, itemHeight)) : availableSize.Height - (float)padding.Top - (float)padding.Bottom
     };
 
     for (auto const& child : Children())
@@ -98,6 +105,13 @@ winrt::Size WrapPanel::UpdateRows(winrt::Size availableSize)
     UvMeasure spacingMeasure(ItemSpacing(), LineSpacing());
     UvMeasure position(orientation, padding.Left, padding.Top);
 
+    const double itemWidth = ItemWidth();
+    const double itemHeight = ItemHeight();
+    const bool hasItemWidth = !std::isnan(itemWidth);
+    const bool hasItemHeight = !std::isnan(itemHeight);
+    const double fixedItemWidth = hasItemWidth ? std::max(0.0, itemWidth) : 0.0;
+    const double fixedItemHeight = hasItemHeight ? std::max(0.0, itemHeight) : 0.0;
+
     Row currentRow;
     UvMeasure finalMeasure(0.0, 0.0);
 
@@ -108,7 +122,10 @@ winrt::Size WrapPanel::UpdateRows(winrt::Size availableSize)
                 return; // if an item is collapsed, avoid adding the spacing
             }
 
-            UvMeasure desiredMeasure(orientation, child.DesiredSize());
+            const auto childDesiredSize = child.DesiredSize();
+            const double cellWidth = hasItemWidth ? fixedItemWidth : static_cast<double>(childDesiredSize.Width);
+            const double cellHeight = hasItemHeight ? fixedItemHeight : static_cast<double>(childDesiredSize.Height);
+            UvMeasure desiredMeasure(orientation, cellWidth, cellHeight);
             if ((desiredMeasure.U + position.U + paddingEnd.U) > parentMeasure.U)
             {
                 // next row!

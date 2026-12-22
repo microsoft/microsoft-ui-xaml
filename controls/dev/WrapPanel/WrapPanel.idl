@@ -26,6 +26,14 @@ unsealed runtimeclass WrapPanel : Microsoft.UI.Xaml.Controls.Panel
     Double LineSpacing;
     static Microsoft.UI.Xaml.DependencyProperty LineSpacingProperty{ get; };
 
+    [MUX_DEFAULT_VALUE("std::numeric_limits<double>::quiet_NaN()")]
+    Double ItemWidth;
+    static Microsoft.UI.Xaml.DependencyProperty ItemWidthProperty{ get; };
+
+    [MUX_DEFAULT_VALUE("std::numeric_limits<double>::quiet_NaN()")]
+    Double ItemHeight;
+    static Microsoft.UI.Xaml.DependencyProperty ItemHeightProperty{ get; };
+
     [MUX_DEFAULT_VALUE("winrt::Orientation::Horizontal")]
     Microsoft.UI.Xaml.Controls.Orientation Orientation;
     static Microsoft.UI.Xaml.DependencyProperty OrientationProperty{ get; };

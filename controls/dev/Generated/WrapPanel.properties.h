@@ -9,11 +9,17 @@ class WrapPanelProperties
 public:
     WrapPanelProperties();
 
+    void ItemHeight(double value);
+    double ItemHeight();
+
     void ItemSpacing(double value);
     double ItemSpacing();
 
     void ItemsStretch(winrt::WrapPanelItemsStretch const& value);
     winrt::WrapPanelItemsStretch ItemsStretch();
+
+    void ItemWidth(double value);
+    double ItemWidth();
 
     void LineSpacing(double value);
     double LineSpacing();
@@ -24,14 +30,18 @@ public:
     void Padding(winrt::Thickness const& value);
     winrt::Thickness Padding();
 
+    static winrt::DependencyProperty ItemHeightProperty() { return s_ItemHeightProperty; }
     static winrt::DependencyProperty ItemSpacingProperty() { return s_ItemSpacingProperty; }
     static winrt::DependencyProperty ItemsStretchProperty() { return s_ItemsStretchProperty; }
+    static winrt::DependencyProperty ItemWidthProperty() { return s_ItemWidthProperty; }
     static winrt::DependencyProperty LineSpacingProperty() { return s_LineSpacingProperty; }
     static winrt::DependencyProperty OrientationProperty() { return s_OrientationProperty; }
     static winrt::DependencyProperty PaddingProperty() { return s_PaddingProperty; }
 
+    static GlobalDependencyProperty s_ItemHeightProperty;
     static GlobalDependencyProperty s_ItemSpacingProperty;
     static GlobalDependencyProperty s_ItemsStretchProperty;
+    static GlobalDependencyProperty s_ItemWidthProperty;
     static GlobalDependencyProperty s_LineSpacingProperty;
     static GlobalDependencyProperty s_OrientationProperty;
     static GlobalDependencyProperty s_PaddingProperty;
@@ -39,11 +49,19 @@ public:
     static void EnsureProperties();
     static void ClearProperties();
 
+    static void OnItemHeightPropertyChanged(
+        winrt::DependencyObject const& sender,
+        winrt::DependencyPropertyChangedEventArgs const& args);
+
     static void OnItemSpacingPropertyChanged(
         winrt::DependencyObject const& sender,
         winrt::DependencyPropertyChangedEventArgs const& args);
 
     static void OnItemsStretchPropertyChanged(
+        winrt::DependencyObject const& sender,
+        winrt::DependencyPropertyChangedEventArgs const& args);
+
+    static void OnItemWidthPropertyChanged(
         winrt::DependencyObject const& sender,
         winrt::DependencyPropertyChangedEventArgs const& args);
 

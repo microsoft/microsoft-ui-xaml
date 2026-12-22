@@ -13,8 +13,10 @@ namespace winrt::Microsoft::UI::Xaml::Controls
 
 #include "WrapPanel.g.cpp"
 
+GlobalDependencyProperty WrapPanelProperties::s_ItemHeightProperty{ nullptr };
 GlobalDependencyProperty WrapPanelProperties::s_ItemSpacingProperty{ nullptr };
 GlobalDependencyProperty WrapPanelProperties::s_ItemsStretchProperty{ nullptr };
+GlobalDependencyProperty WrapPanelProperties::s_ItemWidthProperty{ nullptr };
 GlobalDependencyProperty WrapPanelProperties::s_LineSpacingProperty{ nullptr };
 GlobalDependencyProperty WrapPanelProperties::s_OrientationProperty{ nullptr };
 GlobalDependencyProperty WrapPanelProperties::s_PaddingProperty{ nullptr };
@@ -26,6 +28,17 @@ WrapPanelProperties::WrapPanelProperties()
 
 void WrapPanelProperties::EnsureProperties()
 {
+    if (!s_ItemHeightProperty)
+    {
+        s_ItemHeightProperty =
+            InitializeDependencyProperty(
+                L"ItemHeight",
+                winrt::name_of<double>(),
+                winrt::name_of<winrt::WrapPanel>(),
+                false /* isAttached */,
+                ValueHelper<double>::BoxValueIfNecessary(std::numeric_limits<double>::quiet_NaN()),
+                winrt::PropertyChangedCallback(&OnItemHeightPropertyChanged));
+    }
     if (!s_ItemSpacingProperty)
     {
         s_ItemSpacingProperty =
@@ -47,6 +60,17 @@ void WrapPanelProperties::EnsureProperties()
                 false /* isAttached */,
                 ValueHelper<winrt::WrapPanelItemsStretch>::BoxedDefaultValue(),
                 winrt::PropertyChangedCallback(&OnItemsStretchPropertyChanged));
+    }
+    if (!s_ItemWidthProperty)
+    {
+        s_ItemWidthProperty =
+            InitializeDependencyProperty(
+                L"ItemWidth",
+                winrt::name_of<double>(),
+                winrt::name_of<winrt::WrapPanel>(),
+                false /* isAttached */,
+                ValueHelper<double>::BoxValueIfNecessary(std::numeric_limits<double>::quiet_NaN()),
+                winrt::PropertyChangedCallback(&OnItemWidthPropertyChanged));
     }
     if (!s_LineSpacingProperty)
     {
@@ -85,11 +109,21 @@ void WrapPanelProperties::EnsureProperties()
 
 void WrapPanelProperties::ClearProperties()
 {
+    s_ItemHeightProperty = nullptr;
     s_ItemSpacingProperty = nullptr;
     s_ItemsStretchProperty = nullptr;
+    s_ItemWidthProperty = nullptr;
     s_LineSpacingProperty = nullptr;
     s_OrientationProperty = nullptr;
     s_PaddingProperty = nullptr;
+}
+
+void WrapPanelProperties::OnItemHeightPropertyChanged(
+    winrt::DependencyObject const& sender,
+    winrt::DependencyPropertyChangedEventArgs const& args)
+{
+    auto owner = sender.as<winrt::WrapPanel>();
+    winrt::get_self<WrapPanel>(owner)->OnPropertyChanged(args);
 }
 
 void WrapPanelProperties::OnItemSpacingPropertyChanged(
@@ -101,6 +135,14 @@ void WrapPanelProperties::OnItemSpacingPropertyChanged(
 }
 
 void WrapPanelProperties::OnItemsStretchPropertyChanged(
+    winrt::DependencyObject const& sender,
+    winrt::DependencyPropertyChangedEventArgs const& args)
+{
+    auto owner = sender.as<winrt::WrapPanel>();
+    winrt::get_self<WrapPanel>(owner)->OnPropertyChanged(args);
+}
+
+void WrapPanelProperties::OnItemWidthPropertyChanged(
     winrt::DependencyObject const& sender,
     winrt::DependencyPropertyChangedEventArgs const& args)
 {
@@ -132,6 +174,19 @@ void WrapPanelProperties::OnPaddingPropertyChanged(
     winrt::get_self<WrapPanel>(owner)->OnPropertyChanged(args);
 }
 
+void WrapPanelProperties::ItemHeight(double value)
+{
+    [[gsl::suppress(con)]]
+    {
+    static_cast<WrapPanel*>(this)->SetValue(s_ItemHeightProperty, ValueHelper<double>::BoxValueIfNecessary(value));
+    }
+}
+
+double WrapPanelProperties::ItemHeight()
+{
+    return ValueHelper<double>::CastOrUnbox(static_cast<WrapPanel*>(this)->GetValue(s_ItemHeightProperty));
+}
+
 void WrapPanelProperties::ItemSpacing(double value)
 {
     [[gsl::suppress(con)]]
@@ -156,6 +211,19 @@ void WrapPanelProperties::ItemsStretch(winrt::WrapPanelItemsStretch const& value
 winrt::WrapPanelItemsStretch WrapPanelProperties::ItemsStretch()
 {
     return ValueHelper<winrt::WrapPanelItemsStretch>::CastOrUnbox(static_cast<WrapPanel*>(this)->GetValue(s_ItemsStretchProperty));
+}
+
+void WrapPanelProperties::ItemWidth(double value)
+{
+    [[gsl::suppress(con)]]
+    {
+    static_cast<WrapPanel*>(this)->SetValue(s_ItemWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
+    }
+}
+
+double WrapPanelProperties::ItemWidth()
+{
+    return ValueHelper<double>::CastOrUnbox(static_cast<WrapPanel*>(this)->GetValue(s_ItemWidthProperty));
 }
 
 void WrapPanelProperties::LineSpacing(double value)
