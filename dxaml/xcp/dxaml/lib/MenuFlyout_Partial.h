@@ -102,6 +102,10 @@ namespace DirectUI
         _Check_return_ HRESULT AutoAdjustPlacement(
             _Inout_ FlyoutBase::MajorPlacementMode* pPlacement) override;
 
+        _Check_return_ HRESULT GetPlacementOffsets(
+            _Out_ double* horizontalOffset,
+            _Out_ double* verticalOffset) override;
+
     private:
         _Check_return_ HRESULT UpdatePresenterVisualState(
             FlyoutBase::MajorPlacementMode placement,

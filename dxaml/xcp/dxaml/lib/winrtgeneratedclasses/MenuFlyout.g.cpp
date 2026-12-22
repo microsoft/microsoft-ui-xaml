@@ -37,6 +37,10 @@ HRESULT DirectUI::MenuFlyoutGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outp
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IMenu*>(this);
     }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout2)))
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout2>(this);
+    }
     else
     {
         RRETURN(DirectUI::FlyoutBase::QueryInterfaceImpl(iid, ppObject));
@@ -47,6 +51,15 @@ HRESULT DirectUI::MenuFlyoutGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 }
 
 // Properties.
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutGenerated::get_HorizontalOffset(_Out_ DOUBLE* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_HorizontalOffset, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutGenerated::put_HorizontalOffset(DOUBLE value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_HorizontalOffset, value));
+}
 IFACEMETHODIMP DirectUI::MenuFlyoutGenerated::get_Items(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase*>** ppValue)
 {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_Items, ppValue));
@@ -84,6 +97,15 @@ IFACEMETHODIMP DirectUI::MenuFlyoutGenerated::put_ParentMenu(_In_opt_ ABI::Micro
     IFC(static_cast<MenuFlyout*>(this)->put_ParentMenuImpl(pValue));
 Cleanup:
     RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutGenerated::get_VerticalOffset(_Out_ DOUBLE* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_VerticalOffset, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutGenerated::put_VerticalOffset(DOUBLE value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_VerticalOffset, value));
 }
 
 // Events.
@@ -136,6 +158,10 @@ HRESULT DirectUI::MenuFlyoutFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutStatics*>(this);
     }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutStatics2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutStatics2*>(this);
+    }
     else
     {
         RRETURN(ctl::BetterAggregableCoreObjectActivationFactory::QueryInterfaceImpl(iid, ppObject));
@@ -176,6 +202,14 @@ IFACEMETHODIMP DirectUI::MenuFlyoutFactory::CreateInstance(_In_opt_ IInspectable
 IFACEMETHODIMP DirectUI::MenuFlyoutFactory::get_MenuFlyoutPresenterStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle, ppValue));
+}
+IFACEMETHODIMP DirectUI::MenuFlyoutFactory::get_HorizontalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyout_HorizontalOffset, ppValue));
+}
+IFACEMETHODIMP DirectUI::MenuFlyoutFactory::get_VerticalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyout_VerticalOffset, ppValue));
 }
 
 // Attached properties.

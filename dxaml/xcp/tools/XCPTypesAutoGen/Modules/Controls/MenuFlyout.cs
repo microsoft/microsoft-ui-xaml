@@ -211,12 +211,20 @@ namespace Microsoft.UI.Xaml.Controls
     [DXamlIdlGroup("Controls2")]
     [FrameworkTypePattern]
     [Guids(ClassGuid = "ea2a987b-d49d-4e63-bba3-482c530741cf")]
+    [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     public class ToggleMenuFlyoutItem
      : Microsoft.UI.Xaml.Controls.MenuFlyoutItem
     {
         public ToggleMenuFlyoutItem() { }
 
         public Windows.Foundation.Boolean IsChecked
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        public Windows.Foundation.Boolean StaysOpenOnClick
         {
             get;
             set;
@@ -285,6 +293,7 @@ namespace Microsoft.UI.Xaml.Controls
     [InstanceCountTelemetry]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IMenu))]
     [Guids(ClassGuid = "8eec1227-1eed-454b-baa3-6402349d57dd")]
+    [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     public class MenuFlyout
      : Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase
     {
@@ -300,6 +309,20 @@ namespace Microsoft.UI.Xaml.Controls
         }
 
         public Microsoft.UI.Xaml.Style MenuFlyoutPresenterStyle
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        public Windows.Foundation.Double HorizontalOffset
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        public Windows.Foundation.Double VerticalOffset
         {
             get;
             set;

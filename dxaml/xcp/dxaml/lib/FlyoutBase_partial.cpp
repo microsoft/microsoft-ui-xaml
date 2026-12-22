@@ -1888,16 +1888,20 @@ _Check_return_ HRESULT FlyoutBase::PerformPlacement(
     }
     else
     {
+        double customHorizontalOffset = 0.0;
+        double customVerticalOffset = 0.0;
+        IFC(GetPlacementOffsets(&customHorizontalOffset, &customVerticalOffset));
+
         if (placementTargetFlowDirection == xaml::FlowDirection_LeftToRight)
         {
-            IFC(m_tpPopup->put_HorizontalOffset(presenterRect.X));
+            IFC(m_tpPopup->put_HorizontalOffset(presenterRect.X + customHorizontalOffset));
         }
         else
         {
-            IFC(m_tpPopup->put_HorizontalOffset(presenterRect.X + presenterRect.Width));
+            IFC(m_tpPopup->put_HorizontalOffset(presenterRect.X + presenterRect.Width + customHorizontalOffset));
         }
 
-        IFC(m_tpPopup->put_VerticalOffset(presenterRect.Y));
+        IFC(m_tpPopup->put_VerticalOffset(presenterRect.Y + customVerticalOffset));
     }
 
 
@@ -3205,8 +3209,29 @@ _Check_return_ HRESULT FlyoutBase::ApplyTargetPosition()
 {
     if (m_isTargetPositionSet && m_tpPopup)
     {
-        IFC_RETURN(m_tpPopup->put_HorizontalOffset(m_targetPoint.X));
-        IFC_RETURN(m_tpPopup->put_VerticalOffset(m_targetPoint.Y));
+        double customHorizontalOffset = 0.0;
+        double customVerticalOffset = 0.0;
+        IFC_RETURN(GetPlacementOffsets(&customHorizontalOffset, &customVerticalOffset));
+
+        IFC_RETURN(m_tpPopup->put_HorizontalOffset(m_targetPoint.X + customHorizontalOffset));
+        IFC_RETURN(m_tpPopup->put_VerticalOffset(m_targetPoint.Y + customVerticalOffset));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT FlyoutBase::RepositionPopupIfOpen()
+{
+    if (m_tpPopup && m_tpPresenter && m_tpPlacementTarget)
+    {
+        BOOLEAN isOpen = FALSE;
+        IFC_RETURN(m_tpPopup->get_IsOpen(&isOpen));
+        if (isOpen)
+        {
+            wf::Size presenterSize = {};
+            IFC_RETURN(GetPresenterSize(&presenterSize));
+            IFC_RETURN(PerformPlacement(presenterSize, 0.0, false /*preparePopupTheme*/));
+        }
     }
 
     return S_OK;
@@ -3282,8 +3307,12 @@ _Check_return_ HRESULT FlyoutBase::UpdateTargetPosition(
     ASSERT(m_isTargetPositionSet);
     IFCPTR_RETURN(presenterRect);
 
-    horizontalOffset = m_targetPoint.X;
-    verticalOffset = m_targetPoint.Y;
+    double customHorizontalOffset = 0.0;
+    double customVerticalOffset = 0.0;
+    IFC_RETURN(GetPlacementOffsets(&customHorizontalOffset, &customVerticalOffset));
+
+    horizontalOffset = m_targetPoint.X + customHorizontalOffset;
+    verticalOffset = m_targetPoint.Y + customVerticalOffset;
 
     xaml_primitives::FlyoutPlacementMode placementMode;
     IFC_RETURN(GetEffectivePlacement(&placementMode));

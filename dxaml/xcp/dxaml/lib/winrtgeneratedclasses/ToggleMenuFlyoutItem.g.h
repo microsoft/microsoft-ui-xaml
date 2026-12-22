@@ -15,6 +15,20 @@
 
 #define __ToggleMenuFlyoutItem_GUID "ea2a987b-d49d-4e63-bba3-482c530741cf"
 
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItem2, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItem2, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_StaysOpenOnClick)(_Out_ BOOLEAN* pValue) override { return This()->get_StaysOpenOnClick(pValue); }
+        IFACEMETHOD(put_StaysOpenOnClick)(BOOLEAN value) override { return This()->put_StaysOpenOnClick(value); }
+    };
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ToggleMenuFlyoutItem;
@@ -22,6 +36,7 @@ namespace DirectUI
     class __declspec(novtable) ToggleMenuFlyoutItemGenerated:
         public DirectUI::MenuFlyoutItem
         , public ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItem
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItem2, ToggleMenuFlyoutItemGenerated >
     {
         friend class DirectUI::ToggleMenuFlyoutItem;
 
@@ -29,6 +44,7 @@ namespace DirectUI
 
         BEGIN_INTERFACE_MAP(ToggleMenuFlyoutItemGenerated, DirectUI::MenuFlyoutItem)
             INTERFACE_ENTRY(ToggleMenuFlyoutItemGenerated, ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItem)
+            INTERFACE_ENTRY(ToggleMenuFlyoutItemGenerated, ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItem2)
         END_INTERFACE_MAP(ToggleMenuFlyoutItemGenerated, DirectUI::MenuFlyoutItem)
 
     public:
@@ -50,6 +66,8 @@ namespace DirectUI
         // Properties.
         IFACEMETHOD(get_IsChecked)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_IsChecked)(BOOLEAN value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_StaysOpenOnClick(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_StaysOpenOnClick(BOOLEAN value);
 
         // Events.
 
@@ -79,10 +97,12 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItemFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItemStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItemStatics2
     {
         BEGIN_INTERFACE_MAP(ToggleMenuFlyoutItemFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(ToggleMenuFlyoutItemFactory, ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItemFactory)
             INTERFACE_ENTRY(ToggleMenuFlyoutItemFactory, ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItemStatics)
+            INTERFACE_ENTRY(ToggleMenuFlyoutItemFactory, ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItemStatics2)
         END_INTERFACE_MAP(ToggleMenuFlyoutItemFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
@@ -93,6 +113,7 @@ namespace DirectUI
 
         // Dependency properties.
         IFACEMETHOD(get_IsCheckedProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_StaysOpenOnClickProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
 
         // Attached properties.
 

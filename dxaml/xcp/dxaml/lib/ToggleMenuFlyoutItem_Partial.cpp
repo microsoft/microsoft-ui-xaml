@@ -145,6 +145,21 @@ Cleanup:
     RRETURN(hr);
 }
 
+_Check_return_ HRESULT
+ToggleMenuFlyoutItem::ShouldDismissOnInvoke(_Out_ bool* shouldDismiss)
+{
+    BOOLEAN staysOpenOnClick = FALSE;
+    IFC_RETURN(get_StaysOpenOnClick(&staysOpenOnClick));
+    if (staysOpenOnClick)
+    {
+        *shouldDismiss = false;
+        return S_OK;
+    }
+
+    IFC_RETURN(ToggleMenuFlyoutItemGenerated::ShouldDismissOnInvoke(shouldDismiss));
+    return S_OK;
+}
+
 // Handle the custom property changed event and call the OnPropertyChanged2 methods.
 _Check_return_ HRESULT 
 ToggleMenuFlyoutItem::OnPropertyChanged2(_In_ const PropertyChangedParams& args)

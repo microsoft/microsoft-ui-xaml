@@ -3504,6 +3504,9 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        MenuFlyout_HorizontalOffset = 2492,
+        MenuFlyout_VerticalOffset = 2493,
+        ToggleMenuFlyoutItem_StaysOpenOnClick = 2494,
     }
 
     // Define the stable XBF event indices
@@ -5413,8 +5416,10 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.LineSegment_Point, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.LineSegment.Point", StableXbfTypeIndex.Point, StableXbfTypeIndex.LineSegment, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ListViewItemTemplateSettings_DragItemsCount, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.ListViewItemTemplateSettings.DragItemsCount", StableXbfTypeIndex.Int32, StableXbfTypeIndex.ListViewItemTemplateSettings, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Matrix3DProjection_ProjectionMatrix, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Matrix3DProjection.ProjectionMatrix", StableXbfTypeIndex.Matrix3D, StableXbfTypeIndex.Matrix3DProjection, XamlPropertyFlags.IsVisualTreeProperty) },
+            { StableXbfPropertyIndex.MenuFlyout_HorizontalOffset, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyout.HorizontalOffset", StableXbfTypeIndex.Double, StableXbfTypeIndex.MenuFlyout, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.MenuFlyout_Items, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyout.Items", StableXbfTypeIndex.MenuFlyoutItemBaseCollection, StableXbfTypeIndex.MenuFlyout, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.MenuFlyout_MenuFlyoutPresenterStyle, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyout.MenuFlyoutPresenterStyle", StableXbfTypeIndex.Style, StableXbfTypeIndex.MenuFlyout, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.MenuFlyout_VerticalOffset, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyout.VerticalOffset", StableXbfTypeIndex.Double, StableXbfTypeIndex.MenuFlyout, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.MenuPopupThemeTransition_ClosedRatio, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Animation.MenuPopupThemeTransition.ClosedRatio", StableXbfTypeIndex.Double, StableXbfTypeIndex.MenuPopupThemeTransition, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.MenuPopupThemeTransition_Direction, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Animation.MenuPopupThemeTransition.Direction", StableXbfTypeIndex.AnimationDirection, StableXbfTypeIndex.MenuPopupThemeTransition, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.MenuPopupThemeTransition_OpenedLength, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Animation.MenuPopupThemeTransition.OpenedLength", StableXbfTypeIndex.Double, StableXbfTypeIndex.MenuPopupThemeTransition, XamlPropertyFlags.None) },
@@ -6676,6 +6681,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.ToggleButton_IsChecked, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.ToggleButton.IsChecked", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ToggleButton, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ToggleButton_IsThreeState, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.ToggleButton.IsThreeState", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ToggleButton, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ToggleMenuFlyoutItem_IsChecked, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToggleMenuFlyoutItem.IsChecked", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ToggleMenuFlyoutItem, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ToggleMenuFlyoutItem_StaysOpenOnClick, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToggleMenuFlyoutItem.StaysOpenOnClick", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ToggleMenuFlyoutItem, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.VirtualizingStackPanel_AreScrollSnapPointsRegular, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.VirtualizingStackPanel.AreScrollSnapPointsRegular", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.VirtualizingStackPanel, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.VirtualizingStackPanel_IsContainerGeneratedForInsert, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.VirtualizingStackPanel.IsContainerGeneratedForInsert", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.VirtualizingStackPanel, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.VirtualizingStackPanel_IsVirtualizing, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.VirtualizingStackPanel.IsVirtualizing", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.VirtualizingStackPanel, XamlPropertyFlags.IsAttached) },

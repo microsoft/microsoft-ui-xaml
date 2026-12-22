@@ -401,6 +401,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IMediaTransportControls IMediaTransportControls;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMediaTransportControlsHelper IMediaTransportControlsHelper;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout IMenuFlyout;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout2 IMenuFlyout2;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItem IMenuFlyoutItem;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemBase IMenuFlyoutItemBase;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutPresenter IMenuFlyoutPresenter;
@@ -465,6 +466,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::ITimePickerSelectedValueChangedEventArgs ITimePickerSelectedValueChangedEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITimePickerValueChangedEventArgs ITimePickerValueChangedEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItem IToggleMenuFlyoutItem;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItem2 IToggleMenuFlyoutItem2;
     typedef ABI::Microsoft::UI::Xaml::Controls::IToggleSwitch IToggleSwitch;
     typedef ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchOverrides IToggleSwitchOverrides;
     typedef ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchFeature_HeaderPlacement IToggleSwitchFeature_HeaderPlacement;

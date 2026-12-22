@@ -201,9 +201,9 @@ MenuFlyoutItem::Invoke()
     // Execute command associated with the button
     IFC_RETURN(ExecuteCommand());
 
-    BOOLEAN shouldPreventDismissOnPointer;
-    IFC_RETURN(get_PreventDismissOnPointer(&shouldPreventDismissOnPointer));
-    if (!shouldPreventDismissOnPointer)
+    bool shouldDismiss = true;
+    IFC_RETURN(ShouldDismissOnInvoke(&shouldDismiss));
+    if (shouldDismiss)
     {
         // Close the MenuFlyout.
         IFC_RETURN(GetParentMenuFlyoutPresenter(&spParentMenuFlyoutPresenter));
@@ -225,6 +225,15 @@ MenuFlyoutItem::Invoke()
 
     IFC_RETURN(ElementSoundPlayerService::RequestInteractionSoundForElementStatic(xaml::ElementSoundKind_Invoke, this));
 
+    return S_OK;
+}
+
+_Check_return_ HRESULT
+MenuFlyoutItem::ShouldDismissOnInvoke(_Out_ bool* shouldDismiss)
+{
+    BOOLEAN shouldPreventDismissOnPointer = FALSE;
+    IFC_RETURN(get_PreventDismissOnPointer(&shouldPreventDismissOnPointer));
+    *shouldDismiss = !shouldPreventDismissOnPointer;
     return S_OK;
 }
 

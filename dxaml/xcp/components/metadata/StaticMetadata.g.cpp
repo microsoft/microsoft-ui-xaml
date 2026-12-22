@@ -16083,12 +16083,12 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
     },
     // Microsoft.UI.Xaml.Controls.MenuFlyout
     {
-        KnownPropertyIndex::MenuFlyout_Items, // First property
+        KnownPropertyIndex::MenuFlyout_HorizontalOffset, // First property
         KnownPropertyIndex::MenuFlyout_Items, // Content property
         0, // First enter property = UnknownObject.UnknownProperty
         0, // First render property = UnknownObject.UnknownProperty
         0, // First object property = UnknownObject.UnknownProperty
-        23, // Property slot count
+        25, // Property slot count
     },
     // Microsoft.UI.Xaml.Media.Animation.MenuPopupThemeTransition
     {
@@ -19481,7 +19481,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         69, // First enter property = Microsoft.UI.Xaml.Controls.Control.Background
         59, // First render property = Microsoft.UI.Xaml.Controls.Control.Background
         66, // First object property = Microsoft.UI.Xaml.Controls.Control.Background
-        168, // Property slot count
+        169, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.VirtualizingStackPanel
     {
@@ -28213,6 +28213,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Matrix3DProjection, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.MenuFlyout.HorizontalOffset
+    {
+        KnownPropertyIndex::MenuFlyout_HorizontalOffset, // Index name
+        KnownTypeIndex::Double, // Property type
+        KnownTypeIndex::MenuFlyout, // Declaring type
+        KnownTypeIndex::MenuFlyout, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.MenuFlyout.Items
     {
         KnownPropertyIndex::MenuFlyout_Items, // Index name
@@ -28225,6 +28233,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
     {
         KnownPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle, // Index name
         KnownTypeIndex::Style, // Property type
+        KnownTypeIndex::MenuFlyout, // Declaring type
+        KnownTypeIndex::MenuFlyout, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.MenuFlyout.VerticalOffset
+    {
+        KnownPropertyIndex::MenuFlyout_VerticalOffset, // Index name
+        KnownTypeIndex::Double, // Property type
         KnownTypeIndex::MenuFlyout, // Declaring type
         KnownTypeIndex::MenuFlyout, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
@@ -38317,6 +38333,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::ToggleMenuFlyoutItem, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.ToggleMenuFlyoutItem.StaysOpenOnClick
+    {
+        KnownPropertyIndex::ToggleMenuFlyoutItem_StaysOpenOnClick, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::ToggleMenuFlyoutItem, // Declaring type
+        KnownTypeIndex::ToggleMenuFlyoutItem, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.VirtualizingStackPanel.AreScrollSnapPointsRegular
     {
         KnownPropertyIndex::VirtualizingStackPanel_AreScrollSnapPointsRegular, // Index name
@@ -39458,8 +39482,10 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::DependencyObject_Column, // LineSegment_Point
     KnownPropertyIndex::DependencyObject_Column, // ListViewItemTemplateSettings_DragItemsCount
     KnownPropertyIndex::DependencyObject_Column, // Matrix3DProjection_ProjectionMatrix
+    KnownPropertyIndex::MenuFlyout_Items, // MenuFlyout_HorizontalOffset
     KnownPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle, // MenuFlyout_Items
-    KnownPropertyIndex::FlyoutBase_AllowFocusOnInteraction, // MenuFlyout_MenuFlyoutPresenterStyle
+    KnownPropertyIndex::MenuFlyout_VerticalOffset, // MenuFlyout_MenuFlyoutPresenterStyle
+    KnownPropertyIndex::FlyoutBase_AllowFocusOnInteraction, // MenuFlyout_VerticalOffset
     KnownPropertyIndex::MenuPopupThemeTransition_Direction, // MenuPopupThemeTransition_ClosedRatio
     KnownPropertyIndex::MenuPopupThemeTransition_OpenedLength, // MenuPopupThemeTransition_Direction
     KnownPropertyIndex::Transition_GeneratedStaggerFunction, // MenuPopupThemeTransition_OpenedLength
@@ -40720,7 +40746,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::MenuFlyoutItem_Command, // SplitMenuFlyoutItem_SubMenuPresenterStyle
     KnownPropertyIndex::ToggleButton_IsThreeState, // ToggleButton_IsChecked
     KnownPropertyIndex::ButtonBase_ClickMode, // ToggleButton_IsThreeState
-    KnownPropertyIndex::MenuFlyoutItem_Command, // ToggleMenuFlyoutItem_IsChecked
+    KnownPropertyIndex::ToggleMenuFlyoutItem_StaysOpenOnClick, // ToggleMenuFlyoutItem_IsChecked
+    KnownPropertyIndex::MenuFlyoutItem_Command, // ToggleMenuFlyoutItem_StaysOpenOnClick
     KnownPropertyIndex::VirtualizingStackPanel_IsContainerGeneratedForInsert, // VirtualizingStackPanel_AreScrollSnapPointsRegular
     KnownPropertyIndex::VirtualizingStackPanel_IsVirtualizing, // VirtualizingStackPanel_IsContainerGeneratedForInsert
     KnownPropertyIndex::VirtualizingStackPanel_Orientation, // VirtualizingStackPanel_IsVirtualizing
@@ -41435,8 +41462,10 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     8, // LineSegment_Point
     8, // ListViewItemTemplateSettings_DragItemsCount
     8, // Matrix3DProjection_ProjectionMatrix
-    21, // MenuFlyout_Items
-    22, // MenuFlyout_MenuFlyoutPresenterStyle
+    21, // MenuFlyout_HorizontalOffset
+    22, // MenuFlyout_Items
+    23, // MenuFlyout_MenuFlyoutPresenterStyle
+    24, // MenuFlyout_VerticalOffset
     9, // MenuPopupThemeTransition_ClosedRatio
     10, // MenuPopupThemeTransition_Direction
     11, // MenuPopupThemeTransition_OpenedLength
@@ -42698,6 +42727,7 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     170, // ToggleButton_IsChecked
     171, // ToggleButton_IsThreeState
     167, // ToggleMenuFlyoutItem_IsChecked
+    168, // ToggleMenuFlyoutItem_StaysOpenOnClick
     142, // VirtualizingStackPanel_AreScrollSnapPointsRegular
     0, // VirtualizingStackPanel_IsContainerGeneratedForInsert
     0, // VirtualizingStackPanel_IsVirtualizing
@@ -43412,8 +43442,10 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"Point"),
     XSTRING_PTR_STORAGE(L"DragItemsCount"),
     XSTRING_PTR_STORAGE(L"ProjectionMatrix"),
+    XSTRING_PTR_STORAGE(L"HorizontalOffset"),
     XSTRING_PTR_STORAGE(L"Items"),
     XSTRING_PTR_STORAGE(L"MenuFlyoutPresenterStyle"),
+    XSTRING_PTR_STORAGE(L"VerticalOffset"),
     XSTRING_PTR_STORAGE(L"ClosedRatio"),
     XSTRING_PTR_STORAGE(L"Direction"),
     XSTRING_PTR_STORAGE(L"OpenedLength"),
@@ -44675,6 +44707,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"IsChecked"),
     XSTRING_PTR_STORAGE(L"IsThreeState"),
     XSTRING_PTR_STORAGE(L"IsChecked"),
+    XSTRING_PTR_STORAGE(L"StaysOpenOnClick"),
     XSTRING_PTR_STORAGE(L"AreScrollSnapPointsRegular"),
     XSTRING_PTR_STORAGE(L"IsContainerGeneratedForInsert"),
     XSTRING_PTR_STORAGE(L"IsVirtualizing"),

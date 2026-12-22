@@ -945,6 +945,14 @@ namespace Microsoft.UI.Xaml.Controls
         Microsoft.UI.Xaml.Style MenuFlyoutPresenterStyle;
         void ShowAt(Microsoft.UI.Xaml.UIElement targetElement, Windows.Foundation.Point point);
         static Microsoft.UI.Xaml.DependencyProperty MenuFlyoutPresenterStyleProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        {
+            Double HorizontalOffset;
+            Double VerticalOffset;
+            static Microsoft.UI.Xaml.DependencyProperty HorizontalOffsetProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty VerticalOffsetProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
@@ -2198,6 +2206,12 @@ namespace Microsoft.UI.Xaml.Controls
         [method_name("CreateInstance")] ToggleMenuFlyoutItem();
         Boolean IsChecked;
         static Microsoft.UI.Xaml.DependencyProperty IsCheckedProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        {
+            Boolean StaysOpenOnClick;
+            static Microsoft.UI.Xaml.DependencyProperty StaysOpenOnClickProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

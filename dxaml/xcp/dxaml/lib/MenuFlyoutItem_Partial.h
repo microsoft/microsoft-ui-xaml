@@ -155,6 +155,8 @@ namespace DirectUI
             // to snap directly to the new visual state.
             _In_ bool bUseTransitions) override;
 
+        virtual _Check_return_ HRESULT ShouldDismissOnInvoke(_Out_ bool* shouldDismiss);
+
         void GetIsPressed(_Out_ BOOLEAN* pIsPressed)
         {
             *pIsPressed = m_bIsPressed;

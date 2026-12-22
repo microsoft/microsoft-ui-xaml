@@ -174,6 +174,17 @@ namespace DirectUI
             RRETURN(S_OK);
         }
 
+        virtual _Check_return_ HRESULT GetPlacementOffsets(
+            _Out_ double* horizontalOffset,
+            _Out_ double* verticalOffset)
+        {
+            *horizontalOffset = 0.0;
+            *verticalOffset = 0.0;
+            return S_OK;
+        }
+
+        _Check_return_ HRESULT RepositionPopupIfOpen();
+
         void SetTargetPosition(
             wf::Point point);
 

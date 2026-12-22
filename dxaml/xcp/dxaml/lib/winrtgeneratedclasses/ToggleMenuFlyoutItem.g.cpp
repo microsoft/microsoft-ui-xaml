@@ -31,6 +31,10 @@ HRESULT DirectUI::ToggleMenuFlyoutItemGenerated::QueryInterfaceImpl(_In_ REFIID 
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItem*>(this);
     }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItem2)))
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItem2>(this);
+    }
     else
     {
         RRETURN(DirectUI::MenuFlyoutItem::QueryInterfaceImpl(iid, ppObject));
@@ -50,6 +54,15 @@ IFACEMETHODIMP DirectUI::ToggleMenuFlyoutItemGenerated::put_IsChecked(BOOLEAN va
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ToggleMenuFlyoutItem_IsChecked, value));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ToggleMenuFlyoutItemGenerated::get_StaysOpenOnClick(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleMenuFlyoutItem_StaysOpenOnClick, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ToggleMenuFlyoutItemGenerated::put_StaysOpenOnClick(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ToggleMenuFlyoutItem_StaysOpenOnClick, value));
+}
 
 // Events.
 
@@ -64,6 +77,10 @@ HRESULT DirectUI::ToggleMenuFlyoutItemFactory::QueryInterfaceImpl(_In_ REFIID ii
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItemStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItemStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItemStatics2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItemStatics2*>(this);
     }
     else
     {
@@ -104,6 +121,10 @@ IFACEMETHODIMP DirectUI::ToggleMenuFlyoutItemFactory::CreateInstance(_In_opt_ II
 IFACEMETHODIMP DirectUI::ToggleMenuFlyoutItemFactory::get_IsCheckedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleMenuFlyoutItem_IsChecked, ppValue));
+}
+IFACEMETHODIMP DirectUI::ToggleMenuFlyoutItemFactory::get_StaysOpenOnClickProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleMenuFlyoutItem_StaysOpenOnClick, ppValue));
 }
 
 // Attached properties.

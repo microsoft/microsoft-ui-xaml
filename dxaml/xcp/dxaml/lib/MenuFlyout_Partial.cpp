@@ -110,6 +110,11 @@ _Check_return_ HRESULT MenuFlyout::OnPropertyChanged2(_In_ const PropertyChanged
         IFC(spInspectable.As(&spStyle));
         IFC(SetPresenterStyle(GetPresenter(), spStyle.Get()));
     }
+    else if (KnownPropertyIndex::MenuFlyout_HorizontalOffset == args.m_pDP->GetIndex() ||
+        KnownPropertyIndex::MenuFlyout_VerticalOffset == args.m_pDP->GetIndex())
+    {
+        IFC(RepositionPopupIfOpen());
+    }
 
 Cleanup:
     RRETURN(hr);
@@ -361,6 +366,15 @@ _Check_return_ HRESULT MenuFlyout::AutoAdjustPlacement(
 
 Cleanup:
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT MenuFlyout::GetPlacementOffsets(
+    _Out_ double* horizontalOffset,
+    _Out_ double* verticalOffset)
+{
+    IFC_RETURN(get_HorizontalOffset(horizontalOffset));
+    IFC_RETURN(get_VerticalOffset(verticalOffset));
+    return S_OK;
 }
 
 _Check_return_ HRESULT MenuFlyout::UpdatePresenterVisualState(

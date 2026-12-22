@@ -27,5 +27,7 @@ namespace DirectUI
 
         // Override OnCreateAutomationPeer()
         IFACEMETHOD(OnCreateAutomationPeer)(_Outptr_ xaml_automation_peers::IAutomationPeer** returnValue) override;
+
+        _Check_return_ HRESULT ShouldDismissOnInvoke(_Out_ bool* shouldDismiss) override;
     };
 }

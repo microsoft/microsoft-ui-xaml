@@ -15,6 +15,22 @@
 
 #define __MenuFlyout_GUID "8eec1227-1eed-454b-baa3-6402349d57dd"
 
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout2, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout2, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_HorizontalOffset)(_Out_ DOUBLE* pValue) override { return This()->get_HorizontalOffset(pValue); }
+        IFACEMETHOD(put_HorizontalOffset)(DOUBLE value) override { return This()->put_HorizontalOffset(value); }
+        IFACEMETHOD(get_VerticalOffset)(_Out_ DOUBLE* pValue) override { return This()->get_VerticalOffset(pValue); }
+        IFACEMETHOD(put_VerticalOffset)(DOUBLE value) override { return This()->put_VerticalOffset(value); }
+    };
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class MenuFlyout;
@@ -25,6 +41,7 @@ namespace DirectUI
         public DirectUI::FlyoutBase
         , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout
         , public ABI::Microsoft::UI::Xaml::Controls::IMenu
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout2, MenuFlyoutGenerated >
     {
         friend class DirectUI::MenuFlyout;
 
@@ -33,6 +50,7 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(MenuFlyoutGenerated, DirectUI::FlyoutBase)
             INTERFACE_ENTRY(MenuFlyoutGenerated, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout)
             INTERFACE_ENTRY(MenuFlyoutGenerated, ABI::Microsoft::UI::Xaml::Controls::IMenu)
+            INTERFACE_ENTRY(MenuFlyoutGenerated, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout2)
         END_INTERFACE_MAP(MenuFlyoutGenerated, DirectUI::FlyoutBase)
 
     public:
@@ -52,12 +70,16 @@ namespace DirectUI
         }
 
         // Properties.
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_HorizontalOffset(_Out_ DOUBLE* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_HorizontalOffset(DOUBLE value);
         IFACEMETHOD(get_Items)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase*>** ppValue) override;
         _Check_return_ HRESULT put_Items(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase*>* pValue);
         IFACEMETHOD(get_MenuFlyoutPresenterStyle)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue) override;
         IFACEMETHOD(put_MenuFlyoutPresenterStyle)(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue) override;
         IFACEMETHOD(get_ParentMenu)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IMenu** ppValue) override;
         IFACEMETHOD(put_ParentMenu)(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IMenu* pValue) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_VerticalOffset(_Out_ DOUBLE* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_VerticalOffset(DOUBLE value);
 
         // Events.
 
@@ -89,10 +111,12 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutStatics2
     {
         BEGIN_INTERFACE_MAP(MenuFlyoutFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(MenuFlyoutFactory, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutFactory)
             INTERFACE_ENTRY(MenuFlyoutFactory, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutStatics)
+            INTERFACE_ENTRY(MenuFlyoutFactory, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutStatics2)
         END_INTERFACE_MAP(MenuFlyoutFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
@@ -104,6 +128,8 @@ namespace DirectUI
         // Dependency properties.
         
         IFACEMETHOD(get_MenuFlyoutPresenterStyleProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_HorizontalOffsetProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_VerticalOffsetProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
 
         // Attached properties.
 

@@ -4514,6 +4514,9 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::MenuFlyout_HorizontalOffset,
+        KnownPropertyIndex::MenuFlyout_VerticalOffset,
+        KnownPropertyIndex::ToggleMenuFlyoutItem_StaysOpenOnClick,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -5167,8 +5170,10 @@ namespace Parser
         StableXbfPropertyIndex::LineSegment_Point,
         StableXbfPropertyIndex::ListViewItemTemplateSettings_DragItemsCount,
         StableXbfPropertyIndex::Matrix3DProjection_ProjectionMatrix,
+        StableXbfPropertyIndex::MenuFlyout_HorizontalOffset,
         StableXbfPropertyIndex::MenuFlyout_Items,
         StableXbfPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle,
+        StableXbfPropertyIndex::MenuFlyout_VerticalOffset,
         StableXbfPropertyIndex::MenuPopupThemeTransition_ClosedRatio,
         StableXbfPropertyIndex::MenuPopupThemeTransition_Direction,
         StableXbfPropertyIndex::MenuPopupThemeTransition_OpenedLength,
@@ -6430,6 +6435,7 @@ namespace Parser
         StableXbfPropertyIndex::ToggleButton_IsChecked,
         StableXbfPropertyIndex::ToggleButton_IsThreeState,
         StableXbfPropertyIndex::ToggleMenuFlyoutItem_IsChecked,
+        StableXbfPropertyIndex::ToggleMenuFlyoutItem_StaysOpenOnClick,
         StableXbfPropertyIndex::VirtualizingStackPanel_AreScrollSnapPointsRegular,
         StableXbfPropertyIndex::VirtualizingStackPanel_IsContainerGeneratedForInsert,
         StableXbfPropertyIndex::VirtualizingStackPanel_IsVirtualizing,
