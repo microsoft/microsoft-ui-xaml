@@ -2594,18 +2594,14 @@ IFACEMETHODIMP ScrollViewer::OnPointerReleased(
         {
             // Focus moved between ScrollViewer::OnPointerPressed and release (for example, a ContentDialog
             // opened and asynchronously took focus, or an unhandled PointerPressed handler focused a descendant).
-            // Do not steal focus back to this ScrollViewer, while preserving the !IsTabStop descendant-focus
-            // handled path so an ancestor ScrollViewer does not steal that descendant's focus.
-            BOOLEAN scrollViewerIsTabStop = FALSE;
-            IFC_RETURN(get_IsTabStop(&scrollViewerIsTabStop));
-            if (!scrollViewerIsTabStop)
+            // Do not steal focus back to this ScrollViewer. If a descendant has focus, handle the release even when
+            // IsTabStop is True: an ancestor ScrollViewer may have recorded that descendant as its focused element
+            // during PointerPressed, so it would see no change and take focus from it.
+            BOOLEAN scrollViewerIsFocusAncestor = FALSE;
+            IFC_RETURN(isFocusedElementDescendant(coreCurrentFocusedElementNoRef, &scrollViewerIsFocusAncestor));
+            if (scrollViewerIsFocusAncestor)
             {
-                BOOLEAN scrollViewerIsFocusAncestor = FALSE;
-                IFC_RETURN(isFocusedElementDescendant(coreCurrentFocusedElementNoRef, &scrollViewerIsFocusAncestor));
-                if (scrollViewerIsFocusAncestor)
-                {
-                    IFC_RETURN(pArgs->put_Handled(TRUE));
-                }
+                IFC_RETURN(pArgs->put_Handled(TRUE));
             }
         }
         else if (gestureFollowing == GestureModes::RightTapped)

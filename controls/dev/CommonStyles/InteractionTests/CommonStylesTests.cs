@@ -2090,19 +2090,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void NonTabStopScrollViewerPreservesDescendantFocusedDuringPointerPressed()
         {
-            using (var setup = new TestSetupHelper("ContentDialog Tests"))
-            {
-                var initialFocusButton = FindElement.ById("RightTapInitialFocusButton");
-                var pressTarget = FindElement.ById("InnerScrollViewerPressTarget");
-                var childButton = FindElement.ById("InnerScrollViewerChildButton");
+            VerifyScrollViewerPreservesDescendantFocusedDuringPointerPressed(isTabStop: false);
+        }
 
-                InputHelper.LeftClick(initialFocusButton);
-                Verify.IsTrue(initialFocusButton.HasKeyboardFocus, "Expected initial focus outside the inner ScrollViewer.");
-
-                InputHelper.LeftClick(pressTarget);
-                Verify.IsTrue(childButton.HasKeyboardFocus,
-                    "A non-tab-stop ScrollViewer must still handle PointerReleased when a descendant took focus during PointerPressed so an ancestor ScrollViewer does not steal focus.");
-            }
+        [TestMethod]
+        public void TabStopScrollViewerPreservesDescendantFocusedDuringPointerPressed()
+        {
+            VerifyScrollViewerPreservesDescendantFocusedDuringPointerPressed(isTabStop: true);
         }
 
         [TestMethod]
@@ -2156,6 +2150,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                         InputHelper.LeftMouseButtonUp();
                     }
                 }
+            }
+        }
+
+        private static void VerifyScrollViewerPreservesDescendantFocusedDuringPointerPressed(bool isTabStop)
+        {
+            using (var setup = new TestSetupHelper("ContentDialog Tests"))
+            {
+                SetCheckBox("InnerScrollViewerIsTabStopCheckBox", isTabStop);
+                Wait.ForIdle();
+                Verify.AreEqual(isTabStop, FindElement.ById("InnerScrollViewer").IsKeyboardFocusable,
+                    "Expected the CheckBox to set IsTabStop on the inner ScrollViewer.");
+
+                var initialFocusButton = FindElement.ById("RightTapInitialFocusButton");
+                var pressTarget = FindElement.ById("InnerScrollViewerPressTarget");
+                var childButton = FindElement.ById("InnerScrollViewerChildButton");
+
+                InputHelper.LeftClick(initialFocusButton);
+                Verify.IsTrue(initialFocusButton.HasKeyboardFocus, "Expected initial focus outside the inner ScrollViewer.");
+
+                InputHelper.LeftClick(pressTarget);
+                Verify.IsTrue(childButton.HasKeyboardFocus,
+                    $"A ScrollViewer with IsTabStop={isTabStop} must handle PointerReleased when a descendant took focus during PointerPressed so an ancestor ScrollViewer does not steal focus.");
             }
         }
 

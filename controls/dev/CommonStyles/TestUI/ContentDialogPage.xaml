@@ -53,14 +53,14 @@
         <Grid x:Name="InPlaceDialogHost" Margin="0,8,0,0"/>
         <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
             <ScrollViewer
-                x:Name="NonTabStopInnerScrollViewer"
-                AutomationProperties.AutomationId="NonTabStopInnerScrollViewer"
-                IsTabStop="False"
+                x:Name="InnerScrollViewer"
+                AutomationProperties.AutomationId="InnerScrollViewer"
+                IsTabStop="{x:Bind InnerScrollViewerIsTabStopCheckBox.IsChecked.Value, Mode=OneWay}"
                 Width="220"
                 Height="90"
                 HorizontalScrollBarVisibility="Disabled"
                 VerticalScrollBarVisibility="Disabled"
-                PointerPressed="NonTabStopInnerScrollViewer_PointerPressed">
+                PointerPressed="InnerScrollViewer_PointerPressed">
                 <StackPanel Spacing="4">
                     <Border
                         x:Name="InnerScrollViewerPressTarget"
@@ -118,6 +118,11 @@
                 </ScrollViewer>
                 <TextBlock x:Name="RightTapReentrantStatus" AutomationProperties.AutomationId="RightTapReentrantStatus" Text="Idle"/>
             </StackPanel>
+            <CheckBox
+                x:Name="InnerScrollViewerIsTabStopCheckBox"
+                AutomationProperties.AutomationId="InnerScrollViewerIsTabStopCheckBox"
+                Content="Inner ScrollViewer IsTabStop"
+                VerticalAlignment="Top"/>
         </StackPanel>
     </StackPanel>
 </local:TestPage>

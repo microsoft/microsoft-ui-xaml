@@ -40,7 +40,7 @@ namespace MUXControlsTestApp
             _activeDialogFocusStatus = null;
         }
 
-        private void NonTabStopInnerScrollViewer_PointerPressed(object sender, PointerRoutedEventArgs e)
+        private void InnerScrollViewer_PointerPressed(object sender, PointerRoutedEventArgs e)
         {
             // Leave e.Handled = false so RootScrollViewer also processes PointerPressed
             // after InnerScrollViewerChildButton takes focus.
