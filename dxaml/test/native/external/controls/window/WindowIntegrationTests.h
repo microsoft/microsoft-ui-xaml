@@ -547,6 +547,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(TransparentBackgroundPreservesFramePolicy)
+            TEST_METHOD_PROPERTY(L"Description", L"HasTransparentBackground doesn't turn DWM frame rendering back on if the app turned it off, and still hides the frame after leaving full screen.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(TransparentBackgroundHidesFrameOnlyWithoutBorder)
             TEST_METHOD_PROPERTY(L"Description", L"A transparent window draws its frame while the presenter has a border, and draws none after the border is removed.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

@@ -1827,13 +1827,13 @@ LRESULT DesktopWindowImpl::OnMessage(
             return 1;
         }
         case WM_NCPAINT:
-            if (m_isDwmFrameRenderingDisabled && TryPaintTransparentFrame())
+            if (m_isFrameHidden && TryPaintTransparentFrame())
             {
                 return 0;
             }
             break;
         case WM_NCACTIVATE:
-            if (m_isDwmFrameRenderingDisabled)
+            if (m_isFrameHidden)
             {
                 // -1 tells DefWindowProc not to repaint the frame for the new activation state.
                 return BaseWindow::OnMessage(uMsg, wParam, -1);
@@ -3103,18 +3103,35 @@ _Check_return_ HRESULT DesktopWindowImpl::SetDwmUsesWindowAlpha(bool enable)
 // A window without a border keeps a sizing frame, and DWM draws it as a strip along the top, a thin outline and a
 // rectangular shadow. Stop DWM from drawing it while the window is transparent, so only the app's content is visible.
 // The frame stays in place for hit testing, sizing and maximizing, so OverlappedPresenter's state remains accurate.
+//
+// The app can set the same DWM policy through the HWND, and DWM has no way to read the policy back. It does report whether
+// it's drawing the frame, so only take over the policy if it is, and only give back a policy that was taken.
 _Check_return_ HRESULT DesktopWindowImpl::UpdateDwmFrameRendering()
 {
     // Use the style rather than the presenter: the style changes before AppWindow reports the new presenter state.
     const bool hasBorder = (::GetWindowLongPtrW(m_hwnd.get(), GWL_STYLE) & WS_BORDER) != 0;
-    const bool disable = m_hasTransparentBackground && !hasBorder;
-    if (m_isDwmFrameRenderingDisabled != disable)
+    const bool hideFrame = m_hasTransparentBackground && !hasBorder;
+    if (m_ownsDwmFramePolicy != hideFrame)
     {
-        const DWMNCRENDERINGPOLICY policy = disable ? DWMNCRP_DISABLED : DWMNCRP_USEWINDOWSTYLE;
-        IFC_RETURN(::DwmSetWindowAttribute(m_hwnd.get(), DWMWA_NCRENDERING_POLICY, &policy, sizeof(policy)));
-        m_isDwmFrameRenderingDisabled = disable;
+        BOOL isRenderingFrame = FALSE;
+        IFC_RETURN(::DwmGetWindowAttribute(m_hwnd.get(), DWMWA_NCRENDERING_ENABLED, &isRenderingFrame, sizeof(isRenderingFrame)));
+
+        // When hiding, the frame can already be off because the app turned it off, or because a full-screen window has no
+        // frame style. A later style change brings us back here, in case DWM has started drawing a frame by then.
+        // When giving the policy back, the frame can already be on if the app turned it on in the meantime.
+        if (static_cast<bool>(isRenderingFrame) == hideFrame)
+        {
+            const DWMNCRENDERINGPOLICY policy = hideFrame ? DWMNCRP_DISABLED : DWMNCRP_USEWINDOWSTYLE;
+            IFC_RETURN(::DwmSetWindowAttribute(m_hwnd.get(), DWMWA_NCRENDERING_POLICY, &policy, sizeof(policy)));
+            m_ownsDwmFramePolicy = hideFrame;
+        }
+        else if (!hideFrame)
+        {
+            m_ownsDwmFramePolicy = false;
+        }
     }
 
+    m_isFrameHidden = hideFrame;
     return S_OK;
 }
 

@@ -172,6 +172,23 @@ namespace
         return !!enabled;
     }
 
+    void VerifyFrameIsTransparent(HWND windowHandle)
+    {
+        RECT rect{};
+        VERIFY_IS_TRUE(!!::GetWindowRect(windowHandle, &rect));
+        const int width = rect.right - rect.left;
+        const int height = rect.bottom - rect.top;
+        VERIFY_ARE_EQUAL(0u, GetWindowSurfacePixel(windowHandle, width / 2, 0), L"Top edge");
+        VERIFY_ARE_EQUAL(0u, GetWindowSurfacePixel(windowHandle, 0, height / 2), L"Left edge");
+        VERIFY_ARE_EQUAL(0u, GetWindowSurfacePixel(windowHandle, width - 1, height / 2), L"Right edge");
+        VERIFY_ARE_EQUAL(0u, GetWindowSurfacePixel(windowHandle, width / 2, height - 1), L"Bottom edge");
+    }
+
+    void SetDwmFramePolicy(HWND windowHandle, DWMNCRENDERINGPOLICY policy)
+    {
+        VERIFY_SUCCEEDED(::DwmSetWindowAttribute(windowHandle, DWMWA_NCRENDERING_POLICY, &policy, sizeof(policy)));
+    }
+
     void LogWindowGeometry(const wchar_t* label, HWND windowHandle, xaml::Window^ window)
     {
         RECT outerRect{};
@@ -4967,20 +4984,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 RunOnUIThread([&]() { window1->HasTransparentBackground = value; });
                 TestServices::WindowHelper->WaitForIdle();
             };
-            const auto verifyFrameIsTransparent = [&]()
-            {
-                RunOnUIThread([&]()
-                {
-                    RECT rect{};
-                    VERIFY_IS_TRUE(!!::GetWindowRect(hwnd, &rect));
-                    const int width = rect.right - rect.left;
-                    const int height = rect.bottom - rect.top;
-                    VERIFY_ARE_EQUAL(0u, GetWindowSurfacePixel(hwnd, width / 2, 0), L"Top edge");
-                    VERIFY_ARE_EQUAL(0u, GetWindowSurfacePixel(hwnd, 0, height / 2), L"Left edge");
-                    VERIFY_ARE_EQUAL(0u, GetWindowSurfacePixel(hwnd, width - 1, height / 2), L"Right edge");
-                    VERIFY_ARE_EQUAL(0u, GetWindowSurfacePixel(hwnd, width / 2, height - 1), L"Bottom edge");
-                });
-            };
 
             RunOnUIThread([&]()
             {
@@ -5005,7 +5008,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 setFrame(false, false);
             }
             VERIFY_IS_FALSE(IsDwmFrameRenderingEnabled(hwnd));
-            verifyFrameIsTransparent();
+            RunOnUIThread([&]() { VerifyFrameIsTransparent(hwnd); });
 
             LOG_OUTPUT(L"Activation changes must not repaint the frame.");
             RunOnUIThread([&]()
@@ -5013,7 +5016,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 ::SendMessageW(hwnd, WM_NCACTIVATE, FALSE, 0);
                 ::SendMessageW(hwnd, WM_NCACTIVATE, TRUE, 0);
             });
-            verifyFrameIsTransparent();
+            RunOnUIThread([&]() { VerifyFrameIsTransparent(hwnd); });
 
             setFrame(true, false);
             VERIFY_IS_TRUE(IsDwmFrameRenderingEnabled(hwnd), L"A border without a title bar is still a frame");
@@ -5025,6 +5028,85 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_FALSE(IsDwmFrameRenderingEnabled(hwnd));
             setTransparent(false);
             VERIFY_IS_TRUE(IsDwmFrameRenderingEnabled(hwnd), L"The frame comes back when the window becomes opaque");
+        }
+    }
+    void WindowIntegrationTests::TransparentBackgroundPreservesFramePolicy()
+    {
+        TestCleanupWrapper cleanup;
+        using Microsoft::UI::Windowing::AppWindowPresenterKind;
+        using Microsoft::UI::Windowing::OverlappedPresenter;
+
+        WindowAutoCloser window1;
+        HWND hwnd = nullptr;
+        const auto run = [&](const std::function<void()>& action)
+        {
+            RunOnUIThread(action);
+            TestServices::WindowHelper->WaitForIdle();
+        };
+        const auto setBorder = [&](bool hasBorder)
+        {
+            run([&]() { safe_cast<OverlappedPresenter^>(window1->AppWindow->Presenter)->SetBorderAndTitleBar(hasBorder, hasBorder); });
+        };
+        const auto setTransparent = [&](bool value) { run([&]() { window1->HasTransparentBackground = value; }); };
+
+        run([&]()
+        {
+            window1.Attach(ref new xaml::Window());
+            window1->Content = ref new xaml_controls::Grid();
+            window1->Activate();
+            hwnd = GetWindowHandle(window1.get());
+        });
+        setBorder(false);
+
+        LOG_OUTPUT(L"Frame rendering that the app turned off stays off, and the window is still fully transparent.");
+        SetDwmFramePolicy(hwnd, DWMNCRP_DISABLED);
+        for (int i = 0; i < 3; i++)
+        {
+            setTransparent(true);
+            VERIFY_IS_FALSE(IsDwmFrameRenderingEnabled(hwnd));
+            run([&]()
+            {
+                ::SendMessageW(hwnd, WM_NCACTIVATE, FALSE, 0);
+                ::SendMessageW(hwnd, WM_NCACTIVATE, TRUE, 0);
+                VerifyFrameIsTransparent(hwnd);
+            });
+            setTransparent(false);
+            VERIFY_IS_FALSE(IsDwmFrameRenderingEnabled(hwnd));
+        }
+
+        LOG_OUTPUT(L"The same is true when the border comes and goes while the window is transparent.");
+        setTransparent(true);
+        setBorder(true);
+        VERIFY_IS_FALSE(IsDwmFrameRenderingEnabled(hwnd));
+        setBorder(false);
+        VERIFY_IS_FALSE(IsDwmFrameRenderingEnabled(hwnd));
+        run([&]() { VerifyFrameIsTransparent(hwnd); });
+        setTransparent(false);
+        VERIFY_IS_FALSE(IsDwmFrameRenderingEnabled(hwnd));
+
+        LOG_OUTPUT(L"A full-screen window has no frame to hide. The frame still has to be hidden after leaving full screen.");
+        SetDwmFramePolicy(hwnd, DWMNCRP_USEWINDOWSTYLE);
+        VERIFY_IS_TRUE(IsDwmFrameRenderingEnabled(hwnd));
+        OverlappedPresenter^ overlapped = nullptr;
+        run([&]()
+        {
+            overlapped = safe_cast<OverlappedPresenter^>(window1->AppWindow->Presenter);
+            window1->AppWindow->SetPresenter(AppWindowPresenterKind::FullScreen);
+        });
+        setTransparent(true);
+        run([&]() { window1->AppWindow->SetPresenter(overlapped); });
+        VERIFY_IS_FALSE(IsDwmFrameRenderingEnabled(hwnd));
+        run([&]() { VerifyFrameIsTransparent(hwnd); overlapped = nullptr; });
+        setTransparent(false);
+        VERIFY_IS_TRUE(IsDwmFrameRenderingEnabled(hwnd));
+
+        LOG_OUTPUT(L"WinUI owns the policy while the window is transparent, so changes made then don't outlast it.");
+        for (const auto policy : { DWMNCRP_DISABLED, DWMNCRP_ENABLED })
+        {
+            setTransparent(true);
+            SetDwmFramePolicy(hwnd, policy);
+            setTransparent(false);
+            VERIFY_IS_TRUE(IsDwmFrameRenderingEnabled(hwnd));
         }
     }
 #endif // MUX_PRERELEASE

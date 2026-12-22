@@ -129,6 +129,13 @@ Three layers have to be transparent for this to work (see DesktopWindowImpl.cpp)
 Without a border, the frame also has to go. We turn off DWM's frame rendering with `DWMWA_NCRENDERING_POLICY` and fill the
 non-client area with an alpha of 0 in `WM_NCPAINT`.
 
+WinUI owns `DWMWA_NCRENDERING_POLICY` while a borderless window is transparent:
+* If the app turned DWM's frame rendering off beforehand, WinUI leaves the policy alone, and it's still off afterwards.
+* Otherwise WinUI turns it off, and sets it back to `DWMNCRP_USEWINDOWSTYLE` when the window becomes opaque or gets a border.
+  DWM can't report which policy was set before. An app that needs a specific one should set it again at that point.
+* An app shouldn't change the policy while the window is transparent. If it turns rendering off, WinUI can't tell, and still
+  goes back to `DWMNCRP_USEWINDOWSTYLE` later.
+
 Known limitation: on Windows 10, a window with a border and `ExtendsContentIntoTitleBar` might show an opaque band across the
 top. CWindowChrome extends the DWM frame there to restore the missing top border, and relies on opaque Xaml content to cover
 the rest of it (see `CWindowChrome::UpdateDwmFrameMargins`). This hasn't been tested on Windows 10.
