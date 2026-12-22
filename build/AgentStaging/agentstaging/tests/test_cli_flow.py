@@ -587,6 +587,27 @@ class ValidationFlowTests(unittest.TestCase):
         branch.assert_not_called()
         self.assertEqual(self.store.get("incidents", incident_id).value["state"], "unconfirmed")
 
+    def test_a_second_worker_with_a_stale_plan_does_not_revert(self):
+        head = commit(self.repo, "src/a.cpp", "Change (#752)")
+        plan_path, _ = self.plan(head)
+        self.finish(plan_path, 650, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})
+        incident_id = self.store.list("incidents")[0][0]
+        self.store.update("incidents", incident_id, lambda v: dict(v, state="culprit-confirmed", culprits=[752]))
+        from agentstaging import revert
+        real_plan = revert.plan_revert
+
+        def newer_worker_reverts_first(*args, **kwargs):
+            # A newer probe moved the verdict and another worker already started reverting with it.
+            self.store.update("incidents", incident_id, lambda v: dict(v, state="reverting", culprits=[999]))
+            return real_plan(*args, **kwargs)
+
+        with mock.patch.object(revert, "plan_revert", side_effect=newer_worker_reverts_first), \
+                mock.patch.object(cli, "_revert_branch") as branch:
+            code, out = self.cli("revert-execute", "--incident", incident_id)
+        self.assertEqual(code, 1)
+        self.assertIn("culprits changed", out)
+        branch.assert_not_called()
+
     def test_replayed_actions_keep_an_operator_resume(self):
         from agentstaging.executor import Executor
 

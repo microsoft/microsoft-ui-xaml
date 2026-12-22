@@ -138,25 +138,32 @@ def open_or_attach(store, run: ValidationRun, now: datetime) -> Incident:
 
 
 def transition(store, incident_id: str, to_state: str, by: str, reason: str, now: datetime, guard=None) -> Incident:
-    """Compare-and-set state change. `guard(value)` runs inside the compare-and-set and returns an error message to
-    refuse the change (for example, the verdict a revert plan was built from has since changed)."""
+    """Compare-and-set state change. `guard(value)` runs inside the compare-and-set, also when the incident is already
+    in `to_state` (another worker got there first), and returns an error message to refuse (for example, the verdict a
+    revert plan was built from has since changed)."""
     if to_state not in TRANSITIONS:
         raise ValueError(f"unknown incident state {to_state!r}")
     current = store.get(TABLE, incident_id)
     if current is None:
         raise KeyError(f"{TABLE}/{incident_id}")
+
+    def check(value):
+        refusal = guard(value) if guard else None
+        if refusal:
+            raise ValueError(f"{incident_id}: {refusal}")
+
     if current.value.get("state") == to_state:
+        check(current.value)
         return Incident.from_dict(current.value)
 
     def mutate(value):
         from_state = value["state"]
         if from_state == to_state:
+            check(value)
             return value
         if to_state not in TRANSITIONS.get(from_state, set()):
             raise ValueError(f"{incident_id}: illegal transition {from_state} -> {to_state}")
-        refusal = guard(value) if guard else None
-        if refusal:
-            raise ValueError(f"{incident_id}: {refusal}")
+        check(value)
         value["state"] = to_state
         value.setdefault("history", []).append(_entry(now, from_state, to_state, by, reason))
         if to_state in TERMINAL:
