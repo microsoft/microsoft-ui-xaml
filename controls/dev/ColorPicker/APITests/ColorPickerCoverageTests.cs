@@ -33,6 +33,50 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private const int AsyncTimeoutMs = 30000;
         private const int CheckerSize = 4;
 
+        // Scenario: replace the whole text of the Red and Alpha text boxes in one step, as a paste does, with numbers in every
+        //     format the ColorPicker parses (leading space, sign) and with text that contains letters.
+        // Expected: the numbers are kept and change the colour; text with letters is rejected and changes nothing.
+        // Failure means: ColorPicker's BeforeTextChanging filter rejects input that TryParseInt accepts, or lets letters in.
+        [TestMethod]
+        public void VerifyNumericTextBoxesAcceptParseableTextAndRejectLetters()
+        {
+            ColorPicker picker = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                picker = new ColorPicker() { IsAlphaEnabled = true, Color = Color.FromArgb(255, 10, 20, 30) };
+                Content = picker;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            VerifyTextBoxInput(picker, "RedTextBox", "+128", "+128", () => picker.Color.R, 128);
+            VerifyTextBoxInput(picker, "RedTextBox", " 64", " 64", () => picker.Color.R, 64);
+            VerifyTextBoxInput(picker, "RedTextBox", "12a", " 64", () => picker.Color.R, 64);
+            VerifyTextBoxInput(picker, "RedTextBox", "foo", " 64", () => picker.Color.R, 64);
+            VerifyTextBoxInput(picker, "AlphaTextBox", "+100%", "+100%", () => picker.Color.A, 255);
+            VerifyTextBoxInput(picker, "AlphaTextBox", "0%", "0%", () => picker.Color.A, 0);
+            VerifyTextBoxInput(picker, "AlphaTextBox", "foo%", "0%", () => picker.Color.A, 0);
+        }
+
+        private static void VerifyTextBoxInput(ColorPicker picker, string textBoxName, string input, string expectedText, Func<byte> getChannel, byte expectedChannel)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var textBox = VisualTreeUtils.FindVisualChildByName(picker, textBoxName) as TextBox;
+                Verify.IsNotNull(textBox, textBoxName);
+                textBox.Text = input;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var textBox = VisualTreeUtils.FindVisualChildByName(picker, textBoxName) as TextBox;
+                Verify.AreEqual(expectedText, textBox.Text, $"Text of {textBoxName} after '{input}'");
+                Verify.AreEqual(expectedChannel, getChannel(), $"Colour channel after '{input}'");
+            });
+        }
+
         // Scenario: a ColorPicker whose template has an AlphaSlider but no AlphaSliderGradientBrush part, next to the same
         //     template with the gradient part. The colour changes from half-transparent red to opaque blue.
         // Expected: without the gradient part the alpha slider is left exactly as the template configured it (range

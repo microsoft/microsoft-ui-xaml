@@ -826,21 +826,28 @@ void ColorPicker::OnTextBoxLostFocus(winrt::IInspectable const& sender, winrt::R
 
 namespace
 {
-    // True if every character of the text is a digit from 0 to 9.
+    // True if the text is a whole number in a format TryParseInt accepts (leading white space, an optional sign and
+    // digits), or the beginning of one, such as an empty string or a lone sign.
     // If allowTrailingPercent is true, the text may also end in a single '%'.
-    bool ContainsOnlyDigits(std::wstring_view text, bool allowTrailingPercent)
+    bool IsWholeNumberOrPrefix(std::wstring_view text, bool allowTrailingPercent)
     {
         if (allowTrailingPercent && !text.empty() && text.back() == L'%')
         {
             text.remove_suffix(1);
         }
 
-        return std::all_of(text.begin(), text.end(), [](wchar_t ch) { return ch >= L'0' && ch <= L'9'; });
+        auto it = std::find_if_not(text.begin(), text.end(), [](wchar_t ch) { return iswspace(ch) != 0; });
+        if (it != text.end() && (*it == L'+' || *it == L'-'))
+        {
+            ++it;
+        }
+
+        return std::all_of(it, text.end(), [](wchar_t ch) { return ch >= L'0' && ch <= L'9'; });
     }
 }
 
-// The RGB and HSV text boxes only take whole numbers. Reject any other character as it's typed or pasted,
-// instead of accepting it and rolling it back on LostFocus. This way Narrator never announces a value
+// The RGB and HSV text boxes only take whole numbers. Reject letters and other characters as they're typed or pasted,
+// instead of accepting them and rolling them back on LostFocus. This way Narrator never announces a value
 // the ColorPicker is going to throw away.
 void ColorPicker::OnNumericTextBoxBeforeTextChanging(winrt::TextBox const& /*sender*/, winrt::TextBoxBeforeTextChangingEventArgs const& args)
 {
@@ -849,7 +856,7 @@ void ColorPicker::OnNumericTextBoxBeforeTextChanging(winrt::TextBox const& /*sen
         return;
     }
 
-    if (!ContainsOnlyDigits(args.NewText(), false /* allowTrailingPercent */))
+    if (!IsWholeNumberOrPrefix(args.NewText(), false /* allowTrailingPercent */))
     {
         args.Cancel(true);
     }
@@ -863,7 +870,7 @@ void ColorPicker::OnAlphaTextBoxBeforeTextChanging(winrt::TextBox const& /*sende
         return;
     }
 
-    if (!ContainsOnlyDigits(args.NewText(), true /* allowTrailingPercent */))
+    if (!IsWholeNumberOrPrefix(args.NewText(), true /* allowTrailingPercent */))
     {
         args.Cancel(true);
     }
