@@ -72,6 +72,7 @@ void TabViewListView::PrepareContainerForItemOverride(const winrt::DependencyObj
         if (const auto tabView = SharedHelpers::GetAncestorOfType<winrt::TabView>(winrt::VisualTreeHelper::GetParent(*this)))
         {
             tvi->OnTabViewWidthModeChanged(tabView.TabWidthMode());
+            tvi->OnTabStripPlacementChanged(tabView.TabStripPlacement());
             tvi->SetParentTabView(tabView);
 
             parentTabView = tabView;

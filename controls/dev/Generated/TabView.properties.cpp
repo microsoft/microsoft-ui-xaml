@@ -31,6 +31,7 @@ GlobalDependencyProperty TabViewProperties::s_TabStripFooterProperty{ nullptr };
 GlobalDependencyProperty TabViewProperties::s_TabStripFooterTemplateProperty{ nullptr };
 GlobalDependencyProperty TabViewProperties::s_TabStripHeaderProperty{ nullptr };
 GlobalDependencyProperty TabViewProperties::s_TabStripHeaderTemplateProperty{ nullptr };
+GlobalDependencyProperty TabViewProperties::s_TabStripPlacementProperty{ nullptr };
 GlobalDependencyProperty TabViewProperties::s_TabWidthModeProperty{ nullptr };
 
 TabViewProperties::TabViewProperties()
@@ -251,6 +252,17 @@ void TabViewProperties::EnsureProperties()
                 ValueHelper<winrt::DataTemplate>::BoxedDefaultValue(),
                 nullptr);
     }
+    if (!s_TabStripPlacementProperty)
+    {
+        s_TabStripPlacementProperty =
+            InitializeDependencyProperty(
+                L"TabStripPlacement",
+                winrt::name_of<winrt::TabViewTabStripPlacement>(),
+                winrt::name_of<winrt::TabView>(),
+                false /* isAttached */,
+                ValueHelper<winrt::TabViewTabStripPlacement>::BoxValueIfNecessary(winrt::TabViewTabStripPlacement::Top),
+                winrt::PropertyChangedCallback(&OnTabStripPlacementPropertyChanged));
+    }
     if (!s_TabWidthModeProperty)
     {
         s_TabWidthModeProperty =
@@ -284,6 +296,7 @@ void TabViewProperties::ClearProperties()
     s_TabStripFooterTemplateProperty = nullptr;
     s_TabStripHeaderProperty = nullptr;
     s_TabStripHeaderTemplateProperty = nullptr;
+    s_TabStripPlacementProperty = nullptr;
     s_TabWidthModeProperty = nullptr;
 }
 
@@ -325,6 +338,14 @@ void TabViewProperties::OnTabItemsSourcePropertyChanged(
 {
     auto owner = sender.as<winrt::TabView>();
     winrt::get_self<TabView>(owner)->OnTabItemsSourcePropertyChanged(args);
+}
+
+void TabViewProperties::OnTabStripPlacementPropertyChanged(
+    winrt::DependencyObject const& sender,
+    winrt::DependencyPropertyChangedEventArgs const& args)
+{
+    auto owner = sender.as<winrt::TabView>();
+    winrt::get_self<TabView>(owner)->OnTabStripPlacementPropertyChanged(args);
 }
 
 void TabViewProperties::OnTabWidthModePropertyChanged(
@@ -567,6 +588,19 @@ void TabViewProperties::TabStripHeaderTemplate(winrt::DataTemplate const& value)
 winrt::DataTemplate TabViewProperties::TabStripHeaderTemplate()
 {
     return ValueHelper<winrt::DataTemplate>::CastOrUnbox(static_cast<TabView*>(this)->GetValue(s_TabStripHeaderTemplateProperty));
+}
+
+void TabViewProperties::TabStripPlacement(winrt::TabViewTabStripPlacement const& value)
+{
+    [[gsl::suppress(con)]]
+    {
+    static_cast<TabView*>(this)->SetValue(s_TabStripPlacementProperty, ValueHelper<winrt::TabViewTabStripPlacement>::BoxValueIfNecessary(value));
+    }
+}
+
+winrt::TabViewTabStripPlacement TabViewProperties::TabStripPlacement()
+{
+    return ValueHelper<winrt::TabViewTabStripPlacement>::CastOrUnbox(static_cast<TabView*>(this)->GetValue(s_TabStripPlacementProperty));
 }
 
 void TabViewProperties::TabWidthMode(winrt::TabViewWidthMode const& value)

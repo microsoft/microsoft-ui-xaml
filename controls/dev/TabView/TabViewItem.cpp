@@ -92,6 +92,7 @@ void TabViewItem::OnApplyTemplate()
     UpdateCloseButton();
     UpdateForeground();
     UpdateWidthModeVisualState();
+    UpdateTabStripPlacementVisualState();
     UpdateTabGeometry();
 }
 
@@ -274,6 +275,35 @@ void TabViewItem::OnTabViewWidthModeChanged(winrt::TabViewWidthMode const& mode)
 {
     m_tabViewWidthMode = mode;
     UpdateWidthModeVisualState();
+}
+
+void TabViewItem::OnTabStripPlacementChanged(winrt::TabViewTabStripPlacement const& placement)
+{
+    m_tabStripPlacement = placement;
+    UpdateTabStripPlacementVisualState();
+}
+
+void TabViewItem::UpdateTabStripPlacementVisualState()
+{
+    std::wstring_view stateName = s_tabStripTopStateName;
+    switch (m_tabStripPlacement)
+    {
+    case winrt::TabViewTabStripPlacement::Bottom:
+        stateName = s_tabStripBottomStateName;
+        break;
+    case winrt::TabViewTabStripPlacement::Left:
+        stateName = s_tabStripLeftStateName;
+        break;
+    case winrt::TabViewTabStripPlacement::Right:
+        stateName = s_tabStripRightStateName;
+        break;
+    case winrt::TabViewTabStripPlacement::Top:
+    default:
+        stateName = s_tabStripTopStateName;
+        break;
+    }
+
+    winrt::VisualStateManager::GoToState(*this, stateName, false);
 }
 
 void TabViewItem::UpdateCloseButton()
@@ -605,7 +635,15 @@ void TabViewItem::OnPointerCaptureLost(winrt::PointerRoutedEventArgs const& args
 // so this needs to be handled below the items view. That's why we can't put this in TabView's OnKeyDown.
 void TabViewItem::OnKeyDown(winrt::KeyRoutedEventArgs const& args)
 {
-    if (!args.Handled() && (args.Key() == winrt::VirtualKey::Left || args.Key() == winrt::VirtualKey::Right))
+    const bool isVertical =
+        m_tabStripPlacement == winrt::TabViewTabStripPlacement::Left ||
+        m_tabStripPlacement == winrt::TabViewTabStripPlacement::Right;
+
+    const bool isNavigationKey = isVertical
+        ? (args.Key() == winrt::VirtualKey::Up || args.Key() == winrt::VirtualKey::Down)
+        : (args.Key() == winrt::VirtualKey::Left || args.Key() == winrt::VirtualKey::Right);
+
+    if (!args.Handled() && isNavigationKey)
     {
         // Alt+Shift+Arrow reorders tabs, so we don't want to handle that combination.
         // ListView also handles Alt+Arrow  (no Shift) by just doing regular XY focus,
@@ -616,11 +654,15 @@ void TabViewItem::OnKeyDown(winrt::KeyRoutedEventArgs const& args)
 
         if (!isAltDown || !isShiftDown)
         {
-            const bool moveForward =
-                (FlowDirection() == winrt::FlowDirection::LeftToRight && args.Key() == winrt::VirtualKey::Right) ||
-                (FlowDirection() == winrt::FlowDirection::RightToLeft && args.Key() == winrt::VirtualKey::Left);
+            const bool moveForward = isVertical
+                ? (args.Key() == winrt::VirtualKey::Down)
+                : ((FlowDirection() == winrt::FlowDirection::LeftToRight && args.Key() == winrt::VirtualKey::Right) ||
+                   (FlowDirection() == winrt::FlowDirection::RightToLeft && args.Key() == winrt::VirtualKey::Left));
 
-            args.Handled(winrt::get_self<TabView>(GetParentTabView())->MoveFocus(moveForward));
+            if (const auto parentTabView = GetParentTabView())
+            {
+                args.Handled(winrt::get_self<TabView>(parentTabView)->MoveFocus(moveForward));
+            }
         }
     }
 

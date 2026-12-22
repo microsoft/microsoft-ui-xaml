@@ -48,6 +48,7 @@ public:
     void RaiseRequestClose(TabViewTabCloseRequestedEventArgs const& args);
     void OnTabViewWidthModeChanged(winrt::TabViewWidthMode const& mode);
     void OnCloseButtonOverlayModeChanged(winrt::TabViewCloseButtonOverlayMode const& mode);
+    void OnTabStripPlacementChanged(winrt::TabViewTabStripPlacement const& placement);
 
     winrt::TabView GetParentTabView();
     void SetParentTabView(winrt::TabView const& tabView);
@@ -64,6 +65,7 @@ private:
     void OnHeaderChanged();
     void OnIconSourceChanged();
     void UpdateWidthModeVisualState();
+    void UpdateTabStripPlacementVisualState();
     void UpdateDragDropVisualState(bool isVisible);
 
     void OnSizeChanged(const winrt::IInspectable&, const winrt::SizeChangedEventArgs& args);
@@ -102,6 +104,7 @@ private:
 
     winrt::TabViewWidthMode m_tabViewWidthMode{ winrt::TabViewWidthMode::Equal };
     winrt::TabViewCloseButtonOverlayMode m_closeButtonOverlayMode{ winrt::TabViewCloseButtonOverlayMode::Auto };
+    winrt::TabViewTabStripPlacement m_tabStripPlacement{ winrt::TabViewTabStripPlacement::Top };
 
     winrt::FrameworkElement::SizeChanged_revoker m_selectedBackgroundPathSizeChangedRevoker{};
     winrt::ButtonBase::Click_revoker m_closeButtonClickRevoker{};
@@ -125,6 +128,10 @@ private:
     static constexpr std::wstring_view s_closeButtonVisibleStateName{ L"CloseButtonVisible"sv };
     static constexpr std::wstring_view s_compactStateName{ L"Compact"sv };
     static constexpr std::wstring_view s_standardWidthStateName{ L"StandardWidth"sv };
+    static constexpr std::wstring_view s_tabStripTopStateName{ L"TabStripTop"sv };
+    static constexpr std::wstring_view s_tabStripBottomStateName{ L"TabStripBottom"sv };
+    static constexpr std::wstring_view s_tabStripLeftStateName{ L"TabStripLeft"sv };
+    static constexpr std::wstring_view s_tabStripRightStateName{ L"TabStripRight"sv };
     static constexpr std::wstring_view s_iconStateName{ L"Icon"sv };
     static constexpr std::wstring_view s_noIconStateName{ L"NoIcon"sv };
     static constexpr std::wstring_view s_foregroundSetStateName{ L"ForegroundNotSet"sv };

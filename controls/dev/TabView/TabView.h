@@ -235,6 +235,9 @@ public:
     void OnSelectedIndexPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
     void OnSelectedItemPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
     void OnCanTearOutTabsPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
+    void OnTabStripPlacementPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
+
+    bool IsVerticalTabStrip();
 
     void OnItemsChanged(winrt::IInspectable const& item);
     void UpdateTabContent();
@@ -306,6 +309,7 @@ private:
 
     void UpdateBottomBorderLineVisualStates();
     void UpdateTabBottomBorderLineVisualStates();
+    void UpdateTabStripPlacementVisualState();
 
     winrt::TabViewItem FindTabViewItemFromDragItem(const winrt::IInspectable& item);
 
