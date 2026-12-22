@@ -1,0 +1,114 @@
+from datetime import datetime, timezone
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from agentstaging.dashboard_live import (  # noqa: E402
+    classify_pr,
+    parse_cut,
+    parse_finish,
+    parse_plan,
+    pool_summary,
+    slash_commands,
+    staging_status,
+    summarize_run,
+    trend,
+)
+
+NOW = datetime(2026, 12, 22, 5, 0, tzinfo=timezone.utc)
+
+
+def build(**kw):
+    base = {"id": 1, "status": "completed", "result": "failed", "queueTime": "2026-12-21T19:00:00Z",
+            "startTime": "2026-12-21T19:00:10Z", "finishTime": "2026-12-22T00:10:00Z", "sourceVersion": "abc"}
+    base.update(kw)
+    return base
+
+
+def stages(**results):
+    names = {"build": "Build", "bvt": "BVT", "changeTests": "Change-specific tests", "finish": "Finish"}
+    return [{"type": "Stage", "name": names[k], "state": "completed", "result": v} for k, v in results.items()]
+
+
+class PrBoardTests(unittest.TestCase):
+    def test_columns(self):
+        open_pr = {"state": "OPEN", "isDraft": False, "reviewDecision": None, "unresolvedThreads": 0, "checks": "SUCCESS"}
+        self.assertEqual(classify_pr(open_pr, False, False), "waiting-on-review")
+        for change in ({"isDraft": True}, {"reviewDecision": "CHANGES_REQUESTED"}, {"unresolvedThreads": 2},
+                       {"checks": "FAILURE"}):
+            self.assertEqual(classify_pr(dict(open_pr, **change), False, False), "waiting-on-author")
+        merged = {"state": "MERGED"}
+        self.assertEqual(classify_pr(merged, False, False), "merged-in-staging")
+        self.assertEqual(classify_pr(merged, True, False), "in-lkg")
+        self.assertEqual(classify_pr(merged, True, True), "promoted")
+        self.assertIsNone(classify_pr({"state": "CLOSED"}, False, False))
+
+
+class LogParsingTests(unittest.TestCase):
+    def test_finish_plan_and_cut_lines(self):
+        finish = ("2026-12-22T00:10:26.3Z ADO tasks are off; Teams only for INC-202612211855-1\n"
+                  "2026-12-22T00:10:26.3Z run 168688920: fail (test); consecutiveFailures=3 stalled=True")
+        self.assertEqual(parse_finish(finish), {"incident": "INC-202612211855-1", "result": "fail",
+                                                "failureType": "test", "consecutiveFailures": 3, "stalled": True})
+        self.assertEqual(parse_finish("run 5: pass; consecutiveFailures=0 stalled=False")["result"], "pass")
+        plan = "2026-12-22T00:01Z plan: run=False reason=pipeline stalled; waiting for /staging resume window=0 selectors=0"
+        self.assertEqual(parse_plan(plan), {"run": False, "reason": "pipeline stalled; waiting for /staging resume",
+                                            "window": 0, "selectors": 0})
+        self.assertEqual(parse_cut("promotion cut: False (staging is frozen; promotion waits for a green run)"),
+                         {"cut": False, "reason": "staging is frozen; promotion waits for a green run"})
+        self.assertFalse(parse_cut('ClientError: 422 {"message":"Reference already exists"}')["cut"])
+
+
+class RunTests(unittest.TestCase):
+    def test_validated_failure_with_classification(self):
+        run = summarize_run(build(), stages(build="succeeded", bvt="succeeded", changeTests="failed", finish="failed"),
+                            {"result": "fail", "failureType": "test", "incident": "INC-1"})
+        self.assertEqual((run["outcome"], run["failureType"], run["infra"], run["incident"]), ("fail", "test", "pass", "INC-1"))
+        self.assertEqual(run["stages"], {"build": "pass", "bvt": "pass", "changeTests": "fail", "finish": "fail"})
+        infra = summarize_run(build(), stages(build="succeeded"), {"result": "fail", "failureType": "infra"})
+        self.assertEqual(infra["infra"], "fail")
+
+    def test_plan_skip_running_and_cancelled(self):
+        self.assertEqual(summarize_run(build(result="succeeded"))["outcome"], "skipped")
+        self.assertEqual(summarize_run(build(status="inProgress", result=None, finishTime=None))["outcome"], "running")
+        self.assertEqual(summarize_run(build(result="canceled"), stages(build="canceled"))["outcome"], "cancelled")
+
+    def test_status_precedence(self):
+        failed = summarize_run(build(), stages(build="succeeded"), {"result": "fail", "failureType": "test"})
+        passed = summarize_run(build(result="succeeded"), stages(build="succeeded"), {"result": "pass"})
+        self.assertEqual(staging_status(False, [dict(failed, stalled=True)], {}), "stalled")
+        self.assertEqual(staging_status(True, [failed], {"reason": "pipeline stalled; waiting"}), "stalled")
+        self.assertEqual(staging_status(True, [failed], {}), "frozen")
+        self.assertEqual(staging_status(False, [failed], {}), "failing")
+        self.assertEqual(staging_status(False, [passed], {}), "healthy")
+
+    def test_trend_buckets_by_ist_day(self):
+        runs = [
+            summarize_run(build(queueTime="2026-12-21T19:00:00Z"), stages(build="succeeded"),
+                          {"result": "fail", "failureType": "infra"}),  # 22 Dec 00:30 IST
+            summarize_run(build(queueTime="2026-12-21T10:00:00Z", result="succeeded"), stages(build="succeeded"),
+                          {"result": "pass"}),
+            summarize_run(build(queueTime="2026-12-21T11:00:00Z", result="succeeded")),
+        ]
+        days = {d["date"]: d for d in trend(runs, NOW, days=3)}
+        self.assertEqual(sorted(days), ["2026-12-20", "2026-12-21", "2026-12-22"])
+        self.assertEqual((days["2026-12-22"]["infra"], days["2026-12-22"]["last"]), (1, "fail"))
+        self.assertEqual((days["2026-12-21"]["pass"], days["2026-12-21"]["skipped"]), (1, 1))
+
+
+class MiscTests(unittest.TestCase):
+    def test_slash_commands_and_pools(self):
+        comments = [{"body": "context\n/staging resume pilot\nmore", "created_at": "2026-12-21T08:00:00Z",
+                     "user": {"login": "a"}, "html_url": "u"},
+                    {"body": "no command", "created_at": "2026-12-22T08:00:00Z", "user": {"login": "b"}}]
+        self.assertEqual([c["command"] for c in slash_commands(comments)], ["/staging resume pilot"])
+        agents = [{"status": "online", "assignedRequest": {}}, {"status": "online"},
+                  {"status": "offline", "assignedRequest": {}}, {"status": "online", "enabled": False}]
+        self.assertEqual(pool_summary("p", agents), {"name": "p", "total": 4, "online": 2, "busy": 1, "idle": 1,
+                                                     "offline": 2, "utilization": 50})
+
+
+if __name__ == "__main__":
+    unittest.main()

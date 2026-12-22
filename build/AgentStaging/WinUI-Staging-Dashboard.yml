@@ -1,0 +1,47 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+# WinUI-Staging-Dashboard (WI-55): every 30 minutes, renders live staging status (GitHub, Azure DevOps runs and git)
+# into the Azure DevOps "Agentic Staging" dashboard with `agentstaging dashboard-publish`. Read-only apart from the
+# dashboard: the build service identity needs Edit on that dashboard, Read on the staging pipelines and Reader on the
+# agent pools. Variable group AgentStaging-Secrets supplies STAGING_DASHBOARD_ID and STAGING_TRACKING_ISSUE.
+
+trigger: none
+pr: none
+
+schedules:
+- cron: '15,45 * * * *'
+  displayName: Every 30 minutes
+  branches:
+    include:
+    - staging/agentic_signoff
+  always: true
+
+name: WinUI-Staging-Dashboard_$(Date:yyyyMMdd)$(Rev:.r)
+
+variables:
+- group: AgentStaging-Secrets
+
+jobs:
+- job: Publish
+  displayName: agentstaging dashboard-publish
+  timeoutInMinutes: 20
+  pool:
+    vmImage: 'windows-2022'
+  steps:
+  - checkout: self
+    fetchDepth: 0  # LKG tags and PR ancestry (part of LKG / promoted to main) need history
+    persistCredentials: true
+
+  - template: Templates/WinUI-Staging-AgentStagingCli-Steps.yml
+    parameters:
+      needsStore: false
+      needsTeams: false
+      extraEnv:
+        STAGING_DASHBOARD_ID: $(STAGING_DASHBOARD_ID)
+        STAGING_TRACKING_ISSUE: $(STAGING_TRACKING_ISSUE)
+      scripts:
+      - displayName: 'agentstaging dashboard-publish'
+        script: |
+          python -m agentstaging dashboard-publish
+          exit $LASTEXITCODE

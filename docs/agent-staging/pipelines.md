@@ -18,6 +18,7 @@ path (`/build/AzurePipelinesTemplates/...`).
 | `WinUI-Staging-Culprit` | Queued by agentstaging | `rank-suspects` (deterministic, in-repo), `probe-plan`, queues probe runs (WI-44) |
 | `WinUI-Staging-Probe` | Queued by the culprit pipeline, on the probe commit | Builds one commit on the failing architecture, runs the failing tests, `probe-record` (WI-44) |
 | `WinUI-Staging-Revert` | Queued by agentstaging | `agentstaging revert-execute` for an incident, pushing as the Gatekeeper App (WI-47) |
+| `WinUI-Staging-Dashboard` | `15,45 * * * *` on `staging/agentic_signoff` | `agentstaging dashboard-publish`: renders live status (PR board, runs, trend, LKG, promotion, incidents, notifications, overrides, machine pools) into the Azure DevOps "Agentic Staging" dashboard (WI-55) |
 | `WinUI-Staging-HealthCheck` | Manual | `agentstaging health-check`: posts a test card to the Teams webhook, writes and reads one state-store record, reads the staging branch with the GitHub token. Run after changing a secret or connection |
 
 `WinUI-Staging-AgentReview.yml` is documented with the review work items.
@@ -146,6 +147,8 @@ New variable group **`AgentStaging-Secrets`** (no existing variable group is use
 | `TEAMS_WEBHOOK_URL` | yes | Teams notifications |
 | `STAGING_*_PIPELINE_ID` (5) | no | Definition ids of Validation, SyncMain, Promotion, Culprit, Revert |
 | `ADO_DEFAULT_ASSIGNEE` | no | Default ADO task assignee |
+| `STAGING_DASHBOARD_ID` | no | Azure DevOps dashboard that `WinUI-Staging-Dashboard` publishes to |
+| `STAGING_TRACKING_ISSUE` | no | GitHub issue number whose slash-command comments the dashboard lists as overrides |
 
 Variable group **`AgentStaging-ValidationLock`**: empty, with an Exclusive Lock check. Build pipelines also use the
 existing `WinUI-Variable-Library` and `WinUI-InternalFeed` groups read-only, as the PR pipelines do.
@@ -164,7 +167,8 @@ Contributor on the staging storage account (WI-10).
 4. Set the five `STAGING_*_PIPELINE_ID` values from the new definition ids.
 5. Grant the project build service identity: Queue builds on `\AgentStaging` pipelines (Culprit queues Probe;
    process-requests queues Validation, SyncMain, Promotion, Culprit and Revert) and on `WinUI-GitHub-PR` (the
-   PromotionMonitor reruns failed jobs); Edit work items in the staging area paths (ADO tasks).
+   PromotionMonitor reruns failed jobs); Edit work items in the staging area paths (ADO tasks); Edit on the
+   "Agentic Staging" dashboard and Reader on the agent pools the staging jobs use (WinUI-Staging-Dashboard).
 6. Run ShadowBvt manually once and check that `shadow-results` contains both architectures.
 
 ## Blockers and risks

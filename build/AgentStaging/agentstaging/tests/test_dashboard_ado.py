@@ -1,0 +1,94 @@
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from agentstaging import dashboard_ado  # noqa: E402
+from agentstaging.dashboard_ado import BUILD_CHART, MARKDOWN, PREFIX, incidents, plan_widgets, render_sections  # noqa: E402
+
+
+def run(run_id, queued, outcome, failure_type="", incident="", stalled=False):
+    stage = "pass" if outcome == "pass" else "fail"
+    return {"id": run_id, "url": f"https://runs/{run_id}", "sha": "a" * 40, "queuedAt": queued, "finishedAt": queued,
+            "minutes": 305, "status": "completed", "outcome": outcome, "failureType": failure_type,
+            "incident": incident, "stages": {"build": "pass", "bvt": "pass", "changeTests": stage, "finish": stage},
+            "infra": "fail" if failure_type == "infra" else "pass", "stalled": stalled, "consecutiveFailures": 3}
+
+
+def snapshot():
+    pr = {"number": 7, "title": "Fix | pipes <b>", "url": "https://pr/7", "state": "OPEN", "isDraft": False,
+          "createdAt": "2026-12-21T00:00:00Z", "updatedAt": "2026-12-21T00:00:00Z", "mergedAt": None,
+          "reviewDecision": None, "author": "dev", "labels": ["revert"], "mergeCommit": "", "unresolvedThreads": 1,
+          "checks": "SUCCESS"}
+    return {
+        "generatedAt": "2026-12-22T05:00:00Z", "status": "stalled", "frozen": True,
+        "plan": {"reason": "pipeline stalled; waiting for /staging resume"},
+        "lkg": {"head": "b" * 40, "latest": {"tag": "staging-lkg/20261218-1117", "sha": "c" * 40,
+                                             "createdAt": "2026-12-18T06:18:16Z", "commitsSince": 19},
+                "history": [{"tag": "staging-lkg/20261218-1117", "sha": "c" * 40, "createdAt": "2026-12-18T06:18:16Z"}]},
+        "runs": [run(3, "2026-12-21T19:00:00Z", "fail", "test", "INC-202612211855-1", stalled=True),
+                 run(2, "2026-12-21T13:00:00Z", "fail", "infra", "INC-202612211337-1"),
+                 run(1, "2026-12-18T05:00:00Z", "pass")],
+        "skippedRuns": 79,
+        "trend": [{"date": "2026-12-21", "pass": 0, "test": 1, "build": 0, "infra": 1, "cancelled": 0, "skipped": 4,
+                   "last": "fail"}],
+        "prBoard": {"waiting-on-review": [], "waiting-on-author": [pr], "merged-in-staging": [], "in-lkg": [],
+                    "promoted": []},
+        "reverts": [pr], "promotions": [],
+        "promotionCuts": [{"id": 9, "url": "https://runs/9", "queuedAt": "2026-12-22T02:30:00Z", "status": "completed",
+                           "result": "failed", "cut": True, "reason": "daily promotion from staging-lkg/20261218-1117"}],
+        "recovery": [{"pipeline": "probe", "id": 5, "queuedAt": "2026-12-21T19:30:00Z", "status": "completed",
+                      "result": "failed", "incident": "INC-202612211855-1", "sha": "d" * 40, "url": "https://runs/5"}],
+        "overrides": [{"at": "2026-12-21T08:00:00Z", "actor": "op", "command": "/staging resume pilot", "url": "u"}],
+        "pools": [{"name": "WinDevPool-Test", "total": 400, "online": 70, "busy": 70, "idle": 0, "offline": 330,
+                   "utilization": 100, "hosted": False, "stagingJobs": {"running": 0, "waiting": 2}}],
+        "errors": [],
+    }
+
+
+class RenderTests(unittest.TestCase):
+    def test_sections_reflect_the_live_state(self):
+        s = render_sections(snapshot(), {"trackingIssue": "https://issue/1"})
+        self.assertEqual(set(s), {name for name, *_ in dashboard_ado.LAYOUT})
+        self.assertIn("🔴 **stalled**", s["status"])
+        self.assertIn("intake frozen", s["status"])
+        self.assertIn("🔴 **Change tests**", s["pipeline"])
+        self.assertIn("Waiting on author (1)", s["prs"])
+        self.assertIn("1 threads", s["prs"])
+        self.assertIn("🟣 fail (infra)", s["runs"])
+        self.assertIn("79 scheduled runs", s["runs"])
+        self.assertIn("🔴 cut failed", s["promotion"])
+        self.assertIn("`/approve-revert INC-202612211855-1 <reason>`", s["overrides"])
+        self.assertIn("2 waiting", s["pools"])
+
+    def test_titles_cannot_break_tables_or_inject_html(self):
+        prs = render_sections(snapshot(), {})["prs"]
+        self.assertIn("Fix \\| pipes \\<b\\>", prs)
+        self.assertNotIn("<b>", prs)
+
+    def test_incident_states(self):
+        found = {i["id"]: i["state"] for i in incidents(snapshot())}
+        self.assertEqual(found, {"INC-202612211855-1": "open", "INC-202612211337-1": "superseded"})
+
+
+class WidgetPlanTests(unittest.TestCase):
+    def test_updates_managed_widgets_in_place_keeps_charts_and_drops_other_markdown(self):
+        existing = [
+            {"id": "m1", "eTag": "4", "name": PREFIX + "status", "contributionId": MARKDOWN, "settings": "old"},
+            {"id": "c1", "eTag": "2", "name": "WinUI-Staging-Validation", "contributionId": BUILD_CHART, "settings": "{}",
+             "size": {"columnSpan": 2, "rowSpan": 1}, "position": {"column": 4, "row": 9}},
+            {"id": "o1", "name": "Overview", "contributionId": MARKDOWN, "settings": "stale"},
+        ]
+        sections = {name: f"text {name}" for name, *_ in dashboard_ado.LAYOUT}
+        widgets = {w["name"]: w for w in plan_widgets(existing, sections)}
+        self.assertNotIn("Overview", widgets)
+        self.assertEqual((widgets[PREFIX + "status"]["id"], widgets[PREFIX + "status"]["eTag"],
+                          widgets[PREFIX + "status"]["settings"]), ("m1", "4", "text status"))
+        self.assertNotIn("id", widgets[PREFIX + "pipeline"])
+        self.assertEqual(widgets["WinUI-Staging-Validation"]["position"], {"column": 7, "row": 1})
+        self.assertEqual(widgets["WinUI-Staging-Validation"]["id"], "c1")
+
+
+if __name__ == "__main__":
+    unittest.main()
