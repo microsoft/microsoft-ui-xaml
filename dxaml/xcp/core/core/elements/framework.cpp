@@ -1701,6 +1701,29 @@ CFrameworkElement::MeasureCore(XSIZEF availableSize, XSIZEF& desiredSize)
         frameworkAvailableSize = availableSize;
     }
 
+    // An element with a width bound (an explicit Width or a finite MaxWidth) ends the non-clipping tree for its
+    // descendants: they are measured against that bound and must not report a desired size beyond it.
+    // The element itself stays in the non-clipping tree, so the flag is restored before its own desired size is
+    // compared against availableSize below. That keeps a bounded element which is wider than the viewport scrollable.
+    const bool endNonClippingTreeForDescendants =
+        !bInLayoutTransition
+        && pLayoutManager != nullptr
+        && pLayoutManager->GetIsInNonClippingTree()
+        && IsFiniteF(maxWidth);
+
+    if (endNonClippingTreeForDescendants)
+    {
+        pLayoutManager->SetIsInNonClippingTree(false);
+    }
+
+    auto restoreNonClippingTree = wil::scope_exit([pLayoutManager, endNonClippingTreeForDescendants]()
+    {
+        if (endNonClippingTreeForDescendants)
+        {
+            pLayoutManager->SetIsInNonClippingTree(true);
+        }
+    });
+
     // If the object has a managed peer and that is not one of the platform types, then there
     // might be an implementation of MeasureOverride defined by that type. Reverse P/Invoke to get that
     // implementation. Otherwise call the native virtual.
@@ -1736,7 +1759,8 @@ CFrameworkElement::MeasureCore(XSIZEF availableSize, XSIZEF& desiredSize)
         }
     }
 
-
+    // The descendants are measured; put this element back in the non-clipping tree for its own desired size.
+    restoreNonClippingTree.reset();
 
     if (!bInLayoutTransition)
     {

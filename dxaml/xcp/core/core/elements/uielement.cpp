@@ -3939,22 +3939,11 @@ CUIElement::Measure(XSIZEF availableSize)
 
     pLayoutManager->PushCurrentLayoutElement(this);
 
-    bool hasMaxWidth = false;
-
-    // Check whether the element has an explicit (finite) MaxWidth. The default is +Infinity.
-    if (OfTypeByIndex<KnownTypeIndex::FrameworkElement>())
-    {
-        const CFrameworkElement* frameworkElement = static_cast<CFrameworkElement*>(this);
-
-        hasMaxWidth = frameworkElement->m_pLayoutProperties != nullptr
-            && _finite(frameworkElement->m_pLayoutProperties->m_eMaxWidth);
-    }
-
     // remember whether we need to set this value back
     wasInNonClippingTree = pLayoutManager->GetIsInNonClippingTree();
-    // once entering a tree that is non-clipping, we don't get out of it until there is a width bounds
+    // once entering a tree that is non-clipping, we don't get out of it
     // remember this for down-stream
-    pLayoutManager->SetIsInNonClippingTree((GetIsNonClippingSubtree() || wasInNonClippingTree) && !hasMaxWidth);
+    pLayoutManager->SetIsInNonClippingTree(GetIsNonClippingSubtree() || wasInNonClippingTree);
 
     SetIsOnMeasureStack(TRUE);
     SetIsAncestorDirty(FALSE);
