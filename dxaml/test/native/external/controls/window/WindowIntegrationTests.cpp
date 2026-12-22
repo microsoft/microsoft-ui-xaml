@@ -4,9 +4,11 @@
 #include "pch.h"
 #include "WindowIntegrationTests.h"
 
+#include <algorithm>
 #include <cmath>
 // Used to subclass the test HWND and inspect its native sizing request.
 #include <commctrl.h>
+#include <dwmapi.h>
 #include <limits>
 #include <XamlTailored.h>
 #include <TestEvent.h>
@@ -18,12 +20,14 @@
 #include <microsoft.ui.xaml.window.h> // for IWindowNative
 #include <wrl.h>
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #pragma comment(lib, "comctl32.lib")
+#pragma comment(lib, "dwmapi.lib")
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -121,6 +125,97 @@ namespace
         VERIFY_ARE_NOT_EQUAL(CLR_INVALID, top);
         VERIFY_ARE_NOT_EQUAL(CLR_INVALID, below);
         return { top, below };
+    }
+
+    // Reads one pixel, including alpha, from the GDI surface that DWM blends for this window. x and y are relative to the
+    // window's top-left corner, so this can read the frame as well as the client area.
+    DWORD GetWindowSurfacePixel(HWND windowHandle, int x, int y)
+    {
+        auto windowDC = wil::GetWindowDC(windowHandle);
+        VERIFY_IS_TRUE(windowDC != nullptr);
+        wil::unique_hdc memoryDC(::CreateCompatibleDC(windowDC.get()));
+        VERIFY_IS_TRUE(memoryDC != nullptr);
+
+        BITMAPINFO bitmapInfo{};
+        bitmapInfo.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bitmapInfo.bmiHeader.biWidth = 1;
+        bitmapInfo.bmiHeader.biHeight = 1;
+        bitmapInfo.bmiHeader.biPlanes = 1;
+        bitmapInfo.bmiHeader.biBitCount = 32;
+        bitmapInfo.bmiHeader.biCompression = BI_RGB;
+        void* pixels = nullptr;
+        wil::unique_hbitmap bitmap(::CreateDIBSection(windowDC.get(), &bitmapInfo, DIB_RGB_COLORS, &pixels, nullptr, 0));
+        VERIFY_IS_TRUE(bitmap != nullptr && pixels != nullptr);
+        *static_cast<DWORD*>(pixels) = 0xFFFF00FF;
+
+        auto selectBitmap = wil::SelectObject(memoryDC.get(), bitmap.get());
+        VERIFY_IS_TRUE(!!::BitBlt(memoryDC.get(), 0, 0, 1, 1, windowDC.get(), x, y, SRCCOPY));
+        ::GdiFlush();
+        return *static_cast<DWORD*>(pixels);
+    }
+
+    DWORD GetClientSurfacePixel(HWND windowHandle)
+    {
+        RECT windowRect{};
+        RECT clientRect{};
+        VERIFY_IS_TRUE(!!::GetWindowRect(windowHandle, &windowRect));
+        VERIFY_IS_TRUE(!!::GetClientRect(windowHandle, &clientRect));
+        POINT point{ clientRect.right / 2, clientRect.bottom / 2 };
+        VERIFY_IS_TRUE(!!::ClientToScreen(windowHandle, &point));
+        return GetWindowSurfacePixel(windowHandle, point.x - windowRect.left, point.y - windowRect.top);
+    }
+
+    bool IsDwmFrameRenderingEnabled(HWND windowHandle)
+    {
+        BOOL enabled = FALSE;
+        VERIFY_SUCCEEDED(::DwmGetWindowAttribute(windowHandle, DWMWA_NCRENDERING_ENABLED, &enabled, sizeof(enabled)));
+        return !!enabled;
+    }
+
+    // Copies what is on screen, after DWM has composited every window. Returns an empty vector if the desktop can't be
+    // captured, which happens when the session is locked or a remote session is disconnected or minimized.
+    std::vector<COLORREF> TryCaptureScreen(const RECT& rect)
+    {
+        const int width = rect.right - rect.left;
+        const int height = rect.bottom - rect.top;
+        auto screenDC = wil::GetDC(nullptr);
+        wil::unique_hdc memoryDC(::CreateCompatibleDC(screenDC.get()));
+        BITMAPINFO bitmapInfo{};
+        bitmapInfo.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bitmapInfo.bmiHeader.biWidth = width;
+        bitmapInfo.bmiHeader.biHeight = -height;
+        bitmapInfo.bmiHeader.biPlanes = 1;
+        bitmapInfo.bmiHeader.biBitCount = 32;
+        bitmapInfo.bmiHeader.biCompression = BI_RGB;
+        void* pixels = nullptr;
+        wil::unique_hbitmap bitmap(::CreateDIBSection(screenDC.get(), &bitmapInfo, DIB_RGB_COLORS, &pixels, nullptr, 0));
+        if (!memoryDC || !bitmap || !pixels)
+        {
+            return {};
+        }
+
+        auto selectBitmap = wil::SelectObject(memoryDC.get(), bitmap.get());
+        if (!::BitBlt(memoryDC.get(), 0, 0, width, height, screenDC.get(), rect.left, rect.top, SRCCOPY | CAPTUREBLT))
+        {
+            return {};
+        }
+        ::GdiFlush();
+
+        std::vector<COLORREF> colors(static_cast<size_t>(width) * height);
+        for (size_t i = 0; i < colors.size(); i++)
+        {
+            const DWORD pixel = static_cast<const DWORD*>(pixels)[i];
+            colors[i] = RGB((pixel >> 16) & 0xFF, (pixel >> 8) & 0xFF, pixel & 0xFF);
+        }
+        return colors;
+    }
+
+    bool AreColorsClose(COLORREF a, COLORREF b)
+    {
+        const int tolerance = 3;
+        return std::abs(GetRValue(a) - GetRValue(b)) <= tolerance &&
+            std::abs(GetGValue(a) - GetGValue(b)) <= tolerance &&
+            std::abs(GetBValue(a) - GetBValue(b)) <= tolerance;
     }
 
     void LogWindowGeometry(const wchar_t* label, HWND windowHandle, xaml::Window^ window)
@@ -4626,6 +4721,447 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     }
 
+    void WindowIntegrationTests::TransparentBackgroundGetSet()
+    {
+        TestCleanupWrapper cleanup;
+        WindowAutoCloser window1;
+        xaml::Window^ window = nullptr;
+
+        const auto getHResult = [](const std::function<void()>& action) -> HRESULT
+        {
+            try
+            {
+                action();
+            }
+            catch (Platform::Exception^ e)
+            {
+                return e->HResult;
+            }
+            return S_OK;
+        };
+
+        RunOnUIThread([&]()
+        {
+            window1.Attach(safe_cast<xaml::Window^>(xaml_markup::XamlReader::Load(
+                L"<Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' HasTransparentBackground='True'>"
+                L"  <Grid/>"
+                L"</Window>")));
+            VERIFY_IS_TRUE(window1->HasTransparentBackground);
+            window1->HasTransparentBackground = false;
+            VERIFY_IS_FALSE(window1->HasTransparentBackground);
+
+            window = ref new xaml::Window();
+            VERIFY_IS_FALSE(window->HasTransparentBackground);
+            window->HasTransparentBackground = true;
+            VERIFY_IS_TRUE(window->HasTransparentBackground);
+        });
+
+        VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, getHResult([&]() { (void)window->HasTransparentBackground; }));
+        VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, getHResult([&]() { window->HasTransparentBackground = false; }));
+
+        RunOnUIThread([&]()
+        {
+            window->Close();
+            const HRESULT closedError = HRESULT_FROM_WIN32(ERROR_INVALID_OPERATION);
+            VERIFY_ARE_EQUAL(closedError, getHResult([&]() { (void)window->HasTransparentBackground; }));
+            VERIFY_ARE_EQUAL(closedError, getHResult([&]() { window->HasTransparentBackground = false; }));
+            window = nullptr;
+        });
+    }
+
+    void WindowIntegrationTests::TransparentBackgroundClearsWindowSurface()
+    {
+        TestCleanupWrapper cleanup;
+        const DWORD transparent = 0x00000000;
+        const DWORD rgbMask = 0x00FFFFFF; // GDI doesn't define the alpha it leaves behind for an opaque fill.
+        const DWORD lightBackground = 0x00FFFFFF;
+
+        for (const bool setBeforeActivation : { true, false })
+        {
+            LOG_OUTPUT(L"Set before activation: %d", setBeforeActivation);
+            WindowAutoCloser window1;
+            HWND hwnd = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                window1.Attach(ref new xaml::Window());
+                auto content = ref new xaml_controls::Grid();
+                content->RequestedTheme = xaml::ElementTheme::Light;
+                window1->Content = content;
+                window1->HasTransparentBackground = setBeforeActivation;
+                window1->Activate();
+                hwnd = GetWindowHandle(window1.get());
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                if (!setBeforeActivation)
+                {
+                    VERIFY_ARE_EQUAL(lightBackground, GetClientSurfacePixel(hwnd) & rgbMask);
+                    window1->HasTransparentBackground = true;
+                }
+                VERIFY_ARE_EQUAL(transparent, GetClientSurfacePixel(hwnd));
+
+                for (int i = 0; i < 3; i++)
+                {
+                    window1->HasTransparentBackground = false;
+                    VERIFY_ARE_EQUAL(lightBackground, GetClientSurfacePixel(hwnd) & rgbMask);
+                    window1->HasTransparentBackground = true;
+                    VERIFY_ARE_EQUAL(transparent, GetClientSurfacePixel(hwnd));
+                }
+
+                LOG_OUTPUT(L"Resizing and changing the theme must not bring the themed fill back.");
+                RECT windowRect{};
+                VERIFY_IS_TRUE(!!::GetWindowRect(hwnd, &windowRect));
+                VERIFY_IS_TRUE(!!::SetWindowPos(hwnd, nullptr, 0, 0, windowRect.right - windowRect.left + 100,
+                    windowRect.bottom - windowRect.top + 50, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE));
+                safe_cast<xaml::FrameworkElement^>(window1->Content)->RequestedTheme = xaml::ElementTheme::Dark;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(transparent, GetClientSurfacePixel(hwnd));
+            });
+        }
+    }
+
+    void WindowIntegrationTests::TransparentBackgroundShowsWindowBehind()
+    {
+        TestCleanupWrapper cleanup;
+        const COLORREF behindColor = RGB(200, 60, 140);
+        const COLORREF markerColor = RGB(0, 160, 0);
+        const RECT behindRect{ 40, 40, 640, 540 };
+
+        // The solid window that has to show through.
+        wil::unique_hbrush behindBrush(::CreateSolidBrush(behindColor));
+        HWND behind = nullptr;
+        RunOnUIThread([&]()
+        {
+            behind = ::CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", nullptr, WS_POPUP | WS_VISIBLE,
+                behindRect.left, behindRect.top, behindRect.right - behindRect.left, behindRect.bottom - behindRect.top,
+                nullptr, nullptr, nullptr, nullptr);
+            VERIFY_IS_TRUE(behind != nullptr);
+            VERIFY_IS_TRUE(!!::SetWindowSubclass(behind,
+                [](HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR brush) -> LRESULT
+                {
+                    if (message == WM_PAINT)
+                    {
+                        PAINTSTRUCT paint{};
+                        const HDC hdc = ::BeginPaint(hwnd, &paint);
+                        ::FillRect(hdc, &paint.rcPaint, reinterpret_cast<HBRUSH>(brush));
+                        ::EndPaint(hwnd, &paint);
+                        return 0;
+                    }
+                    return ::DefSubclassProc(hwnd, message, wParam, lParam);
+                }, 1, reinterpret_cast<DWORD_PTR>(behindBrush.get())));
+            ::InvalidateRect(behind, nullptr, TRUE);
+        });
+        auto destroyBehind = wil::scope_exit([&]() { RunOnUIThread([&]() { ::DestroyWindow(behind); }); });
+
+        // Composition is asynchronous, so poll until the screen has the expected content.
+        bool captureFailed = false;
+        const auto waitForScreen = [&](const RECT& rect, const std::function<bool(const std::vector<COLORREF>&)>& isExpected)
+        {
+            for (int attempt = 0; attempt < 50; attempt++)
+            {
+                ::DwmFlush();
+                const auto colors = TryCaptureScreen(rect);
+                captureFailed = colors.empty();
+                if (!captureFailed && isExpected(colors))
+                {
+                    return true;
+                }
+                ::Sleep(100);
+            }
+            return false;
+        };
+        const auto countColor = [](const std::vector<COLORREF>& colors, COLORREF color)
+        {
+            return static_cast<size_t>(std::count_if(colors.begin(), colors.end(), [&](COLORREF c) { return AreColorsClose(c, color); }));
+        };
+
+        TestServices::WindowHelper->WaitForIdle();
+        if (!waitForScreen(behindRect, [&](const auto& colors) { return countColor(colors, behindColor) == colors.size(); }))
+        {
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Blocked,
+                captureFailed ? L"The desktop can't be captured, so transparency can't be checked." :
+                L"Something covers the solid window, so transparency can't be checked.");
+            return;
+        }
+
+        for (const bool hasBorder : { true, false })
+        {
+            for (const bool setBeforeActivation : { true, false })
+            {
+                LOG_OUTPUT(L"Border: %d, set before activation: %d", hasBorder, setBeforeActivation);
+                WindowAutoCloser window1;
+                HWND hwnd = nullptr;
+
+                RunOnUIThread([&]()
+                {
+                    window1.Attach(ref new xaml::Window());
+                    auto content = ref new xaml_controls::Grid();
+                    auto marker = ref new xaml_controls::Border();
+                    marker->Width = 40;
+                    marker->Height = 40;
+                    marker->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::ColorHelper::FromArgb(
+                        255, GetRValue(markerColor), GetGValue(markerColor), GetBValue(markerColor)));
+                    content->Children->Append(marker);
+                    window1->Content = content;
+
+                    auto presenter = safe_cast<Microsoft::UI::Windowing::OverlappedPresenter^>(window1->AppWindow->Presenter);
+                    presenter->SetBorderAndTitleBar(hasBorder, hasBorder);
+                    presenter->IsAlwaysOnTop = true;
+                    window1->AppWindow->MoveAndResize({ 140, 140, 400, 300 });
+                    window1->HasTransparentBackground = setBeforeActivation;
+                    window1->Activate();
+                    hwnd = GetWindowHandle(window1.get());
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                const auto verifyScreen = [&](bool expectTransparent, const wchar_t* step)
+                {
+                    TestServices::WindowHelper->WaitForIdle();
+
+                    // Without a border nothing but the content may be visible, so include the frame and the area around
+                    // the window where a shadow would be. DWM draws a thin outline over the edge of a window with a border.
+                    RECT rect{};
+                    if (expectTransparent && !hasBorder)
+                    {
+                        VERIFY_IS_TRUE(!!::GetWindowRect(hwnd, &rect));
+                        ::InflateRect(&rect, 20, 20);
+                    }
+                    else
+                    {
+                        VERIFY_IS_TRUE(!!::GetClientRect(hwnd, &rect));
+                        ::MapWindowPoints(hwnd, HWND_DESKTOP, reinterpret_cast<POINT*>(&rect), 2);
+                        ::InflateRect(&rect, -4, -4);
+                    }
+
+                    const int markerSize = ::MulDiv(40, ::GetDpiForWindow(hwnd), USER_DEFAULT_SCREEN_DPI);
+                    const size_t markerPixels = static_cast<size_t>(markerSize) * markerSize;
+                    size_t behindCount = 0;
+                    size_t markerCount = 0;
+                    size_t total = 0;
+                    const bool matched = waitForScreen(rect, [&](const auto& colors)
+                    {
+                        behindCount = countColor(colors, behindColor);
+                        markerCount = countColor(colors, markerColor);
+                        total = colors.size();
+                        // The marker's edges can be antialiased when it isn't aligned to whole pixels.
+                        const bool hasMarker = markerCount >= markerPixels * 9 / 10;
+                        return hasMarker && (expectTransparent ? behindCount + markerPixels * 11 / 10 >= total : behindCount == 0);
+                    });
+                    LOG_OUTPUT(L"%s: %Iu of %Iu pixels show the window behind, %Iu show the content", step, behindCount, total, markerCount);
+                    if (captureFailed)
+                    {
+                        WEX::Logging::Log::Result(WEX::Logging::TestResults::Blocked, L"The desktop stopped being capturable during the test.");
+                        return false;
+                    }
+                    VERIFY_IS_TRUE(matched, step);
+                    return true;
+                };
+
+                if (!setBeforeActivation)
+                {
+                    if (!verifyScreen(false, L"Opaque")) { return; }
+                    RunOnUIThread([&]() { window1->HasTransparentBackground = true; });
+                }
+                if (!verifyScreen(true, L"Transparent")) { return; }
+
+                RunOnUIThread([&]() { window1->SystemBackdrop = ref new xaml_media::MicaBackdrop(); });
+                if (!verifyScreen(false, L"SystemBackdrop set")) { return; }
+                RunOnUIThread([&]() { window1->SystemBackdrop = nullptr; });
+                if (!verifyScreen(true, L"SystemBackdrop cleared")) { return; }
+
+                RunOnUIThread([&]() { window1->HasTransparentBackground = false; });
+                if (!verifyScreen(false, L"Opaque again")) { return; }
+            }
+        }
+    }
+
+    void WindowIntegrationTests::TransparentBackgroundPreservesWindowFrame()
+    {
+        TestCleanupWrapper cleanup;
+
+        struct FrameState
+        {
+            LONG_PTR style;
+            LONG_PTR exStyle;
+            RECT window;
+            RECT client;
+            LRESULT leftEdge;
+            LRESULT bottomRightCorner;
+            bool hasBorder;
+            bool hasTitleBar;
+            bool isResizable;
+        };
+
+        const std::pair<bool, bool> frames[] = { { true, true }, { true, false }, { false, false } };
+        for (const auto& [hasBorder, hasTitleBar] : frames)
+        {
+            for (const bool isResizable : { true, false })
+            {
+                for (const bool maximize : { false, true })
+                {
+                    LOG_OUTPUT(L"Border: %d, title bar: %d, resizable: %d, maximized: %d", hasBorder, hasTitleBar, isResizable, maximize);
+                    WindowAutoCloser window1;
+                    HWND hwnd = nullptr;
+                    const bool border = hasBorder;
+                    const bool titleBar = hasTitleBar;
+
+                    RunOnUIThread([&]()
+                    {
+                        window1.Attach(ref new xaml::Window());
+                        window1->Content = ref new xaml_controls::Grid();
+                        auto presenter = safe_cast<Microsoft::UI::Windowing::OverlappedPresenter^>(window1->AppWindow->Presenter);
+                        presenter->SetBorderAndTitleBar(border, titleBar);
+                        presenter->IsResizable = isResizable;
+                        window1->Activate();
+                        if (maximize)
+                        {
+                            presenter->Maximize();
+                        }
+                        hwnd = GetWindowHandle(window1.get());
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+
+                    const auto getState = [&]()
+                    {
+                        FrameState state{};
+                        RunOnUIThread([&]()
+                        {
+                            state.style = ::GetWindowLongPtrW(hwnd, GWL_STYLE);
+                            state.exStyle = ::GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+                            VERIFY_IS_TRUE(!!::GetWindowRect(hwnd, &state.window));
+                            VERIFY_IS_TRUE(!!::GetClientRect(hwnd, &state.client));
+                            state.leftEdge = ::SendMessageW(hwnd, WM_NCHITTEST, 0,
+                                MAKELPARAM(state.window.left + 1, (state.window.top + state.window.bottom) / 2));
+                            state.bottomRightCorner = ::SendMessageW(hwnd, WM_NCHITTEST, 0,
+                                MAKELPARAM(state.window.right - 2, state.window.bottom - 2));
+                            auto presenter = safe_cast<Microsoft::UI::Windowing::OverlappedPresenter^>(window1->AppWindow->Presenter);
+                            state.hasBorder = presenter->HasBorder;
+                            state.hasTitleBar = presenter->HasTitleBar;
+                            state.isResizable = presenter->IsResizable;
+                        });
+                        return state;
+                    };
+
+                    const FrameState before = getState();
+                    VERIFY_ARE_EQUAL(border, before.hasBorder);
+                    VERIFY_ARE_EQUAL(titleBar, before.hasTitleBar);
+                    VERIFY_ARE_EQUAL(isResizable, before.isResizable);
+                    if (isResizable && !maximize)
+                    {
+                        VERIFY_ARE_EQUAL(static_cast<LRESULT>(HTLEFT), before.leftEdge);
+                    }
+
+                    for (const bool transparent : { true, false })
+                    {
+                        RunOnUIThread([&]() { window1->HasTransparentBackground = transparent; });
+                        TestServices::WindowHelper->WaitForIdle();
+
+                        const FrameState after = getState();
+                        VERIFY_ARE_EQUAL(before.style, after.style);
+                        VERIFY_ARE_EQUAL(before.exStyle, after.exStyle);
+                        VERIFY_IS_TRUE(!!::EqualRect(&before.window, &after.window));
+                        VERIFY_IS_TRUE(!!::EqualRect(&before.client, &after.client));
+                        VERIFY_ARE_EQUAL(before.leftEdge, after.leftEdge);
+                        VERIFY_ARE_EQUAL(before.bottomRightCorner, after.bottomRightCorner);
+                        VERIFY_ARE_EQUAL(before.hasBorder, after.hasBorder);
+                        VERIFY_ARE_EQUAL(before.hasTitleBar, after.hasTitleBar);
+                        VERIFY_ARE_EQUAL(before.isResizable, after.isResizable);
+                    }
+                }
+            }
+        }
+    }
+
+    void WindowIntegrationTests::TransparentBackgroundHidesFrameOnlyWithoutBorder()
+    {
+        TestCleanupWrapper cleanup;
+
+        for (const bool removeBorderFirst : { true, false })
+        {
+            LOG_OUTPUT(L"Border removed before the property is set: %d", removeBorderFirst);
+            WindowAutoCloser window1;
+            HWND hwnd = nullptr;
+
+            const auto setFrame = [&](bool hasBorder, bool hasTitleBar)
+            {
+                RunOnUIThread([&]()
+                {
+                    safe_cast<Microsoft::UI::Windowing::OverlappedPresenter^>(window1->AppWindow->Presenter)->SetBorderAndTitleBar(hasBorder, hasTitleBar);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+            };
+            const auto setTransparent = [&](bool value)
+            {
+                RunOnUIThread([&]() { window1->HasTransparentBackground = value; });
+                TestServices::WindowHelper->WaitForIdle();
+            };
+            const auto verifyFrameIsTransparent = [&]()
+            {
+                RunOnUIThread([&]()
+                {
+                    RECT rect{};
+                    VERIFY_IS_TRUE(!!::GetWindowRect(hwnd, &rect));
+                    const int width = rect.right - rect.left;
+                    const int height = rect.bottom - rect.top;
+                    VERIFY_ARE_EQUAL(0u, GetWindowSurfacePixel(hwnd, width / 2, 0), L"Top edge");
+                    VERIFY_ARE_EQUAL(0u, GetWindowSurfacePixel(hwnd, 0, height / 2), L"Left edge");
+                    VERIFY_ARE_EQUAL(0u, GetWindowSurfacePixel(hwnd, width - 1, height / 2), L"Right edge");
+                    VERIFY_ARE_EQUAL(0u, GetWindowSurfacePixel(hwnd, width / 2, height - 1), L"Bottom edge");
+                });
+            };
+
+            RunOnUIThread([&]()
+            {
+                window1.Attach(ref new xaml::Window());
+                window1->Content = ref new xaml_controls::Grid();
+                window1->Activate();
+                hwnd = GetWindowHandle(window1.get());
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_IS_TRUE(IsDwmFrameRenderingEnabled(hwnd));
+
+            if (removeBorderFirst)
+            {
+                setFrame(false, false);
+                VERIFY_IS_TRUE(IsDwmFrameRenderingEnabled(hwnd), L"An opaque window is not affected");
+                setTransparent(true);
+            }
+            else
+            {
+                setTransparent(true);
+                VERIFY_IS_TRUE(IsDwmFrameRenderingEnabled(hwnd), L"A window with a border keeps its frame");
+                setFrame(false, false);
+            }
+            VERIFY_IS_FALSE(IsDwmFrameRenderingEnabled(hwnd));
+            verifyFrameIsTransparent();
+
+            LOG_OUTPUT(L"Activation changes must not repaint the frame.");
+            RunOnUIThread([&]()
+            {
+                ::SendMessageW(hwnd, WM_NCACTIVATE, FALSE, 0);
+                ::SendMessageW(hwnd, WM_NCACTIVATE, TRUE, 0);
+            });
+            verifyFrameIsTransparent();
+
+            setFrame(true, false);
+            VERIFY_IS_TRUE(IsDwmFrameRenderingEnabled(hwnd), L"A border without a title bar is still a frame");
+            setFrame(false, false);
+            VERIFY_IS_FALSE(IsDwmFrameRenderingEnabled(hwnd));
+            setFrame(true, true);
+            VERIFY_IS_TRUE(IsDwmFrameRenderingEnabled(hwnd), L"The frame comes back with the border");
+            setFrame(false, false);
+            VERIFY_IS_FALSE(IsDwmFrameRenderingEnabled(hwnd));
+            setTransparent(false);
+            VERIFY_IS_TRUE(IsDwmFrameRenderingEnabled(hwnd), L"The frame comes back when the window becomes opaque");
+        }
+    }
 #endif // MUX_PRERELEASE
 
 void WindowIntegrationTests::ContentSetInMarkupIsReleasedWhenCleared()

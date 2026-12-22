@@ -205,6 +205,10 @@ _Check_return_ HRESULT Window::put_PlacementIdImpl(_In_opt_ HSTRING value)
 _Check_return_ HRESULT Window::get_HasTransparentBackgroundImpl(_Out_ BOOLEAN* pValue)
 {
     IFC_RETURN(CheckThread());
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
     IFC_RETURN(m_spWindowImpl->get_HasTransparentBackgroundImpl(pValue));
     return S_OK;
 }
@@ -212,6 +216,10 @@ _Check_return_ HRESULT Window::get_HasTransparentBackgroundImpl(_Out_ BOOLEAN* p
 _Check_return_ HRESULT Window::put_HasTransparentBackgroundImpl(_In_ BOOLEAN value)
 {
     IFC_RETURN(CheckThread());
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
     IFC_RETURN(m_spWindowImpl->put_HasTransparentBackgroundImpl(value));
     return S_OK;
 }
