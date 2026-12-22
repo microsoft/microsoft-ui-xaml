@@ -1,0 +1,52 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+namespace MU_XC_NAMESPACE
+{
+
+[MUX_PREVIEW]
+[webhosthidden]
+enum GridResizeDirection
+{
+    Auto = 0,
+    Columns = 1,
+    Rows = 2,
+};
+
+[MUX_PREVIEW]
+[webhosthidden]
+enum GridResizeBehavior
+{
+    BasedOnAlignment = 0,
+    CurrentAndNext = 1,
+    PreviousAndCurrent = 2,
+    PreviousAndNext = 3,
+};
+
+[MUX_PREVIEW]
+[webhosthidden]
+[MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+[MUX_PROPERTY_CHANGED_CALLBACK_METHODNAME("OnPropertyChanged")]
+unsealed runtimeclass GridSplitter : Microsoft.UI.Xaml.Controls.Control
+{
+    GridSplitter();
+
+    [MUX_DEFAULT_VALUE("winrt::GridResizeDirection::Auto")]
+    GridResizeDirection ResizeDirection{ get; set; };
+
+    [MUX_DEFAULT_VALUE("winrt::GridResizeBehavior::BasedOnAlignment")]
+    GridResizeBehavior ResizeBehavior{ get; set; };
+
+    [MUX_DEFAULT_VALUE("c_defaultDragIncrement")]
+    Double DragIncrement{ get; set; };
+
+    [MUX_DEFAULT_VALUE("c_defaultKeyboardIncrement")]
+    Double KeyboardIncrement{ get; set; };
+
+    static Microsoft.UI.Xaml.DependencyProperty ResizeDirectionProperty{ get; };
+    static Microsoft.UI.Xaml.DependencyProperty ResizeBehaviorProperty{ get; };
+    static Microsoft.UI.Xaml.DependencyProperty DragIncrementProperty{ get; };
+    static Microsoft.UI.Xaml.DependencyProperty KeyboardIncrementProperty{ get; };
+}
+
+}

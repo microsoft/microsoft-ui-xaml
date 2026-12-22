@@ -21,6 +21,7 @@
     <FeatureResourceHelperEnabled>productOnly</FeatureResourceHelperEnabled>
     <FeatureSplitButtonEnabled>productOnly</FeatureSplitButtonEnabled>
     <FeatureWrapPanelEnabled>productOnly</FeatureWrapPanelEnabled>
+    <FeatureGridSplitterEnabled>productOnly</FeatureGridSplitterEnabled>
   </PropertyGroup>
   <!-- Import this after inner loop features are declared so that it overrides those properties -->
   <Import Project="InnerLoopAreas.props" Condition="Exists('InnerLoopAreas.props') And $(SolutionName) == 'MUXControlsInnerLoop'" />
@@ -239,6 +240,7 @@
     <FeatureInteractionsEnabled>true</FeatureInteractionsEnabled>
     <FeatureLayoutPanelEnabled>true</FeatureLayoutPanelEnabled>
     <FeatureWrapPanelEnabled>true</FeatureWrapPanelEnabled>
+    <FeatureGridSplitterEnabled>true</FeatureGridSplitterEnabled>
     <FeatureLightsEnabled>true</FeatureLightsEnabled>
     <FeatureMaterialsEnabled>true</FeatureMaterialsEnabled>
     <FeatureMenuBarEnabled>true</FeatureMenuBarEnabled>

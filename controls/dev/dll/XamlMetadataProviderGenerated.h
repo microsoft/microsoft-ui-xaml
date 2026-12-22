@@ -7910,6 +7910,77 @@ Entry c_typeEntries[] =
     },
     {
         /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.GridSplitter",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make_self<XamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.GridSplitter",
+                /* Arg 2 - BaseTypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.Control",
+                /* Arg 3 - Activator func */ 
+                (std::function<winrt::IInspectable()>)[](){ return ActivateInstanceWithFactory<winrt::IGridSplitterFactory>(L"Microsoft.UI.Xaml.Controls.GridSplitter"); },
+                /* Arg 4 - Populate properties func */ 
+                (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
+                {
+                    winrt::IGridSplitterStatics statics = GetFactory<winrt::IGridSplitterStatics>(L"Microsoft.UI.Xaml.Controls.GridSplitter");
+                    {
+                        xamlType.AddDPMember(L"DragIncrement", L"Double", statics.DragIncrementProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"KeyboardIncrement", L"Double", statics.KeyboardIncrementProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"ResizeBehavior", L"Microsoft.UI.Xaml.Controls.GridResizeBehavior", statics.ResizeBehaviorProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"ResizeDirection", L"Microsoft.UI.Xaml.Controls.GridResizeDirection", statics.ResizeDirectionProperty(), false /* isContent */);
+                    }
+                });
+
+            return static_cast<winrt::IXamlType>(*xamlType);
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.GridResizeDirection",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make<EnumXamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.GridResizeDirection",
+                /* Arg 2 - CreateFromString func */ 
+                (std::function<winrt::IInspectable(hstring)>)[](hstring fromString)
+                {
+                    if (fromString == L"Auto") return box_value(winrt::GridResizeDirection::Auto);
+                    if (fromString == L"Columns") return box_value(winrt::GridResizeDirection::Columns);
+                    if (fromString == L"Rows") return box_value(winrt::GridResizeDirection::Rows);
+                    throw winrt::hresult_invalid_argument();
+                });
+
+            return xamlType;
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.GridResizeBehavior",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make<EnumXamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.GridResizeBehavior",
+                /* Arg 2 - CreateFromString func */ 
+                (std::function<winrt::IInspectable(hstring)>)[](hstring fromString)
+                {
+                    if (fromString == L"BasedOnAlignment") return box_value(winrt::GridResizeBehavior::BasedOnAlignment);
+                    if (fromString == L"CurrentAndNext") return box_value(winrt::GridResizeBehavior::CurrentAndNext);
+                    if (fromString == L"PreviousAndCurrent") return box_value(winrt::GridResizeBehavior::PreviousAndCurrent);
+                    if (fromString == L"PreviousAndNext") return box_value(winrt::GridResizeBehavior::PreviousAndNext);
+                    throw winrt::hresult_invalid_argument();
+                });
+
+            return xamlType;
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
         L"Microsoft.UI.Xaml.Controls.WrapPanel",
         /* Arg2 CreateXamlTypeCallback */ 
         []()
@@ -9416,6 +9487,7 @@ std::wstring_view c_knownNamespacePrefixes[] =
 #include "UniformGridLayout.properties.h"
 #include "WebView2.properties.h"
 #include "WrapPanel.properties.h"
+#include "GridSplitter.properties.h"
 #include "XamlControlsResources.properties.h"
 #include "AutoSuggestBoxHelper.h"
 #include "ComboBoxHelper.h"
@@ -9526,6 +9598,7 @@ void ClearTypeProperties()
     UniformGridLayoutProperties::ClearProperties();
     WebView2Properties::ClearProperties();
     WrapPanelProperties::ClearProperties();
+    GridSplitterProperties::ClearProperties();
     XamlControlsResourcesProperties::ClearProperties();
     AutoSuggestBoxHelper::ClearProperties();
     ComboBoxHelper::ClearProperties();
