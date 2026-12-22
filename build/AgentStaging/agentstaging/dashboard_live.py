@@ -150,10 +150,24 @@ def summarize_run(build, records=None, finish=None):
     }
 
 
-def staging_status(frozen, runs, plan):
-    """Overall state: stalled > frozen > failing > running > healthy (runs newest first)."""
+def _last_command(overrides, prefix):
+    return max((o["at"] for o in overrides or [] if o["command"].startswith(prefix)), default="")
+
+
+def staging_status(frozen, runs, plan, overrides=()):
+    """Overall state: stalled > frozen > failing > running > healthy (runs newest first).
+
+    The stall is read from the latest run (Plan's skip reason or Finish's stalled flag); a `/staging resume` or
+    `/staging pause` posted after that run is the newer state, since no run has observed it yet."""
     validated = [r for r in runs if r["outcome"] not in ("skipped", "running", "cancelled")]
-    if "stalled" in (plan or {}).get("reason", "") or (validated and validated[0].get("stalled")):
+    stalled = "stalled" in (plan or {}).get("reason", "") or bool(validated and validated[0].get("stalled"))
+    observed = max(runs[0]["queuedAt"] if runs else "", validated[0]["finishedAt"] if validated else "")
+    resumed, paused = _last_command(overrides, "/staging resume"), _last_command(overrides, "/staging pause")
+    if paused > observed and paused > resumed:
+        stalled = True
+    elif resumed > observed and resumed > paused:
+        stalled = False
+    if stalled:
         return "stalled"
     if frozen:
         return "frozen"
@@ -453,19 +467,20 @@ class LiveCollector:
         promotions = guard("promotion PRs", lambda: self.pull_requests(
             f"repo:{self.repo} is:pr base:{MAIN_BRANCH} label:promotion"), [])
         frozen = guard("frozen flag", self.frozen, None)
+        overrides = slash_commands(guard("tracking issue", self.tracking_comments, []))
         latest_records = guard("timeline", lambda: next(
             (self.timeline({"id": r["id"], "status": r["status"]}) for r in runs if r["outcome"] != "skipped"), []),
             [])
         return {
             "generatedAt": _iso(now), "source": "live", "repo": self.repo, "stagingBranch": STAGING_BRANCH,
-            "status": staging_status(frozen, runs, plan), "frozen": frozen, "plan": plan,
+            "status": staging_status(frozen, runs, plan, overrides), "frozen": frozen, "plan": plan,
             "lkg": lkg, "runs": [r for r in runs if r["outcome"] != "skipped"][:25],
             "skippedRuns": sum(1 for r in runs if r["outcome"] == "skipped"),
             "trend": trend(runs, now, self.days), "prBoard": board,
             "reverts": [p for p in prs if "revert" in p["labels"]],
             "promotions": promotions, "promotionCuts": guard("promotion runs", lambda: self.promotion_cuts(now), []),
             "recovery": guard("recovery runs", lambda: self.recovery_runs(now), []),
-            "overrides": slash_commands(guard("tracking issue", self.tracking_comments, [])),
+            "overrides": overrides,
             "pools": guard("pools", lambda: self.pools(latest_records), []),
             "trackingIssue": self.issue, "errors": errors,
         }

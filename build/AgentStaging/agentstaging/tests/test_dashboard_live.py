@@ -98,6 +98,16 @@ class RunTests(unittest.TestCase):
         self.assertEqual(staging_status(False, [failed], {}), "failing")
         self.assertEqual(staging_status(False, [passed], {}), "healthy")
 
+    def test_a_resume_posted_after_the_stall_ends_it_before_the_next_run(self):
+        stalled = dict(summarize_run(build(), stages(build="succeeded"), {"result": "fail", "failureType": "test"}),
+                       stalled=True)
+        resume = {"at": "2026-12-22T08:28:01Z", "command": "/staging resume pilot"}
+        self.assertEqual(staging_status(True, [stalled], {}, [resume]), "frozen")
+        older = dict(resume, at="2026-12-21T08:00:00Z")  # before the run that stalled
+        self.assertEqual(staging_status(True, [stalled], {}, [older]), "stalled")
+        pause = {"at": "2026-12-22T09:00:00Z", "command": "/staging pause maintenance"}
+        self.assertEqual(staging_status(True, [stalled], {}, [resume, pause]), "stalled")
+
     def test_trend_buckets_by_ist_day(self):
         runs = [
             summarize_run(build(queueTime="2026-12-21T19:00:00Z"), stages(build="succeeded"),
