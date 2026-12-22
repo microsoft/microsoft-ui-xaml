@@ -61,6 +61,9 @@ namespace DirectUI
         // Horizontal decrease Rectangle
         TrackerPtr<xaml_shapes::IRectangle> m_tpElementHorizontalDecreaseRect;
 
+        // Optional horizontal selection range element
+        TrackerPtr<xaml::IFrameworkElement> m_tpElementHorizontalSelectionRange;
+
         // Thumb for dragging track
         TrackerPtr<xaml_primitives::IThumb> m_tpElementHorizontalThumb;
 
@@ -69,6 +72,9 @@ namespace DirectUI
 
         // Vertical decrease Rectangle
         TrackerPtr<xaml_shapes::IRectangle> m_tpElementVerticalDecreaseRect;
+
+        // Optional vertical selection range element
+        TrackerPtr<xaml::IFrameworkElement> m_tpElementVerticalSelectionRange;
 
         // Thumb for dragging track
         TrackerPtr<xaml_primitives::IThumb> m_tpElementVerticalThumb;
@@ -142,7 +148,15 @@ namespace DirectUI
         wf::TimeSpan m_currentPosition;
         wf::TimeSpan m_currentDuration;
 
+        // Re-entrancy guards for snapping to ticks and coercing selection range.
+        BOOLEAN m_isSnappingToTick{ FALSE };
+        BOOLEAN m_isCoercingSelectionRange{ FALSE };
+
     public:
+
+        // Returns the Ticks collection if explicitly set, or nullptr if unset.
+        _Check_return_ HRESULT TryGetTicks(
+            _Outptr_result_maybenull_ wfc::IVector<DOUBLE>** ppTicks);
 
         // Called when the Value value changed.
         IFACEMETHOD(OnValueChanged)(
@@ -346,6 +360,35 @@ namespace DirectUI
             _In_ DOUBLE stepDelta,
             _In_ DOUBLE fromValue,
             _Out_ DOUBLE* pValue);
+
+        // Returns TRUE if value should snap to ticks (IsSnapToTickEnabled or SnapsTo == Ticks).
+        _Check_return_ HRESULT ShouldSnapToTicks(
+            _Out_ BOOLEAN* pShouldSnap);
+
+        // Snaps a value to the nearest explicit tick in Ticks, or to TickFrequency if Ticks is empty.
+        _Check_return_ HRESULT SnapValueToTick(
+            _In_ DOUBLE value,
+            _Out_ DOUBLE* pSnappedValue);
+
+        // Finds the next or previous explicit tick from currentValue when Ticks is non-empty.
+        _Check_return_ HRESULT TryGetNextTick(
+            _In_ DOUBLE currentValue,
+            _In_ BOOLEAN bForward,
+            _Out_ BOOLEAN* pFound,
+            _Out_ DOUBLE* pNextTick);
+
+        // Clamps SelectionStart and SelectionEnd to [Minimum, Maximum] and maintains SelectionStart <= SelectionEnd.
+        _Check_return_ HRESULT CoerceSelectionRange(
+            _In_ KnownPropertyIndex changedProperty);
+
+        // Updates optional selection range visual elements in the template.
+        _Check_return_ HRESULT UpdateSelectionRangeVisual(
+            _In_ DOUBLE trackLength,
+            _In_ DOUBLE thumbLength,
+            _In_ DOUBLE minimum,
+            _In_ DOUBLE maximum,
+            _In_ xaml_controls::Orientation orientation,
+            _In_ BOOLEAN reversed);
 
         // Helper function to translate the thumb based on an input point.
         // Calculates what percentage of the track the point represents, and sets the Slider's

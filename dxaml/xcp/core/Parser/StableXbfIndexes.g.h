@@ -3500,6 +3500,11 @@ namespace Parser
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        Slider_IsSelectionRangeEnabled = 2492,
+        Slider_IsSnapToTickEnabled = 2493,
+        Slider_SelectionEnd = 2494,
+        Slider_SelectionStart = 2495,
+        Slider_Ticks = 2496,
     };
 
     enum class StableEventIndex: UINT16
@@ -3849,6 +3854,6 @@ namespace Parser
     };
 
     static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::CollectionViewStringComparison) + 1;
-    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::CollectionViewSource_Culture) + 1;
+    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::Slider_Ticks) + 1;
     static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::GroupDescription_PropertyChanged) + 1;
 }

@@ -135,6 +135,59 @@ Slider::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             IFC_RETURN(InvalidateTickBarsArrange());
             break;
 
+        case KnownPropertyIndex::Slider_Ticks:
+            IFC_RETURN(InvalidateTickBarsArrange());
+            {
+                BOOLEAN isSnapToTickEnabled = FALSE;
+                IFC_RETURN(get_IsSnapToTickEnabled(&isSnapToTickEnabled));
+                if (isSnapToTickEnabled && !m_isSnappingToTick)
+                {
+                    DOUBLE currentValue = 0.0;
+                    DOUBLE snappedValue = 0.0;
+                    IFC_RETURN(get_Value(&currentValue));
+                    IFC_RETURN(SnapValueToTick(currentValue, &snappedValue));
+                    if (!DoubleUtil::AreClose(currentValue, snappedValue))
+                    {
+                        m_isSnappingToTick = TRUE;
+                        auto resetGuard = wil::scope_exit([this]() { m_isSnappingToTick = FALSE; });
+                        IFC_RETURN(put_Value(snappedValue));
+                    }
+                }
+            }
+            break;
+
+        case KnownPropertyIndex::Slider_IsSnapToTickEnabled:
+            {
+                BOOLEAN isSnapToTickEnabled = FALSE;
+                IFC_RETURN(get_IsSnapToTickEnabled(&isSnapToTickEnabled));
+                if (isSnapToTickEnabled && !m_isSnappingToTick)
+                {
+                    DOUBLE currentValue = 0.0;
+                    DOUBLE snappedValue = 0.0;
+                    IFC_RETURN(get_Value(&currentValue));
+                    IFC_RETURN(SnapValueToTick(currentValue, &snappedValue));
+                    if (!DoubleUtil::AreClose(currentValue, snappedValue))
+                    {
+                        m_isSnappingToTick = TRUE;
+                        auto resetGuard = wil::scope_exit([this]() { m_isSnappingToTick = FALSE; });
+                        IFC_RETURN(put_Value(snappedValue));
+                    }
+                }
+            }
+            break;
+
+        case KnownPropertyIndex::Slider_IsSelectionRangeEnabled:
+            IFC_RETURN(UpdateTrackLayout());
+            break;
+
+        case KnownPropertyIndex::Slider_SelectionStart:
+            IFC_RETURN(CoerceSelectionRange(KnownPropertyIndex::Slider_SelectionStart));
+            break;
+
+        case KnownPropertyIndex::Slider_SelectionEnd:
+            IFC_RETURN(CoerceSelectionRange(KnownPropertyIndex::Slider_SelectionEnd));
+            break;
+
         case KnownPropertyIndex::Slider_Header:
         case KnownPropertyIndex::Slider_HeaderTemplate:
             IFC_RETURN(UpdateHeaderPresenterVisibility());
@@ -842,9 +895,11 @@ IFACEMETHODIMP Slider::OnApplyTemplate()
     ctl::ComPtr<xaml::IDependencyObject> spElementVerticalInlineTickBarAsDO;
     ctl::ComPtr<xaml::IDependencyObject> spElementRightTickBarAsDO;
     ctl::ComPtr<xaml::IDependencyObject> spElementHorizontalDecreaseRectAsDO;
+    ctl::ComPtr<xaml::IDependencyObject> spElementHorizontalSelectionRangeAsDO;
     ctl::ComPtr<xaml::IDependencyObject> spElementHorizontalThumbAsDO;
     ctl::ComPtr<xaml::IDependencyObject> spElementVerticalTemplateAsDO;
     ctl::ComPtr<xaml::IDependencyObject> spElementVerticalDecreaseRectAsDO;
+    ctl::ComPtr<xaml::IDependencyObject> spElementVerticalSelectionRangeAsDO;
     ctl::ComPtr<xaml::IDependencyObject> spElementVerticalThumbAsDO;
     ctl::ComPtr<xaml::IDependencyObject> spSliderContainerAsDO;
     ctl::ComPtr<xaml_primitives::IDragStartedEventHandler> spDragStartedHandler;
@@ -895,9 +950,11 @@ IFACEMETHODIMP Slider::OnApplyTemplate()
     m_tpElementVerticalInlineTickBar.Clear();
     m_tpElementRightTickBar.Clear();
     m_tpElementHorizontalDecreaseRect.Clear();
+    m_tpElementHorizontalSelectionRange.Clear();
     m_tpElementHorizontalThumb.Clear();
     m_tpElementVerticalTemplate.Clear();
     m_tpElementVerticalDecreaseRect.Clear();
+    m_tpElementVerticalSelectionRange.Clear();
     m_tpElementVerticalThumb.Clear();
     m_tpSliderContainer.Clear();
 
@@ -923,12 +980,16 @@ IFACEMETHODIMP Slider::OnApplyTemplate()
     SetPtrValueWithQIOrNull(m_tpElementRightTickBar, spElementRightTickBarAsDO.Get());
     IFC(GetTemplateChild(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"HorizontalDecreaseRect")).Get(), &spElementHorizontalDecreaseRectAsDO));
     SetPtrValueWithQIOrNull(m_tpElementHorizontalDecreaseRect, spElementHorizontalDecreaseRectAsDO.Get());
+    IFC(GetTemplateChild(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"HorizontalSelectionRangeRect")).Get(), &spElementHorizontalSelectionRangeAsDO));
+    SetPtrValueWithQIOrNull(m_tpElementHorizontalSelectionRange, spElementHorizontalSelectionRangeAsDO.Get());
     IFC(GetTemplateChild(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"HorizontalThumb")).Get(), &spElementHorizontalThumbAsDO));
     SetPtrValueWithQIOrNull(m_tpElementHorizontalThumb, spElementHorizontalThumbAsDO.Get());
     IFC(GetTemplateChild(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"VerticalTemplate")).Get(), &spElementVerticalTemplateAsDO));
     SetPtrValueWithQIOrNull(m_tpElementVerticalTemplate, spElementVerticalTemplateAsDO.Get());
     IFC(GetTemplateChild(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"VerticalDecreaseRect")).Get(), &spElementVerticalDecreaseRectAsDO));
     SetPtrValueWithQIOrNull(m_tpElementVerticalDecreaseRect, spElementVerticalDecreaseRectAsDO.Get());
+    IFC(GetTemplateChild(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"VerticalSelectionRangeRect")).Get(), &spElementVerticalSelectionRangeAsDO));
+    SetPtrValueWithQIOrNull(m_tpElementVerticalSelectionRange, spElementVerticalSelectionRangeAsDO.Get());
     IFC(GetTemplateChild(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"VerticalThumb")).Get(), &spElementVerticalThumbAsDO));
     SetPtrValueWithQIOrNull(m_tpElementVerticalThumb, spElementVerticalThumbAsDO.Get());
     IFC(GetTemplateChild(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"SliderContainer")).Get(), &spSliderContainerAsDO));
@@ -1086,16 +1147,32 @@ IFACEMETHODIMP Slider::OnValueChanged(
     _In_ DOUBLE oldValue,
     _In_ DOUBLE newValue)
 {
-    HRESULT hr = S_OK;
+    IFC_RETURN(SliderGenerated::OnValueChanged(oldValue, newValue));
 
-    IFC(SliderGenerated::OnValueChanged(oldValue, newValue));
-    if (!m_bProcessingInputEvent)
+    if (!m_isSnappingToTick)
     {
-        IFC(put_IntermediateValue(newValue));
+        BOOLEAN isSnapToTickEnabled = FALSE;
+        IFC_RETURN(get_IsSnapToTickEnabled(&isSnapToTickEnabled));
+        if (isSnapToTickEnabled)
+        {
+            DOUBLE snappedValue = 0.0;
+            IFC_RETURN(SnapValueToTick(newValue, &snappedValue));
+            if (!DoubleUtil::AreClose(newValue, snappedValue))
+            {
+                m_isSnappingToTick = TRUE;
+                auto resetGuard = wil::scope_exit([this]() { m_isSnappingToTick = FALSE; });
+                IFC_RETURN(put_Value(snappedValue));
+                return S_OK;
+            }
+        }
     }
 
-Cleanup:
-    RRETURN(hr);
+    if (!m_bProcessingInputEvent)
+    {
+        IFC_RETURN(put_IntermediateValue(newValue));
+    }
+
+    return S_OK;
 }
 
 // Called when the Minimum value changed.
@@ -1103,13 +1180,11 @@ IFACEMETHODIMP Slider::OnMinimumChanged(
     _In_ DOUBLE oldMinimum,
     _In_ DOUBLE newMinimum)
 {
-    HRESULT hr = S_OK;
+    IFC_RETURN(SliderGenerated::OnMinimumChanged(oldMinimum, newMinimum));
+    IFC_RETURN(CoerceSelectionRange(KnownPropertyIndex::RangeBase_Minimum));
+    IFC_RETURN(UpdateTrackLayout());
 
-    IFC(SliderGenerated::OnMinimumChanged(oldMinimum, newMinimum));
-    IFC(UpdateTrackLayout());
-
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }
 
 // Called when the Maximum value changed.
@@ -1117,13 +1192,11 @@ IFACEMETHODIMP Slider::OnMaximumChanged(
     _In_ DOUBLE oldMaximum,
     _In_ DOUBLE newMaximum)
 {
-    HRESULT hr = S_OK;
+    IFC_RETURN(SliderGenerated::OnMaximumChanged(oldMaximum, newMaximum));
+    IFC_RETURN(CoerceSelectionRange(KnownPropertyIndex::RangeBase_Maximum));
+    IFC_RETURN(UpdateTrackLayout());
 
-    IFC(SliderGenerated::OnMaximumChanged(oldMaximum, newMaximum));
-    IFC(UpdateTrackLayout());
-
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }
 
 // Called whenever the Thumb drag operation is started.
@@ -1198,8 +1271,6 @@ _Check_return_ HRESULT Slider::OnThumbDragDelta(
         {
             BOOLEAN reversed = FALSE;
             DOUBLE newValue = 0;
-            xaml_primitives::SliderSnapsTo snapsTo = xaml_primitives::SliderSnapsTo_StepValues;
-            DOUBLE tickFrequency = 0;
             DOUBLE stepFrequency = 0;
             DOUBLE closestStep = 0;
             DOUBLE value = 0;
@@ -1210,13 +1281,13 @@ _Check_return_ HRESULT Slider::OnThumbDragDelta(
             newValue = DoubleUtil::Min(maximum, DoubleUtil::Max(minimum, m_DragValue));
             IFC(put_IntermediateValue(newValue));
 
-            // Set value to the closest multiple of StepFrequency.
+            // Set value to the closest tick or multiple of StepFrequency.
             IFC(get_Value(&value));
-            IFC(get_SnapsTo(&snapsTo));
-            if (snapsTo == xaml_primitives::SliderSnapsTo_Ticks)
+            BOOLEAN shouldSnapToTicks = FALSE;
+            IFC(ShouldSnapToTicks(&shouldSnapToTicks));
+            if (shouldSnapToTicks)
             {
-                IFC(get_TickFrequency(&tickFrequency));
-                IFC(GetClosestStep(tickFrequency, newValue, &closestStep));
+                IFC(SnapValueToTick(newValue, &closestStep));
             }
             else
             {
@@ -1559,6 +1630,14 @@ _Check_return_ HRESULT Slider::UpdateTrackLayout(
             }
         }
 
+        IFC_RETURN(UpdateSelectionRangeVisual(
+            orientation == xaml_controls::Orientation_Horizontal ? actualWidth : actualHeight,
+            orientation == xaml_controls::Orientation_Horizontal ? thumbWidth : thumbHeight,
+            minimum,
+            maximum,
+            orientation,
+            reversed));
+
 #ifdef TICKBAR_DBG_SLIDER
         swprintf_s(g_szTickBarDbgSlider, g_szTickBarDbgSliderLen,
             L"Slider::UpdateTrackLayout() - elementNewLength=%.2f", elementNewLength);
@@ -1719,15 +1798,29 @@ Slider::Step(
     _In_ BOOLEAN bForward)
 {
     HRESULT hr = S_OK;
-    xaml_primitives::SliderSnapsTo snapsTo = xaml_primitives::SliderSnapsTo_StepValues;
     DOUBLE stepDelta = 0;
     DOUBLE value = 0;
     DOUBLE max = 0;
     DOUBLE newValue = 0;
     DOUBLE closestStep = 0;
 
-    IFC(get_SnapsTo(&snapsTo));
-    if (snapsTo == xaml_primitives::SliderSnapsTo_Ticks)
+    IFC(get_Value(&value));
+
+    BOOLEAN shouldSnapToTicks = FALSE;
+    IFC(ShouldSnapToTicks(&shouldSnapToTicks));
+    if (shouldSnapToTicks)
+    {
+        BOOLEAN foundTick = FALSE;
+        DOUBLE nextTick = 0.0;
+        IFC(TryGetNextTick(value, bForward, &foundTick, &nextTick));
+        if (foundTick)
+        {
+            IFC(put_Value(nextTick));
+            goto Cleanup;
+        }
+    }
+
+    if (shouldSnapToTicks)
     {
         if (bUseSmallChange)
         {
@@ -1757,8 +1850,6 @@ Slider::Step(
             IFC(get_LargeChange(&stepDelta))
         }
     }
-
-    IFC(get_Value(&value));
 
     // At the max end of the Slider, subtracting stepDelta and then rounding to the closest step may cause the
     // last stepDelta multiple to be skipped.  For example, the last tick mark may be skipped if TickFrequency
@@ -1956,8 +2047,6 @@ Slider::MoveThumbToPoint(
     DOUBLE min = 0;
     DOUBLE intermediateValue = 0;
     DOUBLE value = 0;
-    xaml_primitives::SliderSnapsTo snapsTo = xaml_primitives::SliderSnapsTo_StepValues;
-    DOUBLE tickFrequency = 0;
     DOUBLE stepFrequency = 0;
     DOUBLE closestStep = 0;
 
@@ -2009,13 +2098,13 @@ Slider::MoveThumbToPoint(
         intermediateValue = min + clickPercentage * (max - min);
         IFC(put_IntermediateValue(intermediateValue));
 
-        // Set value to the nearest step.
+        // Set value to the nearest tick or step.
         IFC(get_Value(&value));
-        IFC(get_SnapsTo(&snapsTo));
-        if (snapsTo == xaml_primitives::SliderSnapsTo_Ticks)
+        BOOLEAN shouldSnapToTicks = FALSE;
+        IFC(ShouldSnapToTicks(&shouldSnapToTicks));
+        if (shouldSnapToTicks)
         {
-            IFC(get_TickFrequency(&tickFrequency));
-            IFC(GetClosestStep(tickFrequency, intermediateValue, &closestStep));
+            IFC(SnapValueToTick(intermediateValue, &closestStep));
         }
         else
         {
@@ -2372,4 +2461,332 @@ wf::TimeSpan Slider::GetCurrentPosition()
 wf::TimeSpan Slider::GetCurrentDuration()
 {
     return m_currentDuration;
+}
+
+_Check_return_ HRESULT Slider::TryGetTicks(
+    _Outptr_result_maybenull_ wfc::IVector<DOUBLE>** ppTicks)
+{
+    IFCPTR_RETURN(ppTicks);
+    *ppTicks = nullptr;
+
+    if (!GetHandle()->IsPropertyDefaultByIndex(KnownPropertyIndex::Slider_Ticks))
+    {
+        IFC_RETURN(get_Ticks(ppTicks));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Slider::ShouldSnapToTicks(
+    _Out_ BOOLEAN* pShouldSnap)
+{
+    IFCPTR_RETURN(pShouldSnap);
+    *pShouldSnap = FALSE;
+
+    BOOLEAN isSnapToTickEnabled = FALSE;
+    IFC_RETURN(get_IsSnapToTickEnabled(&isSnapToTickEnabled));
+    if (isSnapToTickEnabled)
+    {
+        *pShouldSnap = TRUE;
+        return S_OK;
+    }
+
+    xaml_primitives::SliderSnapsTo snapsTo = xaml_primitives::SliderSnapsTo_StepValues;
+    IFC_RETURN(get_SnapsTo(&snapsTo));
+    *pShouldSnap = (snapsTo == xaml_primitives::SliderSnapsTo_Ticks);
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Slider::SnapValueToTick(
+    _In_ DOUBLE value,
+    _Out_ DOUBLE* pSnappedValue)
+{
+    IFCPTR_RETURN(pSnappedValue);
+
+    DOUBLE min = 0.0;
+    DOUBLE max = 0.0;
+    IFC_RETURN(get_Minimum(&min));
+    IFC_RETURN(get_Maximum(&max));
+
+    const DOUBLE clampedValue = DoubleUtil::Min(max, DoubleUtil::Max(min, value));
+
+    ctl::ComPtr<wfc::IVector<DOUBLE>> spTicks;
+    IFC_RETURN(TryGetTicks(&spTicks));
+    if (spTicks)
+    {
+        UINT tickCount = 0;
+        IFC_RETURN(spTicks->get_Size(&tickCount));
+        if (tickCount > 0)
+        {
+            BOOLEAN foundValidTick = FALSE;
+            DOUBLE bestTick = clampedValue;
+            DOUBLE bestDistance = 0.0;
+
+            for (UINT i = 0; i < tickCount; ++i)
+            {
+                DOUBLE tick = 0.0;
+                IFC_RETURN(spTicks->GetAt(i, &tick));
+                if (DoubleUtil::IsNaN(tick) || DoubleUtil::IsInfinity(tick))
+                {
+                    continue;
+                }
+
+                if (DoubleUtil::LessThan(tick, min) || DoubleUtil::GreaterThan(tick, max))
+                {
+                    continue;
+                }
+
+                const DOUBLE distance = std::abs(tick - clampedValue);
+                if (!foundValidTick || DoubleUtil::LessThan(distance, bestDistance))
+                {
+                    bestTick = tick;
+                    bestDistance = distance;
+                    foundValidTick = TRUE;
+                }
+            }
+
+            if (foundValidTick)
+            {
+                *pSnappedValue = bestTick;
+                return S_OK;
+            }
+        }
+    }
+
+    DOUBLE tickFrequency = 0.0;
+    IFC_RETURN(get_TickFrequency(&tickFrequency));
+    if (DoubleUtil::GreaterThan(tickFrequency, 0.0))
+    {
+        IFC_RETURN(GetClosestStep(tickFrequency, clampedValue, pSnappedValue));
+        return S_OK;
+    }
+
+    *pSnappedValue = clampedValue;
+    return S_OK;
+}
+
+_Check_return_ HRESULT Slider::TryGetNextTick(
+    _In_ DOUBLE currentValue,
+    _In_ BOOLEAN bForward,
+    _Out_ BOOLEAN* pFound,
+    _Out_ DOUBLE* pNextTick)
+{
+    IFCPTR_RETURN(pFound);
+    IFCPTR_RETURN(pNextTick);
+    *pFound = FALSE;
+    *pNextTick = currentValue;
+
+    ctl::ComPtr<wfc::IVector<DOUBLE>> spTicks;
+    IFC_RETURN(TryGetTicks(&spTicks));
+    if (!spTicks)
+    {
+        return S_OK;
+    }
+
+    UINT tickCount = 0;
+    IFC_RETURN(spTicks->get_Size(&tickCount));
+    if (tickCount == 0)
+    {
+        return S_OK;
+    }
+
+    DOUBLE min = 0.0;
+    DOUBLE max = 0.0;
+    IFC_RETURN(get_Minimum(&min));
+    IFC_RETURN(get_Maximum(&max));
+
+    BOOLEAN hasAnyValidTick = FALSE;
+    BOOLEAN foundCandidate = FALSE;
+    DOUBLE candidate = currentValue;
+    DOUBLE boundaryTick = currentValue;
+
+    for (UINT i = 0; i < tickCount; ++i)
+    {
+        DOUBLE tick = 0.0;
+        IFC_RETURN(spTicks->GetAt(i, &tick));
+        if (DoubleUtil::IsNaN(tick) || DoubleUtil::IsInfinity(tick))
+        {
+            continue;
+        }
+
+        if (DoubleUtil::LessThan(tick, min) || DoubleUtil::GreaterThan(tick, max))
+        {
+            continue;
+        }
+
+        if (!hasAnyValidTick)
+        {
+            hasAnyValidTick = TRUE;
+            boundaryTick = tick;
+        }
+        else if (bForward ? DoubleUtil::GreaterThan(tick, boundaryTick) : DoubleUtil::LessThan(tick, boundaryTick))
+        {
+            boundaryTick = tick;
+        }
+
+        if (bForward)
+        {
+            if (DoubleUtil::GreaterThan(tick, currentValue) &&
+                (!foundCandidate || DoubleUtil::LessThan(tick, candidate)))
+            {
+                candidate = tick;
+                foundCandidate = TRUE;
+            }
+        }
+        else
+        {
+            if (DoubleUtil::LessThan(tick, currentValue) &&
+                (!foundCandidate || DoubleUtil::GreaterThan(tick, candidate)))
+            {
+                candidate = tick;
+                foundCandidate = TRUE;
+            }
+        }
+    }
+
+    if (hasAnyValidTick)
+    {
+        *pFound = TRUE;
+        *pNextTick = foundCandidate ? candidate : boundaryTick;
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Slider::CoerceSelectionRange(
+    _In_ KnownPropertyIndex changedProperty)
+{
+    if (m_isCoercingSelectionRange)
+    {
+        return S_OK;
+    }
+
+    m_isCoercingSelectionRange = TRUE;
+    auto resetGuard = wil::scope_exit([this]() { m_isCoercingSelectionRange = FALSE; });
+
+    DOUBLE min = 0.0;
+    DOUBLE max = 0.0;
+    DOUBLE selectionStart = 0.0;
+    DOUBLE selectionEnd = 0.0;
+
+    IFC_RETURN(get_Minimum(&min));
+    IFC_RETURN(get_Maximum(&max));
+    IFC_RETURN(get_SelectionStart(&selectionStart));
+    IFC_RETURN(get_SelectionEnd(&selectionEnd));
+
+    DOUBLE coercedStart = (DoubleUtil::IsNaN(selectionStart) || DoubleUtil::IsInfinity(selectionStart))
+        ? min
+        : DoubleUtil::Min(max, DoubleUtil::Max(min, selectionStart));
+
+    DOUBLE coercedEnd = (DoubleUtil::IsNaN(selectionEnd) || DoubleUtil::IsInfinity(selectionEnd))
+        ? min
+        : DoubleUtil::Min(max, DoubleUtil::Max(min, selectionEnd));
+
+    if (DoubleUtil::GreaterThan(coercedStart, coercedEnd))
+    {
+        if (changedProperty == KnownPropertyIndex::Slider_SelectionEnd)
+        {
+            coercedStart = coercedEnd;
+        }
+        else
+        {
+            coercedEnd = coercedStart;
+        }
+    }
+
+    if (DoubleUtil::IsNaN(selectionStart) || !DoubleUtil::AreClose(selectionStart, coercedStart))
+    {
+        IFC_RETURN(put_SelectionStart(coercedStart));
+    }
+
+    if (DoubleUtil::IsNaN(selectionEnd) || !DoubleUtil::AreClose(selectionEnd, coercedEnd))
+    {
+        IFC_RETURN(put_SelectionEnd(coercedEnd));
+    }
+
+    IFC_RETURN(UpdateTrackLayout());
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Slider::UpdateSelectionRangeVisual(
+    _In_ DOUBLE trackLength,
+    _In_ DOUBLE thumbLength,
+    _In_ DOUBLE minimum,
+    _In_ DOUBLE maximum,
+    _In_ xaml_controls::Orientation orientation,
+    _In_ BOOLEAN reversed)
+{
+    ctl::ComPtr<xaml::IFrameworkElement> spSelectionElement =
+        (orientation == xaml_controls::Orientation_Horizontal)
+        ? m_tpElementHorizontalSelectionRange.Get()
+        : m_tpElementVerticalSelectionRange.Get();
+
+    if (!spSelectionElement)
+    {
+        return S_OK;
+    }
+
+    BOOLEAN isSelectionRangeEnabled = FALSE;
+    IFC_RETURN(get_IsSelectionRangeEnabled(&isSelectionRangeEnabled));
+
+    DOUBLE selectionStart = 0.0;
+    DOUBLE selectionEnd = 0.0;
+    IFC_RETURN(get_SelectionStart(&selectionStart));
+    IFC_RETURN(get_SelectionEnd(&selectionEnd));
+
+    const DOUBLE range = maximum - minimum;
+    const DOUBLE clampedStart = DoubleUtil::Min(maximum, DoubleUtil::Max(minimum, selectionStart));
+    const DOUBLE clampedEnd = DoubleUtil::Min(maximum, DoubleUtil::Max(minimum, selectionEnd));
+
+    if (!isSelectionRangeEnabled ||
+        DoubleUtil::LessThanOrClose(range, 0.0) ||
+        DoubleUtil::LessThanOrClose(clampedEnd, clampedStart))
+    {
+        IFC_RETURN(spSelectionElement.Cast<FrameworkElement>()->put_Visibility(xaml::Visibility_Collapsed));
+        return S_OK;
+    }
+
+    const DOUBLE visualRange = DoubleUtil::Max(0.0, trackLength - thumbLength);
+    const DOUBLE startRatio = (clampedStart - minimum) / range;
+    const DOUBLE endRatio = (clampedEnd - minimum) / range;
+    const DOUBLE selectionLength = LayoutRoundedDimension((endRatio - startRatio) * visualRange);
+    const DOUBLE startOffset = LayoutRoundedDimension((thumbLength / 2.0) + startRatio * visualRange);
+
+    IFC_RETURN(spSelectionElement.Cast<FrameworkElement>()->put_Visibility(xaml::Visibility_Visible));
+
+    xaml::Thickness margin = {};
+    if (orientation == xaml_controls::Orientation_Horizontal)
+    {
+        IFC_RETURN(spSelectionElement->put_Width(selectionLength));
+        if (reversed)
+        {
+            IFC_RETURN(spSelectionElement->put_HorizontalAlignment(xaml::HorizontalAlignment_Right));
+            margin.Right = startOffset;
+        }
+        else
+        {
+            IFC_RETURN(spSelectionElement->put_HorizontalAlignment(xaml::HorizontalAlignment_Left));
+            margin.Left = startOffset;
+        }
+    }
+    else
+    {
+        IFC_RETURN(spSelectionElement->put_Height(selectionLength));
+        if (reversed)
+        {
+            IFC_RETURN(spSelectionElement->put_VerticalAlignment(xaml::VerticalAlignment_Top));
+            margin.Top = startOffset;
+        }
+        else
+        {
+            IFC_RETURN(spSelectionElement->put_VerticalAlignment(xaml::VerticalAlignment_Bottom));
+            margin.Bottom = startOffset;
+        }
+    }
+
+    IFC_RETURN(spSelectionElement->put_Margin(margin));
+
+    return S_OK;
 }

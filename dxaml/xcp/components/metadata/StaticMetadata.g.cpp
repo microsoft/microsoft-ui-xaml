@@ -19247,7 +19247,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         69, // First enter property = Microsoft.UI.Xaml.Controls.Control.Background
         59, // First render property = Microsoft.UI.Xaml.Controls.Control.Background
         66, // First object property = Microsoft.UI.Xaml.Controls.Control.Background
-        177, // Property slot count
+        182, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.SwapChainBackgroundPanel
     {
@@ -37301,6 +37301,22 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Slider, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.Slider.IsSelectionRangeEnabled
+    {
+        KnownPropertyIndex::Slider_IsSelectionRangeEnabled, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::Slider, // Declaring type
+        KnownTypeIndex::Slider, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.Slider.IsSnapToTickEnabled
+    {
+        KnownPropertyIndex::Slider_IsSnapToTickEnabled, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::Slider, // Declaring type
+        KnownTypeIndex::Slider, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.Slider.IsThumbToolTipEnabled
     {
         KnownPropertyIndex::Slider_IsThumbToolTipEnabled, // Index name
@@ -37313,6 +37329,22 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
     {
         KnownPropertyIndex::Slider_Orientation, // Index name
         KnownTypeIndex::Orientation, // Property type
+        KnownTypeIndex::Slider, // Declaring type
+        KnownTypeIndex::Slider, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.Slider.SelectionEnd
+    {
+        KnownPropertyIndex::Slider_SelectionEnd, // Index name
+        KnownTypeIndex::Double, // Property type
+        KnownTypeIndex::Slider, // Declaring type
+        KnownTypeIndex::Slider, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.Slider.SelectionStart
+    {
+        KnownPropertyIndex::Slider_SelectionStart, // Index name
+        KnownTypeIndex::Double, // Property type
         KnownTypeIndex::Slider, // Declaring type
         KnownTypeIndex::Slider, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
@@ -37356,6 +37388,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Slider, // Declaring type
         KnownTypeIndex::Slider, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.Slider.Ticks
+    {
+        KnownPropertyIndex::Slider_Ticks, // Index name
+        KnownTypeIndex::DoubleCollection, // Property type
+        KnownTypeIndex::Slider, // Declaring type
+        KnownTypeIndex::Slider, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsOnDemandProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
     },
     // Microsoft.UI.Xaml.Controls.SwapChainPanel.CompositionScaleX
     {
@@ -40593,14 +40633,19 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Slider_HeaderTemplate, // Slider_HeaderPlacement
     KnownPropertyIndex::Slider_IntermediateValue, // Slider_HeaderTemplate
     KnownPropertyIndex::Slider_IsDirectionReversed, // Slider_IntermediateValue
-    KnownPropertyIndex::Slider_IsThumbToolTipEnabled, // Slider_IsDirectionReversed
+    KnownPropertyIndex::Slider_IsSelectionRangeEnabled, // Slider_IsDirectionReversed
+    KnownPropertyIndex::Slider_IsSnapToTickEnabled, // Slider_IsSelectionRangeEnabled
+    KnownPropertyIndex::Slider_IsThumbToolTipEnabled, // Slider_IsSnapToTickEnabled
     KnownPropertyIndex::Slider_Orientation, // Slider_IsThumbToolTipEnabled
-    KnownPropertyIndex::Slider_SnapsTo, // Slider_Orientation
+    KnownPropertyIndex::Slider_SelectionEnd, // Slider_Orientation
+    KnownPropertyIndex::Slider_SelectionStart, // Slider_SelectionEnd
+    KnownPropertyIndex::Slider_SnapsTo, // Slider_SelectionStart
     KnownPropertyIndex::Slider_StepFrequency, // Slider_SnapsTo
     KnownPropertyIndex::Slider_ThumbToolTipValueConverter, // Slider_StepFrequency
     KnownPropertyIndex::Slider_TickFrequency, // Slider_ThumbToolTipValueConverter
     KnownPropertyIndex::Slider_TickPlacement, // Slider_TickFrequency
-    KnownPropertyIndex::RangeBase_LargeChange, // Slider_TickPlacement
+    KnownPropertyIndex::Slider_Ticks, // Slider_TickPlacement
+    KnownPropertyIndex::RangeBase_LargeChange, // Slider_Ticks
     KnownPropertyIndex::SwapChainPanel_CompositionScaleY, // SwapChainPanel_CompositionScaleX
     KnownPropertyIndex::Grid_BackgroundSizing, // SwapChainPanel_CompositionScaleY
     KnownPropertyIndex::ToolTip_IsOpen, // ToolTip_HorizontalOffset
@@ -42571,13 +42616,18 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     167, // Slider_HeaderTemplate
     168, // Slider_IntermediateValue
     169, // Slider_IsDirectionReversed
-    170, // Slider_IsThumbToolTipEnabled
-    171, // Slider_Orientation
-    172, // Slider_SnapsTo
-    173, // Slider_StepFrequency
-    174, // Slider_ThumbToolTipValueConverter
-    175, // Slider_TickFrequency
-    176, // Slider_TickPlacement
+    170, // Slider_IsSelectionRangeEnabled
+    171, // Slider_IsSnapToTickEnabled
+    172, // Slider_IsThumbToolTipEnabled
+    173, // Slider_Orientation
+    174, // Slider_SelectionEnd
+    175, // Slider_SelectionStart
+    176, // Slider_SnapsTo
+    177, // Slider_StepFrequency
+    178, // Slider_ThumbToolTipValueConverter
+    179, // Slider_TickFrequency
+    180, // Slider_TickPlacement
+    181, // Slider_Ticks
     151, // SwapChainPanel_CompositionScaleX
     152, // SwapChainPanel_CompositionScaleY
     165, // ToolTip_HorizontalOffset
@@ -44548,13 +44598,18 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"HeaderTemplate"),
     XSTRING_PTR_STORAGE(L"IntermediateValue"),
     XSTRING_PTR_STORAGE(L"IsDirectionReversed"),
+    XSTRING_PTR_STORAGE(L"IsSelectionRangeEnabled"),
+    XSTRING_PTR_STORAGE(L"IsSnapToTickEnabled"),
     XSTRING_PTR_STORAGE(L"IsThumbToolTipEnabled"),
     XSTRING_PTR_STORAGE(L"Orientation"),
+    XSTRING_PTR_STORAGE(L"SelectionEnd"),
+    XSTRING_PTR_STORAGE(L"SelectionStart"),
     XSTRING_PTR_STORAGE(L"SnapsTo"),
     XSTRING_PTR_STORAGE(L"StepFrequency"),
     XSTRING_PTR_STORAGE(L"ThumbToolTipValueConverter"),
     XSTRING_PTR_STORAGE(L"TickFrequency"),
     XSTRING_PTR_STORAGE(L"TickPlacement"),
+    XSTRING_PTR_STORAGE(L"Ticks"),
     XSTRING_PTR_STORAGE(L"CompositionScaleX"),
     XSTRING_PTR_STORAGE(L"CompositionScaleY"),
     XSTRING_PTR_STORAGE(L"HorizontalOffset"),

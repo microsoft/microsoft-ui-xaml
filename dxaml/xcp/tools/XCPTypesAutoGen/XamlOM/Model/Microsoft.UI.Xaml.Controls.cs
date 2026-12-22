@@ -2369,6 +2369,7 @@ namespace Microsoft.UI.Xaml.Controls
     [ClassFlags(ForceCoreFieldInitializer = true)]
     [InstanceCountTelemetry]
     [Platform("Feature_HeaderPlacement", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
+    [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "22d330ef-bfdf-41d7-ae0b-72d42784adf3")]
     public class Slider
      : Microsoft.UI.Xaml.Controls.Primitives.RangeBase
@@ -2403,6 +2404,22 @@ namespace Microsoft.UI.Xaml.Controls
         [VelocityFeature("Feature_HeaderPlacement")]
         [NativeStorageType(ValueType.valueEnum)]
         public Microsoft.UI.Xaml.Controls.ControlHeaderPlacement HeaderPlacement { get; set; }
+
+        [Version(2)]
+        [PropertyFlags(IsValueCreatedOnDemand = true)]
+        public Microsoft.UI.Xaml.Media.DoubleCollection Ticks { get; set; }
+
+        [Version(2)]
+        public Windows.Foundation.Boolean IsSnapToTickEnabled { get; set; }
+
+        [Version(2)]
+        public Windows.Foundation.Boolean IsSelectionRangeEnabled { get; set; }
+
+        [Version(2)]
+        public Windows.Foundation.Double SelectionStart { get; set; }
+
+        [Version(2)]
+        public Windows.Foundation.Double SelectionEnd { get; set; }
 
         #endregion
 

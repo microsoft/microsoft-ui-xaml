@@ -2365,6 +2365,20 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty HeaderProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty HeaderTemplateProperty{ get; };
     
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        {
+            Microsoft.UI.Xaml.Media.DoubleCollection Ticks;
+            Boolean IsSnapToTickEnabled;
+            Boolean IsSelectionRangeEnabled;
+            Double SelectionStart;
+            Double SelectionEnd;
+            static Microsoft.UI.Xaml.DependencyProperty TicksProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty IsSnapToTickEnabledProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty IsSelectionRangeEnabledProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty SelectionStartProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty SelectionEndProperty{ get; };
+        }
+    
         [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         [feature(Feature_HeaderPlacement)]
         [static_name("Microsoft.UI.Xaml.Controls.ISliderStaticsFeature_HeaderPlacement")]

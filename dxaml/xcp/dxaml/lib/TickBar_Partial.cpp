@@ -80,6 +80,133 @@ TickBar::ArrangeOverride(
     if (spParentSlider)
     {
         ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spChildren;
+        ctl::ComPtr<wfc::IVector<DOUBLE>> spExplicitTicks;
+        UINT explicitTickCount = 0;
+
+        IFC(spParentSlider.Cast<Slider>()->TryGetTicks(&spExplicitTicks));
+        if (spExplicitTicks)
+        {
+            IFC(spExplicitTicks->get_Size(&explicitTickCount));
+        }
+
+        if (explicitTickCount > 0)
+        {
+            zoomScale = RootScale::GetRasterizationScaleForElement(GetHandle());
+            singlePixelWidthScaled = 1 / zoomScale;
+
+            IFC(spParentSlider->get_Orientation(&orientation));
+            if (orientation == xaml_controls::Orientation_Horizontal)
+            {
+                finalLength = finalSize.Width;
+                rcTick.Width = static_cast<FLOAT>(singlePixelWidthScaled);
+                rcTick.Height = finalSize.Height;
+            }
+            else
+            {
+                bVerticalMode = TRUE;
+                finalLength = finalSize.Height;
+                rcTick.Width = finalSize.Width;
+                rcTick.Height = static_cast<FLOAT>(singlePixelWidthScaled);
+            }
+
+            IFC(spParentSlider.Cast<Slider>()->GetThumbLength(&thumbLength));
+            visualRange = DoubleUtil::Max(0.0, finalLength - thumbLength);
+
+            IFC(spParentSlider.Cast<Slider>()->get_Minimum(&min));
+            IFC(spParentSlider.Cast<Slider>()->get_Maximum(&max));
+
+            std::vector<DOUBLE> visibleTicks;
+            if (DoubleUtil::GreaterThan(max, min))
+            {
+                visibleTicks.reserve(explicitTickCount);
+                for (UINT k = 0; k < explicitTickCount; ++k)
+                {
+                    DOUBLE tickValue = 0.0;
+                    IFC(spExplicitTicks->GetAt(k, &tickValue));
+                    if (!DoubleUtil::IsNaN(tickValue) &&
+                        !DoubleUtil::IsInfinity(tickValue) &&
+                        DoubleUtil::GreaterThanOrClose(tickValue, min) &&
+                        DoubleUtil::LessThanOrClose(tickValue, max))
+                    {
+                        visibleTicks.push_back(tickValue);
+                    }
+                }
+            }
+
+            tickMarkNumber = static_cast<UINT>(visibleTicks.size());
+
+            IFC(get_ChildrenInternal(&spChildren));
+            IFC(spChildren->get_Size(&childrenSize));
+
+            tickMarkDelta = static_cast<INT>(tickMarkNumber) - static_cast<INT>(childrenSize);
+            if (tickMarkDelta < 0)
+            {
+                for (i = tickMarkDelta; i < 0; ++i)
+                {
+                    IFC(spChildren->RemoveAtEnd());
+                }
+            }
+            else
+            {
+                ctl::ComPtr<IBrush> spTickBarFillBrush;
+                IFC(this->get_Fill(&spTickBarFillBrush));
+
+                for (; i < tickMarkDelta; ++i)
+                {
+                    ctl::ComPtr<Rectangle> spTickMark;
+                    IFC(ctl::make<Rectangle>(&spTickMark));
+                    if (bVerticalMode)
+                    {
+                        IFC(spTickMark->put_Width(finalSize.Width));
+                        IFC(spTickMark->put_Height(singlePixelWidthScaled));
+                    }
+                    else
+                    {
+                        IFC(spTickMark->put_Width(singlePixelWidthScaled));
+                        IFC(spTickMark->put_Height(finalSize.Height));
+                    }
+                    IFC(spTickMark->put_Fill(spTickBarFillBrush.Get()));
+                    IFC(spChildren->Append(spTickMark.Get()));
+                }
+            }
+
+            thumbOffset = DoubleUtil::Max(0, (thumbLength - singlePixelWidthScaled) / 2);
+            IFC(spParentSlider->get_IsDirectionReversed(&bIsDirectionReversed));
+
+            const DOUBLE range = max - min;
+            for (j = 0; j < tickMarkNumber; ++j)
+            {
+                ctl::ComPtr<xaml::IUIElement> spChild;
+                IFC(spChildren->GetAt(j, &spChild));
+
+                const DOUBLE ratio = (visibleTicks[j] - min) / range;
+                DOUBLE tickOffset = 0.0;
+                if (bVerticalMode == bIsDirectionReversed)
+                {
+                    tickOffset = thumbOffset + ratio * visualRange;
+                }
+                else
+                {
+                    tickOffset = finalLength - (thumbOffset + singlePixelWidthScaled) - ratio * visualRange;
+                }
+
+                if (bVerticalMode)
+                {
+                    currentY = tickOffset;
+                }
+                else
+                {
+                    currentX = tickOffset;
+                }
+
+                rcTick.X = static_cast<FLOAT>(currentX);
+                rcTick.Y = static_cast<FLOAT>(currentY);
+                IFC(spChild.Cast<UIElement>()->Arrange(rcTick));
+            }
+
+            *returnValue = finalSize;
+            goto Cleanup;
+        }
 
         // If tickFrequency <= 0, do nothing.
         IFC(spParentSlider->get_TickFrequency(&tickFrequency));

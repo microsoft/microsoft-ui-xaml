@@ -11,6 +11,7 @@
 
 #include "Slider.g.h"
 #include "DataTemplate.g.h"
+#include "DoubleCollection.g.h"
 #include "XamlTelemetry.h"
 
 // Constructors/destructors.
@@ -31,6 +32,10 @@ HRESULT DirectUI::SliderGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISlider)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ISlider*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISlider2)))
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::ISlider2>(this);
     }
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_HeaderPlacement)) && Feature_HeaderPlacement::IsEnabled())
@@ -93,6 +98,24 @@ IFACEMETHODIMP DirectUI::SliderGenerated::put_IsDirectionReversed(BOOLEAN value)
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Slider_IsDirectionReversed, value));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::SliderGenerated::get_IsSelectionRangeEnabled(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Slider_IsSelectionRangeEnabled, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::SliderGenerated::put_IsSelectionRangeEnabled(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Slider_IsSelectionRangeEnabled, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::SliderGenerated::get_IsSnapToTickEnabled(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Slider_IsSnapToTickEnabled, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::SliderGenerated::put_IsSnapToTickEnabled(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Slider_IsSnapToTickEnabled, value));
+}
 IFACEMETHODIMP DirectUI::SliderGenerated::get_IsThumbToolTipEnabled(_Out_ BOOLEAN* pValue)
 {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Slider_IsThumbToolTipEnabled, pValue));
@@ -110,6 +133,24 @@ IFACEMETHODIMP DirectUI::SliderGenerated::put_Orientation(ABI::Microsoft::UI::Xa
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Slider_Orientation, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::SliderGenerated::get_SelectionEnd(_Out_ DOUBLE* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Slider_SelectionEnd, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::SliderGenerated::put_SelectionEnd(DOUBLE value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Slider_SelectionEnd, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::SliderGenerated::get_SelectionStart(_Out_ DOUBLE* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Slider_SelectionStart, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::SliderGenerated::put_SelectionStart(DOUBLE value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Slider_SelectionStart, value));
 }
 IFACEMETHODIMP DirectUI::SliderGenerated::get_SnapsTo(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::SliderSnapsTo* pValue)
 {
@@ -156,6 +197,15 @@ IFACEMETHODIMP DirectUI::SliderGenerated::put_TickPlacement(ABI::Microsoft::UI::
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Slider_TickPlacement, value));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::SliderGenerated::get_Ticks(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<DOUBLE>** ppValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Slider_Ticks, ppValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::SliderGenerated::put_Ticks(_In_opt_ ABI::Windows::Foundation::Collections::IVector<DOUBLE>* pValue)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Slider_Ticks, pValue));
+}
 
 // Events.
 
@@ -170,6 +220,10 @@ HRESULT DirectUI::SliderFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISliderStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ISliderStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISliderStatics2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ISliderStatics2*>(this);
     }
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISliderStaticsFeature_HeaderPlacement)))
@@ -260,6 +314,26 @@ IFACEMETHODIMP DirectUI::SliderFactory::get_HeaderTemplateProperty(_Out_ ABI::Mi
 IFACEMETHODIMP DirectUI::SliderFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Slider_HeaderPlacement, ppValue));
+}
+IFACEMETHODIMP DirectUI::SliderFactory::get_TicksProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Slider_Ticks, ppValue));
+}
+IFACEMETHODIMP DirectUI::SliderFactory::get_IsSnapToTickEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Slider_IsSnapToTickEnabled, ppValue));
+}
+IFACEMETHODIMP DirectUI::SliderFactory::get_IsSelectionRangeEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Slider_IsSelectionRangeEnabled, ppValue));
+}
+IFACEMETHODIMP DirectUI::SliderFactory::get_SelectionStartProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Slider_SelectionStart, ppValue));
+}
+IFACEMETHODIMP DirectUI::SliderFactory::get_SelectionEndProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Slider_SelectionEnd, ppValue));
 }
 
 // Attached properties.

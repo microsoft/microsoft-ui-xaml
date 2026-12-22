@@ -20,14 +20,38 @@
 #endif
 #define __Slider_GUID "22d330ef-bfdf-41d7-ae0b-72d42784adf3"
 
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::ISlider2, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::ISlider2, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_IsSelectionRangeEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsSelectionRangeEnabled(pValue); }
+        IFACEMETHOD(put_IsSelectionRangeEnabled)(BOOLEAN value) override { return This()->put_IsSelectionRangeEnabled(value); }
+        IFACEMETHOD(get_IsSnapToTickEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsSnapToTickEnabled(pValue); }
+        IFACEMETHOD(put_IsSnapToTickEnabled)(BOOLEAN value) override { return This()->put_IsSnapToTickEnabled(value); }
+        IFACEMETHOD(get_SelectionEnd)(_Out_ DOUBLE* pValue) override { return This()->get_SelectionEnd(pValue); }
+        IFACEMETHOD(put_SelectionEnd)(DOUBLE value) override { return This()->put_SelectionEnd(value); }
+        IFACEMETHOD(get_SelectionStart)(_Out_ DOUBLE* pValue) override { return This()->get_SelectionStart(pValue); }
+        IFACEMETHOD(put_SelectionStart)(DOUBLE value) override { return This()->put_SelectionStart(value); }
+        IFACEMETHOD(get_Ticks)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<DOUBLE>** ppValue) override { return This()->get_Ticks(ppValue); }
+        IFACEMETHOD(put_Ticks)(_In_opt_ ABI::Windows::Foundation::Collections::IVector<DOUBLE>* pValue) override { return This()->put_Ticks(pValue); }
+    };
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Slider;
     class DataTemplate;
+    class DoubleCollection;
 
     class __declspec(novtable) SliderGenerated:
         public DirectUI::RangeBase
         , public ABI::Microsoft::UI::Xaml::Controls::ISlider
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::ISlider2, SliderGenerated >
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_HeaderPlacement
 #endif
@@ -38,6 +62,7 @@ namespace DirectUI
 
         BEGIN_INTERFACE_MAP(SliderGenerated, DirectUI::RangeBase)
             INTERFACE_ENTRY(SliderGenerated, ABI::Microsoft::UI::Xaml::Controls::ISlider)
+            INTERFACE_ENTRY(SliderGenerated, ABI::Microsoft::UI::Xaml::Controls::ISlider2)
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(SliderGenerated, ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_HeaderPlacement)
 #endif
@@ -70,10 +95,18 @@ namespace DirectUI
         IFACEMETHOD(put_IntermediateValue)(DOUBLE value) override;
         IFACEMETHOD(get_IsDirectionReversed)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_IsDirectionReversed)(BOOLEAN value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsSelectionRangeEnabled(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_IsSelectionRangeEnabled(BOOLEAN value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsSnapToTickEnabled(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_IsSnapToTickEnabled(BOOLEAN value);
         IFACEMETHOD(get_IsThumbToolTipEnabled)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_IsThumbToolTipEnabled)(BOOLEAN value) override;
         IFACEMETHOD(get_Orientation)(_Out_ ABI::Microsoft::UI::Xaml::Controls::Orientation* pValue) override;
         IFACEMETHOD(put_Orientation)(ABI::Microsoft::UI::Xaml::Controls::Orientation value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_SelectionEnd(_Out_ DOUBLE* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_SelectionEnd(DOUBLE value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_SelectionStart(_Out_ DOUBLE* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_SelectionStart(DOUBLE value);
         IFACEMETHOD(get_SnapsTo)(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::SliderSnapsTo* pValue) override;
         IFACEMETHOD(put_SnapsTo)(ABI::Microsoft::UI::Xaml::Controls::Primitives::SliderSnapsTo value) override;
         IFACEMETHOD(get_StepFrequency)(_Out_ DOUBLE* pValue) override;
@@ -84,6 +117,8 @@ namespace DirectUI
         IFACEMETHOD(put_TickFrequency)(DOUBLE value) override;
         IFACEMETHOD(get_TickPlacement)(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::TickPlacement* pValue) override;
         IFACEMETHOD(put_TickPlacement)(ABI::Microsoft::UI::Xaml::Controls::Primitives::TickPlacement value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_Ticks(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<DOUBLE>** ppValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_Ticks(_In_opt_ ABI::Windows::Foundation::Collections::IVector<DOUBLE>* pValue);
 
         // Events.
 
@@ -113,6 +148,7 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ISliderFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ISliderStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::ISliderStatics2
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::ISliderStaticsFeature_HeaderPlacement
 #endif
@@ -120,6 +156,7 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(SliderFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(SliderFactory, ABI::Microsoft::UI::Xaml::Controls::ISliderFactory)
             INTERFACE_ENTRY(SliderFactory, ABI::Microsoft::UI::Xaml::Controls::ISliderStatics)
+            INTERFACE_ENTRY(SliderFactory, ABI::Microsoft::UI::Xaml::Controls::ISliderStatics2)
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(SliderFactory, ABI::Microsoft::UI::Xaml::Controls::ISliderStaticsFeature_HeaderPlacement)
 #endif
@@ -144,6 +181,11 @@ namespace DirectUI
         IFACEMETHOD(get_HeaderProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_HeaderTemplateProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_HeaderPlacementProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_HEADERPLACEMENT_OVERRIDE;
+        IFACEMETHOD(get_TicksProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_IsSnapToTickEnabledProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_IsSelectionRangeEnabledProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_SelectionStartProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_SelectionEndProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
 
         // Attached properties.
 
