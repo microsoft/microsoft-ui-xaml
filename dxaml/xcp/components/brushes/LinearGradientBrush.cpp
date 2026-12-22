@@ -118,7 +118,7 @@ wrl::ComPtr<WUComp::ICompositionBrush> CLinearGradientBrush::GetWUCBrush(
         }
         else
         {
-            wrl::ComPtr<WUComp::ICompositionBrush> brush = m_wucBrushMap.GetBrush(brushBounds, compositor);
+            wrl::ComPtr<WUComp::ICompositionBrush> brush = m_wucBrushMap.GetBrush(brushBounds, compositor, GetContext()->GetFrameNumber());
 
             if (GetDCompObjectRegistry() != nullptr)
             {

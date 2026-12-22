@@ -37,8 +37,10 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <ClInclude Include="LinearGradientBrushMapUnitTests.h"/>
         <ClInclude Include="SolidColorBrushUnitTests.h"/>
 
+        <ClCompile Include="LinearGradientBrushMapUnitTests.cpp"/>
         <ClCompile Include="SolidColorBrushUnitTests.cpp"/>
 
         <!-- MockDComp.dll is needed for these unittests -->
