@@ -203,7 +203,17 @@ void TitleBar::OnLoaded(const winrt::IInspectable& /*sender*/, const winrt::Rout
     // subscription to the previous one.
     if (const auto xamlRoot = XamlRoot())
     {
-        m_xamlRootChangedRevoker = xamlRoot.Changed(winrt::auto_revoke, { this, &TitleBar::OnXamlRootChanged });
+        // XamlRoot can outlive the TitleBar and may already be raising Changed while the TitleBar is destroyed, so don't
+        // capture a raw this. As elsewhere, use make_weak instead of get_weak, which can over-release a composed object.
+        const auto weakThis = winrt::make_weak(static_cast<winrt::TitleBar>(*this));
+        m_xamlRootChangedRevoker = xamlRoot.Changed(winrt::auto_revoke,
+            [weakThis](const winrt::XamlRoot& sender, const winrt::XamlRootChangedEventArgs& args)
+            {
+                if (const auto strongThis = weakThis.get())
+                {
+                    winrt::get_self<TitleBar>(strongThis)->OnXamlRootChanged(sender, args);
+                }
+            });
     }
     else
     {
