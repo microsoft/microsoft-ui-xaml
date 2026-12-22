@@ -13,10 +13,44 @@
 #include <XamlSchemaContext.h>
 #include <XbfVersioning.h>
 #include <XStringBuilder.h>
+#include <XamlBinaryFormatSubReader2.h>
 
 #include "CustomWriterRuntimeDataTypeIndex.h"
 #include "ResourceDictionaryCustomRuntimeData.h"
 #include "ResourceDictionaryCustomRuntimeDataSerializer.h"
+
+_Check_return_ HRESULT ResourceDictionaryCustomRuntimeData::HasConnectionId(
+    _In_ XamlBinaryFormatSubReader2* reader,
+    _Out_ bool* hasConnectionId) const
+{
+    *hasConnectionId = false;
+    for (const auto& resource : m_resourcesMap)
+    {
+        IFC_RETURN(reader->HasConnectionId(resource.second.GetIndex(), hasConnectionId));
+        if (*hasConnectionId)
+        {
+            return S_OK;
+        }
+    }
+
+    // Scanning can precede dictionary creation, so conditional resources may not be resolved yet.
+    for (const auto& resource : m_conditionalResourcesMap)
+    {
+        for (const auto& token : resource.second)
+        {
+            if (!IsTokenForIgnoredConditionalObject(token))
+            {
+                IFC_RETURN(reader->HasConnectionId(token.GetIndex(), hasConnectionId));
+                if (*hasConnectionId)
+                {
+                    return S_OK;
+                }
+            }
+        }
+    }
+
+    return S_OK;
+}
 
 #pragma region Compiletime Methods
 

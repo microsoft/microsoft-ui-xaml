@@ -1746,6 +1746,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     [control, isEnabled]() { return control->IsEnabled == isEnabled; }, description);
             }
 
+            void WaitForCommandEnabled(wmpb::MediaPlaybackCommandManagerCommandBehavior^ behavior, const wchar_t* description)
+            {
+                auto enabled = std::make_shared<Event>();
+                auto registration = CreateSafeEventRegistration(wmpb::MediaPlaybackCommandManagerCommandBehavior, IsEnabledChanged);
+                RunOnUIThread([&]()
+                {
+                    registration.Attach(
+                        behavior,
+                        ref new wf::TypedEventHandler<wmpb::MediaPlaybackCommandManagerCommandBehavior^, Platform::Object^>(
+                            [enabled](wmpb::MediaPlaybackCommandManagerCommandBehavior^ changedBehavior, Platform::Object^)
+                    {
+                        if (changedBehavior->IsEnabled)
+                        {
+                            enabled->Set();
+                        }
+                    }));
+                    if (behavior->IsEnabled)
+                    {
+                        enabled->Set();
+                    }
+                });
+                LOG_OUTPUT(L"Waiting for: %s", description);
+                enabled->WaitFor(c_eventTimeout);
+            }
+
             void WaitForVisibility(xaml::UIElement^ element, xaml::Visibility visibility, const wchar_t* description)
             {
                 WaitForPropertyCondition(element, xaml::UIElement::VisibilityProperty,
@@ -2657,7 +2682,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             WaitForVisibility(errorBorder, xaml::Visibility::Collapsed, L"error cleared when playable media opens");
             RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0u, list->CurrentItemIndex); });
 
-            auto moveTo = [&](Platform::String^ buttonName, wmpb::MediaPlaybackItem^ expectedItem)
+            auto moveTo = [&](Platform::String^ buttonName, bool moveNext, wmpb::MediaPlaybackItem^ expectedItem)
             {
                 auto reached = std::make_shared<Event>();
                 auto expectedIdentity = GetIdentity(expectedItem);
@@ -2677,19 +2702,33 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                         }
                     }));
                 });
-                InvokeButton(scene, buttonName);
+                xaml_primitives::ButtonBase^ button = nullptr;
+                wmpb::MediaPlaybackCommandManagerCommandBehavior^ commandBehavior = nullptr;
+                RunOnUIThread([&]()
+                {
+                    button = FindPart<xaml_primitives::ButtonBase>(scene.mpe, buttonName);
+                    commandBehavior = moveNext ?
+                        scene.player->CommandManager->NextBehavior :
+                        scene.player->CommandManager->PreviousBehavior;
+                    VERIFY_IS_NOT_NULL(commandBehavior);
+                });
+                WaitForCommandEnabled(
+                    commandBehavior,
+                    moveNext ? L"next track command enabled" : L"previous track command enabled");
+                ControlHelper::DoClickUsingAP(button);
+                TestServices::WindowHelper->WaitForIdle();
                 reached->WaitFor(c_eventTimeout);
                 TestServices::WindowHelper->WaitForIdle();
             };
 
-            moveTo(L"NextTrackButton", secondItem);
+            moveTo(L"NextTrackButton", true, secondItem);
             RunOnUIThread([&]()
             {
                 VERIFY_ARE_EQUAL(1u, list->CurrentItemIndex, L"Next track advanced the playback list");
                 VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, errorBorder->Visibility, L"No error for a playable item");
             });
 
-            moveTo(L"PreviousTrackButton", firstItem);
+            moveTo(L"PreviousTrackButton", false, firstItem);
             RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0u, list->CurrentItemIndex, L"Previous track went back to the first item"); });
 
             LOG_OUTPUT(L"Replacing the playlist with a single item keeps the transport controls working.");

@@ -49,6 +49,8 @@
         <ClInclude Include="ItemsControl\GroupedListViewNavigationIntegrationTests.h" />
         <ClInclude Include="ItemsControl\GroupStyleSelectorIntegrationTests.h" />
         <ClInclude Include="datavirtualization\SelectionInfoSelectAllIntegrationTests.h" />
+        <ClInclude Include="ItemsControl\GroupedItemsSourceIntegrationTests.h" />
+        <ClInclude Include="ItemsControl\ItemContainerGeneratorApiIntegrationTests.h" />
         <ClInclude Include="GridView\GridViewIntegrationTests.h" />
         <ClInclude Include="ListView\ListViewIntegrationTests.h" />
         <ClInclude Include="rangeselection\RangeSelectionIntegrationTests.h" />
@@ -73,6 +75,8 @@
         <ClCompile Include="ItemsControl\GroupedListViewNavigationIntegrationTests.cpp" />
         <ClCompile Include="ItemsControl\GroupStyleSelectorIntegrationTests.cpp" />
         <ClCompile Include="datavirtualization\SelectionInfoSelectAllIntegrationTests.cpp" />
+        <ClCompile Include="ItemsControl\GroupedItemsSourceIntegrationTests.cpp" />
+        <ClCompile Include="ItemsControl\ItemContainerGeneratorApiIntegrationTests.cpp" />
         <ClCompile Include="GridView\GridViewIntegrationTests.cpp" />
         <ClCompile Include="ListView\ListViewIntegrationTests.cpp" />
         <ClCompile Include="rangeselection\RangeSelectionIntegrationTests.cpp" />
