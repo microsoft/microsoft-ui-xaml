@@ -190,7 +190,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsNotNull(secondaryButtonBorder);
 
                 // Transition to Disabled: must not throw and background grids must be transparent to avoid double-blending.
-                toggleSplitButton.IsEnabled = false;
+                Verify.IsTrue(VisualStateManager.GoToState(toggleSplitButton, "Disabled", false));
                 Content.UpdateLayout();
             });
 
@@ -207,8 +207,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(Colors.Transparent, secondaryDisabledBg.Color,
                     "SecondaryBackgroundGrid should be Transparent in Disabled state.");
 
-                // Re-enable and verify Checked state and PointerOver border targets.
-                toggleSplitButton.IsEnabled = true;
+                // Return to Normal and verify Checked state and PointerOver border targets.
+                Verify.IsTrue(VisualStateManager.GoToState(toggleSplitButton, "Normal", false));
                 toggleSplitButton.IsChecked = true;
                 Content.UpdateLayout();
             });
