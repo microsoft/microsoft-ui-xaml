@@ -10,6 +10,10 @@
 #include "ToolTipTemplateSettings.g.h"
 #include "ToolTipService.g.h"
 #include "VisualStateGroup.g.h"
+#include "VisualTransition.g.h"
+#include "Timeline.g.h"
+#include "FadeInThemeAnimation.g.h"
+#include "FadeOutThemeAnimation.g.h"
 #include "Storyboard.g.h"
 #include "Window.g.h"
 #include "VisualTreeHelper.h"
@@ -45,6 +49,65 @@ bool ToolTip::AreToolTipAnimationsEnabled()
         toolTipAnimationsEnabled = TRUE;
     }
     return !!toolTipAnimationsEnabled;
+}
+
+_Check_return_ HRESULT ToolTip::ShouldSkipThemeFade(
+    _In_ _Null_terminated_ const WCHAR* stateName,
+    _Out_ bool* skipFade)
+{
+    *skipFade = false;
+
+    if (AreToolTipAnimationsEnabled())
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<IVisualStateGroup> group;
+    ctl::ComPtr<IVisualState> state;
+    BOOLEAN foundState = FALSE;
+    IFC_RETURN(VisualStateManager::TryGetState(this, stateName, &group, &state, &foundState));
+    if (!foundState || !group || !state)
+    {
+        return S_OK;
+    }
+
+    // A VisualTransition comes from a custom template, so let it play.
+    ctl::ComPtr<wfc::IVector<xaml::VisualTransition*>> transitions;
+    IFC_RETURN(group.Cast<VisualStateGroup>()->get_Transitions(&transitions));
+    if (transitions)
+    {
+        UINT transitionCount = 0;
+        IFC_RETURN(transitions->get_Size(&transitionCount));
+        if (transitionCount > 0)
+        {
+            return S_OK;
+        }
+    }
+
+    ctl::ComPtr<IStoryboard> storyboard;
+    IFC_RETURN(state->get_Storyboard(&storyboard));
+    if (!storyboard)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<wfc::IVector<xaml_animation::Timeline*>> children;
+    IFC_RETURN(storyboard->get_Children(&children));
+    UINT childCount = 0;
+    IFC_RETURN(children->get_Size(&childCount));
+    for (UINT i = 0; i < childCount; ++i)
+    {
+        ctl::ComPtr<xaml_animation::ITimeline> child;
+        IFC_RETURN(children->GetAt(i, &child));
+        if (!child.AsOrNull<xaml_animation::IFadeInThemeAnimation>() &&
+            !child.AsOrNull<xaml_animation::IFadeOutThemeAnimation>())
+        {
+            return S_OK;
+        }
+    }
+
+    *skipFade = childCount > 0;
+    return S_OK;
 }
 
 ToolTip::~ToolTip()
@@ -774,7 +837,9 @@ _Check_return_ HRESULT ToolTip::PerformPlacement(
             //IFC(UpdateVisualState());
             BOOLEAN bIgnored = FALSE;
             IFC(GoToState(FALSE, L"Closed", &bIgnored));
-            IFC(GoToState(AreToolTipAnimationsEnabled(), L"Opened", &bIgnored));
+            bool skipFade = false;
+            IFC(ShouldSkipThemeFade(L"Opened", &skipFade));
+            IFC(GoToState(!skipFade, L"Opened", &bIgnored));
         }
     }
 
@@ -2124,15 +2189,15 @@ _Check_return_ HRESULT ToolTip::ChangeVisualState(
     HRESULT hr = S_OK;
     BOOLEAN bIsOpen = FALSE;
     BOOLEAN bWentToState = FALSE;
-    // Don't fade the ToolTip in or out if the user turned ToolTip animations off.
-    const bool toolTipAnimationsEnabled = AreToolTipAnimationsEnabled();
-    bUseTransitions = bUseTransitions && toolTipAnimationsEnabled;
+    // True if the user turned ToolTip animations off and the state we're going to only has the built-in fade.
+    bool skipFade = false;
 
     IFC(get_IsOpen(&bIsOpen));
 
     if (bIsOpen && m_bIsPopupPositioned)
     {
-        IFC(GoToState(bUseTransitions, L"Opened", &bWentToState));
+        IFC(ShouldSkipThemeFade(L"Opened", &skipFade));
+        IFC(GoToState(bUseTransitions && !skipFade, L"Opened", &bWentToState));
     }
     else
     {
@@ -2152,12 +2217,14 @@ _Check_return_ HRESULT ToolTip::ChangeVisualState(
 
         m_bClosing = TRUE;
 
-        IFC(GoToState(bUseTransitions, L"Closed", &bWentToState));
+        IFC(ShouldSkipThemeFade(L"Closed", &skipFade));
+        IFC(GoToState(bUseTransitions && !skipFade, L"Closed", &bWentToState));
 
-        if (!bWentToState || alreadyInClosedState || !toolTipAnimationsEnabled)
+        if (!bWentToState || alreadyInClosedState || skipFade)
         {
             // We could not go to the "Closed" state. This could happen if there is no Closed state or if we were already in
-            // the Closed state. If ToolTip animations are off there is no fade-out to wait for, so we close right away.
+            // the Closed state. If we skipped the built-in fade-out there is nothing to wait for, so we close right away.
+            // A custom Closed storyboard still plays to its end.
             // Ordinarily, the Storyboard Completed event will trigger the call to Close(), but if this is not going to happen,
             // we need to call it directly from here.
             m_bClosing = FALSE;

@@ -459,6 +459,117 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
     }
 
+    void ToolTipServiceCoverageIntegrationTests::VerifyToolTipAnimationSettingOnlySkipsThemeFades()
+    {
+        TestCleanupWrapper cleanup;
+
+        BOOL originalAnimation = TRUE;
+        VERIFY_IS_TRUE(!!::SystemParametersInfo(SPI_GETTOOLTIPANIMATION, 0, &originalAnimation, 0));
+        LOG_OUTPUT(L"SPI_GETTOOLTIPANIMATION is %d.", originalAnimation);
+
+        // Session setting: changed and restored without fWinIni, so nothing is persisted or broadcast.
+        auto setAnimation = [](BOOL enabled)
+        {
+            return !!::SystemParametersInfo(SPI_SETTOOLTIPANIMATION, 0, reinterpret_cast<PVOID>(static_cast<INT_PTR>(enabled)), 0);
+        };
+        auto restoreAnimation = wil::scope_exit([originalAnimation, setAnimation]()
+        {
+            try
+            {
+                if (!setAnimation(originalAnimation))
+                {
+                    LOG_OUTPUT(L"Restoring SPI_SETTOOLTIPANIMATION failed: %u.", ::GetLastError());
+                }
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: restoring SPI_SETTOOLTIPANIMATION threw.");
+            }
+        });
+
+        VERIFY_IS_TRUE(setAnimation(FALSE));
+        BOOL current = TRUE;
+        VERIFY_IS_TRUE(!!::SystemParametersInfo(SPI_GETTOOLTIPANIMATION, 0, &current, 0));
+        VERIFY_ARE_EQUAL(FALSE, current);
+
+        ToolTipEvents tipEvents;
+        PlacementScene scene = LoadPlacementScene();
+        tipEvents.Attach(scene.toolTip);
+
+        auto open = [&]()
+        {
+            tipEvents.opened->Reset();
+            RunOnUIThread([&]() { scene.toolTip->IsOpen = true; });
+            tipEvents.opened->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+        };
+
+        // Closes the ToolTip and returns whether its popup is still open before any storyboard could complete.
+        auto closeAndCheckPopupStillOpen = [&]()
+        {
+            bool stillOpen = false;
+            tipEvents.closed->Reset();
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(ReadToolTipPopup(scene.toolTip).found);
+                scene.toolTip->IsOpen = false;
+                stillOpen = ReadToolTipPopup(scene.toolTip).found;
+            });
+            tipEvents.closed->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+            return stillOpen;
+        };
+
+        LOG_OUTPUT(L"Default template: there is no fade-out to wait for.");
+        open();
+        VERIFY_IS_FALSE(closeAndCheckPopupStillOpen());
+
+        LOG_OUTPUT(L"Default template: closing and reopening right away leaves the ToolTip open.");
+        open();
+        RunOnUIThread([&]()
+        {
+            scene.toolTip->IsOpen = false;
+            scene.toolTip->IsOpen = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            const ToolTipPopupState state = ReadToolTipPopup(scene.toolTip);
+            VERIFY_IS_TRUE(state.found);
+            VERIFY_IS_TRUE(state.isOpen);
+            VERIFY_ARE_EQUAL(1u, state.openPopups);
+        });
+        VERIFY_IS_FALSE(closeAndCheckPopupStillOpen());
+
+        LOG_OUTPUT(L"Custom template: its Closed storyboard still completes before the popup closes.");
+        RunOnUIThread([&]()
+        {
+            scene.toolTip->Template = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
+                LR"(<ControlTemplate TargetType='ToolTip' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                        <Border x:Name='LayoutRoot' Background='White'>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name='OpenStates'>
+                                    <VisualState x:Name='Closed'>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName='LayoutRoot' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:0.5' />
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name='Opened'>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName='LayoutRoot' Storyboard.TargetProperty='Opacity' To='1' Duration='0:0:0.1' />
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter />
+                        </Border>
+                    </ControlTemplate>)"));
+        });
+        open();
+        VERIFY_IS_TRUE(closeAndCheckPopupStillOpen());
+    }
+
     void ToolTipServiceCoverageIntegrationTests::VerifyToolTipRegistrationFollowsOwnerReentryAndReplacement()
     {
         TestCleanupWrapper cleanup;
