@@ -46,7 +46,10 @@ namespace DirectUI
         //      or the DisplayMemberPath when used in a list control
         //
         //------------------------------------------------------------------------
-        static _Check_return_ HRESULT BindDefaultTextBlock(_In_ CTextBlock* pTextBlock, _In_opt_ const xstring_ptr *pstrBindingPath);
+        static _Check_return_ HRESULT BindDefaultTextBlock(
+            _In_ CTextBlock* pTextBlock,
+            _In_opt_ const xstring_ptr *pstrBindingPath,
+            _In_opt_ const xstring_ptr *pstrContentStringFormat);
 
         static _Check_return_ HRESULT OnContentTemplateChangedCallback(
             _In_ CDependencyObject* pTarget,

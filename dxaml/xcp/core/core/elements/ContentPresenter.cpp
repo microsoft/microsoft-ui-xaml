@@ -144,6 +144,17 @@ CContentPresenter::SetValue(_In_ const SetValueParams& args)
             }
         }
         break;
+    case KnownPropertyIndex::ContentPresenter_ContentStringFormat:
+        {
+            xstring_ptr oldFormat = m_strContentStringFormat;
+            IFC_RETURN(CFrameworkElement::SetValue(args));
+            if (!oldFormat.Equals(m_strContentStringFormat) &&
+                (m_contentPresenterUsingDefaultTemplate || (!m_pContentTemplate && !GetSelectedContentTemplate())))
+            {
+                IFC_RETURN(Invalidate(TRUE));
+            }
+        }
+        break;
 
     case KnownPropertyIndex::ContentPresenter_Background:
     {
@@ -618,6 +629,17 @@ _Check_return_ HRESULT CContentPresenter::ApplyTemplate(_Out_ bool& fAddedVisual
             if (IsPropertyDefault(pdpTarget) && !IsPropertyTemplateBound(pdpTarget))
             {
                 const CDependencyProperty* pdpSource = pTemplatedParent->GetPropertyByIndexInline(KnownPropertyIndex::ContentControl_Content);
+                IFCEXPECT(pdpSource);
+
+                IFC(SetTemplateBinding(pdpTarget, pdpSource));
+                needsRefresh = true;
+            }
+
+            pdpTarget = GetPropertyByIndexInline(KnownPropertyIndex::ContentPresenter_ContentStringFormat);
+            IFCEXPECT(pdpTarget);
+            if (IsPropertyDefault(pdpTarget) && !IsPropertyTemplateBound(pdpTarget))
+            {
+                const CDependencyProperty* pdpSource = pTemplatedParent->GetPropertyByIndexInline(KnownPropertyIndex::ContentControl_ContentStringFormat);
                 IFCEXPECT(pdpSource);
 
                 IFC(SetTemplateBinding(pdpTarget, pdpSource));
@@ -1219,7 +1241,10 @@ _Check_return_ HRESULT CContentPresenter::CreateDefaultContent(
 
     if (pCore)
     {
-        IFC(FxCallbacks::ContentPresenter_BindDefaultTextBlock(pTextBlock, pDisplayMemberPath));
+        IFC(FxCallbacks::ContentPresenter_BindDefaultTextBlock(
+            pTextBlock,
+            pDisplayMemberPath,
+            m_strContentStringFormat.IsNullOrEmpty() ? nullptr : &m_strContentStringFormat));
     }
 
     m_contentPresenterUsingDefaultTemplate = true;

@@ -119,10 +119,12 @@ _Check_return_ HRESULT CItemsControl::SetValue(_In_ const SetValueParams& args)
         // conditions of invalidation ItemsHost:
         // 1. Set new ItemTemplate
         // 2. Set new DisplayMemberPath
-        // 3. Set IsItemsHostInvalid to TRUE
+        // 3. Set new ItemStringFormat
+        // 4. Set IsItemsHostInvalid to TRUE
         bool shouldInvalidateItemsHost =
             args.m_pDP->GetIndex() == KnownPropertyIndex::ItemsControl_ItemTemplate ||
             args.m_pDP->GetIndex() == KnownPropertyIndex::ItemsControl_DisplayMemberPath ||
+            args.m_pDP->GetIndex() == KnownPropertyIndex::ItemsControl_ItemStringFormat ||
             (args.m_pDP->GetIndex() == KnownPropertyIndex::ItemsControl_IsItemsHostInvalid && args.m_value.AsBool());
 
         // Call the default SetValue implementation. It might change IsItemsHostInvalid property

@@ -1505,6 +1505,15 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty VerticalContentAlignmentProperty{ get; };
         overridable void OnContentTemplateChanged(Microsoft.UI.Xaml.DataTemplate oldContentTemplate, Microsoft.UI.Xaml.DataTemplate newContentTemplate);
         overridable void OnContentTemplateSelectorChanged(Microsoft.UI.Xaml.Controls.DataTemplateSelector oldContentTemplateSelector, Microsoft.UI.Xaml.Controls.DataTemplateSelector newContentTemplateSelector);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IContentPresenterStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IContentPresenterFeature_ExperimentalApi")]
+        {
+            String ContentStringFormat;
+            static Microsoft.UI.Xaml.DependencyProperty ContentStringFormatProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
@@ -1811,6 +1820,15 @@ namespace Microsoft.UI.Xaml.Controls
         overridable void OnContentChanged(Object oldContent, Object newContent);
         overridable void OnContentTemplateChanged(Microsoft.UI.Xaml.DataTemplate oldContentTemplate, Microsoft.UI.Xaml.DataTemplate newContentTemplate);
         overridable void OnContentTemplateSelectorChanged(Microsoft.UI.Xaml.Controls.DataTemplateSelector oldContentTemplateSelector, Microsoft.UI.Xaml.Controls.DataTemplateSelector newContentTemplateSelector);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IContentControlStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IContentControlFeature_ExperimentalApi")]
+        {
+            String ContentStringFormat;
+            static Microsoft.UI.Xaml.DependencyProperty ContentStringFormatProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
@@ -1895,6 +1913,15 @@ namespace Microsoft.UI.Xaml.Controls
         overridable void OnItemTemplateChanged(Microsoft.UI.Xaml.DataTemplate oldItemTemplate, Microsoft.UI.Xaml.DataTemplate newItemTemplate);
         overridable void OnItemTemplateSelectorChanged(Microsoft.UI.Xaml.Controls.DataTemplateSelector oldItemTemplateSelector, Microsoft.UI.Xaml.Controls.DataTemplateSelector newItemTemplateSelector);
         overridable void OnGroupStyleSelectorChanged(Microsoft.UI.Xaml.Controls.GroupStyleSelector oldGroupStyleSelector, Microsoft.UI.Xaml.Controls.GroupStyleSelector newGroupStyleSelector);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IItemsControlStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IItemsControlFeature_ExperimentalApi")]
+        {
+            String ItemStringFormat;
+            static Microsoft.UI.Xaml.DependencyProperty ItemStringFormatProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 3)]

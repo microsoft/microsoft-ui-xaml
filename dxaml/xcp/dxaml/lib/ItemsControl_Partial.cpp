@@ -918,12 +918,14 @@ _Check_return_ HRESULT ItemsControl::ClearContainerForItemOverrideImpl(
                 pContentPresenter = static_cast<ContentPresenter*>(pElement);
                 IFC(pContentPresenter->put_ContentTemplate(NULL));
                 IFC(pContentPresenter->put_ContentTemplateSelector(NULL));
+                IFC(pContentPresenter->put_ContentStringFormat(NULL));
             }
             else if (ctl::is<IContentControl>(pElement))
             {
                 pContentControl = static_cast<ContentControl*>(pElement);
                 IFC(pContentControl->put_ContentTemplate(NULL));
                 IFC(pContentControl->put_ContentTemplateSelector(NULL));
+                IFC(pContentControl->put_ContentStringFormat(NULL));
             }
         }
     }
@@ -973,6 +975,7 @@ _Check_return_ HRESULT ItemsControl::PrepareContainerForItemOverrideImpl(
     ctl::ComPtr<IDataTemplate> spItemTemplate;
     ctl::ComPtr<IDataTemplateSelector> spItemTemplateSelector;
     wrl_wrappers::HString strDisplayMemberPath;
+    wrl_wrappers::HString strItemStringFormat;
     ctl::ComPtr<DisplayMemberTemplate> spDisplayMemberTemplate;
     bool skipExpensivePrepareWork = false;
 
@@ -1017,6 +1020,7 @@ _Check_return_ HRESULT ItemsControl::PrepareContainerForItemOverrideImpl(
         IFC(get_ItemTemplate(&spItemTemplate));
         IFC(get_ItemTemplateSelector(&spItemTemplateSelector));
         IFC(get_DisplayMemberPath(strDisplayMemberPath.GetAddressOf()));
+        IFC(get_ItemStringFormat(strItemStringFormat.GetAddressOf()));
 
         // TODO: Report Error Resx.ItemsControls_CannotSetItemTemplateAndDisplayMemberPathSimultaneously
         // Bug#95997
@@ -1052,6 +1056,7 @@ _Check_return_ HRESULT ItemsControl::PrepareContainerForItemOverrideImpl(
                 IFC(pContentPresenter->put_Content(item));
                 IFC(pContentPresenter->put_ContentTemplate(spItemTemplate.Get()));
                 IFC(pContentPresenter->put_ContentTemplateSelector(spItemTemplateSelector.Get()));
+                IFC(pContentPresenter->put_ContentStringFormat(strItemStringFormat.Get()));
             }
         }
         else
@@ -1089,6 +1094,7 @@ _Check_return_ HRESULT ItemsControl::PrepareContainerForItemOverrideImpl(
             {
                 IFC(pContentControl->put_ContentTemplate(spItemTemplate.Get()));
                 IFC(pContentControl->put_ContentTemplateSelector(spItemTemplateSelector.Get()));
+                IFC(pContentControl->put_ContentStringFormat(strItemStringFormat.Get()));
             }
         }
     }

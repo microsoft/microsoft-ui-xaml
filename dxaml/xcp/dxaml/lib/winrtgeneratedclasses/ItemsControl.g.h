@@ -14,8 +14,27 @@
 #include "Control.g.h"
 #include "IContainerRecyclingContext.g.h"
 #include "IGroupHeaderMapping.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __ItemsControl_GUID "efe0d15e-beaa-4da1-9ddd-91a40dae27d5"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IItemsControlFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IItemsControlFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_ItemStringFormat)(_Out_ HSTRING* pValue) override { return This()->get_ItemStringFormat(pValue); }
+        IFACEMETHOD(put_ItemStringFormat)(_In_opt_ HSTRING value) override { return This()->put_ItemStringFormat(value); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -39,6 +58,9 @@ namespace DirectUI
         , public ABI::Microsoft::UI::Xaml::Controls::IItemContainerMapping
         , public DirectUI::IContainerRecyclingContext
         , public DirectUI::IGroupHeaderMapping
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IItemsControlFeature_ExperimentalApi, ItemsControlGenerated >
+#endif
     {
         friend class DirectUI::ItemsControl;
 
@@ -50,6 +72,9 @@ namespace DirectUI
             INTERFACE_ENTRY(ItemsControlGenerated, ABI::Microsoft::UI::Xaml::Controls::IItemContainerMapping)
             INTERFACE_ENTRY(ItemsControlGenerated, DirectUI::IContainerRecyclingContext)
             INTERFACE_ENTRY(ItemsControlGenerated, DirectUI::IGroupHeaderMapping)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(ItemsControlGenerated, ABI::Microsoft::UI::Xaml::Controls::IItemsControlFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(ItemsControlGenerated, DirectUI::Control)
 
     public:
@@ -93,6 +118,8 @@ namespace DirectUI
         IFACEMETHOD(get_ItemsPanelRoot)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IPanel** ppValue) override;
         IFACEMETHOD(get_ItemsSource)(_Outptr_result_maybenull_ IInspectable** ppValue) override;
         IFACEMETHOD(put_ItemsSource)(_In_opt_ IInspectable* pValue) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_ItemStringFormat(_Out_ HSTRING* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_ItemStringFormat(_In_opt_ HSTRING value);
         IFACEMETHOD(get_ItemTemplate)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue) override;
         IFACEMETHOD(put_ItemTemplate)(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue) override;
         IFACEMETHOD(get_ItemTemplateSelector)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector** ppValue) override;
@@ -161,10 +188,16 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IItemsControlFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IItemsControlStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::IItemsControlStaticsFeature_ExperimentalApi
+#endif
     {
         BEGIN_INTERFACE_MAP(ItemsControlFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(ItemsControlFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsControlFactory)
             INTERFACE_ENTRY(ItemsControlFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsControlStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(ItemsControlFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsControlStaticsFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(ItemsControlFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
@@ -180,6 +213,7 @@ namespace DirectUI
         IFACEMETHOD(get_ItemTemplateSelectorProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_ItemsPanelProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_DisplayMemberPathProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_ItemStringFormatProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
         
         
         IFACEMETHOD(get_ItemContainerStyleProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;

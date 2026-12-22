@@ -167,6 +167,7 @@ private:
 public:
     CTransitionCollection* m_pContentTransitions = nullptr; // This property appears to be used too frequently to benefit from sparsifying
     CDataTemplate* m_pContentTemplate = nullptr;
+    xstring_ptr m_strContentStringFormat;
 
 private:
     CValue m_content;

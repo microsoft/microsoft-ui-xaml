@@ -3504,6 +3504,9 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        ContentPresenter_ContentStringFormat = 2492,
+        ContentControl_ContentStringFormat = 2493,
+        ItemsControl_ItemStringFormat = 2494,
     }
 
     // Define the stable XBF event indices
@@ -5585,6 +5588,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.ContentPresenter_BorderThickness, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ContentPresenter.BorderThickness", StableXbfTypeIndex.Thickness, StableXbfTypeIndex.ContentPresenter, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ContentPresenter_CharacterSpacing, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ContentPresenter.CharacterSpacing", StableXbfTypeIndex.Int32, StableXbfTypeIndex.ContentPresenter, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ContentPresenter_Content, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ContentPresenter.Content", StableXbfTypeIndex.Object, StableXbfTypeIndex.ContentPresenter, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ContentPresenter_ContentStringFormat, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ContentPresenter.ContentStringFormat", StableXbfTypeIndex.String, StableXbfTypeIndex.ContentPresenter, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ContentPresenter_ContentTemplate, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ContentPresenter.ContentTemplate", StableXbfTypeIndex.DataTemplate, StableXbfTypeIndex.ContentPresenter, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ContentPresenter_ContentTemplateSelector, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ContentPresenter.ContentTemplateSelector", StableXbfTypeIndex.DataTemplateSelector, StableXbfTypeIndex.ContentPresenter, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ContentPresenter_ContentTransitions, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ContentPresenter.ContentTransitions", StableXbfTypeIndex.TransitionCollection, StableXbfTypeIndex.ContentPresenter, XamlPropertyFlags.IsVisualTreeProperty) },
@@ -6046,6 +6050,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.CommandingContainer_CommandingContainer, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CommandingContainer.CommandingContainer", StableXbfTypeIndex.CommandingContainer, StableXbfTypeIndex.CommandingContainer, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.CommandingContainer_CommandingTarget, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CommandingContainer.CommandingTarget", StableXbfTypeIndex.DependencyObject, StableXbfTypeIndex.CommandingContainer, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ContentControl_Content, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ContentControl.Content", StableXbfTypeIndex.Object, StableXbfTypeIndex.ContentControl, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ContentControl_ContentStringFormat, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ContentControl.ContentStringFormat", StableXbfTypeIndex.String, StableXbfTypeIndex.ContentControl, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ContentControl_ContentTemplate, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ContentControl.ContentTemplate", StableXbfTypeIndex.DataTemplate, StableXbfTypeIndex.ContentControl, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ContentControl_ContentTemplateSelector, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ContentControl.ContentTemplateSelector", StableXbfTypeIndex.DataTemplateSelector, StableXbfTypeIndex.ContentControl, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ContentControl_ContentTransitions, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ContentControl.ContentTransitions", StableXbfTypeIndex.TransitionCollection, StableXbfTypeIndex.ContentControl, XamlPropertyFlags.IsVisualTreeProperty) },
@@ -6129,6 +6134,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.ItemsControl_ItemsHost, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.ItemsHost", StableXbfTypeIndex.Panel, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.ItemsControl_ItemsPanel, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.ItemsPanel", StableXbfTypeIndex.ItemsPanelTemplate, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.ItemsControl_ItemsSource, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.ItemsSource", StableXbfTypeIndex.Object, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ItemsControl_ItemStringFormat, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.ItemStringFormat", StableXbfTypeIndex.String, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ItemsControl_ItemTemplate, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.ItemTemplate", StableXbfTypeIndex.DataTemplate, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ItemsControl_ItemTemplateSelector, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ItemsControl.ItemTemplateSelector", StableXbfTypeIndex.DataTemplateSelector, StableXbfTypeIndex.ItemsControl, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Line_X1, new XamlPropertyInfo("Microsoft.UI.Xaml.Shapes.Line.X1", StableXbfTypeIndex.Double, StableXbfTypeIndex.Line, XamlPropertyFlags.None) },

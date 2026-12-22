@@ -152,10 +152,12 @@ static_assert(sizeof(CCompositeTransform3D::m_rScaleZ) == sizeof(float), "Incorr
 static_assert(sizeof(CCompositeTransform3D::m_rTranslateX) == sizeof(float), "Incorrect size for CCompositeTransform3D::m_rTranslateX");
 static_assert(sizeof(CCompositeTransform3D::m_rTranslateY) == sizeof(float), "Incorrect size for CCompositeTransform3D::m_rTranslateY");
 static_assert(sizeof(CCompositeTransform3D::m_rTranslateZ) == sizeof(float), "Incorrect size for CCompositeTransform3D::m_rTranslateZ");
+static_assert(sizeof(CContentControl::m_strContentStringFormat) == sizeof(xstring_ptr), "Incorrect size for CContentControl::m_strContentStringFormat");
 static_assert(sizeof(CContentControl::m_pContentTemplate) == sizeof(nullptr_t), "Incorrect size for CContentControl::m_pContentTemplate");
 static_assert(sizeof(CContentControl::m_pContentTransitions) == sizeof(nullptr_t), "Incorrect size for CContentControl::m_pContentTransitions");
 static_assert(sizeof(CContentControl::m_pSelectedContentTemplate) == sizeof(nullptr_t), "Incorrect size for CContentControl::m_pSelectedContentTemplate");
 static_assert(sizeof(CContentPresenter::m_pTextFormatting->m_nCharacterSpacing) == sizeof(int32_t), "Incorrect size for CContentPresenter::m_pTextFormatting->m_nCharacterSpacing");
+static_assert(sizeof(CContentPresenter::m_strContentStringFormat) == sizeof(xstring_ptr), "Incorrect size for CContentPresenter::m_strContentStringFormat");
 static_assert(sizeof(CContentPresenter::m_pContentTemplate) == sizeof(nullptr_t), "Incorrect size for CContentPresenter::m_pContentTemplate");
 static_assert(sizeof(CContentPresenter::m_pContentTransitions) == sizeof(nullptr_t), "Incorrect size for CContentPresenter::m_pContentTransitions");
 static_assert(sizeof(CContentPresenter::m_pTextFormatting->m_pFontFamily) == sizeof(nullptr_t), "Incorrect size for CContentPresenter::m_pTextFormatting->m_pFontFamily");
@@ -317,6 +319,7 @@ static_assert(sizeof(CItemsControl::m_bItemsHostInvalid) == sizeof(bool), "Incor
 static_assert(sizeof(CItemsControl::m_pItemContainerTransitions) == sizeof(nullptr_t), "Incorrect size for CItemsControl::m_pItemContainerTransitions");
 static_assert(sizeof(CItemsControl::m_pItemsHost) == sizeof(nullptr_t), "Incorrect size for CItemsControl::m_pItemsHost");
 static_assert(sizeof(CItemsControl::m_pItemsPanelTemplate) == sizeof(nullptr_t), "Incorrect size for CItemsControl::m_pItemsPanelTemplate");
+static_assert(sizeof(CItemsControl::m_strItemStringFormat) == sizeof(xstring_ptr), "Incorrect size for CItemsControl::m_strItemStringFormat");
 static_assert(sizeof(CItemsControl::m_pItemTemplate) == sizeof(nullptr_t), "Incorrect size for CItemsControl::m_pItemTemplate");
 static_assert(sizeof(CItemsPresenter::m_pItemsPanelTemplate) == sizeof(nullptr_t), "Incorrect size for CItemsPresenter::m_pItemsPanelTemplate");
 static_assert(sizeof(CItemsPresenter::m_padding) == sizeof(XTHICKNESS), "Incorrect size for CItemsPresenter::m_padding");
@@ -12263,6 +12266,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Controls.ContentPresenter.ContentStringFormat
+    {
+        (METHODPFN)OFFSET(CContentPresenter, m_strContentStringFormat), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Controls.ContentPresenter.ContentTemplate
     {
         (METHODPFN)OFFSET(CContentPresenter, m_pContentTemplate), // Offset. Cast to METHODPFN to force it into the union.
@@ -15490,6 +15500,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Controls.ContentControl.ContentStringFormat
+    {
+        (METHODPFN)OFFSET(CContentControl, m_strContentStringFormat), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Controls.ContentControl.ContentTemplate
     {
         (METHODPFN)OFFSET(CContentControl, m_pContentTemplate), // Offset. Cast to METHODPFN to force it into the union.
@@ -16067,6 +16084,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     // Microsoft.UI.Xaml.Controls.ItemsControl.ItemsSource
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.ItemsControl.ItemStringFormat
+    {
+        (METHODPFN)OFFSET(CItemsControl, m_strItemStringFormat), // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset

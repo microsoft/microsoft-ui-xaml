@@ -4514,6 +4514,9 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::ContentPresenter_ContentStringFormat,
+        KnownPropertyIndex::ContentControl_ContentStringFormat,
+        KnownPropertyIndex::ItemsControl_ItemStringFormat,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -5339,6 +5342,7 @@ namespace Parser
         StableXbfPropertyIndex::ContentPresenter_BorderThickness,
         StableXbfPropertyIndex::ContentPresenter_CharacterSpacing,
         StableXbfPropertyIndex::ContentPresenter_Content,
+        StableXbfPropertyIndex::ContentPresenter_ContentStringFormat,
         StableXbfPropertyIndex::ContentPresenter_ContentTemplate,
         StableXbfPropertyIndex::ContentPresenter_ContentTemplateSelector,
         StableXbfPropertyIndex::ContentPresenter_ContentTransitions,
@@ -5800,6 +5804,7 @@ namespace Parser
         StableXbfPropertyIndex::CommandingContainer_CommandingContainer,
         StableXbfPropertyIndex::CommandingContainer_CommandingTarget,
         StableXbfPropertyIndex::ContentControl_Content,
+        StableXbfPropertyIndex::ContentControl_ContentStringFormat,
         StableXbfPropertyIndex::ContentControl_ContentTemplate,
         StableXbfPropertyIndex::ContentControl_ContentTemplateSelector,
         StableXbfPropertyIndex::ContentControl_ContentTransitions,
@@ -5883,6 +5888,7 @@ namespace Parser
         StableXbfPropertyIndex::ItemsControl_ItemsHost,
         StableXbfPropertyIndex::ItemsControl_ItemsPanel,
         StableXbfPropertyIndex::ItemsControl_ItemsSource,
+        StableXbfPropertyIndex::ItemsControl_ItemStringFormat,
         StableXbfPropertyIndex::ItemsControl_ItemTemplate,
         StableXbfPropertyIndex::ItemsControl_ItemTemplateSelector,
         StableXbfPropertyIndex::Line_X1,

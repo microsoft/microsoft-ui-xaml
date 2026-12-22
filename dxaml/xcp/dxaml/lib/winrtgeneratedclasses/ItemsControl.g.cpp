@@ -58,6 +58,12 @@ HRESULT DirectUI::ItemsControlGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
     {
         *ppObject = static_cast<DirectUI::IGroupHeaderMapping*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IItemsControlFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IItemsControlFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::Control::QueryInterfaceImpl(iid, ppObject));
@@ -189,6 +195,15 @@ IFACEMETHODIMP DirectUI::ItemsControlGenerated::put_ItemsSource(_In_opt_ IInspec
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemsSource, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ItemsControlGenerated::get_ItemStringFormat(_Out_ HSTRING* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemStringFormat, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ItemsControlGenerated::put_ItemStringFormat(_In_opt_ HSTRING value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemStringFormat, value));
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_ItemTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
@@ -896,6 +911,12 @@ HRESULT DirectUI::ItemsControlFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IItemsControlStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IItemsControlStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IItemsControlStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
     else
     {
         RRETURN(ctl::BetterAggregableCoreObjectActivationFactory::QueryInterfaceImpl(iid, ppObject));
@@ -952,6 +973,10 @@ IFACEMETHODIMP DirectUI::ItemsControlFactory::get_ItemsPanelProperty(_Out_ ABI::
 IFACEMETHODIMP DirectUI::ItemsControlFactory::get_DisplayMemberPathProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_DisplayMemberPath, ppValue));
+}
+IFACEMETHODIMP DirectUI::ItemsControlFactory::get_ItemStringFormatProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemStringFormat, ppValue));
 }
 
 

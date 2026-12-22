@@ -78,6 +78,7 @@ public:
     CValue m_content;
     CDataTemplate* m_pContentTemplate;  // Not really used by ContentControl it is just something for ContentPresenter to bind to.
     CDataTemplate* m_pSelectedContentTemplate;  // Not really used by ContentControl it is just something for ContentPresenter to bind to.
+    xstring_ptr m_strContentStringFormat;
 
     //Minor hack: ListViewItems and GridViewItems support a special kind of rendering known as "chrome".
     // Ideally we'd define a chain of core types all the way up to ListViewBaseItem and store this field

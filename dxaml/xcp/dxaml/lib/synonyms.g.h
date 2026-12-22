@@ -301,6 +301,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IContainerContentChangingEventArgs IContainerContentChangingEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::IContentControl IContentControl;
     typedef ABI::Microsoft::UI::Xaml::Controls::IContentControlOverrides IContentControlOverrides;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IContentControlFeature_ExperimentalApi IContentControlFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IContentDialog IContentDialog;
     typedef ABI::Microsoft::UI::Xaml::Controls::IContentDialogButtonClickDeferral IContentDialogButtonClickDeferral;
     typedef ABI::Microsoft::UI::Xaml::Controls::IContentDialogButtonClickEventArgs IContentDialogButtonClickEventArgs;
@@ -310,6 +311,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IContentDialogOpenedEventArgs IContentDialogOpenedEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::IContentPresenter IContentPresenter;
     typedef ABI::Microsoft::UI::Xaml::Controls::IContentPresenterOverrides IContentPresenterOverrides;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IContentPresenterFeature_ExperimentalApi IContentPresenterFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IContextMenuEventArgs IContextMenuEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::IControl IControl;
     typedef ABI::Microsoft::UI::Xaml::Controls::IControlOverrides IControlOverrides;
@@ -382,6 +384,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemContainerGenerator IItemContainerGenerator;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsControl IItemsControl;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsControlOverrides IItemsControlOverrides;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IItemsControlFeature_ExperimentalApi IItemsControlFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsPanelTemplate IItemsPanelTemplate;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsPresenter IItemsPresenter;
     typedef ABI::Microsoft::UI::Xaml::Controls::IItemsStackPanel IItemsStackPanel;

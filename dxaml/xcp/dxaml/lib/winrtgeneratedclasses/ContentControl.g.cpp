@@ -43,6 +43,12 @@ HRESULT DirectUI::ContentControlGenerated::QueryInterfaceImpl(_In_ REFIID iid, _
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IContentControlPrivate*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IContentControlFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IContentControlFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::Control::QueryInterfaceImpl(iid, ppObject));
@@ -61,6 +67,15 @@ IFACEMETHODIMP DirectUI::ContentControlGenerated::put_Content(_In_opt_ IInspecta
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentControl_Content, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ContentControlGenerated::get_ContentStringFormat(_Out_ HSTRING* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentControl_ContentStringFormat, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ContentControlGenerated::put_ContentStringFormat(_In_opt_ HSTRING value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentControl_ContentStringFormat, value));
 }
 IFACEMETHODIMP DirectUI::ContentControlGenerated::get_ContentTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
@@ -280,6 +295,12 @@ HRESULT DirectUI::ContentControlFactory::QueryInterfaceImpl(_In_ REFIID iid, _Ou
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IContentControlStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IContentControlStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IContentControlStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
     else
     {
         RRETURN(ctl::BetterAggregableCoreObjectActivationFactory::QueryInterfaceImpl(iid, ppObject));
@@ -327,6 +348,10 @@ IFACEMETHODIMP DirectUI::ContentControlFactory::get_ContentTemplateProperty(_Out
 IFACEMETHODIMP DirectUI::ContentControlFactory::get_ContentTemplateSelectorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentControl_ContentTemplateSelector, ppValue));
+}
+IFACEMETHODIMP DirectUI::ContentControlFactory::get_ContentStringFormatProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentControl_ContentStringFormat, ppValue));
 }
 
 IFACEMETHODIMP DirectUI::ContentControlFactory::get_ContentTransitionsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)

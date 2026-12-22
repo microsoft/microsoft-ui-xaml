@@ -14,8 +14,27 @@
 #include "FrameworkElement.g.h"
 #include "CornerRadius.g.h"
 #include "Thickness.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __ContentPresenter_GUID "bf8bb5e1-5ff4-437b-a2a3-8bdc6a64544b"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IContentPresenterFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IContentPresenterFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_ContentStringFormat)(_Out_ HSTRING* pValue) override { return This()->get_ContentStringFormat(pValue); }
+        IFACEMETHOD(put_ContentStringFormat)(_In_opt_ HSTRING value) override { return This()->put_ContentStringFormat(value); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -31,6 +50,9 @@ namespace DirectUI
         public DirectUI::FrameworkElement
         , public ABI::Microsoft::UI::Xaml::Controls::IContentPresenter
         , public ABI::Microsoft::UI::Xaml::Controls::IContentPresenterOverrides
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IContentPresenterFeature_ExperimentalApi, ContentPresenterGenerated >
+#endif
     {
         friend class DirectUI::ContentPresenter;
 
@@ -39,6 +61,9 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(ContentPresenterGenerated, DirectUI::FrameworkElement)
             INTERFACE_ENTRY(ContentPresenterGenerated, ABI::Microsoft::UI::Xaml::Controls::IContentPresenter)
             INTERFACE_ENTRY(ContentPresenterGenerated, ABI::Microsoft::UI::Xaml::Controls::IContentPresenterOverrides)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(ContentPresenterGenerated, ABI::Microsoft::UI::Xaml::Controls::IContentPresenterFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(ContentPresenterGenerated, DirectUI::FrameworkElement)
 
     public:
@@ -72,6 +97,8 @@ namespace DirectUI
         IFACEMETHOD(put_CharacterSpacing)(INT value) override;
         IFACEMETHOD(get_Content)(_Outptr_result_maybenull_ IInspectable** ppValue) override;
         IFACEMETHOD(put_Content)(_In_opt_ IInspectable* pValue) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_ContentStringFormat(_Out_ HSTRING* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_ContentStringFormat(_In_opt_ HSTRING value);
         IFACEMETHOD(get_ContentTemplate)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue) override;
         IFACEMETHOD(put_ContentTemplate)(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue) override;
         IFACEMETHOD(get_ContentTemplateSelector)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector** ppValue) override;
@@ -147,10 +174,16 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IContentPresenterFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IContentPresenterStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::IContentPresenterStaticsFeature_ExperimentalApi
+#endif
     {
         BEGIN_INTERFACE_MAP(ContentPresenterFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(ContentPresenterFactory, ABI::Microsoft::UI::Xaml::Controls::IContentPresenterFactory)
             INTERFACE_ENTRY(ContentPresenterFactory, ABI::Microsoft::UI::Xaml::Controls::IContentPresenterStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(ContentPresenterFactory, ABI::Microsoft::UI::Xaml::Controls::IContentPresenterStaticsFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(ContentPresenterFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
@@ -163,6 +196,7 @@ namespace DirectUI
         IFACEMETHOD(get_ContentProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_ContentTemplateProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_ContentTemplateSelectorProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_ContentStringFormatProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
         
         IFACEMETHOD(get_ContentTransitionsProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_FontSizeProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;

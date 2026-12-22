@@ -82,6 +82,9 @@ public:
     // The path into the ItemsSource of the item to be displayed
     xstring_ptr             m_strDisplayMemberPath;
 
+    // The composite string format applied to each item when no ItemTemplate is specified
+    xstring_ptr             m_strItemStringFormat;
+
     // The template that knows how to create the ItemHost panel.
     CItemsPanelTemplate*    m_pItemsPanelTemplate   = nullptr;
 

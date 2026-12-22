@@ -247,7 +247,7 @@ namespace FxCallbacks
 
     _Check_return_ HRESULT ContentControl_OnContentChanged(_In_ CDependencyObject* nativeTarget, _In_ CValue* oldContentValue, _In_ CValue* newContentValue, _In_opt_ IInspectable* pValueOuter);
 
-    _Check_return_ HRESULT ContentPresenter_BindDefaultTextBlock(_In_ CTextBlock* pTextBlock, _In_opt_ const xstring_ptr* pstrBindingPath);
+    _Check_return_ HRESULT ContentPresenter_BindDefaultTextBlock(_In_ CTextBlock* pTextBlock, _In_opt_ const xstring_ptr* pstrBindingPath, _In_opt_ const xstring_ptr* pstrContentStringFormat);
 
     _Check_return_ HRESULT ContentPresenter_OnChildrenCleared(_In_ CDependencyObject* nativeTarget);
 

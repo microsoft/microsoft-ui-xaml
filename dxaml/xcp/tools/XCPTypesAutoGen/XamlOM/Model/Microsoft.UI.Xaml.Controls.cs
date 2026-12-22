@@ -4168,6 +4168,7 @@ namespace Microsoft.UI.Xaml.Controls
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IGroupHeaderMapping))]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IContainerRecyclingContext))]
     [Guids(ClassGuid = "efe0d15e-beaa-4da1-9ddd-91a40dae27d5")]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     public class ItemsControl
      : Microsoft.UI.Xaml.Controls.Control
     {
@@ -4215,6 +4216,15 @@ namespace Microsoft.UI.Xaml.Controls
         [NativeStorageType(ValueType.valueString)]
         [OffsetFieldName("m_strDisplayMemberPath")]
         public Windows.Foundation.String DisplayMemberPath
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [NativeStorageType(ValueType.valueString)]
+        [OffsetFieldName("m_strItemStringFormat")]
+        public Windows.Foundation.String ItemStringFormat
         {
             get;
             set;
@@ -5762,6 +5772,7 @@ namespace Microsoft.UI.Xaml.Controls
     [ContentProperty("Content")]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IContentControlPrivate))]
     [Guids(ClassGuid = "5a0b869f-3144-4ee6-bea5-9fa5f4ba5009")]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     public class ContentControl
      : Microsoft.UI.Xaml.Controls.Control
     {
@@ -5786,6 +5797,16 @@ namespace Microsoft.UI.Xaml.Controls
 
         [TypeTable(IsExcludedFromCore = true)]
         public Microsoft.UI.Xaml.Controls.DataTemplateSelector ContentTemplateSelector
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [PropertyFlags(AffectsMeasure = true)]
+        [NativeStorageType(ValueType.valueString)]
+        [OffsetFieldName("m_strContentStringFormat")]
+        public Windows.Foundation.String ContentStringFormat
         {
             get;
             set;
@@ -5846,6 +5867,7 @@ namespace Microsoft.UI.Xaml.Controls
     [ContentProperty("Content")]
     [ClassFlags(IsPublicInSL4 = true)]
     [Guids(ClassGuid = "bf8bb5e1-5ff4-437b-a2a3-8bdc6a64544b")]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     public class ContentPresenter
      : Microsoft.UI.Xaml.FrameworkElement
     {
@@ -5870,6 +5892,16 @@ namespace Microsoft.UI.Xaml.Controls
 
         [TypeTable(IsExcludedFromCore = true)]
         public Microsoft.UI.Xaml.Controls.DataTemplateSelector ContentTemplateSelector
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [PropertyFlags(AffectsMeasure = true)]
+        [NativeStorageType(ValueType.valueString)]
+        [OffsetFieldName("m_strContentStringFormat")]
+        public Windows.Foundation.String ContentStringFormat
         {
             get;
             set;

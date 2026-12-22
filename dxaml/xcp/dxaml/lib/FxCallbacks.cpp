@@ -941,8 +941,8 @@ namespace FxCallbacks
     _Check_return_ HRESULT ContentControl_OnContentChanged(_In_ CDependencyObject* nativeTarget, _In_ CValue* oldContentValue, _In_ CValue* newContentValue, _In_opt_ IInspectable* pValueOuter)
         { return DirectUI::ContentControl::OnContentChangedCallback(nativeTarget, oldContentValue, newContentValue, pValueOuter); }
 
-    _Check_return_ HRESULT ContentPresenter_BindDefaultTextBlock(_In_ CTextBlock* pTextBlock, _In_opt_ const xstring_ptr* pstrBindingPath)
-        { return DirectUI::ContentPresenter::BindDefaultTextBlock(pTextBlock, pstrBindingPath); }
+    _Check_return_ HRESULT ContentPresenter_BindDefaultTextBlock(_In_ CTextBlock* pTextBlock, _In_opt_ const xstring_ptr* pstrBindingPath, _In_opt_ const xstring_ptr* pstrContentStringFormat)
+        { return DirectUI::ContentPresenter::BindDefaultTextBlock(pTextBlock, pstrBindingPath, pstrContentStringFormat); }
 
     _Check_return_ HRESULT ContentPresenter_OnChildrenCleared(_In_ CDependencyObject* nativeTarget)
         { return DirectUI::ContentPresenter::OnChildrenCleared(nativeTarget); }
