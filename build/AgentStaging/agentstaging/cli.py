@@ -955,7 +955,7 @@ def cmd_dashboard_publish(args):
             print(f"===== {name}\n{text}\n")
         return 0
     http = _Http({"Authorization": f"Bearer {ado_token}", "Accept": "application/json"})
-    result = dashboard_ado.publish(http, project_url, args.dashboard_id, sections)
+    result = dashboard_ado.publish(http, project_url, args.dashboard_id, sections, args.dashboard_team)
     print(f"published {len(sections)} sections; status {snapshot['status']}; dashboard eTag {result.get('eTag')}")
     return 0
 
@@ -1483,6 +1483,8 @@ def build_parser():
     p.add_argument("--dashboard-id", default=os.environ.get("STAGING_DASHBOARD_ID", ""))
     p.add_argument("--ado-url", default="", help="https://dev.azure.com/<org>/<project> (default: this pipeline's)")
     p.add_argument("--tracking-issue", default=os.environ.get("STAGING_TRACKING_ISSUE", ""))
+    p.add_argument("--dashboard-team", default=os.environ.get("STAGING_DASHBOARD_TEAM", ""),
+                   help="team that owns the dashboard (empty: a project dashboard)")
     p.set_defaults(func=cmd_dashboard_publish)
     p = sub.add_parser("rank-suspects"); p.add_argument("--input", required=True); p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_rank_suspects)

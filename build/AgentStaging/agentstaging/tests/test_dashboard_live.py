@@ -108,6 +108,13 @@ class RunTests(unittest.TestCase):
         pause = {"at": "2026-12-22T09:00:00Z", "command": "/staging pause maintenance"}
         self.assertEqual(staging_status(True, [stalled], {}, [resume, pause]), "stalled")
 
+    def test_a_newer_run_that_planned_to_validate_ends_the_stall(self):
+        stalled = dict(summarize_run(build(), stages(build="succeeded"), {"result": "fail", "failureType": "test"}),
+                       stalled=True)
+        running = summarize_run(build(id=2, status="inProgress", result=None, finishTime=None,
+                                      queueTime="2026-12-22T09:02:00Z"))
+        self.assertEqual(staging_status(True, [running, stalled], {"run": True, "reason": "forced"}), "frozen")
+
     def test_trend_buckets_by_ist_day(self):
         runs = [
             summarize_run(build(queueTime="2026-12-21T19:00:00Z"), stages(build="succeeded"),

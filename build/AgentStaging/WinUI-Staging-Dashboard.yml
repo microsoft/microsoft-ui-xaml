@@ -4,7 +4,7 @@
 # WinUI-Staging-Dashboard (WI-55): every 30 minutes, renders live staging status (GitHub, Azure DevOps runs and git)
 # into the Azure DevOps "WinUI agentic signoff staging" dashboard with `agentstaging dashboard-publish`. Read-only apart from the
 # dashboard: the build service identity needs Edit on that dashboard, Read on the staging pipelines and Reader on the
-# agent pools. Variable group AgentStaging-Secrets supplies STAGING_DASHBOARD_ID and STAGING_TRACKING_ISSUE.
+# agent pools. Variable group AgentStaging-Secrets supplies STAGING_DASHBOARD_ID, STAGING_DASHBOARD_TEAM and STAGING_TRACKING_ISSUE.
 
 trigger: none
 pr: none
@@ -39,6 +39,7 @@ jobs:
       needsTeams: false
       extraEnv:
         STAGING_DASHBOARD_ID: $(STAGING_DASHBOARD_ID)
+        STAGING_DASHBOARD_TEAM: $(STAGING_DASHBOARD_TEAM)
         STAGING_TRACKING_ISSUE: $(STAGING_TRACKING_ISSUE)
       scripts:
       - displayName: 'agentstaging dashboard-publish'

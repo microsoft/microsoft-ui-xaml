@@ -148,6 +148,7 @@ New variable group **`AgentStaging-Secrets`** (no existing variable group is use
 | `STAGING_*_PIPELINE_ID` (5) | no | Definition ids of Validation, SyncMain, Promotion, Culprit, Revert |
 | `ADO_DEFAULT_ASSIGNEE` | no | Default ADO task assignee |
 | `STAGING_DASHBOARD_ID` | no | Azure DevOps dashboard that `WinUI-Staging-Dashboard` publishes to |
+| `STAGING_DASHBOARD_TEAM` | no | Team that owns that dashboard (a team dashboard lists under the team; empty for a project dashboard) |
 | `STAGING_TRACKING_ISSUE` | no | GitHub issue number whose slash-command comments the dashboard lists as overrides |
 
 Variable group **`AgentStaging-ValidationLock`**: empty, with an Exclusive Lock check. Build pipelines also use the

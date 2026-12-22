@@ -161,6 +161,8 @@ def staging_status(frozen, runs, plan, overrides=()):
     `/staging pause` posted after that run is the newer state, since no run has observed it yet."""
     validated = [r for r in runs if r["outcome"] not in ("skipped", "running", "cancelled")]
     stalled = "stalled" in (plan or {}).get("reason", "") or bool(validated and validated[0].get("stalled"))
+    if (plan or {}).get("run") or (runs and runs[0]["outcome"] == "running"):
+        stalled = False  # the newest run's Plan went ahead, so the pipeline is no longer stalled
     observed = max(runs[0]["queuedAt"] if runs else "", validated[0]["finishedAt"] if validated else "")
     resumed, paused = _last_command(overrides, "/staging resume"), _last_command(overrides, "/staging pause")
     if paused > observed and paused > resumed:

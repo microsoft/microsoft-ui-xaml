@@ -655,9 +655,11 @@ def plan_widgets(existing, sections):
     return widgets
 
 
-def publish(http, project_url, dashboard_id, sections):
-    """Replace the dashboard's widgets and title (eTag-checked). `http` is a clients._Http with Azure DevOps auth."""
-    url = f"{project_url.rstrip('/')}/_apis/dashboard/dashboards/{dashboard_id}?api-version=7.1-preview.3"
+def publish(http, project_url, dashboard_id, sections, team=""):
+    """Replace the dashboard's widgets and title (eTag-checked). `http` is a clients._Http with Azure DevOps auth.
+    `team` (id or name) addresses a team dashboard, which lists under the team instead of a person."""
+    scope = f"{project_url.rstrip('/')}/{quote(team)}" if team else project_url.rstrip("/")
+    url = f"{scope}/_apis/dashboard/dashboards/{dashboard_id}?api-version=7.1-preview.3"
     dashboard = http.request("GET", url)
     body = {k: v for k, v in dashboard.items() if k not in ("_links", "url", "widgets")}
     body["name"] = DASHBOARD_NAME
