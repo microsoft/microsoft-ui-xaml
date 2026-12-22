@@ -148,6 +148,22 @@ class WebhookTests(DashboardTests):
         self.assertEqual(self.store.get("comments", "11").value["result"], "denied")
         self.assertEqual(self.store.get("comments", "12").value["result"], "ok")
 
+    def test_a_failed_outcome_write_does_not_stop_the_command(self):
+        payload = self.payload("/agent-review override false positive, see thread")
+        payload["comment"]["id"] = 31
+        real_update = self.store.update
+
+        def failing_update(table, key, *args, **kwargs):
+            if table == "comments":
+                raise RuntimeError("store unavailable")
+            return real_update(table, key, *args, **kwargs)
+
+        self.store.update = failing_update
+        code, body = dashboard_api.handle_webhook(self.store, "issue_comment", payload, self.teams, self.owners, NOW)
+        self.assertEqual(code, 200, body)
+        self.assertEqual(self.store.list("requests")[0][1].value["pr"], 77)
+        self.assertNotIn("result", self.store.get("comments", "31").value)  # the row stays unconfirmed
+
 
 if __name__ == "__main__":
     unittest.main()

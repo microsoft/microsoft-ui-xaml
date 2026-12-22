@@ -181,9 +181,15 @@ def handle_webhook(store, event: str, payload: dict, teams, owners, now, repo="m
             return 202, {"ignored": "already handled"}
 
     def outcome(result, **extra):
-        # The claim carries the outcome so the dashboard can show exactly what happened to this comment.
-        if claimed:
+        # The claim carries the outcome so the dashboard can show exactly what happened to this comment. Reporting
+        # only: a failed write leaves the row unconfirmed and must not stop the poll before queued requests drain.
+        if not claimed:
+            return
+        try:
             store.update("comments", str(comment["id"]), lambda v: dict(v, action=cmd.name, result=result, **extra))
+        except Exception as error:
+            print(f"##vso[task.logissue type=warning]comment {comment['id']}: could not record outcome "
+                  f"{result}: {str(error)[:200]}")
 
     allowed, reason = commands.authorize(cmd, actor, teams, owners)
     if not allowed:
