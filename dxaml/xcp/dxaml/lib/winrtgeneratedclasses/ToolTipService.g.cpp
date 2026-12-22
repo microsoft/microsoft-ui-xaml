@@ -19,6 +19,10 @@ HRESULT DirectUI::ToolTipServiceFactory::QueryInterfaceImpl(_In_ REFIID iid, _Ou
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IToolTipServiceStatics*>(this);
     }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IToolTipServiceStatics2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IToolTipServiceStatics2*>(this);
+    }
     else
     {
         RRETURN(ctl::AbstractActivationFactory::QueryInterfaceImpl(iid, ppObject));
@@ -111,6 +115,136 @@ IFACEMETHODIMP DirectUI::ToolTipServiceFactory::GetToolTip(_In_ ABI::Microsoft::
 IFACEMETHODIMP DirectUI::ToolTipServiceFactory::SetToolTip(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ IInspectable* pValue)
 {
     RRETURN(SetToolTipStatic(pElement, pValue));
+}
+_Check_return_ HRESULT DirectUI::ToolTipServiceFactory::GetInitialShowDelayStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
+{
+    RRETURN(DependencyObject::GetAttachedValueByKnownIndex(static_cast<DirectUI::DependencyObject*>(pElement), KnownPropertyIndex::ToolTipService_InitialShowDelay, pValue));
+}
+
+_Check_return_ HRESULT DirectUI::ToolTipServiceFactory::SetInitialShowDelayStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value)
+{
+    RRETURN(DependencyObject::SetAttachedValueByKnownIndex(static_cast<DirectUI::DependencyObject*>(pElement), KnownPropertyIndex::ToolTipService_InitialShowDelay, value));
+}
+
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::get_InitialShowDelayProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToolTipService_InitialShowDelay, ppValue));
+}
+
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::GetInitialShowDelay(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
+{
+    RRETURN(GetInitialShowDelayStatic(pElement, pValue));
+}
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::SetInitialShowDelay(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value)
+{
+    RRETURN(SetInitialShowDelayStatic(pElement, value));
+}
+_Check_return_ HRESULT DirectUI::ToolTipServiceFactory::GetShowDurationStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
+{
+    RRETURN(DependencyObject::GetAttachedValueByKnownIndex(static_cast<DirectUI::DependencyObject*>(pElement), KnownPropertyIndex::ToolTipService_ShowDuration, pValue));
+}
+
+_Check_return_ HRESULT DirectUI::ToolTipServiceFactory::SetShowDurationStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value)
+{
+    RRETURN(DependencyObject::SetAttachedValueByKnownIndex(static_cast<DirectUI::DependencyObject*>(pElement), KnownPropertyIndex::ToolTipService_ShowDuration, value));
+}
+
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::get_ShowDurationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToolTipService_ShowDuration, ppValue));
+}
+
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::GetShowDuration(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
+{
+    RRETURN(GetShowDurationStatic(pElement, pValue));
+}
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::SetShowDuration(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value)
+{
+    RRETURN(SetShowDurationStatic(pElement, value));
+}
+_Check_return_ HRESULT DirectUI::ToolTipServiceFactory::GetBetweenShowDelayStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
+{
+    RRETURN(DependencyObject::GetAttachedValueByKnownIndex(static_cast<DirectUI::DependencyObject*>(pElement), KnownPropertyIndex::ToolTipService_BetweenShowDelay, pValue));
+}
+
+_Check_return_ HRESULT DirectUI::ToolTipServiceFactory::SetBetweenShowDelayStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value)
+{
+    RRETURN(DependencyObject::SetAttachedValueByKnownIndex(static_cast<DirectUI::DependencyObject*>(pElement), KnownPropertyIndex::ToolTipService_BetweenShowDelay, value));
+}
+
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::get_BetweenShowDelayProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToolTipService_BetweenShowDelay, ppValue));
+}
+
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::GetBetweenShowDelay(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
+{
+    RRETURN(GetBetweenShowDelayStatic(pElement, pValue));
+}
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::SetBetweenShowDelay(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value)
+{
+    RRETURN(SetBetweenShowDelayStatic(pElement, value));
+}
+_Check_return_ HRESULT DirectUI::ToolTipServiceFactory::GetShowOnDisabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
+{
+    RRETURN(DependencyObject::GetAttachedValueByKnownIndex(static_cast<DirectUI::DependencyObject*>(pElement), KnownPropertyIndex::ToolTipService_ShowOnDisabled, pValue));
+}
+
+_Check_return_ HRESULT DirectUI::ToolTipServiceFactory::SetShowOnDisabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
+{
+    RRETURN(DependencyObject::SetAttachedValueByKnownIndex(static_cast<DirectUI::DependencyObject*>(pElement), KnownPropertyIndex::ToolTipService_ShowOnDisabled, value));
+}
+
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::get_ShowOnDisabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToolTipService_ShowOnDisabled, ppValue));
+}
+
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::GetShowOnDisabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetShowOnDisabledStatic(pElement, pValue));
+}
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::SetShowOnDisabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
+{
+    RRETURN(SetShowOnDisabledStatic(pElement, value));
+}
+_Check_return_ HRESULT DirectUI::ToolTipServiceFactory::GetIsEnabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
+{
+    RRETURN(DependencyObject::GetAttachedValueByKnownIndex(static_cast<DirectUI::DependencyObject*>(pElement), KnownPropertyIndex::ToolTipService_IsEnabled, pValue));
+}
+
+_Check_return_ HRESULT DirectUI::ToolTipServiceFactory::SetIsEnabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
+{
+    RRETURN(DependencyObject::SetAttachedValueByKnownIndex(static_cast<DirectUI::DependencyObject*>(pElement), KnownPropertyIndex::ToolTipService_IsEnabled, value));
+}
+
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::get_IsEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToolTipService_IsEnabled, ppValue));
+}
+
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::GetIsEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetIsEnabledStatic(pElement, pValue));
+}
+
+IFACEMETHODIMP DirectUI::ToolTipServiceFactory::SetIsEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
+{
+    RRETURN(SetIsEnabledStatic(pElement, value));
 }
 _Check_return_ HRESULT DirectUI::ToolTipServiceFactory::GetKeyboardAcceleratorToolTipStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {

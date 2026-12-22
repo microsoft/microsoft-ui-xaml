@@ -196,6 +196,10 @@ namespace DirectUI
                 _In_ xaml::IDependencyObject* pSender,
                 _In_ const PropertyChangedParams& args);
 
+            static _Check_return_ HRESULT OnIsEnabledChanged(
+                _In_ xaml::IDependencyObject* pSender,
+                _In_ const PropertyChangedParams& args);
+
             // If there is an automatic ToolTip in the process of opening, stop it from opening.
             // If one is already open, close it.
             // Clear any state associated with the current automatic ToolTip and its owner.
@@ -315,9 +319,14 @@ namespace DirectUI
             //
             //  where x = SPI_GETMOUSEHOVERTIME (400 ms by default)
             static _Check_return_ HRESULT GetInitialShowDelay(
+                _In_opt_ xaml::IDependencyObject* pOwner,
                 _In_ AutomaticToolTipInputMode mode,
                 _In_ BOOLEAN isReshow,
                 _Out_ wf::TimeSpan* pDelay);
+
+            static _Check_return_ HRESULT ShouldShowToolTipForOwner(
+                _In_ xaml::IDependencyObject* pOwner,
+                _Out_ bool* pShouldShow);
 
             static _Check_return_ HRESULT GetContainerFromOwner(
                 _In_ xaml::IDependencyObject *pOwner,

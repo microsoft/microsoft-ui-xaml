@@ -341,6 +341,7 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::Frame_IsNavigationStackEnabled:
     case KnownPropertyIndex::GridViewItemPresenter_SelectionCheckMarkVisualEnabled:
     case KnownPropertyIndex::ListViewItemPresenter_SelectionCheckMarkVisualEnabled:
+    case KnownPropertyIndex::ToolTipService_IsEnabled:
         defaultValue->SetBool(TRUE);
         return S_OK;
 
@@ -353,6 +354,7 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::CalendarDatePicker_IsCalendarOpen:
     case KnownPropertyIndex::CalendarViewDayItem_IsBlackout:
     case KnownPropertyIndex::ScrollViewer_IsDeferredScrollingEnabled:
+    case KnownPropertyIndex::ToolTipService_ShowOnDisabled:
         defaultValue->SetBool(FALSE);
         return S_OK;
 
@@ -559,6 +561,18 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::ToolTip_Placement:
     case KnownPropertyIndex::ToolTipService_Placement:
         defaultValue->Set(xaml_primitives::PlacementMode_Top, typeIndex);
+        return S_OK;
+
+    case KnownPropertyIndex::ToolTipService_InitialShowDelay:
+        defaultValue->SetSigned(400);
+        return S_OK;
+
+    case KnownPropertyIndex::ToolTipService_ShowDuration:
+        defaultValue->SetSigned(5000);
+        return S_OK;
+
+    case KnownPropertyIndex::ToolTipService_BetweenShowDelay:
+        defaultValue->SetSigned(200);
         return S_OK;
 
     case KnownPropertyIndex::FlyoutBase_ShowMode:

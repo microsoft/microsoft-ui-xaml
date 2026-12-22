@@ -6955,6 +6955,7 @@ namespace Microsoft.UI.Xaml.Controls
     }
 
     [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), 1, ForcePrimaryInterfaceGeneration = true)]
+    [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [CodeGen(partial: true)]
     [FrameworkTypePattern]
     [Guids(ClassGuid = "2b87b411-c80a-467d-972f-6ae0e4b20f4e")]
@@ -6978,6 +6979,51 @@ namespace Microsoft.UI.Xaml.Controls
 
         [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
         public static Windows.Foundation.Object AttachedToolTip
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        [PropertyFlags(IsExcludedFromVisualTree = true)]
+        public static Windows.Foundation.Int32 AttachedInitialShowDelay
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        [PropertyFlags(IsExcludedFromVisualTree = true)]
+        public static Windows.Foundation.Int32 AttachedShowDuration
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        [PropertyFlags(IsExcludedFromVisualTree = true)]
+        public static Windows.Foundation.Int32 AttachedBetweenShowDelay
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        [PropertyFlags(IsExcludedFromVisualTree = true)]
+        public static Windows.Foundation.Boolean AttachedShowOnDisabled
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        [PropertyFlags(IsExcludedFromVisualTree = true)]
+        public static Windows.Foundation.Boolean AttachedIsEnabled
         {
             get;
             set;

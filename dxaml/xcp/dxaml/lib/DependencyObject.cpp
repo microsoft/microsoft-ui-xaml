@@ -2255,6 +2255,9 @@ DependencyObject::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
     case KnownPropertyIndex::ToolTipService_KeyboardAcceleratorToolTip:
         IFC(ToolTipService::OnToolTipChanged(this, args));
         break;
+    case KnownPropertyIndex::ToolTipService_IsEnabled:
+        IFC(ToolTipService::OnIsEnabledChanged(this, args));
+        break;
     }
 
     // We raise the event here instead of DependencyObject::NotifyPropertyChanged to preserve the order in Windows 8.1. apps.
