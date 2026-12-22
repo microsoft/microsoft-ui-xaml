@@ -4895,6 +4895,10 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             TestServices::InputHelper->MouseButtonUp(targetPoint, MouseButton::Left);
             VERIFY_IS_TRUE(gotStartedEvent);
             VERIFY_IS_TRUE(gotEnteredEvent);
+
+            // The drop arrives after the mouse up. Wait for it, or it can reach the handlers of the next drag onto this target.
+            LOG_OUTPUT(L"Waiting for Drop Event");
+            targetHelper.DropEvent->WaitForDefault();
             TestServices::WindowHelper->WaitForIdle();
         }
 
