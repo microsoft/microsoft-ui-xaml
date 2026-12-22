@@ -624,12 +624,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // Scenario: override CheckBoxSize and/or CheckBoxGlyphSize in an ancestor's resources (lightweight styling) and load
-        //           a CheckBox, unchecked and checked.
+        //           a CheckBox, unchecked and checked, with the original and the optimized template.
         // Expected: the check box square uses CheckBoxSize and the fallback glyph uses CheckBoxGlyphSize, each independently
         //           of the other. CheckBoxGlyphSize doesn't affect the animated check mark, which scales with CheckBoxSize.
-        // A failure means: the CheckBox template looks up one of the keys with StaticResource again, which can't be
-        //                  overridden from app resources (#10370).
+        // A failure means: the CheckBox template looks up one of the keys with StaticResource again, or from a place that
+        //                  can't see the ancestor's resources, so it can't be overridden (#10370).
         [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
         public void VerifyCheckBoxLightweightStyling()
         {
             VerifyCheckBoxSizes("<x:Double x:Key='CheckBoxSize'>14</x:Double>", isChecked: false, expectedBoxSize: 14, expectedGlyphSize: 12);
