@@ -45,6 +45,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that ItemsStackPanels properly updated their cached elements during scrolling.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ContentOfFixedWidthElementIsMeasuredWithinItsWidth)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the content of an element with an explicit Width inside a horizontally scrollable ListView does not get a desired size beyond that Width.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ContentOfMaxWidthElementIsMeasuredWithinItsMaxWidth)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the content of an element with a MaxWidth inside a horizontally scrollable ListView does not get a desired size beyond that MaxWidth.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(FixedWidthElementWiderThanViewportScrollsHorizontally)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an element with an explicit Width larger than the ListView viewport keeps its Width and can be scrolled horizontally.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ContentWiderThanViewportScrollsHorizontallyWithLargerMaxWidth)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that content wider than the ListView viewport can be scrolled horizontally when its parent has a MaxWidth that is larger than the content.")
+        END_TEST_METHOD()
+
         //
         // Platform:Desktop
         //
@@ -54,6 +70,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         //
 
     private:
+        // Puts a ListView that allows horizontal scrolling, with the given XAML as the content of its only item,
+        // in the window. Returns the root panel, which can be used to find the named elements of the XAML.
+        static xaml_controls::Grid^ AddHorizontallyScrollableListView(const wchar_t* itemContentXaml);
+        static xaml_controls::ScrollViewer^ GetScrollViewer(xaml_controls::Grid^ rootPanel);
+
         static const int s_itemCount = 3;
         static const int s_itemCountForVirtualization = 9;
 

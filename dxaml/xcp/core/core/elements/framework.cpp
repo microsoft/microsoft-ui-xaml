@@ -1701,15 +1701,18 @@ CFrameworkElement::MeasureCore(XSIZEF availableSize, XSIZEF& desiredSize)
         frameworkAvailableSize = availableSize;
     }
 
-    // An element with a width bound (an explicit Width or a finite MaxWidth) ends the non-clipping tree for its
-    // descendants: they are measured against that bound and must not report a desired size beyond it.
-    // The element itself stays in the non-clipping tree, so the flag is restored before its own desired size is
-    // compared against availableSize below. That keeps a bounded element which is wider than the viewport scrollable.
+    // An element whose width bound (an explicit Width or a finite MaxWidth) is what limits the size given to its
+    // descendants ends the non-clipping tree for them: they are measured against that bound and must not report a
+    // desired size beyond it. When the bound is larger than the available size it is not the limiting factor, and
+    // the descendants stay in the non-clipping tree so that they can still grow past the available size.
+    // The element itself always stays in the non-clipping tree, so the flag is restored before its own desired size
+    // is compared against availableSize below. That keeps a bounded element which is wider than the viewport scrollable.
     const bool endNonClippingTreeForDescendants =
         !bInLayoutTransition
         && pLayoutManager != nullptr
         && pLayoutManager->GetIsInNonClippingTree()
-        && IsFiniteF(maxWidth);
+        && IsFiniteF(maxWidth)
+        && frameworkAvailableSize.width >= maxWidth;
 
     if (endNonClippingTreeForDescendants)
     {
