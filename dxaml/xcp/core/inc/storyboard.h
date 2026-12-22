@@ -135,7 +135,8 @@ protected:
 
 private:
     friend class CTimelineGroup;
-    void TraceProfilerState(_In_z_ PCWSTR operation, bool observation = false, bool independentAnimation = false);
+    void TraceProfilerState(
+        XamlAnimationOperation operation, bool observation = false, bool independentAnimation = false, HRESULT result = S_OK);
 
     _Check_return_ HRESULT CompleteInternal(
         bool handleInfiniteTimelines,
@@ -160,6 +161,8 @@ public:
     bool m_fIsEssential = false;
 
 private:
+    _Check_return_ HRESULT BeginPrivateImpl(bool fIsTopLevel);
+
     // True when Stop has been called without a subsequent Begin. Mutually exclusive with m_fIsBeginning.
     bool m_fIsStopped : 1;
 
