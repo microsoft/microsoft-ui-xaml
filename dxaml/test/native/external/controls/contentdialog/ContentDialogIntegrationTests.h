@@ -516,6 +516,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validates that ShowAsync fails with E_INVALIDARG for a ContentDialog that is not in the tree and has no XamlRoot, and that the dialog can be shown normally once its XamlRoot is set.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(DialogShownFromContentOfClosingDialogIsReleasedSafely)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the app keeps running after a dialog shown from the content of a closing dialog is hidden and released.")
+    END_TEST_METHOD()
+
 private:
     enum class ContentDialogContent
     {

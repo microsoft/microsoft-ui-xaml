@@ -432,9 +432,10 @@ CUIElement::~CUIElement()
     m_propertyRenderData.Reset(RWT_None);
     m_contentRenderData.Reset(RWT_None);
 
-    // NOTE: We don't remove the composition peer from the tree here, that should already have happened.
-    //           The composition peer should almost always be NULL in the destructor, this just prevents leaks in error conditions.
-    ReleaseInterface(m_pCompositionPeer);
+    // The composition peer should already be out of the composition tree here, but it can still be in it: an element
+    // that rendered while it wasn't in the live tree leaves the tree through non-live leave walks only, and those keep
+    // its render data. Remove the peer, or the composition tree keeps a pointer to this element after it is freed.
+    RemoveCompositionPeer();
 
     ReleaseInterface(m_pTextFormatting);
 

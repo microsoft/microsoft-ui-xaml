@@ -4732,6 +4732,138 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ContentDialogIntegrationTests::DialogShownFromContentOfClosingDialogIsReleasedSafely()
+    {
+        // The inner dialog lives in the content of the outer one, which is built in code. Shown while the outer dialog
+        // finishes closing, it can render while it isn't in the live tree. Once both are released, the app must not
+        // touch them again. Whether that happens depends on the frame the inner dialog is shown on, so try a range of
+        // frames, a few times over. From about 15 frames on, the inner dialog can't show any more.
+        auto createDialog = [](Platform::String^ name)
+        {
+            auto button = ref new xaml_controls::Button();
+            button->Content = name + L" button";
+            auto panel = ref new xaml_controls::StackPanel();
+            panel->Children->Append(button);
+            auto dialog = ref new xaml_controls::ContentDialog();
+            dialog->Title = name;
+            dialog->CloseButtonText = L"Close";
+            dialog->Content = panel;
+            dialog->XamlRoot = TestServices::WindowHelper->WindowContent->XamlRoot;
+            return dialog;
+        };
+
+        for (int repeat = 0; repeat < 5; ++repeat)
+        {
+            for (int frames = 12; frames <= 20; ++frames)
+            {
+                LOG_OUTPUT(L"Round %d: show the inner dialog %d frames after the outer dialog starts closing.", repeat, frames);
+                TestCleanupWrapper cleanup;
+                RunOnUIThread([&]()
+                {
+                    TestServices::WindowHelper->WindowContent = ref new xaml_controls::Grid();
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                xaml_controls::ContentDialog^ outer = nullptr;
+                xaml_controls::ContentDialog^ inner = nullptr;
+                auto innerOperation = std::make_shared<wf::IAsyncOperation<xaml_controls::ContentDialogResult>^>();
+                RunOnUIThread([&]()
+                {
+                    outer = createDialog(L"Outer");
+                    inner = createDialog(L"Inner");
+                    safe_cast<xaml_controls::Panel^>(outer->Content)->Children->Append(inner);
+                });
+                // A separate problem: an inner dialog shown just before its outer dialog finished closing can be left
+                // counted as open, and then no other dialog can show on this XamlRoot.
+                bool blocked = false;
+                auto openedEvent = std::make_shared<Event>();
+                auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+                openedRegistration.Attach(outer, [openedEvent]() { openedEvent->Set(); });
+                RunOnUIThread([&]()
+                {
+                    try
+                    {
+                        outer->ShowAsync();
+                    }
+                    catch (Platform::Exception^ ex)
+                    {
+                        if (ex->HResult != static_cast<int>(0x80000019))
+                        {
+                            throw;
+                        }
+                        blocked = true;
+                    }
+                });
+                if (blocked)
+                {
+                    LOG_OUTPUT(L"A dialog from an earlier try is still counted as open, so no further dialog can be shown. Stopping here.");
+                    return;
+                }
+                openedEvent->WaitForDefault();
+                TestServices::WindowHelper->WaitForIdle();
+                openedRegistration.Detach();
+
+                auto closedEvent = std::make_shared<Event>();
+                auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+                closedRegistration.Attach(outer, [closedEvent]() { closedEvent->Set(); });
+                RunOnUIThread([&]()
+                {
+                    outer->Hide();
+                    auto framesLeft = std::make_shared<int>(frames);
+                    auto token = std::make_shared<wf::EventRegistrationToken>();
+                    auto innerForShow = inner;
+                    *token = xaml_media::CompositionTarget::Rendering += ref new wf::EventHandler<Platform::Object^>(
+                        [framesLeft, token, innerForShow, innerOperation](Platform::Object^, Platform::Object^)
+                    {
+                        if (--*framesLeft == 0)
+                        {
+                            xaml_media::CompositionTarget::Rendering -= *token;
+                            try
+                            {
+                                *innerOperation = innerForShow->ShowAsync();
+                            }
+                            catch (Platform::Exception^ ex)
+                            {
+                                // Shown too late, the inner dialog has no XamlRoot to show in any more.
+                                LOG_OUTPUT(L"ShowAsync failed: 0x%08x", ex->HResult);
+                            }
+                        }
+                    });
+                });
+                closedEvent->WaitForDefault();
+                for (int i = 0; i < 3; ++i)
+                {
+                    TestServices::WindowHelper->WaitForIdle();
+                }
+
+                RunOnUIThread([&]()
+                {
+                    if (*innerOperation && (*innerOperation)->Status == wf::AsyncStatus::Started)
+                    {
+                        inner->Hide();
+                    }
+                });
+                for (int i = 0; i < 3; ++i)
+                {
+                    TestServices::WindowHelper->WaitForIdle();
+                }
+
+                LOG_OUTPUT(L"Release both dialogs and let a few frames render.");
+                closedRegistration.Detach();
+                RunOnUIThread([&]()
+                {
+                    outer = nullptr;
+                    inner = nullptr;
+                    *innerOperation = nullptr;
+                });
+                for (int i = 0; i < 3; ++i)
+                {
+                    TestServices::WindowHelper->WaitForIdle();
+                }
+            }
+        }
+    }
+
     xaml_controls::ContentDialog^ ContentDialogIntegrationTests::SetupContentDialogTest(ContentDialogContent content, xaml_controls::ContentDialogPlacement placement)
     {
         xaml_controls::ContentDialog^ contentDialog = CreateContentDialog(content);
