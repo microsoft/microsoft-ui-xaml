@@ -239,19 +239,6 @@ void MenuBarItem::OnGettingFocus(winrt::IInspectable const& /*sender*/, winrt::G
         return;
     }
 
-    // Prune unloaded sub-presenters without revoking live ones so a canceled focus move
-    // out of an open submenu cannot strip its arrow-key handler.
-    m_subPresenterKeyDownRevokers.erase(
-        std::remove_if(
-            m_subPresenterKeyDownRevokers.begin(),
-            m_subPresenterKeyDownRevokers.end(),
-            [](auto const& entry)
-            {
-                const auto p = entry.first.get();
-                return !p || !p.IsLoaded();
-            }),
-        m_subPresenterKeyDownRevokers.end());
-
     const auto newFocusedElement = args.NewFocusedElement();
     if (!newFocusedElement)
     {
@@ -266,6 +253,8 @@ void MenuBarItem::OnGettingFocus(winrt::IInspectable const& /*sender*/, winrt::G
         return;
     }
 
+    // Handlers stay attached until the flyout closes: a focus move out of a submenu can still be canceled, and a submenu
+    // reuses its presenter when it opens again.
     const bool alreadyTracked = std::any_of(
         m_subPresenterKeyDownRevokers.begin(),
         m_subPresenterKeyDownRevokers.end(),
