@@ -2092,6 +2092,24 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty BringIntoViewOnFocusChangeProperty{ get; };
         static Boolean GetBringIntoViewOnFocusChange(Microsoft.UI.Xaml.DependencyObject element);
         static void SetBringIntoViewOnFocusChange(Microsoft.UI.Xaml.DependencyObject element, Boolean bringIntoViewOnFocusChange);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        {
+            void LineUp();
+            void LineDown();
+            void LineLeft();
+            void LineRight();
+            void PageUp();
+            void PageDown();
+            void PageLeft();
+            void PageRight();
+            void ScrollToTop();
+            void ScrollToBottom();
+            void ScrollToLeftEnd();
+            void ScrollToRightEnd();
+            void ScrollToHome();
+            void ScrollToEnd();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

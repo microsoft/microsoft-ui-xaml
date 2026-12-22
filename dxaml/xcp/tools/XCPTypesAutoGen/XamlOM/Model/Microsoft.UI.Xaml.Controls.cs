@@ -1892,6 +1892,7 @@ namespace Microsoft.UI.Xaml.Controls
     [DXamlIdlGroup("Controls2")]
     [InstanceCountTelemetry]
     [Guids(ClassGuid = "71d529d6-3a4e-4a1f-8b40-6f1e6cdce52c")]
+    [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IScrollViewerPrivate))]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IScrollAnchorProvider))]
     [NativeName("CScrollViewer")]
@@ -2361,6 +2362,90 @@ namespace Microsoft.UI.Xaml.Controls
 
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
         public void InvalidateScrollInfo()
+        {
+        }
+
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void LineUp()
+        {
+        }
+
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void LineDown()
+        {
+        }
+
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void LineLeft()
+        {
+        }
+
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void LineRight()
+        {
+        }
+
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void PageUp()
+        {
+        }
+
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void PageDown()
+        {
+        }
+
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void PageLeft()
+        {
+        }
+
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void PageRight()
+        {
+        }
+
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void ScrollToTop()
+        {
+        }
+
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void ScrollToBottom()
+        {
+        }
+
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void ScrollToLeftEnd()
+        {
+        }
+
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void ScrollToRightEnd()
+        {
+        }
+
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void ScrollToHome()
+        {
+        }
+
+        [Version(2)]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void ScrollToEnd()
         {
         }
     }

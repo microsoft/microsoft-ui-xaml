@@ -1871,51 +1871,103 @@ _Check_return_ HRESULT ScrollViewer::ScrollToVerticalOffsetInternal(
 }
 
 // Scroll content by one page to the left.
-_Check_return_ HRESULT ScrollViewer::PageLeft()
+_Check_return_ HRESULT ScrollViewer::PageLeftImpl()
 {
-    RRETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_LargeDecrement));
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_LargeDecrement));
+    return S_OK;
 }
 
 // Scroll content by one line to the left.
-_Check_return_ HRESULT ScrollViewer::LineLeft()
+_Check_return_ HRESULT ScrollViewer::LineLeftImpl()
 {
-    RRETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_SmallDecrement));
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_SmallDecrement));
+    return S_OK;
 }
 
 // Scroll content by one line to the right.
-_Check_return_ HRESULT ScrollViewer::LineRight()
+_Check_return_ HRESULT ScrollViewer::LineRightImpl()
 {
-    RRETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_SmallIncrement));
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_SmallIncrement));
+    return S_OK;
 }
 
 // Scroll content by one page to the right.
-_Check_return_ HRESULT ScrollViewer::PageRight()
+_Check_return_ HRESULT ScrollViewer::PageRightImpl()
 {
-    RRETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_LargeIncrement));
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_LargeIncrement));
+    return S_OK;
 }
 
 // Scroll content by one page to the top.
-_Check_return_ HRESULT ScrollViewer::PageUp()
+_Check_return_ HRESULT ScrollViewer::PageUpImpl()
 {
-    RRETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_LargeDecrement));
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_LargeDecrement));
+    return S_OK;
 }
 
 // Scroll content by one line to the top.
-_Check_return_ HRESULT ScrollViewer::LineUp()
+_Check_return_ HRESULT ScrollViewer::LineUpImpl()
 {
-    RRETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_SmallDecrement));
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_SmallDecrement));
+    return S_OK;
 }
 
 // Scroll content by one line to the bottom.
-_Check_return_ HRESULT ScrollViewer::LineDown()
+_Check_return_ HRESULT ScrollViewer::LineDownImpl()
 {
-    RRETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_SmallIncrement));
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_SmallIncrement));
+    return S_OK;
 }
 
 // Scroll content by one page to the bottom.
-_Check_return_ HRESULT ScrollViewer::PageDown()
+_Check_return_ HRESULT ScrollViewer::PageDownImpl()
 {
-    RRETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_LargeIncrement));
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_LargeIncrement));
+    return S_OK;
+}
+
+// Scroll content vertically to the top.
+_Check_return_ HRESULT ScrollViewer::ScrollToTopImpl()
+{
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_First));
+    return S_OK;
+}
+
+// Scroll content vertically to the bottom.
+_Check_return_ HRESULT ScrollViewer::ScrollToBottomImpl()
+{
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_Last));
+    return S_OK;
+}
+
+// Scroll content horizontally to the left end.
+_Check_return_ HRESULT ScrollViewer::ScrollToLeftEndImpl()
+{
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_First));
+    return S_OK;
+}
+
+// Scroll content horizontally to the right end.
+_Check_return_ HRESULT ScrollViewer::ScrollToRightEndImpl()
+{
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_Last));
+    return S_OK;
+}
+
+// Scroll content to the top-left origin.
+_Check_return_ HRESULT ScrollViewer::ScrollToHomeImpl()
+{
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_First));
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_First));
+    return S_OK;
+}
+
+// Scroll content vertically to the bottom and horizontally to the left end.
+_Check_return_ HRESULT ScrollViewer::ScrollToEndImpl()
+{
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_Last));
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_First));
+    return S_OK;
 }
 
 // Scroll content to the beginning.

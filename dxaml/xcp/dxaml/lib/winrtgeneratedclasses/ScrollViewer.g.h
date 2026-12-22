@@ -15,6 +15,32 @@
 
 #define __ScrollViewer_GUID "71d529d6-3a4e-4a1f-8b40-6f1e6cdce52c"
 
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IScrollViewer2, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IScrollViewer2, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(LineDown)() override { return This()->LineDown(); }
+        IFACEMETHOD(LineLeft)() override { return This()->LineLeft(); }
+        IFACEMETHOD(LineRight)() override { return This()->LineRight(); }
+        IFACEMETHOD(LineUp)() override { return This()->LineUp(); }
+        IFACEMETHOD(PageDown)() override { return This()->PageDown(); }
+        IFACEMETHOD(PageLeft)() override { return This()->PageLeft(); }
+        IFACEMETHOD(PageRight)() override { return This()->PageRight(); }
+        IFACEMETHOD(PageUp)() override { return This()->PageUp(); }
+        IFACEMETHOD(ScrollToBottom)() override { return This()->ScrollToBottom(); }
+        IFACEMETHOD(ScrollToEnd)() override { return This()->ScrollToEnd(); }
+        IFACEMETHOD(ScrollToHome)() override { return This()->ScrollToHome(); }
+        IFACEMETHOD(ScrollToLeftEnd)() override { return This()->ScrollToLeftEnd(); }
+        IFACEMETHOD(ScrollToRightEnd)() override { return This()->ScrollToRightEnd(); }
+        IFACEMETHOD(ScrollToTop)() override { return This()->ScrollToTop(); }
+    };
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ScrollViewer;
@@ -25,6 +51,7 @@ namespace DirectUI
         , public ABI::Microsoft::UI::Xaml::Controls::IScrollViewer
         , public ABI::Microsoft::UI::Xaml::Controls::IScrollAnchorProvider
         , public ABI::Microsoft::UI::Xaml::Controls::IScrollViewerPrivate
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IScrollViewer2, ScrollViewerGenerated >
     {
         friend class DirectUI::ScrollViewer;
 
@@ -34,6 +61,7 @@ namespace DirectUI
             INTERFACE_ENTRY(ScrollViewerGenerated, ABI::Microsoft::UI::Xaml::Controls::IScrollViewer)
             INTERFACE_ENTRY(ScrollViewerGenerated, ABI::Microsoft::UI::Xaml::Controls::IScrollAnchorProvider)
             INTERFACE_ENTRY(ScrollViewerGenerated, ABI::Microsoft::UI::Xaml::Controls::IScrollViewerPrivate)
+            INTERFACE_ENTRY(ScrollViewerGenerated, ABI::Microsoft::UI::Xaml::Controls::IScrollViewer2)
         END_INTERFACE_MAP(ScrollViewerGenerated, DirectUI::ScrollContentControl)
 
     public:
@@ -168,8 +196,22 @@ namespace DirectUI
         IFACEMETHOD(DisableOverpan)() override;
         IFACEMETHOD(EnableOverpan)() override;
         IFACEMETHOD(InvalidateScrollInfo)() override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE LineDown();
+        _Check_return_ HRESULT STDMETHODCALLTYPE LineLeft();
+        _Check_return_ HRESULT STDMETHODCALLTYPE LineRight();
+        _Check_return_ HRESULT STDMETHODCALLTYPE LineUp();
+        _Check_return_ HRESULT STDMETHODCALLTYPE PageDown();
+        _Check_return_ HRESULT STDMETHODCALLTYPE PageLeft();
+        _Check_return_ HRESULT STDMETHODCALLTYPE PageRight();
+        _Check_return_ HRESULT STDMETHODCALLTYPE PageUp();
         IFACEMETHOD(RegisterAnchorCandidate)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE ScrollToBottom();
+        _Check_return_ HRESULT STDMETHODCALLTYPE ScrollToEnd();
+        _Check_return_ HRESULT STDMETHODCALLTYPE ScrollToHome();
         IFACEMETHOD(ScrollToHorizontalOffset)(DOUBLE offset) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE ScrollToLeftEnd();
+        _Check_return_ HRESULT STDMETHODCALLTYPE ScrollToRightEnd();
+        _Check_return_ HRESULT STDMETHODCALLTYPE ScrollToTop();
         IFACEMETHOD(ScrollToVerticalOffset)(DOUBLE offset) override;
         IFACEMETHOD(SetIsNearVerticalAlignmentForced)(BOOLEAN enabled) override;
         IFACEMETHOD(UnregisterAnchorCandidate)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement) override;

@@ -427,6 +427,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IRowDefinition IRowDefinition;
     typedef ABI::Microsoft::UI::Xaml::Controls::IScrollContentPresenter IScrollContentPresenter;
     typedef ABI::Microsoft::UI::Xaml::Controls::IScrollViewer IScrollViewer;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IScrollViewer2 IScrollViewer2;
     typedef ABI::Microsoft::UI::Xaml::Controls::IScrollViewerView IScrollViewerView;
     typedef ABI::Microsoft::UI::Xaml::Controls::IScrollViewerViewChangedEventArgs IScrollViewerViewChangedEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::IScrollViewerViewChangingEventArgs IScrollViewerViewChangingEventArgs;
