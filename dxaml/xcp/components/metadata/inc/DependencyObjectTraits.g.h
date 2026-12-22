@@ -107,6 +107,12 @@ struct DependencyObjectTraits<CCacheMode>
 {
     static const KnownTypeIndex Index = KnownTypeIndex::CacheMode;
 };
+class CCalendarDateRange;
+template<>
+struct DependencyObjectTraits<CCalendarDateRange>
+{
+    static const KnownTypeIndex Index = KnownTypeIndex::CalendarDateRange;
+};
 class CCalendarViewTemplateSettings;
 template<>
 struct DependencyObjectTraits<CCalendarViewTemplateSettings>

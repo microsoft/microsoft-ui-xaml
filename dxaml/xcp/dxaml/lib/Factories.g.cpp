@@ -294,6 +294,7 @@ namespace DirectUI
     _Check_return_ IActivationFactory* CreateActivationFactory_Transition();
     _Check_return_ IActivationFactory* CreateActivationFactory_LosingFocusEventArgs();
     _Check_return_ IActivationFactory* CreateActivationFactory_InlineCollection();
+    _Check_return_ IActivationFactory* CreateActivationFactory_CalendarDateRange();
     _Check_return_ IActivationFactory* CreateActivationFactory_IconSourceElement();
     _Check_return_ IActivationFactory* CreateActivationFactory_MenuFlyoutSubItem();
     _Check_return_ IActivationFactory* CreateActivationFactory_VirtualizingPanel();
@@ -955,6 +956,7 @@ ACTIVATION_FACTORY_MAP_BEGIN()
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Media.Animation.Transition"), &DirectUI::CreateActivationFactory_Transition)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Input.LosingFocusEventArgs"), &DirectUI::CreateActivationFactory_LosingFocusEventArgs)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Documents.InlineCollection"), &DirectUI::CreateActivationFactory_InlineCollection)
+    ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.CalendarDateRange"), &DirectUI::CreateActivationFactory_CalendarDateRange)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.IconSourceElement"), &DirectUI::CreateActivationFactory_IconSourceElement)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem"), &DirectUI::CreateActivationFactory_MenuFlyoutSubItem)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.VirtualizingPanel"), &DirectUI::CreateActivationFactory_VirtualizingPanel)

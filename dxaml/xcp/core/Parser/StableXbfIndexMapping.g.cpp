@@ -1007,11 +1007,13 @@ namespace Parser
         KnownTypeIndex::PropertyGroupDescription,
         KnownTypeIndex::CollectionViewSortDirection,
         KnownTypeIndex::CollectionViewStringComparison,
+        KnownTypeIndex::CalendarDateRange,
     };
 
     // Map known type indexes to stable Xbf type indexes
     extern const StableXbfTypeIndex c_aKnownTypeToStableXbfType[KnownTypeCount] =
     {
+        StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
@@ -1111,6 +1113,7 @@ namespace Parser
         StableXbfTypeIndex::BrushTransition,
         StableXbfTypeIndex::CacheMode,
         StableXbfTypeIndex::UnknownType,
+        StableXbfTypeIndex::CalendarDateRange,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::CalendarViewTemplateSettings,
@@ -4514,6 +4517,9 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::CalendarDateRange_End,
+        KnownPropertyIndex::CalendarDateRange_Start,
+        KnownPropertyIndex::CalendarView_BlackoutDates,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -4651,6 +4657,8 @@ namespace Parser
         StableXbfPropertyIndex::Brush_Opacity,
         StableXbfPropertyIndex::Brush_RelativeTransform,
         StableXbfPropertyIndex::Brush_Transform,
+        StableXbfPropertyIndex::CalendarDateRange_End,
+        StableXbfPropertyIndex::CalendarDateRange_Start,
         StableXbfPropertyIndex::CalendarViewTemplateSettings_CenterX,
         StableXbfPropertyIndex::CalendarViewTemplateSettings_CenterY,
         StableXbfPropertyIndex::CalendarViewTemplateSettings_ClipRect,
@@ -5690,6 +5698,7 @@ namespace Parser
         StableXbfPropertyIndex::CalendarDatePicker_MinDate,
         StableXbfPropertyIndex::CalendarDatePicker_PlaceholderText,
         StableXbfPropertyIndex::CalendarView_BlackoutBackground,
+        StableXbfPropertyIndex::CalendarView_BlackoutDates,
         StableXbfPropertyIndex::CalendarView_BlackoutForeground,
         StableXbfPropertyIndex::CalendarView_BlackoutStrikethroughBrush,
         StableXbfPropertyIndex::CalendarView_CalendarIdentifier,

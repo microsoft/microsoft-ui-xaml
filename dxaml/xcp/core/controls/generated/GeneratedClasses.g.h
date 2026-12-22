@@ -61,6 +61,7 @@
 #include <CAutoSuggestBoxTextChangedEventArgs.g.h>
 #include <CBitmapIconSource.g.h>
 #include <CCalendarDatePicker.g.h>
+#include <CCalendarDateRange.g.h>
 #include <CCheckBox.g.h>
 #include <CComboBox.g.h>
 #include <CComboBoxItem.g.h>

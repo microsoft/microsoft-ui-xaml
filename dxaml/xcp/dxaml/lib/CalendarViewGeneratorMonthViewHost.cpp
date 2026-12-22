@@ -92,8 +92,10 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::PrepareItemCon
         // there is a discussion that who should clear the flags - the developer clear them in phase 0 (in CIC phase 0 event)
         // or we clear them in phase 0 (before CIC phase 0 event). the result is we do this to make the logical simple.
 
-        // reset the blackout state
-        IFC(spContainer->put_IsBlackout(FALSE));
+        // reset the blackout state (applying any matching BlackoutDates ranges)
+        bool isBlackout = false;
+        IFC(GetOwner()->IsDateInBlackoutDates(date, &isBlackout));
+        IFC(spContainer->put_IsBlackout(isBlackout ? TRUE : FALSE));
 
         // set selection state.
         bool isSelected = false;

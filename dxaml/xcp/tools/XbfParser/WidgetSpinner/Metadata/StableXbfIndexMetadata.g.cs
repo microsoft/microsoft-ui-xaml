@@ -1007,6 +1007,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription = 986,
         CollectionViewSortDirection = 987,
         CollectionViewStringComparison = 988,
+        CalendarDateRange = 989,
     }
 
     // Define the stable XBF property indices
@@ -3504,6 +3505,9 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        CalendarDateRange_End = 2492,
+        CalendarDateRange_Start = 2493,
+        CalendarView_BlackoutDates = 2494,
     }
 
     // Define the stable XBF event indices
@@ -3963,6 +3967,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfTypeIndex.Brush, new XamlTypeInfo("Microsoft.UI.Xaml.Media.Brush", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.BrushTransition, new XamlTypeInfo("Microsoft.UI.Xaml.BrushTransition", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.CacheMode, new XamlTypeInfo("Microsoft.UI.Xaml.Media.CacheMode", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
+            { StableXbfTypeIndex.CalendarDateRange, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.CalendarDateRange", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.CalendarViewTemplateSettings, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.Primitives.CalendarViewTemplateSettings", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.CollectionView, new XamlTypeInfo("Microsoft.UI.Xaml.Data.CollectionView", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.CollectionViewGroup, new XamlTypeInfo("Microsoft.UI.Xaml.Data.CollectionViewGroup", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
@@ -4897,6 +4902,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.Brush_Opacity, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Brush.Opacity", StableXbfTypeIndex.Double, StableXbfTypeIndex.Brush, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Brush_RelativeTransform, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Brush.RelativeTransform", StableXbfTypeIndex.Transform, StableXbfTypeIndex.Brush, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.Brush_Transform, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Brush.Transform", StableXbfTypeIndex.Transform, StableXbfTypeIndex.Brush, XamlPropertyFlags.IsVisualTreeProperty) },
+            { StableXbfPropertyIndex.CalendarDateRange_End, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDateRange.End", StableXbfTypeIndex.DateTime, StableXbfTypeIndex.CalendarDateRange, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.CalendarDateRange_Start, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDateRange.Start", StableXbfTypeIndex.DateTime, StableXbfTypeIndex.CalendarDateRange, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarViewTemplateSettings_CenterX, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.CalendarViewTemplateSettings.CenterX", StableXbfTypeIndex.Double, StableXbfTypeIndex.CalendarViewTemplateSettings, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarViewTemplateSettings_CenterY, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.CalendarViewTemplateSettings.CenterY", StableXbfTypeIndex.Double, StableXbfTypeIndex.CalendarViewTemplateSettings, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarViewTemplateSettings_ClipRect, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.CalendarViewTemplateSettings.ClipRect", StableXbfTypeIndex.Rect, StableXbfTypeIndex.CalendarViewTemplateSettings, XamlPropertyFlags.None) },
@@ -5936,6 +5943,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.CalendarDatePicker_MinDate, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDatePicker.MinDate", StableXbfTypeIndex.DateTime, StableXbfTypeIndex.CalendarDatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarDatePicker_PlaceholderText, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDatePicker.PlaceholderText", StableXbfTypeIndex.String, StableXbfTypeIndex.CalendarDatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarView_BlackoutBackground, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarView.BlackoutBackground", StableXbfTypeIndex.Brush, StableXbfTypeIndex.CalendarView, XamlPropertyFlags.IsVisualTreeProperty) },
+            { StableXbfPropertyIndex.CalendarView_BlackoutDates, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarView.BlackoutDates", StableXbfTypeIndex.UnknownType, StableXbfTypeIndex.CalendarView, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarView_BlackoutForeground, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarView.BlackoutForeground", StableXbfTypeIndex.Brush, StableXbfTypeIndex.CalendarView, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.CalendarView_BlackoutStrikethroughBrush, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarView.BlackoutStrikethroughBrush", StableXbfTypeIndex.Brush, StableXbfTypeIndex.CalendarView, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.CalendarView_CalendarIdentifier, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarView.CalendarIdentifier", StableXbfTypeIndex.String, StableXbfTypeIndex.CalendarView, XamlPropertyFlags.None) },

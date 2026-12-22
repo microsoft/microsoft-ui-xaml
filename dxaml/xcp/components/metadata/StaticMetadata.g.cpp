@@ -150,6 +150,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::UnknownType, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsInterface) | static_cast<UINT>(MetaDataTypeInfoFlags::IsCollection)), // Type flags
     },
+    // Windows.Foundation.Collections.IObservableVector`1[Microsoft.UI.Xaml.Controls.CalendarDateRange]
+    {
+        KnownTypeIndex::IObservableVectorOfCalendarDateRange, // Index name
+        KnownTypeIndex::UnknownType, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsInterface) | static_cast<UINT>(MetaDataTypeInfoFlags::IsCollection)), // Type flags
+    },
     // Windows.Foundation.Collections.IObservableVector`1[Microsoft.UI.Xaml.Data.SortDescription]
     {
         KnownTypeIndex::IObservableVectorOfSortDescription, // Index name
@@ -725,6 +731,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::CalendarDatePickerDateChangedEventArgs, // Index name
         KnownTypeIndex::EventArgs, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor)), // Type flags
+    },
+    // Microsoft.UI.Xaml.Controls.CalendarDateRange
+    {
+        KnownTypeIndex::CalendarDateRange, // Index name
+        KnownTypeIndex::DependencyObject, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible) | static_cast<UINT>(MetaDataTypeInfoFlags::RequiresPeerActivation)), // Type flags
     },
     // Microsoft.UI.Xaml.Controls.CalendarViewDayItemChangingEventArgs
     {
@@ -6185,6 +6197,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         { /* empty string */ }, // Full name
         KnownNamespaceIndex::Windows_Foundation_Collections, // Declaring namespace index
     },
+    // Windows.Foundation.Collections.IObservableVector`1[Microsoft.UI.Xaml.Controls.CalendarDateRange]
+    {
+        { /* empty string */ }, // Name
+        { /* empty string */ }, // Full name
+        KnownNamespaceIndex::Windows_Foundation_Collections, // Declaring namespace index
+    },
     // Windows.Foundation.Collections.IObservableVector`1[Microsoft.UI.Xaml.Data.SortDescription]
     {
         { /* empty string */ }, // Name
@@ -6759,6 +6777,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
     {
         XSTRING_PTR_STORAGE(L"CalendarDatePickerDateChangedEventArgs"), // Name
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.CalendarDatePickerDateChangedEventArgs"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml_Controls, // Declaring namespace index
+    },
+    // Microsoft.UI.Xaml.Controls.CalendarDateRange
+    {
+        XSTRING_PTR_STORAGE(L"CalendarDateRange"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.CalendarDateRange"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml_Controls, // Declaring namespace index
     },
     // Microsoft.UI.Xaml.Controls.CalendarViewDayItemChangingEventArgs
@@ -12229,6 +12253,15 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First object property = UnknownObject.UnknownProperty
         0, // Property slot count
     },
+    // Windows.Foundation.Collections.IObservableVector`1[Microsoft.UI.Xaml.Controls.CalendarDateRange]
+    {
+        KnownPropertyIndex::UnknownType_UnknownProperty, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property = UnknownObject.UnknownProperty
+        0, // First render property = UnknownObject.UnknownProperty
+        0, // First object property = UnknownObject.UnknownProperty
+        0, // Property slot count
+    },
     // Windows.Foundation.Collections.IObservableVector`1[Microsoft.UI.Xaml.Data.SortDescription]
     {
         KnownPropertyIndex::UnknownType_UnknownProperty, // First property
@@ -13092,6 +13125,15 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First render property = UnknownObject.UnknownProperty
         0, // First object property = UnknownObject.UnknownProperty
         0, // Property slot count
+    },
+    // Microsoft.UI.Xaml.Controls.CalendarDateRange
+    {
+        KnownPropertyIndex::CalendarDateRange_End, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property = UnknownObject.UnknownProperty
+        0, // First render property = UnknownObject.UnknownProperty
+        0, // First object property = UnknownObject.UnknownProperty
+        10, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.CalendarViewDayItemChangingEventArgs
     {
@@ -18176,7 +18218,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         106, // First enter property = Microsoft.UI.Xaml.Controls.CalendarView.BlackoutBackground
         95, // First render property = Microsoft.UI.Xaml.Controls.CalendarView.BlackoutBackground
         104, // First object property = Microsoft.UI.Xaml.Controls.CalendarView.BlackoutBackground
-        237, // Property slot count
+        238, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.Primitives.CalendarViewBaseItem
     {
@@ -21070,6 +21112,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     GUID{} /*GUID_NULL*/,
     __uuidof(ABI::Windows::Foundation::Collections::IObservableVector<IInspectable*>),
     __uuidof(ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Controls::GroupStyle*>),
+    __uuidof(ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Controls::CalendarDateRange*>),
     __uuidof(ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Data::SortDescription*>),
     __uuidof(ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Data::GroupDescription*>),
     __uuidof(ABI::Windows::Foundation::Collections::IObservableVector<HSTRING>),
@@ -21166,6 +21209,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Microsoft::UI::Xaml::IBrushTransition),
     __uuidof(ABI::Microsoft::UI::Xaml::Media::ICacheMode),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerDateChangedEventArgs),
+    __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICalendarDateRange),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICalendarViewDayItemChangingEventArgs),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICalendarViewSelectedDatesChangedEventArgs),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewTemplateSettings),
@@ -22075,7 +22119,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
 };
 
 // Types that can be referenced from XAML.
-extern const MetaDataTypeName c_aTypeNames[947] =
+extern const MetaDataTypeName c_aTypeNames[948] =
 {
     { KnownTypeIndex::UnknownType },
     { KnownTypeIndex::Hub },
@@ -22465,6 +22509,7 @@ extern const MetaDataTypeName c_aTypeNames[947] =
     { KnownTypeIndex::AccessibilityView },
     { KnownTypeIndex::AddPagesEventArgs },
     { KnownTypeIndex::AutomationStyleId },
+    { KnownTypeIndex::CalendarDateRange },
     { KnownTypeIndex::EndPrintEventArgs },
     { KnownTypeIndex::FrameworkTemplate },
     { KnownTypeIndex::GeneratorPosition },
@@ -24084,6 +24129,22 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Brush, // Declaring type
         KnownTypeIndex::Brush, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsNonStrictOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::HadFieldInBlue) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.CalendarDateRange.End
+    {
+        KnownPropertyIndex::CalendarDateRange_End, // Index name
+        KnownTypeIndex::DateTime, // Property type
+        KnownTypeIndex::CalendarDateRange, // Declaring type
+        KnownTypeIndex::CalendarDateRange, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.CalendarDateRange.Start
+    {
+        KnownPropertyIndex::CalendarDateRange_Start, // Index name
+        KnownTypeIndex::DateTime, // Property type
+        KnownTypeIndex::CalendarDateRange, // Declaring type
+        KnownTypeIndex::CalendarDateRange, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
     // Microsoft.UI.Xaml.Controls.Primitives.CalendarViewTemplateSettings.CenterX
     {
@@ -32397,6 +32458,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::CalendarView, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.CalendarView.BlackoutDates
+    {
+        KnownPropertyIndex::CalendarView_BlackoutDates, // Index name
+        KnownTypeIndex::IObservableVectorOfCalendarDateRange, // Property type
+        KnownTypeIndex::CalendarView, // Declaring type
+        KnownTypeIndex::CalendarView, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.CalendarView.BlackoutForeground
     {
         KnownPropertyIndex::CalendarView_BlackoutForeground, // Index name
@@ -38942,6 +39011,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Brush_RelativeTransform, // Brush_Opacity
     KnownPropertyIndex::Brush_Transform, // Brush_RelativeTransform
     KnownPropertyIndex::DependencyObject_Column, // Brush_Transform
+    KnownPropertyIndex::CalendarDateRange_Start, // CalendarDateRange_End
+    KnownPropertyIndex::DependencyObject_Column, // CalendarDateRange_Start
     KnownPropertyIndex::CalendarViewTemplateSettings_CenterY, // CalendarViewTemplateSettings_CenterX
     KnownPropertyIndex::CalendarViewTemplateSettings_ClipRect, // CalendarViewTemplateSettings_CenterY
     KnownPropertyIndex::CalendarViewTemplateSettings_HasMoreContentAfter, // CalendarViewTemplateSettings_ClipRect
@@ -39980,7 +40051,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::CalendarDatePicker_MinDate, // CalendarDatePicker_MaxDate
     KnownPropertyIndex::CalendarDatePicker_PlaceholderText, // CalendarDatePicker_MinDate
     KnownPropertyIndex::Control_Background, // CalendarDatePicker_PlaceholderText
-    KnownPropertyIndex::CalendarView_BlackoutForeground, // CalendarView_BlackoutBackground
+    KnownPropertyIndex::CalendarView_BlackoutDates, // CalendarView_BlackoutBackground
+    KnownPropertyIndex::CalendarView_BlackoutForeground, // CalendarView_BlackoutDates
     KnownPropertyIndex::CalendarView_BlackoutStrikethroughBrush, // CalendarView_BlackoutForeground
     KnownPropertyIndex::CalendarView_CalendarIdentifier, // CalendarView_BlackoutStrikethroughBrush
     KnownPropertyIndex::CalendarView_CalendarItemBackground, // CalendarView_CalendarIdentifier
@@ -40919,6 +40991,8 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     8, // Brush_Opacity
     9, // Brush_RelativeTransform
     10, // Brush_Transform
+    8, // CalendarDateRange_End
+    9, // CalendarDateRange_Start
     8, // CalendarViewTemplateSettings_CenterX
     9, // CalendarViewTemplateSettings_CenterY
     10, // CalendarViewTemplateSettings_ClipRect
@@ -41958,82 +42032,83 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     177, // CalendarDatePicker_MinDate
     178, // CalendarDatePicker_PlaceholderText
     160, // CalendarView_BlackoutBackground
-    161, // CalendarView_BlackoutForeground
-    162, // CalendarView_BlackoutStrikethroughBrush
-    163, // CalendarView_CalendarIdentifier
-    164, // CalendarView_CalendarItemBackground
-    165, // CalendarView_CalendarItemBorderBrush
-    166, // CalendarView_CalendarItemBorderThickness
-    167, // CalendarView_CalendarItemCornerRadius
-    168, // CalendarView_CalendarItemDisabledBackground
-    169, // CalendarView_CalendarItemForeground
-    170, // CalendarView_CalendarItemHoverBackground
-    171, // CalendarView_CalendarItemPressedBackground
-    172, // CalendarView_CalendarViewDayItemStyle
-    173, // CalendarView_DayItemFontFamily
-    174, // CalendarView_DayItemFontSize
-    175, // CalendarView_DayItemFontStyle
-    176, // CalendarView_DayItemFontWeight
-    177, // CalendarView_DayItemMargin
-    178, // CalendarView_DayOfWeekFormat
-    179, // CalendarView_DisabledForeground
-    180, // CalendarView_DisplayMode
-    181, // CalendarView_FirstDayOfWeek
-    182, // CalendarView_FirstOfMonthLabelFontFamily
-    183, // CalendarView_FirstOfMonthLabelFontSize
-    184, // CalendarView_FirstOfMonthLabelFontStyle
-    185, // CalendarView_FirstOfMonthLabelFontWeight
-    186, // CalendarView_FirstOfMonthLabelMargin
-    187, // CalendarView_FirstOfYearDecadeLabelFontFamily
-    188, // CalendarView_FirstOfYearDecadeLabelFontSize
-    189, // CalendarView_FirstOfYearDecadeLabelFontStyle
-    190, // CalendarView_FirstOfYearDecadeLabelFontWeight
-    191, // CalendarView_FirstOfYearDecadeLabelMargin
-    192, // CalendarView_FocusBorderBrush
-    193, // CalendarView_HorizontalDayItemAlignment
-    194, // CalendarView_HorizontalFirstOfMonthLabelAlignment
-    195, // CalendarView_HoverBorderBrush
-    196, // CalendarView_IsGroupLabelVisible
-    197, // CalendarView_IsOutOfScopeEnabled
-    198, // CalendarView_IsTodayHighlighted
-    199, // CalendarView_MaxDate
-    200, // CalendarView_MinDate
-    201, // CalendarView_MonthYearItemFontFamily
-    202, // CalendarView_MonthYearItemFontSize
-    203, // CalendarView_MonthYearItemFontStyle
-    204, // CalendarView_MonthYearItemFontWeight
-    205, // CalendarView_MonthYearItemMargin
-    206, // CalendarView_NumberOfWeeksInView
-    207, // CalendarView_OutOfScopeBackground
-    208, // CalendarView_OutOfScopeForeground
-    209, // CalendarView_OutOfScopeHoverForeground
-    210, // CalendarView_OutOfScopePressedForeground
-    211, // CalendarView_PressedBorderBrush
-    212, // CalendarView_PressedForeground
-    213, // CalendarView_SelectedBorderBrush
-    214, // CalendarView_SelectedDates
-    215, // CalendarView_SelectedDisabledBorderBrush
-    216, // CalendarView_SelectedDisabledForeground
-    217, // CalendarView_SelectedForeground
-    218, // CalendarView_SelectedHoverBorderBrush
-    219, // CalendarView_SelectedHoverForeground
-    220, // CalendarView_SelectedPressedBorderBrush
-    221, // CalendarView_SelectedPressedForeground
-    222, // CalendarView_SelectionMode
-    223, // CalendarView_TemplateSettings
-    224, // CalendarView_TodayBackground
-    225, // CalendarView_TodayBlackoutBackground
-    226, // CalendarView_TodayBlackoutForeground
-    227, // CalendarView_TodayDisabledBackground
-    228, // CalendarView_TodayFontWeight
-    229, // CalendarView_TodayForeground
-    230, // CalendarView_TodayHoverBackground
-    231, // CalendarView_TodayHoverBorderBrush
-    232, // CalendarView_TodayPressedBackground
-    233, // CalendarView_TodayPressedBorderBrush
-    234, // CalendarView_TodaySelectedInnerBorderBrush
-    235, // CalendarView_VerticalDayItemAlignment
-    236, // CalendarView_VerticalFirstOfMonthLabelAlignment
+    161, // CalendarView_BlackoutDates
+    162, // CalendarView_BlackoutForeground
+    163, // CalendarView_BlackoutStrikethroughBrush
+    164, // CalendarView_CalendarIdentifier
+    165, // CalendarView_CalendarItemBackground
+    166, // CalendarView_CalendarItemBorderBrush
+    167, // CalendarView_CalendarItemBorderThickness
+    168, // CalendarView_CalendarItemCornerRadius
+    169, // CalendarView_CalendarItemDisabledBackground
+    170, // CalendarView_CalendarItemForeground
+    171, // CalendarView_CalendarItemHoverBackground
+    172, // CalendarView_CalendarItemPressedBackground
+    173, // CalendarView_CalendarViewDayItemStyle
+    174, // CalendarView_DayItemFontFamily
+    175, // CalendarView_DayItemFontSize
+    176, // CalendarView_DayItemFontStyle
+    177, // CalendarView_DayItemFontWeight
+    178, // CalendarView_DayItemMargin
+    179, // CalendarView_DayOfWeekFormat
+    180, // CalendarView_DisabledForeground
+    181, // CalendarView_DisplayMode
+    182, // CalendarView_FirstDayOfWeek
+    183, // CalendarView_FirstOfMonthLabelFontFamily
+    184, // CalendarView_FirstOfMonthLabelFontSize
+    185, // CalendarView_FirstOfMonthLabelFontStyle
+    186, // CalendarView_FirstOfMonthLabelFontWeight
+    187, // CalendarView_FirstOfMonthLabelMargin
+    188, // CalendarView_FirstOfYearDecadeLabelFontFamily
+    189, // CalendarView_FirstOfYearDecadeLabelFontSize
+    190, // CalendarView_FirstOfYearDecadeLabelFontStyle
+    191, // CalendarView_FirstOfYearDecadeLabelFontWeight
+    192, // CalendarView_FirstOfYearDecadeLabelMargin
+    193, // CalendarView_FocusBorderBrush
+    194, // CalendarView_HorizontalDayItemAlignment
+    195, // CalendarView_HorizontalFirstOfMonthLabelAlignment
+    196, // CalendarView_HoverBorderBrush
+    197, // CalendarView_IsGroupLabelVisible
+    198, // CalendarView_IsOutOfScopeEnabled
+    199, // CalendarView_IsTodayHighlighted
+    200, // CalendarView_MaxDate
+    201, // CalendarView_MinDate
+    202, // CalendarView_MonthYearItemFontFamily
+    203, // CalendarView_MonthYearItemFontSize
+    204, // CalendarView_MonthYearItemFontStyle
+    205, // CalendarView_MonthYearItemFontWeight
+    206, // CalendarView_MonthYearItemMargin
+    207, // CalendarView_NumberOfWeeksInView
+    208, // CalendarView_OutOfScopeBackground
+    209, // CalendarView_OutOfScopeForeground
+    210, // CalendarView_OutOfScopeHoverForeground
+    211, // CalendarView_OutOfScopePressedForeground
+    212, // CalendarView_PressedBorderBrush
+    213, // CalendarView_PressedForeground
+    214, // CalendarView_SelectedBorderBrush
+    215, // CalendarView_SelectedDates
+    216, // CalendarView_SelectedDisabledBorderBrush
+    217, // CalendarView_SelectedDisabledForeground
+    218, // CalendarView_SelectedForeground
+    219, // CalendarView_SelectedHoverBorderBrush
+    220, // CalendarView_SelectedHoverForeground
+    221, // CalendarView_SelectedPressedBorderBrush
+    222, // CalendarView_SelectedPressedForeground
+    223, // CalendarView_SelectionMode
+    224, // CalendarView_TemplateSettings
+    225, // CalendarView_TodayBackground
+    226, // CalendarView_TodayBlackoutBackground
+    227, // CalendarView_TodayBlackoutForeground
+    228, // CalendarView_TodayDisabledBackground
+    229, // CalendarView_TodayFontWeight
+    230, // CalendarView_TodayForeground
+    231, // CalendarView_TodayHoverBackground
+    232, // CalendarView_TodayHoverBorderBrush
+    233, // CalendarView_TodayPressedBackground
+    234, // CalendarView_TodayPressedBorderBrush
+    235, // CalendarView_TodaySelectedInnerBorderBrush
+    236, // CalendarView_VerticalDayItemAlignment
+    237, // CalendarView_VerticalFirstOfMonthLabelAlignment
     0, // Canvas_Left
     0, // Canvas_Top
     94, // Canvas_ZIndex
@@ -42896,6 +42971,8 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"Opacity"),
     XSTRING_PTR_STORAGE(L"RelativeTransform"),
     XSTRING_PTR_STORAGE(L"Transform"),
+    XSTRING_PTR_STORAGE(L"End"),
+    XSTRING_PTR_STORAGE(L"Start"),
     XSTRING_PTR_STORAGE(L"CenterX"),
     XSTRING_PTR_STORAGE(L"CenterY"),
     XSTRING_PTR_STORAGE(L"ClipRect"),
@@ -43935,6 +44012,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"MinDate"),
     XSTRING_PTR_STORAGE(L"PlaceholderText"),
     XSTRING_PTR_STORAGE(L"BlackoutBackground"),
+    XSTRING_PTR_STORAGE(L"BlackoutDates"),
     XSTRING_PTR_STORAGE(L"BlackoutForeground"),
     XSTRING_PTR_STORAGE(L"BlackoutStrikethroughBrush"),
     XSTRING_PTR_STORAGE(L"CalendarIdentifier"),
@@ -44786,92 +44864,92 @@ UINT MapTypeNameLengthToSearchRange(_In_ UINT nLength, _Out_ UINT* pnEndIndex)
             *pnEndIndex = 385;
             return 346;
         case 17:
-            *pnEndIndex = 419;
+            *pnEndIndex = 420;
             return 385;
         case 18:
-            *pnEndIndex = 459;
-            return 419;
+            *pnEndIndex = 460;
+            return 420;
         case 19:
-            *pnEndIndex = 512;
-            return 459;
+            *pnEndIndex = 513;
+            return 460;
         case 20:
-            *pnEndIndex = 560;
-            return 512;
+            *pnEndIndex = 561;
+            return 513;
         case 21:
-            *pnEndIndex = 594;
-            return 560;
+            *pnEndIndex = 595;
+            return 561;
         case 22:
-            *pnEndIndex = 645;
-            return 594;
+            *pnEndIndex = 646;
+            return 595;
         case 23:
-            *pnEndIndex = 685;
-            return 645;
+            *pnEndIndex = 686;
+            return 646;
         case 24:
-            *pnEndIndex = 719;
-            return 685;
+            *pnEndIndex = 720;
+            return 686;
         case 25:
-            *pnEndIndex = 754;
-            return 719;
+            *pnEndIndex = 755;
+            return 720;
         case 26:
-            *pnEndIndex = 782;
-            return 754;
+            *pnEndIndex = 783;
+            return 755;
         case 27:
-            *pnEndIndex = 797;
-            return 782;
+            *pnEndIndex = 798;
+            return 783;
         case 28:
-            *pnEndIndex = 818;
-            return 797;
+            *pnEndIndex = 819;
+            return 798;
         case 29:
-            *pnEndIndex = 838;
-            return 818;
+            *pnEndIndex = 839;
+            return 819;
         case 30:
-            *pnEndIndex = 860;
-            return 838;
+            *pnEndIndex = 861;
+            return 839;
         case 31:
-            *pnEndIndex = 872;
-            return 860;
+            *pnEndIndex = 873;
+            return 861;
         case 32:
-            *pnEndIndex = 889;
-            return 872;
+            *pnEndIndex = 890;
+            return 873;
         case 33:
-            *pnEndIndex = 903;
-            return 889;
+            *pnEndIndex = 904;
+            return 890;
         case 34:
-            *pnEndIndex = 916;
-            return 903;
+            *pnEndIndex = 917;
+            return 904;
         case 35:
-            *pnEndIndex = 922;
-            return 916;
+            *pnEndIndex = 923;
+            return 917;
         case 36:
-            *pnEndIndex = 928;
-            return 922;
+            *pnEndIndex = 929;
+            return 923;
         case 37:
-            *pnEndIndex = 933;
-            return 928;
+            *pnEndIndex = 934;
+            return 929;
         case 38:
-            *pnEndIndex = 936;
-            return 933;
+            *pnEndIndex = 937;
+            return 934;
         case 39:
-            *pnEndIndex = 941;
-            return 936;
-        case 40:
             *pnEndIndex = 942;
-            return 941;
-        case 41:
+            return 937;
+        case 40:
             *pnEndIndex = 943;
             return 942;
-        case 42:
+        case 41:
             *pnEndIndex = 944;
             return 943;
-        case 43:
+        case 42:
             *pnEndIndex = 945;
             return 944;
-        case 49:
+        case 43:
             *pnEndIndex = 946;
             return 945;
-        case 50:
+        case 49:
             *pnEndIndex = 947;
             return 946;
+        case 50:
+            *pnEndIndex = 948;
+            return 947;
         default:
             *pnEndIndex = 0;
             return 0;

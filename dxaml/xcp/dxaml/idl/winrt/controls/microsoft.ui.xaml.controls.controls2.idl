@@ -876,6 +876,18 @@ namespace Microsoft.UI.Xaml.Controls
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
+    runtimeclass CalendarDateRange
+        : Microsoft.UI.Xaml.DependencyObject
+    {
+        CalendarDateRange();
+        Windows.Foundation.DateTime Start;
+        Windows.Foundation.DateTime End;
+        static Microsoft.UI.Xaml.DependencyProperty StartProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty EndProperty{ get; };
+    };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
+    [webhosthidden]
     [constructor_name("Microsoft.UI.Xaml.Controls.IIconSourceFactory")]
     unsealed runtimeclass IconSource
         : Microsoft.UI.Xaml.DependencyObject
@@ -1093,6 +1105,7 @@ namespace Microsoft.UI.Xaml.Controls
         Windows.Foundation.DateTime MinDate;
         Int32 NumberOfWeeksInView;
         Windows.Foundation.Collections.IVector<Windows.Foundation.DateTime> SelectedDates{ get; };
+        Windows.Foundation.Collections.IObservableVector<Microsoft.UI.Xaml.Controls.CalendarDateRange> BlackoutDates{ get; };
         Microsoft.UI.Xaml.Controls.CalendarViewSelectionMode SelectionMode;
         Microsoft.UI.Xaml.Controls.Primitives.CalendarViewTemplateSettings TemplateSettings{ get; };
         Microsoft.UI.Xaml.Media.Brush FocusBorderBrush;
@@ -1172,6 +1185,7 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty MinDateProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty NumberOfWeeksInViewProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty SelectedDatesProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty BlackoutDatesProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty SelectionModeProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty TemplateSettingsProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty FocusBorderBrushProperty{ get; };

@@ -54,6 +54,15 @@ IFACEMETHODIMP DirectUI::CalendarViewGenerated::put_BlackoutBackground(_In_opt_ 
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarView_BlackoutBackground, pValue));
 }
+IFACEMETHODIMP DirectUI::CalendarViewGenerated::get_BlackoutDates(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Controls::CalendarDateRange*>** ppValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarView_BlackoutDates, ppValue));
+}
+_Check_return_ HRESULT DirectUI::CalendarViewGenerated::put_BlackoutDates(_In_opt_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Controls::CalendarDateRange*>* pValue)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarView_BlackoutDates, pValue));
+}
 IFACEMETHODIMP DirectUI::CalendarViewGenerated::get_BlackoutForeground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarView_BlackoutForeground, ppValue));
@@ -1068,6 +1077,10 @@ IFACEMETHODIMP DirectUI::CalendarViewFactory::get_NumberOfWeeksInViewProperty(_O
 IFACEMETHODIMP DirectUI::CalendarViewFactory::get_SelectedDatesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarView_SelectedDates, ppValue));
+}
+IFACEMETHODIMP DirectUI::CalendarViewFactory::get_BlackoutDatesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarView_BlackoutDates, ppValue));
 }
 IFACEMETHODIMP DirectUI::CalendarViewFactory::get_SelectionModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {

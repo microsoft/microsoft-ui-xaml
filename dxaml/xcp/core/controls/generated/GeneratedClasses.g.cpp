@@ -267,6 +267,11 @@ HRESULT OnCoreCreateCalendarDatePicker(_Outptr_ CDependencyObject **ppObject, _I
     RRETURN(CCalendarDatePicker::Create(ppObject, pCreate));
 }
 
+HRESULT OnCoreCreateCalendarDateRange(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
+{
+    RRETURN(CCalendarDateRange::Create(ppObject, pCreate));
+}
+
 HRESULT OnCoreCreateCheckBox(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
 {
     __RP_Marker_ClassById(Parser::StableXbfTypeIndex::CheckBox);

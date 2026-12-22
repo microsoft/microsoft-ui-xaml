@@ -115,6 +115,12 @@ namespace DirectUI
 
         _Check_return_ HRESULT IsSelected(_In_ wf::DateTime date, _Out_ bool *pIsSelected);
 
+        _Check_return_ HRESULT IsDateInBlackoutDates(_In_ wf::DateTime date, _Out_ bool* pIsBlackout);
+
+        _Check_return_ HRESULT OnBlackoutDatesChanged(
+            _In_ wfc::IObservableVector<xaml_controls::CalendarDateRange*>* pSender,
+            _In_ wfc::IVectorChangedEventArgs* e);
+
         _Check_return_ HRESULT OnSelectionModeChanged();
 
         _Check_return_ HRESULT RaiseSelectionChangedEventIfChanged();
@@ -310,6 +316,7 @@ namespace DirectUI
 
     private:
         TrackerPtr<wfc::IVector<wf::DateTime>> m_tpSelectedDates;
+        TrackerPtr<wfc::IObservableVector<xaml_controls::CalendarDateRange*>> m_tpBlackoutDates;
 
         TrackerPtr<xaml_controls::IButton> m_tpHeaderButton;
         TrackerPtr<xaml_controls::IButton> m_tpPreviousButton;
@@ -381,6 +388,7 @@ namespace DirectUI
         TrackerPtr<wfc::IIterable<HSTRING>> m_tpCalendarLanguages;
 
         ctl::EventPtr<DateTimeVectorChangedEventCallback> m_epSelectedDatesChangedHandler;
+        ctl::EventPtr<CalendarDateRangeVectorChangedEventCallback> m_epBlackoutDatesChangedHandler;
 
 
         // the keydown event args from CalendarItem.

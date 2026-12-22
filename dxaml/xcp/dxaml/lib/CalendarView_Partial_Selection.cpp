@@ -66,6 +66,14 @@ _Check_return_ HRESULT CalendarView::OnSelectDayItem(_In_ CalendarViewDayItem* p
         BOOLEAN isBlackout = FALSE;
 
         IFC(pItem->get_IsBlackout(&isBlackout));
+        if (!isBlackout)
+        {
+            wf::DateTime itemDate{};
+            bool isBlackoutInRanges = false;
+            IFC(pItem->get_Date(&itemDate));
+            IFC(IsDateInBlackoutDates(itemDate, &isBlackoutInRanges));
+            isBlackout = isBlackoutInRanges ? TRUE : FALSE;
+        }
         if (!isBlackout)    // can't select a blackout item.
         {
             unsigned size = 0;
@@ -458,8 +466,116 @@ _Check_return_ HRESULT CalendarView::OnSelectedDatesChanging(
     return S_OK;
 }
 
+_Check_return_ HRESULT CalendarView::IsDateInBlackoutDates(_In_ wf::DateTime date, _Out_ bool* pIsBlackout)
+{
+    *pIsBlackout = false;
+
+    if (!m_tpBlackoutDates)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<wfc::IVector<xaml_controls::CalendarDateRange*>> spBlackoutDates;
+    IFC_RETURN(m_tpBlackoutDates.As(&spBlackoutDates));
+
+    unsigned size = 0;
+    IFC_RETURN(spBlackoutDates->get_Size(&size));
+
+    for (unsigned i = 0; i < size; ++i)
+    {
+        ctl::ComPtr<xaml_controls::ICalendarDateRange> spRange;
+        IFC_RETURN(spBlackoutDates->GetAt(i, &spRange));
+        if (!spRange)
+        {
+            continue;
+        }
+
+        wf::DateTime start{};
+        wf::DateTime end{};
+        IFC_RETURN(spRange->get_Start(&start));
+        IFC_RETURN(spRange->get_End(&end));
+
+        int cmpStart = 0;
+        int cmpEnd = 0;
+        IFC_RETURN(m_dateComparer->CompareDay(date, start, &cmpStart));
+        IFC_RETURN(m_dateComparer->CompareDay(date, end, &cmpEnd));
+
+        if (cmpStart >= 0 && cmpEnd <= 0)
+        {
+            *pIsBlackout = true;
+            break;
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CalendarView::OnBlackoutDatesChanged(
+    _In_ wfc::IObservableVector<xaml_controls::CalendarDateRange*>* pSender,
+    _In_ wfc::IVectorChangedEventArgs* e)
+{
+    HRESULT hr = S_OK;
+
+    // Update blackout state on all currently realized day items.
+    auto pMonthPanel = m_tpMonthViewItemHost ? m_tpMonthViewItemHost->GetPanel() : nullptr;
+    if (pMonthPanel)
+    {
+        IFC(ForeachChildInPanel(pMonthPanel, [this](CalendarViewBaseItem* pItem) -> HRESULT
+        {
+            auto pDayItem = static_cast<CalendarViewDayItem*>(pItem);
+            wf::DateTime date{};
+            bool isBlackout = false;
+
+            IFC_RETURN(pDayItem->get_Date(&date));
+            IFC_RETURN(IsDateInBlackoutDates(date, &isBlackout));
+            IFC_RETURN(pDayItem->put_IsBlackout(isBlackout ? TRUE : FALSE));
+
+            return S_OK;
+        }));
+    }
+
+    // Deselect any currently selected dates (including unrealized ones) that are now blacked out.
+    if (m_tpSelectedDates)
+    {
+        unsigned size = 0;
+        bool removedAny = false;
+        IFC(m_tpSelectedDates->get_Size(&size));
+
+        for (int i = static_cast<int>(size) - 1; i >= 0; --i)
+        {
+            wf::DateTime selectedDate{};
+            bool isBlackout = false;
+
+            IFC(m_tpSelectedDates->GetAt(static_cast<unsigned>(i), &selectedDate));
+            IFC(IsDateInBlackoutDates(selectedDate, &isBlackout));
+            if (isBlackout)
+            {
+                m_isSelectedDatesChangingInternally = true;
+                IFC(m_tpSelectedDates->RemoveAt(static_cast<unsigned>(i)));
+                removedAny = true;
+            }
+        }
+
+        if (removedAny)
+        {
+            IFC(RaiseSelectionChangedEventIfChanged());
+        }
+    }
+
+Cleanup:
+    m_isSelectedDatesChangingInternally = false;
+    return hr;
+}
+
 _Check_return_ HRESULT CalendarView::ValidateSelectingDateIsNotBlackout(_In_ wf::DateTime date)
 {
+    bool isBlackoutInRanges = false;
+    IFC_RETURN(IsDateInBlackoutDates(date, &isBlackoutInRanges));
+    if (isBlackoutInRanges)
+    {
+        IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(E_FAIL, ERROR_CALENDAR_CANNOT_SELECT_BLACKOUT_DATE));
+    }
+
     ctl::ComPtr<CalendarViewDayItem> spChild;
 
     IFC_RETURN(GetContainerByDate(date, &spChild));

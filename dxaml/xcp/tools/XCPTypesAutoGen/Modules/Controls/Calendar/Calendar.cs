@@ -196,6 +196,27 @@ namespace Microsoft.UI.Xaml.Controls
     }
 
     [FrameworkTypePattern]
+    [DXamlIdlGroup("Controls2")]
+    [Guids(ClassGuid = "a8e7c5d2-4b91-4f3a-9c6e-2d1b8a4e7f53")]
+    public sealed class CalendarDateRange
+     : Microsoft.UI.Xaml.DependencyObject
+    {
+        public Windows.Foundation.DateTime Start
+        {
+            get;
+            set;
+        }
+
+        public Windows.Foundation.DateTime End
+        {
+            get;
+            set;
+        }
+
+        public CalendarDateRange() { }
+    }
+
+    [FrameworkTypePattern]
     [CodeGen(partial: true)]
     [DXamlIdlGroup("Controls2")]
     [NativeName("CCalendarViewDayItemChrome")]
@@ -303,6 +324,12 @@ namespace Microsoft.UI.Xaml.Controls
         }
 
         public Windows.Foundation.Collections.IVector<Windows.Foundation.DateTime> SelectedDates
+        {
+            get;
+            internal set;
+        }
+
+        public Windows.Foundation.Collections.IObservableVector<CalendarDateRange> BlackoutDates
         {
             get;
             internal set;

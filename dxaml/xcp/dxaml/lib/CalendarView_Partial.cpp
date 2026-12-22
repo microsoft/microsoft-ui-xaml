@@ -60,6 +60,7 @@ CalendarView::~CalendarView()
 {
     VERIFYHR(DetachButtonClickedEvents());
     VERIFYHR(DetachHandler(m_epSelectedDatesChangedHandler, m_tpSelectedDates));
+    VERIFYHR(DetachHandler(m_epBlackoutDatesChangedHandler, m_tpBlackoutDates));
     VERIFYHR(DetachScrollViewerKeyDownEvents());
 
     ctl::ComPtr<wfc::IVector<wf::DateTime>> selectedDates;
@@ -96,6 +97,19 @@ _Check_return_ HRESULT CalendarView::PrepareState()
 
         SetPtrValue(m_tpSelectedDates, spSelectedDates);
         IFC(put_SelectedDates(spSelectedDates.Get()));
+
+        ctl::ComPtr<ObservableTrackerCollection<xaml_controls::CalendarDateRange*>> spBlackoutDates;
+
+        IFC(ctl::make(&spBlackoutDates));
+
+        IFC(m_epBlackoutDatesChangedHandler.AttachEventHandler(spBlackoutDates.Get(),
+            [this](wfc::IObservableVector<xaml_controls::CalendarDateRange*>* pSender, wfc::IVectorChangedEventArgs* pArgs)
+        {
+            return OnBlackoutDatesChanged(pSender, pArgs);
+        }));
+
+        SetPtrValue(m_tpBlackoutDates, spBlackoutDates);
+        IFC(put_BlackoutDates(spBlackoutDates.Get()));
     }
 
     {

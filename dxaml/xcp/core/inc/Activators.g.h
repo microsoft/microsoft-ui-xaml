@@ -276,6 +276,7 @@ HRESULT OnCoreCreateBitmapIconSource(_Outptr_ CDependencyObject **ppObject, _In_
 HRESULT OnCoreCreateBorder(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateButton(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateCalendarDatePicker(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
+HRESULT OnCoreCreateCalendarDateRange(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateCalendarView(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateCalendarViewDayItem(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateCanvas(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);

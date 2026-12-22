@@ -28,6 +28,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 0, 0 },
     // Windows.Foundation.Collections.IObservableVector
     { 0, 0 },
+    // Windows.Foundation.Collections.IObservableVector
+    { 0, 0 },
     // Windows.Foundation.Collections.IVector
     { 0, 0 },
     // Windows.Foundation.Collections.IVector
@@ -214,6 +216,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 255, 35 },
     // Microsoft.UI.Xaml.Controls.CalendarDatePickerDateChangedEventArgs
     { 0, 0 },
+    // Microsoft.UI.Xaml.Controls.CalendarDateRange
+    { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Controls.CalendarViewDayItemChangingEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Controls.CalendarViewSelectedDatesChangedEventArgs

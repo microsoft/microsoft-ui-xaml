@@ -833,6 +833,7 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 #include "BrushTransition_Partial.h"
 #include "CacheMode.g.h"
 #include "CalendarDatePickerDateChangedEventArgs_Partial.h"
+#include "CalendarDateRange.g.h"
 #include "CalendarViewDayItemChangingEventArgs_Partial.h"
 #include "CalendarViewSelectedDatesChangedEventArgs.g.h"
 #include "CalendarViewTemplateSettings.g.h"
@@ -1508,6 +1509,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
         nullptr, // Core constructor
         nullptr, // Framework constructor
     },
+    // Windows.Foundation.Collections.IObservableVector`1[Microsoft.UI.Xaml.Controls.CalendarDateRange]
+    {
+        nullptr, // Core constructor
+        nullptr, // Framework constructor
+    },
     // Windows.Foundation.Collections.IObservableVector`1[Microsoft.UI.Xaml.Data.SortDescription]
     {
         nullptr, // Core constructor
@@ -1987,6 +1993,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
     {
         nullptr, // Core constructor
         nullptr, // Framework constructor
+    },
+    // Microsoft.UI.Xaml.Controls.CalendarDateRange
+    {
+        &OnCoreCreateCalendarDateRange, // Core constructor
+        &ctl::CreateComObjectInstanceNoInit<DirectUI::CalendarDateRange>, // Framework constructor
     },
     // Microsoft.UI.Xaml.Controls.CalendarViewDayItemChangingEventArgs
     {
@@ -7444,6 +7455,20 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         &CDependencyObject::NWSetRenderDirty, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.CalendarDateRange.End
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.CalendarDateRange.Start
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset
     },
@@ -14716,6 +14741,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     // Microsoft.UI.Xaml.Controls.CalendarView.BlackoutBackground
     {
         (METHODPFN)OFFSET(CCalendarView, m_pBlackoutBackground), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.CalendarView.BlackoutDates
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset

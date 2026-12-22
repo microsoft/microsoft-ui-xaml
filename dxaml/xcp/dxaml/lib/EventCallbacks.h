@@ -1536,6 +1536,31 @@ namespace DirectUI
         wfc::IVectorChangedEventArgs,
         DateTimeVectorChangedTraits> DateTimeVectorChangedEventCallback;
 
+    struct CalendarDateRangeVectorChangedTraits
+    {
+        typedef wfc::IObservableVector<xaml_controls::CalendarDateRange*> event_interface;
+
+        static _Check_return_ HRESULT attach_handler(
+            wfc::IObservableVector<xaml_controls::CalendarDateRange*> *pSource,
+            wfc::VectorChangedEventHandler<xaml_controls::CalendarDateRange*> *pHandler,
+            EventRegistrationToken *pToken)
+        {
+            return pSource->add_VectorChanged(pHandler, pToken);
+        }
+
+        static _Check_return_ HRESULT detach_handler(
+            wfc::IObservableVector<xaml_controls::CalendarDateRange*> *pSource,
+            EventRegistrationToken token)
+        {
+            return pSource->remove_VectorChanged(token);
+        }
+    };
+    typedef ctl::event_handler<
+        wfc::VectorChangedEventHandler<xaml_controls::CalendarDateRange*>,
+        wfc::IObservableVector<xaml_controls::CalendarDateRange*>,
+        wfc::IVectorChangedEventArgs,
+        CalendarDateRangeVectorChangedTraits> CalendarDateRangeVectorChangedEventCallback;
+
     // Callback for IFlyoutBase::Opened event
     struct FlyoutBaseOpenedTraits
     {
