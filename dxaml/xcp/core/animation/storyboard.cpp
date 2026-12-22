@@ -22,8 +22,7 @@ using namespace DirectUI;
 
 CStoryboard::~CStoryboard()
 {
-    TraceProfilerState(L"Destroyed");
-    XamlProfilerTracing::ForgetStoryboard(static_cast<CDependencyObject*>(this));
+    TraceProfilerState(XamlAnimationOperation::Destroyed);
     // This storyboard has been deleted prior to the transition completed event being fired.
     // Cleanup after the transition object...
 
@@ -34,14 +33,15 @@ CStoryboard::~CStoryboard()
     }
 }
 
-void CStoryboard::TraceProfilerState(_In_z_ PCWSTR operation, bool observation, bool independentAnimation)
+void CStoryboard::TraceProfilerState(
+    XamlAnimationOperation operation, bool observation, bool independentAnimation, HRESULT result)
 {
     if (!XamlProfilerTracing::IsProfilerEnabled())
     {
         return;
     }
 
-    const bool destroyed = wcscmp(operation, L"Destroyed") == 0;
+    const bool destroyed = operation == XamlAnimationOperation::Destroyed;
     const bool independent = observation ? independentAnimation : HasIndependentAnimation();
     const auto stateKey = static_cast<uint32_t>(m_clockState)
         | (static_cast<uint32_t>(m_fIsPaused) << 8)
@@ -52,6 +52,10 @@ void CStoryboard::TraceProfilerState(_In_z_ PCWSTR operation, bool observation, 
     uint64_t runId;
     if (!XamlProfilerTracing::TryGetStoryboardState(
         static_cast<CDependencyObject*>(this), stateKey, observation, destroyed, storyboardId, runId))
+    {
+        return;
+    }
+    if (!TraceAnimationActivity(operation, result, 2))
     {
         return;
     }
@@ -102,7 +106,7 @@ void CStoryboard::TraceProfilerState(_In_z_ PCWSTR operation, bool observation, 
         storyboardId,
         reinterpret_cast<uint64_t>(static_cast<CDependencyObject*>(this)),
         runId,
-        operation,
+        XamlProfilerTracing::GetAnimationOperationName(operation),
         label,
         state,
         !!m_fIsPaused,
@@ -367,7 +371,7 @@ _Check_return_ HRESULT CStoryboard::ComputeStateImpl(
     }
 
     *pHasIndependentAnimation = hasIndependentAnimation;
-    TraceProfilerState(L"Observed", true, hasIndependentAnimation);
+    TraceProfilerState(XamlAnimationOperation::Observed, true, hasIndependentAnimation);
 
     return S_OK;
 }
@@ -380,7 +384,7 @@ _Check_return_ HRESULT CStoryboard::PausePrivate()
         // When paused, the parent time no longer moves forward during ComputeState.
         m_fIsPaused = TRUE;
         m_fIsResuming = FALSE;
-        TraceProfilerState(L"PauseRequested");
+        TraceProfilerState(XamlAnimationOperation::PauseRequested);
 
         // There's no need to notify the time manager of a timing change for pausing here, since the pause is
         // handled on the next tick.  If the storyboard was independent and is paused on the next tick, it'll be
@@ -421,7 +425,7 @@ _Check_return_ HRESULT CStoryboard::ResumePrivate()
         // When resumed, the time delta from the parent timeline will be adjusted on the next tick.
         m_fIsPaused = FALSE;
         m_fIsResuming = TRUE;
-        TraceProfilerState(L"ResumeRequested");
+        TraceProfilerState(XamlAnimationOperation::ResumeRequested);
 
         TraceResumeStoryboardInfo((XUINT64)static_cast<CDependencyObject*>(this));
 
@@ -463,15 +467,25 @@ _Check_return_ HRESULT CStoryboard::ResumePrivate()
 _Check_return_ HRESULT CStoryboard::BeginPrivate(bool fIsTopLevel)
 {
     XamlProfilerTracing::BeginStoryboard(static_cast<CDependencyObject*>(this));
-    TraceProfilerState(L"BeginRequested");
+    TraceProfilerState(XamlAnimationOperation::BeginRequested);
+    HRESULT beginResult = S_OK;
     auto cleanupGuard = wil::scope_exit([&]
     {
         // Reset our state if we fail to begin so that completed doesn't fire on error
         m_fIsStopped = TRUE;
         m_IsCompletedEventFired = TRUE;
-        TraceProfilerState(L"BeginFailed");
+        TraceProfilerState(XamlAnimationOperation::BeginFailed, false, false, beginResult);
     });
 
+    beginResult = BeginPrivateImpl(fIsTopLevel);
+    IFC_RETURN(beginResult);
+    cleanupGuard.release();
+    TraceProfilerState(XamlAnimationOperation::Begin);
+    return S_OK;
+}
+
+_Check_return_ HRESULT CStoryboard::BeginPrivateImpl(bool fIsTopLevel)
+{
     auto core = GetContext();
     CTimeManager* pTimeManager = core->GetTimeManager();
     IFCPTR_RETURN(pTimeManager);
@@ -592,9 +606,6 @@ _Check_return_ HRESULT CStoryboard::BeginPrivate(bool fIsTopLevel)
 
     InitializeIteration();
 
-    cleanupGuard.release();
-    TraceProfilerState(L"Begin");
-
     return S_OK;
 }
 
@@ -616,7 +627,7 @@ _Check_return_ HRESULT CStoryboard::StopPrivate()
         auto core = GetContext();
 
         m_clockState = DirectUI::ClockState::Stopped;
-        TraceProfilerState(L"StopRequested");
+        TraceProfilerState(XamlAnimationOperation::StopRequested);
 
         if (core->GetTimeManager()->IsRunning())
         {
@@ -681,6 +692,7 @@ _Check_return_ HRESULT CStoryboard::SeekInternal(_In_ CTimeSpan *pSeekTime)
         //    you will be 1sec before the active period and not 1sec into it.
         m_rPendingSeekTime = pSeekTime->m_rTimeSpan;
         m_fIsSeeking = TRUE;
+        TraceProfilerState(XamlAnimationOperation::SeekRequested);
 
         if (GetTimingParent() == NULL)
         {
@@ -1128,11 +1140,11 @@ _Check_return_ HRESULT CStoryboard::Stop()
 // Wrapper to Begin the Storyboard
 _Check_return_ HRESULT CStoryboard::Begin()
 {
-    const auto traceRejectedBegin = [this]
+    const auto traceRejectedBegin = [this](HRESULT result)
     {
         XamlProfilerTracing::BeginStoryboard(static_cast<CDependencyObject*>(this));
-        TraceProfilerState(L"BeginRequested");
-        TraceProfilerState(L"BeginFailed");
+        TraceProfilerState(XamlAnimationOperation::BeginRequested);
+        TraceProfilerState(XamlAnimationOperation::BeginFailed, false, false, result);
     };
     CTimeManager* pTimeManager = NULL;
     auto core = GetContext();
@@ -1140,7 +1152,7 @@ _Check_return_ HRESULT CStoryboard::Begin()
     pTimeManager = core->GetTimeManager();
     if (pTimeManager == nullptr)
     {
-        traceRejectedBegin();
+        traceRejectedBegin(E_POINTER);
     }
     IFCPTR_RETURN(pTimeManager);
 
@@ -1148,14 +1160,16 @@ _Check_return_ HRESULT CStoryboard::Begin()
     // if Begin is called on a non-timeMgr rooted SB, then it must be unparented
     if (!IsTopLevelStoryboard() && GetTimingParent() != NULL)
     {
-        traceRejectedBegin();
         if (CTimeManager::ShouldFailFast())
         {
+            traceRejectedBegin(E_NER_INVALID_OPERATION);
             IFCFAILFAST(static_cast<HRESULT>(E_NER_INVALID_OPERATION));
         }
         else
         {
-            IFC_RETURN(SetAndOriginateError(E_NER_INVALID_OPERATION, RuntimeError, AG_E_RUNTIME_SB_MUST_BE_ROOT));
+            const auto result = SetAndOriginateError(E_NER_INVALID_OPERATION, RuntimeError, AG_E_RUNTIME_SB_MUST_BE_ROOT);
+            traceRejectedBegin(result);
+            IFC_RETURN(result);
         }
     }
 

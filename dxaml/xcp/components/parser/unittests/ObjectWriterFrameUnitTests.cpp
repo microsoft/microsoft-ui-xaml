@@ -13,6 +13,15 @@
 #include <XamlType.h>
 #include <XamlQualifiedObject.h>
 #include <CDependencyObject.h>
+#include "ParserUtilities.h"
+#include "ParserUnitTestIncludes.h"
+#include <ObjectWriter.h>
+#include <ObjectWriterContext.h>
+#include <ObjectWriterErrorService.h>
+#include <ObjectWriterStack.h>
+#include <CStaticLock.h>
+#include <XcpAllocation.h>
+#include <xcperrorresource.h>
 
 class ObjectWriterFrame;
 class XamlNamespace;
@@ -23,6 +32,28 @@ struct XamlQualifiedObject;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Framework {
+
+        namespace
+        {
+            class DuplicatePropertyErrorReporter final : public ParserErrorReporter
+            {
+            public:
+                XUINT32 errorCode = 0;
+
+            protected:
+                HRESULT ReportError(XUINT32 code, XUINT32, XUINT32, XUINT32, XUINT32, const xstring_ptr&) override
+                {
+                    errorCode = code;
+                    return S_OK;
+                }
+            };
+
+            std::shared_ptr<XamlProperty> MakeDistinctProperty(size_t index)
+            {
+                // Frame tracking compares tokens; no schema lookup is needed here.
+                return std::make_shared<XamlProperty>(nullptr, XamlPropertyToken(tpkNative, static_cast<KnownPropertyIndex>(index + 1)));
+            }
+        }
 
         void ObjectWriterFrameUnitTests::VerifyFindNamespaceByPrefix()
         {
@@ -223,6 +254,181 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             auto dummyProperty = std::make_shared<XamlProperty>();
             VERIFY_IS_TRUE(frame.get_IsPropertyAssigned(dummyProperty));
+        }
+
+        void ObjectWriterFrameUnitTests::VerifyAssignedPropertiesAfterStackRelocation()
+        {
+            THROW_IF_FAILED(DirectUI::StaticLockGlobalInit());
+            const auto cleanup = wil::scope_exit([] { DirectUI::StaticLockGlobalDeinit(); });
+            for (const size_t count : { 3u, 32u })
+            {
+                auto reporter = std::make_shared<DuplicatePropertyErrorReporter>();
+                auto schema = Parser::ParserUtilities().GetSchemaContext(reporter);
+                std::shared_ptr<ObjectWriterContext> context;
+                VERIFY_SUCCEEDED(ObjectWriterContext::Create(schema, nullptr, false, nullptr, context));
+                ObjectWriterErrorService errors(context, false);
+                const XamlPropertyToken padding(tpkNative, KnownPropertyIndex::Border_Padding);
+
+                ObjectWriterStack stack;
+                stack.PushScope();
+                auto instance = std::make_shared<XamlQualifiedObject>();
+                stack.Bottom().set_Instance(instance);
+                for (size_t i = 0; i < count - 1; ++i)
+                {
+                    stack.Bottom().NotifyPropertyAssigned(MakeDistinctProperty(i));
+                }
+                stack.Bottom().NotifyPropertyAssigned(std::make_shared<XamlProperty>(schema, padding));
+
+                const auto initialAddress = reinterpret_cast<uintptr_t>(&stack.Bottom());
+                while (stack.size() < 64 && reinterpret_cast<uintptr_t>(&stack.Bottom()) == initialAddress)
+                {
+                    stack.PushScope();
+                }
+                VERIFY_ARE_NOT_EQUAL(initialAddress, reinterpret_cast<uintptr_t>(&stack.Bottom()));
+                stack.Bottom().set_Instance(instance);
+                auto copy = stack.CopyStack();
+                const auto first = MakeDistinctProperty(0);
+                const auto last = std::make_shared<XamlProperty>(schema, padding);
+                for (const auto& property : { first, last })
+                {
+                    VERIFY_IS_TRUE(stack.Bottom().get_IsPropertyAssigned(property));
+                    VERIFY_IS_TRUE(copy.Bottom().get_IsPropertyAssigned(property));
+                }
+                stack.Bottom().set_Instance(std::make_shared<XamlQualifiedObject>());
+                for (const auto& property : { first, last })
+                {
+                    VERIFY_IS_FALSE(stack.Bottom().get_IsPropertyAssigned(property));
+                    VERIFY_IS_TRUE(copy.Bottom().get_IsPropertyAssigned(property));
+                }
+                const XamlLineInfo line(12u, 34u);
+                VERIFY_SUCCEEDED(errors.ValidateFrameForPropertySet(stack.Bottom(), last, line));
+                stack.Bottom().NotifyPropertyAssigned(last);
+                VERIFY_IS_TRUE(stack.Bottom().get_IsPropertyAssigned(last));
+                VERIFY_ARE_EQUAL(E_FAIL, errors.ValidateFrameForPropertySet(copy.Bottom(), last, line));
+                VERIFY_ARE_EQUAL(static_cast<XUINT32>(AG_E_PARSER2_OW_DUPLICATE_MEMBER), reporter->errorCode);
+            }
+        }
+
+#if DBG // Native allocation counters are always enabled in checked builds.
+        void ObjectWriterFrameUnitTests::VerifyAssignedPropertyGrowthAllocations()
+        {
+            std::array<std::shared_ptr<XamlProperty>, 32> properties;
+            const auto beforeSetup = XcpAllocation::GetAllocationCount();
+            for (size_t i = 0; i < properties.size(); ++i)
+            {
+                properties[i] = MakeDistinctProperty(i);
+            }
+            const auto before = XcpAllocation::GetAllocationCount();
+            ObjectWriterFrame frame;
+            for (size_t i = 0; i < 3; ++i)
+            {
+                frame.NotifyPropertyAssigned(properties[i]);
+            }
+            const auto atThree = XcpAllocation::GetAllocationCount();
+            frame.NotifyPropertyAssigned(properties[3]);
+            const auto atFour = XcpAllocation::GetAllocationCount();
+            for (size_t i = 4; i < 8; ++i)
+            {
+                frame.NotifyPropertyAssigned(properties[i]);
+            }
+            const auto atEight = XcpAllocation::GetAllocationCount();
+            frame.NotifyPropertyAssigned(properties[8]);
+            const auto atNine = XcpAllocation::GetAllocationCount();
+            for (size_t i = 9; i < properties.size(); ++i)
+            {
+                frame.NotifyPropertyAssigned(properties[i]);
+            }
+            const auto after = XcpAllocation::GetAllocationCount();
+            VERIFY_IS_TRUE(before > beforeSetup);
+            VERIFY_ARE_EQUAL(before, atThree);
+            VERIFY_ARE_EQUAL(atThree + 1, atFour);
+            VERIFY_ARE_EQUAL(atFour, atEight);
+            VERIFY_ARE_EQUAL(atEight + 1, atNine);
+            VERIFY_IS_TRUE(after - before <= 5);
+        }
+
+        void ObjectWriterFrameUnitTests::VerifyCopiedFrameReusesAssignedPropertyStorage()
+        {
+            std::array<std::shared_ptr<XamlProperty>, 4> properties;
+            ObjectWriterFrame original;
+            original.set_Instance(std::make_shared<XamlQualifiedObject>());
+            for (size_t i = 0; i < properties.size(); ++i)
+            {
+                properties[i] = MakeDistinctProperty(i);
+                original.NotifyPropertyAssigned(properties[i]);
+            }
+
+            ObjectWriterFrame copy(original);
+            copy.set_Instance(std::make_shared<XamlQualifiedObject>());
+            const auto equivalentLast = MakeDistinctProperty(properties.size() - 1);
+            VERIFY_IS_FALSE(copy.get_IsPropertyAssigned(equivalentLast));
+            VERIFY_IS_TRUE(original.get_IsPropertyAssigned(equivalentLast));
+
+            for (size_t i = 0; i < properties.size() - 1; ++i)
+            {
+                copy.NotifyPropertyAssigned(properties[i]);
+            }
+            const auto beforeFourth = XcpAllocation::GetAllocationCount();
+            copy.NotifyPropertyAssigned(properties.back());
+            const auto afterFourth = XcpAllocation::GetAllocationCount();
+            VERIFY_ARE_EQUAL(beforeFourth, afterFourth);
+            VERIFY_IS_TRUE(copy.get_IsPropertyAssigned(equivalentLast));
+        }
+#endif
+
+        void ObjectWriterFrameUnitTests::VerifyAssignedPropertiesAcrossCapacity()
+        {
+            THROW_IF_FAILED(DirectUI::StaticLockGlobalInit());
+            const auto cleanup = wil::scope_exit([] { DirectUI::StaticLockGlobalDeinit(); });
+            const wchar_t* const attributes[] = {
+                L" Width='20'", L" Height='20'", L" MinWidth='1'", L" MinHeight='1'",
+                L" MaxWidth='100'", L" MaxHeight='100'", L" Margin='1'", L" CornerRadius='1'",
+                L" BorderThickness='1'", L" Background='Red'", L" BorderBrush='Black'", L" HorizontalAlignment='Left'",
+                L" VerticalAlignment='Top'", L" Opacity='1'", L" Visibility='Visible'", L" IsHitTestVisible='True'",
+                L" AllowDrop='False'", L" UseLayoutRounding='True'", L" FlowDirection='LeftToRight'",
+                L" RequestedTheme='Default'", L" Grid.Row='1'", L" Grid.Column='1'", L" Canvas.ZIndex='1'"
+            };
+            for (const size_t count : std::array<size_t, 5>{ 3, 4, 8, 9, std::size(attributes) + 1 })
+            {
+                std::wstring markup = L"<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'";
+                for (size_t i = 0; i < count - 1; ++i)
+                {
+                    markup += attributes[i];
+                }
+                markup += L" Padding='1'/>";
+
+                auto reporter = std::make_shared<DuplicatePropertyErrorReporter>();
+                auto schema = Parser::ParserUtilities().GetSchemaContext(reporter);
+                std::shared_ptr<XamlTextReader> reader;
+                VERIFY_SUCCEEDED(XamlTextReader::Create(schema, XamlTextReaderSettings(false, true, false),
+                    static_cast<XUINT32>(markup.size() * sizeof(wchar_t)), reinterpret_cast<const XUINT8*>(markup.data()), reader));
+
+                ObjectWriterSettings settings;
+                settings.set_EnableEncoding(true);
+                settings.set_CheckDuplicateProperty(true);
+                std::shared_ptr<ObjectWriter> unique, duplicate;
+                VERIFY_SUCCEEDED(ObjectWriter::Create(schema, settings, unique));
+                VERIFY_SUCCEEDED(ObjectWriter::Create(schema, settings, duplicate));
+                HRESULT hr;
+                while ((hr = reader->Read()) == S_OK)
+                {
+                    const auto& node = reader->CurrentNode();
+                    VERIFY_SUCCEEDED(unique->WriteNode(node));
+                    if (node.get_NodeType() == xntEndObject)
+                    {
+                        // Repeat the last member on the second writer before closing the element.
+                        std::shared_ptr<XamlProperty> padding;
+                        VERIFY_SUCCEEDED(schema->GetXamlProperty(XamlPropertyToken(tpkNative, KnownPropertyIndex::Border_Padding), padding));
+                        VERIFY_ARE_EQUAL(E_FAIL, duplicate->WriteMember(padding));
+                    }
+                    else
+                    {
+                        VERIFY_SUCCEEDED(duplicate->WriteNode(node));
+                    }
+                }
+                VERIFY_SUCCEEDED(hr);
+                VERIFY_ARE_EQUAL(static_cast<XUINT32>(AG_E_PARSER2_OW_DUPLICATE_MEMBER), reporter->errorCode);
+            }
         }
 
         void ObjectWriterFrameUnitTests::VerifyReplacementPropertyValues()

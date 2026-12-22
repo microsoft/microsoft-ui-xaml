@@ -5,7 +5,6 @@ using Common;
 using MUXControlsTestApp.Utilities;
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using Windows.Foundation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -29,7 +28,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public class ExpanderCoverageTests : ApiTestBase
     {
-        private const int c_maxWaitDurationInMs = 5000;
         private const string c_expandStatesGroupName = "ExpandStates";
         private const string c_expandDirectionStatesGroupName = "ExpandDirectionStates";
 
@@ -227,20 +225,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
-        // Subscribes to Loaded before the element enters the tree (in the same UI-thread step), so the event cannot be missed.
         private void LoadAsContent(FrameworkElement element)
         {
-            var loadedEvent = new ManualResetEvent(false);
-            RoutedEventHandler onLoaded = (sender, args) => { loadedEvent.Set(); };
             RunOnUIThreadChecked(() =>
             {
-                element.Loaded += onLoaded;
                 Content = element;
+                Content.UpdateLayout();
             });
-            bool loaded = loadedEvent.WaitOne(c_maxWaitDurationInMs);
-            RunOnUIThreadChecked(() => { element.Loaded -= onLoaded; });
-            Verify.IsTrue(loaded, "Element loaded");
             IdleSynchronizer.Wait();
+            RunOnUIThreadChecked(() => { Verify.IsTrue(element.IsLoaded, "Element loaded"); });
         }
 
         private static string GetCurrentStateName(Control control, string groupName)

@@ -3042,7 +3042,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         }
                         else
                         {
-                            Verify.AreEqual(0, capture.Total, "No ArrangeConstrainedLines diagnostics outside DBG builds.");
+                            // The method's entry trace is not DBG-only; only the per-item diagnostics are.
+                            Verify.AreEqual(0, capture.Count("(sizedItemIndex, "), "No ArrangeConstrainedLines per-item diagnostics outside DBG builds.");
                         }
                     }
                     finally
@@ -3796,8 +3797,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 {
                     var previous = rects[indexes[k - 1]];
                     bool sameLine = Math.Abs(previous.Y - rect.Y) < 0.5;
-                    Verify.IsTrue(sameLine ? rect.X > previous.X : rect.Y > previous.Y,
-                        $"Item {indexes[k]} {FormatRect(rect)} follows item {indexes[k - 1]} {FormatRect(previous)}.");
+                    // A new line must be the next one: a larger jump would leave a line without items.
+                    Verify.IsTrue(sameLine ? rect.X > previous.X : Math.Abs(rect.Y - previous.Y - c_lineHeight) < 0.5,
+                        $"Item {indexes[k]} {FormatRect(rect)} follows item {indexes[k - 1]} {FormatRect(previous)}{(sameLine ? string.Empty : " on the next line")}.");
                 }
             }
             double top = rects.Values.Min(r => r.Y);
