@@ -58,6 +58,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateModernItemPeerContainers)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies modern list item peers forward from the containers that hold their items across recycling, mutation, grouping and source replacement, and that releasing a peer clears its links.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateAutomationPeerHasFocusInAutomationFocusChangedEvent)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a custom AutomationPeer reports that is has focus when its AutomationFocusChanged event is raised.")
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
@@ -118,6 +123,107 @@ namespace Tests { namespace Native { namespace External { namespace Automation {
         xaml_automation_peers::AutomationPeer^ OnCreateAutomationPeer() override
         {
             return ref new RegressionItemsControlAutomationPeer(this);
+        }
+    };
+
+    // A reference-type data item; items of this type compare by object identity.
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    public ref class RegressionDataItem sealed
+    {
+    public:
+        RegressionDataItem(Platform::String^ name) : m_name(name) {}
+        virtual Platform::String^ ToString() override { return m_name; }
+
+    private:
+        Platform::String^ m_name;
+    };
+
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    public ref class RegressionListViewItemDataAutomationPeer sealed : public xaml_automation_peers::ListViewItemDataAutomationPeer
+    {
+    public:
+        RegressionListViewItemDataAutomationPeer(Platform::Object^ item, xaml_automation_peers::ListViewBaseAutomationPeer^ parent)
+            : ListViewItemDataAutomationPeer(item, parent) {}
+    };
+
+    public delegate void RegressionItemPeerCallback(xaml_automation_peers::ItemAutomationPeer^ itemPeer);
+
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    public ref class RegressionListViewAutomationPeer sealed : public xaml_automation_peers::ListViewAutomationPeer
+    {
+    public:
+        RegressionListViewAutomationPeer(xaml_controls::ListView^ owner) : ListViewAutomationPeer(owner) {}
+
+        // When set, item peers are created with this peer as their parent.
+        property xaml_automation_peers::ListViewBaseAutomationPeer^ ItemPeerParent;
+
+        // When set, called with each item peer before OnCreateItemAutomationPeer returns it.
+        property RegressionItemPeerCallback^ ItemPeerCreated;
+
+    protected:
+        xaml_automation_peers::ItemAutomationPeer^ OnCreateItemAutomationPeer(Platform::Object^ item) override
+        {
+            xaml_automation_peers::ListViewBaseAutomationPeer^ parent = ItemPeerParent;
+            if (!parent)
+            {
+                parent = this;
+            }
+            auto itemPeer = ref new RegressionListViewItemDataAutomationPeer(item, parent);
+            if (ItemPeerCreated)
+            {
+                ItemPeerCreated(itemPeer);
+            }
+            return itemPeer;
+        }
+    };
+
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    public ref class RegressionListView sealed : public xaml_controls::ListView
+    {
+    protected:
+        xaml_automation_peers::AutomationPeer^ OnCreateAutomationPeer() override
+        {
+            return ref new RegressionListViewAutomationPeer(this);
+        }
+    };
+
+    // A ListViewItem that calls PeerCreating before it creates its automation peer.
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class RegressionListViewItem sealed : public xaml_controls::ListViewItem
+    {
+    internal:
+        RegressionListViewItem(std::function<void(xaml_controls::ListViewItem^)> peerCreating) : m_peerCreating(std::move(peerCreating)) {}
+
+    protected:
+        xaml_automation_peers::AutomationPeer^ OnCreateAutomationPeer() override
+        {
+            m_peerCreating(this);
+            return __super::OnCreateAutomationPeer();
+        }
+
+    private:
+        std::function<void(xaml_controls::ListViewItem^)> m_peerCreating;
+    };
+
+    // A ListView whose containers call ContainerPeerCreating, when set, before they create their automation peers.
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class RegressionContainerListView sealed : public xaml_controls::ListView
+    {
+    internal:
+        std::function<void(xaml_controls::ListViewItem^)> ContainerPeerCreating;
+
+    protected:
+        xaml::DependencyObject^ GetContainerForItemOverride() override
+        {
+            Platform::WeakReference weakList(this);
+            return ref new RegressionListViewItem([weakList](xaml_controls::ListViewItem^ container)
+            {
+                auto list = weakList.Resolve<RegressionContainerListView>();
+                if (list && list->ContainerPeerCreating)
+                {
+                    list->ContainerPeerCreating(container);
+                }
+            });
         }
     };
 

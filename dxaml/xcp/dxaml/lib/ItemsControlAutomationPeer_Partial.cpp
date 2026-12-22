@@ -327,7 +327,6 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::GetModernItemsControlChildren
     ctl::ComPtr<IInspectable> spItemAsInspectable;
     ctl::ComPtr<xaml_automation_peers::IItemAutomationPeer> spItemPeer;
 
-    ctl::ComPtr<xaml_automation_peers::IAutomationPeer> spItemPeerAsAP;
     ctl::ComPtr<xaml_automation_peers::IAutomationPeer> spContainerItemPeer;
     ctl::ComPtr<IModernCollectionBasePanel> spModernPanel;
     ctl::ComPtr<xaml_controls::IPanel> spItemsHostPanel;
@@ -366,16 +365,17 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::GetModernItemsControlChildren
                     }
                     if (spItemPeer)
                     {
-                        IFC(spItemPeer.Cast<ItemAutomationPeer>()->GetContainerPeer(&spContainerItemPeer));
+                        IFC(GetContainerPeerForRealizedContainer(spItemPeer.Cast<ItemAutomationPeer>(), spItemContainerAsDO.Get(), &spContainerItemPeer));
                         if (spContainerItemPeer)
                         {
-                            IFC(spItemPeer.As(&spItemPeerAsAP));
-                            IFC(spContainerItemPeer.Cast<AutomationPeer>()->put_EventsSource(spItemPeerAsAP.Get()));
-                            // Reused data peers must not appear twice in the sibling chain.
+                            // Reused data peers must not appear twice in the sibling chain. Only the container where
+                            // a peer is first published forwards to it; LinkContainerPeer remembers that container so
+                            // that releasing the peer clears the link.
                             bool added = false;
                             IFC(peerIdentities.TryAdd(spItemPeer.Get(), added));
                             if (added)
                             {
+                                IFC(spItemPeer.Cast<ItemAutomationPeer>()->LinkContainerPeer(spContainerItemPeer.Get()));
                                 IFC(pNewChildrenCollection->Append(spItemPeer.Get()));
                             }
                         }
@@ -1003,6 +1003,64 @@ Cleanup:
     ReleaseInterface(pItemPeer);
     ReleaseInterface(pItemFromPeer);
     RRETURN(hr);
+}
+
+// pRealizedContainer was just enumerated from the owner's items host. While it holds pItemPeer's item (before and after
+// its peer is created), use it instead of resolving the item back to a container, which compares the item with every
+// realized container. Otherwise fall back to that resolution.
+// Callers link only the container where a peer is first published in a walk, through
+// ItemAutomationPeer::LinkContainerPeer, which remembers it so that releasing the peer clears that link even where the
+// reverse lookup finds another container (an item repeated across groups) or none (a recycled container).
+_Check_return_ HRESULT ItemsControlAutomationPeer::GetContainerPeerForRealizedContainer(
+    _In_ ItemAutomationPeer* pItemPeer,
+    _In_ xaml::IDependencyObject* pRealizedContainer,
+    _Outptr_result_maybenull_ xaml_automation_peers::IAutomationPeer** ppContainerPeer)
+{
+    *ppContainerPeer = nullptr;
+
+    ctl::ComPtr<xaml_automation_peers::IItemsControlAutomationPeer> spItemPeerParent;
+    IFC_RETURN(pItemPeer->get_ItemsControlAutomationPeer(&spItemPeerParent));
+
+    if (spItemPeerParent.Cast<ItemsControlAutomationPeer>() == this)
+    {
+        ctl::ComPtr<xaml::IUIElement> spOwner;
+        IFC_RETURN(get_Owner(&spOwner));
+
+        // App code can change what the container holds: creating the item peer runs before this call, and creating the
+        // container's peer below can run the container's OnCreateAutomationPeer. Check before and after.
+        auto containerHoldsPeerItem = [&](bool& holdsItem) -> HRESULT
+        {
+            holdsItem = false;
+            ctl::ComPtr<IInspectable> spItemFromPeer;
+            IFC_RETURN(pItemPeer->get_Item(&spItemFromPeer));
+            if (spItemFromPeer)
+            {
+                ctl::ComPtr<IInspectable> spItemFromContainer;
+                IFC_RETURN(spOwner.Cast<ItemsControl>()->GetItemOrContainerFromContainer(pRealizedContainer, &spItemFromContainer));
+                IFC_RETURN(PropertyValue::AreEqual(spItemFromContainer.Get(), spItemFromPeer.Get(), &holdsItem));
+            }
+            return S_OK;
+        };
+
+        bool holdsItem = false;
+        IFC_RETURN(containerHoldsPeerItem(holdsItem));
+        if (holdsItem)
+        {
+            ctl::ComPtr<xaml::IUIElement> spContainer;
+            ctl::ComPtr<xaml_automation_peers::IAutomationPeer> spContainerPeer;
+            IFC_RETURN(ctl::do_query_interface(spContainer, pRealizedContainer));
+            IFC_RETURN(ItemAutomationPeer::GetContainerPeerFromContainer(spContainer.Get(), &spContainerPeer));
+            IFC_RETURN(containerHoldsPeerItem(holdsItem));
+            if (holdsItem)
+            {
+                *ppContainerPeer = spContainerPeer.Detach();
+                return S_OK;
+            }
+        }
+    }
+
+    IFC_RETURN(pItemPeer->GetContainerPeer(ppContainerPeer));
+    return S_OK;
 }
 
 _Check_return_ HRESULT ItemsControlAutomationPeer::CreateItemAutomationPeerImpl(_In_ IInspectable* item, _Outptr_ xaml_automation_peers::IItemAutomationPeer** returnValue)

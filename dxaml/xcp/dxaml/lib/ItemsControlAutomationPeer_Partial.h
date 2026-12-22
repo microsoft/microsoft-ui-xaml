@@ -67,6 +67,11 @@ namespace DirectUI
                 _In_ IInspectable* pItem,
                 _Outptr_ xaml_automation_peers::IItemAutomationPeer** ppItemPeer);
 
+            _Check_return_ HRESULT GetContainerPeerForRealizedContainer(
+                _In_ ItemAutomationPeer* pItemPeer,
+                _In_ xaml::IDependencyObject* pRealizedContainer,
+                _Outptr_result_maybenull_ xaml_automation_peers::IAutomationPeer** ppContainerPeer);
+
             _Check_return_ HRESULT GetPositionInSetHelper(_In_ xaml::IUIElement* pItemContainer, _Out_ INT* returnValue);
             _Check_return_ HRESULT GetSizeOfSetHelper(_In_ xaml::IUIElement* pItemContainer, _Out_ INT* returnValue);
 
