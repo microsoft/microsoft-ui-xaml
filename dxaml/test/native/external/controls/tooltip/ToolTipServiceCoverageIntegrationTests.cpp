@@ -12,6 +12,7 @@
 #include <limits>
 #include <TestEvent.h>
 #include <SafeEventRegistration.h>
+#include <RuntimeEnabledFeatureOverride.h>
 #include <TestCleanupWrapper.h>
 #include <FocusTestHelper.h>
 #include <ControlHelper.h>
@@ -464,6 +465,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void ToolTipServiceCoverageIntegrationTests::VerifyToolTipAnimationSettingOnlySkipsThemeFades()
     {
         TestCleanupWrapper cleanup;
+        // No template fades when Windows animation effects are off, so force them on: the ToolTip setting is then the only difference.
+        RuntimeEnabledFeatureOverride enableAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
 
         BOOL originalAnimation = TRUE;
         VERIFY_IS_TRUE(!!::SystemParametersInfo(SPI_GETTOOLTIPANIMATION, 0, &originalAnimation, 0));
