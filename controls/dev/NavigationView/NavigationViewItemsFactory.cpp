@@ -68,6 +68,9 @@ winrt::UIElement NavigationViewItemsFactory::GetElementCore(winrt::ElementFactor
                 newItem.IsSelected(false);
             }
         }
+        // The compiled {x:Bind} containers skipped above are reset in NavigationView::OnRepeaterElementPrepared, unless a binding
+        // sets IsSelected for the new item before that.
+        winrt::get_self<NavigationViewItemBase>(newItem)->IsSelectedSetForCurrentItem(false);
         return newItem;
     }
 
@@ -87,6 +90,7 @@ winrt::UIElement NavigationViewItemsFactory::GetElementCore(winrt::ElementFactor
     }();
     auto const nviImpl = winrt::get_self<NavigationViewItem>(nvi);
     nviImpl->CreatedByNavigationViewItemsFactory(true);
+    nviImpl->IsSelectedSetForCurrentItem(false);
 
     // If a user provided item template exists, just pass the template and data down to the ContentPresenter of the NavigationViewItem
     if (m_itemTemplateWrapper)

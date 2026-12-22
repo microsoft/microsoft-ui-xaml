@@ -1371,8 +1371,11 @@ void NavigationView::OnRepeaterElementPrepared(const winrt::ItemsRepeater& ir, c
             // whether its item is selected or an ancestor of the selected item, so recompute both flags from the
             // selection model in one pass. Sync IsSelected before hooking revokers so stale state neither leaks
             // nor fires spurious selection-model updates, while preserving both {Binding} and compiled {x:Bind}
-            // IsSelected bindings (recycled stale IsSelected is already cleared in GetElementCore before ProcessBindings).
+            // IsSelected bindings.
             const bool isInMenuTree = IsContainerInMenuItemsTree(nvi);
+            // When the template binds IsSelected with {x:Bind}, the binding has set it for this item by now, or will in a later x:Phase.
+            const bool compiledBindingSetsIsSelected = nvibImpl->IsSelectedSetForCurrentItem() ||
+                ItemsRepeater::GetVirtualizationInfo(nvi)->Phase() > 0;
             auto computeFreshSelectionState = [&]()
             {
                 if (!isInMenuTree)
@@ -1383,20 +1386,17 @@ void NavigationView::OnRepeaterElementPrepared(const winrt::ItemsRepeater& ir, c
                 auto state = ComputePreparedContainerSelectionState(nvi, ir, args.Index());
                 if (m_selectionChangeGeneration != genBefore)
                 {
-                    // Recompute once if a source callback (e.g. GetAt/IndexOf) redirected selection mid-query.
-                    state = ComputePreparedContainerSelectionState(nvi, ir, args.Index());
+                    // A source callback (e.g. GetAt/IndexOf) redirected selection mid-query, so discard this result. The redirect has
+                    // already updated the selection model, so recompute without asking the source, which could redirect again.
+                    state = ComputePreparedContainerSelectionState(nvi, ir, args.Index(), false /*checkSelectedItem*/);
                 }
                 return state;
             };
             auto selectionState = computeFreshSelectionState();
 
-            if (item && item != nvi && isInMenuTree && !nvi.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()))
+            if (item && item != nvi && isInMenuTree && !compiledBindingSetsIsSelected && !nvi.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()))
             {
-                const bool hasCompiledBindings = CachedVisualTreeHelpers::GetDataTemplateComponent(nvi) != nullptr;
-                const bool shouldUpdateIsSelected = hasCompiledBindings
-                    ? (selectionState.isSelected && !nvi.IsSelected())
-                    : (nvi.IsSelected() != selectionState.isSelected);
-                if (shouldUpdateIsSelected)
+                if (nvi.IsSelected() != selectionState.isSelected)
                 {
                     const auto generation = m_selectionChangeGeneration;
                     nvi.IsSelected(selectionState.isSelected);
@@ -3003,7 +3003,8 @@ void NavigationView::UpdateIsChildSelected(const winrt::IndexPath& prevIP, const
 NavigationView::PreparedContainerSelectionState NavigationView::ComputePreparedContainerSelectionState(
     const winrt::NavigationViewItem& nvi,
     const winrt::ItemsRepeater& ir,
-    int preparedIndex)
+    int preparedIndex,
+    bool checkSelectedItem)
 {
     PreparedContainerSelectionState state{};
 
@@ -3038,7 +3039,7 @@ NavigationView::PreparedContainerSelectionState NavigationView::ComputePreparedC
     // Use value-aware SelectionModel::IsSelectedItem so boxed value types (e.g. List<int>) match reliably.
     if (ip && ip.GetSize() >= 2 &&
         selectedItem && selectedIndex && selectedIndex.GetSize() >= 2 &&
-        winrt::get_self<SelectionModel>(m_selectionModel)->IsSelectedItem(selectedItem))
+        (!checkSelectedItem || winrt::get_self<SelectionModel>(m_selectionModel)->IsSelectedItem(selectedItem)))
     {
         if (ip.CompareTo(selectedIndex) == 0)
         {

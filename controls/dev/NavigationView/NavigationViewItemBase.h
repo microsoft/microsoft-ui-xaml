@@ -45,6 +45,15 @@ public:
 
     void OnPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
 
+    // {x:Bind} calls this setter for every item it binds, also when the value stays the same and no property change is raised.
+    // {Binding} does not call it.
+    using NavigationViewItemBaseProperties::IsSelected;
+    void IsSelected(bool value)
+    {
+        m_isSelectedSetForCurrentItem = true;
+        NavigationViewItemBaseProperties::IsSelected(value);
+    }
+
     NavigationViewRepeaterPosition Position() const;
     void Position(NavigationViewRepeaterPosition value);
     virtual void OnNavigationViewItemBasePositionChanged() {}
@@ -74,6 +83,9 @@ public:
     void IsInNavigationViewOwnedRepeater(bool isInNavigationViewOwnedRepeater) { m_isInNavigationViewOwnedRepeater = isInNavigationViewOwnedRepeater; };
     bool IsInNavigationViewOwnedRepeater() const { return m_isInNavigationViewOwnedRepeater; };
 
+    void IsSelectedSetForCurrentItem(bool isSelectedSetForCurrentItem) { m_isSelectedSetForCurrentItem = isSelectedSetForCurrentItem; };
+    bool IsSelectedSetForCurrentItem() const { return m_isSelectedSetForCurrentItem; };
+
 protected:
 
     winrt::weak_ref<winrt::NavigationView> m_navigationView{ nullptr };
@@ -88,4 +100,8 @@ private:
     // This is required in order to achieve proper recycling
     bool m_createdByNavigationViewItemsFactory{ false };
     bool m_isInNavigationViewOwnedRepeater{ false };
+
+    // Whether the IsSelected setter ran since NavigationViewItemsFactory handed out this container for its current item.
+    // If not, IsSelected can be left over from the previous item.
+    bool m_isSelectedSetForCurrentItem{ false };
 };
