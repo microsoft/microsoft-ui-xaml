@@ -12,8 +12,29 @@
 #pragma once
 
 #include "SelectorItem.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __ListBoxItem_GUID "187a957b-5090-4a2f-80e2-69cf2b3e7b51"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IListBoxItemFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IListBoxItemFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(add_Selected)(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_Selected(pValue, pToken); }
+        IFACEMETHOD(remove_Selected)(EventRegistrationToken token) override { return This()->remove_Selected(token); }
+        IFACEMETHOD(add_Unselected)(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_Unselected(pValue, pToken); }
+        IFACEMETHOD(remove_Unselected)(EventRegistrationToken token) override { return This()->remove_Unselected(token); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -22,6 +43,9 @@ namespace DirectUI
     class __declspec(novtable) ListBoxItemGenerated:
         public DirectUI::SelectorItem
         , public ABI::Microsoft::UI::Xaml::Controls::IListBoxItem
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IListBoxItemFeature_ExperimentalApi, ListBoxItemGenerated >
+#endif
     {
         friend class DirectUI::ListBoxItem;
 
@@ -29,6 +53,9 @@ namespace DirectUI
 
         BEGIN_INTERFACE_MAP(ListBoxItemGenerated, DirectUI::SelectorItem)
             INTERFACE_ENTRY(ListBoxItemGenerated, ABI::Microsoft::UI::Xaml::Controls::IListBoxItem)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(ListBoxItemGenerated, ABI::Microsoft::UI::Xaml::Controls::IListBoxItemFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(ListBoxItemGenerated, DirectUI::SelectorItem)
 
     public:
@@ -36,6 +63,12 @@ namespace DirectUI
         ~ListBoxItemGenerated() override;
 
         // Event source typedefs.
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        typedef CRoutedEventSource<ABI::Microsoft::UI::Xaml::IRoutedEventHandler, IInspectable, ABI::Microsoft::UI::Xaml::IRoutedEventArgs> SelectedEventSourceType;
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        typedef CRoutedEventSource<ABI::Microsoft::UI::Xaml::IRoutedEventHandler, IInspectable, ABI::Microsoft::UI::Xaml::IRoutedEventArgs> UnselectedEventSourceType;
+#endif
 
         KnownTypeIndex GetTypeIndex() const override
         {
@@ -50,6 +83,16 @@ namespace DirectUI
         // Properties.
 
         // Events.
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT GetSelectedEventSourceNoRef(_Outptr_ SelectedEventSourceType** ppEventSource);
+        _Check_return_ HRESULT STDMETHODCALLTYPE add_Selected(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* pToken);
+        _Check_return_ HRESULT STDMETHODCALLTYPE remove_Selected(EventRegistrationToken token);
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT GetUnselectedEventSourceNoRef(_Outptr_ UnselectedEventSourceType** ppEventSource);
+        _Check_return_ HRESULT STDMETHODCALLTYPE add_Unselected(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* pToken);
+        _Check_return_ HRESULT STDMETHODCALLTYPE remove_Unselected(EventRegistrationToken token);
+#endif
 
         // Methods.
 

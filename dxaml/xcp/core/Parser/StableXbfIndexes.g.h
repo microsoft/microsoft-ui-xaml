@@ -3846,9 +3846,11 @@ namespace Parser
         WindowsXamlManager_XamlShutdownCompletedOnThread = 339,
         CollectionViewSource_Filter = 340,
         GroupDescription_PropertyChanged = 341,
+        ListBoxItem_Selected = 342,
+        ListBoxItem_Unselected = 343,
     };
 
     static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::CollectionViewStringComparison) + 1;
     static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::CollectionViewSource_Culture) + 1;
-    static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::GroupDescription_PropertyChanged) + 1;
+    static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::ListBoxItem_Unselected) + 1;
 }

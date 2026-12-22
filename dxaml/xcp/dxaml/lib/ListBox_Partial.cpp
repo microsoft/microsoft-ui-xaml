@@ -828,6 +828,13 @@ Cleanup:
     RRETURN(hr);
 }
 
+// Clears all the selected items.
+_Check_return_ HRESULT ListBox::UnselectAllImpl()
+{
+    IFC_RETURN(DeselectAllItems());
+    return S_OK;
+}
+
 // Selects all the items.
 _Check_return_
 HRESULT

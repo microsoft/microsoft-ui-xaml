@@ -3851,6 +3851,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         WindowsXamlManager_XamlShutdownCompletedOnThread = 339,
         CollectionViewSource_Filter = 340,
         GroupDescription_PropertyChanged = 341,
+        ListBoxItem_Selected = 342,
+        ListBoxItem_Unselected = 343,
     }
 
     [Flags]

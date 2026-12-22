@@ -389,7 +389,9 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::ITextBoxPriv2 ITextBoxPriv2;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITextBoxPrivate ITextBoxPrivate;
     typedef ABI::Microsoft::UI::Xaml::Controls::IListBox IListBox;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IListBoxFeature_ExperimentalApi IListBoxFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IListBoxItem IListBoxItem;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IListBoxItemFeature_ExperimentalApi IListBoxItemFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IListView IListView;
     typedef ABI::Microsoft::UI::Xaml::Controls::IListViewBase IListViewBase;
     typedef ABI::Microsoft::UI::Xaml::Controls::IListViewBaseHeaderItem IListViewBaseHeaderItem;

@@ -6838,6 +6838,8 @@ namespace Parser
         KnownEventIndex::WindowsXamlManager_XamlShutdownCompletedOnThread,
         KnownEventIndex::CollectionViewSource_Filter,
         KnownEventIndex::GroupDescription_PropertyChanged,
+        KnownEventIndex::ListBoxItem_Selected,
+        KnownEventIndex::ListBoxItem_Unselected,
     };
 
     // Map known event indexes to stable event indexes
@@ -7018,6 +7020,8 @@ namespace Parser
         StableEventIndex::ItemContainerGenerator_ItemsChanged,
         StableEventIndex::ItemsPresenter_HorizontalSnapPointsChanged,
         StableEventIndex::ItemsPresenter_VerticalSnapPointsChanged,
+        StableEventIndex::ListBoxItem_Selected,
+        StableEventIndex::ListBoxItem_Unselected,
         StableEventIndex::ListViewBase_ItemClick,
         StableEventIndex::ListViewBase_DragItemsStarting,
         StableEventIndex::ListViewBase_DragItemsCompleted,

@@ -6,6 +6,7 @@
 #include "ListBoxItemAutomationPeer.g.h"
 #include "Selector.g.h"
 #include "PointerRoutedEventArgs.g.h"
+#include "RoutedEventArgs.g.h"
 #include "ElementSoundPlayerService_Partial.h"
 
 using namespace DirectUI;
@@ -500,6 +501,32 @@ _Check_return_ HRESULT ListBoxItem::OnPropertyChanged2(_In_ const PropertyChange
 
 Cleanup:
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT ListBoxItem::OnIsSelectedChanged(_In_ BOOLEAN isSelected)
+{
+    IFC_RETURN(ListBoxItemGenerated::OnIsSelectedChanged(isSelected));
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    ctl::ComPtr<RoutedEventArgs> spArgs;
+    IFC_RETURN(ctl::make<RoutedEventArgs>(&spArgs));
+    IFC_RETURN(spArgs->put_OriginalSource(ctl::as_iinspectable(this)));
+
+    if (isSelected)
+    {
+        SelectedEventSourceType* pEventSource = nullptr;
+        IFC_RETURN(GetSelectedEventSourceNoRef(&pEventSource));
+        IFC_RETURN(pEventSource->Raise(ctl::as_iinspectable(this), spArgs.Get()));
+    }
+    else
+    {
+        UnselectedEventSourceType* pEventSource = nullptr;
+        IFC_RETURN(GetUnselectedEventSourceNoRef(&pEventSource));
+        IFC_RETURN(pEventSource->Raise(ctl::as_iinspectable(this), spArgs.Get()));
+    }
+#endif
+
+    return S_OK;
 }
 
 // Update the visual states when the Visibility property is changed.

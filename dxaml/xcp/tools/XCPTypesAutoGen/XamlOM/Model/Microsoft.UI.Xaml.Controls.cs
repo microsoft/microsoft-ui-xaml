@@ -1230,11 +1230,18 @@ namespace Microsoft.UI.Xaml.Controls
     }
 
     [CodeGen(partial: true)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "187a957b-5090-4a2f-80e2-69cf2b3e7b51")]
     public class ListBoxItem
      : Microsoft.UI.Xaml.Controls.Primitives.SelectorItem
     {
         public ListBoxItem() { }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public event Microsoft.UI.Xaml.RoutedEventHandler Selected;
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public event Microsoft.UI.Xaml.RoutedEventHandler Unselected;
     }
 
     [CodeGen(partial: true)]
@@ -1550,6 +1557,7 @@ namespace Microsoft.UI.Xaml.Controls
     }
 
     [CodeGen(partial: true)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "d4d4df83-bdb1-4bbe-82f4-09c2fdd15754")]
     public class ListBox
      : Microsoft.UI.Xaml.Controls.Primitives.Selector
@@ -1580,6 +1588,12 @@ namespace Microsoft.UI.Xaml.Controls
 
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
         public void SelectAll()
+        {
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public void UnselectAll()
         {
         }
 

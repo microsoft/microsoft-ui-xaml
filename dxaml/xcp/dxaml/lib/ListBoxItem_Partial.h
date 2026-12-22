@@ -81,6 +81,9 @@ namespace DirectUI
 
         _Check_return_ HRESULT OnPropertyChanged2(_In_ const PropertyChangedParams& args) override;
 
+        // Called when IsSelected property has changed.
+        _Check_return_ HRESULT OnIsSelectedChanged(_In_ BOOLEAN isSelected) override;
+
         // Update the visual states when the Visibility property is changed.
         _Check_return_ HRESULT OnVisibilityChanged() override;
 

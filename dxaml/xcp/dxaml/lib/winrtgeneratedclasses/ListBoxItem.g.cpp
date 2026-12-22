@@ -31,6 +31,12 @@ HRESULT DirectUI::ListBoxItemGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Out
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IListBoxItem*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IListBoxItemFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IListBoxItemFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::SelectorItem::QueryInterfaceImpl(iid, ppObject));
@@ -43,6 +49,120 @@ HRESULT DirectUI::ListBoxItemGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Properties.
 
 // Events.
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT DirectUI::ListBoxItemGenerated::GetSelectedEventSourceNoRef(_Outptr_ SelectedEventSourceType** ppEventSource)
+{
+    HRESULT hr = S_OK;
+
+    IFC(GetEventSourceNoRefWithArgumentValidation(KnownEventIndex::ListBoxItem_Selected, reinterpret_cast<IUntypedEventSource**>(ppEventSource)));
+
+    if (*ppEventSource == nullptr)
+    {
+        IFC(ctl::ComObject<SelectedEventSourceType>::CreateInstance(ppEventSource, TRUE /* fDisableLeakChecks */));
+        (*ppEventSource)->Initialize(KnownEventIndex::ListBoxItem_Selected, this, /* bUseEventManager */ false);
+        IFC(StoreEventSource(KnownEventIndex::ListBoxItem_Selected, *ppEventSource));
+
+        // The caller doesn't expect a ref, this function ends in "NoRef".  The ref is now owned by the map (inside StoreEventSource)
+        ReleaseInterfaceNoNULL(ctl::iunknown_cast(*ppEventSource));
+    }
+
+Cleanup:
+    return hr;
+}
+
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ListBoxItemGenerated::add_Selected(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
+{
+    HRESULT hr = S_OK;
+    SelectedEventSourceType* pEventSource = nullptr;
+
+    IFC(EventAddPreValidation(pValue, ptToken));
+    IFC(DefaultStrictApiCheck(this));
+    IFC(GetSelectedEventSourceNoRef(&pEventSource));
+    IFC(pEventSource->AddHandler(pValue));
+
+    ptToken->value = (INT64)pValue;
+
+Cleanup:
+    return hr;
+}
+
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ListBoxItemGenerated::remove_Selected(EventRegistrationToken tToken)
+{
+    HRESULT hr = S_OK;
+    SelectedEventSourceType* pEventSource = nullptr;
+    ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
+
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(GetSelectedEventSourceNoRef(&pEventSource));
+    IFC(pEventSource->RemoveHandler(pValue));
+
+    if (!pEventSource->HasHandlers())
+    {
+        IFC(RemoveEventSource(KnownEventIndex::ListBoxItem_Selected));
+    }
+
+Cleanup:
+    RRETURN(hr);
+}
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT DirectUI::ListBoxItemGenerated::GetUnselectedEventSourceNoRef(_Outptr_ UnselectedEventSourceType** ppEventSource)
+{
+    HRESULT hr = S_OK;
+
+    IFC(GetEventSourceNoRefWithArgumentValidation(KnownEventIndex::ListBoxItem_Unselected, reinterpret_cast<IUntypedEventSource**>(ppEventSource)));
+
+    if (*ppEventSource == nullptr)
+    {
+        IFC(ctl::ComObject<UnselectedEventSourceType>::CreateInstance(ppEventSource, TRUE /* fDisableLeakChecks */));
+        (*ppEventSource)->Initialize(KnownEventIndex::ListBoxItem_Unselected, this, /* bUseEventManager */ false);
+        IFC(StoreEventSource(KnownEventIndex::ListBoxItem_Unselected, *ppEventSource));
+
+        // The caller doesn't expect a ref, this function ends in "NoRef".  The ref is now owned by the map (inside StoreEventSource)
+        ReleaseInterfaceNoNULL(ctl::iunknown_cast(*ppEventSource));
+    }
+
+Cleanup:
+    return hr;
+}
+
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ListBoxItemGenerated::add_Unselected(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
+{
+    HRESULT hr = S_OK;
+    UnselectedEventSourceType* pEventSource = nullptr;
+
+    IFC(EventAddPreValidation(pValue, ptToken));
+    IFC(DefaultStrictApiCheck(this));
+    IFC(GetUnselectedEventSourceNoRef(&pEventSource));
+    IFC(pEventSource->AddHandler(pValue));
+
+    ptToken->value = (INT64)pValue;
+
+Cleanup:
+    return hr;
+}
+
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ListBoxItemGenerated::remove_Unselected(EventRegistrationToken tToken)
+{
+    HRESULT hr = S_OK;
+    UnselectedEventSourceType* pEventSource = nullptr;
+    ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
+
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(GetUnselectedEventSourceNoRef(&pEventSource));
+    IFC(pEventSource->RemoveHandler(pValue));
+
+    if (!pEventSource->HasHandlers())
+    {
+        IFC(RemoveEventSource(KnownEventIndex::ListBoxItem_Unselected));
+    }
+
+Cleanup:
+    RRETURN(hr);
+}
+#endif
 
 // Methods.
 

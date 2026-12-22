@@ -27,6 +27,9 @@ namespace DirectUI
         // Selects all the items.
         _Check_return_ HRESULT SelectAllImpl();
 
+        // Clears all the selected items.
+        _Check_return_ HRESULT UnselectAllImpl();
+
         // Change to the correct visual state for the ListBox.
         _Check_return_ HRESULT ChangeVisualState(
             // true to use transitions when updating the visual state, false

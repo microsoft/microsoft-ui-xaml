@@ -12,8 +12,26 @@
 #pragma once
 
 #include "Selector.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __ListBox_GUID "d4d4df83-bdb1-4bbe-82f4-09c2fdd15754"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IListBoxFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IListBoxFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(UnselectAll)() override { return This()->UnselectAll(); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -22,6 +40,9 @@ namespace DirectUI
     class __declspec(novtable) ListBoxGenerated:
         public DirectUI::Selector
         , public ABI::Microsoft::UI::Xaml::Controls::IListBox
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IListBoxFeature_ExperimentalApi, ListBoxGenerated >
+#endif
     {
         friend class DirectUI::ListBox;
 
@@ -29,6 +50,9 @@ namespace DirectUI
 
         BEGIN_INTERFACE_MAP(ListBoxGenerated, DirectUI::Selector)
             INTERFACE_ENTRY(ListBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::IListBox)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(ListBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::IListBoxFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(ListBoxGenerated, DirectUI::Selector)
 
     public:
@@ -59,6 +83,9 @@ namespace DirectUI
         // Methods.
         IFACEMETHOD(ScrollIntoView)(_In_opt_ IInspectable* pItem) override;
         IFACEMETHOD(SelectAll)() override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE UnselectAll();
+#endif
 
 
     protected:
