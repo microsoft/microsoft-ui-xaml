@@ -1890,6 +1890,73 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ComboBoxIntegrationTests::VerifyDisplayMemberPathRefreshesRealizedContent()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ItemsControl^ itemsControl = nullptr;
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        int selectionChanges = 0;
+        auto selectionChanged = CreateSafeEventRegistration(xaml_controls::ComboBox, SelectionChanged);
+
+        RunOnUIThread([&]()
+        {
+            auto source = ref new Platform::Collections::Vector<PersonObject^>();
+            source->Append(ref new PersonObject(L"Roger", L"Federer"));
+            source->Append(ref new PersonObject(L"LeBron", L"James"));
+
+            itemsControl = ref new xaml_controls::ItemsControl();
+            itemsControl->DisplayMemberPath = L"FirstName";
+            itemsControl->ItemsSource = source;
+
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->DisplayMemberPath = L"FirstName";
+            comboBox->ItemsSource = source;
+            comboBox->SelectedIndex = 0;
+
+            auto root = ref new xaml_controls::StackPanel();
+            root->Children->Append(itemsControl);
+            root->Children->Append(comboBox);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto verifyDisplay = [&](Platform::String^ first, Platform::String^ second)
+        {
+            auto firstContainer = safe_cast<xaml::FrameworkElement^>(itemsControl->ContainerFromIndex(0));
+            auto secondContainer = safe_cast<xaml::FrameworkElement^>(itemsControl->ContainerFromIndex(1));
+            auto faceplate = TreeHelper::GetVisualChildByName(comboBox, L"ContentPresenter");
+            auto firstText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(firstContainer);
+            auto secondText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(secondContainer);
+            auto selectedText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(faceplate);
+            VERIFY_IS_NOT_NULL(firstText);
+            VERIFY_IS_NOT_NULL(secondText);
+            VERIFY_IS_NOT_NULL(selectedText);
+            VERIFY_ARE_EQUAL(first, firstText->Text);
+            VERIFY_ARE_EQUAL(second, secondText->Text);
+            VERIFY_ARE_EQUAL(first, selectedText->Text);
+            VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex);
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(0, selectionChanges);
+        };
+
+        RunOnUIThread([&]()
+        {
+            selectionChanged.Attach(comboBox, [&]() { ++selectionChanges; });
+            verifyDisplay(L"Roger", L"LeBron");
+            itemsControl->DisplayMemberPath = L"LastName";
+            comboBox->DisplayMemberPath = L"LastName";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            verifyDisplay(L"Federer", L"James");
+            itemsControl->DisplayMemberPath = L"FirstName";
+            comboBox->DisplayMemberPath = L"FirstName";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { verifyDisplay(L"Roger", L"LeBron"); });
+    }
+
     void ComboBoxIntegrationTests::ValidateSelectedValuePathProperty()
     {
         TestCleanupWrapper cleanup;

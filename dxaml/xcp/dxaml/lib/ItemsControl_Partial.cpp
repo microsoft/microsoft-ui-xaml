@@ -522,6 +522,7 @@ _Check_return_
 {
     HRESULT hr = S_OK;
     ctl::ComPtr<ItemsControl> spItemsControl;
+    ctl::ComPtr<IPanel> spItemsHost;
 
     ctl::ComPtr<DependencyObject> spTemp;
 
@@ -534,6 +535,13 @@ _Check_return_
     spTemp.Reset();
 
     spItemsControl->m_tpDisplayMemberTemplate.Clear();
+
+    // Clearing a non-virtualizing host removes its visual children but leaves the generated containers cached.
+    IFC(spItemsControl->get_ItemsHost(&spItemsHost));
+    if (spItemsHost && !spItemsHost.AsOrNull<IVirtualizingPanel>() && !spItemsHost.AsOrNull<ICustomGeneratorItemsHost>())
+    {
+        IFC(spItemsControl->RefreshContainers());
+    }
 
 Cleanup:
     RRETURN(hr);
