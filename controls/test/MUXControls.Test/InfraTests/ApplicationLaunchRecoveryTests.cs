@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra;
 using WEX.Logging.Interop;
 using WEX.TestExecution;
@@ -226,6 +227,45 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [Description("A process that survives a failed launch blocks the next launch of the same app until it has exited. Other apps, and processes this run did not start, are not affected.")]
+        public void SurvivingProcessBlocksNextLaunchUntilItExits()
+        {
+            Process helper = null;
+
+            try
+            {
+                helper = StartIdleHelperProcess();
+                var app = CreateUnpackagedApplication(processName: "ping.exe");
+                var otherApp = CreateUnpackagedApplication(processName: "ExpectedDifferentApp.exe");
+                using (var tracked = Application.TrackedWindowProcess.TryOpenByPid((uint)helper.Id))
+                {
+                    Verify.IsNotNull(tracked);
+
+                    app.RetainIfStillRunning(tracked, preExistingPids: null);
+                    app.RetainIfStillRunning(tracked, preExistingPids: new HashSet<uint> { tracked.ProcessId });
+                    app.EnsureSurvivingProcessesHaveExited(tryTerminate: _ => false);
+
+                    app.RetainIfStillRunning(tracked, preExistingPids: new HashSet<uint>());
+                }
+
+                Verify.Throws<InvalidOperationException>(
+                    () => app.EnsureSurvivingProcessesHaveExited(tryTerminate: _ => false),
+                    "A process that is still running should block the next launch of its app.");
+                otherApp.EnsureSurvivingProcessesHaveExited(tryTerminate: _ => false);
+                Verify.IsFalse(helper.HasExited, "The surviving process should still be running.");
+
+                app.EnsureSurvivingProcessesHaveExited();
+                Verify.IsTrue(helper.WaitForExit(5000), "The next launch should terminate the surviving process first.");
+
+                app.EnsureSurvivingProcessesHaveExited(tryTerminate: _ => false);
+            }
+            finally
+            {
+                CleanupHelperProcess(helper);
+            }
+        }
+
+        [TestMethod]
         [Description("WaitForWindowOrProcessExit preserves slow-starting launches until the window appears and aborts immediately when the process exits early.")]
         public void WaitForWindowOrProcessExitHandlesSlowStartupAndEarlyProcessExit()
         {
@@ -239,6 +279,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 pollInterval: TimeSpan.FromMilliseconds(10));
             Verify.AreSame(expectedWindow, foundWindow, "Slow-starting window should be returned without premature termination.");
             Verify.AreEqual(3, slowPolls, "Polling should stop as soon as the window appears.");
+
+            // A transient UIA error while the app is still starting is one missed poll, not the end of the wait.
+            int flakyPolls = 0;
+            object windowAfterError = Application.WaitForWindowOrProcessExit<object>(
+                tryFindWindow: () => ++flakyPolls == 1 ? throw new COMException("Simulated transient UIA error.") : expectedWindow,
+                hasProcessExited: () => false,
+                timeout: TimeSpan.FromSeconds(5),
+                pollInterval: TimeSpan.FromMilliseconds(10));
+            Verify.AreSame(expectedWindow, windowAfterError, "The wait should continue after a transient UIA error.");
+            Verify.AreEqual(2, flakyPolls, "The window should be found on the poll after the error.");
 
             // Crashed app exits immediately -> abort on first poll instead of waiting out the full timeout.
             int exitPolls = 0;
