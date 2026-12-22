@@ -117,6 +117,10 @@ public:
         _In_ CFrameworkElement *element
     ) override;
 
+    _Check_return_ HRESULT GridPostChildrenRender(
+        _In_ CGrid *pGrid
+    ) override;
+
     _Check_return_ HRESULT RenderFocusRectangle(
         _In_ CUIElement *pUIElement,
         _In_ FocusRectangleOptions &focusOptions

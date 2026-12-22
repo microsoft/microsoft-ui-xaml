@@ -10,6 +10,7 @@ class CDefinitionBase;
 class CDefinitionCollectionBase;
 class CDOCollection;
 class CRowDefinitionCollection;
+class IContentRenderer;
 
 #include "panel.h"
 #include "GridCells.h"
@@ -190,6 +191,8 @@ private:
 
     float GetColumnSpacing() const;
 
+    bool GetShowGridLines() const;
+
 protected:
     CGrid(_In_ CCoreServices *pCore)
         : CPanel(pCore)
@@ -216,6 +219,8 @@ public:
     {
         SetGridFlags(GridFlags::DefinitionsChanged);
     }
+
+    _Check_return_ HRESULT HWPostChildrenRender(_In_ IContentRenderer* pContentRenderer);
 
 public:
     CRowDefinitionCollection* m_pRowDefinitions = nullptr;          // User specified rows.

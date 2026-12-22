@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "ContentRenderer.h"
 #include "definitioncollection.h"
 #include <StructPropertyValue.h>
 #include <stack_vector.h>
@@ -1328,6 +1329,11 @@ _Check_return_ HRESULT CGrid::ArrangeOverride(_In_ XSIZEF finalSize, _Out_ XSIZE
 
     newFinalSize = finalSize;
 
+    if (GetShowGridLines())
+    {
+        CUIElement::NWSetContentDirty(this, DirtyFlags::Render);
+    }
+
     return S_OK;
 }
 
@@ -1705,7 +1711,111 @@ float CGrid::GetColumnSpacing() const
     return result.As<valueFloat>();
 }
 
+bool CGrid::GetShowGridLines() const
+{
+    CValue result;
+    IFCFAILFAST(GetValueByIndex(KnownPropertyIndex::Grid_ShowGridLines, &result));
+    return result.AsBool();
+}
+
 bool CGrid::IsWithoutRowAndColumnDefinitions() const
 {
     return (m_pRowDefinitions == nullptr || m_pRowDefinitions->size() == 0) && (m_pColumnDefinitions == nullptr || m_pColumnDefinitions->size() == 0);
+}
+
+_Check_return_ HRESULT CGrid::HWPostChildrenRender(_In_ IContentRenderer* pContentRenderer)
+{
+    if (!GetShowGridLines() || !HasLayoutStorage())
+    {
+        return S_OK;
+    }
+
+    const XSIZEF finalSize = { GetActualWidth(), GetActualHeight() };
+    const XRECTF innerRect = CBorder::HelperGetInnerRect(this, finalSize);
+    if (innerRect.Width <= 0.0f || innerRect.Height <= 0.0f)
+    {
+        return S_OK;
+    }
+
+    constexpr float c_lineThickness = 1.0f;
+    constexpr uint32_t c_gridLineColor = 0x80808080;
+
+    xref_ptr<CSolidColorBrush> gridLineBrush;
+    CValue colorValue;
+    colorValue.SetColor(c_gridLineColor);
+    CREATEPARAMETERS cp(GetContext(), colorValue);
+    IFC_RETURN(CSolidColorBrush::Create(
+        reinterpret_cast<CDependencyObject**>(gridLineBrush.ReleaseAndGetAddressOf()),
+        &cp));
+
+    const float horizontalThickness = std::min(c_lineThickness, innerRect.Height);
+    const float verticalThickness = std::min(c_lineThickness, innerRect.Width);
+
+    // Outer boundary lines for the grid's inner layout area.
+    const XRECTF topLine = { innerRect.X, innerRect.Y, innerRect.Width, horizontalThickness };
+    const XRECTF bottomLine = { innerRect.X, innerRect.Y + innerRect.Height - horizontalThickness, innerRect.Width, horizontalThickness };
+    const XRECTF leftLine = { innerRect.X, innerRect.Y, verticalThickness, innerRect.Height };
+    const XRECTF rightLine = { innerRect.X + innerRect.Width - verticalThickness, innerRect.Y, verticalThickness, innerRect.Height };
+
+    IFC_RETURN(pContentRenderer->RenderSolidColorRectangle(topLine, gridLineBrush.get()));
+    IFC_RETURN(pContentRenderer->RenderSolidColorRectangle(bottomLine, gridLineBrush.get()));
+    IFC_RETURN(pContentRenderer->RenderSolidColorRectangle(leftLine, gridLineBrush.get()));
+    IFC_RETURN(pContentRenderer->RenderSolidColorRectangle(rightLine, gridLineBrush.get()));
+
+    if (!IsWithoutRowAndColumnDefinitions())
+    {
+        if (m_pRows != nullptr)
+        {
+            const float rowSpacing = GetRowSpacing();
+            const XUINT32 rowCount = m_pRows->GetCount();
+            for (XUINT32 i = 1; i < rowCount; ++i)
+            {
+                auto* row = static_cast<CDefinitionBase*>((*m_pRows)[i]);
+                const float rowStartY = innerRect.Y + row->GetFinalOffset() + (rowSpacing * i);
+                if (rowStartY > innerRect.Y && rowStartY < innerRect.Y + innerRect.Height)
+                {
+                    const XRECTF rowLine = { innerRect.X, rowStartY, innerRect.Width, horizontalThickness };
+                    IFC_RETURN(pContentRenderer->RenderSolidColorRectangle(rowLine, gridLineBrush.get()));
+                }
+
+                if (rowSpacing > 0.0f)
+                {
+                    const float prevRowEndY = rowStartY - rowSpacing - horizontalThickness;
+                    if (prevRowEndY > innerRect.Y && prevRowEndY < innerRect.Y + innerRect.Height)
+                    {
+                        const XRECTF prevRowLine = { innerRect.X, prevRowEndY, innerRect.Width, horizontalThickness };
+                        IFC_RETURN(pContentRenderer->RenderSolidColorRectangle(prevRowLine, gridLineBrush.get()));
+                    }
+                }
+            }
+        }
+
+        if (m_pColumns != nullptr)
+        {
+            const float columnSpacing = GetColumnSpacing();
+            const XUINT32 columnCount = m_pColumns->GetCount();
+            for (XUINT32 j = 1; j < columnCount; ++j)
+            {
+                auto* column = static_cast<CDefinitionBase*>((*m_pColumns)[j]);
+                const float columnStartX = innerRect.X + column->GetFinalOffset() + (columnSpacing * j);
+                if (columnStartX > innerRect.X && columnStartX < innerRect.X + innerRect.Width)
+                {
+                    const XRECTF columnLine = { columnStartX, innerRect.Y, verticalThickness, innerRect.Height };
+                    IFC_RETURN(pContentRenderer->RenderSolidColorRectangle(columnLine, gridLineBrush.get()));
+                }
+
+                if (columnSpacing > 0.0f)
+                {
+                    const float prevColumnEndX = columnStartX - columnSpacing - verticalThickness;
+                    if (prevColumnEndX > innerRect.X && prevColumnEndX < innerRect.X + innerRect.Width)
+                    {
+                        const XRECTF prevColumnLine = { prevColumnEndX, innerRect.Y, verticalThickness, innerRect.Height };
+                        IFC_RETURN(pContentRenderer->RenderSolidColorRectangle(prevColumnLine, gridLineBrush.get()));
+                    }
+                }
+            }
+        }
+    }
+
+    return S_OK;
 }

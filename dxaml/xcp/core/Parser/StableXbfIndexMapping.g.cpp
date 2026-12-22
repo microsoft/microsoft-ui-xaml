@@ -5841,6 +5841,7 @@ namespace Parser
         StableXbfPropertyIndex::Grid_RowDefinitions,
         StableXbfPropertyIndex::Grid_RowSpacing,
         StableXbfPropertyIndex::Grid_RowSpan,
+        StableXbfPropertyIndex::UnknownType_UnknownProperty,
         StableXbfPropertyIndex::Hub_DefaultSectionIndex,
         StableXbfPropertyIndex::Hub_Header,
         StableXbfPropertyIndex::Hub_HeaderTemplate,

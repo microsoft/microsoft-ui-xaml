@@ -15777,6 +15777,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         &CFrameworkElement::EnsureGroupStorage, // Storage ensure method
         OFFSET(FrameworkElementGroupStorage, m_nGridRowSpan) // Storage offset
     },
+    // Microsoft.UI.Xaml.Controls.Grid.ShowGridLines
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        &CUIElement::NWSetContentDirty, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Controls.Hub.DefaultSectionIndex
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.

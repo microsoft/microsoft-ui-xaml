@@ -1727,6 +1727,11 @@ HWWalk::PopupRenderChild(
                 }
             }
 
+            if (pUIElement->OfTypeByIndex<KnownTypeIndex::Grid>())
+            {
+                IFC_RETURN(pContentRenderer->GridPostChildrenRender(static_cast<CGrid *>(pUIElement)));
+            }
+
             // Draw the focus rect, if pUIElement is responsible for drawing it.
             CFocusManager* focusManager = VisualTree::GetFocusManagerForElement(pUIElement);
             focusManager->RenderFocusRectForElementIfNeeded(pUIElement, pContentRenderer);

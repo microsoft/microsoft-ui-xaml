@@ -1847,6 +1847,15 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty ColumnSpanProperty{ get; };
         static Int32 GetColumnSpan(Microsoft.UI.Xaml.FrameworkElement element);
         static void SetColumnSpan(Microsoft.UI.Xaml.FrameworkElement element, Int32 value);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IGridStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IGridFeature_ExperimentalApi")]
+        {
+            Boolean ShowGridLines;
+            static Microsoft.UI.Xaml.DependencyProperty ShowGridLinesProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

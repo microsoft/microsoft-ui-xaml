@@ -334,6 +334,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IFontIconSource IFontIconSource;
     typedef ABI::Microsoft::UI::Xaml::Controls::IFrame IFrame;
     typedef ABI::Microsoft::UI::Xaml::Controls::IGrid IGrid;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IGridFeature_ExperimentalApi IGridFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IGridView IGridView;
     typedef ABI::Microsoft::UI::Xaml::Controls::IGridViewHeaderItem IGridViewHeaderItem;
     typedef ABI::Microsoft::UI::Xaml::Controls::IGridViewItem IGridViewItem;

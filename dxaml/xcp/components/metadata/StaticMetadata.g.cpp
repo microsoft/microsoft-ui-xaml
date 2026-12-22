@@ -18329,7 +18329,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         148, // First enter property = Microsoft.UI.Xaml.Controls.Grid.ColumnDefinitions
         137, // First render property = Microsoft.UI.Xaml.Controls.Grid.ColumnDefinitions
         148, // First object property = Microsoft.UI.Xaml.Controls.Grid.ColumnDefinitions
-        151, // Property slot count
+        152, // Property slot count
     },
     // Microsoft.UI.Xaml.Automation.Peers.GridViewHeaderItemAutomationPeer
     {
@@ -18869,7 +18869,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         148, // First enter property = Microsoft.UI.Xaml.Controls.Grid.ColumnDefinitions
         137, // First render property = Microsoft.UI.Xaml.Controls.Grid.ColumnDefinitions
         148, // First object property = Microsoft.UI.Xaml.Controls.Grid.ColumnDefinitions
-        151, // Property slot count
+        152, // Property slot count
     },
     // Microsoft.UI.Xaml.Automation.Peers.AppBarToggleButtonAutomationPeer
     {
@@ -19256,7 +19256,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         148, // First enter property = Microsoft.UI.Xaml.Controls.Grid.ColumnDefinitions
         137, // First render property = Microsoft.UI.Xaml.Controls.Grid.ColumnDefinitions
         148, // First object property = Microsoft.UI.Xaml.Controls.Grid.ColumnDefinitions
-        151, // Property slot count
+        152, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.SwapChainPanel
     {
@@ -19265,7 +19265,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         148, // First enter property = Microsoft.UI.Xaml.Controls.Grid.ColumnDefinitions
         137, // First render property = Microsoft.UI.Xaml.Controls.Grid.ColumnDefinitions
         148, // First object property = Microsoft.UI.Xaml.Controls.Grid.ColumnDefinitions
-        153, // Property slot count
+        154, // Property slot count
     },
     // Microsoft.UI.Xaml.Internal.TextSelectionGripper
     {
@@ -33605,6 +33605,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::FrameworkElement, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::AffectMeasure) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsStorageGroup)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.Grid.ShowGridLines
+    {
+        KnownPropertyIndex::Grid_ShowGridLines, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::Grid, // Declaring type
+        KnownTypeIndex::Grid, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.Hub.DefaultSectionIndex
     {
         KnownPropertyIndex::Hub_DefaultSectionIndex, // Index name
@@ -40131,7 +40139,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Grid_RowDefinitions, // Grid_Row
     KnownPropertyIndex::Grid_RowSpacing, // Grid_RowDefinitions
     KnownPropertyIndex::Grid_RowSpan, // Grid_RowSpacing
-    KnownPropertyIndex::Panel_Background, // Grid_RowSpan
+    KnownPropertyIndex::Grid_ShowGridLines, // Grid_RowSpan
+    KnownPropertyIndex::Panel_Background, // Grid_ShowGridLines
     KnownPropertyIndex::Hub_Header, // Hub_DefaultSectionIndex
     KnownPropertyIndex::Hub_HeaderTemplate, // Hub_Header
     KnownPropertyIndex::Hub_IsActiveView, // Hub_HeaderTemplate
@@ -42109,6 +42118,7 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     149, // Grid_RowDefinitions
     150, // Grid_RowSpacing
     131, // Grid_RowSpan
+    151, // Grid_ShowGridLines
     160, // Hub_DefaultSectionIndex
     161, // Hub_Header
     162, // Hub_HeaderTemplate
@@ -42578,8 +42588,8 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     174, // Slider_ThumbToolTipValueConverter
     175, // Slider_TickFrequency
     176, // Slider_TickPlacement
-    151, // SwapChainPanel_CompositionScaleX
-    152, // SwapChainPanel_CompositionScaleY
+    152, // SwapChainPanel_CompositionScaleX
+    153, // SwapChainPanel_CompositionScaleY
     165, // ToolTip_HorizontalOffset
     166, // ToolTip_IsOpen
     167, // ToolTip_Placement
@@ -44086,6 +44096,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"RowDefinitions"),
     XSTRING_PTR_STORAGE(L"RowSpacing"),
     XSTRING_PTR_STORAGE(L"RowSpan"),
+    XSTRING_PTR_STORAGE(L"ShowGridLines"),
     XSTRING_PTR_STORAGE(L"DefaultSectionIndex"),
     XSTRING_PTR_STORAGE(L"Header"),
     XSTRING_PTR_STORAGE(L"HeaderTemplate"),

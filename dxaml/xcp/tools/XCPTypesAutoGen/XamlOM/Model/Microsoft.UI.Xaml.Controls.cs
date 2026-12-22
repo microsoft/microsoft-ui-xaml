@@ -3885,6 +3885,7 @@ namespace Microsoft.UI.Xaml.Controls
     [NativeName("CGrid")]
     [ClassFlags(AreMeasureAndArrangeSealed = true)]
     [Guids(ClassGuid = "e23a1571-80e7-4fb5-a754-3e513559137a")]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     public class Grid
      : Microsoft.UI.Xaml.Controls.Panel
     {
@@ -4016,6 +4017,16 @@ namespace Microsoft.UI.Xaml.Controls
         [RenderDirtyFlagClassName("CUIElement")]
         [RenderDirtyFlagMethodName("NWSetContentAndBoundsDirty")]
         public Windows.Foundation.Double ColumnSpacing
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [NativeStorageType(ValueType.valueBool)]
+        [RenderDirtyFlagClassName("CUIElement")]
+        [RenderDirtyFlagMethodName("NWSetContentDirty")]
+        public Windows.Foundation.Boolean ShowGridLines
         {
             get;
             set;

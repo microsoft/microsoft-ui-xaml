@@ -2404,6 +2404,7 @@ enum class KnownPropertyIndex: UINT16
     Grid_RowDefinitions,
     Grid_RowSpacing,
     Grid_RowSpan,
+    Grid_ShowGridLines,
     Hub_DefaultSectionIndex,
     Hub_Header,
     Hub_HeaderTemplate,
