@@ -14,6 +14,10 @@
 #include "XamlOptimizedNodeList.h"
 #include "XamlReader.h"
 
+#include <algorithm>
+#include <cwctype>
+#include <string_view>
+
 #undef max
 
 CTemplateContent::CTemplateContent(_In_ CCoreServices *pCore)
@@ -80,6 +84,36 @@ Cleanup:
 std::shared_ptr<XamlSavedContext> CTemplateContent::GetSavedContext() const
 {
     return m_spXamlSavedContext;
+}
+
+bool CTemplateContent::IsFromWinUIThemeFile() const
+{
+    if (!m_spXamlSavedContext)
+    {
+        return false;
+    }
+
+    // Content from a deferred dictionary entry can have its source only in the XAML resource URI.
+    xref_ptr<IPALUri> sourceUri;
+    IGNOREHR(m_spXamlSavedContext->get_BaseUri(sourceUri));
+    if (!sourceUri)
+    {
+        IGNOREHR(m_spXamlSavedContext->get_XamlResourceUri(sourceUri));
+    }
+
+    xstring_ptr source;
+    if (!sourceUri || FAILED(sourceUri->GetCanonical(&source)) || source.IsNullOrEmpty())
+    {
+        return false;
+    }
+
+    // XamlControlsResources uses ms-appx:///, and the default styles can also be loaded through ms-resource:///Files/.
+    constexpr std::wstring_view themeFolder = L"/Microsoft.UI.Xaml/Themes/";
+    const std::wstring_view sourceView(source.GetBuffer(), source.GetCount());
+    return std::search(
+        sourceView.begin(), sourceView.end(),
+        themeFolder.begin(), themeFolder.end(),
+        [](wchar_t left, wchar_t right) { return std::towlower(left) == std::towlower(right); }) != sourceView.end();
 }
 
 _Check_return_ HRESULT

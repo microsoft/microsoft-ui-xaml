@@ -17,6 +17,7 @@
 #include "XamlTelemetry.h"
 #include "MetadataAPI.h"
 #include <OptionalChangeState.h>
+#include "TemplateContent.h"
 
 //  Class:  CControl
 //
@@ -291,6 +292,35 @@ xref_ptr<CDependencyObject> CControl::GetTemplateChild(_In_ const xstring_ptr_vi
 xref_ptr<CControlTemplate> CControl::GetTemplate() const
 {
     return xref_ptr<CControlTemplate>(m_pTemplate);
+}
+
+_Check_return_ HRESULT CControl::HasStockTemplate(_Out_ bool* hasStockTemplate)
+{
+    *hasStockTemplate = false;
+
+    if (!m_pTemplate)
+    {
+        return S_OK;
+    }
+
+    // XamlControlsResources supplies its implicit styles through the app's resources, so the property system reports their
+    // Template like one from an app style. Go by where the template was parsed from instead.
+    if (m_pTemplate->m_pTemplateContent && m_pTemplate->m_pTemplateContent->IsFromWinUIThemeFile())
+    {
+        *hasStockTemplate = true;
+        return S_OK;
+    }
+
+    // Without XamlControlsResources, the template comes straight from the built-in style.
+    CValue builtInTemplate;
+    bool gotValue = false;
+    IFC_RETURN(GetValueFromBuiltInStyle(
+        DirectUI::MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::Control_Template),
+        &builtInTemplate,
+        &gotValue));
+    *hasStockTemplate = gotValue && builtInTemplate.AsObject() == m_pTemplate;
+
+    return S_OK;
 }
 
 //-------------------------------------------------------------------------

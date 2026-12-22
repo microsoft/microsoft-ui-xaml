@@ -43,6 +43,10 @@ public:
 
     std::shared_ptr<XamlSavedContext> GetSavedContext() const;
 
+    // True if this content was parsed from one of WinUI's own theme files (Microsoft.UI.Xaml/Themes/*.xaml),
+    // as opposed to markup from the app or a library.
+    bool IsFromWinUIThemeFile() const;
+
     XUINT32 ParticipatesInManagedTreeInternal() override
     {
         return OPTIONALLY_PARTICIPATES_IN_MANAGED_TREE;

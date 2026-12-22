@@ -568,6 +568,33 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         open();
         VERIFY_IS_TRUE(closeAndCheckPopupStillOpen());
+
+        LOG_OUTPUT(L"Custom template with only the theme fades and no transitions: its fade-out also completes first.");
+        RunOnUIThread([&]()
+        {
+            scene.toolTip->Template = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
+                LR"(<ControlTemplate TargetType='ToolTip' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                        <Border x:Name='LayoutRoot' Background='White'>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name='OpenStates'>
+                                    <VisualState x:Name='Closed'>
+                                        <Storyboard>
+                                            <FadeOutThemeAnimation TargetName='LayoutRoot' />
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name='Opened'>
+                                        <Storyboard>
+                                            <FadeInThemeAnimation TargetName='LayoutRoot' />
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter />
+                        </Border>
+                    </ControlTemplate>)"));
+        });
+        open();
+        VERIFY_IS_TRUE(closeAndCheckPopupStillOpen());
     }
 
     void ToolTipServiceCoverageIntegrationTests::VerifyToolTipRegistrationFollowsOwnerReentryAndReplacement()
