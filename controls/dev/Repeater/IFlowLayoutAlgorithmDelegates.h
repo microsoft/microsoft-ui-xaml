@@ -27,8 +27,8 @@ public:
         int targetIndex,
         const winrt::Size& availableSize,
         const winrt::VirtualizingLayoutContext& context) = 0;
-    // Default 0.0f for layouts whose anchors start at minor 0 (e.g. StackLayout, FlowLayout);
-    // grid layouts whose target anchor can be mid-line override this to supply its minor column offset.
+    // Minor offset of an item in a line limited by maxItemsPerLine: the anchor, or the last item of a line that is
+    // generated backward. Not called for layouts with unlimited lines (e.g. StackLayout, FlowLayout).
     virtual float Algorithm_GetAnchorMinorOffset(
         int /*anchorIndex*/,
         const winrt::Size& /*availableSize*/,

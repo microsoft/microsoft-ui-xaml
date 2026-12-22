@@ -80,7 +80,7 @@ private:
         const winrt::Size& availableSize,
         bool isWrapping,
         double minItemSpacing,
-        bool anchorWasJustMade,
+        unsigned int maxItemsPerLine,
         const bool isVirtualizationEnabled,
         const wstring_view& layoutId);
     void Generate(
