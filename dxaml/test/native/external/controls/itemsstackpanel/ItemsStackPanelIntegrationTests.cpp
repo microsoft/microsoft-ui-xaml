@@ -119,12 +119,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     xaml_controls::Grid^ ItemsStackPanelIntegrationTests::AddHorizontallyScrollableListView(const wchar_t* itemContentXaml)
     {
+        return AddListView(
+            L"ScrollViewer.HorizontalScrollMode='Enabled' ScrollViewer.HorizontalScrollBarVisibility='Visible'",
+            L"",
+            itemContentXaml);
+    }
+
+    xaml_controls::Grid^ ItemsStackPanelIntegrationTests::AddListView(const wchar_t* listViewAttributesXaml, const wchar_t* listViewPropertiesXaml, const wchar_t* itemContentXaml)
+    {
         xaml_controls::Grid^ rootPanel = nullptr;
 
         std::wstring xaml =
             L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
-            L"    <ListView x:Name='listView' Width='300' Height='400'"
-            L"              ScrollViewer.HorizontalScrollMode='Enabled' ScrollViewer.HorizontalScrollBarVisibility='Visible'>"
+            L"    <ListView x:Name='listView' Width='300' Height='400' ";
+        xaml += listViewAttributesXaml;
+        xaml += L">";
+        xaml += listViewPropertiesXaml;
+        xaml +=
             L"        <ListViewItem>";
         xaml += itemContentXaml;
         xaml +=
@@ -188,6 +199,74 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(bounded->ActualWidth, 40.0);
             VERIFY_IS_GREATER_THAN(content->DesiredSize.Width, 0.0f);
             VERIFY_IS_LESS_THAN_OR_EQUAL(content->DesiredSize.Width, 40.0f);
+        });
+    }
+
+    void ItemsStackPanelIntegrationTests::ContentOfFixedWidthElementIsMeasuredWithinItsWidthAfterContentChange()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto rootPanel = AddHorizontallyScrollableListView(
+            L"<Button x:Name='bounded' Width='40' Padding='0'>"
+            L"    <TextBlock x:Name='content' Text='a' />"
+            L"</Button>");
+
+        float initialDesiredWidth = 0.0f;
+
+        // Changing the text only invalidates the TextBlock, so it is measured again without its ancestors.
+        RunOnUIThread([&]()
+        {
+            auto content = safe_cast<xaml_controls::TextBlock^>(rootPanel->FindName(L"content"));
+
+            initialDesiredWidth = content->DesiredSize.Width;
+            VERIFY_IS_LESS_THAN(initialDesiredWidth, 40.0f);
+
+            content->Text = L"This text is much wider than the button it is in";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto bounded = safe_cast<FrameworkElement^>(rootPanel->FindName(L"bounded"));
+            auto content = safe_cast<FrameworkElement^>(rootPanel->FindName(L"content"));
+
+            LOG_OUTPUT(L"bounded ActualWidth=%f, content DesiredSize.Width=%f (initially %f)", bounded->ActualWidth, content->DesiredSize.Width, initialDesiredWidth);
+
+            VERIFY_ARE_EQUAL(bounded->ActualWidth, 40.0);
+            VERIFY_IS_GREATER_THAN(content->DesiredSize.Width, initialDesiredWidth);
+            VERIFY_IS_LESS_THAN_OR_EQUAL(content->DesiredSize.Width, 40.0f);
+        });
+    }
+
+    void ItemsStackPanelIntegrationTests::ContentOfFixedWidthElementKeepsItsHeightInHorizontalList()
+    {
+        TestCleanupWrapper cleanup;
+
+        // The Width of the Border only bounds the width of its content. The content is taller than the viewport and
+        // must keep its height, like it does without the Width.
+        auto rootPanel = AddListView(
+            L"ScrollViewer.HorizontalScrollMode='Enabled' ScrollViewer.HorizontalScrollBarVisibility='Auto'"
+            L" ScrollViewer.VerticalScrollMode='Enabled' ScrollViewer.VerticalScrollBarVisibility='Visible'",
+            L"<ListView.ItemsPanel>"
+            L"    <ItemsPanelTemplate>"
+            L"        <ItemsStackPanel Orientation='Horizontal' />"
+            L"    </ItemsPanelTemplate>"
+            L"</ListView.ItemsPanel>",
+            L"<Border x:Name='bounded' Width='100' VerticalAlignment='Top'>"
+            L"    <Rectangle x:Name='content' Width='50' Height='1000' />"
+            L"</Border>");
+        auto scrollViewer = GetScrollViewer(rootPanel);
+
+        RunOnUIThread([&]()
+        {
+            auto bounded = safe_cast<FrameworkElement^>(rootPanel->FindName(L"bounded"));
+            auto content = safe_cast<FrameworkElement^>(rootPanel->FindName(L"content"));
+
+            LOG_OUTPUT(L"bounded DesiredSize.Height=%f, content DesiredSize.Height=%f, ViewportHeight=%f, ExtentHeight=%f, ScrollableHeight=%f",
+                bounded->DesiredSize.Height, content->DesiredSize.Height, scrollViewer->ViewportHeight, scrollViewer->ExtentHeight, scrollViewer->ScrollableHeight);
+
+            VERIFY_ARE_EQUAL(content->DesiredSize.Height, 1000.0f);
+            VERIFY_ARE_EQUAL(bounded->DesiredSize.Height, 1000.0f);
         });
     }
 

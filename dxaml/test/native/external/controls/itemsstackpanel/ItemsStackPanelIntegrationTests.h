@@ -61,6 +61,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that content wider than the ListView viewport can be scrolled horizontally when its parent has a MaxWidth that is larger than the content.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ContentOfFixedWidthElementIsMeasuredWithinItsWidthAfterContentChange)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the content of an element with an explicit Width inside a horizontally scrollable ListView still does not get a desired size beyond that Width when only the content is measured again.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ContentOfFixedWidthElementKeepsItsHeightInHorizontalList)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an element with an explicit Width inside a horizontal ListView does not limit the height of its content to the viewport.")
+        END_TEST_METHOD()
+
         //
         // Platform:Desktop
         //
@@ -73,6 +81,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Puts a ListView that allows horizontal scrolling, with the given XAML as the content of its only item,
         // in the window. Returns the root panel, which can be used to find the named elements of the XAML.
         static xaml_controls::Grid^ AddHorizontallyScrollableListView(const wchar_t* itemContentXaml);
+
+        // Puts a ListView with the given attributes and property elements, and the given XAML as the content of its
+        // only item, in the window.
+        static xaml_controls::Grid^ AddListView(const wchar_t* listViewAttributesXaml, const wchar_t* listViewPropertiesXaml, const wchar_t* itemContentXaml);
         static xaml_controls::ScrollViewer^ GetScrollViewer(xaml_controls::Grid^ rootPanel);
 
         static const int s_itemCount = 3;

@@ -1701,29 +1701,36 @@ CFrameworkElement::MeasureCore(XSIZEF availableSize, XSIZEF& desiredSize)
         frameworkAvailableSize = availableSize;
     }
 
-    // An element whose width bound (an explicit Width or a finite MaxWidth) is what limits the size given to its
-    // descendants ends the non-clipping tree for them: they are measured against that bound and must not report a
-    // desired size beyond it. When the bound is larger than the available size it is not the limiting factor, and
-    // the descendants stay in the non-clipping tree so that they can still grow past the available size.
-    // The element itself always stays in the non-clipping tree, so the flag is restored before its own desired size
-    // is compared against availableSize below. That keeps a bounded element which is wider than the viewport scrollable.
-    const bool endNonClippingTreeForDescendants =
-        !bInLayoutTransition
-        && pLayoutManager != nullptr
-        && pLayoutManager->GetIsInNonClippingTree()
-        && IsFiniteF(maxWidth)
-        && frameworkAvailableSize.width >= maxWidth;
+    // The items of a ListView are measured in a non-clipping tree, in which an element may report a desired size
+    // beyond its available size. An element whose width bound (an explicit Width or a finite MaxWidth) is what limits
+    // the width given to its descendants ends that for their width: they are measured against the bound and must not
+    // report a desired width beyond it. Their height is not affected. When the bound is larger than the available
+    // width it is not the limiting factor, and the descendants can still grow past the available width.
+    // The result is also remembered on the element, because CUIElement::Measure measures dirty descendants directly,
+    // without coming through here.
+    // The element itself is not affected by its own bound, so the layout manager is restored before this element's
+    // desired size is compared against availableSize below. That keeps a bounded element which is wider than the
+    // viewport scrollable.
+    bool wasWidthClippedInNonClippingTree = false;
+    bool clipDescendantWidth = false;
 
-    if (endNonClippingTreeForDescendants)
+    if (!bInLayoutTransition && pLayoutManager != nullptr)
     {
-        pLayoutManager->SetIsInNonClippingTree(false);
+        clipDescendantWidth = IsFiniteF(maxWidth) && frameworkAvailableSize.width >= maxWidth;
+        SetClipsDescendantWidthInNonClippingTree(clipDescendantWidth);
+
+        wasWidthClippedInNonClippingTree = pLayoutManager->GetIsWidthClippedInNonClippingTree();
+        if (clipDescendantWidth)
+        {
+            pLayoutManager->SetIsWidthClippedInNonClippingTree(true);
+        }
     }
 
-    auto restoreNonClippingTree = wil::scope_exit([pLayoutManager, endNonClippingTreeForDescendants]()
+    auto restoreWidthClipping = wil::scope_exit([pLayoutManager, clipDescendantWidth, wasWidthClippedInNonClippingTree]()
     {
-        if (endNonClippingTreeForDescendants)
+        if (clipDescendantWidth)
         {
-            pLayoutManager->SetIsInNonClippingTree(true);
+            pLayoutManager->SetIsWidthClippedInNonClippingTree(wasWidthClippedInNonClippingTree);
         }
     });
 
@@ -1762,8 +1769,8 @@ CFrameworkElement::MeasureCore(XSIZEF availableSize, XSIZEF& desiredSize)
         }
     }
 
-    // The descendants are measured; put this element back in the non-clipping tree for its own desired size.
-    restoreNonClippingTree.reset();
+    // The descendants are measured; this element's own desired size is not restricted by its own width bound.
+    restoreWidthClipping.reset();
 
     if (!bInLayoutTransition)
     {
@@ -1816,16 +1823,22 @@ CFrameworkElement::MeasureCore(XSIZEF availableSize, XSIZEF& desiredSize)
 
         // only clip and constrain if the tree wants that.
         // currently only listviewitems do not want clipping
-        if (!pLayoutManager->GetIsInNonClippingTree())
+        // inside a non-clipping tree, a width-bounded ancestor still makes its descendants clip their width.
+        const bool inNonClippingTree = pLayoutManager->GetIsInNonClippingTree();
+
+        // In overconstrained scenario, parent wins and measured size of the child,
+        // including any sizes set or computed, can not be larger then
+        // available size. We will clip the guy later.
+        if (!inNonClippingTree || pLayoutManager->GetIsWidthClippedInNonClippingTree())
         {
-            // In overconstrained scenario, parent wins and measured size of the child,
-            // including any sizes set or computed, can not be larger then
-            // available size. We will clip the guy later.
             if (clippedDesiredWidth > availableSize.width)
             {
                 clippedDesiredWidth = availableSize.width;
             }
+        }
 
+        if (!inNonClippingTree)
+        {
             if (clippedDesiredHeight > availableSize.height)
             {
                 clippedDesiredHeight = availableSize.height;

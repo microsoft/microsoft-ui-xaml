@@ -118,6 +118,11 @@ public:
     bool GetIsInNonClippingTree() { return m_isInNonClippingTree; }
     void SetIsInNonClippingTree(bool notClipping) { m_isInNonClippingTree = notClipping; }
 
+    // indicates whether, inside a non-clipping tree, the width of desiredsize is still restricted to availablesize
+    // because an ancestor has a width bound. The height is not affected.
+    bool GetIsWidthClippedInNonClippingTree() { return m_isWidthClippedInNonClippingTree; }
+    void SetIsWidthClippedInNonClippingTree(bool widthClipped) { m_isWidthClippedInNonClippingTree = widthClipped; }
+
     _Check_return_ HRESULT GetPosition(_In_ CUIElement* element, _In_ Jupiter::stack_vector<ElementRectPair, 16>& cachedPositions, _Out_ XRECTF* position);
     ElementRectPairVector* GetOrCreateCachedElementRects(_In_ CTransition* transition, _In_ Jupiter::stack_vector<std::pair<xref_ptr<CTransition>, std::unique_ptr<ElementRectPairVector>>, 16>& cachedGroups);
     // Create all the transitions that have been deferred up until now
@@ -192,6 +197,7 @@ private:
     bool            m_isInTransitionRealization;
 
     bool            m_isInNonClippingTree;  // some trees do not want to clip if their desiredsize is greater than their availablesize
+    bool            m_isWidthClippedInNonClippingTree{ false };  // a width-bounded ancestor makes its descendants clip their width again
 
     XRECTF          m_arrangeRect;
 

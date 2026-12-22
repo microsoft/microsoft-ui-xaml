@@ -3931,6 +3931,7 @@ CUIElement::Measure(XSIZEF availableSize)
     bool thisIsRootVisual = false;
 
     bool wasInNonClippingTree = false;
+    bool wasWidthClippedInNonClippingTree = false;
 
     auto scopedParentLock = LockParent();
 
@@ -3944,6 +3945,13 @@ CUIElement::Measure(XSIZEF availableSize)
     // once entering a tree that is non-clipping, we don't get out of it
     // remember this for down-stream
     pLayoutManager->SetIsInNonClippingTree(GetIsNonClippingSubtree() || wasInNonClippingTree);
+
+    // a width-bounded ancestor makes this element clip its width, unless a new non-clipping subtree starts here
+    wasWidthClippedInNonClippingTree = pLayoutManager->GetIsWidthClippedInNonClippingTree();
+    if (GetIsNonClippingSubtree())
+    {
+        pLayoutManager->SetIsWidthClippedInNonClippingTree(false);
+    }
 
     SetIsOnMeasureStack(TRUE);
     SetIsAncestorDirty(FALSE);
@@ -3997,6 +4005,11 @@ CUIElement::Measure(XSIZEF availableSize)
                 bShouldProcessUnloadingElements = TRUE;
             }
 
+            // The dirty children are measured directly here, without going through the MeasureCore of this element.
+            // Apply what this element decided for the width of its descendants the last time it was measured.
+            const bool isWidthClippedInNonClippingTree = pLayoutManager->GetIsWidthClippedInNonClippingTree();
+            pLayoutManager->SetIsWidthClippedInNonClippingTree(isWidthClippedInNonClippingTree || GetClipsDescendantWidthInNonClippingTree());
+
             do
             {
                 pCurrentChild = NULL;
@@ -4027,6 +4040,9 @@ CUIElement::Measure(XSIZEF availableSize)
                 }
 
             } while (pCurrentChild && !GetIsMeasureDirty());
+
+            // this element may be measured itself in the next iteration, which its own bound does not affect
+            pLayoutManager->SetIsWidthClippedInNonClippingTree(isWidthClippedInNonClippingTree);
         }
         else
             break;
@@ -4045,8 +4061,9 @@ Cleanup:
 
     if (pLayoutManager)
     {
-        // restore the clipping tree value now that we are bubbling up again
+        // restore the clipping tree values now that we are bubbling up again
         pLayoutManager->SetIsInNonClippingTree(wasInNonClippingTree);
+        pLayoutManager->SetIsWidthClippedInNonClippingTree(wasWidthClippedInNonClippingTree);
         VERIFY_COND(pLayoutManager->PopCurrentLayoutElement(), == this);
     }
 

@@ -1662,6 +1662,18 @@ public:
         m_isNonClippingSubtree = isNonClippingSubtree;
     }
 
+    // indicates whether this element's width bound was what limited the width given to its descendants the last
+    // time it was measured. In a non-clipping tree those descendants still clip their width to their available size.
+    bool GetClipsDescendantWidthInNonClippingTree() const
+    {
+        return m_clipsDescendantWidthInNonClippingTree;
+    }
+
+    void SetClipsDescendantWidthInNonClippingTree(bool clipsDescendantWidth)
+    {
+        m_clipsDescendantWidthInNonClippingTree = clipsDescendantWidth;
+    }
+
     // Plateau-aware layout rounding utilty.
     XFLOAT LayoutRound(_In_ XFLOAT value);
     _Check_return_ HRESULT LayoutRound(
@@ -3327,9 +3339,11 @@ protected:
     // True if this UIElement should play an opacity animation to fade in its drop shadow
     unsigned int m_shouldFadeInDropShadow : 1;
 
+    // True if this element's width bound limited the width given to its descendants in its last measure pass
+    unsigned int m_clipsDescendantWidthInNonClippingTree : 1;
+
     /* Remove one of these each time you use a new bit so we can keep track of when we'll pop to a new word of size, which we really should avoid
 
-    unsigned int m_unused22 : 1;
     unsigned int m_unused23 : 1;
     unsigned int m_unused24 : 1;
     unsigned int m_unused25 : 1;
