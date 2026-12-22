@@ -2,19 +2,20 @@
 
 ## Azure DevOps dashboard (live view)
 
-The "Agentic Staging" dashboard in the WinUI Azure DevOps project is the live view. The `WinUI-Staging-Dashboard`
+The "WinUI agentic signoff staging pipeline" dashboard in the WinUI Azure DevOps project is the live view. The `WinUI-Staging-Dashboard`
 pipeline runs `python -m agentstaging dashboard-publish` every 30 minutes: `agentstaging/dashboard_live.py` reads
 GitHub (pull requests, the frozen flag, slash commands on the tracking issue), Azure DevOps (staging runs, their stages
-and logs, agent pools) and git (LKG tags, PR ancestry), and `agentstaging/dashboard_ado.py` renders Markdown widgets
-next to the native build-history widgets:
+and logs, agent pools) and git (LKG tags, PR ancestry), and `agentstaging/dashboard_ado.py` renders one Markdown widget per section (the publisher owns the dashboard
+layout and removes other widgets):
 
 | Section | Content |
 | --- | --- |
-| Status | Staging state (healthy, running, failing, frozen, stalled), LKG, promotion to main, incidents, reverts, pools |
-| Pipeline | Intake and validation, LKG and promotion, and failure-recovery lanes, each step colored by live state |
-| Pull requests | Waiting on review, waiting on author, merged in staging, part of LKG, promoted to main |
+| Status | Staging state (healthy, running, failing, frozen, stalled) with the reason, head, LKG, last and next run, and the calls to action with how to do each |
+| Pipeline | A diagram of the intake and validation, LKG and promotion, and failure-recovery lanes, each step colored by live state |
+| Planned runs | The next validation, sync and promotion runs from the pipelines' schedules, and what each will do (run, skip and why) |
+| Pull requests | Waiting on review, waiting on author, merged in staging, part of LKG, promoted to main; filter links by state, label and author, and a GitHub search for title, author or PR id |
 | Recent validation runs | Build, BVT, change tests and infra status per run, result, duration and incident |
-| Trend | Daily result strip and weekly pass/fail by type for 30 days, LKG history |
+| Trend | Daily result strip and weekly pass/fail by type for 30 days, LKG history with commit links |
 | Promotion | Promotion PRs and the daily cuts with their outcome |
 | Incidents | Incidents, culprit searches, probes, reverts and syncs, revert PRs |
 | Notifications | Run results, stalls, LKG tags, cuts, recovery runs, overrides and reverts, newest first |

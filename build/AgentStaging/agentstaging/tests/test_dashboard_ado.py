@@ -5,7 +5,13 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from agentstaging import dashboard_ado  # noqa: E402
-from agentstaging.dashboard_ado import BUILD_CHART, MARKDOWN, PREFIX, incidents, plan_widgets, render_sections  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
+
+from agentstaging.dashboard_ado import (  # noqa: E402
+    MARKDOWN, PREFIX, actions, incidents, next_times, plan_widgets, planned, render_sections)
+
+CRONS = {"validation": ["0 4,10,16,22 * * *"], "sync": ["30 21 * * *"], "promotion": ["30 2 * * 1-5"]}
+LINKS = {"trackingIssue": "https://issue/1", "github": "https://gh/r", "prSearch": "https://gh/r/pulls?q=x"}
 
 
 def run(run_id, queued, outcome, failure_type="", incident="", stalled=False):
@@ -49,11 +55,15 @@ def snapshot():
 
 class RenderTests(unittest.TestCase):
     def test_sections_reflect_the_live_state(self):
-        s = render_sections(snapshot(), {"trackingIssue": "https://issue/1"})
+        s = render_sections(snapshot(), LINKS, CRONS)
         self.assertEqual(set(s), {name for name, *_ in dashboard_ado.LAYOUT})
-        self.assertIn("🔴 **stalled**", s["status"])
-        self.assertIn("intake frozen", s["status"])
+        self.assertIn("## 🔴 Staging is STALLED: validation is paused after 3 consecutive failures", s["status"])
+        self.assertIn("**Intake** frozen", s["status"])
+        self.assertIn("Sign off revert PR [#7](https://pr/7)", s["status"])
         self.assertIn("🔴 **Change tests**", s["pipeline"])
+        self.assertIn("⬆ revert lands", s["pipeline"])
+        self.assertIn("[`cccccccc`](https://gh/r/commit/" + "c" * 40 + ")", s["trend"])
+        self.assertIn("author%3Adev", s["prs"])
         self.assertIn("Waiting on author (1)", s["prs"])
         self.assertIn("1 threads", s["prs"])
         self.assertIn("🟣 fail (infra)", s["runs"])
@@ -73,9 +83,9 @@ class RenderTests(unittest.TestCase):
 
     def test_unreadable_frozen_flag_is_unknown_not_open(self):
         s = render_sections(dict(snapshot(), frozen=None), {})
-        self.assertIn("intake state unknown", s["status"])
+        self.assertIn("**Intake** unknown", s["status"])
+        self.assertIn("frozen flag could not be read", s["status"])
         self.assertIn("state unknown", s["pipeline"])
-        self.assertNotIn("intake open", s["status"])
 
 
 class PublishCommandTests(unittest.TestCase):
@@ -108,21 +118,49 @@ class PublishCommandTests(unittest.TestCase):
 
 
 class WidgetPlanTests(unittest.TestCase):
-    def test_updates_managed_widgets_in_place_keeps_charts_and_drops_other_markdown(self):
+    def test_updates_managed_widgets_in_place_and_drops_everything_else(self):
         existing = [
             {"id": "m1", "eTag": "4", "name": PREFIX + "status", "contributionId": MARKDOWN, "settings": "old"},
-            {"id": "c1", "eTag": "2", "name": "WinUI-Staging-Validation", "contributionId": BUILD_CHART, "settings": "{}",
-             "size": {"columnSpan": 2, "rowSpan": 1}, "position": {"column": 4, "row": 9}},
+            {"id": "c1", "name": "WinUI-Staging-Validation", "contributionId": "BuildChartWidget", "settings": "{}"},
             {"id": "o1", "name": "Overview", "contributionId": MARKDOWN, "settings": "stale"},
         ]
         sections = {name: f"text {name}" for name, *_ in dashboard_ado.LAYOUT}
         widgets = {w["name"]: w for w in plan_widgets(existing, sections)}
-        self.assertNotIn("Overview", widgets)
+        self.assertEqual(set(widgets), {PREFIX + name for name, *_ in dashboard_ado.LAYOUT})
         self.assertEqual((widgets[PREFIX + "status"]["id"], widgets[PREFIX + "status"]["eTag"],
                           widgets[PREFIX + "status"]["settings"]), ("m1", "4", "text status"))
         self.assertNotIn("id", widgets[PREFIX + "pipeline"])
-        self.assertEqual(widgets["WinUI-Staging-Validation"]["position"], {"column": 7, "row": 1})
-        self.assertEqual(widgets["WinUI-Staging-Validation"]["id"], "c1")
+
+
+class ScheduleTests(unittest.TestCase):
+    NOW = datetime(2026, 12, 22, 7, 30, tzinfo=timezone.utc)  # Tue 13:00 IST
+
+    def test_next_times_for_lists_and_weekdays(self):
+        times = next_times("0 4,10,16,22 * * *", self.NOW, 3)
+        self.assertEqual([t.strftime("%d %H:%M") for t in times], ["22 10:00", "22 16:00", "22 22:00"])
+        friday = datetime(2026, 12, 25, 3, 0, tzinfo=timezone.utc)
+        self.assertEqual([t.strftime("%a %d") for t in next_times("30 2 * * 1-5", friday, 2)], ["Mon 28", "Tue 29"])
+
+    def test_planned_runs_say_what_each_run_will_do(self):
+        rows = planned(snapshot(), CRONS, self.NOW, LINKS)
+        by_pipeline = {}
+        for at, what, expect in rows:
+            by_pipeline.setdefault(what, expect)
+        self.assertIn("stalled", by_pipeline["Staging validation (build + BVT)"])
+        self.assertIn("frozen", by_pipeline["Sync from main"])
+        self.assertIn("frozen", by_pipeline["Promotion to main (cut)"])
+        green = dict(snapshot(), status="healthy", frozen=False, promotionCuts=[])
+        rows = {what: expect for at, what, expect in reversed(planned(green, CRONS, self.NOW, LINKS))}
+        self.assertIn("validates head", rows["Staging validation (build + BVT)"])
+        self.assertIn("opens a promotion PR from staging-lkg/20261218-1117", rows["Promotion to main (cut)"])
+
+    def test_no_action_when_green(self):
+        green = dict(snapshot(), status="healthy", frozen=False, reverts=[],
+                     prBoard={k: [] for k in ("waiting-on-review", "waiting-on-author", "merged-in-staging", "in-lkg",
+                                              "promoted")},
+                     runs=[dict(snapshot()["runs"][2])])
+        self.assertEqual(actions(green, LINKS), [])
+        self.assertIn("No action needed", render_sections(green, LINKS, CRONS)["status"])
 
 
 if __name__ == "__main__":

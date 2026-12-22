@@ -15,7 +15,7 @@ Order matters: the App (1) and Azure (2) come first because most later steps nee
 | 8 | WI-14, WI-15 | Repo admin, after step 1 | Apply the staging and LKG-tag rulesets below, then delete the interim staging ruleset. With an App, the bypass actor and the review checks' integration id are the App; with a PAT, the bypass actor is a team containing the bot account and the review checks are statuses (no integration id). |
 | 9 | WI-16 | Repo admin, owner-approved | Add the promotion-only team as a pull-request-only bypass actor on the repository ruleset that keeps `main` squash-only (no other change to `main`). |
 | 10 | WI-36 | Optional | arm64 is build-only, as in `main`, so no arm64 test image is needed. To add arm64 tests later, get a Win11-25H2 arm64 image in `WinDevPool-Arm64` with capacity for hourly runs, then run with `arm64TestsEnabled: true` (LKG still does not require them). |
-| 11 | WI-55b | Step 2 owner | The live view is the Azure DevOps "Agentic Staging" dashboard, published every 30 minutes by `WinUI-Staging-Dashboard` (set `STAGING_DASHBOARD_ID` and `STAGING_TRACKING_ISSUE`, grant the build service Edit on the dashboard). The optional Static Web App Control Center is described in `build/AgentStaging/dashboard/README.md`. |
+| 11 | WI-55b | Step 2 owner | The live view is the Azure DevOps "WinUI agentic signoff staging pipeline" dashboard, published every 30 minutes by `WinUI-Staging-Dashboard` (set `STAGING_DASHBOARD_ID` and `STAGING_TRACKING_ISSUE`, grant the build service Edit on the dashboard). The optional Static Web App Control Center is described in `build/AgentStaging/dashboard/README.md`. |
 
 ## Pipelines (step 4)
 

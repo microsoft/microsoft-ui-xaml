@@ -942,8 +942,10 @@ def cmd_dashboard_publish(args):
              "validationRuns": f"{project_url}/_build?definitionId={validation_id}" if validation_id else "",
              "prs": f"{github}/pulls?q=is%3Apr+base%3A{quote(STAGING_BRANCH, safe='')}",
              "trackingIssue": f"{github}/issues/{issue}" if issue else "",
-             "docs": f"{github}/tree/{STAGING_BRANCH}/docs/agent-staging"}
-    sections = dashboard_ado.render_sections(snapshot, links)
+             "docs": f"{github}/tree/{STAGING_BRANCH}/docs/agent-staging", "github": github,
+             "prSearch": f"{github}/pulls?q=" + quote(f"is:pr base:{STAGING_BRANCH}")}
+    crons = dashboard_ado.read_crons(Path(__file__).resolve().parents[1])
+    sections = dashboard_ado.render_sections(snapshot, links, crons)
     for error in snapshot["errors"]:
         print(f"##vso[task.logissue type=warning]dashboard source: {error}")
     if args.dry_run:

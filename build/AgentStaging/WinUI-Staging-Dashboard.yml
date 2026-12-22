@@ -2,7 +2,7 @@
 # Licensed under the MIT License.
 
 # WinUI-Staging-Dashboard (WI-55): every 30 minutes, renders live staging status (GitHub, Azure DevOps runs and git)
-# into the Azure DevOps "Agentic Staging" dashboard with `agentstaging dashboard-publish`. Read-only apart from the
+# into the Azure DevOps "WinUI agentic signoff staging pipeline" dashboard with `agentstaging dashboard-publish`. Read-only apart from the
 # dashboard: the build service identity needs Edit on that dashboard, Read on the staging pipelines and Reader on the
 # agent pools. Variable group AgentStaging-Secrets supplies STAGING_DASHBOARD_ID and STAGING_TRACKING_ISSUE.
 
