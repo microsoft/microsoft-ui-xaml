@@ -8,8 +8,10 @@ trigger: none
 pr: none
 
 schedules:
-- cron: '30 2 * * *'
-  displayName: Daily 08:00 IST
+# Weekdays 08:00 IST. promotion-cut skips while staging is frozen, without a new (never cut) LKG, or while a
+# promotion PR is open, and alerts the pipeline owner after 3 working days without a promotion.
+- cron: '30 2 * * 1-5'
+  displayName: Weekdays 08:00 IST
   branches:
     include:
     - staging/agentic_signoff
