@@ -172,6 +172,18 @@ class ScheduleTests(unittest.TestCase):
         self.assertIn("validates head", rows["Staging validation (build + BVT)"])
         self.assertIn("opens a promotion PR from staging-lkg/20261218-1117", rows["Promotion to main (cut)"])
 
+    def test_a_plan_failure_on_the_head_is_not_predicted_as_already_validated(self):
+        snap = dict(snapshot(), status="failing", frozen=False)
+        head = snap["lkg"]["head"]
+        plan_failed = dict(snap["runs"][0], sha=head, failureType="plan",
+                           stages={"build": "skipped", "bvt": "skipped", "changeTests": "skipped", "finish": "skipped"})
+        snap["runs"] = [plan_failed] + snap["runs"][1:]
+        expect = next(e for at, what, e in planned(snap, CRONS, self.NOW, LINKS) if what.startswith("Staging"))
+        self.assertIn("validates head", expect)
+        snap["runs"][1] = dict(snap["runs"][1], sha=head)  # a recorded run on the head: the planner skips it
+        expect = next(e for at, what, e in planned(snap, CRONS, self.NOW, LINKS) if what.startswith("Staging"))
+        self.assertIn("already validated", expect)
+
     def test_no_action_when_green(self):
         green = dict(snapshot(), status="healthy", frozen=False, reverts=[],
                      prBoard={k: [] for k in ("waiting-on-review", "waiting-on-author", "merged-in-staging", "in-lkg",

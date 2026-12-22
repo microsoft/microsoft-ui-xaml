@@ -259,7 +259,9 @@ def actions(snapshot, links):
 def planned(snapshot, crons, now, links):
     """Upcoming scheduled runs with what each will do, soonest first: (when, pipeline, expectation)."""
     status, frozen = snapshot["status"], snapshot.get("frozen")
-    validated = next((r for r in snapshot["runs"] if r["outcome"] in ("pass", "fail")), None)
+    # Only a run whose Finish recorded a result marks its head as validated; a run that failed in Plan recorded
+    # nothing, so the planner tries that head again.
+    validated = next((r for r in snapshot["runs"] if r.get("stages", {}).get("finish") in ("pass", "fail")), None)
     head = snapshot["lkg"].get("head", "")
     latest = snapshot["lkg"].get("latest")
     open_promo = next((p for p in snapshot.get("promotions", []) if p["state"] == "OPEN"), None)

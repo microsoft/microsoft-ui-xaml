@@ -112,6 +112,21 @@ class RunTests(unittest.TestCase):
         self.assertEqual((days["2026-12-21"]["pass"], days["2026-12-21"]["skipped"]), (1, 1))
 
 
+class GitSourceTests(unittest.TestCase):
+    def test_git_failures_are_reported_not_hidden(self):
+        import tempfile
+        from agentstaging.dashboard_live import LiveCollector
+
+        with tempfile.TemporaryDirectory() as empty:  # not a git repository
+            collector = LiveCollector("o/r", "https://ado/o/p", lambda: "", lambda: "", empty)
+            with self.assertRaises(RuntimeError):
+                collector.ancestry("origin/main")
+            warnings = []
+            with self.assertRaises(RuntimeError):
+                collector.lkg(warnings)
+            self.assertTrue(warnings and "git fetch failed" in warnings[0])
+
+
 class MiscTests(unittest.TestCase):
     def test_slash_commands_and_pools(self):
         comments = [{"body": "context\n/staging resume pilot\nmore", "created_at": "2026-12-21T08:00:00Z",

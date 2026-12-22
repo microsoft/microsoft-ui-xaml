@@ -241,8 +241,12 @@ class LiveCollector:
         return self._ado().request("GET", f"{base}/_apis/{path}")
 
     def git(self, *args):
-        return subprocess.run(["git", *args], cwd=self.git_dir, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace").stdout.strip()
+        """git output; raises on a nonzero exit so the caller reports the source error instead of using bad data."""
+        result = subprocess.run(["git", *args], cwd=self.git_dir, capture_output=True, text=True, encoding="utf-8",
+                                errors="replace")
+        if result.returncode != 0:
+            raise RuntimeError(f"git {args[0]} exited {result.returncode}: {result.stderr.strip()[:300]}")
+        return result.stdout.strip()
 
     # --- Azure DevOps
     def definition(self, key):
@@ -395,9 +399,13 @@ class LiveCollector:
             return []
 
     # --- git
-    def lkg(self):
-        self.git("fetch", "--quiet", "--no-tags", "origin", MAIN_BRANCH, STAGING_BRANCH,
-                 f"+refs/tags/{LKG_TAG_PREFIX}*:refs/tags/{LKG_TAG_PREFIX}*")
+    def lkg(self, warnings=None):
+        try:
+            self.git("fetch", "--quiet", "--no-tags", "origin", MAIN_BRANCH, STAGING_BRANCH,
+                     f"+refs/tags/{LKG_TAG_PREFIX}*:refs/tags/{LKG_TAG_PREFIX}*")
+        except RuntimeError as error:  # keep going from the local refs, but say they may be stale
+            if warnings is not None:
+                warnings.append(f"git fetch failed, LKG and PR columns may be stale: {error}")
         rows = self.git("for-each-ref", f"refs/tags/{LKG_TAG_PREFIX}", "--sort=-creatordate",
                         "--format=%(refname:short)|%(*objectname)%(objectname)|%(creatordate:iso-strict)").splitlines()
         tags, pointer = [], None
@@ -429,10 +437,11 @@ class LiveCollector:
                 errors.append(f"{name}: {str(error)[:300]}")
                 return default
 
-        lkg = guard("git", self.lkg, {"head": "", "latest": None, "history": []})
+        lkg = guard("git", lambda: self.lkg(errors), {"head": "", "latest": None, "history": []})
         runs, plan = guard("validation runs", lambda: self.validation_runs(now), ([], {}))
-        in_lkg = guard("git", lambda: self.ancestry(lkg["latest"]["sha"]) if lkg.get("latest") else set(), set())
-        in_main = guard("git", lambda: self.ancestry(f"origin/{MAIN_BRANCH}"), set())
+        in_lkg = guard("git ancestry (part of LKG)",
+                       lambda: self.ancestry(lkg["latest"]["sha"]) if lkg.get("latest") else set(), set())
+        in_main = guard("git ancestry (promoted to main)", lambda: self.ancestry(f"origin/{MAIN_BRANCH}"), set())
         since = (now - timedelta(days=self.days)).date().isoformat()
         prs = guard("pull requests", lambda: self.pull_requests(
             f"repo:{self.repo} is:pr base:{STAGING_BRANCH} updated:>={since}"), [])
