@@ -239,6 +239,7 @@ private:
 
     int GetTopLevelIndexFromIndexPath(winrt::IndexPath const& ip);
     int GetTopLevelIndexForItem(winrt::IInspectable const& item);
+    int GetTopLevelIndexForContainer(const winrt::UIElement& container, const winrt::ItemsRepeater& repeater);
     int GetSelectedItemIndex();
     double GetPaneToggleButtonWidth();
     double GetPaneToggleButtonHeight();

@@ -2856,9 +2856,82 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        public void VerifyItemSelectedAgainWhileOverflowPromotionRemovesItStaysInPrimary()
+        {
+            // Item 8 is selected, so it is the last item in the bar. Selecting item 5 removes it from there, and a handler selects it
+            // again at this moment, when its container is still in the repeater but the item is no longer in the bar's list.
+            NavigationView navView = null;
+            ItemsRepeater primaryRepeater = null;
+            var items = new List<NavigationViewItem>();
+            bool selectedAgain = false;
+            var loaded = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 500,
+                    Height = 200
+                };
+                for (int i = 0; i < 10; i++)
+                {
+                    items.Add(new NavigationViewItem { Content = $"Item {i}", Width = 80 });
+                    navView.MenuItems.Add(items[i]);
+                }
+                navView.Loaded += (_, _) => loaded.Set();
+                Content = navView;
+                Content.UpdateLayout();
+            });
+            Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView.SelectedItem = items[8];
+                Content.UpdateLayout();
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
+                Verify.AreEqual(items[8], primaryRepeater.ItemsSourceView.GetAt(primaryRepeater.ItemsSourceView.Count - 1), "Precondition: item 8 is the last one in the bar.");
+                Verify.IsNull(VisualTreeHelper.GetParent(items[5]), "Precondition: item 5 is in overflow.");
+
+                primaryRepeater.ElementClearing += (_, args) =>
+                {
+                    if (!selectedAgain && args.Element == items[8])
+                    {
+                        selectedAgain = true;
+                        navView.SelectedItem = items[8];
+                    }
+                };
+                navView.SelectedItem = items[5];
+                Content.UpdateLayout();
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                Verify.IsTrue(selectedAgain, "Precondition: selecting item 5 removes item 8 from the bar.");
+                Verify.AreEqual(items[8], navView.SelectedItem, "The item selected by the handler must stay selected.");
+                Verify.AreEqual(primaryRepeater, VisualTreeHelper.GetParent(items[8]), "The selected item must stay in the bar.");
+                foreach (var item in items)
+                {
+                    Verify.AreEqual(item == items[8], item.IsSelected, $"IsSelected of {item.Content}.");
+                }
+            });
+        }
+
         private sealed class RecordingTemplateComponent : IDataTemplateComponent
         {
             public Action OnRecycle { get; set; }
+            public Action OnProcessBindings { get; set; }
             public object BoundItem { get; private set; }
             public int RecycleCount { get; private set; }
 
@@ -2875,6 +2948,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 BoundItem = item;
                 nextPhase = -1;
+                OnProcessBindings?.Invoke();
             }
         }
 
@@ -2883,6 +2957,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             // A deferred promotion disconnects the {x:Bind} bindings of a realized overflow container before it moves the item. If a
             // callback selects another item while the promotion measures, the container stays in overflow and needs its bindings again.
+            // A binding of IsSelected can still have the value true then. That must not select the old item again.
             NavigationView navView = null;
             MeasureCallbackPanel hook = null;
             RecordingTemplateComponent bindings = null;
@@ -2942,7 +3017,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsNotNull(targetContainer, "Precondition: the target is realized in the open overflow flyout.");
                 Verify.IsNotNull(navView.ContainerFromMenuItem(primaryOther), "Precondition: the other item is in the bar.");
 
-                bindings = new RecordingTemplateComponent(target) { OnRecycle = () => hook.InvalidateMeasure() };
+                bindings = new RecordingTemplateComponent(target)
+                {
+                    OnRecycle = () => hook.InvalidateMeasure(),
+                    OnProcessBindings = () => targetContainer.IsSelected = true
+                };
                 XamlBindingHelper.SetDataTemplateComponent(targetContainer, bindings);
 
                 hook.OnMeasure = () =>
@@ -2977,6 +3056,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(primaryOther, navView.SelectedItem, "The item selected last must stay selected.");
                 Verify.IsTrue(wasInOverflow, "Precondition: the target is still in overflow then.");
                 Verify.AreEqual(target, bindings.BoundItem, "The container that stays in overflow must have its bindings connected.");
+                Verify.AreEqual(false, targetContainer.IsSelected, "The container of the old item must not stay selected.");
             });
         }
 

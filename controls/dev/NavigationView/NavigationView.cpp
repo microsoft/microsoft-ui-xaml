@@ -1301,20 +1301,13 @@ winrt::IndexPath NavigationView::GetIndexPathForContainer(const winrt::Navigatio
     }
 
     // If item is in one of the disconnected ItemRepeaters, account for that in IndexPath calculations
-    if (parent == m_topNavRepeaterOverflowView.get())
+    if (parent == m_topNavRepeaterOverflowView.get() || parent == m_topNavRepeater.get())
     {
-        // Convert index of selected item in overflow to index in datasource
-        const auto containerIndex = m_topNavRepeaterOverflowView.get().GetElementIndex(child.try_as<winrt::UIElement>());
-        const auto item = m_topDataProvider.GetOverflowItems().GetAt(containerIndex);
-        const auto indexAtRoot = m_topDataProvider.IndexOf(item);
-        path.insert(path.begin(), indexAtRoot);
-    }
-    else if (parent == m_topNavRepeater.get())
-    {
-        // Convert index of selected item in overflow to index in datasource
-        const auto containerIndex = m_topNavRepeater.get().GetElementIndex(child.try_as<winrt::UIElement>());
-        const auto item = m_topDataProvider.GetPrimaryItems().GetAt(containerIndex);
-        const auto indexAtRoot = m_topDataProvider.IndexOf(item);
+        const int indexAtRoot = GetTopLevelIndexForContainer(child.try_as<winrt::UIElement>(), parent.try_as<winrt::ItemsRepeater>());
+        if (indexAtRoot == s_itemNotFound)
+        {
+            return IndexPath::CreateFromIndices(std::vector<int>{});
+        }
         path.insert(path.begin(), indexAtRoot);
     }
     else if (auto parentIR = parent.try_as<winrt::ItemsRepeater>())
@@ -1327,6 +1320,25 @@ winrt::IndexPath NavigationView::GetIndexPathForContainer(const winrt::Navigatio
     path.insert(path.begin(), isInFooterMenu ? c_footerMenuBlockIndex : c_mainMenuBlockIndex);
 
     return IndexPath::CreateFromIndices(path);
+}
+
+// Returns the index in the menu items of a container in the primary or overflow repeater, or s_itemNotFound.
+int NavigationView::GetTopLevelIndexForContainer(const winrt::UIElement& container, const winrt::ItemsRepeater& repeater)
+{
+    // Items in MenuItems are their own containers, so look for the item itself. The position of the container is outdated while the
+    // repeater removes the item, because its list has already changed.
+    if (!MenuItemsSource())
+    {
+        const int index = m_topDataProvider.IndexOf(container);
+        if (index != s_itemNotFound)
+        {
+            return index;
+        }
+    }
+
+    const auto items = repeater == m_topNavRepeaterOverflowView.get() ? m_topDataProvider.GetOverflowItems() : m_topDataProvider.GetPrimaryItems();
+    const int position = repeater.GetElementIndex(container);
+    return position >= 0 && position < static_cast<int>(items.Size()) ? m_topDataProvider.IndexOf(items.GetAt(position)) : s_itemNotFound;
 }
 
 void NavigationView::OnRepeaterElementPrepared(const winrt::ItemsRepeater& ir, const winrt::ItemsRepeaterElementPreparedEventArgs& args)
@@ -4626,7 +4638,18 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                 auto const overflowRepeater = navView->m_topNavRepeaterOverflowView.get();
                 winrt::NavigationViewItem realizedOverflow{ nullptr };
                 winrt::IDataTemplateComponent extension{ nullptr };
-                // Connects the compiled bindings that are disconnected below again, if the container stays in overflow.
+                auto const ignoreIsSelectedChanges = [navView](winrt::NavigationViewItem const& container)
+                {
+                    auto restore = gsl::finally([navView, prevContainer = navView->m_recyclingOverflowContainer.get()]()
+                    {
+                        navView->m_recyclingOverflowContainer.set(prevContainer);
+                    });
+                    navView->m_recyclingOverflowContainer.set(container);
+                    return restore;
+                };
+
+                // Connects the compiled bindings that are disconnected below again, if the container stays in overflow. They can set
+                // IsSelected to an outdated value. That must not change the selection, so the container then gets the right value.
                 auto const restoreExtensionBindings = [&]()
                 {
                     if (extension)
@@ -4638,6 +4661,7 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                             if (overflowRepeater.TryGetElement(currentOverflowListIndex) == realizedOverflow &&
                                 CachedVisualTreeHelpers::GetDataTemplateComponent(realizedOverflow) == extension)
                             {
+                                auto const ignoredChanges = ignoreIsSelectedChanges(realizedOverflow);
                                 int nextPhase = 0;
                                 while (nextPhase != VirtualizationInfo::PhaseReachedEnd && nextPhase >= 0)
                                 {
@@ -4649,6 +4673,7 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                                     }
                                     nextPhase = phaseOut;
                                 }
+                                realizedOverflow.IsSelected(navView->IsContainerTheSelectedItemInTheSelectionModel(realizedOverflow));
                             }
                         }
                     }
@@ -4673,11 +4698,7 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                             extension.Recycle();
                         }
 
-                        auto restoreRecycling = gsl::finally([navView, prevContainer = navView->m_recyclingOverflowContainer.get()]()
-                        {
-                            navView->m_recyclingOverflowContainer.set(prevContainer);
-                        });
-                        navView->m_recyclingOverflowContainer.set(realizedOverflow);
+                        auto const ignoredChanges = ignoreIsSelectedChanges(realizedOverflow);
                         realizedOverflow.IsSelected(false);
 
                         // An app IsSelected property-changed callback may have redirected or cleared SelectedItem,
