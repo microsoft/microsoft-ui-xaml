@@ -56,6 +56,10 @@ HRESULT DirectUI::CanvasFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ICanvasStatics*>(this);
     }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICanvasStatics2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ICanvasStatics2*>(this);
+    }
     else
     {
         RRETURN(ctl::BetterAggregableCoreObjectActivationFactory::QueryInterfaceImpl(iid, ppObject));
@@ -145,6 +149,58 @@ IFACEMETHODIMP DirectUI::CanvasFactory::GetTop(_In_ ABI::Microsoft::UI::Xaml::IU
 IFACEMETHODIMP DirectUI::CanvasFactory::SetTop(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, DOUBLE length)
 {
     RRETURN(SetTopStatic(pElement, length));
+}
+_Check_return_ HRESULT DirectUI::CanvasFactory::GetRightStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ DOUBLE* pLength)
+{
+    RRETURN(DependencyObject::GetAttachedValueByKnownIndex(static_cast<DirectUI::UIElement*>(pElement), KnownPropertyIndex::Canvas_Right, pLength));
+}
+
+_Check_return_ HRESULT DirectUI::CanvasFactory::SetRightStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, DOUBLE length)
+{
+    RRETURN(DependencyObject::SetAttachedValueByKnownIndex(static_cast<DirectUI::UIElement*>(pElement), KnownPropertyIndex::Canvas_Right, length));
+}
+
+
+IFACEMETHODIMP DirectUI::CanvasFactory::get_RightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Canvas_Right, ppValue));
+}
+
+
+IFACEMETHODIMP DirectUI::CanvasFactory::GetRight(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ DOUBLE* pLength)
+{
+    RRETURN(GetRightStatic(pElement, pLength));
+}
+
+IFACEMETHODIMP DirectUI::CanvasFactory::SetRight(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, DOUBLE length)
+{
+    RRETURN(SetRightStatic(pElement, length));
+}
+_Check_return_ HRESULT DirectUI::CanvasFactory::GetBottomStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ DOUBLE* pLength)
+{
+    RRETURN(DependencyObject::GetAttachedValueByKnownIndex(static_cast<DirectUI::UIElement*>(pElement), KnownPropertyIndex::Canvas_Bottom, pLength));
+}
+
+_Check_return_ HRESULT DirectUI::CanvasFactory::SetBottomStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, DOUBLE length)
+{
+    RRETURN(DependencyObject::SetAttachedValueByKnownIndex(static_cast<DirectUI::UIElement*>(pElement), KnownPropertyIndex::Canvas_Bottom, length));
+}
+
+
+IFACEMETHODIMP DirectUI::CanvasFactory::get_BottomProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Canvas_Bottom, ppValue));
+}
+
+
+IFACEMETHODIMP DirectUI::CanvasFactory::GetBottom(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ DOUBLE* pLength)
+{
+    RRETURN(GetBottomStatic(pElement, pLength));
+}
+
+IFACEMETHODIMP DirectUI::CanvasFactory::SetBottom(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, DOUBLE length)
+{
+    RRETURN(SetBottomStatic(pElement, length));
 }
 _Check_return_ HRESULT DirectUI::CanvasFactory::GetZIndexStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ INT* pValue)
 {

@@ -2805,6 +2805,7 @@ namespace Microsoft.UI.Xaml.Controls
     [NativeName("CCanvas")]
     [ClassFlags(AreMeasureAndArrangeSealed = true)]
     [Guids(ClassGuid = "9478cc51-d00b-47fe-8cca-f845cc070b7a")]
+    [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     public class Canvas
      : Microsoft.UI.Xaml.Controls.Panel
     {
@@ -2823,6 +2824,26 @@ namespace Microsoft.UI.Xaml.Controls
         [RenderDirtyFlagClassName("CUIElement")]
         [RenderDirtyFlagMethodName("NWSetTransformDirty")]
         public static Windows.Foundation.Double AttachedTop
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        [Attached(SetterParameterName = "length", TargetType = typeof(Microsoft.UI.Xaml.UIElement))]
+        [RenderDirtyFlagClassName("CUIElement")]
+        [RenderDirtyFlagMethodName("NWSetTransformDirty")]
+        public static Windows.Foundation.Double AttachedRight
+        {
+            get;
+            set;
+        }
+
+        [Version(2)]
+        [Attached(SetterParameterName = "length", TargetType = typeof(Microsoft.UI.Xaml.UIElement))]
+        [RenderDirtyFlagClassName("CUIElement")]
+        [RenderDirtyFlagMethodName("NWSetTransformDirty")]
+        public static Windows.Foundation.Double AttachedBottom
         {
             get;
             set;

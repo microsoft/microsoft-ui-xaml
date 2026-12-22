@@ -15,6 +15,13 @@
 
 #define __Canvas_GUID "9478cc51-d00b-47fe-8cca-f845cc070b7a"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Canvas;
@@ -78,10 +85,12 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ICanvasFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ICanvasStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::ICanvasStatics2
     {
         BEGIN_INTERFACE_MAP(CanvasFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(CanvasFactory, ABI::Microsoft::UI::Xaml::Controls::ICanvasFactory)
             INTERFACE_ENTRY(CanvasFactory, ABI::Microsoft::UI::Xaml::Controls::ICanvasStatics)
+            INTERFACE_ENTRY(CanvasFactory, ABI::Microsoft::UI::Xaml::Controls::ICanvasStatics2)
         END_INTERFACE_MAP(CanvasFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
@@ -103,6 +112,16 @@ namespace DirectUI
         IFACEMETHOD(get_TopProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(GetTop)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ DOUBLE* pLength);
         IFACEMETHOD(SetTop)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, DOUBLE length);
+        static _Check_return_ HRESULT GetRightStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ DOUBLE* pLength);
+        static _Check_return_ HRESULT SetRightStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, DOUBLE length);
+        IFACEMETHOD(get_RightProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(GetRight)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ DOUBLE* pLength);
+        IFACEMETHOD(SetRight)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, DOUBLE length);
+        static _Check_return_ HRESULT GetBottomStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ DOUBLE* pLength);
+        static _Check_return_ HRESULT SetBottomStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, DOUBLE length);
+        IFACEMETHOD(get_BottomProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(GetBottom)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ DOUBLE* pLength);
+        IFACEMETHOD(SetBottom)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, DOUBLE length);
         static _Check_return_ HRESULT GetZIndexStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ INT* pValue);
         static _Check_return_ HRESULT SetZIndexStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, INT value);
         IFACEMETHOD(get_ZIndexProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;

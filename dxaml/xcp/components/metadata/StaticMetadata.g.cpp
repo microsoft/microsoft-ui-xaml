@@ -18207,7 +18207,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
     },
     // Microsoft.UI.Xaml.Controls.Canvas
     {
-        KnownPropertyIndex::Canvas_Left, // First property
+        KnownPropertyIndex::Canvas_Bottom, // First property
         KnownPropertyIndex::Panel_Children, // Content property
         83, // First enter property = Microsoft.UI.Xaml.Controls.Panel.Background
         72, // First render property = Microsoft.UI.Xaml.Controls.Panel.Background
@@ -18963,7 +18963,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
     },
     // Microsoft.UI.Xaml.Controls.ComboBoxLightDismiss
     {
-        KnownPropertyIndex::Canvas_Left, // First property
+        KnownPropertyIndex::Canvas_Bottom, // First property
         KnownPropertyIndex::Panel_Children, // Content property
         83, // First enter property = Microsoft.UI.Xaml.Controls.Panel.Background
         72, // First render property = Microsoft.UI.Xaml.Controls.Panel.Background
@@ -19170,7 +19170,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
     },
     // Microsoft.UI.Xaml.PopupRoot
     {
-        KnownPropertyIndex::Canvas_Left, // First property
+        KnownPropertyIndex::Canvas_Bottom, // First property
         KnownPropertyIndex::Panel_Children, // Content property
         83, // First enter property = Microsoft.UI.Xaml.Controls.Panel.Background
         72, // First render property = Microsoft.UI.Xaml.Controls.Panel.Background
@@ -19179,7 +19179,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
     },
     // Microsoft.UI.Xaml.PrintRoot
     {
-        KnownPropertyIndex::Canvas_Left, // First property
+        KnownPropertyIndex::Canvas_Bottom, // First property
         KnownPropertyIndex::Panel_Children, // Content property
         83, // First enter property = Microsoft.UI.Xaml.Controls.Panel.Background
         72, // First render property = Microsoft.UI.Xaml.Controls.Panel.Background
@@ -19269,7 +19269,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
     },
     // Microsoft.UI.Xaml.Internal.TextSelectionGripper
     {
-        KnownPropertyIndex::Canvas_Left, // First property
+        KnownPropertyIndex::Canvas_Bottom, // First property
         KnownPropertyIndex::Panel_Children, // Content property
         83, // First enter property = Microsoft.UI.Xaml.Controls.Panel.Background
         72, // First render property = Microsoft.UI.Xaml.Controls.Panel.Background
@@ -19287,7 +19287,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
     },
     // Microsoft.UI.Xaml.TransitionRoot
     {
-        KnownPropertyIndex::Canvas_Left, // First property
+        KnownPropertyIndex::Canvas_Bottom, // First property
         KnownPropertyIndex::Panel_Children, // Content property
         83, // First enter property = Microsoft.UI.Xaml.Controls.Panel.Background
         72, // First render property = Microsoft.UI.Xaml.Controls.Panel.Background
@@ -33005,9 +33005,25 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::CalendarView, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.Canvas.Bottom
+    {
+        KnownPropertyIndex::Canvas_Bottom, // Index name
+        KnownTypeIndex::Double, // Property type
+        KnownTypeIndex::Canvas, // Declaring type
+        KnownTypeIndex::UIElement, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.Canvas.Left
     {
         KnownPropertyIndex::Canvas_Left, // Index name
+        KnownTypeIndex::Double, // Property type
+        KnownTypeIndex::Canvas, // Declaring type
+        KnownTypeIndex::UIElement, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.Canvas.Right
+    {
+        KnownPropertyIndex::Canvas_Right, // Index name
         KnownTypeIndex::Double, // Property type
         KnownTypeIndex::Canvas, // Declaring type
         KnownTypeIndex::UIElement, // Target type
@@ -40057,7 +40073,9 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::CalendarView_VerticalDayItemAlignment, // CalendarView_TodaySelectedInnerBorderBrush
     KnownPropertyIndex::CalendarView_VerticalFirstOfMonthLabelAlignment, // CalendarView_VerticalDayItemAlignment
     KnownPropertyIndex::Control_Background, // CalendarView_VerticalFirstOfMonthLabelAlignment
-    KnownPropertyIndex::Canvas_Top, // Canvas_Left
+    KnownPropertyIndex::Canvas_Left, // Canvas_Bottom
+    KnownPropertyIndex::Canvas_Right, // Canvas_Left
+    KnownPropertyIndex::Canvas_Top, // Canvas_Right
     KnownPropertyIndex::Canvas_ZIndex, // Canvas_Top
     KnownPropertyIndex::Panel_Background, // Canvas_ZIndex
     KnownPropertyIndex::ColorPaletteResources_AltHigh, // ColorPaletteResources_Accent
@@ -42034,7 +42052,9 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     234, // CalendarView_TodaySelectedInnerBorderBrush
     235, // CalendarView_VerticalDayItemAlignment
     236, // CalendarView_VerticalFirstOfMonthLabelAlignment
+    0, // Canvas_Bottom
     0, // Canvas_Left
+    0, // Canvas_Right
     0, // Canvas_Top
     94, // Canvas_ZIndex
     13, // ColorPaletteResources_Accent
@@ -44011,7 +44031,9 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"TodaySelectedInnerBorderBrush"),
     XSTRING_PTR_STORAGE(L"VerticalDayItemAlignment"),
     XSTRING_PTR_STORAGE(L"VerticalFirstOfMonthLabelAlignment"),
+    XSTRING_PTR_STORAGE(L"Bottom"),
     XSTRING_PTR_STORAGE(L"Left"),
+    XSTRING_PTR_STORAGE(L"Right"),
     XSTRING_PTR_STORAGE(L"Top"),
     XSTRING_PTR_STORAGE(L"ZIndex"),
     XSTRING_PTR_STORAGE(L"Accent"),

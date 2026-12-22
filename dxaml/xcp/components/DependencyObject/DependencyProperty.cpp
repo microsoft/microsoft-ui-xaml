@@ -438,6 +438,11 @@ CDependencyProperty::GetDefaultValue(
         defaultValue->SetFloat(static_cast<XFLOAT>(XDOUBLE_NAN));
         return S_OK;
 
+    case KnownPropertyIndex::Canvas_Right:
+    case KnownPropertyIndex::Canvas_Bottom:
+        defaultValue->SetDouble(XDOUBLE_NAN);
+        return S_OK;
+
     case KnownPropertyIndex::FrameworkElement_MaxWidth:
     case KnownPropertyIndex::FrameworkElement_MaxHeight:
     case KnownPropertyIndex::ColumnDefinition_MaxWidth:

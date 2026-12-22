@@ -4514,6 +4514,8 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::Canvas_Bottom,
+        KnownPropertyIndex::Canvas_Right,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -5766,7 +5768,9 @@ namespace Parser
         StableXbfPropertyIndex::CalendarView_TodaySelectedInnerBorderBrush,
         StableXbfPropertyIndex::CalendarView_VerticalDayItemAlignment,
         StableXbfPropertyIndex::CalendarView_VerticalFirstOfMonthLabelAlignment,
+        StableXbfPropertyIndex::Canvas_Bottom,
         StableXbfPropertyIndex::Canvas_Left,
+        StableXbfPropertyIndex::Canvas_Right,
         StableXbfPropertyIndex::Canvas_Top,
         StableXbfPropertyIndex::Canvas_ZIndex,
         StableXbfPropertyIndex::ColorPaletteResources_Accent,

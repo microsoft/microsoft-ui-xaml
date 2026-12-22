@@ -438,6 +438,20 @@ FLOAT CUIElement::GetOffsetY() const
     return static_cast<FLOAT>(result.AsDouble());
 }
 
+FLOAT CUIElement::GetCanvasRight() const
+{
+    CValue result;
+    VERIFYHR(GetValueByIndex(KnownPropertyIndex::Canvas_Right, &result));
+    return static_cast<FLOAT>(result.AsDouble());
+}
+
+FLOAT CUIElement::GetCanvasBottom() const
+{
+    CValue result;
+    VERIFYHR(GetValueByIndex(KnownPropertyIndex::Canvas_Bottom, &result));
+    return static_cast<FLOAT>(result.AsDouble());
+}
+
 INT32 CUIElement::GetZIndex() const
 {
     CValue result;

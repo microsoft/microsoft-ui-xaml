@@ -868,6 +868,8 @@ CUIElement::SetValue(_In_ const SetValueParams& args)
             }
         case KnownPropertyIndex::Canvas_Top:
         case KnownPropertyIndex::Canvas_Left:
+        case KnownPropertyIndex::Canvas_Right:
+        case KnownPropertyIndex::Canvas_Bottom:
             {
                 OnActualOffsetChanged();
                 break;
@@ -1052,6 +1054,26 @@ _Check_return_ HRESULT CUIElement::OnPropertyChanged(_In_ const PropertyChangedP
             if (pParent && pParent->OfTypeByIndex<KnownTypeIndex::RelativePanel>())
             {
                 pParent->InvalidateMeasure();
+            }
+            break;
+        }
+        case KnownPropertyIndex::Canvas_Left:
+        case KnownPropertyIndex::Canvas_Top:
+        case KnownPropertyIndex::Canvas_Right:
+        case KnownPropertyIndex::Canvas_Bottom:
+        {
+            CUIElement* pParent = GetUIElementParentInternal();
+            if (pParent && pParent->OfTypeByIndex<KnownTypeIndex::Canvas>())
+            {
+                const KnownPropertyIndex propertyIndex = args.m_pDP->GetIndex();
+                if (propertyIndex == KnownPropertyIndex::Canvas_Right ||
+                    propertyIndex == KnownPropertyIndex::Canvas_Bottom ||
+                    !IsPropertyDefaultByIndex(KnownPropertyIndex::Canvas_Right) ||
+                    !IsPropertyDefaultByIndex(KnownPropertyIndex::Canvas_Bottom))
+                {
+                    InvalidateArrange();
+                    pParent->InvalidateArrange();
+                }
             }
             break;
         }

@@ -576,6 +576,8 @@ public:
 
     FLOAT GetOffsetX() const;
     FLOAT GetOffsetY() const;
+    FLOAT GetCanvasRight() const;
+    FLOAT GetCanvasBottom() const;
     INT32 GetZIndex() const;
 
     _Check_return_ HRESULT SetZIndex(_In_ INT32 value);

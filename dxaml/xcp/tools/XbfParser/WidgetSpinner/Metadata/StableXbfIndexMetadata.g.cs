@@ -3504,6 +3504,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        Canvas_Bottom = 2492,
+        Canvas_Right = 2493,
     }
 
     // Define the stable XBF event indices
@@ -6012,7 +6014,9 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.CalendarView_TodaySelectedInnerBorderBrush, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarView.TodaySelectedInnerBorderBrush", StableXbfTypeIndex.Brush, StableXbfTypeIndex.CalendarView, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.CalendarView_VerticalDayItemAlignment, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarView.VerticalDayItemAlignment", StableXbfTypeIndex.VerticalAlignment, StableXbfTypeIndex.CalendarView, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarView_VerticalFirstOfMonthLabelAlignment, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarView.VerticalFirstOfMonthLabelAlignment", StableXbfTypeIndex.VerticalAlignment, StableXbfTypeIndex.CalendarView, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.Canvas_Bottom, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Canvas.Bottom", StableXbfTypeIndex.Double, StableXbfTypeIndex.Canvas, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.Canvas_Left, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Canvas.Left", StableXbfTypeIndex.Double, StableXbfTypeIndex.Canvas, XamlPropertyFlags.IsAttached) },
+            { StableXbfPropertyIndex.Canvas_Right, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Canvas.Right", StableXbfTypeIndex.Double, StableXbfTypeIndex.Canvas, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.Canvas_Top, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Canvas.Top", StableXbfTypeIndex.Double, StableXbfTypeIndex.Canvas, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.Canvas_ZIndex, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Canvas.ZIndex", StableXbfTypeIndex.Int32, StableXbfTypeIndex.Canvas, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.ColorPaletteResources_Accent, new XamlPropertyInfo("Microsoft.UI.Xaml.ColorPaletteResources.Accent", StableXbfTypeIndex.Color, StableXbfTypeIndex.ColorPaletteResources, XamlPropertyFlags.None) },

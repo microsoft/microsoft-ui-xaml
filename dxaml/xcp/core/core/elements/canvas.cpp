@@ -42,8 +42,6 @@ CCanvas::MeasureOverride(_In_ XSIZEF availableSize, _Out_ XSIZEF& desiredSize)
 _Check_return_ HRESULT
 CCanvas::ArrangeOverride(_In_ XSIZEF finalSize, _Out_ XSIZEF& newFinalSize)
 {
-    HRESULT hr = S_OK;
-
     auto children = GetUnsortedChildren();
     UINT32 count = children.GetCount();
 
@@ -52,23 +50,31 @@ CCanvas::ArrangeOverride(_In_ XSIZEF finalSize, _Out_ XSIZEF& newFinalSize)
         CUIElement* pChild = children[childIndex];
         if (!pChild) continue;
 
-        XFLOAT x = pChild->GetOffsetX();
-        XFLOAT y = pChild->GetOffsetY();
+        const XFLOAT left = pChild->GetOffsetX();
+        const XFLOAT top = pChild->GetOffsetY();
+        const XFLOAT right = pChild->GetCanvasRight();
+        const XFLOAT bottom = pChild->GetCanvasBottom();
 
-        if (pChild->GetIsArrangeDirty() || pChild->GetIsOnArrangeDirtyPath())
+        const bool useRight = (pChild->IsPropertyDefaultByIndex(KnownPropertyIndex::Canvas_Left) || IsNanF(left)) && !IsNanF(right);
+        const bool useBottom = (pChild->IsPropertyDefaultByIndex(KnownPropertyIndex::Canvas_Top) || IsNanF(top)) && !IsNanF(bottom);
+
+        if (pChild->GetIsArrangeDirty() || pChild->GetIsOnArrangeDirtyPath() || useRight || useBottom)
         {
-            IFC(pChild->EnsureLayoutStorage());
+            IFC_RETURN(pChild->EnsureLayoutStorage());
 
-            XRECTF childRect = { x, y, pChild->GetLayoutStorage()->m_desiredSize.width, pChild->GetLayoutStorage()->m_desiredSize.height };
+            const XSIZEF& desiredSize = pChild->GetLayoutStorage()->m_desiredSize;
+            const XFLOAT x = useRight ? (finalSize.width - desiredSize.width - right) : (IsNanF(left) ? 0.0f : left);
+            const XFLOAT y = useBottom ? (finalSize.height - desiredSize.height - bottom) : (IsNanF(top) ? 0.0f : top);
 
-            IFC(pChild->Arrange(childRect));
+            XRECTF childRect = { x, y, desiredSize.width, desiredSize.height };
+
+            IFC_RETURN(pChild->Arrange(childRect));
         }
     }
 
-Cleanup:
     newFinalSize = finalSize;
 
-    RRETURN(hr);
+    return S_OK;
 }
 
 //------------------------------------------------------------------------

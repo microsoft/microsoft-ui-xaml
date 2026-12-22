@@ -1790,6 +1790,16 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty ZIndexProperty{ get; };
         static Int32 GetZIndex(Microsoft.UI.Xaml.UIElement element);
         static void SetZIndex(Microsoft.UI.Xaml.UIElement element, Int32 value);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        {
+            static Microsoft.UI.Xaml.DependencyProperty RightProperty{ get; };
+            static Double GetRight(Microsoft.UI.Xaml.UIElement element);
+            static void SetRight(Microsoft.UI.Xaml.UIElement element, Double length);
+            static Microsoft.UI.Xaml.DependencyProperty BottomProperty{ get; };
+            static Double GetBottom(Microsoft.UI.Xaml.UIElement element);
+            static void SetBottom(Microsoft.UI.Xaml.UIElement element, Double length);
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
