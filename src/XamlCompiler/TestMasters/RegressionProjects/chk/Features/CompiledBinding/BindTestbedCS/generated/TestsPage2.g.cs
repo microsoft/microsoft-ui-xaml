@@ -351,6 +351,9 @@ namespace BindTestbed
             private TwoWayTargetUpdateState<global::System.String> twoWayState_obj25_Text;
             private TwoWayTargetUpdateState<global::System.Int32> twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column;
 
+            // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+            private int updateNumber_Model_IntPropWithINPC;
+
             private TestsPage2_obj1_BindingsTracking bindingsTracking;
 
             public TestsPage2_obj1_Bindings()
@@ -822,6 +825,7 @@ namespace BindTestbed
             }
             private void Update_Model_IntPropWithINPC(global::System.Int32 obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_Model_IntPropWithINPC;
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // TestsPage2.xaml line 77
@@ -829,30 +833,45 @@ namespace BindTestbed
                     {
                         XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(this.obj11, obj);
                     }
-                    // TestsPage2.xaml line 121
-                    if (!isobj41XDisabled)
+                    if (updateNumber == this.updateNumber_Model_IntPropWithINPC)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Media_TranslateTransform_X(this.obj41, obj);
+                        // TestsPage2.xaml line 121
+                        if (!isobj41XDisabled)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Media_TranslateTransform_X(this.obj41, obj);
+                        }
                     }
-                    // TestsPage2.xaml line 105
-                    if (!isobj42ColumnDisabled)
+                    if (updateNumber == this.updateNumber_Model_IntPropWithINPC)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Grid_Column(this.obj42, obj);
+                        // TestsPage2.xaml line 105
+                        if (!isobj42ColumnDisabled)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Grid_Column(this.obj42, obj);
+                        }
                     }
-                    // TestsPage2.xaml line 60
-                    if (!isobj46ColumnDisabled)
+                    if (updateNumber == this.updateNumber_Model_IntPropWithINPC)
                     {
-                        this.SetTwoWay_46_Microsoft_UI_Xaml_Controls_Grid_Column(this.obj46, obj);
+                        // TestsPage2.xaml line 60
+                        if (!isobj46ColumnDisabled)
+                        {
+                            this.SetTwoWay_46_Microsoft_UI_Xaml_Controls_Grid_Column(this.obj46, obj);
+                        }
                     }
-                    // TestsPage2.xaml line 61
-                    if (!isobj47TextDisabled)
+                    if (updateNumber == this.updateNumber_Model_IntPropWithINPC)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj47, obj.ToString(), null);
+                        // TestsPage2.xaml line 61
+                        if (!isobj47TextDisabled)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj47, obj.ToString(), null);
+                        }
                     }
-                    // TestsPage2.xaml line 46
-                    if (!isobj48ValueDisabled)
+                    if (updateNumber == this.updateNumber_Model_IntPropWithINPC)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(this.obj48, obj);
+                        // TestsPage2.xaml line 46
+                        if (!isobj48ValueDisabled)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(this.obj48, obj);
+                        }
                     }
                 }
             }

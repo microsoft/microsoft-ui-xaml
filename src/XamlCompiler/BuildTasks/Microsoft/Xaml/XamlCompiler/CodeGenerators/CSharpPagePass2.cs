@@ -936,6 +936,22 @@ this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
 this.Write(";\r\n");
 
                  }
+                 var countedSteps = bindUniverse.BindPathSteps.Values.Where(step => GetAssignmentsThatCanBeOutdated(step).Any()).ToList();
+                 if (countedSteps.Any())
+                 {
+this.Write("\r\n            // Number of the latest update of each path. Setting a target can s" +
+        "tart a newer update, and the rest of the outer one is outdated then.\r\n");
+
+                 }
+                 foreach (BindPathStep bindStep in countedSteps)
+                 {
+this.Write("            private int updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
+
+this.Write(";\r\n");
+
+                 }
              }
              if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
 this.Write("            private global::System.Collections.Generic.Queue<global::System.Actio" +
@@ -1993,6 +2009,7 @@ this.Write("(obj);\r\n");
                  Output_Update_Steps(bindStep.ValueType.IsNullable, "this", bindStep.Children, true, "phase");
                  // Dependents are function bindings: a null value is a valid argument, not an unresolved path.
                  Output_Update_Steps(false, "this", bindStep.Dependents, false, "phase");
+                 if (!(bindStep is FunctionStep)) { Output_StartUpdate(bindStep); }
                  foreach (int distinctPhase in bindStep.DistinctPhases)
                  {
                      Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false);
@@ -3245,6 +3262,18 @@ this.Write(" = value;\r\n");
 this.Write("            }\r\n");
 
      }
+ private void Output_StartUpdate(BindPathStep bindStep)
+ {
+     if (GetAssignmentsThatCanBeOutdated(bindStep).Any())
+     {
+this.Write("                int updateNumber = ++this.updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
+
+this.Write(";\r\n");
+
+     }
+ }
  private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult)
  {
      var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking select ba;
@@ -3258,9 +3287,28 @@ this.Write(this.ToStringHelper.ToStringWithCulture(condition));
 this.Write(")\r\n                {\r\n");
 
          PushIndent();
+         // A function step only queues its function here. Its targets are set later, with the result.
+         var outdatableAssignments = isFunctionResult || !(bindStep is FunctionStep) ? GetAssignmentsThatCanBeOutdated(bindStep) : new List<IBindAssignment>();
          foreach (BindAssignment bindAssignment in matchingBindAssignments)
          {
+             bool canBeOutdated = outdatableAssignments.Contains(bindAssignment);
+             if (canBeOutdated)
+             {
+this.Write("                if (updateNumber == this.updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
+
+this.Write(")\r\n                {\r\n");
+
+                 PushIndent();
+             }
              Output_Binding_SetValue(bindAssignment, isFunctionResult);
+             if (canBeOutdated)
+             {
+                 PopIndent();
+this.Write("                }\r\n");
+
+             }
          }
          PopIndent();
 this.Write("                }\r\n");
@@ -3889,6 +3937,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(instanceStep == null ? functi
 
 this.Write(";\r\n");
 
+         Output_StartUpdate(functionStep);
          foreach (int distinctPhase in functionStep.DistinctPhases) {
              Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true);
              Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true);

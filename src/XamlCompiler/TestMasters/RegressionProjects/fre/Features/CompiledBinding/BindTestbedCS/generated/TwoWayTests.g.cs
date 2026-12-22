@@ -448,6 +448,10 @@ namespace BindTestbed
             private TwoWayTargetUpdateState<global::BindTestbedModel.IEmployee> twoWayState_obj19_Employee;
             private TwoWayTargetUpdateState<global::Windows.UI.Color> twoWayState_obj27_Color;
 
+            // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+            private int updateNumber_Model_ManagerProp_FirstName;
+            private int updateNumber_Model_ColorPropWithINPC;
+
             private TwoWayTests_obj1_BindingsTracking bindingsTracking;
 
             public TwoWayTests_obj1_Bindings()
@@ -689,18 +693,31 @@ namespace BindTestbed
             }
             private void Update_Model_ManagerProp_FirstName(global::System.String obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_Model_ManagerProp_FirstName;
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // TwoWayTests.xaml line 46
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj6, obj, null);
-                    // TwoWayTests.xaml line 50
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj8, obj, null);
-                    // TwoWayTests.xaml line 52
-                    this.SetTwoWay_9_Text(this.obj9, obj);
-                    // TwoWayTests.xaml line 53
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj10, obj, null);
-                    // TwoWayTests.xaml line 107
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj22, obj, null);
+                    if (updateNumber == this.updateNumber_Model_ManagerProp_FirstName)
+                    {
+                        // TwoWayTests.xaml line 50
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj8, obj, null);
+                    }
+                    if (updateNumber == this.updateNumber_Model_ManagerProp_FirstName)
+                    {
+                        // TwoWayTests.xaml line 52
+                        this.SetTwoWay_9_Text(this.obj9, obj);
+                    }
+                    if (updateNumber == this.updateNumber_Model_ManagerProp_FirstName)
+                    {
+                        // TwoWayTests.xaml line 53
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj10, obj, null);
+                    }
+                    if (updateNumber == this.updateNumber_Model_ManagerProp_FirstName)
+                    {
+                        // TwoWayTests.xaml line 107
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj22, obj, null);
+                    }
                 }
             }
             private void Update_Model_NullEmployee(global::BindTestbedModel.IEmployee obj, int phase)
@@ -772,12 +789,16 @@ namespace BindTestbed
             }
             private void Update_Model_ColorPropWithINPC(global::Windows.UI.Color obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_Model_ColorPropWithINPC;
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // TwoWayTests.xaml line 64
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj14, (global::System.String)this.LookupConverter("ColorToStringConverter").Convert(obj, typeof(global::System.String), null, null), null);
-                    // TwoWayTests.xaml line 69
-                    this.SetTwoWay_27_Color(this.obj27, obj);
+                    if (updateNumber == this.updateNumber_Model_ColorPropWithINPC)
+                    {
+                        // TwoWayTests.xaml line 69
+                        this.SetTwoWay_27_Color(this.obj27, obj);
+                    }
                 }
             }
             private void Update_Model_StringPropAsInteger(global::System.String obj, int phase)

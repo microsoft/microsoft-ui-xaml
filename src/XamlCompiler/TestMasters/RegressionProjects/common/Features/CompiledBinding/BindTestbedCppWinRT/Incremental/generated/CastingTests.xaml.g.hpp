@@ -540,6 +540,11 @@ namespace winrt::BindTestbed::implementation
         TwoWayTargetUpdateState<::winrt::Windows::Foundation::IReference<bool>> twoWayState_obj12_IsChecked{};
         TwoWayTargetUpdateState<double> twoWayState_obj31_FontSize{};
 
+        // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+        uint32_t updateNumber_DataContext_Cast_DataContext_To_CastingModel_Username{};
+        uint32_t updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked{};
+        uint32_t updateNumber_DataContext_Cast_DataContext_To_CastingModel_IntVal{};
+
         bool TryGet_DataContext_Cast_DataContext_To_CastingModel_Prefix(::winrt::hstring& val)
         {
             ::winrt::BindTestbed::CastingModel obj{nullptr};
@@ -721,12 +726,16 @@ namespace winrt::BindTestbed::implementation
 
         void Update_DataContext_Cast_DataContext_To_CastingModel_Username(::winrt::hstring obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_DataContext_Cast_DataContext_To_CastingModel_Username;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // CastingTests.xaml line 28
                 Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj5, obj);
-                // CastingTests.xaml line 29
-                SetTwoWay_6_Text(obj6, obj);
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_Username)
+                {
+                    // CastingTests.xaml line 29
+                    SetTwoWay_6_Text(obj6, obj);
+                }
             }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
@@ -737,16 +746,26 @@ namespace winrt::BindTestbed::implementation
 
         void Update_DataContext_Cast_DataContext_To_CastingModel_IsChecked(bool obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // CastingTests.xaml line 33
                 Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(obj8, obj);
-                // CastingTests.xaml line 34
-                SetTwoWay_9_IsTapEnabled(obj9, obj);
-                // CastingTests.xaml line 38
-                Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(obj11, obj, std::nullopt);
-                // CastingTests.xaml line 39
-                SetTwoWay_12_IsChecked(obj12, obj);
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked)
+                {
+                    // CastingTests.xaml line 34
+                    SetTwoWay_9_IsTapEnabled(obj9, obj);
+                }
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked)
+                {
+                    // CastingTests.xaml line 38
+                    Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(obj11, obj, std::nullopt);
+                }
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked)
+                {
+                    // CastingTests.xaml line 39
+                    SetTwoWay_12_IsChecked(obj12, obj);
+                }
             }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
@@ -877,12 +896,16 @@ namespace winrt::BindTestbed::implementation
 
         void Update_DataContext_Cast_DataContext_To_CastingModel_IntVal(int32_t obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_DataContext_Cast_DataContext_To_CastingModel_IntVal;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // CastingTests.xaml line 83
                 Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(obj30, obj);
-                // CastingTests.xaml line 84
-                SetTwoWay_31_FontSize(obj31, obj);
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_IntVal)
+                {
+                    // CastingTests.xaml line 84
+                    SetTwoWay_31_FontSize(obj31, obj);
+                }
             }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {

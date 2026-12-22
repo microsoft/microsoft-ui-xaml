@@ -898,6 +898,67 @@ public static class Harness
         }
 
         [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void TwoWayBinding_TwoTargetsShareASource_CoercedValueReachesBoth(bool coercingTargetFirst)
+        {
+            RunCompiledScenario(
+                "<StackPanel><Slider Value='{x:Bind SliderValue, Mode=TwoWay}'/><Slider Value='{x:Bind SliderValue, Mode=TwoWay}'/></StackPanel>",
+                $@"
+                var page = new TwoWayEnumBindingPage();
+                var limited = new Slider {{ Maximum = 100.0 }};
+                var wide = new Slider {{ Maximum = 1000.0 }};
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, {(coercingTargetFirst ? "limited" : "wide")});
+                bindings.Connect(3, {(coercingTargetFirst ? "wide" : "limited")});
+                page.RaiseLoading();
+
+                // The limited slider clamps 150 to 100 and x:Bind writes that back, so 150 is outdated for the other slider.
+                page.SliderValue = 150.0;
+
+                if (page.SliderValue != 100.0 || limited.Value != 100.0 || wide.Value != 100.0)
+                    throw new Exception($""Expected 100 everywhere, got source={{page.SliderValue}}, limited={{limited.Value}}, wide={{wide.Value}}"");");
+        }
+
+        [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void TwoWayBinding_SourceChangedWhileFirstTargetIsSet_SecondTargetGetsTheNewValue(bool twoWayTargetFirst)
+        {
+            const string codeTwoWay = "<TextBox Text='{x:Bind Code, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/>";
+            const string codeOneWay = "<TextBox Text='{x:Bind Code, Mode=OneWay}'/>";
+            const string amountTwoWay = "<TextBox Text='{x:Bind FormatAmount(Amount), BindBack=ParseAmount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/>";
+            const string amountOneWay = "<TextBox Text='{x:Bind FormatAmount(Amount), Mode=OneWay}'/>";
+
+            RunCompiledScenario(
+                "<StackPanel>" + (twoWayTargetFirst ? codeTwoWay + codeOneWay + amountTwoWay + amountOneWay : codeOneWay + codeTwoWay + amountOneWay + amountTwoWay) + "</StackPanel>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var code1 = new TextBox();
+                var code2 = new TextBox();
+                var amount1 = new TextBox();
+                var amount2 = new TextBox();
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, code1);
+                bindings.Connect(3, code2);
+                bindings.Connect(4, amount1);
+                bindings.Connect(5, amount2);
+                page.RaiseLoading();
+
+                string formatted7 = page.FormatAmount(7);
+                code1.RegisterPropertyChangedCallback(TextBox.TextProperty, (s, dp) => { if (page.Code == ""A"") page.Code = ""B""; });
+                amount1.RegisterPropertyChangedCallback(TextBox.TextProperty, (s, dp) => { if (page.Amount == 5) page.Amount = 7; });
+
+                page.Code = ""A"";
+                page.Amount = 5;
+
+                if (page.Code != ""B"" || code1.Text != ""B"" || code2.Text != ""B"")
+                    throw new Exception($""Expected 'B' everywhere, got source='{page.Code}', first='{code1.Text}', second='{code2.Text}'"");
+                if (page.Amount != 7 || amount1.Text != formatted7 || amount2.Text != formatted7)
+                    throw new Exception($""Expected '{formatted7}' everywhere, got source={page.Amount}, first='{amount1.Text}', second='{amount2.Text}'"");");
+        }
+
+        [TestMethod]
         public void TwoWayBinding_NestedForwardUpdateInSelectionChangedStillApplies()
         {
             RunCompiledScenario(
@@ -1390,6 +1451,36 @@ public static class Harness
             AssertGenerated(code, @"Private twoWayState_obj2_SelectedItem As TwoWayTargetUpdateState\(Of Global\.System\.Object\)");
             AssertGenerated(code, @"Private Sub UpdateTwoWay_2_SelectedItem\(\)\s*If Me\.initialized Then\s*If Me\.twoWayState_obj2_SelectedItem\.Depth > 0 Then\s*Dim currentTargetValue As Global\.System\.Object = Me\.obj2\.SelectedItem\s*If AreTwoWayTargetValuesEqual\(currentTargetValue, Me\.twoWayState_obj2_SelectedItem\.TargetValue\) Then\s*Return\s*End If\s*Me\.twoWayState_obj2_SelectedItem\.TargetValue = currentTargetValue\s*End If");
             AssertGenerated(code, @"Private Sub SetTwoWay_2_SelectedItem\(");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_SecondTargetOfASource_IsSkippedIfOutdated()
+        {
+            const string twoWay = "<Slider Value='{x:Bind SliderValue, Mode=TwoWay}'/>";
+            const string oneWay = "<Slider Value='{x:Bind SliderValue, Mode=OneWay}'/>";
+
+            foreach (var (language, start, check) in new[]
+            {
+                (CodeGenLanguage.CSharp, @"int updateNumber = \+\+this\.updateNumber_SliderValue;", @"if \(updateNumber == this\.updateNumber_SliderValue\)\s*\{[^}]*SetTwoWay_3_Value"),
+                (CodeGenLanguage.CppWinRT, @"uint32_t const updateNumber = \+\+updateNumber_SliderValue;", @"if \(updateNumber == updateNumber_SliderValue\)\s*\{[^}]*SetTwoWay_3_Value"),
+                (CodeGenLanguage.Cpp, @"const unsigned int updateNumber = \+\+this->updateNumber_SliderValue;", @"if \(updateNumber == this->updateNumber_SliderValue\)\s*\{[^}]*SetTwoWay_3_Value"),
+                (CodeGenLanguage.VisualBasic, @"Me\.updateNumber_SliderValue \+= 1\s*Dim updateNumber As Long = Me\.updateNumber_SliderValue", @"If updateNumber = Me\.updateNumber_SliderValue Then\s*Me\.SetTwoWay_3_Value"),
+            })
+            {
+                foreach (string first in new[] { twoWay, oneWay })
+                {
+                    string code = GeneratePageCode($"<StackPanel>{first}{twoWay}</StackPanel>", language);
+                    AssertGenerated(code, start);
+                    AssertGenerated(code, check);
+                }
+
+                // Without a second target nothing can be outdated, and one-way bindings are generated as before.
+                foreach (string targets in new[] { twoWay, oneWay + oneWay })
+                {
+                    string code = GeneratePageCode($"<StackPanel>{targets}</StackPanel>", language);
+                    Assert.IsFalse(code.Contains("updateNumber"), $"Unexpected update counter for {language}:{Environment.NewLine}{code}");
+                }
+            }
         }
 
         [TestMethod]

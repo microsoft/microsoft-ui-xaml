@@ -1,6 +1,8 @@
 ﻿// Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 
@@ -35,6 +37,20 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             }
             condition.Append(")) != 0");
             return condition.ToString();
+        }
+
+        /// <summary>
+        /// Returns the assignments of this step that can be outdated by the time an update reaches them. Setting a target can change
+        /// the source, which updates all targets with the newer value from within the call. The rest of the outer update must be
+        /// skipped then, because a guarded two-way target does not write an outdated value back and would keep showing it.
+        /// </summary>
+        protected static IList<IBindAssignment> GetAssignmentsThatCanBeOutdated(BindPathStep bindStep)
+        {
+            var assignments = bindStep.DistinctPhases
+                .SelectMany(phase => bindStep.BindAssignments.Where(ba => ba.ComputedPhase == phase && ba.IsTrackingSource))
+                .ToList();
+            bool hasGuardedTarget = assignments.Any(ba => ((BindAssignment)ba).NeedsTwoWayReentrancyGuard);
+            return hasGuardedTarget ? assignments.Skip(1).ToList() : new List<IBindAssignment>();
         }
     }
 

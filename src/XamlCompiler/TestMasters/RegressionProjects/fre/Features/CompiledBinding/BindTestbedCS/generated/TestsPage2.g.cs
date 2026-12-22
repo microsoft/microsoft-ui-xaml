@@ -298,6 +298,9 @@ namespace BindTestbed
             private TwoWayTargetUpdateState<global::System.String> twoWayState_obj25_Text;
             private TwoWayTargetUpdateState<global::System.Int32> twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column;
 
+            // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+            private int updateNumber_Model_IntPropWithINPC;
+
             private TestsPage2_obj1_BindingsTracking bindingsTracking;
 
             public TestsPage2_obj1_Bindings()
@@ -605,20 +608,36 @@ namespace BindTestbed
             }
             private void Update_Model_IntPropWithINPC(global::System.Int32 obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_Model_IntPropWithINPC;
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // TestsPage2.xaml line 77
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(this.obj11, obj);
-                    // TestsPage2.xaml line 121
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Media_TranslateTransform_X(this.obj41, obj);
-                    // TestsPage2.xaml line 105
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Grid_Column(this.obj42, obj);
-                    // TestsPage2.xaml line 60
-                    this.SetTwoWay_46_Microsoft_UI_Xaml_Controls_Grid_Column(this.obj46, obj);
-                    // TestsPage2.xaml line 61
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj47, obj.ToString(), null);
-                    // TestsPage2.xaml line 46
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(this.obj48, obj);
+                    if (updateNumber == this.updateNumber_Model_IntPropWithINPC)
+                    {
+                        // TestsPage2.xaml line 121
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Media_TranslateTransform_X(this.obj41, obj);
+                    }
+                    if (updateNumber == this.updateNumber_Model_IntPropWithINPC)
+                    {
+                        // TestsPage2.xaml line 105
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Grid_Column(this.obj42, obj);
+                    }
+                    if (updateNumber == this.updateNumber_Model_IntPropWithINPC)
+                    {
+                        // TestsPage2.xaml line 60
+                        this.SetTwoWay_46_Microsoft_UI_Xaml_Controls_Grid_Column(this.obj46, obj);
+                    }
+                    if (updateNumber == this.updateNumber_Model_IntPropWithINPC)
+                    {
+                        // TestsPage2.xaml line 61
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj47, obj.ToString(), null);
+                    }
+                    if (updateNumber == this.updateNumber_Model_IntPropWithINPC)
+                    {
+                        // TestsPage2.xaml line 46
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(this.obj48, obj);
+                    }
                 }
             }
             private void Update_Background(global::Microsoft.UI.Xaml.Media.Brush obj, int phase)

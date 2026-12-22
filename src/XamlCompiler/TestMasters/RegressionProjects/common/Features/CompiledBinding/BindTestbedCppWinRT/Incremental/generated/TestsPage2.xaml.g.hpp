@@ -839,6 +839,9 @@ namespace winrt::BindTestbed::implementation
         // Fields for two-way binding target update state.
         TwoWayTargetUpdateState<::winrt::hstring> twoWayState_obj25_Text{};
         TwoWayTargetUpdateState<int32_t> twoWayState_obj43_Microsoft_UI_Xaml_Controls_Grid_Column{};
+
+        // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+        uint32_t updateNumber_Model_IntPropWithINPC{};
         ::winrt::Microsoft::UI::Xaml::ResourceDictionary localResources { nullptr };
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::FrameworkElement> converterLookupRoot;
 
@@ -993,20 +996,36 @@ namespace winrt::BindTestbed::implementation
 
         void Update_Model_IntPropWithINPC(int32_t obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_Model_IntPropWithINPC;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TestsPage2.xaml line 81
                 Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(obj11, obj);
-                // TestsPage2.xaml line 121
-                Set_Microsoft_UI_Xaml_Media_TranslateTransform_X(obj38, obj);
-                // TestsPage2.xaml line 109
-                Set_Microsoft_UI_Xaml_Controls_Grid_Column(obj39, obj);
-                // TestsPage2.xaml line 64
-                SetTwoWay_43_Microsoft_UI_Xaml_Controls_Grid_Column(obj43, obj);
-                // TestsPage2.xaml line 65
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj44, ::winrt::to_hstring(obj));
-                // TestsPage2.xaml line 50
-                Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(obj45, obj);
+                if (updateNumber == updateNumber_Model_IntPropWithINPC)
+                {
+                    // TestsPage2.xaml line 121
+                    Set_Microsoft_UI_Xaml_Media_TranslateTransform_X(obj38, obj);
+                }
+                if (updateNumber == updateNumber_Model_IntPropWithINPC)
+                {
+                    // TestsPage2.xaml line 109
+                    Set_Microsoft_UI_Xaml_Controls_Grid_Column(obj39, obj);
+                }
+                if (updateNumber == updateNumber_Model_IntPropWithINPC)
+                {
+                    // TestsPage2.xaml line 64
+                    SetTwoWay_43_Microsoft_UI_Xaml_Controls_Grid_Column(obj43, obj);
+                }
+                if (updateNumber == updateNumber_Model_IntPropWithINPC)
+                {
+                    // TestsPage2.xaml line 65
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj44, ::winrt::to_hstring(obj));
+                }
+                if (updateNumber == updateNumber_Model_IntPropWithINPC)
+                {
+                    // TestsPage2.xaml line 50
+                    Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(obj45, obj);
+                }
             }
         }
 

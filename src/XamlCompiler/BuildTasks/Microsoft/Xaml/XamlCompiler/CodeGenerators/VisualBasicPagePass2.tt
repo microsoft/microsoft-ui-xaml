@@ -472,6 +472,16 @@ End Namespace
 <#+                 {#>
             Private <#=ba.TwoWayStateFieldName#> As TwoWayTargetUpdateState(Of <#=ba.MemberType#>)
 <#+                 }#>
+<#+                 var countedSteps = bindUniverse.BindPathSteps.Values.Where(step => GetAssignmentsThatCanBeOutdated(step).Any()).ToList();#>
+<#+                 if (countedSteps.Any())#>
+<#+                 {#>
+
+            ' Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+<#+                 }#>
+<#+                 foreach (BindPathStep bindStep in countedSteps)#>
+<#+                 {#>
+            Private updateNumber_<#=bindStep.CodeName#> As Long
+<#+                 }#>
 <#+             }#>
 
             Public Sub New()
@@ -983,6 +993,7 @@ End Namespace
 <#+                 Output_Update_Steps(bindStep.ValueType.IsNullable, "Me", bindStep.Children, true, "phase");#>
 <#+                 // Dependents are function bindings: a null value is a valid argument, not an unresolved path.#>
 <#+                 Output_Update_Steps(false, "Me", bindStep.Dependents, false, "phase");#>
+<#+                 if (!(bindStep is FunctionStep)) { Output_StartUpdate(bindStep); }#>
 <#+                 foreach (int distinctPhase in bindStep.DistinctPhases)#>
 <#+                 {#>
 <#+                     Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false);#>
@@ -1522,6 +1533,15 @@ End Namespace
             End Sub
 <#+     }#>
 
+<#+ private void Output_StartUpdate(BindPathStep bindStep)#>
+<#+ {#>
+<#+     if (GetAssignmentsThatCanBeOutdated(bindStep).Any())#>
+<#+     {#>
+                Me.updateNumber_<#=bindStep.CodeName#> += 1
+                Dim updateNumber As Long = Me.updateNumber_<#=bindStep.CodeName#>
+<#+     }#>
+<#+ }#>
+
 <#+ private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult)#>
 <#+ {#>
 <#+     var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking select ba;#>
@@ -1530,9 +1550,22 @@ End Namespace
 <#+         string condition = GetDirectPhaseCondition(phase, isTracking); #>
                 If <#=condition#> Then
 <#+         PushIndent();#>
+<#+         // A function step only queues its function here. Its targets are set later, with the result.#>
+<#+         var outdatableAssignments = isFunctionResult || !(bindStep is FunctionStep) ? GetAssignmentsThatCanBeOutdated(bindStep) : new List<IBindAssignment>();#>
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
+<#+             bool canBeOutdated = outdatableAssignments.Contains(bindAssignment);#>
+<#+             if (canBeOutdated)#>
+<#+             {#>
+                If updateNumber = Me.updateNumber_<#=bindStep.CodeName#> Then
+<#+                 PushIndent();#>
+<#+             }#>
 <#+             Output_Binding_SetValue(bindAssignment, isFunctionResult);#>
+<#+             if (canBeOutdated)#>
+<#+             {#>
+<#+                 PopIndent();#>
+                End If
+<#+             }#>
 <#+         }#>
 <#+         PopIndent();#>
                 End If
@@ -1835,6 +1868,7 @@ End Namespace
                 If Not <#=instanceStep.TryGetValueCodeName#>(<#=KnownStrings.FunctionInstanceName#>)<#=instanceStep.ValueType.IsNullable ? " OrElse " + KnownStrings.FunctionInstanceName + " Is Nothing" : ""#> Then Return
 <#+         }#>
                 Dim result As <#=functionStep.ValueType#> = <#= instanceStep == null ? functionStep.CodeGen().PathExpression : functionStep.CodeGen().InstanceCallExpression(KnownStrings.FunctionInstanceName) #>
+<#+         Output_StartUpdate(functionStep);#>
 <#+         foreach (int distinctPhase in functionStep.DistinctPhases) {#>
 <#+             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true);#>
 <#+             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true);#>

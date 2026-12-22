@@ -1111,6 +1111,11 @@ namespace winrt::BindTestbed::implementation
         TwoWayTargetUpdateState<::winrt::BindTestbedModel::IEmployee> twoWayState_obj20_Employee{};
         TwoWayTargetUpdateState<::winrt::BindTestbedModel::IEmployee> twoWayState_obj22_Employee{};
         TwoWayTargetUpdateState<::winrt::Windows::UI::Color> twoWayState_obj30_Color{};
+
+        // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+        uint32_t updateNumber_Model_ManagerProp_FirstName{};
+        uint32_t updateNumber_Model_IntPropWithINPC{};
+        uint32_t updateNumber_Model_ColorPropWithINPC{};
         ::winrt::Microsoft::UI::Xaml::ResourceDictionary localResources { nullptr };
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::FrameworkElement> converterLookupRoot;
 
@@ -1262,16 +1267,26 @@ namespace winrt::BindTestbed::implementation
 
         void Update_Model_ManagerProp_FirstName(::winrt::hstring obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_Model_ManagerProp_FirstName;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TwoWayTests.xaml line 46
                 Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj6, obj);
-                // TwoWayTests.xaml line 50
-                Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj8, obj);
-                // TwoWayTests.xaml line 52
-                SetTwoWay_9_Text(obj9, obj);
-                // TwoWayTests.xaml line 53
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj10, obj);
+                if (updateNumber == updateNumber_Model_ManagerProp_FirstName)
+                {
+                    // TwoWayTests.xaml line 50
+                    Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj8, obj);
+                }
+                if (updateNumber == updateNumber_Model_ManagerProp_FirstName)
+                {
+                    // TwoWayTests.xaml line 52
+                    SetTwoWay_9_Text(obj9, obj);
+                }
+                if (updateNumber == updateNumber_Model_ManagerProp_FirstName)
+                {
+                    // TwoWayTests.xaml line 53
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj10, obj);
+                }
             }
         }
 
@@ -1343,23 +1358,31 @@ namespace winrt::BindTestbed::implementation
 
         void Update_Model_IntPropWithINPC(int32_t obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_Model_IntPropWithINPC;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TwoWayTests.xaml line 60
                 Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj13, ::winrt::to_hstring(obj));
-                // TwoWayTests.xaml line 80
-                SetTwoWay_18_Content(obj18, ::winrt::box_value(obj));
+                if (updateNumber == updateNumber_Model_IntPropWithINPC)
+                {
+                    // TwoWayTests.xaml line 80
+                    SetTwoWay_18_Content(obj18, ::winrt::box_value(obj));
+                }
             }
         }
 
         void Update_Model_ColorPropWithINPC(::winrt::Windows::UI::Color obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_Model_ColorPropWithINPC;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TwoWayTests.xaml line 63
                 Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj14, ::winrt::unbox_value<::winrt::hstring>(LookupConverter(L"ColorToStringConverter").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::hstring>(), nullptr, ::winrt::hstring{})));
-                // TwoWayTests.xaml line 68
-                SetTwoWay_30_Color(obj30, obj);
+                if (updateNumber == updateNumber_Model_ColorPropWithINPC)
+                {
+                    // TwoWayTests.xaml line 68
+                    SetTwoWay_30_Color(obj30, obj);
+                }
             }
         }
 

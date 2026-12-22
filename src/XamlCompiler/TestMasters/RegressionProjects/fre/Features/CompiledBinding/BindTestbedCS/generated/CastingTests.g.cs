@@ -120,6 +120,11 @@ namespace BindTestbed
             private TwoWayTargetUpdateState<global::System.Nullable<global::System.Boolean>> twoWayState_obj14_IsChecked;
             private TwoWayTargetUpdateState<global::System.Double> twoWayState_obj37_FontSize;
 
+            // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+            private int updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_Username;
+            private int updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked;
+            private int updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IntVal;
+
             private CastingTests_obj1_BindingsTracking bindingsTracking;
 
             public CastingTests_obj1_Bindings()
@@ -537,12 +542,16 @@ namespace BindTestbed
             }
             private void Update_DataContext_Cast_DataContext_To_CastingTestsVM_Username(global::System.String obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_Username;
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // CastingTests.xaml line 32
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj7, obj, null);
-                    // CastingTests.xaml line 33
-                    this.SetTwoWay_8_Text(this.obj8, obj);
+                    if (updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_Username)
+                    {
+                        // CastingTests.xaml line 33
+                        this.SetTwoWay_8_Text(this.obj8, obj);
+                    }
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
@@ -556,16 +565,26 @@ namespace BindTestbed
                 {
                     this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked_M_Equals_2609910045(phase);
                 }
+                int updateNumber = ++this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked;
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // CastingTests.xaml line 37
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(this.obj10, obj);
-                    // CastingTests.xaml line 38
-                    this.SetTwoWay_11_IsTapEnabled(this.obj11, obj);
-                    // CastingTests.xaml line 42
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(this.obj13, obj, null);
-                    // CastingTests.xaml line 43
-                    this.SetTwoWay_14_IsChecked(this.obj14, obj);
+                    if (updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked)
+                    {
+                        // CastingTests.xaml line 38
+                        this.SetTwoWay_11_IsTapEnabled(this.obj11, obj);
+                    }
+                    if (updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked)
+                    {
+                        // CastingTests.xaml line 42
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(this.obj13, obj, null);
+                    }
+                    if (updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked)
+                    {
+                        // CastingTests.xaml line 43
+                        this.SetTwoWay_14_IsChecked(this.obj14, obj);
+                    }
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
@@ -708,12 +727,16 @@ namespace BindTestbed
             }
             private void Update_DataContext_Cast_DataContext_To_CastingTestsVM_IntVal(global::System.Int32 obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IntVal;
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // CastingTests.xaml line 95
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(this.obj36, obj);
-                    // CastingTests.xaml line 96
-                    this.SetTwoWay_37_FontSize(this.obj37, obj);
+                    if (updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IntVal)
+                    {
+                        // CastingTests.xaml line 96
+                        this.SetTwoWay_37_FontSize(this.obj37, obj);
+                    }
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {

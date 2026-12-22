@@ -1101,6 +1101,16 @@ private:
 <#+                 {#>
     TwoWayTargetUpdateState<<#=ba.MemberType#>> <#=ba.TwoWayStateFieldName#>;
 <#+                 }#>
+<#+                 var countedSteps = bindUniverse.BindPathSteps.Values.Where(step => GetAssignmentsThatCanBeOutdated(step).Any()).ToList();#>
+<#+                 if (countedSteps.Any())#>
+<#+                 {#>
+
+    // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+<#+                 }#>
+<#+                 foreach (BindPathStep bindStep in countedSteps)#>
+<#+                 {#>
+    unsigned int updateNumber_<#=bindStep.CodeName#> = 0;
+<#+                 }#>
 <#+             }#>
 <#+             if (bindUniverse.HasBindings)#>
 <#+             {#>
@@ -1124,6 +1134,7 @@ private:
 <#+                 Output_Update_Steps(bindStep.ValueType.IsNullable, bindStep.Children, true, "phase");#>
 <#+                 // Dependents are function bindings: a null value is a valid argument, not an unresolved path.#>
 <#+                 Output_Update_Steps(false, bindStep.Dependents, false, "phase");#>
+<#+                 if (!(bindStep is FunctionStep)) { Output_StartUpdate(bindStep); }#>
 <#+                 foreach (int distinctPhase in bindStep.DistinctPhases)#>
 <#+                 {#>
 <#+                     Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false);#>
@@ -1764,6 +1775,14 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+         }#>
 <#+     }#>
 
+<#+ private void Output_StartUpdate(BindPathStep bindStep)#>
+<#+ {#>
+<#+     if (GetAssignmentsThatCanBeOutdated(bindStep).Any())#>
+<#+     {#>
+        const unsigned int updateNumber = ++this->updateNumber_<#=bindStep.CodeName#>;
+<#+     }#>
+<#+ }#>
+
 <#+ private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult)#>
 <#+ {#>
 <#+     var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking select ba;#>
@@ -1773,9 +1792,23 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
         if (<#=condition#>)
         {
 <#+         PushIndent();#>
+<#+         // A function step only queues its function here. Its targets are set later, with the result.#>
+<#+         var outdatableAssignments = isFunctionResult || !(bindStep is FunctionStep) ? GetAssignmentsThatCanBeOutdated(bindStep) : new List<IBindAssignment>();#>
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
+<#+             bool canBeOutdated = outdatableAssignments.Contains(bindAssignment);#>
+<#+             if (canBeOutdated)#>
+<#+             {#>
+        if (updateNumber == this->updateNumber_<#=bindStep.CodeName#>)
+        {
+<#+                 PushIndent();#>
+<#+             }#>
 <#+             Output_Binding_SetValue(bindAssignment, isFunctionResult);#>
+<#+             if (canBeOutdated)#>
+<#+             {#>
+<#+                 PopIndent();#>
+        }
+<#+             }#>
 <#+         }#>
 <#+         PopIndent();#>
         }
@@ -2112,6 +2145,7 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
         if (!<#=instanceStep.TryGetValueCodeName#>(<#=KnownStrings.FunctionInstanceName#>)<#=instanceStep.ValueType.IsNullable ? " || " + KnownStrings.FunctionInstanceName + " == nullptr" : ""#>) { return; }
 <#+         }#>
         <#=functionStep.ValueType#> result = <#= instanceStep == null ? functionStep.CodeGen().PathExpression : functionStep.CodeGen().InstanceCallExpression(KnownStrings.FunctionInstanceName) #>;
+<#+         Output_StartUpdate(functionStep);#>
 <#+         foreach (int distinctPhase in functionStep.DistinctPhases) {#>
 <#+             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true);#>
 <#+             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true);#>
