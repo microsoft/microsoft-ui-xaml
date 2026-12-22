@@ -215,39 +215,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 #endif
         }
 
-        private static readonly string[] DefaultCleanupProcessNames =
-        {
-            "microsoft.photos",
-        };
-
-        private static readonly string[] IsolatedAgentCleanupProcessNames =
-        {
-            "microsoft.photos",
-            "HxAccounts",
-            "HxCalendarAppImm",
-            "HxOutlook",
-            "HxTsr",
-        };
-
-        public static bool IsIsolatedTestAgent(Func<string, string> getEnvironmentVariable = null)
-        {
-            Func<string, string> getEnv = getEnvironmentVariable ?? Environment.GetEnvironmentVariable;
-            if (string.Equals(getEnv("TF_BUILD"), "true", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            return !string.IsNullOrWhiteSpace(getEnv("HELIX_WORKITEM_ID")) ||
-                   !string.IsNullOrWhiteSpace(getEnv("HELIX_CORRELATION_PAYLOAD"));
-        }
-
-        public static IReadOnlyList<string> GetAssemblyCleanupProcessNames(Func<string, string> getEnvironmentVariable = null)
-        {
-            return IsIsolatedTestAgent(getEnvironmentVariable)
-                ? IsolatedAgentCleanupProcessNames
-                : DefaultCleanupProcessNames;
-        }
-
         public static void AssemblyCleanupWorker(TestApplicationInfo testAppInfo)
         {
             // This executed in a different context from the tests, so it doesn't have a reference
@@ -257,106 +224,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             app.Close();
 
             Log.Comment("Killing processes we might have inadvertently started...");
-            TerminateProcessesByName(GetAssemblyCleanupProcessNames());
+            TerminateProcesses(Process.GetProcessesByName("microsoft.photos"));
         }
 
-        public static string NormalizeProcessNameForLookup(string rawName)
+        // This runs after the tests, so a process that cannot be terminated is logged and does not fail the run.
+        public static void TerminateProcesses(Process[] processes)
         {
-            if (string.IsNullOrWhiteSpace(rawName))
+            const int ExitTimeoutMs = 10000;
+            foreach (Process process in processes)
             {
-                return string.Empty;
-            }
-
-            string processName = rawName.Trim();
-            if (processName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-            {
-                processName = processName.Substring(0, processName.Length - 4).TrimEnd();
-            }
-
-            return processName;
-        }
-
-        public static void TerminateProcessesByName(IEnumerable<string> processNames, int exitTimeoutMs = 10000)
-        {
-            TerminateProcessesByName(processNames, Process.GetProcessesByName, exitTimeoutMs);
-        }
-
-        public static void TerminateProcessesByName(IEnumerable<string> processNames, Func<string, Process[]> findProcessesByName, int exitTimeoutMs = 10000)
-        {
-            if (exitTimeoutMs <= 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(exitTimeoutMs), exitTimeoutMs, "Exit timeout must be a positive number of milliseconds.");
-            }
-
-            if (processNames == null || findProcessesByName == null)
-            {
-                return;
-            }
-
-            foreach (var rawName in processNames)
-            {
-                string processName = NormalizeProcessNameForLookup(rawName);
-                if (string.IsNullOrEmpty(processName))
+                using (process)
                 {
-                    continue;
-                }
-
-                Process[] matches;
-                try
-                {
-                    matches = findProcessesByName(processName);
-                }
-                catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception)
-                {
-                    Log.Warning("Failed to enumerate processes named '{0}': {1}", processName, ex.Message);
-                    continue;
-                }
-
-                if (matches == null)
-                {
-                    continue;
-                }
-
-                try
-                {
-                    foreach (var process in matches)
+                    try
                     {
-                        if (process == null)
+                        Log.Comment("Killing process '{0}' ({1}).", process.ProcessName, process.Id);
+                        process.Kill();
+                        if (!process.WaitForExit(ExitTimeoutMs))
                         {
-                            continue;
-                        }
-
-                        int pid = -1;
-                        try
-                        {
-                            pid = process.Id;
-                            if (process.HasExited)
-                            {
-                                continue;
-                            }
-
-                            Log.Comment("Killing process '{0}' ({1}).", processName, pid);
-                            process.Kill();
-                            if (!process.WaitForExit(exitTimeoutMs))
-                            {
-                                Log.Warning("Process '{0}' ({1}) did not exit within {2} ms after Kill().", processName, pid, exitTimeoutMs);
-                            }
-                        }
-                        catch (InvalidOperationException)
-                        {
-                            // Process already exited.
-                        }
-                        catch (System.ComponentModel.Win32Exception ex)
-                        {
-                            Log.Warning("Could not terminate process '{0}' ({1}): {2}", processName, pid, ex.Message);
+                            Log.Warning("The process did not exit within {0} ms.", ExitTimeoutMs);
                         }
                     }
-                }
-                finally
-                {
-                    foreach (var process in matches)
+                    catch (Exception e) when (e is InvalidOperationException || e is System.ComponentModel.Win32Exception)
                     {
-                        process?.Dispose();
+                        Log.Warning("Could not terminate a leftover process: {0}", e.Message);
                     }
                 }
             }
