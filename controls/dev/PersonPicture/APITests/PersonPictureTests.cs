@@ -296,11 +296,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         "InitialsTextBlock should remain visible when ProfilePicture fails to load.");
                     Verify.AreEqual("TT", initialsTextBlock.Text);
 
-                    var validAssetPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Assets", "rating_set.png"));
-                    Verify.IsTrue(File.Exists(validAssetPath), $"Expected test asset at {validAssetPath}.");
                     var validBitmap = new BitmapImage { DecodePixelWidth = 32 };
                     validBitmap.ImageOpened += (_, _) => validOpened.Set();
-                    validBitmap.UriSource = new Uri(validAssetPath);
+                    validBitmap.UriSource = GetTestAssetUri("rating_set.png");
                     personPicture.ProfilePicture = validBitmap;
                     Content.UpdateLayout();
                 });
@@ -372,7 +370,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     {
                         RunOnUIThread.Execute(() =>
                         {
-                            var validAssetPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Assets", "rating_set.png"));
                             sharedBitmap = new BitmapImage { DecodePixelWidth = 32 };
                             onDetachedOpened = (_, _) =>
                             {
@@ -390,7 +387,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             };
                             Content = transient;
                             Content.UpdateLayout();
-                            sharedBitmap.UriSource = new Uri(validAssetPath);
+                            sharedBitmap.UriSource = GetTestAssetUri("rating_set.png");
                         });
                         Verify.IsTrue(detachedOpened.WaitOne(TimeSpan.FromSeconds(10)), "Shared BitmapImage should complete dispatch cleanly after earlier handler releases PersonPicture.");
                     }
@@ -420,12 +417,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     {
                         RunOnUIThread.Execute(() =>
                         {
-                            var validSvgPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Assets", "libre-camera-panorama.svg"));
-                            Verify.IsTrue(File.Exists(validSvgPath), $"Expected SVG test asset at {validSvgPath}.");
                             validSvg = new SvgImageSource();
                             onSvgOpened = (_, _) => svgOpened.Set();
                             validSvg.Opened += onSvgOpened;
-                            validSvg.UriSource = new Uri(validSvgPath);
+                            validSvg.UriSource = GetTestAssetUri("libre-camera-panorama.svg");
                             svgPersonPicture = new PersonPicture
                             {
                                 Initials = "SV",
@@ -477,6 +472,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 RunOnUIThread.Execute(() => Content = null);
             }
+        }
+
+        // The assets are next to the test assembly. The test process itself can run from another folder.
+        private static Uri GetTestAssetUri(string fileName)
+        {
+            string path = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Assets", fileName);
+            Verify.IsTrue(File.Exists(path), $"Expected test asset at {path}.");
+            return new Uri(path);
         }
 
         [TestMethod]
