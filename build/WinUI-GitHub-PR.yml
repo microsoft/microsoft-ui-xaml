@@ -108,6 +108,7 @@ extends:
       jobs:
       - job: ValidateGitHubPrContext
         displayName: Validate GitHub PR context
+        timeoutInMinutes: 120
         pool:
           type: windows
         variables:

@@ -10,6 +10,7 @@ stages:
   dependsOn: ${{ parameters.dependsOn }}
   jobs:
   - job: AbandonPullRequest
+    timeoutInMinutes: 120
     pool:
       type: windows
     variables:
