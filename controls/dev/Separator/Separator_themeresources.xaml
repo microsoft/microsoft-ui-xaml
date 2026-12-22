@@ -1,0 +1,47 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<ResourceDictionary xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:Microsoft.UI.Xaml.Controls" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Default">
+      <StaticResource x:Key="SeparatorForeground" ResourceKey="DividerStrokeColorDefaultBrush" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Light">
+      <StaticResource x:Key="SeparatorForeground" ResourceKey="DividerStrokeColorDefaultBrush" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="HighContrast">
+      <StaticResource x:Key="SeparatorForeground" ResourceKey="SystemColorWindowTextColorBrush" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+  <x:Double x:Key="SeparatorThickness">1</x:Double>
+  <Thickness x:Key="SeparatorHorizontalMargin">0,4,0,4</Thickness>
+  <Thickness x:Key="SeparatorVerticalMargin">4,0,4,0</Thickness>
+  <Style x:Key="DefaultSeparatorStyle" TargetType="controls:Separator">
+    <Setter Property="Foreground" Value="{ThemeResource SeparatorForeground}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="controls:Separator">
+          <Grid x:Name="RootGrid" Padding="{TemplateBinding Padding}">
+            <VisualStateManager.VisualStateGroups>
+              <VisualStateGroup x:Name="OrientationStates">
+                <VisualState x:Name="Horizontal" />
+                <VisualState x:Name="Vertical">
+                  <VisualState.Setters>
+                    <Setter Target="SeparatorLine.Height" Value="NaN" />
+                    <Setter Target="SeparatorLine.Width" Value="{ThemeResource SeparatorThickness}" />
+                    <Setter Target="SeparatorLine.HorizontalAlignment" Value="Center" />
+                    <Setter Target="SeparatorLine.VerticalAlignment" Value="Stretch" />
+                    <Setter Target="SeparatorLine.Margin" Value="{ThemeResource SeparatorVerticalMargin}" />
+                  </VisualState.Setters>
+                </VisualState>
+              </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <Rectangle x:Name="SeparatorLine" Fill="{TemplateBinding Foreground}" Height="{ThemeResource SeparatorThickness}" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="{ThemeResource SeparatorHorizontalMargin}" />
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+</ResourceDictionary>

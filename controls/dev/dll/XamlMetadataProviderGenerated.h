@@ -6669,6 +6669,32 @@ Entry c_typeEntries[] =
     },
     {
         /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.Separator",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make_self<XamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.Separator",
+                /* Arg 2 - BaseTypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.Control",
+                /* Arg 3 - Activator func */ 
+                (std::function<winrt::IInspectable()>)[](){ return ActivateInstanceWithFactory<winrt::ISeparatorFactory>(L"Microsoft.UI.Xaml.Controls.Separator"); },
+                /* Arg 4 - Populate properties func */ 
+                (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
+                {
+                    winrt::ISeparatorStatics statics = GetFactory<winrt::ISeparatorStatics>(L"Microsoft.UI.Xaml.Controls.Separator");
+                    {
+                        xamlType.AddDPMember(L"Orientation", L"Microsoft.UI.Xaml.Controls.Orientation", statics.OrientationProperty(), false /* isContent */);
+                    }
+
+                });
+
+            return static_cast<winrt::IXamlType>(*xamlType);
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
         L"Microsoft.UI.Xaml.Controls.SplitButton",
         /* Arg2 CreateXamlTypeCallback */ 
         []()
@@ -9394,6 +9420,7 @@ std::wstring_view c_knownNamespacePrefixes[] =
 #include "ScrollView.properties.h"
 #include "SelectorBar.properties.h"
 #include "SelectorBarItem.properties.h"
+#include "Separator.properties.h"
 #include "SplitButton.properties.h"
 #include "StackLayout.properties.h"
 #include "SwipeControl.properties.h"
@@ -9504,6 +9531,7 @@ void ClearTypeProperties()
     ScrollViewProperties::ClearProperties();
     SelectorBarProperties::ClearProperties();
     SelectorBarItemProperties::ClearProperties();
+    SeparatorProperties::ClearProperties();
     SplitButtonProperties::ClearProperties();
     StackLayoutProperties::ClearProperties();
     SwipeControlProperties::ClearProperties();

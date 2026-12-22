@@ -286,6 +286,7 @@
     <FeatureAnnotatedScrollBarEnabled>true</FeatureAnnotatedScrollBarEnabled>
     <FeatureMapControlEnabled>true</FeatureMapControlEnabled>
     <FeatureSelectorBarEnabled>true</FeatureSelectorBarEnabled>
+    <FeatureSeparatorEnabled>true</FeatureSeparatorEnabled>
     <FeatureInkCanvasEnabled>true</FeatureInkCanvasEnabled>
     <FeatureInkToolbarEnabled>true</FeatureInkToolbarEnabled>
     <FeatureSystemBackdropElementEnabled>true</FeatureSystemBackdropElementEnabled>

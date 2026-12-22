@@ -1,0 +1,18 @@
+namespace MU_XC_NAMESPACE
+{
+
+[MUX_PUBLIC_V12]
+[webhosthidden]
+[MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+[MUX_PROPERTY_CHANGED_CALLBACK_METHODNAME("OnPropertyChanged")]
+unsealed runtimeclass Separator : Microsoft.UI.Xaml.Controls.Control
+{
+    Separator();
+
+    [MUX_DEFAULT_VALUE("winrt::Orientation::Horizontal")]
+    Microsoft.UI.Xaml.Controls.Orientation Orientation{ get; set; };
+
+    static Microsoft.UI.Xaml.DependencyProperty OrientationProperty{ get; };
+}
+
+}
