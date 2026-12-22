@@ -1611,10 +1611,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             TestServices::WindowHelper->WindowContent = root;
 
-            // Exercise the cached-collapsed-line branch immediately after ArrangeCore (UpdateLayout)
-            // and before DrawCore runs to release lineMetrics.Line.
-            root->UpdateLayout();
+            // A focused RichTextBlock defers Draw to the render walk, so its collapsed line is still cached
+            // after UpdateLayout. An unfocused one draws and releases the line in ArrangeOverride.
             auto preDrawRtb = safe_cast<xaml_controls::RichTextBlock^>(root->Children->GetAt(0));
+            VERIFY_IS_TRUE(preDrawRtb->Focus(xaml::FocusState::Programmatic));
+            root->UpdateLayout();
             auto preDrawPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(preDrawRtb);
             VERIFY_IS_NOT_NULL(preDrawPeer);
             auto preDrawProvider = dynamic_cast<Microsoft::UI::Xaml::Automation::Provider::ITextProvider^>(
