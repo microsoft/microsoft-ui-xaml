@@ -13,6 +13,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Settings;
 using Microsoft.UI.Xaml.Shapes;
 using MUXControls.TestAppUtils;
 using PlatformConfiguration = Common.PlatformConfiguration;
@@ -38,6 +39,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             RadioButton radioButton = null;
             ToggleSwitch toggleSwitch = null;
+            Shape ellipse = null;
+            Shape glyph = null;
+            Shape knob = null;
+            Shape track = null;
             var normalColor = Microsoft.UI.Colors.Orange;
             var hoverColor = Microsoft.UI.Colors.Purple;
             SolidColorBrush trackBrush = null;
@@ -62,7 +67,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 panel.Children.Add(toggleSwitch);
                 Content = panel;
                 Content.UpdateLayout();
+                ellipse = (Shape)GetVisualChildByName(radioButton, "OuterEllipse");
+                glyph = (Shape)GetVisualChildByName(radioButton, "CheckGlyph");
+                knob = (Shape)GetVisualChildByName(toggleSwitch, "SwitchKnobOff");
+                track = (Shape)GetVisualChildByName(toggleSwitch, "OuterBorder");
             });
+            // A failed Verify only logs on the UI thread. Checking here stops the test.
+            Verify.IsTrue(ellipse != null && glyph != null && knob != null && track != null, "The templates must contain the tested parts.");
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
@@ -87,10 +98,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 VerifyFills(normalColor);
-                var knob = GetVisualChildByName(toggleSwitch, "SwitchKnobOff");
                 Verify.AreEqual(12.0, knob.Width);
                 Verify.AreEqual(12.0, knob.Height);
-                var track = (Shape)GetVisualChildByName(toggleSwitch, "OuterBorder");
                 Verify.AreEqual(normalColor, ((SolidColorBrush)track.Stroke).Color);
                 trackBrush.Color = hoverColor;
                 toggleSwitch.RequestedTheme = ElementTheme.Dark;
@@ -99,7 +108,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
-                var track = (Shape)GetVisualChildByName(toggleSwitch, "OuterBorder");
                 Verify.AreEqual(hoverColor, ((SolidColorBrush)track.Fill).Color, "Normal must restore the live brush after a color animation.");
                 Verify.AreEqual(hoverColor, ((SolidColorBrush)track.Stroke).Color, "Normal must continue to follow the theme.");
                 radioButton.IsChecked = true;
@@ -109,7 +117,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
-                var glyph = (Shape)GetVisualChildByName(radioButton, "CheckGlyph");
                 Verify.AreEqual(normalColor, ((SolidColorBrush)glyph.Stroke).Color, "Re-enabling a checked radio must restore the Normal stroke.");
                 radioButton.RequestedTheme = ElementTheme.Light;
                 radioButton.IsChecked = false;
@@ -119,23 +126,140 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
-                var glyph = (Shape)GetVisualChildByName(radioButton, "CheckGlyph");
                 Verify.AreEqual(hoverColor, ((SolidColorBrush)glyph.Stroke).Color);
                 radioButton.RequestedTheme = ElementTheme.Dark;
             });
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
-                var glyph = (Shape)GetVisualChildByName(radioButton, "CheckGlyph");
                 Verify.AreEqual(hoverColor, ((SolidColorBrush)glyph.Stroke).Color, "A theme change must not override the active Checked stroke.");
             });
 
             void VerifyFills(global::Windows.UI.Color expected)
             {
-                var ellipse = (Shape)GetVisualChildByName(radioButton, "OuterEllipse");
-                var knob = (Shape)GetVisualChildByName(toggleSwitch, "SwitchKnobOff");
                 Verify.AreEqual(expected, ((SolidColorBrush)ellipse.Fill).Color);
                 Verify.AreEqual(expected, ((SolidColorBrush)knob.Fill).Color);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        public void VerifyAppSetPartBrushesWhenReturningToNormal()
+        {
+            var normalColor = Microsoft.UI.Colors.Orange;
+            var hoverColor = Microsoft.UI.Colors.Purple;
+            var disabledColor = Microsoft.UI.Colors.Gray;
+            var checkedColor = Microsoft.UI.Colors.Green;
+            var appColor = Microsoft.UI.Colors.Blue;
+            var returnColor = normalColor;
+            RadioButton radioButton = null;
+            ToggleSwitch toggleSwitch = null;
+            FrameworkElement glyph = null;
+            var brushes = new List<(FrameworkElement Part, DependencyProperty Property, string Key)>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                // The regular templates write these brushes in Normal, so the theme brush wins. The optimized
+                // templates leave them to the part, so a brush that the app set on the part wins.
+                if (XamlOptionalChanges.IsChangeEnabled(XamlChangeId.DefaultStyleOptimizations))
+                {
+                    returnColor = appColor;
+                }
+
+                radioButton = new RadioButton();
+                toggleSwitch = new ToggleSwitch();
+                var writes = new (Control Control, string Part, DependencyProperty Property, string Key)[]
+                {
+                    (radioButton, "OuterEllipse", Shape.StrokeProperty, "RadioButtonOuterEllipseStroke"),
+                    (radioButton, "OuterEllipse", Shape.FillProperty, "RadioButtonOuterEllipseFill"),
+                    (radioButton, "CheckOuterEllipse", Shape.StrokeProperty, "RadioButtonOuterEllipseCheckedStroke"),
+                    (radioButton, "CheckOuterEllipse", Shape.FillProperty, "RadioButtonOuterEllipseCheckedFill"),
+                    (radioButton, "CheckGlyph", Shape.StrokeProperty, "RadioButtonCheckGlyphStroke"),
+                    (radioButton, "CheckGlyph", Shape.FillProperty, "RadioButtonCheckGlyphFill"),
+                    (toggleSwitch, "SwitchKnobOff", Shape.FillProperty, "ToggleSwitchKnobFillOff"),
+                    (toggleSwitch, "SwitchKnobOn", Border.BackgroundProperty, "ToggleSwitchKnobFillOn"),
+                    (toggleSwitch, "SwitchKnobBounds", Shape.StrokeProperty, "ToggleSwitchStrokeOn"),
+                    (toggleSwitch, "SwitchKnobBounds", Shape.FillProperty, "ToggleSwitchFillOn"),
+                };
+                foreach (var write in writes)
+                {
+                    write.Control.Resources[write.Key] = new SolidColorBrush(normalColor);
+                    write.Control.Resources[write.Key + "PointerOver"] = new SolidColorBrush(hoverColor);
+                    write.Control.Resources[write.Key + "Disabled"] = new SolidColorBrush(disabledColor);
+                }
+                radioButton.Resources["RadioButtonCheckGlyphStrokeChecked"] = new SolidColorBrush(checkedColor);
+
+                // Keep the real pointer from changing the states.
+                var panel = new StackPanel { IsHitTestVisible = false };
+                panel.Children.Add(radioButton);
+                panel.Children.Add(toggleSwitch);
+                Content = panel;
+                Content.UpdateLayout();
+
+                glyph = GetVisualChildByName(radioButton, "CheckGlyph");
+                foreach (var write in writes)
+                {
+                    brushes.Add((GetVisualChildByName(write.Control, write.Part), write.Property, write.Key));
+                }
+            });
+            Verify.IsTrue(brushes.All(brush => brush.Part != null), "The templates must contain the tested parts.");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyBrushes(normalColor, "before the app sets a brush");
+                foreach (var brush in brushes)
+                {
+                    brush.Part.SetValue(brush.Property, new SolidColorBrush(appColor));
+                }
+            });
+
+            foreach (bool isChecked in new[] { false, true })
+            {
+                RunOnUIThread.Execute(() => radioButton.IsChecked = isChecked);
+                IdleSynchronizer.Wait();
+                if (isChecked)
+                {
+                    // Checked also writes the glyph's stroke, until CommonStates changes again.
+                    RunOnUIThread.Execute(() => Verify.AreEqual(checkedColor, GetColor(glyph, Shape.StrokeProperty), "Checked must win over the app's stroke."));
+                }
+
+                VerifyStep(() => GoToState("PointerOver"), hoverColor, "in PointerOver");
+                VerifyStep(() => GoToState("Normal"), returnColor, "back from PointerOver");
+                VerifyStep(() => SetIsEnabled(false), disabledColor, "in Disabled");
+                VerifyStep(() => SetIsEnabled(true), returnColor, "back from Disabled");
+
+                void VerifyStep(Action changeState, global::Windows.UI.Color expected, string step)
+                {
+                    RunOnUIThread.Execute(changeState);
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() => VerifyBrushes(expected, $"{step}, IsChecked={isChecked}"));
+                }
+            }
+
+            void GoToState(string state)
+            {
+                Verify.IsTrue(VisualStateManager.GoToState(radioButton, state, false));
+                Verify.IsTrue(VisualStateManager.GoToState(toggleSwitch, state, false));
+            }
+
+            void SetIsEnabled(bool isEnabled)
+            {
+                radioButton.IsEnabled = isEnabled;
+                toggleSwitch.IsEnabled = isEnabled;
+            }
+
+            void VerifyBrushes(global::Windows.UI.Color expected, string step)
+            {
+                foreach (var brush in brushes)
+                {
+                    Verify.AreEqual(expected, GetColor(brush.Part, brush.Property), $"{brush.Key} {step}");
+                }
+            }
+
+            global::Windows.UI.Color? GetColor(FrameworkElement part, DependencyProperty property)
+            {
+                return (part.GetValue(property) as SolidColorBrush)?.Color;
             }
         }
 
@@ -146,6 +270,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             ToggleSwitch toggleSwitch = null;
             VisualStateGroup group = null;
             Shape track = null;
+            FrameworkElement knobOn = null;
+            FrameworkElement knobOff = null;
             SolidColorBrush normalFill = null;
             bool animationsEnabled = false;
             RunOnUIThread.Execute(() =>
@@ -158,10 +284,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 group = VisualStateManager.GetVisualStateGroups((FrameworkElement)VisualTreeHelper.GetChild(toggleSwitch, 0))
                     .Single(g => g.Name == "CommonStates");
                 track = (Shape)GetVisualChildByName(toggleSwitch, "OuterBorder");
+                knobOn = GetVisualChildByName(toggleSwitch, "SwitchKnobOn");
+                knobOff = GetVisualChildByName(toggleSwitch, "SwitchKnobOff");
+                if (knobOff == null)
+                {
+                    return;
+                }
                 // Observe the effective motion policy on an unchanged state; test hosts can override the OS setting.
                 Verify.IsTrue(VisualStateManager.GoToState(toggleSwitch, "PointerOver", true));
-                animationsEnabled = GetVisualChildByName(toggleSwitch, "SwitchKnobOff").Width < 14;
+                animationsEnabled = knobOff.Width < 14;
             });
+            Verify.IsTrue(track != null && knobOn != null && knobOff != null, "The template must contain the tested parts.");
             IdleSynchronizer.Wait();
 
             foreach (bool isOn in new[] { false, true })
@@ -181,7 +314,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         IdleSynchronizer.Wait();
                         RunOnUIThread.Execute(() =>
                         {
-                            var knobs = new[] { GetVisualChildByName(toggleSwitch, "SwitchKnobOn"), GetVisualChildByName(toggleSwitch, "SwitchKnobOff") };
+                            var knobs = new[] { knobOn, knobOff };
                             foreach (var knob in knobs)
                             {
                                 Verify.AreEqual(state == "PointerOver" ? 14.0 : 17.0, knob.Width);
@@ -227,9 +360,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         RunOnUIThread.Execute(() =>
                         {
                             Verify.AreEqual("Normal", group.CurrentState.Name);
-                            foreach (var name in new[] { "SwitchKnobOn", "SwitchKnobOff" })
+                            foreach (var knob in new[] { knobOn, knobOff })
                             {
-                                var knob = GetVisualChildByName(toggleSwitch, name);
                                 Verify.AreEqual(12.0, knob.Width);
                                 Verify.AreEqual(12.0, knob.Height);
                             }
@@ -256,6 +388,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             ToggleSwitch toggleSwitch = null;
             VisualStateGroup group = null;
             Shape track = null;
+            FrameworkElement knob = null;
             var light = Microsoft.UI.Colors.Orange;
             var dark = Microsoft.UI.Colors.Purple;
             var notifications = new List<string>();
@@ -269,11 +402,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Content = toggleSwitch;
                 Content.UpdateLayout();
                 track = (Shape)GetVisualChildByName(toggleSwitch, "OuterBorder");
+                knob = GetVisualChildByName(toggleSwitch, "SwitchKnobOff");
+                if (track == null || knob == null)
+                {
+                    return;
+                }
                 group = VisualStateManager.GetVisualStateGroups((FrameworkElement)VisualTreeHelper.GetChild(toggleSwitch, 0))
                     .Single(g => g.Name == "CommonStates");
                 Verify.AreEqual(light, ((SolidColorBrush)track.Stroke).Color);
                 Verify.IsTrue(VisualStateManager.GoToState(toggleSwitch, "Pressed", false));
             });
+            Verify.IsTrue(track != null && knob != null, "The template must contain the tested parts.");
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
@@ -299,7 +438,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() =>
                 {
                     Verify.AreEqual("Normal,PointerOver", string.Join(",", notifications), "Immediate pointer re-entry must not swallow the Normal state change.");
-                    Verify.AreEqual(14.0, GetVisualChildByName(toggleSwitch, "SwitchKnobOff").Width);
+                    Verify.AreEqual(14.0, knob.Width);
                 });
             }
             finally
