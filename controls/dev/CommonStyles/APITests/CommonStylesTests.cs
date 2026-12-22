@@ -49,8 +49,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                radioButton = new RadioButton();
-                toggleSwitch = new ToggleSwitch();
+                // Keep the real pointer and focus from changing the states.
+                radioButton = new RadioButton { IsHitTestVisible = false, IsTabStop = false };
+                toggleSwitch = new ToggleSwitch { IsHitTestVisible = false, IsTabStop = false };
                 radioButton.Resources["RadioButtonOuterEllipseFill"] = new SolidColorBrush(normalColor);
                 radioButton.Resources["RadioButtonOuterEllipseFillPointerOver"] = new SolidColorBrush(hoverColor);
                 radioButton.Resources["RadioButtonCheckGlyphStroke"] = new SolidColorBrush(normalColor);
@@ -103,9 +104,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(normalColor, ((SolidColorBrush)track.Stroke).Color);
                 trackBrush.Color = hoverColor;
                 toggleSwitch.RequestedTheme = ElementTheme.Dark;
-                radioButton.IsEnabled = false;
             });
-            IdleSynchronizer.Wait();
+            SetIsEnabledAndWait(false, radioButton);
             RunOnUIThread.Execute(() =>
             {
                 Verify.AreEqual(hoverColor, ((SolidColorBrush)track.Fill).Color, "Normal must restore the live brush after a color animation.");
@@ -113,8 +113,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 radioButton.IsChecked = true;
             });
             IdleSynchronizer.Wait();
-            RunOnUIThread.Execute(() => radioButton.IsEnabled = true);
-            IdleSynchronizer.Wait();
+            SetIsEnabledAndWait(true, radioButton);
             RunOnUIThread.Execute(() =>
             {
                 Verify.AreEqual(normalColor, ((SolidColorBrush)glyph.Stroke).Color, "Re-enabling a checked radio must restore the Normal stroke.");
@@ -166,8 +165,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     returnColor = appColor;
                 }
 
-                radioButton = new RadioButton();
-                toggleSwitch = new ToggleSwitch();
+                // Keep the real pointer and focus from changing the states.
+                radioButton = new RadioButton { IsHitTestVisible = false, IsTabStop = false };
+                toggleSwitch = new ToggleSwitch { IsHitTestVisible = false, IsTabStop = false };
                 var writes = new (Control Control, string Part, DependencyProperty Property, string Key)[]
                 {
                     (radioButton, "OuterEllipse", Shape.StrokeProperty, "RadioButtonOuterEllipseStroke"),
@@ -189,8 +189,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
                 radioButton.Resources["RadioButtonCheckGlyphStrokeChecked"] = new SolidColorBrush(checkedColor);
 
-                // Keep the real pointer from changing the states.
-                var panel = new StackPanel { IsHitTestVisible = false };
+                var panel = new StackPanel();
                 panel.Children.Add(radioButton);
                 panel.Children.Add(toggleSwitch);
                 Content = panel;
@@ -226,27 +225,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 VerifyStep(() => GoToState("PointerOver"), hoverColor, "in PointerOver");
                 VerifyStep(() => GoToState("Normal"), returnColor, "back from PointerOver");
-                VerifyStep(() => SetIsEnabled(false), disabledColor, "in Disabled");
-                VerifyStep(() => SetIsEnabled(true), returnColor, "back from Disabled");
+                VerifyStep(() => SetIsEnabledAndWait(false, radioButton, toggleSwitch), disabledColor, "in Disabled");
+                VerifyStep(() => SetIsEnabledAndWait(true, radioButton, toggleSwitch), returnColor, "back from Disabled");
 
                 void VerifyStep(Action changeState, global::Windows.UI.Color expected, string step)
                 {
-                    RunOnUIThread.Execute(changeState);
-                    IdleSynchronizer.Wait();
+                    changeState();
                     RunOnUIThread.Execute(() => VerifyBrushes(expected, $"{step}, IsChecked={isChecked}"));
                 }
             }
 
             void GoToState(string state)
             {
-                Verify.IsTrue(VisualStateManager.GoToState(radioButton, state, false));
-                Verify.IsTrue(VisualStateManager.GoToState(toggleSwitch, state, false));
-            }
-
-            void SetIsEnabled(bool isEnabled)
-            {
-                radioButton.IsEnabled = isEnabled;
-                toggleSwitch.IsEnabled = isEnabled;
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(VisualStateManager.GoToState(radioButton, state, false));
+                    Verify.IsTrue(VisualStateManager.GoToState(toggleSwitch, state, false));
+                });
+                IdleSynchronizer.Wait();
             }
 
             void VerifyBrushes(global::Windows.UI.Color expected, string step)
@@ -263,6 +259,40 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // The controls enter and leave Disabled in IsEnabledChanged. That event is queued, and IdleSynchronizer can
+        // return before it arrives, so wait for the event first.
+        private static void SetIsEnabledAndWait(bool isEnabled, params Control[] controls)
+        {
+            int remaining = controls.Length;
+            var allChanged = new ManualResetEvent(false);
+            DependencyPropertyChangedEventHandler onChanged = (s, e) =>
+            {
+                if (--remaining == 0)
+                {
+                    allChanged.Set();
+                }
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var control in controls)
+                {
+                    control.IsEnabledChanged += onChanged;
+                    control.IsEnabled = isEnabled;
+                }
+            });
+            bool raised = allChanged.WaitOne(TimeSpan.FromSeconds(10));
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var control in controls)
+                {
+                    control.IsEnabledChanged -= onChanged;
+                }
+            });
+            Verify.IsTrue(raised, $"IsEnabledChanged must be raised for IsEnabled={isEnabled}.");
+            IdleSynchronizer.Wait();
+        }
+
         [TestMethod]
         [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
         public void VerifyToggleSwitchAnimatesBackToNormal()
@@ -276,7 +306,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             bool animationsEnabled = false;
             RunOnUIThread.Execute(() =>
             {
-                toggleSwitch = new ToggleSwitch();
+                // Keep the real pointer and focus from changing the states.
+                toggleSwitch = new ToggleSwitch { IsHitTestVisible = false, IsTabStop = false };
                 normalFill = new SolidColorBrush(Microsoft.UI.Colors.Orange);
                 toggleSwitch.Resources["ToggleSwitchFillOff"] = normalFill;
                 Content = toggleSwitch;
@@ -396,7 +427,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                toggleSwitch = new ToggleSwitch { RequestedTheme = ElementTheme.Light, IsHitTestVisible = false };
+                toggleSwitch = new ToggleSwitch { RequestedTheme = ElementTheme.Light, IsHitTestVisible = false, IsTabStop = false };
                 toggleSwitch.Resources.ThemeDictionaries["Light"] = new ResourceDictionary { ["ToggleSwitchStrokeOff"] = new SolidColorBrush(light) };
                 toggleSwitch.Resources.ThemeDictionaries["Dark"] = new ResourceDictionary { ["ToggleSwitchStrokeOff"] = new SolidColorBrush(dark) };
                 Content = toggleSwitch;
