@@ -1,0 +1,13 @@
+namespace MU_PRIVATE_CONTROLS_NAMESPACE
+{
+
+[MUX_INTERNAL]
+[default_interface]
+[webhosthidden]
+runtimeclass ColorSpectrumTestHooks
+{
+    // The index ColorSpectrum reads from its HSV color map for a pointer position, or -1 if it ignores the position.
+    static Int32 GetHsvValueIndexAtPosition(Double x, Double y, Double imageWidth, Double imageHeight, Int32 hsvValueCount);
+}
+
+}

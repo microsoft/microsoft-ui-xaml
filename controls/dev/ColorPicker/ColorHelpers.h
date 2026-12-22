@@ -46,6 +46,15 @@ double IncrementAlphaChannel(
     double minBound,
     double maxBound);
 
+// Returns the index of the entry for a position (in DIPs) in a row-major map of round(imageWidth) * round(imageHeight)
+// HSV values. Positions outside the image are moved to its closest edge. Returns nullopt if the map is too small.
+std::optional<size_t> GetHsvValueIndexAtPosition(
+    double x,
+    double y,
+    double imageWidth,
+    double imageHeight,
+    size_t hsvValueCount);
+
 void CreateCheckeredBackgroundAsync(
     int width,
     int height,
