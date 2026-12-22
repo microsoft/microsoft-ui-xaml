@@ -1752,9 +1752,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         // Scenario: a repeater flush with its ScrollPresenter on one axis and inset by 20 DIPs on the other. Its layout origin
         //           shifts on the flush axis, then on the inset axis, then back on the flush axis. Both axes take both roles,
         //           and the shifts are handled once in LayoutUpdated and once in EffectiveViewportChanged.
-        // Expected: the last realization rectangle starts where the visible window starts, on both axes.
-        // A failure means: the shift back is ignored as part of a cycle, although the layout was never measured with the
-        //           resulting window, and visible items are missing.
+        // Expected: the last realization rectangle covers the visible window on both axes.
+        // A failure means: the shift back is ignored as part of a cycle, although the last measure used another window, and
+        //           visible items are missing.
         [TestMethod]
         [TestProperty("Description", "Verifies the final realization rectangle on both axes when a shift is undone after the other axis has shifted.")]
         public void ReversalAfterShiftOnOtherAxisMeasuresVisibleWindow()
@@ -1803,15 +1803,111 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
                         Content.UpdateLayout();
 
-                        double expectedX = transpose ? -60.0 : 0.0;
-                        double expectedY = transpose ? 0.0 : -60.0;
+                        var visibleWindow = transpose ? new Rect(-60, 0, 200, 300) : new Rect(0, -60, 200, 300);
                         string variant = $"transpose={transpose}, raiseViewportEvents={raiseViewportEvents}, {measures} measures, {viewportEvents} viewport events";
                         Verify.AreEqual(raiseViewportEvents, viewportEvents > measures,
                             $"EffectiveViewportChanged must follow every measure only when requested ({variant}).");
-                        Verify.IsLessThan(Math.Abs(lastWindow.X - expectedX), 1.5,
-                            $"The last realization rectangle must start at X={expectedX} (observed {lastWindow.X}, {variant}).");
-                        Verify.IsLessThan(Math.Abs(lastWindow.Y - expectedY), 1.5,
-                            $"The last realization rectangle must start at Y={expectedY} (observed {lastWindow.Y}, {variant}).");
+                        Verify.IsTrue(lastWindow.Left <= visibleWindow.Left + 1.0 && lastWindow.Right >= visibleWindow.Right - 1.0,
+                            $"The last realization rectangle must cover {visibleWindow} horizontally (observed {lastWindow}, {variant}).");
+                        Verify.IsTrue(lastWindow.Top <= visibleWindow.Top + 1.0 && lastWindow.Bottom >= visibleWindow.Bottom - 1.0,
+                            $"The last realization rectangle must cover {visibleWindow} vertically (observed {lastWindow}, {variant}).");
+                    });
+                }
+            }
+        }
+
+        // Scenario: a repeater without cache in a viewport of 300 DIPs. Its layout realizes the items in the realization
+        //           rectangle, and its origin moves in three ways: back to 0 after two measures at -40, through three positions
+        //           without an end, and depending on the first realized item, like an estimated origin. The shifts are handled
+        //           once in LayoutUpdated and once in EffectiveViewportChanged.
+        // Expected: the layout settles, and all items in the viewport exist.
+        // A failure means: a layout cycle error, or blank space where items should be.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that all visible items are realized after the layout origin has moved back and forth.")]
+        public void AllVisibleItemsAreRealizedAfterLayoutOriginMovesBackAndForth()
+        {
+            const double itemHeight = 20.0;
+            const double firstItemTop = -100.0;
+            const int maximumMeasures = 40;
+            var threePositions = new[] { -40.0, 40.0, 0.0 };
+            var getOrigin = new Dictionary<string, Func<int, double, double>>
+            {
+                ["back to 0 after two measures"] = (measure, windowTop) => measure <= 2 ? -40.0 : 0.0,
+                ["three positions without an end"] = (measure, windowTop) => threePositions[(measure - 1) % threePositions.Length],
+                ["depends on the first realized item"] = (measure, windowTop) => windowTop >= -10.0 ? -40.0 : 0.0,
+            };
+
+            foreach (string origins in getOrigin.Keys)
+            {
+                foreach (bool raiseViewportEvents in new[] { false, true })
+                {
+                    int measures = 0;
+                    int viewportEvents = 0;
+                    double origin = 0.0;
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var realizedItems = new List<int>();
+                        double GetTop(int index) => firstItemTop + index * itemHeight;
+                        var layout = new MockVirtualizingLayout
+                        {
+                            MeasureLayoutFunc = (availableSize, context) =>
+                            {
+                                realizedItems.Clear();
+                                Rect window = context.RealizationRect;
+                                if (window.Width > 0 && window.Height > 0)
+                                {
+                                    measures++;
+                                    for (int i = 0; i < context.ItemCount; i++)
+                                    {
+                                        if (GetTop(i) < window.Bottom && GetTop(i) + itemHeight > window.Top)
+                                        {
+                                            context.GetOrCreateElementAt(i).Measure(new Size(170, itemHeight));
+                                            realizedItems.Add(i);
+                                        }
+                                    }
+                                    // The origin stays where it is after some measures, so that a cycle fails this test instead of ending the test process.
+                                    origin = measures < maximumMeasures ? getOrigin[origins](measures, window.Top) : origin;
+                                    context.LayoutOrigin = new Point(0, origin);
+                                }
+                                // Growing past the right viewport edge and back raises EffectiveViewportChanged after each measure although the viewport does not move.
+                                return new Size(raiseViewportEvents && measures % 2 == 1 ? 190 : 170, 290);
+                            },
+                            ArrangeLayoutFunc = (finalSize, context) =>
+                            {
+                                foreach (int i in realizedItems)
+                                {
+                                    context.GetOrCreateElementAt(i).Arrange(new Rect(0, GetTop(i) - origin, 170, itemHeight));
+                                }
+                                return finalSize;
+                            },
+                        };
+                        var repeater = new ItemsRepeater
+                        {
+                            HorizontalCacheLength = 0,
+                            VerticalCacheLength = 0,
+                            Layout = layout,
+                            ItemsSource = Enumerable.Range(0, 50).Select(i => $"Item {i}").ToList(),
+                            HorizontalAlignment = HorizontalAlignment.Left,
+                            VerticalAlignment = VerticalAlignment.Top,
+                            Margin = new Thickness(20, 0, 0, 0),
+                        };
+                        repeater.EffectiveViewportChanged += (_, _) => viewportEvents++;
+                        var panel = new Grid { Width = 700, Height = 700 };
+                        panel.Children.Add(repeater);
+                        Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
+                        Content.UpdateLayout();
+
+                        string variant = $"{origins}, raiseViewportEvents={raiseViewportEvents}, {measures} measures, {viewportEvents} viewport events";
+                        Verify.AreEqual(raiseViewportEvents, viewportEvents > 2,
+                            $"EffectiveViewportChanged must follow the measures only when requested ({variant}).");
+                        Verify.IsGreaterThan(measures, 1, $"The first shift must get its follow-up measure ({variant}).");
+                        Verify.IsLessThan(measures, maximumMeasures, $"The layout must settle ({variant}).");
+
+                        var missingItems = Enumerable.Range(0, 50).Where(i =>
+                            GetTop(i) < origin + 300.0 && GetTop(i) + itemHeight > origin && repeater.TryGetElement(i) == null).ToList();
+                        Verify.AreEqual(0, missingItems.Count,
+                            $"All items from {origin} to {origin + 300.0} must be realized, but {string.Join(", ", missingItems)} are missing ({variant}).");
                     });
                 }
             }
