@@ -48,6 +48,11 @@ namespace MUXControlsTestApp
             button.Focus(FocusState.Programmatic);
         }
 
+        private void InnerScrollViewerParent_PointerReleased(object sender, PointerRoutedEventArgs e)
+        {
+            InnerScrollViewerReleaseStatus.Text = "ReachedParent";
+        }
+
         private void RightTapFocusScrollViewer_Holding(object sender, HoldingRoutedEventArgs e)
         {
             if (e.HoldingState == Microsoft.UI.Input.HoldingState.Started && MoveFocusToSiblingCheckBox.IsChecked == true)

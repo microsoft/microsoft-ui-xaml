@@ -51,11 +51,12 @@
         <TextBlock x:Name="PointerPressedDialogResult" AutomationProperties.AutomationId="PointerPressedDialogResult" Text="Idle"/>
         <TextBlock x:Name="PointerPressedDialogLastFocus" AutomationProperties.AutomationId="PointerPressedDialogLastFocus" Text="None"/>
         <Grid x:Name="InPlaceDialogHost" Margin="0,8,0,0"/>
-        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0" PointerReleased="InnerScrollViewerParent_PointerReleased">
             <ScrollViewer
                 x:Name="InnerScrollViewer"
                 AutomationProperties.AutomationId="InnerScrollViewer"
                 IsTabStop="{x:Bind InnerScrollViewerIsTabStopCheckBox.IsChecked.Value, Mode=OneWay}"
+                AllowFocusOnInteraction="{x:Bind InnerScrollViewerAllowsFocusCheckBox.IsChecked.Value, Mode=OneWay}"
                 Width="220"
                 Height="90"
                 HorizontalScrollBarVisibility="Disabled"
@@ -75,6 +76,7 @@
                     <Button
                         x:Name="InnerScrollViewerChildButton"
                         AutomationProperties.AutomationId="InnerScrollViewerChildButton"
+                        AllowFocusOnInteraction="{x:Bind InnerScrollViewerChildAllowsFocusCheckBox.IsChecked.Value, Mode=OneWay}"
                         Content="Inner child"/>
                 </StackPanel>
             </ScrollViewer>
@@ -125,6 +127,16 @@
                     AutomationProperties.AutomationId="InnerScrollViewerIsTabStopCheckBox"
                     Content="Inner ScrollViewer IsTabStop"/>
                 <CheckBox
+                    x:Name="InnerScrollViewerAllowsFocusCheckBox"
+                    AutomationProperties.AutomationId="InnerScrollViewerAllowsFocusCheckBox"
+                    IsChecked="True"
+                    Content="Inner ScrollViewer AllowFocusOnInteraction"/>
+                <CheckBox
+                    x:Name="InnerScrollViewerChildAllowsFocusCheckBox"
+                    AutomationProperties.AutomationId="InnerScrollViewerChildAllowsFocusCheckBox"
+                    IsChecked="True"
+                    Content="Inner child AllowFocusOnInteraction"/>
+                <CheckBox
                     x:Name="MoveFocusToSiblingCheckBox"
                     AutomationProperties.AutomationId="MoveFocusToSiblingCheckBox"
                     Content="Move focus to sibling"/>
@@ -132,6 +144,7 @@
                     x:Name="SiblingButton"
                     AutomationProperties.AutomationId="SiblingButton"
                     Content="Sibling"/>
+                <TextBlock x:Name="InnerScrollViewerReleaseStatus" AutomationProperties.AutomationId="InnerScrollViewerReleaseStatus" Text="None"/>
             </StackPanel>
         </StackPanel>
     </StackPanel>

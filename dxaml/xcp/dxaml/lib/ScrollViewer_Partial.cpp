@@ -38,6 +38,7 @@
 #include "GeneralTransform.g.h"
 #include "RootScale.h"
 #include <XamlOneCoreTransforms.h>
+#include <FocusSelection.h>
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -2550,12 +2551,15 @@ _Check_return_ HRESULT ScrollViewer::FocusUnlessFocusMoved(
     {
         // Leave focus where it is, but handle the event if Focus would have succeeded. An ancestor ScrollViewer may have recorded
         // the new element during PointerPressed, so it would see no change and take focus from it.
+        // Focus goes to the ScrollViewer or else to its first focusable descendant, and that element decides whether to take it.
         CFocusManager* focusManagerNoRef = VisualTree::GetFocusManagerForElement(GetHandle());
-        BOOLEAN allowFocusOnInteraction = FALSE;
+        CDependencyObject* focusTargetNoRef = GetHandle();
 
-        IFC_RETURN(get_AllowFocusOnInteraction(&allowFocusOnInteraction));
-        *pHandled = allowFocusOnInteraction &&
-            (focusManagerNoRef->IsFocusable(GetHandle()) || focusManagerNoRef->GetFirstFocusableElement(GetHandle()));
+        if (!focusManagerNoRef->IsFocusable(focusTargetNoRef, true /*ignoreOffScreenPosition*/))
+        {
+            focusTargetNoRef = focusManagerNoRef->GetFirstFocusableElement(focusTargetNoRef);
+        }
+        *pHandled = focusTargetNoRef && Focus::FocusSelection::GetAllowFocusOnInteraction(focusTargetNoRef);
     }
     else
     {

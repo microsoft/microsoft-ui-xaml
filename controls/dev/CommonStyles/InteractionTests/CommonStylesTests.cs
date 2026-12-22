@@ -2111,6 +2111,38 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             VerifyScrollViewerPreservesFocusMovedDuringPointerPressed(isTabStop: true, moveFocusToSibling: true);
         }
 
+        // Scenario: click a ScrollViewer that is not a tab stop while its PointerPressed handler moves focus to a sibling.
+        // Expected: the ScrollViewer handles the release only if Focus() would have succeeded. Focus() would go to the child button,
+        // so the AllowFocusOnInteraction of that button counts and not the one of the ScrollViewer.
+        [TestMethod]
+        public void NonTabStopScrollViewerHandlesReleaseOnlyIfItsChildAllowsFocusOnInteraction()
+        {
+            using (var setup = new TestSetupHelper("ContentDialog Tests"))
+            {
+                var initialFocusButton = FindElement.ById("RightTapInitialFocusButton");
+                var siblingButton = FindElement.ById("SiblingButton");
+                var releaseStatus = new TextBlock(FindElement.ById("InnerScrollViewerReleaseStatus"));
+                SetCheckBox("MoveFocusToSiblingCheckBox", true);
+
+                foreach (bool childAllowsFocus in new[] { true, false })
+                {
+                    SetCheckBox("InnerScrollViewerAllowsFocusCheckBox", !childAllowsFocus);
+                    SetCheckBox("InnerScrollViewerChildAllowsFocusCheckBox", childAllowsFocus);
+                    Wait.ForIdle();
+                    InputHelper.LeftClick(initialFocusButton);
+                    Verify.IsTrue(initialFocusButton.HasKeyboardFocus, "Expected initial focus outside the inner ScrollViewer.");
+
+                    InputHelper.LeftClick(FindElement.ById("InnerScrollViewerPressTarget"));
+                    Verify.AreEqual(childAllowsFocus ? "None" : "ReachedParent", releaseStatus.GetText(),
+                        $"Unexpected PointerReleased routing for a child button with AllowFocusOnInteraction={childAllowsFocus}.");
+                    if (childAllowsFocus)
+                    {
+                        Verify.IsTrue(siblingButton.HasKeyboardFocus, "An ancestor ScrollViewer should not take focus from the button that got it during PointerPressed.");
+                    }
+                }
+            }
+        }
+
         // Scenario: touch and hold inside a ScrollViewer, once with focus unchanged and once with a Holding handler that moves focus.
         // Expected: the unhandled right tap gives focus to the ScrollViewer only if focus did not move while the finger was down.
         [TestMethod]
