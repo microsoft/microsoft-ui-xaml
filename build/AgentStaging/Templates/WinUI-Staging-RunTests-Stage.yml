@@ -27,6 +27,8 @@ parameters:
   timeoutInMinutes: 120
   testAttempts: 3
   rerunPassesRequiredToAvoidFailure: 1
+  # Probe runs: build the test payloads from this staging commit's sources.
+  sourceSha: ''
 
 stages:
 - stage: ${{ parameters.stageName }}
@@ -50,6 +52,7 @@ stages:
       taefQueryFromPlanOutput: ${{ parameters.taefQueryFromPlanOutput }}
       includeStaticWorkItems: false
       legField: ${{ parameters.legKind }}
+      sourceSha: ${{ parameters.sourceSha }}
 
   - ${{ if eq(parameters.includeScenarioTests, true) }}:
     - template: WinUI-Staging-CreateTestPayload-Job.yml
@@ -69,6 +72,7 @@ stages:
         taefQueryFromPlanOutput: ${{ parameters.taefQueryFromPlanOutput }}
         scenarioBvtManifest: ${{ parameters.scenarioBvtManifest }}
         legField: ${{ parameters.legKind }}
+        sourceSha: ${{ parameters.sourceSha }}
 
   - ${{ each arch in parameters.stagingArchs }}:
     - ${{ if or(eq(arch, 'x64fre'), and(eq(arch, 'arm64fre'), eq(parameters.arm64TestsEnabled, true))) }}:

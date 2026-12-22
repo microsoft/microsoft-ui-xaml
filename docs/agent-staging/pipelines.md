@@ -16,7 +16,7 @@ path (`/build/AzurePipelinesTemplates/...`).
 | `WinUI-Staging-Promotion` | `30 2 * * 1-5` (weekdays 08:00 IST) on `staging/agentic_signoff` | `agentstaging promotion-cut` from the newest promotable LKG; skips while staging is frozen, when that LKG was already cut, or while a promotion PR is open; alerts the pipeline owner after 3 working days without a promotion (WI-49) |
 | `WinUI-Staging-PromotionMonitor` | `*/10 * * * *` on `staging/agentic_signoff` | `agentstaging process-requests` (approved operator commands), then `promotion-monitor` (WI-52b) |
 | `WinUI-Staging-Culprit` | Queued by agentstaging | `rank-suspects` (deterministic, in-repo), `probe-plan`, queues probe runs (WI-44) |
-| `WinUI-Staging-Probe` | Queued by the culprit pipeline, on the probe commit | Builds one commit on the failing architecture, runs the failing tests, `probe-record` (WI-44) |
+| `WinUI-Staging-Probe` | Queued by the culprit pipeline, on the staging head | Builds one staging commit (the `sha` parameter) on the failing architecture with the current pipeline, runs the failing tests, `probe-record` (WI-44) |
 | `WinUI-Staging-Revert` | Queued by agentstaging | `agentstaging revert-execute` for an incident, pushing as the Gatekeeper App (WI-47) |
 | `WinUI-Staging-HealthCheck` | Manual | `agentstaging health-check`: posts a test card to the Teams webhook, writes and reads one state-store record, reads the staging branch with the GitHub token. Run after changing a secret or connection |
 
@@ -105,7 +105,7 @@ BVT/change-test stage that selected no tests sets `infraReason`. Any failure fai
 | Pipeline | Parameters | Notes |
 | --- | --- | --- |
 | ShadowBvt | `arm64TestsEnabled`, `arm64Win11_25H2Image`, `taefQuery` (`@BVT='True'`) | Publishes `shadow-results` (leg.json per arch) and runs `agentstaging --dry-run validation-finish` with a synthetic plan |
-| Probe | `incidentId`, `sha`, `tests` (selectors separated by `;`), `archs` (`x64fre`, `arm64fre`, `x64fre,arm64fre`), `includeScenarioTests` | Queue on the probe commit; the Plan stage fails on a mismatch. arm64 probes also build x64fre (its TAEF tools generate the work items). Result: build failure = `unbuildable`, test failure = `fail`, otherwise `pass`; infra problems are not recorded. Then `agentstaging --store <store> probe-record --incident <id> --sha <sha> --result <r>` |
+| Probe | `incidentId`, `sha`, `tests` (selectors separated by `;`), `archs` (`x64fre`, `arm64fre`, `x64fre,arm64fre`), `includeScenarioTests` | Queue on the staging head: the YAML, templates and tools are the head's, and the build and payload jobs switch the product sources to `sha` (`scripts/Use-ProbeSources.ps1`, which keeps `build/AgentStaging` at the head). The Plan stage fails unless `sha` is the checked-out commit or one of its ancestors. arm64 probes also build x64fre (its TAEF tools generate the work items). The probe merge expects no BVT leg (`Write-LegResult.ps1 -SkipBvt`). Result: build failure = `unbuildable`, test failure = `fail`, otherwise `pass`; infra problems (including a failed source switch, reported through `STAGING_INFRA_REASON`) are not recorded. `probe-plan` queues each top suspect and its parent (the LKG is the first commit's parent), and the top suspect's later commits newest first (head counts as failing); a culprit is confirmed only when every later commit has a result. Then `agentstaging --store <store> probe-record --incident <id> --sha <sha> --result <r>` |
 | Culprit | `incidentId`, `lkgSha`, `runId`, `promotionPr`, `maxProbes` (3), `actionKey` (set by the action that queued it) | Runs `culprit-input` and `rank-suspects` (writes `ranked.json`; an incomplete ranking falls back to window order), then `probe-plan --incident <id> --ranked ranked.json --out probe.json` and `scripts/Start-StagingProbes.ps1` queues probe runs through the Pipelines REST API with `System.AccessToken`. probe.json: `{ "probes": [{ "sha", "tests", "archs", "includeScenarioTests" }] }` |
 | Revert | `incidentId`, `actionKey` (set by the action that queued it) | `revert-execute`; the Gatekeeper token is put in the `origin` URL inside the step and removed afterwards |
 | SyncMain, Promotion, PromotionMonitor | none | `checkout` with `fetchDepth: 0` and `fetchTags: true` where history is needed (validation-plan, sync-main, promotion-cut, culprit, revert) |
@@ -119,8 +119,8 @@ state store token (`az account get-access-token --resource https://storage.azure
 secret `GATEKEEPER_TOKEN`; PowerShell 7). Global CLI flags go before the subcommand:
 `python -m agentstaging [--store S] [--dry-run] <command> ...`. With `toolsRef` set (Probe uses
 `staging/agentic_signoff`), `build/AgentStaging` and `.github` are extracted from that branch into the agent temp
-directory and the CLI runs from there, so a probe of an older commit records with the current tools and store format.
-The pipeline YAML itself still comes from the probed commit, so pipeline fixes only reach probes of later commits.
+directory and the CLI runs from there, so a run queued on an older commit records with the current tools and store format.
+Probes are queued on the staging head, so they also use the current pipeline YAML.
 Each python step gets:
 
 | Env | Source |

@@ -1021,7 +1021,19 @@ def cmd_probe_plan(args):
         _write_json(args.out, plan)
         print(json.dumps(plan, indent=2))
         return 0
-    targets = [by_pr[n].sha for n in first[:3] if by_pr[n].sha not in results]
+    # Probe each top suspect and its parent: the culprit is confirmed only when it fails and its parent passes. The
+    # LKG is the implicit passing parent of the first window commit. The top suspect's later commits (newest first)
+    # come next: confirmation also needs them, since a later pass would move the latest pass -> fail transition.
+    index = {c.sha: i for i, c in enumerate(commits)}
+    targets = []
+    for rank, n in enumerate(first[:3]):
+        i = index[by_pr[n].sha]
+        shas = [commits[i].sha] + ([commits[i - 1].sha] if i > 0 else [])
+        if rank == 0:
+            shas += culprit.unprobed_after(commits, results, i)
+        for sha in shas:
+            if sha not in results and sha not in targets:
+                targets.append(sha)
     if next_sha and next_sha not in targets and next_sha not in results:
         targets.append(next_sha)
     plan = {"incident": incident.id, "probeFirst": first, "nextBisect": next_sha, "results": results,
@@ -1035,24 +1047,49 @@ def cmd_probe_plan(args):
 
 def cmd_probe_record(args):
     from . import culprit, incidents
-    from .models import Incident, INCIDENT_CULPRIT_CONFIRMED, INCIDENT_UNCONFIRMED
+    from .models import (Incident, INCIDENT_CULPRIT_CONFIRMED, INCIDENT_CULPRIT_SEARCH, INCIDENT_REVERTING,
+                         INCIDENT_UNCONFIRMED)
 
     store = _store(args)
     now = now_utc()
-    results = store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
+    store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
     incident = Incident.from_dict(store.get("incidents", args.incident).value)
     run = store.get("runs", incident.runId)
     commits = [StagingCommit.from_dict(c) for c in (run.value.get("window", []) if run else [])]
-    if culprit.next_bisect(commits, results) is None:
-        verdict = culprit.confirm(results, commits)
-        if incident.state == "open":
-            incidents.transition(store, incident.id, "culprit-search", "probe", "probe results", now)
-        if verdict["status"] == "confirmed":
-            store.update("incidents", incident.id, lambda v: dict(v, culprits=verdict["culprits"]))
-            incidents.transition(store, incident.id, INCIDENT_CULPRIT_CONFIRMED, "probe", "confirmed by probe", now)
+    outcome = {}
+
+    def decide(value):
+        # Decided inside the incident's compare-and-set from the probe results read here: every recorder writes its
+        # result before this point, so a slower recorder never publishes an older snapshot over a newer verdict.
+        outcome.clear()
+        if value.get("state") == INCIDENT_REVERTING or value.get("state") in incidents.TERMINAL:
+            outcome["state"] = value.get("state")
+            return value
+        latest = store.get("probes", args.incident)
+        results = latest.value if latest else {}
+        next_sha = culprit.next_bisect(commits, results)
+        # Every result re-evaluates the verdict until a revert starts: a later result can move the latest
+        # pass -> fail transition, and an open search clears a verdict that is no longer supported.
+        outcome["next"] = next_sha
+        if next_sha is None:
+            verdict = culprit.confirm(results, commits)
+            confirmed = verdict["status"] == "confirmed"
+            state = INCIDENT_CULPRIT_CONFIRMED if confirmed else INCIDENT_UNCONFIRMED
+            reason = "confirmed by probe" if confirmed else verdict["status"]
         else:
-            incidents.transition(store, incident.id, INCIDENT_UNCONFIRMED, "probe", verdict["status"], now)
-        print(json.dumps(verdict, indent=2))
+            verdict = {"status": "searching", "culprits": [], "nextBisect": next_sha}
+            state, reason = INCIDENT_CULPRIT_SEARCH, f"probing {next_sha}"
+        outcome["verdict"] = verdict
+        return incidents.apply_verdict(value, state, verdict["culprits"], "probe", reason, now)
+
+    store.update("incidents", incident.id, decide)
+    if "state" in outcome:
+        print(f"{incident.id} is {outcome['state']}; probe result recorded, verdict unchanged")
+        return 0
+    if outcome["next"]:
+        print(f"{incident.id}: the search continues at {outcome['next']}; "
+              "queue WinUI-Staging-Culprit again to probe it")
+    print(json.dumps(outcome["verdict"], indent=2))
     return 0
 
 
@@ -1158,8 +1195,22 @@ def cmd_revert_execute(args):
     body = (f"Automated revert for staging incident {incident.id}.\n\nReverted PRs (newest first): "
             + ", ".join(f"#{n}" for n in plan.get("revert", [])) + f"\n\nReason: {plan.get('reason', '')}\n\n"
             "The revert tree is built and BVT-validated (`mode=verify-branch`) before the Gatekeeper merges it.")
-    if incident.state != INCIDENT_REVERTING:
-        incidents.transition(store, incident.id, INCIDENT_REVERTING, args.actor, "revert approved", now)
+    planned = sorted(incident.culprits)
+
+    def same_verdict(value):
+        # A late probe result can change the verdict between reading it and starting the revert, and another worker
+        # may already have moved the incident to reverting with a newer verdict.
+        current = sorted(value.get("culprits") or [])
+        if args.rollback or current == planned:
+            return None
+        return f"the culprits changed from {planned} to {current} after the revert was planned; approve again"
+
+    try:
+        incidents.transition(store, incident.id, INCIDENT_REVERTING, args.actor, "revert approved", now,
+                             guard=same_verdict)
+    except ValueError as error:
+        print(f"##vso[task.logissue type=error]{error}")
+        return 1
     pr = _revert_branch(incident.id, shas, plan.get("title") or f"Revert staging incident {incident.id}", body,
                         args, executor)
     if pr is not None:

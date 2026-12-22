@@ -500,6 +500,115 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertIn("no failing tests", plan["skipped"])
         self.assertEqual(self.store.get("incidents", incident_id).value["state"], "unconfirmed")
 
+    def test_test_failure_probes_each_suspect_and_its_parent(self):
+        first = commit(self.repo, "src/a.cpp", "Change (#721)")
+        second = commit(self.repo, "src/b.cpp", "Change (#722)")
+        third = commit(self.repo, "src/c.cpp", "Change (#723)")
+        head = commit(self.repo, "src/d.cpp", "Change (#724)")
+        plan_path, _ = self.plan(head)
+        self.finish(plan_path, 610, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})
+        incident_id = self.store.list("incidents")[0][0]
+        ranked = Path(self.tmp.name) / "ranked.json"
+        ranked.write_text(json.dumps({"status": "ranked", "ranked": [{"pr": 722}]}))
+        out = Path(self.tmp.name) / "probe.json"
+        code, _ = self.cli("probe-plan", "--incident", incident_id, "--ranked", str(ranked), "--out", str(out))
+        self.assertEqual(code, 0)
+        # The top suspect #722, its parent #721, then #723 (after the suspect; the failing head needs no probe).
+        self.assertEqual([p["sha"] for p in json.loads(out.read_text())["probes"]], [second, first, third])
+
+    def test_probe_record_confirms_while_a_revert_is_pending_and_reevaluates(self):
+        first = commit(self.repo, "src/a.cpp", "Change (#731)")
+        second = commit(self.repo, "src/b.cpp", "Change (#732)")
+        third = commit(self.repo, "src/c.cpp", "Change (#733)")
+        head = commit(self.repo, "src/d.cpp", "Change (#734)")
+        plan_path, _ = self.plan(head)
+        self.finish(plan_path, 620, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})
+        incident_id = self.store.list("incidents")[0][0]
+        # A second failure while frozen proposes a revert before the probes finish.
+        self.store.update("incidents", incident_id, lambda v: dict(v, state="revert-pending"))
+
+        def record(sha, result):
+            code, _ = self.cli("probe-record", "--incident", incident_id, "--sha", sha, "--result", result)
+            self.assertEqual(code, 0)
+            return self.store.get("incidents", incident_id).value
+
+        record(first, "pass")
+        # #733 is unprobed and could be a fix (pass): no verdict yet.
+        self.assertEqual(record(second, "fail")["culprits"], [])
+        value = record(third, "fail")
+        self.assertEqual((value["state"], value["culprits"]), ("revert-pending", [732]))
+
+        # A slow recorder that wrote #732's result before #733's arrived publishes only now: it must not clear the
+        # newer verdict with its older snapshot.
+        original = FileStore.update
+
+        def stale_snapshot(store, table, key, mutate, *args, **kwargs):
+            value = original(store, table, key, mutate, *args, **kwargs)
+            return {first: "pass", second: "fail"} if table == "probes" else value
+
+        with mock.patch.object(FileStore, "update", stale_snapshot):
+            self.assertEqual(record(second, "fail")["culprits"], [732])
+
+    def test_a_later_head_pass_clears_the_verdict_and_its_state_together(self):
+        parent = commit(self.repo, "src/a.cpp", "Change (#741)")
+        head = commit(self.repo, "src/b.cpp", "Change (#742)")
+        plan_path, _ = self.plan(head)
+        self.finish(plan_path, 630, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})
+        incident_id = self.store.list("incidents")[0][0]
+
+        def record(sha, result):
+            code, _ = self.cli("probe-record", "--incident", incident_id, "--sha", sha, "--result", result)
+            self.assertEqual(code, 0)
+            value = self.store.get("incidents", incident_id).value
+            return value["state"], value["culprits"]
+
+        # The parent passes, so the (implicitly failing) head is confirmed...
+        self.assertEqual(record(parent, "pass"), ("culprit-confirmed", [742]))
+        # ...until the already-queued head probe passes: the failure did not reproduce.
+        self.assertEqual(record(head, "pass"), ("unconfirmed", []))
+
+    def test_revert_refuses_a_verdict_that_changed_after_it_was_planned(self):
+        head = commit(self.repo, "src/a.cpp", "Change (#751)")
+        plan_path, _ = self.plan(head)
+        self.finish(plan_path, 640, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})
+        incident_id = self.store.list("incidents")[0][0]
+        self.store.update("incidents", incident_id, lambda v: dict(v, state="culprit-confirmed", culprits=[751]))
+        from agentstaging import revert
+        real_plan = revert.plan_revert
+
+        def late_probe_clears_the_verdict(*args, **kwargs):
+            self.store.update("incidents", incident_id, lambda v: dict(v, state="unconfirmed", culprits=[]))
+            return real_plan(*args, **kwargs)
+
+        with mock.patch.object(revert, "plan_revert", side_effect=late_probe_clears_the_verdict), \
+                mock.patch.object(cli, "_revert_branch") as branch:
+            code, out = self.cli("revert-execute", "--incident", incident_id)
+        self.assertEqual(code, 1)
+        self.assertIn("culprits changed", out)
+        branch.assert_not_called()
+        self.assertEqual(self.store.get("incidents", incident_id).value["state"], "unconfirmed")
+
+    def test_a_second_worker_with_a_stale_plan_does_not_revert(self):
+        head = commit(self.repo, "src/a.cpp", "Change (#752)")
+        plan_path, _ = self.plan(head)
+        self.finish(plan_path, 650, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})
+        incident_id = self.store.list("incidents")[0][0]
+        self.store.update("incidents", incident_id, lambda v: dict(v, state="culprit-confirmed", culprits=[752]))
+        from agentstaging import revert
+        real_plan = revert.plan_revert
+
+        def newer_worker_reverts_first(*args, **kwargs):
+            # A newer probe moved the verdict and another worker already started reverting with it.
+            self.store.update("incidents", incident_id, lambda v: dict(v, state="reverting", culprits=[999]))
+            return real_plan(*args, **kwargs)
+
+        with mock.patch.object(revert, "plan_revert", side_effect=newer_worker_reverts_first), \
+                mock.patch.object(cli, "_revert_branch") as branch:
+            code, out = self.cli("revert-execute", "--incident", incident_id)
+        self.assertEqual(code, 1)
+        self.assertIn("culprits changed", out)
+        branch.assert_not_called()
+
     def test_sync_is_skipped_while_frozen(self):
         self.store.update("state", "pipeline", lambda v: dict(v, frozen=True))
         with mock.patch.object(cli, "_git") as run_git:

@@ -32,8 +32,10 @@ TRANSITIONS = {
     INCIDENT_OPEN: {INCIDENT_CULPRIT_SEARCH, INCIDENT_REVERT_PENDING, INCIDENT_REVERTING} | _CLOSE,
     INCIDENT_CULPRIT_SEARCH: {INCIDENT_CULPRIT_CONFIRMED, INCIDENT_UNCONFIRMED, INCIDENT_REVERT_PENDING,
                               INCIDENT_REVERTING} | _CLOSE,
-    INCIDENT_CULPRIT_CONFIRMED: {INCIDENT_REVERT_PENDING, INCIDENT_REVERTING} | _CLOSE,
-    INCIDENT_UNCONFIRMED: {INCIDENT_REVERT_PENDING, INCIDENT_REVERTING} | _CLOSE,
+    INCIDENT_CULPRIT_CONFIRMED: {INCIDENT_UNCONFIRMED, INCIDENT_CULPRIT_SEARCH, INCIDENT_REVERT_PENDING,
+                                 INCIDENT_REVERTING} | _CLOSE,
+    INCIDENT_UNCONFIRMED: {INCIDENT_CULPRIT_CONFIRMED, INCIDENT_CULPRIT_SEARCH, INCIDENT_REVERT_PENDING,
+                           INCIDENT_REVERTING} | _CLOSE,
     INCIDENT_REVERT_PENDING: {INCIDENT_REVERTING} | _CLOSE,
     INCIDENT_REVERTING: set(_CLOSE),
     INCIDENT_RESOLVED: set(),
@@ -65,6 +67,28 @@ def cluster_key(run: ValidationRun) -> str:
 
 def _entry(now, from_state, to_state, by, reason):
     return {"at": utc_iso(now), "from": from_state, "to": to_state, "by": by, "reason": reason}
+
+
+# Probe results re-evaluate the verdict until a revert starts: a later result can confirm, clear or move it.
+VERDICT_STATES = frozenset({INCIDENT_CULPRIT_SEARCH, INCIDENT_CULPRIT_CONFIRMED, INCIDENT_UNCONFIRMED})
+
+
+def apply_verdict(value, state, culprits, by, reason, now):
+    """Returns the incident record with `culprits` and the search state set together, for use inside one
+    compare-and-set. Before a revert is pending the state follows the verdict (culprit-search while probing,
+    culprit-confirmed or unconfirmed when done); afterwards only the culprits change, which /approve-revert reads."""
+    value = dict(value, culprits=list(culprits))
+    history = list(value.get("history", []))
+    current = value.get("state")
+    if current == INCIDENT_OPEN:
+        history.append(_entry(now, current, INCIDENT_CULPRIT_SEARCH, by, "probe results"))
+        current = INCIDENT_CULPRIT_SEARCH
+    if current in VERDICT_STATES:
+        if current != state:
+            history.append(_entry(now, current, state, by, reason))
+        value["state"] = state
+    value["history"] = history
+    return value
 
 
 def _open_incidents(store):
@@ -113,21 +137,33 @@ def open_or_attach(store, run: ValidationRun, now: datetime) -> Incident:
             n += 1
 
 
-def transition(store, incident_id: str, to_state: str, by: str, reason: str, now: datetime) -> Incident:
+def transition(store, incident_id: str, to_state: str, by: str, reason: str, now: datetime, guard=None) -> Incident:
+    """Compare-and-set state change. `guard(value)` runs inside the compare-and-set, also when the incident is already
+    in `to_state` (another worker got there first), and returns an error message to refuse (for example, the verdict a
+    revert plan was built from has since changed)."""
     if to_state not in TRANSITIONS:
         raise ValueError(f"unknown incident state {to_state!r}")
     current = store.get(TABLE, incident_id)
     if current is None:
         raise KeyError(f"{TABLE}/{incident_id}")
+
+    def check(value):
+        refusal = guard(value) if guard else None
+        if refusal:
+            raise ValueError(f"{incident_id}: {refusal}")
+
     if current.value.get("state") == to_state:
+        check(current.value)
         return Incident.from_dict(current.value)
 
     def mutate(value):
         from_state = value["state"]
         if from_state == to_state:
+            check(value)
             return value
         if to_state not in TRANSITIONS.get(from_state, set()):
             raise ValueError(f"{incident_id}: illegal transition {from_state} -> {to_state}")
+        check(value)
         value["state"] = to_state
         value.setdefault("history", []).append(_entry(now, from_state, to_state, by, reason))
         if to_state in TERMINAL:

@@ -23,8 +23,8 @@ class ProbePlanTests(unittest.TestCase):
 
 
 class NextBisectTests(unittest.TestCase):
-    def test_tests_head_first_when_unknown(self):
-        self.assertEqual(next_bisect(window(4), {}), "s3")
+    def test_head_counts_as_failing_so_the_search_starts_in_the_window(self):
+        self.assertEqual(next_bisect(window(4), {}), "s1")
 
     def test_binary_search_converges_on_first_failure(self):
         w = window(8)
@@ -59,8 +59,17 @@ class ConfirmTests(unittest.TestCase):
         self.assertEqual(r["culprits"], [102])
 
     def test_first_commit_uses_lkg_as_passing_parent(self):
-        r = confirm({"s0": "fail"}, window(3))
+        r = confirm({"s0": "fail", "s1": "fail"}, window(3))
         self.assertEqual((r["status"], r["culprits"]), ("confirmed", [100]))
+
+    def test_unprobed_later_commit_keeps_the_verdict_open(self):
+        # fail, pass, fail, ?, head: s3 could be a fix (pass), which would make head the culprit.
+        w = window(5)
+        results = {"s0": "fail", "s1": "pass", "s2": "fail"}
+        self.assertEqual(confirm(results, w)["status"], "unconfirmed")
+        self.assertEqual(next_bisect(w, results), "s3")
+        self.assertEqual(confirm(dict(results, s3="fail"), w)["culprits"], [102])
+        self.assertEqual(confirm(dict(results, s3="pass"), w)["culprits"], [104])
 
     def test_unconfirmed_when_parent_unbuildable(self):
         r = confirm({"s1": "unbuildable", "s2": "fail", "s0": "pass"}, window(3))
@@ -68,13 +77,25 @@ class ConfirmTests(unittest.TestCase):
         self.assertEqual(r["culprits"], [])
         self.assertEqual(r["suspects"], [101, 102])
 
-    def test_non_monotonic(self):
+    def test_failure_reverted_inside_the_window_does_not_hide_the_latest_culprit(self):
+        # s1 broke the test and s2 reverted it; s3 broke it again and is what head fails on.
         r = confirm({"s1": "fail", "s2": "pass", "s3": "fail"}, window(4))
-        self.assertEqual(r["status"], "non-monotonic")
-        self.assertEqual(r["culprits"], [])
+        self.assertEqual((r["status"], r["culprits"]), ("confirmed", [103]))
+        self.assertEqual(r["earlierFailures"], [101])
 
-    def test_unconfirmed_without_any_failure(self):
-        self.assertEqual(confirm({"s0": "pass"}, window(2))["status"], "unconfirmed")
+    def test_bisect_searches_after_the_latest_pass(self):
+        w = window(6)
+        results = {"s1": "fail", "s3": "pass", "s5": "fail"}
+        self.assertEqual(next_bisect(w, results), "s4")
+        results["s4"] = "pass"
+        self.assertIsNone(next_bisect(w, results))
+        self.assertEqual(confirm(results, w)["culprits"], [105])
+
+    def test_head_is_the_culprit_when_its_parent_passes(self):
+        self.assertEqual(confirm({"s0": "pass"}, window(2))["culprits"], [101])
+
+    def test_unconfirmed_when_the_head_failure_does_not_reproduce(self):
+        self.assertEqual(confirm({"s1": "pass"}, window(2))["status"], "unconfirmed")
 
 
 if __name__ == "__main__":

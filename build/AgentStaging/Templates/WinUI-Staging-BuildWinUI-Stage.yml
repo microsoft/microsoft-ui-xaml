@@ -49,6 +49,9 @@ parameters:
   # the traced PREfast rebuilds can exceed timeoutInMinutes before Finalize. The other jobs, including
   # Debug_x64, still run CodeQL. false (default) = CodeQL on every BuildMUX job.
   skipCodeQLOnReleaseX64: false
+  # Probe runs: build this staging commit's product sources with the current staging templates and tools
+  # (scripts\Use-ProbeSources.ps1). Empty = build the checked-out commit.
+  sourceSha: ''
 
 stages:
 - stage: ${{ parameters.stageName }}
@@ -224,6 +227,16 @@ stages:
       prereleaseTagMSBuildOption: $[replace(format('/p:ProductPrereleaseTag="{0}"', variables['VersionTag']), '/p:ProductPrereleaseTag=""', '')]
 
     steps:
+    - ${{ if ne(parameters.sourceSha, '') }}:
+      - task: PowerShell@2
+        displayName: 'Use the probed commit''s sources'
+        env:
+          PROBE_SHA: ${{ parameters.sourceSha }}
+        inputs:
+          targetType: filePath
+          filePath: build\AgentStaging\scripts\Use-ProbeSources.ps1
+          workingDirectory: $(Build.SourcesDirectory)
+
     # This is a temporarily workaround to avoid getting non-fatal "folder C:\__t\NativeCompilerPrefast not found"
     # errors from the Guardian PREfast task, which shouldn't even be run in the first place, because its pre-
     # requisite of isNative=true isn't met currently.
