@@ -27,7 +27,7 @@ BANDS = [
     [("trend", 4), ("promotion", 6)], [("incidents", 5), ("notifications", 5)], [("overrides", 10)], [("pools", 10)],
 ]
 LAYOUT = [(name, 0, 0, columns, 0) for band in BANDS for name, columns in band]  # section names; see layout()
-CELL_PX, GAP_PX, PAD_PX, CHAR_PX = 160, 10, 36, 7.4  # Azure DevOps grid cell, gap, widget padding, average glyph
+CELL_PX, GAP_PX, PAD_PX, CHAR_PX = 160, 10, 24, 6.6  # Azure DevOps grid cell, gap, widget padding, average glyph
 COLUMNS = [("waiting-on-review", "Waiting on review"), ("waiting-on-author", "Waiting on author"),
            ("merged-in-staging", "Merged in staging"), ("in-lkg", "Part of LKG"), ("promoted", "Promoted to main")]
 # Pipelines whose cron schedules the "Planned" section lists.
@@ -601,7 +601,7 @@ def estimate_height(markdown, columns):
         shares = [max(per_line * w / sum(weights), 3) for w in weights]
         for row in cells:
             lines = max(-(-len(cell) // int(shares[i])) if cell else 1 for i, cell in enumerate(row))
-            height += 13 + 21 * lines
+            height += 8 + 19 * lines
         table.clear()
 
     for line in markdown.splitlines():
@@ -612,15 +612,15 @@ def estimate_height(markdown, columns):
         flush()
         text = _visible(line.lstrip("#").strip())
         if line.startswith("# "):
-            height += 44 * max(1, -(-len(text) // int(per_line * 0.55)))
+            height += 36 * max(1, -(-len(text) // int(per_line * 0.55)))
         elif line.startswith("## "):
-            height += 36 * max(1, -(-len(text) // int(per_line * 0.7)))
+            height += 30 * max(1, -(-len(text) // int(per_line * 0.7)))
         elif line.startswith("### "):
-            height += 32
+            height += 26
         elif not text:
-            height += 8
+            height += 6
         else:
-            height += 21 * max(1, -(-len(text) // int(per_line))) + 8
+            height += 19 * max(1, -(-len(text) // int(per_line))) + 6
     flush()
     return height
 
