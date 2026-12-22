@@ -2579,6 +2579,147 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies that a selection made from an indicator's Opacity callback, as the selection animation starts or ends, keeps the only visible selection indicator.")]
+        public void VerifyIndicatorOpacityCallbackSelectionSurvivesSelectionAnimation()
+        {
+            if (!new UISettings().AnimationsEnabled)
+            {
+                Log.Result(TestResult.Skipped, "Selection indicator animations must be enabled to exercise their callbacks.");
+                return;
+            }
+
+            foreach (var (fromIncoming, clearsSelection) in new[] { (true, false), (true, true), (false, false), (false, true) })
+            {
+                Log.Comment($"FromIncoming={fromIncoming}, ClearsSelection={clearsSelection}");
+                var items = new ObservableCollection<Category> { NewCategory("First"), NewCategory("Second"), NewCategory("Third") };
+                var navView = SetupDataBoundNavigationView(items);
+                var redirectedItem = clearsSelection ? null : items[2];
+                Rectangle firstIndicator = null;
+                Rectangle secondIndicator = null;
+                Visual firstVisual = null;
+                Visual secondVisual = null;
+                bool redirected = false;
+
+                RunOnUIThread.Execute(() => navView.SelectedItem = items[0]);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    firstIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(navView.ContainerFromMenuItem(items[0]), "SelectionIndicator");
+                    secondIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(navView.ContainerFromMenuItem(items[1]), "SelectionIndicator");
+                    firstVisual = ElementCompositionPreview.GetElementVisual(firstIndicator);
+                    secondVisual = ElementCompositionPreview.GetElementVisual(secondIndicator);
+
+                    // The incoming indicator is lit when the animation starts, and the outgoing one is hidden when it ends.
+                    var indicator = fromIncoming ? secondIndicator : firstIndicator;
+                    indicator.RegisterPropertyChangedCallback(UIElement.OpacityProperty, (sender, dp) =>
+                    {
+                        if (!redirected && indicator.Opacity == (fromIncoming ? 1.0 : 0.0))
+                        {
+                            redirected = true;
+                            navView.SelectedItem = redirectedItem;
+                        }
+                    });
+                    navView.SelectedItem = items[1];
+                });
+
+                WaitForNoSelectionIndicator(navView, "First", "The first item should lose its selection indicator.");
+                WaitForNoSelectionIndicator(navView, "Second", "The item selected before the redirect should not keep its selection indicator.");
+                Verify.AreEqual(!clearsSelection, ItemHasSelectionIndicator(navView, "Third"), "Only the redirected selection should show an indicator.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(redirected, "The indicator's Opacity callback should have run.");
+                    Verify.AreEqual(redirectedItem, navView.SelectedItem);
+                    // XAML and the animation share the composition visual, so a leftover value there is visible even when UIElement.Opacity is 0.
+                    Verify.AreEqual(0.0f, firstVisual.Opacity);
+                    Verify.AreEqual(0.0f, secondVisual.Opacity);
+
+                    navView.SelectedItem = null;
+                });
+                IdleSynchronizer.Wait();
+                Verify.IsFalse(ItemHasSelectionIndicator(navView, "Third"), "The redirected item's indicator should still be tracked and hide with the selection.");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a selection indicator stays lit when the selection changes during its animation and the new selection shows the same indicator.")]
+        public void VerifySharedSelectionIndicatorStaysLitDuringAnimation()
+        {
+            if (!new UISettings().AnimationsEnabled)
+            {
+                Log.Result(TestResult.Skipped, "Selection indicator animations must be enabled to change the selection during one.");
+                return;
+            }
+
+            // A collapsed parent shows the indicator for itself and for its children.
+            foreach (var (selectsParent, fromOpacityCallback) in new[] { (false, false), (true, false), (false, true), (true, true) })
+            {
+                Log.Comment($"SelectsParent={selectsParent}, FromOpacityCallback={fromOpacityCallback}");
+                var navView = SetupNavigationView(NavigationViewPaneDisplayMode.Left);
+                NavigationViewItem parent = null;
+                NavigationViewItem other = null;
+                Rectangle parentIndicator = null;
+                bool changedAgain = false;
+                bool wasHidden = false;
+                var animationEnded = new ManualResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    parent = (NavigationViewItem)navView.MenuItems[0];
+                    parent.MenuItems.Add(new NavigationViewItem { Content = "First child" });
+                    parent.MenuItems.Add(new NavigationViewItem { Content = "Second child" });
+                    other = (NavigationViewItem)navView.MenuItems[1];
+                    navView.SelectedItem = other;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    void ChangeSelectionAgain()
+                    {
+                        changedAgain = true;
+                        navView.SelectedItem = selectsParent ? parent : parent.MenuItems[1];
+                    }
+
+                    parentIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(parent, "SelectionIndicator");
+                    parentIndicator.RegisterPropertyChangedCallback(UIElement.OpacityProperty, (sender, dp) =>
+                    {
+                        wasHidden |= changedAgain && parentIndicator.Opacity == 0.0;
+                        if (fromOpacityCallback && !changedAgain && parentIndicator.Opacity == 1.0)
+                        {
+                            ChangeSelectionAgain();
+                        }
+                    });
+
+                    var otherIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(other, "SelectionIndicator");
+                    otherIndicator.RegisterPropertyChangedCallback(UIElement.OpacityProperty, (sender, dp) =>
+                    {
+                        if (otherIndicator.Opacity == 0.0)
+                        {
+                            animationEnded.Set();
+                        }
+                    });
+
+                    navView.SelectedItem = parent.MenuItems[0];
+                    Verify.AreEqual(1.0, otherIndicator.Opacity, "The previous indicator stays lit while the animation runs.");
+                    if (!fromOpacityCallback)
+                    {
+                        ChangeSelectionAgain();
+                    }
+                });
+
+                Verify.IsTrue(animationEnded.WaitOne(TimeSpan.FromSeconds(5)), "The previous indicator should be hidden when the animation ends.");
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(changedAgain, "The selection should have changed during the animation.");
+                    Verify.IsFalse(wasHidden, "The parent's indicator should stay lit while the selection moves on.");
+                    Verify.AreEqual(1.0, parentIndicator.Opacity);
+                });
+            }
+        }
+
+        [TestMethod]
         public void VerifySelectionIndicatorVisualResetAfterAnimation()
         {
             if (!new UISettings().AnimationsEnabled)
