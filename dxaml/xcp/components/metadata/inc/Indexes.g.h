@@ -3240,6 +3240,7 @@ enum class KnownMethodIndex: UINT16
     VisualStateManager_GoToStateCore,
     VisualStateManager_RaiseCurrentStateChanging,
     VisualStateManager_RaiseCurrentStateChanged,
+    Window_GetWindow,
     Window_Activate,
     Window_Close,
     Window_SetTitleBar,

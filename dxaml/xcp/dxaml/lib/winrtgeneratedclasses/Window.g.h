@@ -179,10 +179,16 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::IWindowFactory
         , public ABI::Microsoft::UI::Xaml::IWindowStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::IWindowStaticsFeature_ExperimentalApi
+#endif
     {
         BEGIN_INTERFACE_MAP(WindowFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(WindowFactory, ABI::Microsoft::UI::Xaml::IWindowFactory)
             INTERFACE_ENTRY(WindowFactory, ABI::Microsoft::UI::Xaml::IWindowStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(WindowFactory, ABI::Microsoft::UI::Xaml::IWindowStaticsFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(WindowFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
@@ -203,11 +209,12 @@ namespace DirectUI
         
         
         
-
+        
 
         // Attached properties.
 
         // Static methods.
+        IFACEMETHOD(GetWindow)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_ ABI::Microsoft::UI::Xaml::IWindow** ppWindow) FEATURE_EXPERIMENTALAPI_OVERRIDE;
 
         // Static events.
 
@@ -226,5 +233,6 @@ namespace DirectUI
          _Check_return_ HRESULT get_CurrentImpl(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IWindow** ppValue); 
 
         // Customized static  methods.
+         _Check_return_ HRESULT GetWindowImpl(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_ ABI::Microsoft::UI::Xaml::IWindow** ppWindow); 
     };
 }

@@ -77,6 +77,103 @@ _Check_return_ HRESULT WindowFactory::get_CurrentImpl(_Outptr_result_maybenull_ 
     RRETURN(spRetVal.CopyTo(pValue));
 }
 
+_Check_return_ HRESULT WindowFactory::GetWindowImpl(
+    _In_ xaml::IDependencyObject* pElement,
+    _Outptr_ xaml::IWindow** ppWindow)
+{
+    *ppWindow = nullptr;
+    IFCPTR_RETURN(pElement);
+
+    // If the passed DependencyObject is itself a Window, return it directly.
+    ctl::ComPtr<xaml::IWindow> spWindow;
+    if (SUCCEEDED(pElement->QueryInterface(IID_PPV_ARGS(&spWindow))))
+    {
+        *ppWindow = spWindow.Detach();
+        return S_OK;
+    }
+
+    DXamlCore* pCore = DXamlCore::GetCurrent();
+    if (!pCore)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<DependencyObject> spDO;
+    IFC_RETURN(ctl::do_query_interface(spDO, pElement));
+
+    VisualTree* visualTree = VisualTree::GetForElementNoRef(spDO->GetHandle());
+    if (!visualTree)
+    {
+        return S_OK;
+    }
+
+    CContentRoot* contentRoot = visualTree->GetContentRootNoRef();
+    if (!contentRoot)
+    {
+        return S_OK;
+    }
+
+    FrameworkApplication* pApp = FrameworkApplication::GetCurrentNoRef();
+    if (pApp && pApp->GetAppPolicyWindowingModel() == AppPolicyWindowingModel_Universal)
+    {
+        if (Window* pUwpWindow = pCore->GetUwpWindowNoRef())
+        {
+            ctl::ComPtr<xaml::IWindow> spUwpWindow(pUwpWindow);
+            *ppWindow = spUwpWindow.Detach();
+        }
+        return S_OK;
+    }
+
+    // Only elements hosted in a DesktopWindowXamlSource can belong to a desktop Window.
+    if (auto xamlIsland = contentRoot->GetXamlIslandRootNoRef())
+    {
+        if (!xamlIsland->GetDesktopContentBridgeNoRef())
+        {
+            return S_OK;
+        }
+    }
+
+    ctl::ComPtr<XamlRoot> spXamlRoot = XamlRoot::GetImplementationForElementStatic(spDO.Get());
+    if (!spXamlRoot)
+    {
+        return S_OK;
+    }
+
+    HWND xamlHwnd = nullptr;
+    IFC_RETURN(spXamlRoot->get_HostWindow(&xamlHwnd));
+    if (!xamlHwnd)
+    {
+        return S_OK;
+    }
+
+    Window* pWindowNoRef = nullptr;
+    if (HWND parentHwnd = ::GetParent(xamlHwnd))
+    {
+        const auto iter = pCore->m_handleToDesktopWindowMap.find(parentHwnd);
+        if (iter != pCore->m_handleToDesktopWindowMap.end())
+        {
+            pWindowNoRef = iter->second;
+        }
+    }
+
+    if (!pWindowNoRef)
+    {
+        const auto iter = pCore->m_handleToDesktopWindowMap.find(xamlHwnd);
+        if (iter != pCore->m_handleToDesktopWindowMap.end())
+        {
+            pWindowNoRef = iter->second;
+        }
+    }
+
+    if (pWindowNoRef)
+    {
+        ctl::ComPtr<xaml::IWindow> spFoundWindow(pWindowNoRef);
+        *ppWindow = spFoundWindow.Detach();
+    }
+
+    return S_OK;
+}
+
 // ----------------------------------------------------------------------
 //                               IWindow
 // ----------------------------------------------------------------------

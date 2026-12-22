@@ -3448,6 +3448,14 @@ namespace Microsoft.UI.Xaml
             private set;
         }
 
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [ReturnTypeParameterName("window")]
+        public static Microsoft.UI.Xaml.Window GetWindow(Microsoft.UI.Xaml.DependencyObject element)
+        {
+            return default(Microsoft.UI.Xaml.Window);
+        }
+
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
         [PropertyKind(PropertyKind.PropertyOnly)]
         [Version(2)]
