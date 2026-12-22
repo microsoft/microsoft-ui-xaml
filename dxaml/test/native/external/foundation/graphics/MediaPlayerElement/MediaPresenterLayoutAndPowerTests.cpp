@@ -647,5 +647,105 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             DoAndWaitForPlaybackState(scene.player, wmpb::MediaPlaybackState::Paused, [&]() { scene.player->Pause(); });
             VerifyPowerFlags(observedFlags, false, L"Paused in full window");
         }
+
+        //------------------------------------------------------------------------
+        // Test case: presenter preserves a caller's NormalizedSourceRect before open
+        // and still resets its own UniformToFill crop
+        //------------------------------------------------------------------------
+        void MediaPresenterLayoutAndPowerTests::NormalizedSourceRectPreservedBeforeOpenAndResetAfterUniformToFill()
+        {
+            TestCleanupWrapper cleanup;
+            PresenterScene scene;
+
+            const wf::Rect zoomRect(0.25f, 0.25f, 0.75f, 0.75f);
+            const wf::Rect fullRect(0.0f, 0.0f, 1.0f, 1.0f);
+            const wf::Rect croppedRect(0.25f, 0.0f, 0.5f, 1.0f);
+
+            auto rectMatches = [](const wf::Rect& actual, const wf::Rect& expected)
+            {
+                return std::abs(actual.X - expected.X) < 1e-4f &&
+                    std::abs(actual.Y - expected.Y) < 1e-4f &&
+                    std::abs(actual.Width - expected.Width) < 1e-4f &&
+                    std::abs(actual.Height - expected.Height) < 1e-4f;
+            };
+
+            auto waitForSourceRect = [&](const wf::Rect& expected, const wchar_t* what)
+            {
+                wf::Rect actual{};
+                const bool matched = WaitForUICondition([&]()
+                {
+                    actual = scene.player->PlaybackSession->NormalizedSourceRect;
+                    return rectMatches(actual, expected);
+                }, c_mediaTimeout);
+                VERIFY_IS_TRUE(matched, WEX::Common::String().Format(
+                    L"%s: expected NormalizedSourceRect (%.3f,%.3f,%.3f,%.3f), actual (%.3f,%.3f,%.3f,%.3f)",
+                    what,
+                    expected.X, expected.Y, expected.Width, expected.Height,
+                    actual.X, actual.Y, actual.Width, actual.Height));
+            };
+
+            TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
+
+            RunOnUIThread([&]()
+            {
+                scene.root = ref new xaml_controls::Grid();
+                scene.player = ref new wmpb::MediaPlayer();
+                scene.player->AutoPlay = false;
+                scene.player->PlaybackSession->NormalizedSourceRect = zoomRect;
+
+                scene.presenter = ref new xaml_controls::MediaPlayerPresenter();
+                scene.presenter->Width = static_cast<double>(c_videoHeight);
+                scene.presenter->Height = static_cast<double>(c_videoHeight);
+                scene.presenter->Stretch = xaml_media::Stretch::Uniform;
+                scene.presenter->MediaPlayer = scene.player;
+
+                scene.root->Children->Append(scene.presenter);
+                TestServices::WindowHelper->WindowContent = scene.root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"Open a 128x64 video under Stretch=Uniform after setting NormalizedSourceRect.");
+            OpenAndWait(scene.player, [&]() { scene.player->Source = CreateNv12Item(c_videoWidth, c_videoHeight, 10 * c_hnsPerSecond); });
+            VERIFY_IS_TRUE(WaitForUICondition([&]()
+            {
+                return scene.player->PlaybackSession->PlaybackState == wmpb::MediaPlaybackState::Paused &&
+                    scene.player->PlaybackSession->NaturalVideoWidth == c_videoWidth &&
+                    scene.player->PlaybackSession->NaturalVideoHeight == c_videoHeight;
+            }, c_mediaTimeout), L"Precondition: first video is paused with natural size 128x64");
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::WindowHelper->SynchronouslyTickUIThread(3);
+
+            wf::Rect actualAfterOpen{};
+            RunOnUIThread([&]() { actualAfterOpen = scene.player->PlaybackSession->NormalizedSourceRect; });
+            VERIFY_IS_TRUE(rectMatches(actualAfterOpen, zoomRect), WEX::Common::String().Format(
+                L"Stretch=Uniform preserves caller NormalizedSourceRect on first presentation: expected (%.3f,%.3f,%.3f,%.3f), actual (%.3f,%.3f,%.3f,%.3f)",
+                zoomRect.X, zoomRect.Y, zoomRect.Width, zoomRect.Height,
+                actualAfterOpen.X, actualAfterOpen.Y, actualAfterOpen.Width, actualAfterOpen.Height));
+
+            LOG_OUTPUT(L"Switch to Stretch=UniformToFill: 128x64 video in 64x64 presenter crops horizontally.");
+            RunOnUIThread([&]() { scene.presenter->Stretch = xaml_media::Stretch::UniformToFill; });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForSourceRect(croppedRect, L"UniformToFill crops 128x64 video in 64x64 presenter");
+
+            LOG_OUTPUT(L"Switch back to Stretch=Uniform: presenter resets its UniformToFill crop to full frame.");
+            RunOnUIThread([&]() { scene.presenter->Stretch = xaml_media::Stretch::Uniform; });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForSourceRect(fullRect, L"Switching UniformToFill back to Uniform resets NormalizedSourceRect");
+
+            LOG_OUTPUT(L"Re-apply UniformToFill and switch Source on the same MediaPlayer to a 64x64 video.");
+            RunOnUIThread([&]() { scene.presenter->Stretch = xaml_media::Stretch::UniformToFill; });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForSourceRect(croppedRect, L"UniformToFill re-crops 128x64 video");
+
+            OpenAndWait(scene.player, [&]() { scene.player->Source = CreateNv12Item(c_videoHeight, c_videoHeight, 10 * c_hnsPerSecond); });
+            VERIFY_IS_TRUE(WaitForUICondition([&]()
+            {
+                return scene.player->PlaybackSession->PlaybackState == wmpb::MediaPlaybackState::Paused &&
+                    scene.player->PlaybackSession->NaturalVideoWidth == c_videoHeight &&
+                    scene.player->PlaybackSession->NaturalVideoHeight == c_videoHeight;
+            }, c_mediaTimeout), L"Precondition: second video is paused with natural size 64x64");
+            TestServices::WindowHelper->WaitForIdle();
+            waitForSourceRect(fullRect, L"Switching Source on the same MediaPlayer to an uncropped 64x64 video resets prior UniformToFill crop");
+        }
     } } }
 } } } }

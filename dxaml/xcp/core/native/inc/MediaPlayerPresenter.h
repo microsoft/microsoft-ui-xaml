@@ -25,7 +25,7 @@ public:
         m_suspended(false),
         m_hasFirstFrameBasedOnState(false),
         m_previousDestSize({}),
-        m_previousNormalizedRect({})
+        m_previousNormalizedRect(c_defaultNormalizedSourceRect)
     {
         m_requiresThreadSafeAddRefRelease = true;
 
@@ -187,6 +187,8 @@ private:
     XRECT m_destinationRect;
     CMILMatrix m_stretchTransform;
     XRECTF m_stretchClip;
+
+    static constexpr wf::Rect c_defaultNormalizedSourceRect = { 0.0f, 0.0f, 1.0f, 1.0f };
 
     XUINT32 m_nNaturalVideoHeight;
     XUINT32 m_nNaturalVideoWidth;

@@ -38,10 +38,11 @@ CMediaPlayerPresenter::UpdateMediaPlayer()
 {
     IFC_RETURN(RemoveEventRegistrations());
 
+    ctl::ComPtr<wmp::IMediaPlayer> spPreviousMediaPlayer = m_spMediaPlayer;
+
     m_hasFirstFrameBasedOnState = false;
     m_spPlaybackSession.Reset();
     m_spMediaPlaybackList.Reset();
-    m_previousNormalizedRect = {};
     m_previousDestSize = {};
     ResetNaturalVideoSize();
 
@@ -51,6 +52,15 @@ CMediaPlayerPresenter::UpdateMediaPlayer()
     ctl::ComPtr<IInspectable> spValue;
     IFC_RETURN(DirectUI::CValueBoxer::UnboxObjectValue(&value, pDP->GetPropertyType(), &spValue));
     IFC_RETURN(spValue.As(&m_spMediaPlayer));
+
+    // Only reset the tracked source rect when switching MediaPlayer instances. Keeping the default
+    // full-frame rect prevents the first Uniform/Fill/None presentation from overwriting a caller's
+    // NormalizedSourceRect, while preserving a prior UniformToFill crop across Source changes on the
+    // same player ensures a subsequent uncropped video resets NormalizedSourceRect back to (0,0,1,1).
+    if (!ctl::are_equal(spPreviousMediaPlayer.Get(), m_spMediaPlayer.Get()))
+    {
+        m_previousNormalizedRect = c_defaultNormalizedSourceRect;
+    }
 
     if (m_spMediaPlayer.Get())
     {
