@@ -166,8 +166,15 @@ namespace
         }
 
         ctl::ComPtr<wfc::IIterable<IInspectable*>> iterable;
-        IFC_RETURN(errorInfo->GetErrors(
-            wrl_wrappers::HStringReference(propertyName.c_str(), static_cast<UINT32>(propertyName.size())).Get(), &iterable));
+        const HRESULT hr = errorInfo->GetErrors(
+            wrl_wrappers::HStringReference(propertyName.c_str(), static_cast<UINT32>(propertyName.size())).Get(), &iterable);
+        if (hr == E_POINTER)
+        {
+            // Many .NET models return null when there are no errors. The .NET projection fails with this result then.
+            IGNOREHR(ErrorHelper::ClearError());
+            return S_OK;
+        }
+        IFC_RETURN(hr);
         if (iterable)
         {
             ctl::ComPtr<wfc::IIterator<IInspectable*>> iterator;
@@ -207,13 +214,77 @@ namespace
         }
     }
 
-    // The message of the exception behind a failed call into the app. Call this before the error is cleared.
-    _Check_return_ HRESULT GetExceptionMessage(HRESULT exception, _Out_ HSTRING* message)
+    _Check_return_ HRESULT TryGetCustomPropertyValue(
+        _In_ IInspectable* object,
+        _In_ const wrl_wrappers::HStringReference& name,
+        _Outptr_result_maybenull_ IInspectable** value)
     {
+        ctl::ComPtr<xaml_data::ICustomProperty> property;
+        auto provider = ctl::query_interface_cast<xaml_data::ICustomPropertyProvider>(object);
+        *value = nullptr;
+        if (provider)
+        {
+            IFC_RETURN(provider->GetCustomProperty(name.Get(), &property));
+        }
+        if (property)
+        {
+            IFC_RETURN(property->GetValue(object, value));
+        }
+        return S_OK;
+    }
+
+    // .NET sets properties through reflection, which wraps what the setter throws in a TargetInvocationException. Get the
+    // app's exception, as WPF does.
+    _Check_return_ HRESULT TryUnwrapException(_In_ ErrorInfo& errorInfo, _Inout_ HRESULT* exception, _Inout_ HSTRING* message)
+    {
+        ctl::ComPtr<ILanguageExceptionErrorInfo> languageErrorInfo;
+        ctl::ComPtr<IUnknown> wrapper;
+        if (errorInfo.HasRestrictedErrorInfo()
+            && SUCCEEDED(errorInfo.GetRestrictedErrorInfoNoRef()->QueryInterface(IID_PPV_ARGS(&languageErrorInfo))))
+        {
+            IFC_RETURN(languageErrorInfo->GetLanguageException(&wrapper));
+        }
+
+        auto wrapperObject = wrapper ? ctl::query_interface_cast<IInspectable>(wrapper.Get()) : nullptr;
+        ctl::ComPtr<IInspectable> innerException;
+        if (wrapperObject)
+        {
+            IFC_RETURN(TryGetCustomPropertyValue(wrapperObject.Get(), wrl_wrappers::HStringReference(L"InnerException"), &innerException));
+        }
+        if (innerException)
+        {
+            ctl::ComPtr<IInspectable> innerMessage;
+            ctl::ComPtr<IInspectable> innerResult;
+            IFC_RETURN(TryGetCustomPropertyValue(innerException.Get(), wrl_wrappers::HStringReference(L"Message"), &innerMessage));
+            IFC_RETURN(TryGetCustomPropertyValue(innerException.Get(), wrl_wrappers::HStringReference(L"HResult"), &innerResult));
+            if (innerMessage && innerResult)
+            {
+                INT result = S_OK;
+                IFC_RETURN(ctl::do_get_value(result, innerResult.Get()));
+                IFC_RETURN(ctl::do_get_value(*message, innerMessage.Get()));
+                *exception = result;
+            }
+        }
+        return S_OK;
+    }
+
+    // The message of the exception behind a failed call into the app. Call this before the error is cleared.
+    _Check_return_ HRESULT GetExceptionMessage(_Inout_ HRESULT* exception, _Out_ HSTRING* message)
+    {
+        constexpr HRESULT targetInvocation = static_cast<HRESULT>(0x80131604); // COR_E_TARGETINVOCATION
         ErrorInfo errorInfo;
         xstring_ptr text;
         IFC_RETURN(errorInfo.GetFromThread());
-        IFC_RETURN(ErrorHelper::GetBestErrorMessage(errorInfo, exception, &text));
+        *message = nullptr;
+        if (*exception == targetInvocation)
+        {
+            IGNOREHR(TryUnwrapException(errorInfo, exception, message));
+            if (*message)
+            {
+                return S_OK;
+            }
+        }
+        IFC_RETURN(ErrorHelper::GetBestErrorMessage(errorInfo, *exception, &text));
         IFC_RETURN(wrl_wrappers::HStringReference(text.GetBuffer(), text.GetCount()).CopyTo(message));
         return S_OK;
     }
@@ -523,7 +594,7 @@ _Check_return_ HRESULT BindingExpression::ReportUpdateResult(HRESULT result)
     {
         wrl_wrappers::HString message;
         ctl::ComPtr<IInspectable> content;
-        IFC_RETURN(GetExceptionMessage(result, message.GetAddressOf()));
+        IFC_RETURN(GetExceptionMessage(&result, message.GetAddressOf()));
         IFC_RETURN(PropertyValue::CreateFromString(message.Get(), &content));
         IFC_RETURN(ValidationError::Create(content.Get(), ctl::iinspectable_cast(this), result, &error));
     }

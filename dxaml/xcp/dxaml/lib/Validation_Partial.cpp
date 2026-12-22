@@ -193,8 +193,9 @@ _Check_return_ HRESULT Validation::RemoveError(_In_ DependencyObject* target, _I
     if (size == 1)
     {
         // Drop the collection instead of emptying it, so that bindings to an error see one change, not two.
-        IFC_RETURN(target->ClearValueByKnownIndex(KnownPropertyIndex::Validation_HasError));
-        IFC_RETURN(target->ClearValueByKnownIndex(KnownPropertyIndex::Validation_Errors));
+        // The core object does the clearing, because these properties are read-only for apps.
+        IFC_RETURN(target->GetHandle()->ClearValueByIndex(KnownPropertyIndex::Validation_HasError));
+        IFC_RETURN(target->GetHandle()->ClearValueByIndex(KnownPropertyIndex::Validation_Errors));
     }
     else
     {

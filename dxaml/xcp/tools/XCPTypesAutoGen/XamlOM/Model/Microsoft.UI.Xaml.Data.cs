@@ -1186,7 +1186,7 @@ namespace Microsoft.UI.Xaml.Data
         }
 
         [FactoryMethodName("CreateInstance")]
-        public DataErrorsChangedEventArgs(Windows.Foundation.String name) { }
+        public DataErrorsChangedEventArgs([Optional] Windows.Foundation.String name) { }
     }
 
     [DXamlIdlGroup("coretypes2")]
