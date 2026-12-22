@@ -138,7 +138,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static WeakReference AttachAndDetachRadioButtonsInGrid(XamlControls.Panel host, params XamlControls.RadioButton[] buttons)
+        private static XamlControls.Grid AttachAndDetachRadioButtonsInGrid(XamlControls.Panel host, params XamlControls.RadioButton[] buttons)
         {
             var root = new XamlControls.Grid();
             foreach (var button in buttons)
@@ -149,7 +149,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls
             host.UpdateLayout();
             host.Children.Remove(root);
             host.UpdateLayout();
-            return new WeakReference(root);
+            return root;
         }
 
         [TestMethod]
@@ -179,6 +179,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls
                 {
                     XamlControls.RadioButton button1 = null;
                     XamlControls.RadioButton button2 = null;
+                    XamlControls.Grid root = null;
                     WeakReference rootRef = null;
 
                     UIExecutor.Execute(() =>
@@ -197,18 +198,22 @@ namespace Microsoft.UI.Xaml.Tests.Controls
                                 button2.GroupName = testCase.GroupName;
                             }
                             button2.IsChecked = true;
-                            rootRef = AttachAndDetachRadioButtonsInGrid(host, button1, button2);
+                            root = AttachAndDetachRadioButtonsInGrid(host, button1, button2);
                         }
                         else
                         {
-                            rootRef = AttachAndDetachRadioButtonsInGrid(host, button1);
+                            root = AttachAndDetachRadioButtonsInGrid(host, button1);
                         }
+                        rootRef = new WeakReference(root);
                     });
 
+                    // Keep the root alive until the check below. If an automatic GC collected it during this
+                    // wait, the UI thread could clean it up first and leave the buttons without a parent.
                     TestServices.WindowHelper.WaitForIdle();
 
                     if (testCase.SecondGc)
                     {
+                        root = null;
                         for (int attempt = 0; attempt < 10 && rootRef.IsAlive; attempt++)
                         {
                             GC.Collect();
@@ -225,6 +230,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls
                     {
                         if (!testCase.SecondGc)
                         {
+                            root = null;
                             for (int attempt = 0; attempt < 10 && rootRef.IsAlive; attempt++)
                             {
                                 GC.Collect();

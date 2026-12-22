@@ -413,7 +413,8 @@ RadioButton::UpdateRadioButtonGroup()
     // TryGetOrCreatePeer creates the peer when it has never existed (or is stateless/resurrectable),
     // and returns S_OK with a null peer when a detached parent's managed peer was already
     // garbage-collected; in that case no managed handler can observe DataContextChanged, so
-    // re-querying is skipped. When a peer is created, re-query and bail out if the handler detached us.
+    // re-querying is skipped. When a peer is created, GetGroupName and GetParentForGroup are
+    // called a second time to make sure their results are still valid.
     {
         ctl::ComPtr<DependencyObject> dxamlPeer;
 
@@ -425,10 +426,6 @@ RadioButton::UpdateRadioButtonGroup()
             {
                 IFC_RETURN(GetGroupName(&groupNameExists, &groupName));
                 IFC_RETURN(GetParentForGroup(groupNameExists, this, spParent.ReleaseAndGetAddressOf()));
-                if (!spParent)
-                {
-                    return S_OK;
-                }
             }
         }
     }
