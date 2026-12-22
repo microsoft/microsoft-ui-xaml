@@ -1,0 +1,22 @@
+namespace MU_XC_NAMESPACE
+{
+
+[MUX_PREVIEW]
+[webhosthidden]
+[MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+[MUX_PROPERTY_CHANGED_CALLBACK_METHODNAME("OnPropertyChanged")]
+unsealed runtimeclass UniformGrid : Microsoft.UI.Xaml.Controls.Panel
+{
+    UniformGrid();
+
+    Int32 Rows;
+    static Microsoft.UI.Xaml.DependencyProperty RowsProperty{ get; };
+
+    Int32 Columns;
+    static Microsoft.UI.Xaml.DependencyProperty ColumnsProperty{ get; };
+
+    Int32 FirstColumn;
+    static Microsoft.UI.Xaml.DependencyProperty FirstColumnProperty{ get; };
+}
+
+}

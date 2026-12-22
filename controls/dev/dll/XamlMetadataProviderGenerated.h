@@ -7694,6 +7694,34 @@ Entry c_typeEntries[] =
     },
     {
         /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.UniformGrid",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make_self<XamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.UniformGrid",
+                /* Arg 2 - BaseTypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.Panel",
+                /* Arg 3 - Activator func */ 
+                (std::function<winrt::IInspectable()>)[](){ return ActivateInstanceWithFactory<winrt::IUniformGridFactory>(L"Microsoft.UI.Xaml.Controls.UniformGrid"); },
+                /* Arg 4 - Populate properties func */ 
+                (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
+                {
+                    winrt::IUniformGridStatics statics = GetFactory<winrt::IUniformGridStatics>(L"Microsoft.UI.Xaml.Controls.UniformGrid");
+                    {
+                        xamlType.AddDPMember(L"Columns", L"Int32", statics.ColumnsProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"FirstColumn", L"Int32", statics.FirstColumnProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"Rows", L"Int32", statics.RowsProperty(), false /* isContent */);
+                    }
+
+                });
+
+            return static_cast<winrt::IXamlType>(*xamlType);
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
         L"Microsoft.UI.Xaml.Controls.UniformGridLayout",
         /* Arg2 CreateXamlTypeCallback */ 
         []()
@@ -9413,6 +9441,7 @@ std::wstring_view c_knownNamespacePrefixes[] =
 #include "TreeViewItemTemplateSettings.properties.h"
 #include "TreeViewNode.properties.h"
 #include "TwoPaneView.properties.h"
+#include "UniformGrid.properties.h"
 #include "UniformGridLayout.properties.h"
 #include "WebView2.properties.h"
 #include "WrapPanel.properties.h"
@@ -9523,6 +9552,7 @@ void ClearTypeProperties()
     TreeViewItemTemplateSettingsProperties::ClearProperties();
     TreeViewNodeProperties::ClearProperties();
     TwoPaneViewProperties::ClearProperties();
+    UniformGridProperties::ClearProperties();
     UniformGridLayoutProperties::ClearProperties();
     WebView2Properties::ClearProperties();
     WrapPanelProperties::ClearProperties();
