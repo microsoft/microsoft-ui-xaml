@@ -1816,34 +1816,45 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             }
         }
 
-        // Scenario: a repeater without cache in a viewport of 300 DIPs. Its layout realizes the items in the realization
-        //           rectangle, and its origin moves in three ways: back to 0 after two measures at -40, through three positions
-        //           without an end, and depending on the first realized item, like an estimated origin. The shifts are handled
-        //           once in LayoutUpdated and once in EffectiveViewportChanged.
-        // Expected: the layout settles, and all items in the viewport exist.
-        // A failure means: a layout cycle error, or blank space where items should be.
+        // Scenario: a repeater without cache in a viewport of 300 DIPs, at its top or 20 DIPs below it. Its layout realizes the
+        //           items in the realization rectangle. Its origin moves back and forth, also far away and without an end, or it
+        //           moves in ten steps in one direction. The shifts are handled once in LayoutUpdated and once in
+        //           EffectiveViewportChanged.
+        // Expected: the layout settles, all items in the viewport exist, and the realization rectangle stays small. The origin
+        //           that moves in one direction gets to its end. Only if the origin never stops moving far away and back, the
+        //           last measure can be one with the other window.
+        // A failure means: a layout cycle error, blank space where items should be, or far too many realized items.
         [TestMethod]
         [TestProperty("Description", "Verifies that all visible items are realized after the layout origin has moved back and forth.")]
         public void AllVisibleItemsAreRealizedAfterLayoutOriginMovesBackAndForth()
         {
+            const int itemCount = 100;
             const double itemHeight = 20.0;
-            const double firstItemTop = -100.0;
+            const double firstItemTop = -500.0;
             const int maximumMeasures = 40;
+            const double farAway = -1000000.0;
+            const double end = -400.0;
+            const string tenSteps = "in ten steps to the end";
+            const string farAwayWithoutEnd = "far away and back without an end";
             var threePositions = new[] { -40.0, 40.0, 0.0 };
             var getOrigin = new Dictionary<string, Func<int, double, double>>
             {
                 ["back to 0 after two measures"] = (measure, windowTop) => measure <= 2 ? -40.0 : 0.0,
                 ["three positions without an end"] = (measure, windowTop) => threePositions[(measure - 1) % threePositions.Length],
                 ["depends on the first realized item"] = (measure, windowTop) => windowTop >= -10.0 ? -40.0 : 0.0,
+                [tenSteps] = (measure, windowTop) => Math.Max(measure * end / 10.0, end),
+                ["far away and back to 0 after two measures"] = (measure, windowTop) => measure <= 2 ? farAway : 0.0,
+                [farAwayWithoutEnd] = (measure, windowTop) => measure % 2 == 1 ? farAway : 0.0,
             };
 
             foreach (string origins in getOrigin.Keys)
             {
-                foreach (bool raiseViewportEvents in new[] { false, true })
+                foreach (var (raiseViewportEvents, inset) in new[] { (false, 0.0), (false, 20.0), (true, 0.0), (true, 20.0) })
                 {
                     int measures = 0;
                     int viewportEvents = 0;
                     double origin = 0.0;
+                    double largestWindowHeight = 0.0;
 
                     RunOnUIThread.Execute(() =>
                     {
@@ -1858,6 +1869,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                                 if (window.Width > 0 && window.Height > 0)
                                 {
                                     measures++;
+                                    largestWindowHeight = Math.Max(largestWindowHeight, window.Height);
                                     for (int i = 0; i < context.ItemCount; i++)
                                     {
                                         if (GetTop(i) < window.Bottom && GetTop(i) + itemHeight > window.Top)
@@ -1867,7 +1879,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                                         }
                                     }
                                     // The origin stays where it is after some measures, so that a cycle fails this test instead of ending the test process.
-                                    origin = measures < maximumMeasures ? getOrigin[origins](measures, window.Top) : origin;
+                                    origin = measures < maximumMeasures ? getOrigin[origins](measures, window.Top + inset) : origin;
                                     context.LayoutOrigin = new Point(0, origin);
                                 }
                                 // Growing past the right viewport edge and back raises EffectiveViewportChanged after each measure although the viewport does not move.
@@ -1887,10 +1899,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                             HorizontalCacheLength = 0,
                             VerticalCacheLength = 0,
                             Layout = layout,
-                            ItemsSource = Enumerable.Range(0, 50).Select(i => $"Item {i}").ToList(),
+                            ItemsSource = Enumerable.Range(0, itemCount).Select(i => $"Item {i}").ToList(),
                             HorizontalAlignment = HorizontalAlignment.Left,
                             VerticalAlignment = VerticalAlignment.Top,
-                            Margin = new Thickness(20, 0, 0, 0),
+                            Margin = new Thickness(20, inset, 0, 0),
                         };
                         repeater.EffectiveViewportChanged += (_, _) => viewportEvents++;
                         var panel = new Grid { Width = 700, Height = 700 };
@@ -1898,16 +1910,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
                         Content.UpdateLayout();
 
-                        string variant = $"{origins}, raiseViewportEvents={raiseViewportEvents}, {measures} measures, {viewportEvents} viewport events";
-                        Verify.AreEqual(raiseViewportEvents, viewportEvents > 2,
+                        string variant = $"{origins}, raiseViewportEvents={raiseViewportEvents}, inset={inset}, {measures} measures, {viewportEvents} viewport events";
+                        Verify.AreEqual(raiseViewportEvents, viewportEvents > 1,
                             $"EffectiveViewportChanged must follow the measures only when requested ({variant}).");
                         Verify.IsGreaterThan(measures, 1, $"The first shift must get its follow-up measure ({variant}).");
                         Verify.IsLessThan(measures, maximumMeasures, $"The layout must settle ({variant}).");
+                        Verify.IsLessThanOrEqual(largestWindowHeight, 4 * 300.0 + 1.0, $"The realization rectangle must stay small ({variant}).");
+                        if (origins == tenSteps)
+                        {
+                            Verify.AreEqual(end, origin, $"An origin that moves in one direction must get to its end ({variant}).");
+                        }
 
-                        var missingItems = Enumerable.Range(0, 50).Where(i =>
-                            GetTop(i) < origin + 300.0 && GetTop(i) + itemHeight > origin && repeater.TryGetElement(i) == null).ToList();
-                        Verify.AreEqual(0, missingItems.Count,
-                            $"All items from {origin} to {origin + 300.0} must be realized, but {string.Join(", ", missingItems)} are missing ({variant}).");
+                        // An inset repeater pretends to its layout that the scroller made the shift, so the layout uses another window there.
+                        if (inset == 0.0 && origins != farAwayWithoutEnd)
+                        {
+                            var missingItems = Enumerable.Range(0, itemCount).Where(i =>
+                                GetTop(i) < origin + 300.0 && GetTop(i) + itemHeight > origin && repeater.TryGetElement(i) == null).ToList();
+                            Verify.AreEqual(0, missingItems.Count,
+                                $"All items from {origin} to {origin + 300.0} must be realized, but {string.Join(", ", missingItems)} are missing ({variant}).");
+                        }
                     });
                 }
             }

@@ -61,6 +61,7 @@ private:
     void ResetExpectedViewportShift();
     void ResetPendingViewportShift();
     void ResetUnshiftableShift();
+    void ResetLayoutCycleDetection();
     void ResetLastScrollPresenterViewChangeCorrelationId();
 
     void OnCacheBuildActionCompleted();
@@ -84,7 +85,7 @@ private:
     void TryInvalidateMeasure();
     void UnregisterScrollAnchorCandidates(winrt::UIElement const& exceptionElement, bool registerAsPreparedAndArrangedElements);
     winrt::Rect GetLayoutVisibleWindowDiscardAnchor() const;
-    bool NeedsMeasureAfterShift(bool isNewShift);
+    bool NeedsMeasureAfterShift(const winrt::Point& shift, bool isNewShift);
     bool IsVisibleWindowRealized() const;
     std::pair<bool, bool> CanDropUnshiftableShift() const;
     void DropUnshiftableShift(bool dropX, bool dropY);
@@ -146,12 +147,14 @@ private:
     // reconciles m_unshiftableShift even when pre-existing compensation shares the reversal's sign.
     winrt::Point m_lastUnshiftableShiftContribution{};
 
-    // Number of shifts in the current layout sequence that the scroller did not make.
-    int m_unfulfilledShiftCount{};
+    // Last shift on each axis in the current layout sequence that the scroller did not make, and how often these
+    // shifts changed their direction.
+    winrt::Point m_lastShift{};
+    int m_shiftDirectionChangeCount{};
 
     // Set when the current layout sequence turns out to be a cycle. From then on the layout is only measured
-    // again if visible items are missing, and it also keeps the items of the previous realization window. So
-    // the sequence ends, with all visible items, wherever the layout origin stops.
+    // again if visible items are missing, and it also keeps the items of the previous realization window if that
+    // is not too far away. So the sequence ends, with all visible items, wherever the layout origin stops.
     bool m_isEndingLayoutCycle{};
 
     int m_lastScrollPresenterViewChangeCorrelationId{ -1 };

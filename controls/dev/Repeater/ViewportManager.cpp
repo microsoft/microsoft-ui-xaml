@@ -21,9 +21,13 @@ constexpr float ViewportRoundingTolerance = 0.01f;
 // extent oscillations on a stationary viewport axis.
 constexpr float PendingViewportShiftTolerance = 1.0f;
 
-// Number of shifts in one layout sequence that the scroller may leave unfulfilled. After that the sequence is
-// treated as a cycle, even if no shift undoes the one before it.
-constexpr int MaximumUnfulfilledShiftCount = 8;
+// Number of times the layout origin may change its direction in one layout sequence without the scroller following it. After
+// that the sequence is treated as a cycle, even if no shift undoes the one before it exactly. An origin that moves in one
+// direction gets to its end, no matter how many measures that takes.
+constexpr int MaximumShiftDirectionChangeCount = 8;
+
+// How large the realization window may get, compared to its normal size, when it also keeps the items of the last window.
+constexpr float MaximumMergedWindowScale = 4.0f;
 
 namespace
 {
@@ -197,12 +201,16 @@ winrt::Rect ViewportManager::GetLayoutRealizationWindow() const
     const winrt::Rect& lastWindow = m_lastLayoutRealizationWindow;
     if (m_isEndingLayoutCycle && lastWindow.Width > 0.0f && lastWindow.Height > 0.0f)
     {
-        const float right = std::max(realizationWindow.X + realizationWindow.Width, lastWindow.X + lastWindow.Width);
-        const float bottom = std::max(realizationWindow.Y + realizationWindow.Height, lastWindow.Y + lastWindow.Height);
-        realizationWindow.X = std::min(realizationWindow.X, lastWindow.X);
-        realizationWindow.Y = std::min(realizationWindow.Y, lastWindow.Y);
-        realizationWindow.Width = right - realizationWindow.X;
-        realizationWindow.Height = bottom - realizationWindow.Y;
+        const float left = std::min(realizationWindow.X, lastWindow.X);
+        const float top = std::min(realizationWindow.Y, lastWindow.Y);
+        const float width = std::max(realizationWindow.X + realizationWindow.Width, lastWindow.X + lastWindow.Width) - left;
+        const float height = std::max(realizationWindow.Y + realizationWindow.Height, lastWindow.Y + lastWindow.Height) - top;
+
+        // If the windows are far apart, this would realize everything between them.
+        if (width <= realizationWindow.Width * MaximumMergedWindowScale && height <= realizationWindow.Height * MaximumMergedWindowScale)
+        {
+            realizationWindow = winrt::Rect{ left, top, width, height };
+        }
     }
 
     return realizationWindow;
@@ -227,8 +235,7 @@ void ViewportManager::SetVisibleWindow(const winrt::Rect& visibleWindow)
             m_lastUnfulfilledViewportShift.Y = 0.0f;
             m_lastUnshiftableShiftContribution.Y = 0.0f;
         }
-        m_unfulfilledShiftCount = 0;
-        m_isEndingLayoutCycle = false;
+        ResetLayoutCycleDetection();
 
         m_visibleWindow = visibleWindow;
     }
@@ -428,8 +435,7 @@ void ViewportManager::ResetUnshiftableShift()
 void ViewportManager::ResetLastUnfulfilledViewportShift()
 {
     m_lastUnshiftableShiftContribution = {};
-    m_unfulfilledShiftCount = 0;
-    m_isEndingLayoutCycle = false;
+    ResetLayoutCycleDetection();
     if (m_lastUnfulfilledViewportShift.X != 0.0f || m_lastUnfulfilledViewportShift.Y != 0.0f)
     {
         ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
@@ -438,6 +444,13 @@ void ViewportManager::ResetLastUnfulfilledViewportShift()
 
         m_lastUnfulfilledViewportShift = {};
     }
+}
+
+void ViewportManager::ResetLayoutCycleDetection()
+{
+    m_lastShift = {};
+    m_shiftDirectionChangeCount = 0;
+    m_isEndingLayoutCycle = false;
 }
 
 void ViewportManager::ResetLastScrollPresenterViewChangeCorrelationId()
@@ -759,7 +772,7 @@ void ViewportManager::OnLayoutUpdated(winrt::IInspectable const& sender, winrt::
             SetUnshiftableShift(nextUnshiftableX, nextUnshiftableY);
         }
 
-        if (NeedsMeasureAfterShift(xNeedsMeasure || yNeedsMeasure))
+        if (NeedsMeasureAfterShift(winrt::Point{ pendingX, pendingY }, xNeedsMeasure || yNeedsMeasure))
         {
             ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
                 GetLayoutId().data(), L"Layout Updated with pending shift - invalidating measure",
@@ -1136,7 +1149,7 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
         }
 
         ResetPendingViewportShift();
-        if (NeedsMeasureAfterShift(xNeedsMeasure || yNeedsMeasure))
+        if (NeedsMeasureAfterShift(winrt::Point{ xShifted ? 0.0f : pendingX, yShifted ? 0.0f : pendingY }, xNeedsMeasure || yNeedsMeasure))
         {
             invalidateMeasure = true;
         }
@@ -1280,22 +1293,38 @@ bool ViewportManager::UpdateViewport(winrt::Rect const& effectiveViewport)
 }
 
 // Returns True when the layout has to be measured again after a shift that the scroller did not make.
-bool ViewportManager::NeedsMeasureAfterShift(bool isNewShift)
+// isNewShift is False when the shift only undoes the one before it.
+bool ViewportManager::NeedsMeasureAfterShift(const winrt::Point& shift, bool isNewShift)
 {
-    m_unfulfilledShiftCount++;
+    const auto changesDirection = [](float shiftOnAxis, float& lastShiftOnAxis)
+    {
+        const bool isOpposite = (shiftOnAxis > 0.0f && lastShiftOnAxis < 0.0f) || (shiftOnAxis < 0.0f && lastShiftOnAxis > 0.0f);
+        if (shiftOnAxis != 0.0f)
+        {
+            lastShiftOnAxis = shiftOnAxis;
+        }
+        return isOpposite;
+    };
+    const bool xChangesDirection = changesDirection(shift.X, m_lastShift.X);
+    const bool yChangesDirection = changesDirection(shift.Y, m_lastShift.Y);
+    if (xChangesDirection || yChangesDirection)
+    {
+        m_shiftDirectionChangeCount++;
+    }
 
-    if (isNewShift && !m_isEndingLayoutCycle && m_unfulfilledShiftCount <= MaximumUnfulfilledShiftCount)
+    if (isNewShift && !m_isEndingLayoutCycle && m_shiftDirectionChangeCount <= MaximumShiftDirectionChangeCount)
     {
         return true;
     }
 
     // The layout origin goes back and forth. Measuring after each shift would never end, but the last measure
     // may have used another window than the one that is visible now. So measure again only if visible items are
-    // missing, and keep the items of both windows, because the origin can move back once more.
+    // missing, and keep the items of both windows, because the origin can move back once more. If the windows are
+    // too far apart for that, the direction changes end the sequence.
     const auto [dropX, dropY] = CanDropUnshiftableShift();
     DropUnshiftableShift(dropX, dropY);
 
-    if (IsVisibleWindowRealized())
+    if (IsVisibleWindowRealized() || m_shiftDirectionChangeCount > MaximumShiftDirectionChangeCount * 2)
     {
         return false;
     }
