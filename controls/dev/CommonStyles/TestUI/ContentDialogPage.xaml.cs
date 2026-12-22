@@ -43,8 +43,17 @@ namespace MUXControlsTestApp
         private void InnerScrollViewer_PointerPressed(object sender, PointerRoutedEventArgs e)
         {
             // Leave e.Handled = false so RootScrollViewer also processes PointerPressed
-            // after InnerScrollViewerChildButton takes focus.
-            InnerScrollViewerChildButton.Focus(FocusState.Programmatic);
+            // after the button takes focus.
+            var button = MoveFocusToSiblingCheckBox.IsChecked == true ? SiblingButton : InnerScrollViewerChildButton;
+            button.Focus(FocusState.Programmatic);
+        }
+
+        private void RightTapFocusScrollViewer_Holding(object sender, HoldingRoutedEventArgs e)
+        {
+            if (e.HoldingState == Microsoft.UI.Input.HoldingState.Started && MoveFocusToSiblingCheckBox.IsChecked == true)
+            {
+                SiblingButton.Focus(FocusState.Programmatic);
+            }
         }
 
         private void RightTapArea_RightTapped(object sender, RightTappedRoutedEventArgs e)

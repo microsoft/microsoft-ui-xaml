@@ -2090,13 +2090,47 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void NonTabStopScrollViewerPreservesDescendantFocusedDuringPointerPressed()
         {
-            VerifyScrollViewerPreservesDescendantFocusedDuringPointerPressed(isTabStop: false);
+            VerifyScrollViewerPreservesFocusMovedDuringPointerPressed(isTabStop: false, moveFocusToSibling: false);
+        }
+
+        [TestMethod]
+        public void NonTabStopScrollViewerPreservesSiblingFocusedDuringPointerPressed()
+        {
+            VerifyScrollViewerPreservesFocusMovedDuringPointerPressed(isTabStop: false, moveFocusToSibling: true);
         }
 
         [TestMethod]
         public void TabStopScrollViewerPreservesDescendantFocusedDuringPointerPressed()
         {
-            VerifyScrollViewerPreservesDescendantFocusedDuringPointerPressed(isTabStop: true);
+            VerifyScrollViewerPreservesFocusMovedDuringPointerPressed(isTabStop: true, moveFocusToSibling: false);
+        }
+
+        [TestMethod]
+        public void TabStopScrollViewerPreservesSiblingFocusedDuringPointerPressed()
+        {
+            VerifyScrollViewerPreservesFocusMovedDuringPointerPressed(isTabStop: true, moveFocusToSibling: true);
+        }
+
+        // Scenario: touch and hold inside a ScrollViewer, once with focus unchanged and once with a Holding handler that moves focus.
+        // Expected: the unhandled right tap gives focus to the ScrollViewer only if focus did not move while the finger was down.
+        [TestMethod]
+        public void TouchRightTapFocusesScrollViewerUnlessFocusMoved()
+        {
+            using (var setup = new TestSetupHelper("ContentDialog Tests"))
+            {
+                var initialFocusButton = FindElement.ById("RightTapInitialFocusButton");
+                var touchArea = FindElement.ById("ReentrantLeftPressArea");
+
+                InputHelper.LeftClick(initialFocusButton);
+                Verify.IsTrue(initialFocusButton.HasKeyboardFocus, "Expected initial focus outside RightTapFocusScrollViewer.");
+
+                InputHelper.TapAndHold(touchArea, 1500);
+                Verify.IsTrue(FindElement.ById("RightTapFocusScrollViewer").HasKeyboardFocus, "An unhandled right tap should give focus to the ScrollViewer.");
+
+                SetCheckBox("MoveFocusToSiblingCheckBox", true);
+                InputHelper.TapAndHold(touchArea, 1500);
+                Verify.IsTrue(FindElement.ById("SiblingButton").HasKeyboardFocus, "The ScrollViewer should not take focus from the button that got it while the finger was down.");
+            }
         }
 
         [TestMethod]
@@ -2125,8 +2159,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     Verify.AreEqual("Waiting", new TextBlock(FindElement.ById("RightTapReentrantStatus")).GetText(),
                         "Expected RightTapped handler to wait for a reentrant left press.");
 
-                    InputHelper.LeftMouseButtonDown(leftPressArea);
                     mouseDown = true;
+                    InputHelper.LeftMouseButtonDown(leftPressArea);
 
                     Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
                     {
@@ -2153,25 +2187,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
-        private static void VerifyScrollViewerPreservesDescendantFocusedDuringPointerPressed(bool isTabStop)
+        private static void VerifyScrollViewerPreservesFocusMovedDuringPointerPressed(bool isTabStop, bool moveFocusToSibling)
         {
             using (var setup = new TestSetupHelper("ContentDialog Tests"))
             {
                 SetCheckBox("InnerScrollViewerIsTabStopCheckBox", isTabStop);
+                SetCheckBox("MoveFocusToSiblingCheckBox", moveFocusToSibling);
                 Wait.ForIdle();
                 Verify.AreEqual(isTabStop, FindElement.ById("InnerScrollViewer").IsKeyboardFocusable,
                     "Expected the CheckBox to set IsTabStop on the inner ScrollViewer.");
 
                 var initialFocusButton = FindElement.ById("RightTapInitialFocusButton");
                 var pressTarget = FindElement.ById("InnerScrollViewerPressTarget");
-                var childButton = FindElement.ById("InnerScrollViewerChildButton");
+                var focusedButton = FindElement.ById(moveFocusToSibling ? "SiblingButton" : "InnerScrollViewerChildButton");
 
                 InputHelper.LeftClick(initialFocusButton);
                 Verify.IsTrue(initialFocusButton.HasKeyboardFocus, "Expected initial focus outside the inner ScrollViewer.");
 
                 InputHelper.LeftClick(pressTarget);
-                Verify.IsTrue(childButton.HasKeyboardFocus,
-                    $"A ScrollViewer with IsTabStop={isTabStop} must handle PointerReleased when a descendant took focus during PointerPressed so an ancestor ScrollViewer does not steal focus.");
+                Verify.IsTrue(focusedButton.HasKeyboardFocus,
+                    $"A ScrollViewer with IsTabStop={isTabStop} must handle PointerReleased when a button took focus during PointerPressed so an ancestor ScrollViewer does not steal focus.");
             }
         }
 
@@ -2190,8 +2225,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 bool mouseDown = false;
                 try
                 {
-                    InputHelper.LeftMouseButtonDown(triggerArea);
                     mouseDown = true;
+                    InputHelper.LeftMouseButtonDown(triggerArea);
 
                     // Wait for both ContentDialog.Opened and initial focus inside the dialog while
                     // the mouse button remains held down so pointer release always lands after initial focus.

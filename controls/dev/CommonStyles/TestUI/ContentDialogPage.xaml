@@ -91,7 +91,8 @@
                     Width="220"
                     Height="48"
                     HorizontalScrollBarVisibility="Disabled"
-                    VerticalScrollBarVisibility="Disabled">
+                    VerticalScrollBarVisibility="Disabled"
+                    Holding="RightTapFocusScrollViewer_Holding">
                     <Grid ColumnDefinitions="*,*">
                         <Border
                             x:Name="RightTapArea"
@@ -118,11 +119,20 @@
                 </ScrollViewer>
                 <TextBlock x:Name="RightTapReentrantStatus" AutomationProperties.AutomationId="RightTapReentrantStatus" Text="Idle"/>
             </StackPanel>
-            <CheckBox
-                x:Name="InnerScrollViewerIsTabStopCheckBox"
-                AutomationProperties.AutomationId="InnerScrollViewerIsTabStopCheckBox"
-                Content="Inner ScrollViewer IsTabStop"
-                VerticalAlignment="Top"/>
+            <StackPanel Spacing="4">
+                <CheckBox
+                    x:Name="InnerScrollViewerIsTabStopCheckBox"
+                    AutomationProperties.AutomationId="InnerScrollViewerIsTabStopCheckBox"
+                    Content="Inner ScrollViewer IsTabStop"/>
+                <CheckBox
+                    x:Name="MoveFocusToSiblingCheckBox"
+                    AutomationProperties.AutomationId="MoveFocusToSiblingCheckBox"
+                    Content="Move focus to sibling"/>
+                <Button
+                    x:Name="SiblingButton"
+                    AutomationProperties.AutomationId="SiblingButton"
+                    Content="Sibling"/>
+            </StackPanel>
         </StackPanel>
     </StackPanel>
 </local:TestPage>

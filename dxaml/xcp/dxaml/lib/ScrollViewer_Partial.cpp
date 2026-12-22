@@ -2531,15 +2531,37 @@ IFACEMETHODIMP ScrollViewer::OnPointerPressed(
     return S_OK;
 }
 
-namespace
+// Returns true if focus moved to another element since OnPointerPressed recorded the focused one, for example into a
+// ContentDialog that opened while the pointer was down.
+bool ScrollViewer::HasFocusMovedSince(_In_ const xref::weakref_ptr<CDependencyObject>& focusedElementAtPointerPressed)
 {
-    bool HasFocusMovedSincePointerPressed(
-        _In_opt_ CDependencyObject* coreCurrentFocusedElementNoRef,
-        _In_ const xref::weakref_ptr<CDependencyObject>& focusedElementAtPointerPressed)
+    CFocusManager* focusManagerNoRef = VisualTree::GetFocusManagerForElement(GetHandle());
+    CDependencyObject* focusedElementNoRef = focusManagerNoRef ? focusManagerNoRef->GetFocusedElementNoRef() : nullptr;
+    return focusedElementNoRef && focusedElementNoRef != focusedElementAtPointerPressed.lock().get();
+}
+
+// Sets focus to the ScrollViewer to capture key input for scrolling, unless focus moved since the pointer was pressed.
+_Check_return_ HRESULT ScrollViewer::FocusUnlessFocusMoved(
+    _In_ const xref::weakref_ptr<CDependencyObject>& focusedElementAtPointerPressed,
+    _Out_ BOOLEAN* pHandled)
+{
+    *pHandled = FALSE;
+    if (HasFocusMovedSince(focusedElementAtPointerPressed))
     {
-        return coreCurrentFocusedElementNoRef != nullptr &&
-            coreCurrentFocusedElementNoRef != focusedElementAtPointerPressed.lock().get();
+        // Leave focus where it is, but handle the event if Focus would have succeeded. An ancestor ScrollViewer may have recorded
+        // the new element during PointerPressed, so it would see no change and take focus from it.
+        CFocusManager* focusManagerNoRef = VisualTree::GetFocusManagerForElement(GetHandle());
+        BOOLEAN allowFocusOnInteraction = FALSE;
+
+        IFC_RETURN(get_AllowFocusOnInteraction(&allowFocusOnInteraction));
+        *pHandled = allowFocusOnInteraction &&
+            (focusManagerNoRef->IsFocusable(GetHandle()) || focusManagerNoRef->GetFirstFocusableElement(GetHandle()));
     }
+    else
+    {
+        IFC_RETURN(Focus(xaml::FocusState_Pointer, pHandled));
+    }
+    return S_OK;
 }
 
 // PointerReleased event handler.
@@ -2567,44 +2589,7 @@ IFACEMETHODIMP ScrollViewer::OnPointerReleased(
 
         IFC_RETURN(static_cast<PointerRoutedEventArgs*>(pArgs)->get_GestureFollowing(&gestureFollowing));
 
-        auto isFocusedElementDescendant = [&](_In_opt_ CDependencyObject* focusedElementNoRef, _Out_ BOOLEAN* isDescendant) -> HRESULT
-        {
-            *isDescendant = FALSE;
-            if (focusedElementNoRef)
-            {
-                ctl::ComPtr<DependencyObject> currentFocusedElement;
-
-                IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(focusedElementNoRef, &currentFocusedElement));
-
-                if (currentFocusedElement)
-                {
-                    IFC_RETURN(IsAncestorOf(currentFocusedElement.Get(), isDescendant));
-                }
-            }
-            return S_OK;
-        };
-
-        CDependencyObject* coreCurrentFocusedElementNoRef = nullptr;
-        if (CFocusManager* focusManagerNoRef = VisualTree::GetFocusManagerForElement(GetHandle()))
-        {
-            coreCurrentFocusedElementNoRef = focusManagerNoRef->GetFocusedElementNoRef();
-        }
-
-        if (HasFocusMovedSincePointerPressed(coreCurrentFocusedElementNoRef, focusedElementAtPointerPressed))
-        {
-            // Focus moved between ScrollViewer::OnPointerPressed and release (for example, a ContentDialog
-            // opened and asynchronously took focus, or an unhandled PointerPressed handler focused a descendant).
-            // Do not steal focus back to this ScrollViewer. If a descendant has focus, handle the release even when
-            // IsTabStop is True: an ancestor ScrollViewer may have recorded that descendant as its focused element
-            // during PointerPressed, so it would see no change and take focus from it.
-            BOOLEAN scrollViewerIsFocusAncestor = FALSE;
-            IFC_RETURN(isFocusedElementDescendant(coreCurrentFocusedElementNoRef, &scrollViewerIsFocusAncestor));
-            if (scrollViewerIsFocusAncestor)
-            {
-                IFC_RETURN(pArgs->put_Handled(TRUE));
-            }
-        }
-        else if (gestureFollowing == GestureModes::RightTapped)
+        if (gestureFollowing == GestureModes::RightTapped)
         {
             // Schedule the focus change for OnRightTappedUnhandled.
             m_shouldFocusOnRightTapUnhandled = TRUE;
@@ -2613,7 +2598,7 @@ IFACEMETHODIMP ScrollViewer::OnPointerReleased(
         else
         {
             // Set focus on the Flyout inner ScrollViewer to dismiss IHM.
-            if (m_isFocusableOnFlyoutScrollViewer)
+            if (m_isFocusableOnFlyoutScrollViewer && !HasFocusMovedSince(focusedElementAtPointerPressed))
             {
                 IFC_RETURN(CoreImports::ScrollContentControl_SetFocusOnFlyoutLightDismissPopupByPointer(static_cast<CScrollContentControl*>(GetHandle()), &isFocusedOnLightDismissPopupOfFlyout));
             }
@@ -2630,7 +2615,17 @@ IFACEMETHODIMP ScrollViewer::OnPointerReleased(
 
                 if (CFocusManager* focusManagerNoRef = VisualTree::GetFocusManagerForElement(GetHandle()))
                 {
-                    IFC_RETURN(isFocusedElementDescendant(focusManagerNoRef->GetFocusedElementNoRef(), &scrollViewerIsFocusAncestor));
+                    if (CDependencyObject* coreCurrentFocusedElementNoRef = focusManagerNoRef->GetFocusedElementNoRef())
+                    {
+                        ctl::ComPtr<DependencyObject> currentFocusedElement;
+
+                        IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(coreCurrentFocusedElementNoRef, &currentFocusedElement));
+
+                        if (currentFocusedElement)
+                        {
+                            IFC_RETURN(IsAncestorOf(currentFocusedElement.Get(), &scrollViewerIsFocusAncestor));
+                        }
+                    }
                 }
 
                 if (!scrollViewerIsTabStop && scrollViewerIsFocusAncestor)
@@ -2644,8 +2639,7 @@ IFACEMETHODIMP ScrollViewer::OnPointerReleased(
                 else
                 {
                     // Focus now.
-                    // Set focus to the ScrollViewer to capture key input for scrolling
-                    IFC_RETURN(Focus(xaml::FocusState_Pointer, &focused));
+                    IFC_RETURN(FocusUnlessFocusMoved(focusedElementAtPointerPressed, &focused));
                     IFC_RETURN(pArgs->put_Handled(focused));
                 }
             }
@@ -2687,11 +2681,7 @@ _Check_return_ HRESULT ScrollViewer::OnRightTappedUnhandled(
 {
     const BOOLEAN shouldFocus = m_shouldFocusOnRightTapUnhandled;
     m_shouldFocusOnRightTapUnhandled = FALSE;
-    xref::weakref_ptr<CDependencyObject> focusedElementAtRightTapUnhandled;
-    if (shouldFocus)
-    {
-        focusedElementAtRightTapUnhandled = std::move(m_focusedElementAtRightTapUnhandled);
-    }
+    const xref::weakref_ptr<CDependencyObject> focusedElementAtPointerPressed = std::move(m_focusedElementAtRightTapUnhandled);
 
     IFC_RETURN(ScrollViewerGenerated::OnRightTappedUnhandled(pArgs));
 
@@ -2700,20 +2690,10 @@ _Check_return_ HRESULT ScrollViewer::OnRightTappedUnhandled(
 
     if (!isHandled && shouldFocus)
     {
-        CDependencyObject* coreCurrentFocusedElementNoRef = nullptr;
-        if (CFocusManager* focusManagerNoRef = VisualTree::GetFocusManagerForElement(GetHandle()))
-        {
-            coreCurrentFocusedElementNoRef = focusManagerNoRef->GetFocusedElementNoRef();
-        }
+        BOOLEAN focused = FALSE;
 
-        if (!HasFocusMovedSincePointerPressed(coreCurrentFocusedElementNoRef, focusedElementAtRightTapUnhandled))
-        {
-            BOOLEAN focused = FALSE;
-
-            // Set focus to the ScrollViewer to capture key input for scrolling
-            IFC_RETURN(Focus(xaml::FocusState_Pointer, &focused));
-            IFC_RETURN(pArgs->put_Handled(focused));
-        }
+        IFC_RETURN(FocusUnlessFocusMoved(focusedElementAtPointerPressed, &focused));
+        IFC_RETURN(pArgs->put_Handled(focused));
     }
 
     return S_OK;

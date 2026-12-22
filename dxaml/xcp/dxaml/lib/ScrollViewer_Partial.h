@@ -396,6 +396,7 @@ namespace DirectUI
         // If a right-tap is pending on PointerReleased, we must defer these actions
         // to RightTappedUnhandled so context menus function properly.
         BOOLEAN m_shouldFocusOnRightTapUnhandled;
+        // m_focusedElementAtPointerPressed of the press that led to the pending right-tap.
         xref::weakref_ptr<CDependencyObject> m_focusedElementAtRightTapUnhandled;
 
         // Whether the mouse scrolling indicators are currently showing.
@@ -1432,6 +1433,13 @@ namespace DirectUI
             _In_ DOUBLE offset = 0.0);
 
     private:
+
+        bool HasFocusMovedSince(
+            _In_ const xref::weakref_ptr<CDependencyObject>& focusedElementAtPointerPressed);
+
+        _Check_return_ HRESULT FocusUnlessFocusMoved(
+            _In_ const xref::weakref_ptr<CDependencyObject>& focusedElementAtPointerPressed,
+            _Out_ BOOLEAN* pHandled);
 
         _Check_return_ HRESULT GetScrollViewerGlobalBoundsWithoutHeaders(
             _Out_ XRECTF_RB* scrollViewerGlobalBoundsWithoutHeaders);
