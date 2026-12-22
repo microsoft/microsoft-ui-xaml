@@ -108,16 +108,18 @@ class RunTests(unittest.TestCase):
         self.assertEqual(staging_status(False, [stalled], {}, {"stalled": True}), "stalled")
         self.assertEqual(staging_status(False, [stalled], {}, {"killSwitch": True}), "kill-switch")
 
-    def test_requests_are_applied_denied_or_pending_from_the_audit_trail(self):
-        overrides = [{"at": "2026-12-22T09:00:00Z", "actor": "Op", "command": "/staging resume revert merged"},
-                     {"at": "2026-12-22T09:05:00Z", "actor": "op", "command": "/staging pause maintenance"},
-                     {"at": "2026-12-22T09:06:00Z", "actor": "x", "command": "/staging run-now please"}]
-        audit = [{"at": "2026-12-22T09:02:52Z", "actor": "op", "action": "staging.resume", "result": "ok"},
-                 {"at": "2026-12-22T09:12:00Z", "actor": "x", "action": "staging.run-now", "result": "denied"},
-                 {"at": "2026-12-22T08:00:00Z", "actor": "op", "action": "staging.pause", "result": "ok"}]  # older
-        states = [o["state"] for o in request_states(overrides, audit)]
-        self.assertEqual(states, ["applied", "pending", "denied"])
-        self.assertEqual({o["state"] for o in request_states(overrides, None)}, {"unconfirmed"})
+    def test_requests_take_the_outcome_recorded_on_their_own_comment(self):
+        now = datetime(2026, 12, 22, 9, 20, tzinfo=timezone.utc)
+        # Two resumes by one person: each row gets only its own comment's outcome, never a neighbour's.
+        overrides = [{"id": 1, "at": "2026-12-22T09:00:00Z", "actor": "op", "command": "/staging resume first"},
+                     {"id": 2, "at": "2026-12-22T09:01:00Z", "actor": "op", "command": "/staging resume second"},
+                     {"id": 3, "at": "2026-12-22T09:10:00Z", "actor": "op", "command": "/staging resume third"},
+                     {"id": 4, "at": "2026-12-22T08:00:00Z", "actor": "op", "command": "/staging resume old"},
+                     {"id": 5, "at": "2026-12-22T08:30:00Z", "actor": "op", "command": "/staging pause legacy"}]
+        outcomes = {"1": {"result": "denied"}, "2": {"result": "ok"}, "5": {"at": "2026-12-22T08:31:00Z"}}
+        states = [o["state"] for o in request_states(overrides, outcomes, now)]
+        self.assertEqual(states, ["denied", "applied", "pending", "not handled", "unconfirmed"])
+        self.assertEqual({o["state"] for o in request_states(overrides, None, now)}, {"unconfirmed"})
 
     def test_a_newer_run_that_planned_to_validate_ends_the_stall(self):
         stalled = dict(summarize_run(build(), stages(build="succeeded"), {"result": "fail", "failureType": "test"}),

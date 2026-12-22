@@ -194,6 +194,14 @@ class ScheduleTests(unittest.TestCase):
         expect = next(e for at, what, e in planned(snap, CRONS, self.NOW, LINKS) if what.startswith("Staging"))
         self.assertIn("already validated", expect)
 
+    def test_forecast_follows_the_planners_precedence(self):
+        # Kill switch beats the stall and an unvalidated head; a promotion pause beats an LKG ready to cut.
+        snap = dict(snapshot(), status="stalled", frozen=False, promotionCuts=[],
+                    recorded={"killSwitch": True, "stalled": True, "promotionPaused": True, "lastValidatedSha": ""})
+        rows = {what: expect for at, what, expect in reversed(planned(snap, CRONS, self.NOW, LINKS))}
+        self.assertIn("kill switch is on", rows["Staging validation (build + BVT)"])
+        self.assertIn("promotion paused", rows["Promotion to main (cut)"])
+
     def test_no_action_when_green(self):
         green = dict(snapshot(), status="healthy", frozen=False, reverts=[],
                      prBoard={k: [] for k in ("waiting-on-review", "waiting-on-author", "merged-in-staging", "in-lkg",

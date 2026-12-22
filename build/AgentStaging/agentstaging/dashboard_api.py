@@ -171,19 +171,33 @@ def handle_webhook(store, event: str, payload: dict, teams, owners, now, repo="m
     if cmd is None:
         return 202, {"ignored": "unparsed"}
     # Claim the comment before acting so webhook delivery, its retries and comment polling run a command once.
-    if comment.get("id") is not None:
+    claimed = comment.get("id") is not None
+    if claimed:
         from .store import ConflictError
 
         try:
             store.create("comments", str(comment["id"]), {"at": utc_iso(now), "actor": actor})
         except ConflictError:
             return 202, {"ignored": "already handled"}
+
+    def outcome(result):
+        # The claim carries the outcome so the dashboard can show exactly what happened to this comment.
+        if claimed:
+            store.update("comments", str(comment["id"]), lambda v: dict(v, action=cmd.name, result=result))
+
     allowed, reason = commands.authorize(cmd, actor, teams, owners)
     if not allowed:
         audit.record(store, AuditEntry(at=utc_iso(now), actor=actor, action=cmd.name, reason=reason,
-                                       source="github-comment", result="denied"))
+                                       source="github-comment", result="denied",
+                                       details={"commentId": comment.get("id")}))
+        outcome("denied")
         return 200, {"denied": reason}
-    entry = commands.apply_command(cmd, actor, store, now)
+    try:
+        entry = commands.apply_command(cmd, actor, store, now)
+    except Exception:
+        outcome("error")
+        raise
+    outcome("ok")
     issue = payload.get("issue") or {}
     if issue.get("pull_request") and entry.details.get("requestKey"):
         store.update("requests", entry.details["requestKey"], lambda v: dict(v, pr=issue.get("number")))

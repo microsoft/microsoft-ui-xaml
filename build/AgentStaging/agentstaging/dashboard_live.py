@@ -176,22 +176,25 @@ def staging_status(frozen, runs, plan, recorded=None):
     return "healthy"
 
 
-def request_states(overrides, audit):
-    """Marks each posted slash command applied, denied or pending from the audit trail the Promotion Monitor writes
-    when it handles a command (`audit` None: no store, so the outcome is unconfirmed)."""
+def request_states(overrides, outcomes, now=None, grace=timedelta(minutes=30)):
+    """Marks each posted slash command from the outcome the Promotion Monitor records on that exact comment's claim
+    (`outcomes`: comment id -> claim, None when there is no store). Applied or denied only from an exact match;
+    a claim without an outcome (handled before outcomes were recorded) stays unconfirmed, and a comment the monitor
+    has not claimed is pending for `grace`, then not handled."""
     from .commands import parse_command
 
     out = []
     for o in overrides:
         state = "unconfirmed"
-        cmd = parse_command(o["command"])
-        if audit is not None:
-            state = "pending" if cmd else "not a command"
-            for entry in audit:
-                if cmd and entry.get("action") == cmd.name and str(entry.get("actor", "")).lower() == o["actor"].lower() \
-                        and entry.get("at", "") >= o["at"][:19]:
-                    state = {"ok": "applied", "denied": "denied"}.get(entry.get("result"), entry.get("result") or "applied")
-                    break
+        if outcomes is not None:
+            claim = outcomes.get(str(o.get("id")))
+            if parse_command(o["command"]) is None:
+                state = "not a command"
+            elif claim:
+                state = {"ok": "applied", "denied": "denied", "error": "error"}.get(claim.get("result"), "unconfirmed")
+            else:
+                posted = _dt(o["at"])
+                state = "pending" if now is None or posted is None or now - posted < grace else "not handled"
         out.append(dict(o, state=state))
     return out
 
@@ -227,7 +230,8 @@ def slash_commands(comments):
     out = []
     for comment in comments:
         for match in SLASH_RE.finditer(comment.get("body") or ""):
-            out.append({"at": comment.get("created_at", ""), "actor": (comment.get("user") or {}).get("login", ""),
+            out.append({"id": comment.get("id"), "at": comment.get("created_at", ""),
+                        "actor": (comment.get("user") or {}).get("login", ""),
                         "command": match.group(1).strip()[:200], "url": comment.get("html_url", "")})
     return sorted(out, key=lambda c: c["at"], reverse=True)
 
@@ -436,8 +440,14 @@ class LiveCollector:
         stored = self.store.get("state", "pipeline")
         return stored.value if stored else {}
 
-    def audit(self, since):
-        return [stored.value for _, stored in self.store.list("audit") if stored.value.get("at", "") >= since]
+    def comment_outcomes(self, ids):
+        """The monitor's claim (with the command's outcome) for each comment id it handled."""
+        out = {}
+        for cid in {str(i) for i in ids if i is not None}:
+            stored = self.store.get("comments", cid)
+            if stored:
+                out[cid] = stored.value
+        return out
 
     # --- git
     def lkg(self, warnings=None):
@@ -495,9 +505,10 @@ class LiveCollector:
             f"repo:{self.repo} is:pr base:{MAIN_BRANCH} label:promotion"), [])
         recorded = guard("state store", self.recorded_state, None) if self.store is not None else None
         frozen = bool(recorded.get("frozen")) if recorded is not None else guard("frozen flag", self.frozen, None)
-        audit = guard("audit", lambda: self.audit(_iso(now - timedelta(days=3))), None) \
+        posted = slash_commands(guard("tracking issue", self.tracking_comments, []))
+        outcomes = guard("command outcomes", lambda: self.comment_outcomes(o["id"] for o in posted), None) \
             if self.store is not None else None
-        overrides = request_states(slash_commands(guard("tracking issue", self.tracking_comments, [])), audit)
+        overrides = request_states(posted, outcomes, now)
         latest_records = guard("timeline", lambda: next(
             (self.timeline({"id": r["id"], "status": r["status"]}) for r in runs if r["outcome"] != "skipped"), []),
             [])

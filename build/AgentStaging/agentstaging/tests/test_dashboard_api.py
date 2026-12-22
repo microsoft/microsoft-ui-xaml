@@ -135,6 +135,16 @@ class WebhookTests(DashboardTests):
                                                   self.teams, self.owners, NOW)
         self.assertIn("denied", body)
 
+    def test_outcome_is_recorded_on_the_comment_claim(self):
+        denied = self.payload("/staging resume x", "eve")
+        denied["comment"]["id"] = 11
+        applied = self.payload("/staging resume fixed")
+        applied["comment"]["id"] = 12
+        for payload in (denied, applied):
+            dashboard_api.handle_webhook(self.store, "issue_comment", payload, self.teams, self.owners, NOW)
+        self.assertEqual(self.store.get("comments", "11").value["result"], "denied")
+        self.assertEqual(self.store.get("comments", "12").value["result"], "ok")
+
 
 if __name__ == "__main__":
     unittest.main()

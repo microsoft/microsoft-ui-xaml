@@ -271,9 +271,14 @@ def planned(snapshot, crons, now, links):
     latest = snapshot["lkg"].get("latest")
     open_promo = next((p for p in snapshot.get("promotions", []) if p["state"] == "OPEN"), None)
     rows = []
+    recorded = recorded or {}
+    # Same precedence as the planners: validation checks the kill switch, then the stall, then the head
+    # (controller.should_run); the cut checks a promotion pause before the freeze (promotion.should_cut).
+    kill = status == "kill-switch" or bool(recorded.get("killSwitch"))
     for cron in crons.get("validation", []):
         for at in next_times(cron, now, 4):
-            expect = "⏸️ skips: stalled until `/staging resume`" if status == "stalled" else \
+            expect = "⛔ skips: kill switch is on until `/staging kill-switch off`" if kill else \
+                "⏸️ skips: stalled until `/staging resume`" if status == "stalled" else \
                 "⏭️ skips: head already validated" if validated and validated["sha"] == head else \
                 f"▶️ validates head {_commit(head, links.get('github'))}"
             rows.append((at, "Staging validation (build + BVT)", expect))
@@ -285,7 +290,8 @@ def planned(snapshot, crons, now, links):
     already_cut = any(c.get("cut") and tag and tag in (c.get("reason") or "") for c in snapshot.get("promotionCuts", []))
     for cron in crons.get("promotion", []):
         for at in next_times(cron, now, 2):
-            expect = "⏸️ skips: staging is frozen" if frozen else \
+            expect = "⏸️ skips: promotion paused until `/promotion resume`" if recorded.get("promotionPaused") else \
+                "⏸️ skips: staging is frozen" if frozen else \
                 f"⏭️ skips: promotion PR #{open_promo['number']} is open" if open_promo else \
                 "⏭️ skips: no LKG yet" if not latest else \
                 f"⏭️ skips: {_md(tag)} was already cut; needs a newer LKG" if already_cut else \
@@ -412,7 +418,8 @@ def render_sections(snapshot, links, crons=None):
         f"**Intake** " + {True: "frozen (fix/revert only)", False: "open"}.get(snapshot.get("frozen"), "unknown"),
         "**State** recorded" if snapshot.get("recorded") is not None else "**State** inferred from runs",
     ]
-    waiting = [o for o in snapshot.get("overrides", []) if o.get("state") in ("pending", "unconfirmed", "denied")
+    waiting = [o for o in snapshot.get("overrides", []) if o.get("state") in ("pending", "unconfirmed", "denied",
+                                                                              "error", "not handled")
                and (now - (_dt(o["at"]) or now)).total_seconds() < 86400]
     requests = ["**Requests:** " + " · ".join(
         f"{_link(o['command'], o['url'])} by {_md(o['actor'])} {_ago(o['at'], now)}: **{o['state']}**"
