@@ -205,7 +205,7 @@ void MenuBarItem::OnPresenterKeyDown( winrt::IInspectable const& sender, winrt::
         return;
     }
 
-    const auto key = args.OriginalKey();
+    const auto key = args.Key();
     if (key == winrt::VirtualKey::Right)
     {
         if (FlowDirection() == winrt::FlowDirection::RightToLeft)
@@ -276,6 +276,11 @@ void MenuBarItem::OnGettingFocus(winrt::IInspectable const& /*sender*/, winrt::G
                 winrt::auto_revoke,
                 [weakThis](auto const& sender, auto const& keyArgs)
                 {
+                    // Key() also reports the gamepad's D-pad and thumbstick as arrow keys. They keep moving focus inside a submenu.
+                    if (keyArgs.Key() != keyArgs.OriginalKey())
+                    {
+                        return;
+                    }
                     if (auto const strongThis = weakThis.get())
                     {
                         winrt::get_self<MenuBarItem>(strongThis)->OnPresenterKeyDown(sender, keyArgs);

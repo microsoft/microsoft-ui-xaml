@@ -221,6 +221,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // Scenario: open Menu 1 and press Right on the D-pad of a gamepad.
+        // Expected: Menu 2 opens instead, like with the Right arrow key.
+        // Failure means: MenuBarItem::OnPresenterKeyDown ignores gamepad keys in a top-level menu.
+        [TestMethod]
+        public void GamepadDPadSwitchesOpenTopLevelMenus()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                FindElement.ById<Button>("Menu1Item").Invoke();
+                Wait.ForIdle();
+                VerifyElement.Found("Menu 1 leaf", FindBy.Name);
+
+                GamepadHelper.PressButton(null, GamepadButton.DPadRight);
+                VerifyElement.Found("Menu 2 sub", FindBy.Name);
+                VerifyElement.NotFound("Menu 1 leaf", FindBy.Name);
+
+                KeyboardHelper.PressKey(Key.Escape);
+            }
+        }
+
         // Scenario: open the submenu of Menu 2, where the page tries to move focus from the leaf item to a button outside the
         //     menu and the button cancels the move. Then press Right.
         // Expected: the leaf item keeps focus, and Right closes the menu tree and opens the next top-level menu.
