@@ -249,6 +249,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Log.Comment("Verify the primary region is restored instead of remaining covered by SecondaryButtonSpan");
                 ClickPrimaryButton(splitButton);
                 Verify.AreEqual("Checked", toggleStateTextBlock.DocumentText);
+
+                Log.Comment("Disable and re-enable the control while GamepadA remains down; releasing GamepadA should not invoke a click");
+                splitButton.SetFocus();
+                Wait.ForIdle();
+                GamepadHelper.PressButton(splitButton, GamepadButton.A, () =>
+                {
+                    enableCheckBox.Uncheck();
+                    Wait.ForIdle();
+                    Verify.IsFalse(splitButton.IsEnabled);
+
+                    enableCheckBox.Check();
+                    Wait.ForIdle();
+                    Verify.IsTrue(splitButton.IsEnabled);
+
+                    splitButton.SetFocus();
+                    Wait.ForIdle();
+                });
+                Wait.ForIdle();
+                Verify.AreEqual("Checked", toggleStateTextBlock.DocumentText);
             }
         }
 

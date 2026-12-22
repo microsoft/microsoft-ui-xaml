@@ -353,11 +353,12 @@ void SplitButton::OnSplitButtonKeyUp(const winrt::IInspectable& sender, const wi
     const winrt::VirtualKey key = args.Key();
     if (key == winrt::VirtualKey::Space || key == winrt::VirtualKey::Enter || key == winrt::VirtualKey::GamepadA)
     {
+        const bool wasKeyDown = m_isKeyDown;
         m_isKeyDown = false;
         UpdateVisualStates();
 
         // Consider this a click on the primary button
-        if (IsEnabled())
+        if (wasKeyDown && IsEnabled())
         {
             OnClickPrimary(nullptr, nullptr);
             ExecuteCommand();
