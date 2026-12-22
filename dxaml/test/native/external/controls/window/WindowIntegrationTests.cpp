@@ -4755,11 +4755,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     {
         TestCleanupWrapper cleanup;
         WindowAutoCloser window1;
+        xaml::ResourceDictionary^ markupResources;
         auto removeResources = wil::scope_exit([&]()
         {
             RunOnUIThread([&]()
             {
                 auto resources = xaml::Application::Current->Resources;
+                unsigned int index = 0;
+                if (markupResources && resources->MergedDictionaries->IndexOf(markupResources, &index))
+                {
+                    resources->MergedDictionaries->RemoveAt(index);
+                }
                 for (auto key : { L"TransparentWindowBoolean", L"TransparentWindowBrush" })
                 {
                     auto boxedKey = ref new Platform::String(key);
@@ -4781,6 +4787,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 L"<Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
                 L"  HasTransparentBackground='{StaticResource TransparentWindowBoolean}'/>")));
             VERIFY_IS_TRUE(window1->HasTransparentBackground);
+
+            LOG_OUTPUT(L"A Boolean declared in markup reaches the property as an object rather than a bool.");
+            markupResources = safe_cast<xaml::ResourceDictionary^>(xaml_markup::XamlReader::Load(
+                L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <x:Boolean x:Key='TransparentWindowMarkupTrue'>True</x:Boolean>"
+                L"  <x:Boolean x:Key='TransparentWindowMarkupFalse'>False</x:Boolean>"
+                L"</ResourceDictionary>"));
+            resources->MergedDictionaries->Append(markupResources);
+
+            for (auto extension : { L"StaticResource", L"ThemeResource" })
+            {
+                for (const bool expected : { true, false })
+                {
+                    auto markup = ref new Platform::String(L"<Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                        L"  HasTransparentBackground='{") + ref new Platform::String(extension) +
+                        (expected ? L" TransparentWindowMarkupTrue}'/>" : L" TransparentWindowMarkupFalse}'/>");
+                    LOG_OUTPUT(L"%s", markup->Data());
+
+                    WindowAutoCloser window;
+                    window.Attach(safe_cast<xaml::Window^>(xaml_markup::XamlReader::Load(markup)));
+                    VERIFY_ARE_EQUAL(expected, window->HasTransparentBackground);
+                }
+            }
 
             LOG_OUTPUT(L"A resource of the wrong type is an error, not false.");
             HRESULT hr = S_OK;
