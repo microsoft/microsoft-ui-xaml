@@ -190,9 +190,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto cleanup = m_connectionHelper->Advise(xamlText, callback);
             m_connectionHelper->SetLogAllHandles(true);
 
-            // The DesktopWindowXamlSource the test app itself is hosted in.
-            VERIFY_ARE_EQUAL(1u, callback->GetNumberOfRoots());
-            const InstanceHandle appRootHandle = callback->GetRoots()[0];
+            // The host can already report more than one root (the WPF host reports two), so compare
+            // against the initial set rather than a fixed count.
+            auto initialRoots = callback->GetRoots();
+            std::sort(initialRoots.begin(), initialRoots.end());
+            VERIFY_IS_GREATER_THAN(initialRoots.size(), 0u);
 
             HWND hwnd = nullptr;
             xaml_hosting::DesktopWindowXamlSource^ source;
@@ -243,12 +245,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             // The source's inner XamlIsland reports its own root when the source is constructed, so
             // find the source by type rather than relying on the number of new roots.
             LOG_OUTPUT(L"A connected source should show up as a new root.");
-            VERIFY_IS_GREATER_THAN(callback->GetNumberOfRoots(), 1u);
+            VERIFY_IS_GREATER_THAN(callback->GetNumberOfRoots(), initialRoots.size());
 
             InstanceHandle abandonedRootHandle = 0;
             for (const auto handle : callback->GetRoots())
             {
-                if (handle != appRootHandle &&
+                if (!std::binary_search(initialRoots.begin(), initialRoots.end(), handle) &&
                     wcscmp(L"Microsoft.UI.Xaml.Hosting.DesktopWindowXamlSource", callback->GetElementByHandle(handle).Type) == 0)
                 {
                     VERIFY_ARE_EQUAL(static_cast<InstanceHandle>(0), abandonedRootHandle);
@@ -270,8 +272,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             RunOnUIThread([&]() {
                 VERIFY_IS_FALSE(IsStillAlive(weakSource));
             });
-            VERIFY_ARE_EQUAL(1u, callback->GetNumberOfRoots());
-            VERIFY_ARE_EQUAL(appRootHandle, callback->GetRoots()[0]);
+            auto finalRoots = callback->GetRoots();
+            std::sort(finalRoots.begin(), finalRoots.end());
+            VERIFY_IS_TRUE(finalRoots == initialRoots);
 
             LOG_OUTPUT(L"The stale handle should no longer resolve.");
             RunOnUIThread([&]() {

@@ -18,6 +18,7 @@
 #include "helpers.h"
 #include "RuntimeObjectCache.h"
 #include "DOPointerCast.h"
+#include "XcpAllocationDebug.h"
 
 
 namespace Diagnostics
@@ -193,9 +194,17 @@ namespace Diagnostics
         }
 
         wrl::ComPtr<IWeakReference> weakReference;
-        if (FAILED(weakSource->GetWeakReference(&weakReference)) || !weakReference)
         {
-            return false;
+            // The first GetWeakReference allocates a weak reference object that the root keeps until the
+            // root itself is destroyed. Roots such as the test host's Window can outlive a test's leak check,
+            // so don't attribute that object to diagnostics. A leaked root or RuntimeObject is still reported.
+#if XCP_MONITOR
+            auto ignoreLeaks = XcpDebugStartIgnoringLeaks();
+#endif
+            if (FAILED(weakSource->GetWeakReference(&weakReference)) || !weakReference)
+            {
+                return false;
+            }
         }
 
         wrl::ComPtr<IInspectable> releasedBackingObject;
