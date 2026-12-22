@@ -6,7 +6,7 @@
 
 namespace OptionalChangeState
 {
-    uint64_t g_enabledChanges = 0;
+    uint64_t g_enabledChanges = DefaultEnabledChanges;
     bool     g_locked = false;
     SRWLOCK  g_srwLock = SRWLOCK_INIT;
 }

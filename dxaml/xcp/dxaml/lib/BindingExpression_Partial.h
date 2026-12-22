@@ -64,6 +64,8 @@ namespace DirectUI
     class BindingExpressionInheritanceContextChangedHandler;
     class BindingExpressionTargetLoadedHandler;
     class BindingExpressionCVSViewChangedHandler;
+    class BindingValidationState;
+    class ValidationError;
     interface IValueConverterInternal;
 
     PARTIAL_CLASS(BindingExpression),
@@ -273,6 +275,22 @@ namespace DirectUI
             SetPtrValue(m_tpBinding, pValue);
         }
 
+        // Validation (BindingExpression_Validation.cpp)
+        void InitializeValidation();
+        _Check_return_ HRESULT EnsureValidationState();
+        void CaptureDataErrorValue(_In_opt_ IInspectable* value);
+        _Check_return_ HRESULT OnBindingSet();
+        _Check_return_ HRESULT OnTargetUpdated();
+        _Check_return_ HRESULT OnDataErrorsChanged();
+        _Check_return_ HRESULT UpdateDataErrorSources(_In_opt_ xaml_data::INotifyDataErrorInfo* value);
+        _Check_return_ HRESULT UpdateDataErrors();
+        _Check_return_ HRESULT SetDataErrors(_In_ const std::vector<ctl::ComPtr<IInspectable>>& errors);
+        _Check_return_ HRESULT SetUpdateError(_In_opt_ ValidationError* error);
+        _Check_return_ HRESULT ReportConversionError(HRESULT exception, _In_opt_ IInspectable* value);
+        _Check_return_ HRESULT ReportUpdateResult(HRESULT result);
+        void DisconnectDataErrorSources();
+        _Check_return_ HRESULT RemoveAllErrors();
+
     private:
 
         const CDependencyProperty* m_pDP = nullptr;
@@ -280,6 +298,13 @@ namespace DirectUI
         TrackerPtr<Binding> m_tpBinding;
         TrackerPtr<PropertyPathListener> m_tpListener;
         TrackerPtr<IInspectable> m_tpEffectiveSource;
+
+        // Validation. The state is null until there is something to validate.
+        TrackerPtr<BindingValidationState> m_tpValidation;
+        ctl::ComPtr<xaml_data::INotifyDataErrorInfo> m_spDataErrorValue; // Only set during a transfer to the target
+        UINT32 m_leafSourceVersion = 0;
+        bool m_isValidationEnabled = false;
+        bool m_validatesOnNotifyDataErrors = false;
 
         bool m_fListeningToLostFocus = false;
         TrackerPtr<BindingExpressionDPChangedHandler> m_tpSyncHandler;
@@ -343,6 +368,7 @@ namespace DirectUI
         BindingValueSource m_bindingValueSource = BindingValueSource::Unknown;
 
         friend class PropertyPathListener;
+        friend class DataErrorsChangedHandler;
         friend class BindingExpressionDPChangedHandler;
         friend class BindingExpressionLostFocusHandler;
         friend class BindingExpressionDataContextChangedHandler;

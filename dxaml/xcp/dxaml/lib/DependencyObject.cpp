@@ -8,6 +8,7 @@
 #include "ToolTip_Partial.h"
 #include "CustomDependencyProperty.h"
 #include "ToolTipService.g.h"
+#include "Validation_Partial.h"
 #include "ModernCollectionBasePanel_Partial.h"
 #include "PropertyChangedParamsHelper.h"
 #include <MUX-ETWEvents.h>
@@ -1349,6 +1350,8 @@ DependencyObject::SetBindingCore(_In_ const CDependencyProperty* pProperty, _In_
 
     fBindingDone = TRUE;
 
+    IFC(pExpression->OnBindingSet());
+
 Cleanup:
     if (!fBindingDone && pExpression)
     {
@@ -2255,6 +2258,9 @@ DependencyObject::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
     case KnownPropertyIndex::ToolTipService_KeyboardAcceleratorToolTip:
         IFC(ToolTipService::OnToolTipChanged(this, args));
         break;
+    case KnownPropertyIndex::Validation_ErrorTemplate:
+        IFC(Validation::OnErrorTemplateChanged(this));
+        break;
     }
 
     // We raise the event here instead of DependencyObject::NotifyPropertyChanged to preserve the order in Windows 8.1. apps.
@@ -2791,6 +2797,15 @@ _Check_return_ HRESULT DependencyObject::GetDefaultValueCallback(
 {
     HRESULT hr = S_OK;
     ctl::ComPtr<DependencyObject> spReferenceObjectDO;
+
+    // An attached property that any object can have, so the peer does not know its default.
+    if (pDP->GetIndex() == KnownPropertyIndex::Validation_Errors)
+    {
+        ctl::ComPtr<IInspectable> spErrors;
+        IFC(Validation::CreateEmptyErrors(&spErrors));
+        pValue->SetIInspectableAddRef(spErrors.Get());
+        goto Cleanup;
+    }
 
     IFC(DXamlCore::GetCurrent()->GetPeer(pReferenceObject, &spReferenceObjectDO));
     IFCFAILFAST(spReferenceObjectDO->GetDefaultValue2(pDP, pValue));

@@ -97,6 +97,9 @@ public:
 
     _Check_return_ HRESULT GetSourceType(_Outptr_ const CClassInfo **ppType) override;
 
+    _Check_return_ HRESULT GetSource(_Outptr_result_maybenull_ IInspectable **ppSource) override;
+    _Check_return_ HRESULT GetSourcePropertyName(_Out_ std::wstring *pName) override;
+
     bool IsConnected() override;
 
     WCHAR *DebugGetPropertyName() override

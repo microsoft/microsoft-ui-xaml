@@ -472,6 +472,9 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IToolTipService IToolTipService;
     typedef ABI::Microsoft::UI::Xaml::Controls::IUIElementCollection IUIElementCollection;
     typedef ABI::Microsoft::UI::Xaml::Controls::IUserControl IUserControl;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IValidation IValidation;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IValidationError IValidationError;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IValidationErrorEventArgs IValidationErrorEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::IVariableSizedWrapGrid IVariableSizedWrapGrid;
     typedef ABI::Microsoft::UI::Xaml::Controls::IViewbox IViewbox;
     typedef ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanel IVirtualizingPanel;
@@ -527,6 +530,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::Primitives::IToggleSwitchTemplateSettings IToggleSwitchTemplateSettings;
     typedef ABI::Microsoft::UI::Xaml::Controls::Primitives::IToolTipTemplateSettings IToolTipTemplateSettings;
     typedef ABI::Microsoft::UI::Xaml::Data::IBinding IBinding;
+    typedef ABI::Microsoft::UI::Xaml::Data::IBindingFeature_ExperimentalApi IBindingFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Data::IBindingBase IBindingBase;
     typedef ABI::Microsoft::UI::Xaml::Data::IBindingExpression IBindingExpression;
     typedef ABI::Microsoft::UI::Xaml::Data::IBindingExpressionBase IBindingExpressionBase;

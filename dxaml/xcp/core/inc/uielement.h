@@ -1627,6 +1627,10 @@ public:
     void InvalidateMeasure();
     virtual void RecursiveInvalidateMeasure();
     void InvalidateArrange();
+
+    // The element in Validation.ErrorVisual, which is drawn over this one. See ValidationErrorVisual.cpp.
+    bool HasValidationErrorVisual() const { return m_hasValidationErrorVisual; }
+    void SetHasValidationErrorVisual(bool value);
     void InvalidateViewport();
     _Check_return_ HRESULT UpdateLayout();
 
@@ -1714,6 +1718,10 @@ private:
 
     _Check_return_ HRESULT MeasureInternal(XSIZEF availableSize);
     _Check_return_ HRESULT ArrangeInternal(XRECTF finalRect);
+
+    _Check_return_ HRESULT MeasureValidationErrorVisual();
+    _Check_return_ HRESULT ArrangeValidationErrorVisual();
+    _Check_return_ HRESULT DetachValidationErrorVisual();
 
     _Check_return_ HRESULT TransformToGlobalCoordinateSpaceThroughViewports(
         _In_ const bool treatAsViewport,
@@ -3321,6 +3329,9 @@ protected:
     // True if this element is a TransitionRoot and also has children
     unsigned int m_isTransitionRootWithChildren : 1;
 
+    // True if Validation.ErrorVisual is set. See ValidationErrorVisual.cpp.
+    unsigned int m_hasValidationErrorVisual : 1;
+
     unsigned int m_isTabStop : 1;
 
     unsigned int m_isProtectedCursorSet : 1; // True if UIElement::ProtectedCursor property is set to non-null
@@ -3330,7 +3341,6 @@ protected:
 
     /* Remove one of these each time you use a new bit so we can keep track of when we'll pop to a new word of size, which we really should avoid
 
-    unsigned int m_unused22 : 1;
     unsigned int m_unused23 : 1;
     unsigned int m_unused24 : 1;
     unsigned int m_unused25 : 1;

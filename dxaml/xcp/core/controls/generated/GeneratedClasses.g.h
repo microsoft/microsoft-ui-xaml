@@ -106,6 +106,7 @@
 #include <CToggleMenuFlyoutItem.g.h>
 #include <CToggleSwitch.g.h>
 #include <CToolTip.g.h>
+#include <CValidationError.g.h>
 #include <CVariableSizedWrapGrid.g.h>
 #include <CVirtualizingPanel.g.h>
 #include <CVirtualizingStackPanel.g.h>

@@ -2129,6 +2129,10 @@ std::vector<std::pair<xaml_settings::XamlChangeId, bool>> GetXamlOptionalChanges
             {
                 changeId = xaml_settings::XamlChangeId_SymbolIconNoGridOptimization;
             }
+            else if (_wcsicmp(name.c_str(), L"BindingValidation") == 0)
+            {
+                changeId = xaml_settings::XamlChangeId_BindingValidation;
+            }
 
             if (changeId == xaml_settings::XamlChangeId__Reserved)
             {

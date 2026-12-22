@@ -372,6 +372,7 @@ HRESULT OnCoreCreateToggleSwitch(_Outptr_ CDependencyObject **ppObject, _In_ CRE
 HRESULT OnCoreCreateToolTip(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateUIElementCollection(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateUserControl(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
+HRESULT OnCoreCreateValidationError(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateVariableSizedWrapGrid(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateViewbox(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateVirtualizingStackPanel(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
@@ -732,6 +733,7 @@ HRESULT OnCoreCreateToggleState(_Outptr_ CDependencyObject **ppObject, _In_ CREA
 HRESULT OnCoreCreateTypeKind(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateUnderlineStyle(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateUpdateSourceTrigger(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
+HRESULT OnCoreCreateValidationErrorEventAction(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateVector3TransitionComponents(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateVerticalAlignment(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateVirtualizationMode(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
@@ -841,6 +843,7 @@ namespace DirectUI
     _Check_return_ HRESULT OnFrameworkCreateTextControlPasteEventArgs(_In_ CEventArgs* pCoreArgs, _Out_ IInspectable** ppNewInstance);
     _Check_return_ HRESULT OnFrameworkCreateTimePickerSelectedValueChangedEventArgs(_In_ CEventArgs* pCoreArgs, _Out_ IInspectable** ppNewInstance);
     _Check_return_ HRESULT OnFrameworkCreateTimePickerValueChangedEventArgs(_In_ CEventArgs* pCoreArgs, _Out_ IInspectable** ppNewInstance);
+    _Check_return_ HRESULT OnFrameworkCreateValidationErrorEventArgs(_In_ CEventArgs* pCoreArgs, _Out_ IInspectable** ppNewInstance);
     _Check_return_ HRESULT OnFrameworkCreateIsEnabledChangedEventArgs(_In_ CEventArgs* pCoreArgs, _Out_ IInspectable** ppNewInstance);
     _Check_return_ HRESULT OnFrameworkCreateDownloadProgressEventArgs(_In_ CEventArgs* pCoreArgs, _Out_ IInspectable** ppNewInstance);
     _Check_return_ HRESULT OnFrameworkCreateSvgImageSourceFailedEventArgs(_In_ CEventArgs* pCoreArgs, _Out_ IInspectable** ppNewInstance);

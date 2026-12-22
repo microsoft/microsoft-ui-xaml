@@ -44,6 +44,11 @@ public:
 
     _Check_return_ HRESULT GetLeafType(_Outptr_ const CClassInfo **ppLeafType);
 
+    // See PropertyPathStep.
+    _Check_return_ HRESULT GetLeafSource(_Outptr_result_maybenull_ IInspectable **ppSource);
+    _Check_return_ HRESULT GetLeafPropertyName(_Out_ std::wstring *pName);
+    UINT32 GetLeafSourceVersion() const;
+
     // Tracing support
     _Check_return_ HRESULT GetTraceString(_Outptr_ const WCHAR **pszTraceString);
 

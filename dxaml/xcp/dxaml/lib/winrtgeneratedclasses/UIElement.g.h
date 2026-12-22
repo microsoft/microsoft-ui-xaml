@@ -132,6 +132,7 @@ namespace DirectUI
         typedef CRoutedEventSource<ABI::Microsoft::UI::Xaml::IRoutedEventHandler, IInspectable, ABI::Microsoft::UI::Xaml::IRoutedEventArgs> LostFocusEventSourceType;
         typedef CRoutedEventSource<ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::DragStartingEventArgs*>, ABI::Microsoft::UI::Xaml::IUIElement, ABI::Microsoft::UI::Xaml::IDragStartingEventArgs> DragStartingEventSourceType;
         typedef CRoutedEventSource<ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::DropCompletedEventArgs*>, ABI::Microsoft::UI::Xaml::IUIElement, ABI::Microsoft::UI::Xaml::IDropCompletedEventArgs> DropCompletedEventSourceType;
+        typedef CRoutedEventSource<ABI::Windows::Foundation::IEventHandler<ABI::Microsoft::UI::Xaml::Controls::ValidationErrorEventArgs*>, IInspectable, ABI::Microsoft::UI::Xaml::Controls::IValidationErrorEventArgs> BindingValidationErrorEventSourceType;
         typedef CRoutedEventSource<ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::CharacterReceivedRoutedEventArgs*>, ABI::Microsoft::UI::Xaml::IUIElement, ABI::Microsoft::UI::Xaml::Input::ICharacterReceivedRoutedEventArgs> CharacterReceivedEventSourceType;
         typedef CRoutedEventSource<ABI::Microsoft::UI::Xaml::IDragEventHandler, IInspectable, ABI::Microsoft::UI::Xaml::IDragEventArgs> DragEnterEventSourceType;
         typedef CRoutedEventSource<ABI::Microsoft::UI::Xaml::IDragEventHandler, IInspectable, ABI::Microsoft::UI::Xaml::IDragEventArgs> DragLeaveEventSourceType;
@@ -407,6 +408,9 @@ namespace DirectUI
         _Check_return_ HRESULT GetAnimatedTranslationChangedEventSourceNoRef(_Outptr_ AnimatedTranslationChangedEventSourceType** ppEventSource);
         _Check_return_ HRESULT add_AnimatedTranslationChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken);
         _Check_return_ HRESULT remove_AnimatedTranslationChanged(EventRegistrationToken token);
+        _Check_return_ HRESULT GetBindingValidationErrorEventSourceNoRef(_Outptr_ BindingValidationErrorEventSourceType** ppEventSource);
+        _Check_return_ HRESULT add_BindingValidationError(_In_ ABI::Windows::Foundation::IEventHandler<ABI::Microsoft::UI::Xaml::Controls::ValidationErrorEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken);
+        _Check_return_ HRESULT remove_BindingValidationError(EventRegistrationToken token);
         _Check_return_ HRESULT GetBringIntoViewRequestedEventSourceNoRef(_Outptr_ BringIntoViewRequestedEventSourceType** ppEventSource);
         IFACEMETHOD(add_BringIntoViewRequested)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::BringIntoViewRequestedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override;
         IFACEMETHOD(remove_BringIntoViewRequested)(EventRegistrationToken token) override;

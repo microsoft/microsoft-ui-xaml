@@ -104,6 +104,7 @@ namespace Microsoft.UI.Xaml.Data
     [ClassFlags(CoreTypeIsExternalObjectReference = true, IsISupportInitialize = true, IsMarkupExtension = true)]
     [Implements(typeof(Microsoft.UI.Xaml.ComponentModel.ISupportInitialize))]
     [NativeName("CBinding")]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "9fe108de-6fec-4a38-972d-dd6015ab7621")]
     public class Binding
      : Microsoft.UI.Xaml.Data.BindingBase
@@ -184,6 +185,36 @@ namespace Microsoft.UI.Xaml.Data
 
         [DependencyPropertyModifier(Modifier.Internal)]
         public Microsoft.UI.Xaml.Data.UpdateSourceTrigger UpdateSourceTrigger
+        {
+            get;
+            set;
+        }
+
+        // Report the errors of a source that implements INotifyDataErrorInfo. True by default, as in WPF.
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DependencyPropertyModifier(Modifier.Internal)]
+        public Windows.Foundation.Boolean ValidatesOnNotifyDataErrors
+        {
+            get;
+            set;
+        }
+
+        // Report an exception from the source property's setter as a validation error.
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DependencyPropertyModifier(Modifier.Internal)]
+        public Windows.Foundation.Boolean ValidatesOnExceptions
+        {
+            get;
+            set;
+        }
+
+        // Raise Validation's Error event on the target when an error is added or removed.
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DependencyPropertyModifier(Modifier.Internal)]
+        public Windows.Foundation.Boolean NotifyOnValidationError
         {
             get;
             set;

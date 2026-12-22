@@ -500,6 +500,11 @@ HRESULT OnCoreCreateToolTip(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPA
     RRETURN(CToolTip::Create(ppObject, pCreate));
 }
 
+HRESULT OnCoreCreateValidationError(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
+{
+    RRETURN(CValidationError::Create(ppObject, pCreate));
+}
+
 HRESULT OnCoreCreateVariableSizedWrapGrid(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
 {
     RRETURN(CVariableSizedWrapGrid::Create(ppObject, pCreate));

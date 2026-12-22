@@ -9,6 +9,7 @@
 #include "AutomationPeerAnnotation.g.h"
 #include "ScrollItemAdapter.g.h"
 #include "AutomationProperties.h"
+#include "Validation_Partial.h"
 #include "AccessKeyStringBuilder.h"
 #include <XamlOneCoreTransforms.h>
 #include "RootScale.h"
@@ -342,6 +343,12 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::GetHelpTextCore(_Out_ HSTRING* re
 
     IFC_RETURN(AutomationProperties::GetHelpTextStatic(spOwner.Cast<UIElement>(), returnValue));
 
+    // Describe the validation errors, unless the app has its own text.
+    if (!*returnValue)
+    {
+        IFC_RETURN(Validation::GetErrorText(spOwner.Cast<UIElement>(), returnValue));
+    }
+
     return S_OK;
 }
 
@@ -625,6 +632,14 @@ _Check_return_ HRESULT FrameworkElementAutomationPeer::IsDataValidForFormCoreImp
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
 
     IFC_RETURN(AutomationProperties::GetIsDataValidForFormStatic(spOwner.Cast<UIElement>(), returnValue));
+
+    // An element with validation errors is not valid, unless the app says otherwise.
+    if (*returnValue
+        && Validation::HasError(spOwner.Cast<UIElement>())
+        && spOwner.Cast<UIElement>()->GetHandle()->IsPropertyDefaultByIndex(KnownPropertyIndex::AutomationProperties_IsDataValidForForm))
+    {
+        *returnValue = FALSE;
+    }
 
     return S_OK;
 }

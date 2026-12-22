@@ -3,6 +3,7 @@
 
 #include "precomp.h"
 #include "BindingExpression.g.h"
+#include "BindingValidationState.h"
 #include "TextBox.g.h"
 #include "UserControl.g.h"
 #include "PropertyPath.h"
@@ -132,6 +133,7 @@ BindingExpression::GetValue(_In_ DependencyObject* pObject, _In_ const CDependen
         ctl::ComPtr<IInspectable> spExpValue;
 
         IFC_RETURN(m_tpListener->GetValue(&spExpValue));
+        CaptureDataErrorValue(spExpValue.Get());
         IFC_RETURN(ConvertToTarget(spExpValue.Get(), true /* useTargetNullValue */, ppValue));
     }
 
@@ -156,6 +158,8 @@ BindingExpression::OnAttach(_In_ DependencyObject* pTarget, _In_ const CDependen
     IFC(ctl::AsWeak(pTarget, &m_spTargetRef));
 
     m_pDP = pDP; // This is a strong reference, we want the DP to stay alive
+
+    InitializeValidation();
 
     // Ensure that the target is pegged at this stage
     IFC(PegTargetReference());
@@ -198,6 +202,8 @@ BindingExpression::OnDetach()
 {
     HRESULT hr = S_OK;
 
+    DisconnectDataErrorSources();
+
     if (!m_spTargetRef || !TryPegTargetReference())
     {
         // target has already been detached or it has been collected
@@ -220,6 +226,8 @@ BindingExpression::OnDetach()
 
     // Detach from the source
     IFC(DisconnectFromEffectiveSource());
+
+    IFC(RemoveAllErrors());
 
 Cleanup:
 
@@ -1273,6 +1281,8 @@ BindingExpression::DisconnectFromEffectiveSource()
     // initial attach), and therefore don't need to do anything
     if (m_effectiveSourceType != xaml_data::EffectiveSourceType_None)
     {
+        DisconnectDataErrorSources();
+
         // Make sure the listener no longer tries to use us.
         if (m_tpListener != nullptr)
         {
@@ -1340,27 +1350,32 @@ _Check_return_
 HRESULT
 BindingExpression::UpdateTarget()
 {
-    if (EventEnabledUpdateTargetBindingBegin())
     {
-        TraceUpdateBindingStart(true/*updateTarget*/);
+        if (EventEnabledUpdateTargetBindingBegin())
+        {
+            TraceUpdateBindingStart(true/*updateTarget*/);
+        }
+
+        auto guard = wil::scope_exit([&]
+        {
+            m_state = BEState::Normal;
+            if (EventEnabledUpdateTargetBindingEnd())
+            {
+                TraceUpdateBindingEnd(true/*updateTarget*/);
+            }
+        });
+
+        // The binding must be set by now
+        IFCEXPECT_RETURN(GetTargetNoRef());
+        IFCEXPECT_RETURN(m_pDP);
+
+        // Update the target with the new value
+        m_state = BEState::SettingTarget;
+        IFC_RETURN(GetTargetNoRef()->RefreshExpression(m_pDP));
     }
 
-    auto guard = wil::scope_exit([&]
-    {
-        m_state = BEState::Normal;
-        if (EventEnabledUpdateTargetBindingEnd())
-        {
-            TraceUpdateBindingEnd(true/*updateTarget*/);
-        }
-    });
-
-    // The binding must be set by now
-    IFCEXPECT_RETURN(GetTargetNoRef());
-    IFCEXPECT_RETURN(m_pDP);
-
-    // Update the target with the new value
-    m_state = BEState::SettingTarget;
-    IFC_RETURN(GetTargetNoRef()->RefreshExpression(m_pDP));
+    // Outside of the block above, because this can call the app, and changes it makes to the source must not be ignored.
+    IFC_RETURN(OnTargetUpdated());
 
     return S_OK;
 }
@@ -1420,11 +1435,30 @@ BindingExpression::UpdateSourceInternal()
 
         IFC(MetadataAPI::GetTypeNameByClassInfo(pSourceType, &sTargetType));
 
-        IFC(spValueConverter->ConvertBack(spValue.Get(),
+        xr = spValueConverter->ConvertBack(spValue.Get(),
             sTargetType,
             spValueConverterParameter.Get(),
             strConverterLanguage.Get(),
-            &spValueConverterResult));
+            &spValueConverterResult);
+        if (FAILED(xr))
+        {
+            if (!m_isValidationEnabled)
+            {
+                IFC(xr);
+            }
+
+            // An error of the binding, not of the app.
+            if (m_tpBinding->ValidatesOnExceptions())
+            {
+                IFC(ReportUpdateResult(xr));
+            }
+            else
+            {
+                IFC(ReportConversionError(xr, spValue.Get()));
+            }
+            IFC(ErrorHelper::ClearError());
+            goto Cleanup;
+        }
 
         // If the converter returned UnsetValue, meaning no conversion could happen
         // we stop the transfer process here silently.
@@ -1467,6 +1501,7 @@ BindingExpression::UpdateSourceInternal()
                 // this means that we have determine with certainty that the value is not
                 // a valid value for the source
                 TraceConvertFailed(spValue.Get(), pSourceType);
+                IFC(ReportConversionError(xr, spValue.Get()));
 
                 // Converter errors are swallowed here
                 goto Cleanup;
@@ -1485,9 +1520,12 @@ BindingExpression::UpdateSourceInternal()
         spValueConverted = spValue;
     }
 
-    // TODO: Add all of the validation logic
     m_state = BEState::SettingSource;
     xr = m_tpListener->SetValue(spValueConverted.Get());
+
+    // Events that report the result can run app code, and changes it makes to the source must not be ignored.
+    m_state = BEState::Normal;
+    IFC(ReportUpdateResult(xr));
     if (FAILED(xr))
     {
         TraceSetterFailed();

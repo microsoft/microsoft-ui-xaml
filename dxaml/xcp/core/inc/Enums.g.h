@@ -1044,6 +1044,12 @@ public:
     static _Check_return_ HRESULT Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate);
 };
 
+class CValidationErrorEventAction final : public CEnumerated
+{
+public:
+    static _Check_return_ HRESULT Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate);
+};
+
 class CVector3TransitionComponents final : public CEnumerated
 {
 public:

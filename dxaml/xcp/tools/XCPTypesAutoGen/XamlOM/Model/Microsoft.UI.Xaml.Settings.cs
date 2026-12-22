@@ -28,6 +28,9 @@ namespace Microsoft.UI.Xaml.Settings
         CollectionMoveNotifications = 1503,
         [Version(2)]
         SymbolIconNoGridOptimization = 66119899,
+        // Enabled by default, unlike the others: apps opt out with DisableChange.
+        [VelocityFeature("Feature_ExperimentalApi")]
+        BindingValidation = 13497,
     }
 
     // Provides static methods to opt in to or out of individual breaking or
