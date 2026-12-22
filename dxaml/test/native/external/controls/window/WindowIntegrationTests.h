@@ -523,6 +523,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Window size constraint setters constrain maximized windows without restoring them, and do not resize minimized windows.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TransparentBackgroundGetSet)
+            TEST_METHOD_PROPERTY(L"Description", L"HasTransparentBackground defaults to false, round-trips, can be set in markup, and rejects closed windows and other threads.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TransparentBackgroundClearsWindowSurface)
+            TEST_METHOD_PROPERTY(L"Description", L"Turning HasTransparentBackground on or off, before or after activation, replaces everything already painted on the window.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TransparentBackgroundShowsWindowBehind)
+            TEST_METHOD_PROPERTY(L"Description", L"Screen pixels show the window behind a transparent window, with and without a border, whenever the property is set, and after a SystemBackdrop is removed.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TransparentBackgroundPreservesWindowFrame)
+            TEST_METHOD_PROPERTY(L"Description", L"HasTransparentBackground leaves window styles, client bounds, hit testing and OverlappedPresenter state alone, including when maximized.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TransparentBackgroundHidesFrameOnlyWithoutBorder)
+            TEST_METHOD_PROPERTY(L"Description", L"A transparent window draws its frame while the presenter has a border, and draws none after the border is removed.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
 #endif // MUX_PRERELEASE
 
         BEGIN_TEST_METHOD(ContentSetInMarkupIsReleasedWhenCleared)

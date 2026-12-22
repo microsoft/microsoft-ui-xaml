@@ -77,7 +77,9 @@ namespace DirectUI
 
         _Check_return_ HRESULT SetXamlIslandRootBackground(_In_opt_ ABI::Windows::UI::Composition::ICompositionBrush* systemBackdropBrush, xaml::Media::ISystemBackdrop* systemBackdrop);
         _Check_return_ HRESULT UpdateXamlIslandRootTransparency();
-        void ApplyBorderlessTransparencyStyle(bool enable);
+        _Check_return_ HRESULT SetDwmUsesWindowAlpha(bool enable);
+        _Check_return_ HRESULT UpdateDwmFrameRendering();
+        bool TryPaintTransparentFrame();
 
         // Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop implementation
         IFACEMETHOD(get_SystemBackdrop)(_Outptr_result_maybenull_ ABI::Windows::UI::Composition::ICompositionBrush** systemBackdropBrush) override;
@@ -243,7 +245,7 @@ namespace DirectUI
         bool m_bInitialWindowActivation = true;
         bool m_hasTransparentBackground = false;
         bool m_hasSystemBackdrop = false;
-        std::optional<LONG_PTR> m_savedWindowStyle;
+        bool m_isDwmFrameRenderingDisabled = false;
 
         // Tracks initial placement progress, presenter eligibility, and saving during window destruction.
         // This is separate from native activation and normal/maximized window state.
