@@ -24,6 +24,8 @@ namespace DirectUI
 
                 _Check_return_ HRESULT TryAdd(_In_ IUnknown* peer, _Out_ bool& added);
                 _Check_return_ HRESULT Seed(_In_ wfc::IVector<xaml_automation_peers::AutomationPeer*>* peers);
+                _Check_return_ HRESULT Seed(_In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* peers);
+                _Check_return_ HRESULT Contains(_In_ IUnknown* peer, _Out_ bool& contains) const;
                 void Clear() noexcept { m_identities.reset(); }
 
             private:

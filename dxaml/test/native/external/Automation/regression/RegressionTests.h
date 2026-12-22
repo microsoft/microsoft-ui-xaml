@@ -38,6 +38,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates proper handling in AutomationPeer if corresponding UIElement is dtor'd")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateItemPeerStorageRetention)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies rebuilding item children keeps referenced item peers and releases the items of dropped peers.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateItemPeerStorageReentrantRetention)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies a dropped item peer that app code hands out while the children are rebuilt keeps its item.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateRatingControlValueInArabic)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the value of a RatingControl has the rating and the maximum in the same digits in a language with digits of its own.")
         END_TEST_METHOD()
