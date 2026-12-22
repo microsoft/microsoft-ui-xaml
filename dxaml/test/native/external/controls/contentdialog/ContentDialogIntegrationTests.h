@@ -45,6 +45,58 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(ShowingAnimationPlaysWithoutOptimizeApplyStyles)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the ContentDialog entrance animation plays when OptimizeApplyStyles is disabled (compat mode).")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        // Force compat mode: PerfOptIn OR's into OptimizeApplyStyles, so both must be off to actually
+        // exercise the pre-optimization behavior (see OptionalChangeState::IsOptimizeApplyStylesEnabled).
+        TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
+        TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:false}")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ShowingAnimationPlaysWithOptimizeApplyStyles)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the ContentDialog entrance animation plays with an explicit style set in markup when OptimizeApplyStyles is enabled. Regression coverage for GitHub #11257.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        // Isolate OptimizeApplyStyles as the only variable versus the compat test: PerfOptIn off, optimization on.
+        TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
+        TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:true}")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ShowingAnimationPlaysWithCodeExplicitStyleAndOptimizeApplyStyles)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the ContentDialog entrance animation plays with an explicit style set in code before entering the tree when OptimizeApplyStyles is enabled.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
+        TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:true}")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ShowingAnimationPlaysWithBuiltInStyleWithoutOptimizeApplyStyles)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the ContentDialog entrance animation plays with the control's built-in (default) style when OptimizeApplyStyles is disabled (compat mode).")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
+        TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:false}")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ShowingAnimationPlaysWithBuiltInStyleAndOptimizeApplyStyles)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the ContentDialog entrance animation plays with the control's built-in (default) style when OptimizeApplyStyles is enabled. Regression coverage for GitHub #11257.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
+        TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:true}")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ApplyTemplateUsesMarkupExplicitAndApplicationImplicitStylesWithoutOptimizeApplyStyles)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that ApplyTemplate uses markup-explicit and Application implicit styles when OptimizeApplyStyles is disabled.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
+        TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:false}")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ApplyTemplateUsesMarkupExplicitAndApplicationImplicitStylesWithOptimizeApplyStyles)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that ApplyTemplate uses markup-explicit and Application implicit styles when OptimizeApplyStyles is enabled.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
+        TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:true}")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(ValidateUnconstrainedPopupPlacementBehavior)
         TEST_METHOD_PROPERTY(L"Description", L"Validates that when ContentDialog is opened with placement = UnconstrainedPopup, the opened popup will be indeed windowed.")
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
@@ -358,6 +410,16 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(CanNotShowSamePopupDialogTwiceInSameTick)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that rejecting a second same-tick ShowAsync call on the same dialog does not corrupt the first show.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(CanNotReenterPopupDialogFromApplyTemplate)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that ShowAsync re-entry from OnApplyTemplate does not corrupt the original dialog show.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(CanNotShowTwoSiblingInPlaceDialogsAtSameTime)
         TEST_METHOD_PROPERTY(L"Description", L"Validates that two InPlace dialogs that aren't under the same parent can't be shown at the same time.")
     END_TEST_METHOD()
@@ -422,6 +484,38 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validates that the Loaded and Unloaded events arrive in the correct order and at the correct time when a ContentDialog is opened and closed.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(CanCancelClosingAndRemoveClosingHandler)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that canceling Closing keeps the dialog open, that Closing reports the closing result, and that a removed Closing handler is no longer raised.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidatePopupAutomationIdFollowsDialogWhileOpen)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that changing AutomationProperties.AutomationId on an open ContentDialog updates the AutomationId of its popup.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidatePositionIsKeptWhenFlowDirectionChangesWhileOpen)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that an open ContentDialog stays at the same position when its FlowDirection changes between LeftToRight and RightToLeft.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateDependencyPropertyIdentifiers)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the ContentDialog dependency property identifiers refer to their matching typed properties and to distinct properties.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateBackButtonClosesDialogWhileOpen)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates the ContentDialog back-button listener: a back press on an open dialog is handled and closes it with result None, through the close button when the dialog has one.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateTemplateChangeKeepsInPlaceDialogClosableWhileOpen)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that an in-place ContentDialog whose template is re-applied while it is showing still completes hiding: Hide raises Closed and completes ShowAsync with result None.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateCancelingShowAsyncHidesDialogWhileOpen)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that canceling the ShowAsync operation of an open ContentDialog hides the dialog without raising Closing, and that the operation reports Canceled.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateShowAsyncFailsWhileXamlRootIsNotSet)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that ShowAsync fails with E_INVALIDARG for a ContentDialog that is not in the tree and has no XamlRoot, and that the dialog can be shown normally once its XamlRoot is set.")
+    END_TEST_METHOD()
+
 private:
     enum class ContentDialogContent
     {
@@ -440,6 +534,14 @@ private:
     {
         DefaultSize,
         FullSize
+    };
+
+    enum class ContentDialogStyleSource
+    {
+        ExplicitInMarkup,
+        ExplicitInCode,
+        Implicit,
+        BuiltIn
     };
 
     struct ValidateFootprintExpectedValues
@@ -470,6 +572,10 @@ private:
     static xaml_controls::Button^ GetButton(xaml_controls::ContentDialog^, xaml_controls::ContentDialogButton button);
 
     static void CanOpenAndCloseWorker(xaml_controls::ContentDialogPlacement placement = xaml_controls::ContentDialogPlacement::Popup, bool validateDCompTree = false);
+    static void ShowingAnimationPlaysWorker(
+        bool expectOptimizeApplyStylesEnabled,
+        ContentDialogStyleSource styleSource = ContentDialogStyleSource::ExplicitInMarkup);
+    static void ApplyTemplateUsesMarkupExplicitAndApplicationImplicitStylesWorker(bool expectOptimizeApplyStylesEnabled);
     static void CanClickButtonsWorker(xaml_controls::ContentDialogPlacement placement = xaml_controls::ContentDialogPlacement::Popup);
 
     static void CanDeferButtonClickHelper(xaml_controls::ContentDialogButton buttonType);

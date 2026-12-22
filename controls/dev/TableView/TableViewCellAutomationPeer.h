@@ -15,7 +15,14 @@ class TableViewCellAutomationPeer :
     public ReferenceTracker<TableViewCellAutomationPeer, winrt::implementation::TableViewCellAutomationPeerT, winrt::IVirtualizedItemProvider>
 {
 public:
+    // Lets TableViewCell skip the public constructor's argument validation.
+    struct TrustedOwnerTag {};
+
+    // Throws E_INVALIDARG unless owner is a prepared TableView cell.
+    explicit TableViewCellAutomationPeer(winrt::FrameworkElement const& owner);
+
     TableViewCellAutomationPeer(
+        TrustedOwnerTag,
         winrt::FrameworkElement const& cell,
         winrt::TableViewRow const& row,
         winrt::TableViewColumn const& column,
@@ -34,6 +41,7 @@ public:
     // Overrides base IsTabStop-derived focusability for the two-level body navigation model.
     bool IsKeyboardFocusableCore();
     void SetFocusCore();
+    void ShowContextMenuCore();
 
     // IGridItemProvider — per-cell coordinates in the owning TableView.
     int32_t Row();
@@ -46,29 +54,34 @@ public:
     winrt::com_array<winrt::IRawElementProviderSimple> GetRowHeaderItems();
     winrt::com_array<winrt::IRawElementProviderSimple> GetColumnHeaderItems();
 
-    // IValueProvider — lets assistive technology read the cell text and set it without a pointer.
-    // SetValue drives the same public edit lifecycle a user does (BeginEdit / write / CommitEdit),
-    // so BeginningEdit / CellEditEnding handlers and validation all still run.
-    winrt::hstring Value();
-    bool IsReadOnly();
-    void SetValue(winrt::hstring const& value);
-
     // IVirtualizedItemProvider — available only after the owning row has been recycled out.
     void Realize();
 
-    winrt::hstring ReadNameForEdit();
-    void BeginEditName();
-    void EndEditName();
-    void ResetEditName();
+    // The name a client last read, for a NameProperty change.
+    std::optional<winrt::hstring> TakeLastNameInternal();
+
+    void ResetNameState();
     void UpdateNameItem(winrt::IInspectable const& item);
+    bool IsTrackingOtherItem(winrt::IInspectable const& item) const
+    {
+        return m_item.IsTracking() && !m_item.SameIdentityAs(item);
+    }
+    // Row() without the ElementNotAvailable throw: -1 when the row is gone.
+    int32_t GetRowIndexInternal();
 
 private:
-    // True when this cell is editable AND its column produces a TextBox editor, which is the only
-    // editor SetValue can drive today.
-    bool SupportsValuePattern();
+    struct CellOwner
+    {
+        winrt::TableViewRow Row{ nullptr };
+        winrt::TableViewColumn Column{ nullptr };
+        int32_t ColumnIndex{ -1 };
+    };
+    static CellOwner CellOwnerForPublicConstructor(winrt::FrameworkElement const& owner);
+    TableViewCellAutomationPeer(winrt::FrameworkElement const& owner, CellOwner const& cell);
 
     // Resolves the row index from the owning ItemsRepeater.
     int32_t GetRowIndex();
+    int32_t GetRowIndex(winrt::TableViewRow const& row, winrt::TableView const& tableView);
     bool IsVirtualized();
     void RealizeCore();
     winrt::UIElement GetRealizedCellFromRow(winrt::TableViewRow const& row);
@@ -78,14 +91,17 @@ private:
     int32_t GetItemOccurrenceAtIndex(winrt::TableView const& tableView, winrt::IInspectable const& item, int32_t targetIndex);
     bool IsTrackedRow(winrt::TableViewRow const& row, winrt::TableView const& tableView);
     void TrackRowItem(winrt::TableViewRow const& row, winrt::TableView const& tableView);
-    [[noreturn]] static void ThrowElementNotAvailable();
+    bool IsOwnerCurrentCellOfRow(winrt::TableViewRow const& row);
 
-    // Resolves the column's stringified Header.
-    winrt::hstring GetColumnHeaderText();
+    // Resolves the column's stringified Header, else the name its header item exposes.
+    // Table arguments are the already-tracked owner (or null), so these do not re-validate the row.
+    winrt::hstring GetColumnHeaderText(winrt::TableView const& table);
+    // True when GetColumnHeaderItems reports a header, so the cell name must not repeat it.
+    bool IsColumnHeaderReachable(winrt::TableView const& table);
 
     // Resolves displayed text from the TextBlock or content peer name.
     winrt::hstring GetCellValueText();
-    winrt::hstring ReadDisplayName(winrt::FrameworkElement const& display = nullptr);
+    winrt::hstring ReadDisplayName(winrt::TableView const& table, winrt::FrameworkElement const& display = nullptr);
     void PrepareAutomationContentView(winrt::FrameworkElement const& cell);
     bool GetCachedHasInteractiveCellContent(winrt::FrameworkElement const& cell);
     winrt::IInspectable GetCurrentAutomationContentItem();
@@ -100,7 +116,6 @@ private:
     void RegisterAutomationContentPropertyCallbacks(winrt::UIElement const& element);
     void InvalidateAutomationContentViewCache();
     void ResetAutomationContentViewCache() noexcept;
-    void QueueFinalName(uint64_t generation);
 
     struct AutomationContentPropertyChangedRevoker
     {
@@ -183,10 +198,6 @@ private:
     int32_t m_trackedItemOccurrence{ -1 };
     tracker_ref<winrt::IInspectable> m_nameItem{ this };
     std::optional<winrt::hstring> m_lastName;
-    // Holds the pre-edit Name only; read paths must not write it or live cell names freeze.
-    std::optional<winrt::hstring> m_editName;
-    uint64_t m_nameGeneration{ 0 };
-    winrt::FrameworkElement::LayoutUpdated_revoker m_nameLayoutUpdatedRevoker{};
     winrt::weak_ref<winrt::FrameworkElement> m_automationContent{ nullptr };
     std::optional<bool> m_hasInteractiveAutomationContent;
     std::vector<AutomationContentPropertyChangedRevoker> m_automationContentPropertyChangedRevokers;

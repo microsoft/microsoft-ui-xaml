@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
@@ -14,10 +14,13 @@
 #include <TestCleanupWrapper.h>
 #include <ControlHelper.h>
 #include <WindowAutoCloser.h>
+#include <Versioning.h>
 #include <microsoft.ui.xaml.window.h> // for IWindowNative
+#include <wrl.h>
 
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #pragma comment(lib, "comctl32.lib")
@@ -25,7 +28,100 @@
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
 
-namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace Window {
+namespace
+{
+    HWND GetWindowHandle(xaml::Window^ window)
+    {
+        Microsoft::WRL::ComPtr<IWindowNative> windowNative;
+        VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(window)->QueryInterface(IID_PPV_ARGS(&windowNative)));
+        VERIFY_IS_NOT_NULL(windowNative.Get());
+
+        HWND windowHandle = nullptr;
+        VERIFY_SUCCEEDED(windowNative->get_WindowHandle(&windowHandle));
+        VERIFY_IS_TRUE(windowHandle != nullptr);
+        return windowHandle;
+    }
+
+    HWND FindDesktopChildSiteBridge(HWND parentWindow)
+    {
+        HWND bridgeWindow = nullptr;
+        ::EnumChildWindows(
+            parentWindow,
+            [](HWND childWindow, LPARAM result) -> BOOL
+            {
+                wchar_t className[128]{};
+                if (::GetClassNameW(childWindow, className, ARRAYSIZE(className)) > 0 &&
+                    wcscmp(className, L"Microsoft.UI.Content.DesktopChildSiteBridge") == 0)
+                {
+                    *reinterpret_cast<HWND*>(result) = childWindow;
+                    return FALSE;
+                }
+
+                return TRUE;
+            },
+            reinterpret_cast<LPARAM>(&bridgeWindow));
+
+        return bridgeWindow;
+    }
+
+    int GetDesktopChildSiteBridgeTopOffset(HWND parentWindow)
+    {
+        const HWND bridgeWindow = FindDesktopChildSiteBridge(parentWindow);
+        VERIFY_IS_TRUE(bridgeWindow != nullptr, L"The Window should host XAML in a DesktopChildSiteBridge.");
+
+        POINT clientOrigin{};
+        VERIFY_IS_TRUE(!!::ClientToScreen(parentWindow, &clientOrigin));
+
+        RECT bridgeRect{};
+        VERIFY_IS_TRUE(!!::GetWindowRect(bridgeWindow, &bridgeRect));
+        return bridgeRect.top - clientOrigin.y;
+    }
+
+    // Send WM_ERASEBKGND with an in-memory bitmap and return the colors painted at
+    // (0, 0) and (0, 1): the top row and the background immediately below it.
+    // This captures WinUI's GDI painting, not the final DWM-composited border color,
+    // so screen occlusion and DWM timing do not affect the result.
+    std::pair<COLORREF, COLORREF> GetColorsForEraseBackgroundMessage(HWND windowHandle)
+    {
+        // Use the screen's device context (DC) to create a compatible off-screen drawing context.
+        const HDC screenDC = ::GetDC(nullptr);
+        VERIFY_IS_TRUE(screenDC != nullptr);
+        auto releaseScreenDC = wil::scope_exit([&]() { ::ReleaseDC(nullptr, screenDC); });
+        wil::unique_hdc memoryDC(::CreateCompatibleDC(screenDC));
+        VERIFY_IS_TRUE(memoryDC != nullptr);
+
+        // Create a 1x2, 32-bit bitmap; negative height puts row 0 at the top.
+        BITMAPINFO bitmapInfo{};
+        bitmapInfo.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bitmapInfo.bmiHeader.biWidth = 1;
+        bitmapInfo.bmiHeader.biHeight = -2;
+        bitmapInfo.bmiHeader.biPlanes = 1;
+        bitmapInfo.bmiHeader.biBitCount = 32;
+        bitmapInfo.bmiHeader.biCompression = BI_RGB;
+        void* pixels = nullptr;
+        wil::unique_hbitmap bitmap(::CreateDIBSection(screenDC, &bitmapInfo, DIB_RGB_COLORS, &pixels, nullptr, 0));
+        VERIFY_IS_TRUE(bitmap != nullptr);
+        VERIFY_IS_TRUE(pixels != nullptr);
+
+        // Select our bitmap as the drawing target, then restore the old one before cleanup.
+        const HGDIOBJ previousBitmap = ::SelectObject(memoryDC.get(), bitmap.get());
+        VERIFY_IS_TRUE(previousBitmap != nullptr && previousBitmap != HGDI_ERROR);
+        auto restoreBitmap = wil::scope_exit([&]() { ::SelectObject(memoryDC.get(), previousBitmap); });
+
+        // Start with magenta so any pixel the erase handler leaves untouched fails the test.
+        VERIFY_IS_TRUE(!!::SetPixelV(memoryDC.get(), 0, 0, RGB(255, 0, 255)));
+        VERIFY_IS_TRUE(!!::SetPixelV(memoryDC.get(), 0, 1, RGB(255, 0, 255)));
+
+        // Ask the window to erase into our bitmap instead of its on-screen client area.
+        VERIFY_ARE_EQUAL(static_cast<LRESULT>(1),
+            ::SendMessageW(windowHandle, WM_ERASEBKGND, reinterpret_cast<WPARAM>(memoryDC.get()), 0));
+
+        const COLORREF top = ::GetPixel(memoryDC.get(), 0, 0);
+        const COLORREF below = ::GetPixel(memoryDC.get(), 0, 1);
+        VERIFY_ARE_NOT_EQUAL(CLR_INVALID, top);
+        VERIFY_ARE_NOT_EQUAL(CLR_INVALID, below);
+        return { top, below };
+    }
 
     void LogWindowGeometry(const wchar_t* label, HWND windowHandle, xaml::Window^ window)
     {
@@ -67,6 +163,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             outerWidthInDips - windowWidth,
             outerHeightInDips - windowHeight);
     }
+}
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace Window {
 
     bool WindowIntegrationTests::ClassSetup()
     {
@@ -279,6 +378,163 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto systemBackdropBrush = compositionSupportsSystemBackdrop->SystemBackdrop;
             VERIFY_IS_NOT_NULL(systemBackdropBrush);
         });
+    }
+
+    // - Check top offsets and erase colors across title-bar, presenter, and border changes.
+    // - Windows 10: paint eligible top rows black for DWM.
+    // - Windows 11: use normal background erasing; DWM handles the border.
+    // - Deliberately test GDI output in memory, not DWM pixels in a screenshot.
+    //   Screenshots depend on occlusion and composition timing.
+    void WindowIntegrationTests::WindowTopBorderPainting()
+    {
+        TestCleanupWrapper cleanup;
+        const COLORREF borderColor = RGB(0, 0, 0);
+
+        for (const bool ecitbBeforeActivation : { false, true })
+        {
+            for (const bool useAppWindow : { false, true })
+            {
+                LOG_OUTPUT(L"ECITB entry point: %s, before activation: %d",
+                    useAppWindow ? L"AppWindow" : L"Window", ecitbBeforeActivation);
+                WindowAutoCloser window;
+                HWND windowHandle = nullptr;
+                const COLORREF backgroundColor = RGB(255, 255, 255);
+                // Windows 11 starts at build 22000; only Windows 10 needs the workaround.
+                const bool needsDwmWorkaround = !IsOSBuildAtLeast(22000);
+                auto setECITBOnUIThread = [&](bool value)
+                {
+                    if (useAppWindow)
+                    {
+                        window->AppWindow->TitleBar->ExtendsContentIntoTitleBar = value;
+                    }
+                    else
+                    {
+                        window->ExtendsContentIntoTitleBar = value;
+                    }
+                };
+                RunOnUIThread([&]()
+                {
+                    window.Attach(ref new xaml::Window());
+                    auto content = ref new xaml_controls::Grid();
+                    content->RequestedTheme = xaml::ElementTheme::Light;
+                    window->Content = content;
+                    if (ecitbBeforeActivation)
+                    {
+                        setECITBOnUIThread(true);
+                    }
+                    window->Activate();
+                    windowHandle = GetWindowHandle(window.get());
+
+                    LOG_OUTPUT(L"DWM top-border workaround required: %d", needsDwmWorkaround);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                auto verifyPainting = [&](int expectedOffset, bool hasNativeBorder)
+                {
+                    RunOnUIThread([&]()
+                    {
+                        const int actualOffset = GetDesktopChildSiteBridgeTopOffset(windowHandle);
+                        LOG_OUTPUT(L"Top-border state: Window ECITB=%d AppWindow ECITB=%d presenter=%d style=0x%08x exStyle=0x%08x nativeBorder=%d expectedOffset=%d actualOffset=%d",
+                            window->ExtendsContentIntoTitleBar, window->AppWindow->TitleBar->ExtendsContentIntoTitleBar,
+                            static_cast<int>(window->AppWindow->Presenter->Kind),
+                            static_cast<DWORD>(::GetWindowLongPtrW(windowHandle, GWL_STYLE)),
+                            static_cast<DWORD>(::GetWindowLongPtrW(windowHandle, GWL_EXSTYLE)),
+                            hasNativeBorder, expectedOffset, actualOffset);
+                        VERIFY_ARE_EQUAL(expectedOffset, actualOffset);
+                        const auto colors = GetColorsForEraseBackgroundMessage(windowHandle);
+                        const bool paintBorder = needsDwmWorkaround && hasNativeBorder && expectedOffset != 0;
+                        VERIFY_ARE_EQUAL(paintBorder ? borderColor : backgroundColor, colors.first, L"Top row");
+                        VERIFY_ARE_EQUAL(backgroundColor, colors.second, L"Background below the top row");
+                    });
+                };
+                auto setECITB = [&](bool value)
+                {
+                    RunOnUIThread([&]()
+                    {
+                        setECITBOnUIThread(value);
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+                };
+
+                const int extendedOffset = useAppWindow ? 0 : 1;
+                verifyPainting(ecitbBeforeActivation ? extendedOffset : 0, true);
+                setECITB(true);
+                verifyPainting(extendedOffset, true);
+                // Exercise the no-change path as well as the initial margin update.
+                setECITB(true);
+                verifyPainting(extendedOffset, true);
+                if (!useAppWindow)
+                {
+                    RunOnUIThread([&]() { ::ShowWindow(windowHandle, SW_MAXIMIZE); });
+                    TestServices::WindowHelper->WaitForIdle();
+                    verifyPainting(0, true);
+                    RunOnUIThread([&]() { ::ShowWindow(windowHandle, SW_RESTORE); });
+                    TestServices::WindowHelper->WaitForIdle();
+                    verifyPainting(1, true);
+                }
+
+                RunOnUIThread([&]()
+                {
+                    window->AppWindow->SetPresenter(Microsoft::UI::Windowing::AppWindowPresenterKind::FullScreen);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                // FullScreen has no native frame, so XAML covers the whole screen (#12138).
+                verifyPainting(0, false);
+                setECITB(false);
+                verifyPainting(0, false);
+                setECITB(true);
+                verifyPainting(0, false);
+                RunOnUIThread([&]()
+                {
+                    window->AppWindow->SetPresenter(Microsoft::UI::Windowing::AppWindowPresenterKind::Overlapped);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                verifyPainting(extendedOffset, true);
+
+                for (const bool hasBorder : { false, true })
+                {
+                    RunOnUIThread([&]()
+                    {
+                        auto presenter = safe_cast<Microsoft::UI::Windowing::OverlappedPresenter^>(window->AppWindow->Presenter);
+                        presenter->SetBorderAndTitleBar(hasBorder, false);
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+                    verifyPainting(extendedOffset, hasBorder);
+                    setECITB(false);
+                    verifyPainting(hasBorder ? 0 : extendedOffset, hasBorder);
+                    setECITB(true);
+                    verifyPainting(extendedOffset, hasBorder);
+                    RunOnUIThread([&]()
+                    {
+                        auto presenter = safe_cast<Microsoft::UI::Windowing::OverlappedPresenter^>(window->AppWindow->Presenter);
+                        presenter->SetBorderAndTitleBar(true, true);
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+                    verifyPainting(extendedOffset, true);
+                }
+
+                // A borderless, non-resizable Overlapped window keeps a frame style,
+                // so it keeps the one-pixel offset.
+                RunOnUIThread([&]()
+                {
+                    auto presenter = safe_cast<Microsoft::UI::Windowing::OverlappedPresenter^>(window->AppWindow->Presenter);
+                    presenter->IsResizable = false;
+                    presenter->SetBorderAndTitleBar(false, false);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                verifyPainting(extendedOffset, false);
+                RunOnUIThread([&]()
+                {
+                    auto presenter = safe_cast<Microsoft::UI::Windowing::OverlappedPresenter^>(window->AppWindow->Presenter);
+                    presenter->SetBorderAndTitleBar(true, true);
+                    presenter->IsResizable = true;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                verifyPainting(extendedOffset, true);
+
+                setECITB(false);
+                verifyPainting(0, true);
+            }
+        }
     }
 
 #ifdef MUX_PRERELEASE
@@ -983,9 +1239,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     VERIFY_ARE_EQUAL(expectedHeight, window1->Height);
 
                     window1->Width = 800.0;
+                    expectedWidth = 800.0;
                     VERIFY_ARE_EQUAL(expectedWidth, window1->Width);
                     VERIFY_ARE_EQUAL(expectedHeight, window1->Height);
                     window1->Height = 600.0;
+                    expectedHeight = 600.0;
                     VERIFY_ARE_EQUAL(expectedWidth, window1->Width);
                     VERIFY_ARE_EQUAL(expectedHeight, window1->Height);
                     window1->Close();
@@ -1044,6 +1302,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     VERIFY_ARE_EQUAL(expectedWidth, window1->Width);
                     VERIFY_ARE_EQUAL(expectedHeight, window1->Height);
 
+                    window1->MinWidth = 1.0;
+                    window1->MaxHeight = 2.0;
+
                     const double invalidValues[] = { -1.0, std::numeric_limits<double>::quiet_NaN(),
                         std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity() };
                     for (const double value : invalidValues)
@@ -1056,6 +1317,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                         VERIFY_ARE_EQUAL(expectedHeight, window1->Height);
                     }
 
+                    VERIFY_THROWS_SPECIFIC_WINRT(window1->MinWidth = -1.0, Platform::Exception^,
+                        [](Platform::Exception^ ex) { return ex->HResult == E_INVALIDARG; });
+                    VERIFY_THROWS_SPECIFIC_WINRT(window1->MinHeight = std::numeric_limits<double>::infinity(), Platform::Exception^,
+                        [](Platform::Exception^ ex) { return ex->HResult == E_INVALIDARG; });
+                    VERIFY_THROWS_SPECIFIC_WINRT(window1->MaxWidth = -1.0, Platform::Exception^,
+                        [](Platform::Exception^ ex) { return ex->HResult == E_INVALIDARG; });
+                    VERIFY_THROWS_SPECIFIC_WINRT(window1->MaxHeight = std::numeric_limits<double>::quiet_NaN(), Platform::Exception^,
+                        [](Platform::Exception^ ex) { return ex->HResult == E_INVALIDARG; });
+                    VERIFY_ARE_EQUAL(1.0, window1->MinWidth);
+                    VERIFY_ARE_EQUAL(0.0, window1->MinHeight);
+                    VERIFY_IS_TRUE(std::isinf(window1->MaxWidth) && window1->MaxWidth > 0.0);
+                    VERIFY_ARE_EQUAL(2.0, window1->MaxHeight);
                 });
 
                 if (!closed)
@@ -1078,6 +1351,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                             else
                             {
                                 VERIFY_NO_THROW(window1->Height = value);
+                            }
+                            if (assignWidth)
+                            {
+                                expectedWidth = value;
+                            }
+                            else
+                            {
+                                expectedHeight = value;
                             }
                             VERIFY_ARE_EQUAL(expectedWidth, window1->Width);
                             VERIFY_ARE_EQUAL(expectedHeight, window1->Height);
@@ -1258,6 +1539,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             window1.Attach(ref new xaml::Window());
             window1->Width = 600.0;
             window1->Height = 400.0;
+            window1->MinWidth = 300.0;
+            window1->MaxHeight = 800.0;
         });
 
         for (const bool close : { false, true })
@@ -1272,6 +1555,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 [](Platform::Exception^ ex) { return ex->HResult == RPC_E_WRONG_THREAD; });
             VERIFY_THROWS_SPECIFIC_WINRT((void)window1->Height, Platform::Exception^,
                 [](Platform::Exception^ ex) { return ex->HResult == RPC_E_WRONG_THREAD; });
+            VERIFY_THROWS_SPECIFIC_WINRT((void)window1->MinWidth, Platform::Exception^,
+                [](Platform::Exception^ ex) { return ex->HResult == RPC_E_WRONG_THREAD; });
+            VERIFY_THROWS_SPECIFIC_WINRT(window1->MaxHeight = 500.0, Platform::Exception^,
+                [](Platform::Exception^ ex) { return ex->HResult == RPC_E_WRONG_THREAD; });
             for (const double value : { 800.0, -1.0 })
             {
                 VERIFY_THROWS_SPECIFIC_WINRT(window1->Width = value, Platform::Exception^,
@@ -1284,6 +1571,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 VERIFY_ARE_EQUAL(600.0, window1->Width);
                 VERIFY_ARE_EQUAL(400.0, window1->Height);
+                VERIFY_ARE_EQUAL(300.0, window1->MinWidth);
+                VERIFY_ARE_EQUAL(800.0, window1->MaxHeight);
             });
         }
     }
@@ -1310,6 +1599,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 window1->Content = ref new xaml_controls::Grid();
                 window1->Width = 400.0;
                 window1->Height = 300.0;
+                window1->MinWidth = 300.0;
+                window1->MaxWidth = 900.0;
                 if (activate)
                 {
                     window1->Activate();
@@ -1324,6 +1615,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                         [&](Platform::Object^, xaml::WindowEventArgs^ args)
                         {
                             ++closedCount;
+                            window1->MinHeight = cancelClose ? 250.0 : 260.0;
                             VERIFY_IS_TRUE(std::abs(400.0 - window1->Width) <= 2.0);
                             VERIFY_IS_TRUE(std::abs(300.0 - window1->Height) <= 2.0);
                             window1->Width = 600.123456789;
@@ -1365,6 +1657,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_ARE_EQUAL(expectedWidth, window1->Width);
                 VERIFY_ARE_EQUAL(expectedHeight, window1->Height);
                 VERIFY_IS_TRUE(window1->Bounds.Width > 0);
+                VERIFY_ARE_EQUAL(250.0, window1->MinHeight);
+                window1->MaxHeight = 800.0;
+                VERIFY_ARE_EQUAL(800.0, window1->MaxHeight);
 
                 window1->Width = 400.0;
                 window1->Height = 300.0;
@@ -1380,16 +1675,34 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_ARE_EQUAL(2, closedCount);
                 VERIFY_ARE_EQUAL(expectedWidth, window1->Width);
                 VERIFY_ARE_EQUAL(expectedHeight, window1->Height);
+                VERIFY_ARE_EQUAL(300.0, window1->MinWidth);
+                VERIFY_ARE_EQUAL(260.0, window1->MinHeight);
+                VERIFY_ARE_EQUAL(900.0, window1->MaxWidth);
+                VERIFY_ARE_EQUAL(800.0, window1->MaxHeight);
                 window1->Width = 800.0;
                 window1->Height = 600.0;
+                expectedWidth = 800.0;
+                expectedHeight = 600.0;
                 VERIFY_ARE_EQUAL(expectedWidth, window1->Width);
                 VERIFY_ARE_EQUAL(expectedHeight, window1->Height);
+                window1->MinWidth = 1.0;
+                window1->MinHeight = 0.0;
+                window1->MaxWidth = std::numeric_limits<double>::infinity();
+                window1->MaxHeight = 2.0;
+                VERIFY_ARE_EQUAL(1.0, window1->MinWidth);
+                VERIFY_ARE_EQUAL(0.0, window1->MinHeight);
+                VERIFY_IS_TRUE(std::isinf(window1->MaxWidth) && window1->MaxWidth > 0.0);
+                VERIFY_ARE_EQUAL(2.0, window1->MaxHeight);
             });
             TestServices::WindowHelper->WaitForIdle();
             RunOnUIThread([&]()
             {
                 VERIFY_ARE_EQUAL(expectedWidth, window1->Width);
                 VERIFY_ARE_EQUAL(expectedHeight, window1->Height);
+                VERIFY_ARE_EQUAL(1.0, window1->MinWidth);
+                VERIFY_ARE_EQUAL(0.0, window1->MinHeight);
+                VERIFY_IS_TRUE(std::isinf(window1->MaxWidth) && window1->MaxWidth > 0.0);
+                VERIFY_ARE_EQUAL(2.0, window1->MaxHeight);
             });
         }
     }
@@ -3229,6 +3542,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // presenter churn (not just that some non-null value came back).
         int baselineMinWidthPx = 0;
         int baselineMaxWidthPx = 0;
+        OverlappedPresenter^ presenterBeforeReset = nullptr;
 
         // A window starts life with an OverlappedPresenter. Setting a constraint while overlapped should
         // push straight through to that presenter (no swap needed).
@@ -3329,6 +3643,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             LOG_OUTPUT(L"----- overlapped -> compact overlay: clear the width constraints while deferred -----");
             AppWindow^ appWindow = window1->AppWindow;
+            presenterBeforeReset = currentOverlapped();
             appWindow->SetPresenter(AppWindowPresenterKind::CompactOverlay);
 
             window1->MinWidth = 0.0;                                        // remove the minimum
@@ -3339,7 +3654,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]()
         {
             AppWindow^ appWindow = window1->AppWindow;
-            appWindow->SetPresenter(AppWindowPresenterKind::Overlapped);
+            // Return to the presenter with the old size constraints, so the test verifies that reset clears them.
+            appWindow->SetPresenter(presenterBeforeReset);
         });
         TestServices::WindowHelper->WaitForIdle();
 
@@ -3348,12 +3664,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"----- compact overlay -> overlapped: cleared width constraints stay cleared, height stays set -----");
             OverlappedPresenter^ op = currentOverlapped();
             VERIFY_IS_NOT_NULL(op);
-            VERIFY_IS_NULL(op->PreferredMinimumWidth);      // cleared
-            VERIFY_IS_NULL(op->PreferredMaximumWidth);      // cleared
+            VERIFY_IS_NULL(op->PreferredMinimumWidth);      // cleared on the way back to overlapped
+            VERIFY_IS_NULL(op->PreferredMaximumWidth);      // cleared on the way back to overlapped
             VERIFY_IS_NOT_NULL(op->PreferredMinimumHeight); // never cleared
 
             VERIFY_ARE_EQUAL(0.0, window1->MinWidth);
             VERIFY_ARE_EQUAL(300.0, window1->MinHeight);
+            VERIFY_IS_TRUE(std::isinf(window1->MaxWidth) && window1->MaxWidth > 0.0);
+
+            // WinUI no longer owns MinWidth, so setting MinHeight must not overwrite the MinWidth value
+            // the app sets directly on the presenter.
+            op->PreferredMinimumWidth = ref new Platform::Box<int>(500);
+            window1->MinHeight = 310.0;
+            VERIFY_IS_NOT_NULL(op->PreferredMinimumWidth);
+            VERIFY_ARE_EQUAL(500, op->PreferredMinimumWidth->Value);
+            VERIFY_ARE_EQUAL(310.0, window1->MinHeight);
         });
     }
 
@@ -3546,6 +3871,761 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
     }
 
+    void WindowIntegrationTests::MinMaxSizeTitleBarTogglePreservesHeight()
+    {
+        TestCleanupWrapper cleanup;
+        WindowAutoCloser window1;
+
+        RunOnUIThread([&]()
+        {
+            window1.Attach(ref new xaml::Window());
+            window1->Content = ref new xaml_controls::Grid();
+            window1->ExtendsContentIntoTitleBar = true;
+            window1->Height = 200.0;
+            window1->MaxHeight = 200.0;
+            window1->Activate();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(ControlHelper::AreClose(200.0f, window1->Bounds.Height, 2.0f /*tolerance*/));
+
+            // Turning ExtendsContentIntoTitleBar off moves the caption back out of the client area, so the
+            // window chrome grows. If WinUI kept the old maximum, which was computed for the smaller chrome,
+            // the window would be clamped and the client would lose about one caption height.
+            window1->ExtendsContentIntoTitleBar = false;
+            LOG_OUTPUT(L"Client height after ExtendsContentIntoTitleBar off: %f", window1->Bounds.Height);
+            VERIFY_IS_TRUE(ControlHelper::AreClose(200.0f, window1->Bounds.Height, 2.0f /*tolerance*/));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(ControlHelper::AreClose(200.0f, window1->Bounds.Height, 2.0f /*tolerance*/));
+        });
+    }
+
+    void WindowIntegrationTests::MinMaxSizeTitleBarToggleKeepsHandlerSize()
+    {
+        TestCleanupWrapper cleanup;
+
+        for (const bool changeHeight : { false, true })
+        {
+            LOG_OUTPUT(L"Title-bar resize handler changes height=%d", changeHeight);
+            WindowAutoCloser window1;
+            auto sizeChangedRegistration = CreateSafeEventRegistration(xaml::Window, SizeChanged);
+            bool resizedInHandler = false;
+
+            RunOnUIThread([&]()
+            {
+                window1.Attach(ref new xaml::Window());
+                window1->Content = ref new xaml_controls::Grid();
+                window1->ExtendsContentIntoTitleBar = false;
+                window1->Width = 400.0;
+                window1->Height = 300.0;
+                if (changeHeight)
+                {
+                    // Refreshing this maximum after the caption enters the client area resizes the height.
+                    window1->MaxHeight = 300.0;
+                }
+                else
+                {
+                    // This size constraint needs a refresh but does not change the height.
+                    window1->MinHeight = 100.0;
+                }
+                window1->Activate();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                sizeChangedRegistration.Attach(window1.get(),
+                    ref new wf::TypedEventHandler<Platform::Object^, xaml::WindowSizeChangedEventArgs^>(
+                        [&](Platform::Object^, xaml::WindowSizeChangedEventArgs^ args)
+                        {
+                            // Change height when the new maximum takes effect. In the width-only case,
+                            // resize when the caption first becomes part of the client area instead.
+                            const bool resizeNow = changeHeight ?
+                                ControlHelper::AreClose(300.0f, args->Size.Height, 2.0f /*tolerance*/) :
+                                args->Size.Height > 305.0f;
+                            if (!resizedInHandler && resizeNow)
+                            {
+                                resizedInHandler = true;
+                                window1->Width = 700.0;
+                                if (changeHeight)
+                                {
+                                    window1->Height = 250.0;
+                                }
+                            }
+                        }));
+                window1->ExtendsContentIntoTitleBar = true;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(resizedInHandler, L"The title-bar update must run the resize handler.");
+                VERIFY_IS_TRUE(ControlHelper::AreClose(700.0f, window1->Bounds.Width, 2.0f /*tolerance*/),
+                    L"Preserving client height must not restore the old width.");
+                VERIFY_IS_TRUE(ControlHelper::AreClose(changeHeight ? 250.0f : 300.0f,
+                    window1->Bounds.Height, 2.0f /*tolerance*/),
+                    L"Keep the handler's new height, or preserve the original height after a width-only change.");
+            });
+        }
+    }
+
+    void WindowIntegrationTests::MinMaxSizeResetReleasesOwnership()
+    {
+        using namespace Microsoft::UI::Windowing;
+
+        TestCleanupWrapper cleanup;
+        WindowAutoCloser window1;
+
+        RunOnUIThread([&]()
+        {
+            window1.Attach(ref new xaml::Window());
+            window1->Content = ref new xaml_controls::Grid();
+            window1->Activate();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            OverlappedPresenter^ op = dynamic_cast<OverlappedPresenter^>(window1->AppWindow->Presenter);
+            VERIFY_IS_NOT_NULL(op);
+
+            window1->MinWidth = 400.0;
+            VERIFY_IS_NOT_NULL(op->PreferredMinimumWidth);
+
+            // Resetting to the default clears the presenter value, and WinUI stops owning MinWidth.
+            window1->MinWidth = 0.0;
+            VERIFY_IS_NULL(op->PreferredMinimumWidth);
+            VERIFY_ARE_EQUAL(0.0, window1->MinWidth);
+
+            // WinUI no longer owns MinWidth, so setting MaxHeight must not clear the MinWidth value the app
+            // sets directly on the presenter.
+            op->PreferredMinimumWidth = ref new Platform::Box<int>(500);
+            window1->MaxHeight = 2000.0;
+            VERIFY_IS_NOT_NULL(op->PreferredMinimumWidth);
+            VERIFY_ARE_EQUAL(500, op->PreferredMinimumWidth->Value);
+
+            // Resetting a property WinUI never owned must also leave the presenter value alone.
+            op->PreferredMaximumWidth = ref new Platform::Box<int>(1500);
+            window1->MaxWidth = std::numeric_limits<double>::infinity();
+            VERIFY_IS_NOT_NULL(op->PreferredMaximumWidth);
+            VERIFY_ARE_EQUAL(1500, op->PreferredMaximumWidth->Value);
+
+            // Setting a non-default value takes ownership again and overwrites the value the app set on the
+            // presenter.
+            window1->MinWidth = 300.0;
+            VERIFY_IS_NOT_NULL(op->PreferredMinimumWidth);
+            VERIFY_ARE_NOT_EQUAL(500, op->PreferredMinimumWidth->Value);
+            VERIFY_ARE_EQUAL(300.0, window1->MinWidth);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void WindowIntegrationTests::MinMaxSizeSettersOnlyUpdateMatchingConstraint()
+    {
+        using namespace Microsoft::UI::Windowing;
+
+        TestCleanupWrapper cleanup;
+        enum class Constraint { MinWidth, MinHeight, MaxWidth, MaxHeight };
+        for (const bool reset : { false, true })
+        {
+            for (const auto constraint : { Constraint::MinWidth, Constraint::MinHeight, Constraint::MaxWidth, Constraint::MaxHeight })
+            {
+                const int changedIndex = static_cast<int>(constraint);
+                LOG_OUTPUT(L"Size constraint=%d, reset=%d", changedIndex, reset);
+                WindowAutoCloser window1;
+
+                RunOnUIThread([&]()
+                {
+                    window1.Attach(ref new xaml::Window());
+                    window1->Content = ref new xaml_controls::Grid();
+                    window1->Width = 400.0;
+                    window1->Height = 300.0;
+                    window1->MinWidth = 100.0;
+                    window1->MinHeight = 100.0;
+                    window1->MaxWidth = 1000.0;
+                    window1->MaxHeight = 1000.0;
+                    window1->Activate();
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    OverlappedPresenter^ op = dynamic_cast<OverlappedPresenter^>(window1->AppWindow->Presenter);
+                    VERIFY_IS_NOT_NULL(op);
+
+                    // Use different presenter values to detect unwanted updates. WinUI manages all four
+                    // size constraints, but a setter must update only the corresponding presenter property.
+                    const int markerPixels[] =
+                    {
+                        op->PreferredMinimumWidth->Value - 1,
+                        op->PreferredMinimumHeight->Value - 1,
+                        op->PreferredMaximumWidth->Value + 1,
+                        op->PreferredMaximumHeight->Value + 1
+                    };
+                    op->PreferredMinimumWidth = ref new Platform::Box<int>(markerPixels[0]);
+                    op->PreferredMinimumHeight = ref new Platform::Box<int>(markerPixels[1]);
+                    op->PreferredMaximumWidth = ref new Platform::Box<int>(markerPixels[2]);
+                    op->PreferredMaximumHeight = ref new Platform::Box<int>(markerPixels[3]);
+
+                    const bool isMinimum = constraint == Constraint::MinWidth || constraint == Constraint::MinHeight;
+                    double value = isMinimum ? 200.0 : 900.0;
+                    if (reset)
+                    {
+                        value = isMinimum ? 0.0 : std::numeric_limits<double>::infinity();
+                    }
+                    switch (constraint)
+                    {
+                    case Constraint::MinWidth: window1->MinWidth = value; break;
+                    case Constraint::MinHeight: window1->MinHeight = value; break;
+                    case Constraint::MaxWidth: window1->MaxWidth = value; break;
+                    case Constraint::MaxHeight: window1->MaxHeight = value; break;
+                    }
+
+                    // Use -1 to identify a cleared size constraint, since valid presenter size constraints are nonnegative.
+                    const int actualPixels[] =
+                    {
+                        op->PreferredMinimumWidth ? op->PreferredMinimumWidth->Value : -1,
+                        op->PreferredMinimumHeight ? op->PreferredMinimumHeight->Value : -1,
+                        op->PreferredMaximumWidth ? op->PreferredMaximumWidth->Value : -1,
+                        op->PreferredMaximumHeight ? op->PreferredMaximumHeight->Value : -1
+                    };
+                    for (int i = 0; i < 4; ++i)
+                    {
+                        if (i != changedIndex)
+                        {
+                            VERIFY_ARE_EQUAL(markerPixels[i], actualPixels[i], L"A setter must leave other presenter size constraints unchanged.");
+                        }
+                        else if (reset)
+                        {
+                            VERIFY_ARE_EQUAL(-1, actualPixels[i]);
+                        }
+                        else if (isMinimum)
+                        {
+                            VERIFY_IS_GREATER_THAN(actualPixels[i], markerPixels[i]);
+                        }
+                        else
+                        {
+                            VERIFY_IS_GREATER_THAN_OR_EQUAL(actualPixels[i], 0);
+                            VERIFY_IS_LESS_THAN(actualPixels[i], markerPixels[i]);
+                        }
+                    }
+
+                    // A title-bar change must refresh every size constraint that WinUI still manages.
+                    window1->ExtendsContentIntoTitleBar = true;
+                    const int refreshedPixels[] =
+                    {
+                        op->PreferredMinimumWidth ? op->PreferredMinimumWidth->Value : -1,
+                        op->PreferredMinimumHeight ? op->PreferredMinimumHeight->Value : -1,
+                        op->PreferredMaximumWidth ? op->PreferredMaximumWidth->Value : -1,
+                        op->PreferredMaximumHeight ? op->PreferredMaximumHeight->Value : -1
+                    };
+                    for (int i = 0; i < 4; ++i)
+                    {
+                        if (reset && i == changedIndex)
+                        {
+                            VERIFY_ARE_EQUAL(-1, refreshedPixels[i]);
+                        }
+                        else
+                        {
+                            VERIFY_IS_GREATER_THAN_OR_EQUAL(refreshedPixels[i], 0);
+                            VERIFY_ARE_NOT_EQUAL(markerPixels[i], refreshedPixels[i]);
+                        }
+                    }
+                });
+                TestServices::WindowHelper->WaitForIdle();
+            }
+        }
+    }
+
+    void WindowIntegrationTests::MinMaxSizeSameValueAssignmentsDoNothing()
+    {
+        using namespace Microsoft::UI::Windowing;
+
+        TestCleanupWrapper cleanup;
+        for (const bool repeatDefaults : { false, true })
+        {
+            LOG_OUTPUT(L"Repeat default values=%d", repeatDefaults);
+            WindowAutoCloser window1;
+
+            RunOnUIThread([&]()
+            {
+                window1.Attach(ref new xaml::Window());
+                window1->Content = ref new xaml_controls::Grid();
+                window1->Width = 400.0;
+                window1->Height = 300.0;
+                window1->MinWidth = 100.0;
+                window1->MinHeight = 100.0;
+                window1->MaxWidth = 1000.0;
+                window1->MaxHeight = 1000.0;
+                window1->Activate();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                const double minimum = repeatDefaults ? 0.0 : 100.0;
+                const double maximum = repeatDefaults ? std::numeric_limits<double>::infinity() : 1000.0;
+                if (repeatDefaults)
+                {
+                    window1->MinWidth = minimum;
+                    window1->MinHeight = minimum;
+                    window1->MaxWidth = maximum;
+                    window1->MaxHeight = maximum;
+                }
+
+                OverlappedPresenter^ op = dynamic_cast<OverlappedPresenter^>(window1->AppWindow->Presenter);
+                VERIFY_IS_NOT_NULL(op);
+
+                // Change presenter size constraints to detect whether repeated Window values incorrectly reapply them.
+                op->PreferredMinimumWidth = ref new Platform::Box<int>(50);
+                op->PreferredMinimumHeight = ref new Platform::Box<int>(60);
+                op->PreferredMaximumWidth = ref new Platform::Box<int>(4000);
+                op->PreferredMaximumHeight = ref new Platform::Box<int>(4100);
+
+                window1->MinWidth = minimum;
+                window1->MinHeight = minimum;
+                window1->MaxWidth = maximum;
+                window1->MaxHeight = maximum;
+
+                VERIFY_IS_NOT_NULL(op->PreferredMinimumWidth);
+                VERIFY_ARE_EQUAL(50, op->PreferredMinimumWidth->Value);
+                VERIFY_IS_NOT_NULL(op->PreferredMinimumHeight);
+                VERIFY_ARE_EQUAL(60, op->PreferredMinimumHeight->Value);
+                VERIFY_IS_NOT_NULL(op->PreferredMaximumWidth);
+                VERIFY_ARE_EQUAL(4000, op->PreferredMaximumWidth->Value);
+                VERIFY_IS_NOT_NULL(op->PreferredMaximumHeight);
+                VERIFY_ARE_EQUAL(4100, op->PreferredMaximumHeight->Value);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+    }
+
+    void WindowIntegrationTests::MinMaxSizeTracksTitleBarToggleInNonRestoredState()
+    {
+        using namespace Microsoft::UI::Windowing;
+
+        TestCleanupWrapper cleanup;
+        const double minimumHeightDips = 200.0;
+        const double maximumHeightDips = 300.0;
+        for (const bool maximize : { false, true })
+        {
+            for (const bool initiallyExtended : { false, true })
+            {
+                LOG_OUTPUT(L"Maximized=%d, initially extended=%d", maximize, initiallyExtended);
+                WindowAutoCloser window1;
+                HWND windowHandle = nullptr;
+                int appliedMinimumHeightPixels = 0;
+                int appliedMaximumHeightPixels = 0;
+
+                RunOnUIThread([&]()
+                {
+                    window1.Attach(ref new xaml::Window());
+                    window1->Content = ref new xaml_controls::Grid();
+                    window1->ExtendsContentIntoTitleBar = initiallyExtended;
+                    window1->Width = 400.0;
+                    window1->Height = maximumHeightDips;
+                    window1->MinHeight = minimumHeightDips;
+                    window1->MaxHeight = maximumHeightDips;
+                    windowHandle = GetWindowHandle(window1.get());
+                    window1->Activate();
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    ::ShowWindow(windowHandle, maximize ? SW_MAXIMIZE : SW_MINIMIZE);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    VERIFY_IS_TRUE(maximize ? !!::IsZoomed(windowHandle) : !!::IsIconic(windowHandle));
+                    window1->ExtendsContentIntoTitleBar = !initiallyExtended;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    VERIFY_IS_TRUE(maximize ? !!::IsZoomed(windowHandle) : !!::IsIconic(windowHandle));
+                    OverlappedPresenter^ op = dynamic_cast<OverlappedPresenter^>(window1->AppWindow->Presenter);
+                    VERIFY_IS_NOT_NULL(op);
+                    VERIFY_IS_NOT_NULL(op->PreferredMinimumHeight);
+                    VERIFY_IS_NOT_NULL(op->PreferredMaximumHeight);
+
+                    // Save the size constraints before restoring. A restore can recalculate them and hide a wrong
+                    // conversion made while the window was minimized or maximized.
+                    appliedMinimumHeightPixels = op->PreferredMinimumHeight->Value;
+                    appliedMaximumHeightPixels = op->PreferredMaximumHeight->Value;
+                    ::ShowWindow(windowHandle, SW_RESTORE);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    VERIFY_IS_FALSE(!!::IsZoomed(windowHandle));
+                    VERIFY_IS_FALSE(!!::IsIconic(windowHandle));
+                    RECT outerRect{};
+                    RECT clientRect{};
+                    VERIFY_IS_TRUE(!!::GetWindowRect(windowHandle, &outerRect));
+                    VERIFY_IS_TRUE(!!::GetClientRect(windowHandle, &clientRect));
+
+                    // Measure the restored frame rather than assuming fixed caption and border sizes.
+                    const int clientHeightPixels = clientRect.bottom - clientRect.top;
+                    const int chromeHeightPixels = (outerRect.bottom - outerRect.top) - clientHeightPixels;
+                    const float scale = static_cast<float>(::GetDpiForWindow(windowHandle)) / USER_DEFAULT_SCREEN_DPI;
+                    const int minimumClientHeightPixels = static_cast<int>(std::lround(minimumHeightDips * scale));
+                    const int maximumClientHeightPixels = static_cast<int>(std::lround(maximumHeightDips * scale));
+                    LOG_OUTPUT(L"Applied size constraints min/max=%d/%d, restored frame=%d, client height=%d",
+                        appliedMinimumHeightPixels, appliedMaximumHeightPixels, chromeHeightPixels, clientHeightPixels);
+                    VERIFY_ARE_EQUAL(minimumClientHeightPixels + chromeHeightPixels, appliedMinimumHeightPixels);
+                    VERIFY_ARE_EQUAL(maximumClientHeightPixels + chromeHeightPixels, appliedMaximumHeightPixels);
+                    VERIFY_IS_LESS_THAN_OR_EQUAL(clientHeightPixels, maximumClientHeightPixels + 1);
+                });
+            }
+        }
+    }
+
+    void WindowIntegrationTests::MinMaxSizeSurvivesPresenterReplacement()
+    {
+        using namespace Microsoft::UI::Windowing;
+
+        TestCleanupWrapper cleanup;
+        WindowAutoCloser window1;
+        OverlappedPresenter^ replacement = nullptr;
+        const double minWidth = 320.25;
+        const double minHeight = 240.375;
+        const double maxWidth = 900.5;
+        const double maxHeight = 700.625;
+
+        RunOnUIThread([&]()
+        {
+            window1.Attach(ref new xaml::Window());
+            window1->Content = ref new xaml_controls::Grid();
+            window1->Width = 400.0;
+            window1->Height = 300.0;
+            window1->Activate();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto verifyConvertedConstraints = [&]()
+        {
+            OverlappedPresenter^ op = safe_cast<OverlappedPresenter^>(window1->AppWindow->Presenter);
+            const HWND hwnd = GetWindowHandle(window1.get());
+            RECT outer{};
+            RECT client{};
+            VERIFY_IS_TRUE(!!::GetWindowRect(hwnd, &outer));
+            VERIFY_IS_TRUE(!!::GetClientRect(hwnd, &client));
+            const int chromeWidth = (outer.right - outer.left) - (client.right - client.left);
+            const int chromeHeight = (outer.bottom - outer.top) - (client.bottom - client.top);
+            const double scale = static_cast<double>(::GetDpiForWindow(hwnd)) / USER_DEFAULT_SCREEN_DPI;
+            VERIFY_IS_NOT_NULL(op->PreferredMinimumWidth);
+            VERIFY_IS_NOT_NULL(op->PreferredMinimumHeight);
+            VERIFY_IS_NOT_NULL(op->PreferredMaximumWidth);
+            VERIFY_IS_NOT_NULL(op->PreferredMaximumHeight);
+            VERIFY_IS_TRUE(std::abs(op->PreferredMinimumWidth->Value - (minWidth * scale + chromeWidth)) <= 1.0);
+            VERIFY_IS_TRUE(std::abs(op->PreferredMinimumHeight->Value - (minHeight * scale + chromeHeight)) <= 1.0);
+            VERIFY_IS_TRUE(std::abs(op->PreferredMaximumWidth->Value - (maxWidth * scale + chromeWidth)) <= 1.0);
+            VERIFY_IS_TRUE(std::abs(op->PreferredMaximumHeight->Value - (maxHeight * scale + chromeHeight)) <= 1.0);
+            VERIFY_ARE_EQUAL(minWidth, window1->MinWidth);
+            VERIFY_ARE_EQUAL(minHeight, window1->MinHeight);
+            VERIFY_ARE_EQUAL(maxWidth, window1->MaxWidth);
+            VERIFY_ARE_EQUAL(maxHeight, window1->MaxHeight);
+        };
+
+        RunOnUIThread([&]()
+        {
+            OverlappedPresenter^ op = safe_cast<OverlappedPresenter^>(window1->AppWindow->Presenter);
+            op->PreferredMinimumWidth = ref new Platform::Box<int>(70);
+            op->PreferredMinimumHeight = ref new Platform::Box<int>(80);
+            op->PreferredMaximumWidth = ref new Platform::Box<int>(1500);
+            op->PreferredMaximumHeight = ref new Platform::Box<int>(1400);
+            window1->MinWidth = minWidth;
+            window1->MinHeight = minHeight;
+            window1->MaxWidth = maxWidth;
+            window1->MaxHeight = maxHeight;
+            verifyConvertedConstraints();
+
+            replacement = OverlappedPresenter::Create();
+            VERIFY_IS_TRUE(window1->AppWindow->Presenter != replacement);
+            window1->AppWindow->SetPresenter(replacement);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(window1->AppWindow->Presenter == replacement);
+            verifyConvertedConstraints();
+
+            window1->MinWidth = 0.0;
+            window1->MinHeight = 0.0;
+            window1->MaxWidth = std::numeric_limits<double>::infinity();
+            window1->MaxHeight = std::numeric_limits<double>::infinity();
+            VERIFY_IS_NULL(replacement->PreferredMinimumWidth);
+            VERIFY_IS_NULL(replacement->PreferredMinimumHeight);
+            VERIFY_IS_NULL(replacement->PreferredMaximumWidth);
+            VERIFY_IS_NULL(replacement->PreferredMaximumHeight);
+        });
+
+        auto markConstraints = [](OverlappedPresenter^ op)
+        {
+            op->PreferredMinimumWidth = ref new Platform::Box<int>(50);
+            op->PreferredMinimumHeight = ref new Platform::Box<int>(60);
+            op->PreferredMaximumWidth = ref new Platform::Box<int>(4000);
+            op->PreferredMaximumHeight = ref new Platform::Box<int>(4100);
+        };
+        auto verifyMarkers = [&](OverlappedPresenter^ op)
+        {
+            VERIFY_IS_NOT_NULL(op->PreferredMinimumWidth);
+            VERIFY_IS_NOT_NULL(op->PreferredMinimumHeight);
+            VERIFY_IS_NOT_NULL(op->PreferredMaximumWidth);
+            VERIFY_IS_NOT_NULL(op->PreferredMaximumHeight);
+            VERIFY_ARE_EQUAL(50, op->PreferredMinimumWidth->Value);
+            VERIFY_ARE_EQUAL(60, op->PreferredMinimumHeight->Value);
+            VERIFY_ARE_EQUAL(4000, op->PreferredMaximumWidth->Value);
+            VERIFY_ARE_EQUAL(4100, op->PreferredMaximumHeight->Value);
+            VERIFY_ARE_EQUAL(0.0, window1->MinWidth);
+            VERIFY_ARE_EQUAL(0.0, window1->MinHeight);
+            VERIFY_IS_TRUE(std::isinf(window1->MaxWidth));
+            VERIFY_IS_TRUE(std::isinf(window1->MaxHeight));
+        };
+
+        RunOnUIThread([&]()
+        {
+            // Once all size constraints are reset, neither a title-bar change nor a new presenter may reclaim them.
+            markConstraints(replacement);
+            window1->ExtendsContentIntoTitleBar = true;
+            verifyMarkers(replacement);
+            window1->ExtendsContentIntoTitleBar = false;
+            verifyMarkers(replacement);
+
+            replacement = OverlappedPresenter::Create();
+            markConstraints(replacement);
+            window1->AppWindow->SetPresenter(replacement);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(window1->AppWindow->Presenter == replacement);
+            verifyMarkers(replacement);
+        });
+    }
+
+    void WindowIntegrationTests::MinMaxSizeCloseDuringFullRefresh()
+    {
+        using namespace Microsoft::UI::Windowing;
+
+        TestCleanupWrapper cleanup;
+        WindowAutoCloser window1;
+        auto sizeChangedRegistration = CreateSafeEventRegistration(xaml::Window, SizeChanged);
+        OverlappedPresenter^ presenter = nullptr;
+        bool closedDuringRefresh = false;
+        int maximumWidthAfterClose = 0;
+        int maximumHeightAfterClose = 0;
+
+        RunOnUIThread([&]()
+        {
+            window1.Attach(ref new xaml::Window());
+            window1->Content = ref new xaml_controls::Grid();
+            window1->Width = 400.0;
+            window1->Height = 300.0;
+            window1->MinWidth = 100.0;
+            window1->MinHeight = 100.0;
+            window1->MaxWidth = 500.0;
+            window1->MaxHeight = 1000.0;
+            window1->Activate();
+            presenter = safe_cast<OverlappedPresenter^>(window1->AppWindow->Presenter);
+            window1->AppWindow->SetPresenter(AppWindowPresenterKind::FullScreen);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            window1->MinHeight = 450.0;
+            window1->MaxWidth = 900.0;
+            sizeChangedRegistration.Attach(window1.get(),
+                ref new wf::TypedEventHandler<Platform::Object^, xaml::WindowSizeChangedEventArgs^>(
+                    [&](Platform::Object^, xaml::WindowSizeChangedEventArgs^ args)
+                    {
+                        // The full refresh must clear both old maximum size constraints before applying MinHeight.
+                        // Close during that resize to verify the refresh does not reapply the maximums afterward.
+                        if (!closedDuringRefresh && std::abs(args->Size.Height - 450.0f) <= 2.0f &&
+                            !presenter->PreferredMaximumWidth && !presenter->PreferredMaximumHeight)
+                        {
+                            closedDuringRefresh = true;
+                            VERIFY_ARE_EQUAL(450.0, window1->MinHeight);
+                            window1->Close();
+                            maximumWidthAfterClose = presenter->PreferredMaximumWidth ?
+                                presenter->PreferredMaximumWidth->Value : -1;
+                            maximumHeightAfterClose = presenter->PreferredMaximumHeight ?
+                                presenter->PreferredMaximumHeight->Value : -1;
+                        }
+                    }));
+            window1->AppWindow->SetPresenter(presenter);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(closedDuringRefresh, L"Close must run while a full refresh is applying size constraints.");
+            VERIFY_ARE_EQUAL(maximumWidthAfterClose,
+                presenter->PreferredMaximumWidth ? presenter->PreferredMaximumWidth->Value : -1);
+            VERIFY_ARE_EQUAL(maximumHeightAfterClose,
+                presenter->PreferredMaximumHeight ? presenter->PreferredMaximumHeight->Value : -1);
+            VERIFY_ARE_EQUAL(450.0, window1->MinHeight);
+            VERIFY_ARE_EQUAL(900.0, window1->MaxWidth);
+        });
+    }
+
+    void WindowIntegrationTests::MinMaxSizeStorageOutsideOverlapped()
+    {
+        using namespace Microsoft::UI::Windowing;
+
+        TestCleanupWrapper cleanup;
+        for (const auto kind : { AppWindowPresenterKind::FullScreen, AppWindowPresenterKind::CompactOverlay })
+        {
+            WindowAutoCloser window1;
+            auto sizeChangedRegistration = CreateSafeEventRegistration(xaml::Window, SizeChanged);
+            int sizeChangedCount = 0;
+            wf::Rect before{};
+
+            RunOnUIThread([&]()
+            {
+                window1.Attach(ref new xaml::Window());
+                window1->Content = ref new xaml_controls::Grid();
+                window1->Width = 400.0;
+                window1->Height = 300.0;
+                window1->Activate();
+                window1->AppWindow->SetPresenter(kind);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(kind, window1->AppWindow->Presenter->Kind);
+                before = window1->Bounds;
+                sizeChangedRegistration.Attach(window1.get(),
+                    ref new wf::TypedEventHandler<Platform::Object^, xaml::WindowSizeChangedEventArgs^>(
+                        [&](Platform::Object^, xaml::WindowSizeChangedEventArgs^) { ++sizeChangedCount; }));
+                window1->MinWidth = 200.25;
+                window1->MinHeight = 180.375;
+                window1->MaxWidth = 800.5;
+                window1->MaxHeight = 700.625;
+                VERIFY_ARE_EQUAL(200.25, window1->MinWidth);
+                VERIFY_ARE_EQUAL(180.375, window1->MinHeight);
+                VERIFY_ARE_EQUAL(800.5, window1->MaxWidth);
+                VERIFY_ARE_EQUAL(700.625, window1->MaxHeight);
+                VERIFY_ARE_EQUAL(before.Width, window1->Bounds.Width);
+                VERIFY_ARE_EQUAL(before.Height, window1->Bounds.Height);
+                VERIFY_ARE_EQUAL(0, sizeChangedCount);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(kind, window1->AppWindow->Presenter->Kind);
+                VERIFY_ARE_EQUAL(before.Width, window1->Bounds.Width);
+                VERIFY_ARE_EQUAL(before.Height, window1->Bounds.Height);
+                VERIFY_ARE_EQUAL(0, sizeChangedCount);
+            });
+        }
+    }
+
+    void WindowIntegrationTests::MinMaxSizeSettersInNonRestoredStates()
+    {
+        using namespace Microsoft::UI::Windowing;
+
+        TestCleanupWrapper cleanup;
+        for (const bool maximize : { false, true })
+        {
+            WindowAutoCloser window1;
+            auto sizeChangedRegistration = CreateSafeEventRegistration(xaml::Window, SizeChanged);
+            HWND hwnd = nullptr;
+            int sizeChangedCount = 0;
+            RECT before{};
+            int chromeWidth = 0;
+            int chromeHeight = 0;
+            double scale = 0.0;
+
+            RunOnUIThread([&]()
+            {
+                window1.Attach(ref new xaml::Window());
+                window1->Content = ref new xaml_controls::Grid();
+                window1->Width = 400.0;
+                window1->Height = 300.0;
+                window1->Activate();
+                hwnd = GetWindowHandle(window1.get());
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                RECT outer{};
+                RECT client{};
+                VERIFY_IS_TRUE(!!::GetWindowRect(hwnd, &outer));
+                VERIFY_IS_TRUE(!!::GetClientRect(hwnd, &client));
+                chromeWidth = (outer.right - outer.left) - (client.right - client.left);
+                chromeHeight = (outer.bottom - outer.top) - (client.bottom - client.top);
+                scale = static_cast<double>(::GetDpiForWindow(hwnd)) / USER_DEFAULT_SCREEN_DPI;
+                ::ShowWindow(hwnd, maximize ? SW_MAXIMIZE : SW_MINIMIZE);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(maximize ? !!::IsZoomed(hwnd) : !!::IsIconic(hwnd));
+                VERIFY_IS_TRUE(!!::GetWindowRect(hwnd, &before));
+                sizeChangedRegistration.Attach(window1.get(),
+                    ref new wf::TypedEventHandler<Platform::Object^, xaml::WindowSizeChangedEventArgs^>(
+                        [&](Platform::Object^, xaml::WindowSizeChangedEventArgs^) { ++sizeChangedCount; }));
+                window1->MinWidth = 240.0;
+                window1->MinHeight = 180.0;
+                window1->MaxWidth = 500.0;
+                window1->MaxHeight = 450.0;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(maximize ? !!::IsZoomed(hwnd) : !!::IsIconic(hwnd));
+                OverlappedPresenter^ op = safe_cast<OverlappedPresenter^>(window1->AppWindow->Presenter);
+                VERIFY_IS_NOT_NULL(op->PreferredMinimumWidth);
+                VERIFY_IS_NOT_NULL(op->PreferredMinimumHeight);
+                VERIFY_IS_NOT_NULL(op->PreferredMaximumWidth);
+                VERIFY_IS_NOT_NULL(op->PreferredMaximumHeight);
+                VERIFY_IS_TRUE(std::abs(op->PreferredMinimumWidth->Value - (240.0 * scale + chromeWidth)) <= 1.0);
+                VERIFY_IS_TRUE(std::abs(op->PreferredMinimumHeight->Value - (180.0 * scale + chromeHeight)) <= 1.0);
+                VERIFY_IS_TRUE(std::abs(op->PreferredMaximumWidth->Value - (500.0 * scale + chromeWidth)) <= 1.0);
+                VERIFY_IS_TRUE(std::abs(op->PreferredMaximumHeight->Value - (450.0 * scale + chromeHeight)) <= 1.0);
+                VERIFY_ARE_EQUAL(240.0, window1->MinWidth);
+                VERIFY_ARE_EQUAL(180.0, window1->MinHeight);
+                VERIFY_ARE_EQUAL(500.0, window1->MaxWidth);
+                VERIFY_ARE_EQUAL(450.0, window1->MaxHeight);
+                RECT after{};
+                VERIFY_IS_TRUE(!!::GetWindowRect(hwnd, &after));
+                if (maximize)
+                {
+                    VERIFY_IS_GREATER_THAN_OR_EQUAL(after.right - after.left, op->PreferredMinimumWidth->Value - 4);
+                    VERIFY_IS_GREATER_THAN_OR_EQUAL(after.bottom - after.top, op->PreferredMinimumHeight->Value - 4);
+                    VERIFY_IS_LESS_THAN_OR_EQUAL(after.right - after.left, op->PreferredMaximumWidth->Value + 4);
+                    VERIFY_IS_LESS_THAN_OR_EQUAL(after.bottom - after.top, op->PreferredMaximumHeight->Value + 4);
+                    VERIFY_IS_GREATER_THAN(sizeChangedCount, 0);
+                }
+                else
+                {
+                    VERIFY_IS_TRUE(!!::EqualRect(&before, &after));
+                    VERIFY_ARE_EQUAL(0, sizeChangedCount);
+                }
+            });
+        }
+    }
+
 #endif // MUX_PRERELEASE
 
 void WindowIntegrationTests::ContentSetInMarkupIsReleasedWhenCleared()
@@ -3671,5 +4751,203 @@ void WindowIntegrationTests::ContentSetInMarkupIsReleasedWhenCleared()
 #endif
     }
 
+    void WindowIntegrationTests::SetTitleBarBeforeLoadedWithNonZeroSize()
+    {
+        // Regression test for GitHub issue #11352: calling SetTitleBar in the Window constructor with a
+        // Rectangle crashed the app. A Rectangle with Width/Height reports a non-zero ActualWidth/ActualHeight
+        // before it is in the live tree, so SetTitleBar went past the "size is 0" skip and tried to compute the
+        // drag region of an element that isn't in the tree yet. A Grid reports 0 until layout and didn't crash.
+        TestCleanupWrapper cleanup;
+
+        WindowAutoCloser window1;
+        xaml_shapes::Rectangle^ titleBar = nullptr;
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_shapes::Rectangle, Loaded);
+
+        RunOnUIThread([&]()
+        {
+            window1.Attach(safe_cast<xaml::Window^>(xaml_markup::XamlReader::Load(
+                L"<Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <Grid>"
+                L"    <Rectangle x:Name='Bar' Width='500' Height='500' HorizontalAlignment='Left' VerticalAlignment='Top' Fill='Red'/>"
+                L"    <TextBox HorizontalAlignment='Center' VerticalAlignment='Center' Width='200'/>"
+                L"  </Grid>"
+                L"</Window>")));
+
+            titleBar = safe_cast<xaml_shapes::Rectangle^>(safe_cast<xaml::FrameworkElement^>(window1->Content)->FindName(L"Bar"));
+            VERIFY_IS_NOT_NULL(titleBar);
+            loadedRegistration.Attach(titleBar, ref new xaml::RoutedEventHandler([loadedEvent](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                loadedEvent->Set();
+            }));
+
+            // Same state as a Window constructor: not loaded, but already reporting a non-zero size.
+            VERIFY_IS_FALSE(titleBar->IsLoaded);
+            LOG_OUTPUT(L"Before SetTitleBar: ActualWidth=%f ActualHeight=%f", titleBar->ActualWidth, titleBar->ActualHeight);
+            VERIFY_ARE_EQUAL(500.0, titleBar->ActualWidth);
+            VERIFY_ARE_EQUAL(500.0, titleBar->ActualHeight);
+
+            window1->ExtendsContentIntoTitleBar = true;
+            LOG_OUTPUT(L"Calling SetTitleBar on the not-yet-loaded Rectangle. Before the fix, this crashes the process.");
+            window1->SetTitleBar(titleBar);
+            LOG_OUTPUT(L"SetTitleBar returned.");
+
+            window1->Activate();
+        });
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(titleBar->IsLoaded);
+            VERIFY_IS_TRUE(window1->AppWindow->IsVisible);
+
+            // Once the Rectangle is laid out, the window's caption (drag) region should cover it.
+            const double scale = titleBar->XamlRoot->RasterizationScale;
+            const wf::Rect bounds = titleBar->TransformToVisual(nullptr)->TransformBounds(
+                wf::Rect(0, 0, static_cast<float>(titleBar->ActualWidth), static_cast<float>(titleBar->ActualHeight)));
+            const int expectedX = static_cast<int>(std::round(bounds.X * scale));
+            const int expectedY = static_cast<int>(std::round(bounds.Y * scale));
+            const int expectedWidth = static_cast<int>(std::round(bounds.Width * scale));
+            const int expectedHeight = static_cast<int>(std::round(bounds.Height * scale));
+            LOG_OUTPUT(L"Expected caption rect: (%d, %d, %d, %d), scale=%f", expectedX, expectedY, expectedWidth, expectedHeight, scale);
+
+            auto nonClientSource = Microsoft::UI::Input::InputNonClientPointerSource::GetForWindowId(window1->AppWindow->Id);
+            auto captionRects = nonClientSource->GetRegionRects(Microsoft::UI::Input::NonClientRegionKind::Caption);
+
+            bool found = false;
+            for (const auto& rect : captionRects)
+            {
+                LOG_OUTPUT(L"Caption rect: (%d, %d, %d, %d)", rect.X, rect.Y, rect.Width, rect.Height);
+                if (std::abs(rect.X - expectedX) <= 1 &&
+                    std::abs(rect.Y - expectedY) <= 1 &&
+                    std::abs(rect.Width - expectedWidth) <= 1 &&
+                    std::abs(rect.Height - expectedHeight) <= 1)
+                {
+                    found = true;
+                }
+            }
+            VERIFY_IS_TRUE(found);
+
+            // Swapping from a live title bar to another sized element that isn't in the tree used to crash
+            // the same way. It should now clear the old drag region without crashing.
+            auto detachedBar = ref new xaml_shapes::Rectangle();
+            detachedBar->Width = 300;
+            detachedBar->Height = 300;
+            VERIFY_IS_FALSE(detachedBar->IsLoaded);
+            LOG_OUTPUT(L"Calling SetTitleBar on a sized Rectangle that isn't in the tree.");
+            window1->SetTitleBar(detachedBar);
+            LOG_OUTPUT(L"SetTitleBar returned.");
+
+            captionRects = nonClientSource->GetRegionRects(Microsoft::UI::Input::NonClientRegionKind::Caption);
+            for (const auto& rect : captionRects)
+            {
+                LOG_OUTPUT(L"Caption rect after swap: (%d, %d, %d, %d)", rect.X, rect.Y, rect.Width, rect.Height);
+                VERIFY_IS_FALSE(std::abs(rect.Width - expectedWidth) <= 1 && std::abs(rect.Height - expectedHeight) <= 1);
+            }
+
+            window1->SetTitleBar(nullptr);
+        });
+    }
+
+    void WindowIntegrationTests::VerifyPageContentFollowsWindowClientResize()
+    {
+        TestCleanupWrapper cleanup;
+
+        WindowAutoCloser window1;
+        xaml_controls::Page^ page = nullptr;
+        auto release = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]() { page = nullptr; });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Releasing the page failed.");
+            }
+        });
+
+        struct Sizes
+        {
+            int clientWidth = 0;
+            int clientHeight = 0;
+            wf::Rect bounds = {};
+            double pageWidth = 0;
+            double pageHeight = 0;
+        };
+        auto readSizes = [&]()
+        {
+            Sizes sizes;
+            RunOnUIThread([&]()
+            {
+                const auto client = window1->AppWindow->ClientSize;
+                sizes.clientWidth = client.Width;
+                sizes.clientHeight = client.Height;
+                sizes.bounds = window1->Bounds;
+                sizes.pageWidth = page->ActualWidth;
+                sizes.pageHeight = page->ActualHeight;
+            });
+            return sizes;
+        };
+        const double tolerance = 0.5;
+        // Resizes the client area and waits (bounded) until the window reports the requested client size and the page has
+        // been laid out to the window's bounds. Returns false (and logs Skipped) when the OS does not apply the size.
+        auto resizeAndWait = [&](int width, int height, Sizes* result)
+        {
+            RunOnUIThread([&]() { window1->AppWindow->ResizeClient({ width, height }); });
+            Sizes sizes;
+            for (int attempt = 0; attempt < 30; ++attempt)
+            {
+                TestServices::WindowHelper->WaitForIdle();
+                sizes = readSizes();
+                if (sizes.clientWidth == width && sizes.clientHeight == height &&
+                    std::abs(sizes.pageWidth - sizes.bounds.Width) < tolerance && std::abs(sizes.pageHeight - sizes.bounds.Height) < tolerance)
+                {
+                    break;
+                }
+                Sleep(100);
+            }
+            LOG_OUTPUT(L"Client %d x %d (requested %d x %d), window bounds %.1f x %.1f, page %.1f x %.1f",
+                sizes.clientWidth, sizes.clientHeight, width, height, sizes.bounds.Width, sizes.bounds.Height, sizes.pageWidth, sizes.pageHeight);
+            *result = sizes;
+            if (sizes.clientWidth != width || sizes.clientHeight != height)
+            {
+                LOG_OUTPUT(L"The window did not get the requested client size on this machine; skipping.");
+                WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped);
+                return false;
+            }
+            return true;
+        };
+
+        // A Page that fills its window tracks the window's layout bounds.
+        RunOnUIThread([&]()
+        {
+            window1.Attach(ref new xaml::Window());
+            page = ref new xaml_controls::Page();
+            page->Content = ref new xaml_controls::Grid();
+            window1->Content = page;
+            window1->Activate();
+        });
+
+        Sizes before;
+        if (!resizeAndWait(500, 400, &before))
+        {
+            return;
+        }
+        VERIFY_IS_LESS_THAN(std::abs(before.pageWidth - before.bounds.Width), tolerance);
+        VERIFY_IS_LESS_THAN(std::abs(before.pageHeight - before.bounds.Height), tolerance);
+
+        // Resize the window from outside XAML, as a user or AppWindow caller would: the page follows the new size.
+        Sizes after;
+        if (!resizeAndWait(640, 300, &after))
+        {
+            return;
+        }
+        VERIFY_IS_GREATER_THAN(after.bounds.Width, before.bounds.Width);
+        VERIFY_IS_LESS_THAN(after.bounds.Height, before.bounds.Height);
+        VERIFY_IS_LESS_THAN(std::abs(after.pageWidth - after.bounds.Width), tolerance);
+        VERIFY_IS_LESS_THAN(std::abs(after.pageHeight - after.bounds.Height), tolerance);
+    }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Window

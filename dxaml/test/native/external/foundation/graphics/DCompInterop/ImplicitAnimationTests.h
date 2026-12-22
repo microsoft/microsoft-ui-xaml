@@ -93,7 +93,7 @@ public:
     BEGIN_TEST_METHOD(HideAnimation6WUCFull)
         TEST_METHOD_PROPERTY(L"Description", L"Implicit hide animation test - root of XAML tree")
         TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // MockDComp crash
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
     END_TEST_METHOD()
 
@@ -698,7 +698,7 @@ public:
     BEGIN_TEST_METHOD(GridView3WUCFull)
         TEST_METHOD_PROPERTY(L"Description", L"Implicit show/hide animation test - GridView items play Hide on tree removal")
         TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP") // Reliability issue in WPF mode.
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
     END_TEST_METHOD()
 
@@ -735,6 +735,14 @@ public:
     BEGIN_TEST_METHOD(HideAnimationBelowOpacity0)
         TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ImplicitAnimationsSurviveDeviceLostAndClosedAnimation)
+        TEST_METHOD_PROPERTY(L"Description", L"A removed child kept visible by a running implicit Hide animation survives a device lost, and removing an element whose running implicit Show animation was closed by the app unloads it without failing.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(HideAnimationOnDetachedElementKeepsOnlyItsOwnSubtreeVisible)
+        TEST_METHOD_PROPERTY(L"Description", L"An implicit Hide animation set on an element that is not in the tree does not keep an unrelated removed child visible (the child unloads), and still keeps that element visible once it is added and removed.")
     END_TEST_METHOD()
 
 private:

@@ -143,6 +143,8 @@ public:
 
     bool IsDiscarded();
 
+    CD3D11Device* GetDevice() const { return m_d3dDevice.get(); }
+
     bool IsVirtual();
 
     bool IsOpaque() const { return m_fIsOpaque; }
@@ -236,12 +238,9 @@ private:
         bool increase
         );
 
-#ifdef XAMLPROFILER_ENABLED
-    void TraceProfilerMemoryChange(bool isAllocation);
-    void TraceProfilerTextureObserved(
-        _In_ IUnknown* updateObject,
-        const POINT& offset) noexcept;
-#endif
+    void TraceSurfaceInit(DXGI_FORMAT format);
+
+    void TraceSurfaceTextureObserved(_In_ IUnknown* updateObject, const POINT& offset) noexcept;
 
     _Check_return_ HRESULT CopySubresource(
         _In_ const XRECT& destRect,
@@ -283,6 +282,7 @@ private:
     bool m_isVirtual : 1;
     bool m_isHDR : 1;
     bool m_requestAtlas : 1;
+    bool m_graphicsResourceTracked = false;
 
     // DComp, and SurfaceImageSource both allow calling BeginDraw multiple
     // times while an EndDraw is outstanding (for performance reasons).

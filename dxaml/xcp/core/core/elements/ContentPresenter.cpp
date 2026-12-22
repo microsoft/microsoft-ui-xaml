@@ -4,6 +4,7 @@
 #include "precomp.h"
 #include "MetadataAPI.h"
 #include "DeferredMapping.h"
+#include <StructPropertyValue.h>
 
 using namespace DirectUI;
 
@@ -647,6 +648,15 @@ _Check_return_ HRESULT CContentPresenter::ApplyTemplate(_Out_ bool& fAddedVisual
             CUIElement* pUI = do_pointer_cast<CUIElement>(m_content.AsObject());
             if (pUI)
             {
+                // The content can still be unloading from this presenter: Invalidate() (e.g. ContentTemplate set to null again)
+                // removed it as our child, which started its unload transition, and it stays parented here until the transition
+                // ends. Finish that unload now (like Popup does when it reopens) instead of rejecting the content.
+                CUIElementCollection* children = GetChildren();
+                if (children && children->IsUnloadingElement(pUI))
+                {
+                    IFC(CTransition::CancelTransitions(pUI));
+                }
+
                 if (pUI->IsAssociated() && !pUI->DoesAllowMultipleAssociation())
                 {
                     IFC(E_INVALIDARG);
@@ -1274,7 +1284,7 @@ bool CContentPresenter::IsMaskDirty(
         || pHwShapeRealization->MaskNeedsUpdate(
             renderCollapsedMask,
             GetBackgroundBrush().get(), m_fNWBackgroundDirty, isFillBrushAnimated, pIsFillForHitTestOnly,
-            GetBorderBrush().get(), m_fNWBorderBrushDirty, isStrokeBrushAnimated, pIsStrokeForHitTestOnly);
+            CBorder::HasNonZeroThickness(GetBorderThickness()) ? GetBorderBrush().get() : nullptr, m_fNWBorderBrushDirty, isStrokeBrushAnimated, pIsStrokeForHitTestOnly);
 }
 
 
@@ -1294,23 +1304,17 @@ xref_ptr<CBrush> CContentPresenter::GetBackgroundBrush() const
 
 XTHICKNESS CContentPresenter::GetBorderThickness() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::ContentPresenter_BorderThickness, &result));
-    return *(result.AsThickness());
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::ContentPresenter_BorderThickness);
 }
 
 XTHICKNESS CContentPresenter::GetPadding() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::ContentPresenter_Padding, &result));
-    return *(result.AsThickness());
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::ContentPresenter_Padding);
 }
 
 XCORNERRADIUS CContentPresenter::GetCornerRadius() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::ContentPresenter_CornerRadius, &result));
-    return *(result.AsCornerRadius());
+    return PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*this, KnownPropertyIndex::ContentPresenter_CornerRadius);
 }
 
 DirectUI::BackgroundSizing CContentPresenter::GetBackgroundSizing() const

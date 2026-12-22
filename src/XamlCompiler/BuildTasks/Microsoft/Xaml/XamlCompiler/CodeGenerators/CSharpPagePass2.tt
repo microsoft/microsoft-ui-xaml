@@ -2,6 +2,7 @@
 <#@ assembly name="System.Core" #>
 <#@ import namespace="System.Collections.Generic" #>
 <#@ import namespace="System.Linq" #>
+<#@ import namespace="Microsoft.UI.Xaml.Markup.Compiler.Lmr" #>
 <#  foreach(var pair in Model.XamlFileFullPathAndCheckSums) #>
 <#  {   #>
 #pragma checksum "<#=pair.FileName#>" "<#=Model.ChecksumAlgorithmGuid#>" "<#=pair.Checksum#>"
@@ -28,7 +29,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#     var appClassType = Model.CodeInfo.ClassType; #>
 <#     if (appClassType != null && appClassType.UnderlyingType != null) #>
 <#     { #>
-<#         var ctor = appClassType.UnderlyingType.GetConstructor(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, System.Type.EmptyTypes, null); #>
+<#         var ctor = appClassType.UnderlyingType.GetConstructorLmr(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, System.Type.EmptyTypes, null); #>
 <#         hasParameterlessCtor = ctor != null; #>
 <#     } #>
     partial class <#=Model.CodeInfo.ClassName.ShortName#> : <#=Globalize(Model.CodeInfo.BaseTypeName)#>
@@ -148,7 +149,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                 Output_PushDeprecated(element.Type.IsDeprecated()); #>
                 {
 <#+                 Output_ApiInformationCall_Push(element.ApiInformation, Indent.TwoTabs); #>
-                    <#=objectInitName#> = <#=ObjectCast(element.Type, "target")#>;
+                    <#=objectInitName#> = <#=ProjectInfo.UsingCSWinRT && element.Type.IsString() ? "target == null ? null : " : ""#><#=ObjectCast(element.Type, "target")#>;
 <#+                 foreach (EventAssignment ev in element.EventAssignments) #>
 <#+                 { #>
 <#+                     Output_ApiInformationCall_Push(ev.ApiInformation, Indent.TwoTabs); #>
@@ -847,7 +848,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                         break;
 <#+                     } #>
                 }
-                this.Update_(<#=ObjectCast(bindUniverse.RootStep.ValueType, "item")#>, 1 << phase);
+                this.Update_(<#=ObjectCast(bindUniverse.RootStep.ValueType, NeedsUnionUnwrapping(bindUniverse) ? "UnwrapUnion(item)" : "item")#>, 1 << phase);
             }
 
             public void Recycle()
@@ -990,6 +991,20 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 }
             }
 <#+         }#>
+<#+         if (NeedsUnionUnwrapping(bindUniverse)) #>
+<#+         { #>
+
+            // Unwraps C# union values (which are boxed IUnion instances) when the item isn't already of the
+            // template's data type, so that eg. a union of Dog and Cat can bind to a template for either type.
+            private static global::System.Object UnwrapUnion(global::System.Object value)
+            {
+                if (!(value is <#=bindUniverse.DataRootType#>) && value is <#=Globalize(KnownTypes.IUnion)#> union)
+                {
+                    return union.Value;
+                }
+                return value;
+            }
+<#+         } #>
 
             public bool SetDataRoot(global::System.Object newDataRoot)
             {
@@ -997,6 +1012,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             {#>
                 this.bindingsTracking.ReleaseAllListeners();
 <#+             }#>
+<#+             if (NeedsUnionUnwrapping(bindUniverse)) #>
+<#+             { #>
+                newDataRoot = UnwrapUnion(newDataRoot);
+<#+             } #>
                 if (newDataRoot != null)
                 {
                     this.dataRoot = <#=ObjectCast(bindUniverse.DataRootType, "newDataRoot")#>;
@@ -1740,7 +1759,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             if (bindAssignment.BindUniverse.IsFileRoot) { #>
                     dataRoot.FindName("<#=element.ElementName#>");
 <#+             } else { #>
-                    <#=bindAssignment.BindUniverse.RootElement.ReferenceExpression#>.FindName("<#=element.ElementName#>");
+                    <#=bindAssignment.BindUniverse.LoadRootElement.ReferenceExpression#>.FindName("<#=element.ElementName#>");
 <#+             }#>
                 }
                 else
@@ -1819,7 +1838,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         }#>
 <#+         List<BindPathStep> stepsWithFallback = new List<BindPathStep>();#>
 <#+         string lastCondition = null;#>
-<#+         foreach (BindPathStep childStep in (from step in steps where step.IsIncludedInUpdate orderby step.PhaseList select step))#>
+<#+         foreach (BindPathStep childStep in steps.Where(step => step.IsIncludedInUpdate).OrderBy(step => step.PhaseList, StringComparer.Ordinal))#>
 <#+         {#>
 <#+             if(checkPhaseCondition)#>
 <#+             {#>

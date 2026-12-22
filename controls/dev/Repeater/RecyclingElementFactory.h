@@ -8,10 +8,12 @@
 #include "RecyclingElementFactory.properties.h"
 
 class RecyclingElementFactory :
-    public ReferenceTracker<RecyclingElementFactory, winrt::implementation::RecyclingElementFactoryT, ElementFactory>,
+    public winrt::implementation::RecyclingElementFactoryT<RecyclingElementFactory, ElementFactory>,
     public RecyclingElementFactoryProperties
 {
 public:
+    ForwardRefToBaseReferenceTracker(ElementFactory)
+
     RecyclingElementFactory();
 
 #pragma region IRecyclingElementFactory

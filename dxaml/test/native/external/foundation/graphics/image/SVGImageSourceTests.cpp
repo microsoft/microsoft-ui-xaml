@@ -236,9 +236,10 @@ void SvgImageSourceTests::UriSource()
             svgImageSourceOpenedEvent->Set();
         }));
 
-        svgImageSource->UriSource = testUri;
+        // Set the rasterization dimensions before UriSource so the initial load uses the requested surface size.
         svgImageSource->RasterizePixelWidth = 100;
         svgImageSource->RasterizePixelHeight = 100;
+        svgImageSource->UriSource = testUri;
     });
     svgImageSourceOpenedEvent->WaitForDefault();
     TestServices::WindowHelper->SynchronouslyTickUIThread(2);
@@ -787,8 +788,8 @@ void SvgImageSourceTests::DocumentWidthHeight()
         // - ImageBrush, explicit height on Border
         // - ImageBrush, explicit width/height on Border
         //
-        // Note: There's a bug here - Xaml will use the size of the root of the Xaml tree to decode, rather than respect the natural size of the SVG.
-        // Xaml doesn't correctly infer natural size from SVG image
+        // An SVG with an absolute width and height that fit within the root-derived box uses them as its natural size.
+        // Other SVGs, including those with only one dimension, still use the size of the root of the Xaml tree.
         //
 
         Canvas^ meet = ref new Canvas();
@@ -1306,6 +1307,60 @@ void SvgImageSourceTests::DeviceLostOnCreatingSvgDecoder_Stream()
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly);
 }
 
+// The device is lost (for example, the display driver is locked) during the SVG's first metadata parse.
+// EncodedImageData::Parse reads the SVG's size on a software target instead of failing the image.
+void SvgImageSourceTests::DeviceLostOnFirstMetadataParse()
+{
+    auto openedRegistration = CreateSafeEventRegistration(SvgImageSource, Opened);
+    auto svgImageSourceOpenedEvent = std::make_shared<Event>();
+    auto failedRegistration = CreateSafeEventRegistration(SvgImageSource, OpenFailed);
+    auto svgImageSourceFailedEvent = std::make_shared<Event>();
+
+    SvgImageSource^ svgImageSource = nullptr;
+
+    RunOnUIThread([&]()
+    {
+        auto testImage = ref new xaml_controls::Image();
+        testImage->Width = 150;
+        testImage->Height = 150;
+
+        svgImageSource = ref new SvgImageSource();
+        testImage->Source = svgImageSource;
+
+        openedRegistration.Attach(
+            svgImageSource,
+            ref new wf::TypedEventHandler<SvgImageSource^, SvgImageSourceOpenedEventArgs^>([svgImageSourceOpenedEvent](SvgImageSource^, SvgImageSourceOpenedEventArgs^)
+        {
+            LOG_OUTPUT(L"> SVG image source opened.");
+            svgImageSourceOpenedEvent->Set();
+        }));
+
+        failedRegistration.Attach(
+            svgImageSource,
+            ref new wf::TypedEventHandler<SvgImageSource^, SvgImageSourceFailedEventArgs^>([svgImageSourceFailedEvent](SvgImageSource^, SvgImageSourceFailedEventArgs^)
+        {
+            LOG_OUTPUT(L"> SVG image source failed.");
+            svgImageSourceFailedEvent->Set();
+        }));
+
+        auto stackPanel = ref new StackPanel();
+        stackPanel->Children->Append(testImage);
+        TestServices::WindowHelper->WindowContent = stackPanel;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        TestServices::Utilities->MarkDeviceInstanceLost();
+        svgImageSource->UriSource = ref new Uri(GetResourcesPath() + L"msft.svg");
+    });
+
+    svgImageSourceOpenedEvent->WaitForDefault();
+    TestServices::WindowHelper->WaitForIdle();
+    VERIFY_IS_TRUE(svgImageSourceOpenedEvent->HasFired());
+    VERIFY_IS_FALSE(svgImageSourceFailedEvent->HasFired());
+}
+
 void SvgImageSourceTests::ReloadsOnScaleChange()
 {
     WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
@@ -1399,8 +1454,11 @@ void SvgImageSourceTests::SvgWithoutDevice()
 
     Canvas^ root;
     xaml_controls::Image^ testImage_UIA = nullptr;
+    SvgImageSource^ svgImageSource2 = nullptr;
     auto openedRegistration = CreateSafeEventRegistration(SvgImageSource, Opened);
     auto svgImageOpenedEvent = std::make_shared<Event>();
+    auto pendingOpenedRegistration = CreateSafeEventRegistration(SvgImageSource, Opened);
+    auto pendingSvgOpenedEvent = std::make_shared<Event>();
 
     // Ensure that we don't leave the image task dispatcher in throttled mode if something fails
     StopThrottlingImageTaskDispatcherScopeGuard stopThrottlingImageTaskDispatcher;
@@ -1431,16 +1489,22 @@ void SvgImageSourceTests::SvgWithoutDevice()
     wh->WaitForIdle();
     VERIFY_IS_TRUE(svgImageOpenedEvent->HasFired());
 
-    // There's another existing bug here, which is a crash that happens when Xaml dereferences a deleted pointer if a
-    // SVG finished downloading while we have no device. The fix for the crash is easy enough - use a weak pointer - but
-    // there's no code path to retry parsing that SVG's metadata and continuing with a decode. That SVG will just not
-    // show up in the tree. We're fixing the crash for now (it's a potential security problem) while leaving the
-    // rendering issue open.
+    // Regression for AB#43907022: completing the download without a device must still parse metadata and decode
+    // after the window becomes visible again.
     // Allow a single imaging task through for the download. Let it complete and queue up the decode before we trigger device lost.
     wh->ThrottleImageTaskDispatcher(true, 1);
     RunOnUIThread([&]()
     {
-        SvgImageSource^ svgImageSource2 = ref new SvgImageSource();
+        svgImageSource2 = ref new SvgImageSource();
+        pendingOpenedRegistration.Attach(
+            svgImageSource2,
+            ref new wf::TypedEventHandler<SvgImageSource^, SvgImageSourceOpenedEventArgs^>(
+                [pendingSvgOpenedEvent](SvgImageSource^, SvgImageSourceOpenedEventArgs^)
+        {
+            pendingSvgOpenedEvent->Set();
+        }));
+        // Explicit sizing exercises decoder creation before rendering resumes.
+        svgImageSource2->RasterizePixelWidth = 150;
         svgImageSource2->UriSource = ref new Uri(GetResourcesPath() + L"TestPattern_Large.svg");
 
         // This one doesn't get to decode or render. We trigger device lost before any of it can happen.
@@ -1481,6 +1545,17 @@ void SvgImageSourceTests::SvgWithoutDevice()
     wh->SynchronouslyTickUIThread(2);
     wh->WaitForIdle();
 
+    pendingSvgOpenedEvent->WaitForDefault();
+    VERIFY_IS_TRUE(pendingSvgOpenedEvent->HasFired());
+    // Keep the second image's empty sprite in the original master comparison.
+    RunOnUIThread([&]()
+    {
+        svgImageSource2->UriSource = nullptr;
+    });
+    wh->SynchronouslyTickUIThread(2);
+    wh->WaitForIdle();
+
+    u->SetMockDCompSurfaceIdMode(MockDComp::SurfaceIdMode::XmlOrder);
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly);
 }
 

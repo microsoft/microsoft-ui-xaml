@@ -281,28 +281,63 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(CanSetDefaultStyle)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Verifies the style of a custom control with DefaultStyleKey set")
-            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CanSetDefaultStyleResourceUri)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Verifies the style of a custom control with DefaultStyleResourceUri set")
-            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ResourceManagerReportsUnresolvedMrtPropertyBagEntryForXUid)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies a missing MRT subtree or resource map preserves authored values, while an existing MRT subtree whose entries are not properties of the element fails the load naming the x:Uid")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ResourceManagerRejectsNonMrtPropertyBagUriForXUid)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies absolute x:Uid URIs that are not ms-resource URIs (ms-appx, http) fail the load with a parse error")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomObjectPropertyMarkupUsesStringSyntax)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies a numeric-looking literal assigned to a custom Object-typed XAML property remains a string on the direct text-parser route.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomCollectionPropertyAddsTypedItemsInOrder)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies a custom IVector<DependencyObject> property accepts supported XAML objects in source order and preserves them after idle.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomCollectionPropertyRejectsStringItem)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies a valid x:String object cannot be inserted into a custom IVector<DependencyObject> (parse error), while a valid item still loads into the same property afterwards.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomColorAndGridLengthPropertySettersApply)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies code-created Style Setters for app-registered attached properties of type Color and GridLength apply their values.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomPropertyValueOfOtherTypeKeepsIdentityInObjectProperty)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies app-implemented IPropertyValue objects of PropertyType OtherType stored in an Object-typed attached property read back as the same object, and that a different object is a change while the same object is not.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(DefaultStyleResourceUriWithEmptyDefaultStyleKey)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Tests a custom control with a valid DefaultStyleResourceUri and an empty DefaultStyleKey")
-            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(DefaultStyleResourceUriWithInvalidDefaultStyleKey)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Tests a custom control with a valid DefaultStyleResourceUri and an invalid DefaultStyleKey")
-            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
         END_TEST_METHOD()
 
@@ -335,6 +370,52 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(VerifyImplicitStyleInvalidation)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Verify that implicit styles are properly invalidated for a subtree when a ResourceDictionary is added to the subtree root")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DefaultStyleValueSurvivesExplicitStyleRemoval)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verify through a weak reference that the default-style value's peer survives an explicit Style "
+                L"override and is reused when the override is removed.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(StyleSetterValuesStayDeferredWhileOverridden)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verify that notification does not realize an overridden setter, and its value is created and retained when needed.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EffectiveStyleSetterReportsMissingResource)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verify that applying an effective setter reports a missing resource.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(OverriddenStyleSetterReportsMissingResourceWhenExposed)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verify that an overridden setter reports a missing resource only when its local override is cleared.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EffectiveStyleSetterReportsConstructorFailure)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verify that applying an effective setter reports a constructor failure.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(OverriddenStyleSetterReportsConstructorFailureWhenExposed)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verify that an overridden setter reports a constructor failure only when its local override is cleared.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EffectiveStyleSetterReportsBasedOnRealizationFailure)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verify that applying an effective setter reports a deferred realization failure from its BasedOn style.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DuplicateStyleSetterReportsRealizationFailure)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verify that duplicate setters report the effective setter's realization failure.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(StyleSetterFailureDoesNotSurviveOverriddenReapplication)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verify that a failed ClearValue does not poison reapplication with an overridden setter or a later successful realization.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyImplicitStyleInvalidationInThemeDictionaries)
@@ -370,5 +451,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         void TestCanUseStyleWithNestedTemplateVSM(bool isExplicit);
         void TestCanUseStyleWithDeepNestedTemplateVSM(bool isExplicit);
         void TestCanCreateOptimizedStyle(bool useSetterTarget);
+        void TestStyleSetterFailure(bool overridden, bool throwingConstructor);
     };
 } } } } } }

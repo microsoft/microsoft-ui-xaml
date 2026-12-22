@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Tabular;
 using Microsoft.UI.Xaml.Data;
@@ -34,17 +35,17 @@ public sealed partial class KeyboardNavPage : SamplePageBase
 {
     // Reset restores values AND membership without new objects, so a UIA inspector stays valid across it.
     private readonly AccessibilityFixtureData _data = new();
-    private TableViewSource? _fixtureSource;
+    private CollectionViewSource? _fixtureSource;
     private bool _updating = true;
     private bool _listening;
 
     public KeyboardNavPage()
     {
         // <snippet>
-        Source = TableViewSource.From(People);
+        Source = new CollectionViewSource { Source = People };
         InitializeComponent();
-        PeopleTable.ItemsSource = Source;
-        ResetFixture(announce: false);
+        PeopleTable.ItemsSource = Source.View;
+        ResetFixture(announce: false); // snippet:skip
         // </snippet>
         InitializeSample(Status, Shaping.Attach(PeopleTable, Source));
         TrackLifetime(
@@ -54,9 +55,13 @@ public sealed partial class KeyboardNavPage : SamplePageBase
         TrackLifetime(StartListeningToFixture, StopListeningToFixture);
     }
 
+    // <snippet>
     public ObservableCollection<Person> People { get; } = PersonData.Take(40);
+    // </snippet>
 
-    public TableViewSource Source { get; }
+    // <snippet>
+    public CollectionViewSource Source { get; }
+    // </snippet>
 
     private void StartListeningToFixture()
     {
@@ -88,9 +93,8 @@ public sealed partial class KeyboardNavPage : SamplePageBase
         RefreshReadouts();
     }
 
-    // <snippet>
-    // In-cell editors write the model; re-bucket when the grouped-on value changed, because
-    // GroupBy takes a delegate and cannot follow PropertyChanged.
+    // In-cell editors write the model. Grouping does not follow PropertyChanged, so refresh when the
+    // grouped-on value changed.
     private void OnPersonChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (sender is not Person person)
@@ -110,7 +114,6 @@ public sealed partial class KeyboardNavPage : SamplePageBase
                 break;
         }
     }
-    // </snippet>
 
     // ---- Assessment fixture -----------------------------------------------------------------
 
@@ -118,12 +121,8 @@ public sealed partial class KeyboardNavPage : SamplePageBase
 
     private void ResetFixture(bool announce)
     {
-        if (!CloseEditForSetup())
-        {
-            return;
-        }
-
         _updating = true;
+        var previousObservations = ExpectedObservationsText.Text;
         try
         {
             AssessmentTable.DeselectAll();
@@ -131,15 +130,13 @@ public sealed partial class KeyboardNavPage : SamplePageBase
             _data.Reset();
             ScenarioSelector.SelectedIndex = 0;
             GroupingToggle.IsOn = false;
-            EditingToggle.IsOn = false;
             EnabledToggle.IsOn = true;
             FixtureSelectionModeSelector.SelectedIndex = 0;
             AssessmentTable.IsEnabled = true;
-            AssessmentTable.IsReadOnly = true;
             AssessmentTable.SelectionMode = TableViewSelectionMode.Single;
             ConfigureColumns();
-            _fixtureSource = TableViewSource.From(_data.Rows);
-            AssessmentTable.ItemsSource = _fixtureSource;
+            _fixtureSource = new CollectionViewSource { Source = _data.Rows };
+            AssessmentTable.ItemsSource = _fixtureSource.View;
         }
         finally
         {
@@ -148,11 +145,21 @@ public sealed partial class KeyboardNavPage : SamplePageBase
 
         if (announce)
         {
+            if (ExpectedObservationsText.Text != previousObservations)
+            {
+                AnnounceExpectedObservations();
+            }
+
             SetLastAction("Reset the fixture to its baseline; no rows selected by the app.");
         }
     }
 
-    // <snippet>
+    // TextBlock does not raise LiveRegionChanged on a text change; raise it for the user's change only.
+    private void AnnounceExpectedObservations() =>
+        (FrameworkElementAutomationPeer.FromElement(ExpectedObservationsText)
+            ?? FrameworkElementAutomationPeer.CreatePeerForElement(ExpectedObservationsText))
+            ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+
     private void ConfigureColumns()
     {
         AssessmentTable.ClearSort();
@@ -168,7 +175,7 @@ public sealed partial class KeyboardNavPage : SamplePageBase
                 Width = new GridLength(2, GridUnitType.Star),
                 MinWidth = 240,
                 CellTemplate = (DataTemplate)Resources[Scenario == "Explicit" ? "ExplicitRecordTemplate" : "IntrinsicRecordTemplate"],
-                CanSort = false,
+                CanUserSort = false,
             });
             AssessmentTable.Columns.Add(new TableViewTemplateColumn
             {
@@ -176,26 +183,18 @@ public sealed partial class KeyboardNavPage : SamplePageBase
                 Width = new GridLength(1, GridUnitType.Star),
                 MinWidth = 160,
                 CellTemplate = (DataTemplate)Resources["DepartmentTemplate"],
-                CanSort = false,
+                CanUserSort = false,
             });
         }
         else
         {
-            // Text columns sort by their Binding path; no SortMemberPath needed.
-            AssessmentTable.Columns.Add(new TableViewTextColumn
-            {
-                Header = "Record",
-                Width = new GridLength(2, GridUnitType.Star),
-                MinWidth = 240,
-                Binding = new Binding { Path = new PropertyPath(nameof(AccessibilityRow.DisplayText)) },
-            });
-            AssessmentTable.Columns.Add(new TableViewTextColumn
-            {
-                Header = "Department",
-                Width = new GridLength(1, GridUnitType.Star),
-                MinWidth = 160,
-                Binding = new Binding { Path = new PropertyPath(nameof(AccessibilityRow.Department)) },
-            });
+            // DisplayMemberBinding text columns sort by their binding path.
+            var record = SampleColumns.Text("Record", nameof(AccessibilityRow.DisplayText), new GridLength(2, GridUnitType.Star));
+            record.MinWidth = 240;
+            AssessmentTable.Columns.Add(record);
+            var department = SampleColumns.Text("Department", nameof(AccessibilityRow.Department), new GridLength(1, GridUnitType.Star));
+            department.MinWidth = 160;
+            AssessmentTable.Columns.Add(department);
         }
 
         // One deliberate default-name baseline; no row/cell blanket names or provider overrides.
@@ -208,18 +207,17 @@ public sealed partial class KeyboardNavPage : SamplePageBase
             AutomationProperties.SetName(AssessmentTable, "Accessibility regression records");
         }
 
-        ExpectedObservationsText.Text = ExpectedObservations(Scenario); // snippet:skip
+        ExpectedObservationsText.Text = ExpectedObservations(Scenario);
     }
-    // </snippet>
 
     private static string ExpectedObservations(string scenario) =>
         scenario switch
         {
             "Intrinsic" =>
                 "Two template columns only. With baseline values, check whether the row names contain Record 01 and Design, " +
-                "and whether the Record cell name reads Record, Record 01. The inner buttons take their names from the displayed text. " +
-                "Activate one to log an app Click event in Last action. Template cells do not offer the cell Value pattern in this preview, " +
-                "even when text editing is allowed; inspect the buttons' Invoke pattern separately.",
+                "and whether the Record cell name reads Record 01, with Record reported once as its column header item. The inner buttons take their names from the displayed text. " +
+                "Activate one to log an app Click event in Last action. Template cells do not offer the cell Value pattern; " +
+                "inspect the buttons' Invoke pattern separately.",
             "Explicit" =>
                 "With baseline values, the Record button displays Record 01 but has the explicit app name " +
                 "Explicit label for record 01. Check whether the Record cell name includes that label; record what you see. " +
@@ -234,73 +232,48 @@ public sealed partial class KeyboardNavPage : SamplePageBase
             _ =>
                 "Baseline: 24 source records and two text columns. Inspect the app-provided table Name " +
                 "Accessibility regression records and the AutomationId KeyboardNavFixtureTable. For the first flat row, check whether the row " +
-                "name reads Record 01, Design and the cell name Record, Record 01. With text editing allowed, plain text cells " +
-                "can offer the Value pattern with the displayed text (Record 01), not the composed cell name. Turning editing off removes " +
-                "that editable Value pattern; verify it with an inspector rather than assuming a read-only Value provider exists.",
+                "name reads Record 01, Design and the cell name Record 01, with Record reported once as its column header item. Cells do not offer " +
+                "the Value pattern; verify it with an inspector.",
         };
-
-    private bool CloseEditForSetup()
-    {
-        if (!AssessmentTable.IsEditing || AssessmentTable.CancelEdit())
-        {
-            return true;
-        }
-
-        SetLastAction("Setup not applied: CancelEdit did not close the editor. Finish or cancel the edit in the table.");
-        return false;
-    }
 
     private void OnScenarioChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_updating || AssessmentTable is null || !CloseEditForSetup())
+        if (_updating || AssessmentTable is null)
         {
             return;
         }
 
         ConfigureColumns();
+        AnnounceExpectedObservations();
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "Fixture scenario -> {0}; source objects kept.", SampleShaping.Label(ScenarioSelector)));
     }
 
     private void OnResetClick(object sender, RoutedEventArgs e) => ResetFixture(announce: true);
 
-    // <snippet>
     private void OnGroupingToggled(object sender, RoutedEventArgs e)
     {
-        if (_updating || _fixtureSource is null || !CloseEditForSetup())
+        if (_updating || _fixtureSource is null)
         {
             return;
         }
 
         if (GroupingToggle.IsOn)
         {
-            // The key selector receives the ROW; the identity selector receives the KEY.
-            _fixtureSource.GroupBy(item => ((AccessibilityRow)item).Department, SampleShaping.GroupIdentity);
+            _fixtureSource.GroupDescriptions.Add(new PropertyGroupDescription(nameof(AccessibilityRow.Department)));
         }
         else
         {
-            _fixtureSource.ClearGroupBy();
+            _fixtureSource.GroupDescriptions.Clear();
         }
 
         SetLastAction(GroupingToggle.IsOn
-            ? "Fixture grouped by Department on the same TableViewSource."
-            : "Fixture grouping cleared on the same TableViewSource.");
-    }
-    // </snippet>
-
-    private void OnEditingToggled(object sender, RoutedEventArgs e)
-    {
-        if (_updating || !CloseEditForSetup())
-        {
-            return;
-        }
-
-        AssessmentTable.IsReadOnly = !EditingToggle.IsOn;
-        SetLastAction(string.Format(CultureInfo.CurrentCulture, "Fixture IsReadOnly -> {0}; template scenarios still have no cell editor.", AssessmentTable.IsReadOnly));
+            ? "Fixture grouped by Department on the same CollectionViewSource."
+            : "Fixture grouping cleared on the same CollectionViewSource.");
     }
 
     private void OnEnabledToggled(object sender, RoutedEventArgs e)
     {
-        if (_updating || !CloseEditForSetup())
+        if (_updating)
         {
             return;
         }
@@ -323,11 +296,6 @@ public sealed partial class KeyboardNavPage : SamplePageBase
 
     private void OnMutateSelectedClick(object sender, RoutedEventArgs e)
     {
-        if (!CloseEditForSetup())
-        {
-            return;
-        }
-
         var row = AssessmentTable.SelectedItem as AccessibilityRow;
         SetLastAction(_data.Mutate(row)
             ? string.Format(CultureInfo.CurrentCulture, "Mutated selected record {0} in place.", row!.Id)
@@ -336,11 +304,6 @@ public sealed partial class KeyboardNavPage : SamplePageBase
 
     private void OnRemoveSelectedClick(object sender, RoutedEventArgs e)
     {
-        if (!CloseEditForSetup())
-        {
-            return;
-        }
-
         var row = AssessmentTable.SelectedItem as AccessibilityRow;
         SetLastAction(_data.Remove(row)
             ? string.Format(CultureInfo.CurrentCulture, "Removed selected record {0}; the control owns what happens to the selection.", row!.Id)
@@ -349,11 +312,6 @@ public sealed partial class KeyboardNavPage : SamplePageBase
 
     private void OnMutateLastClick(object sender, RoutedEventArgs e)
     {
-        if (!CloseEditForSetup())
-        {
-            return;
-        }
-
         SetLastAction(_data.Mutate(_data.LastRow)
             ? "Mutated record 24 in place; whether it was realized was not checked."
             : "Record 24 is removed. Restore it first.");
@@ -361,29 +319,13 @@ public sealed partial class KeyboardNavPage : SamplePageBase
 
     private void OnRemoveLastClick(object sender, RoutedEventArgs e)
     {
-        if (!CloseEditForSetup())
-        {
-            return;
-        }
-
         SetLastAction(_data.Remove(_data.LastRow) ? "Removed record 24." : "Record 24 is already removed.");
     }
 
     private void OnRestoreClick(object sender, RoutedEventArgs e)
     {
-        if (!CloseEditForSetup())
-        {
-            return;
-        }
-
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "Restored {0} original objects in source order; their edited values were kept.", _data.RestoreRemoved()));
     }
-
-    private void OnCommitEditClick(object sender, RoutedEventArgs e) =>
-        SetLastAction(string.Format(CultureInfo.CurrentCulture, "CommitEdit returned {0}. Leaving the editor may already have committed.", AssessmentTable.CommitEdit()));
-
-    private void OnCancelEditClick(object sender, RoutedEventArgs e) =>
-        SetLastAction(string.Format(CultureInfo.CurrentCulture, "CancelEdit returned {0}. Use Esc inside the editor to assess rollback.", AssessmentTable.CancelEdit()));
 
     private void OnTemplateContentClick(object sender, RoutedEventArgs e)
     {
@@ -399,21 +341,6 @@ public sealed partial class KeyboardNavPage : SamplePageBase
         {
             RefreshReadouts();
         }
-    }
-
-    private void OnBeginningEdit(TableView sender, TableViewBeginningEditEventArgs args) =>
-        SetLastAction("BeginningEdit raised; this does not mean the edit completed.");
-
-    private void OnCellEditEnding(TableView sender, TableViewCellEditEndingEventArgs args)
-    {
-        SetLastAction(string.Format(CultureInfo.CurrentCulture, "CellEditEnding: {0} (raised before the editor closes).", args.EditAction));
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            if (_listening)
-            {
-                RefreshReadouts();
-            }
-        });
     }
 
     private void OnFixtureRowChanged(object? sender, PropertyChangedEventArgs e)

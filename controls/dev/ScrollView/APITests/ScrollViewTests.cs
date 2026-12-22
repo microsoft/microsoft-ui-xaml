@@ -8,7 +8,9 @@ using System;
 using System.Threading;
 using Windows.Foundation;
 using Windows.UI.ViewManagement;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Shapes;
 using Microsoft.UI.Xaml.Media;
 
@@ -52,6 +54,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private const ScrollingChainMode c_defaultZoomChainMode = ScrollingChainMode.Auto;
         private const ScrollingZoomMode c_defaultZoomMode = ScrollingZoomMode.Disabled;
         private const ScrollingContentOrientation c_defaultContentOrientation = ScrollingContentOrientation.Vertical;
+        private const bool c_defaultCanContentRenderOutsideBounds = false;
         private const double c_defaultMinZoomFactor = 0.1;
         private const double c_defaultMaxZoomFactor = 10.0;
         private const double c_defaultAnchorRatio = 0.0;
@@ -80,6 +83,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(c_defaultComputedHorizontalScrollMode, scrollView.ComputedHorizontalScrollMode);
                 Verify.AreEqual(c_defaultComputedVerticalScrollMode, scrollView.ComputedVerticalScrollMode);
                 Verify.AreEqual(c_defaultIgnoredInputKinds, scrollView.IgnoredInputKinds);
+                Verify.AreEqual(c_defaultCanContentRenderOutsideBounds, scrollView.CanContentRenderOutsideBounds);
                 Verify.AreEqual(c_defaultContentOrientation, scrollView.ContentOrientation);
                 Verify.AreEqual(c_defaultHorizontalScrollChainMode, scrollView.HorizontalScrollChainMode);
                 Verify.AreEqual(c_defaultVerticalScrollChainMode, scrollView.VerticalScrollChainMode);
@@ -128,6 +132,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() =>
                 {
                     Log.Comment("Setting ScrollPresenter-cloned properties to non-default values");
+                    scrollView.CanContentRenderOutsideBounds = true;
                     scrollView.IgnoredInputKinds = ScrollingInputKinds.MouseWheel | ScrollingInputKinds.Pen;
                     scrollView.ContentOrientation = ScrollingContentOrientation.Horizontal;
                     scrollView.HorizontalScrollChainMode = ScrollingChainMode.Always;
@@ -142,6 +147,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     scrollView.MaxZoomFactor = 8.0;
 
                     Log.Comment("Verifying ScrollPresenter-cloned non-default properties");
+                    Verify.IsTrue(scrollView.CanContentRenderOutsideBounds);
+                    Verify.IsTrue(scrollView.ScrollPresenter.CanContentRenderOutsideBounds);
                     Verify.AreEqual(ScrollingInputKinds.MouseWheel | ScrollingInputKinds.Pen, scrollView.IgnoredInputKinds);
                     Verify.AreEqual(ScrollingContentOrientation.Horizontal, scrollView.ContentOrientation);
                     Verify.AreEqual(ScrollingChainMode.Always, scrollView.HorizontalScrollChainMode);
@@ -172,6 +179,286 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 GC.WaitForPendingFinalizers();
                 GC.Collect();
                 Log.Comment("Done");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies default-template clipping follows CanContentRenderOutsideBounds.")]
+        public void VerifyContentClippingVisualState()
+        {
+            ScrollView scrollView = null;
+            Rectangle rectangleScrollViewContent = null;
+            AutoResetEvent scrollViewLoadedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                rectangleScrollViewContent = new Rectangle();
+                Style scrollViewStyle = new Style
+                {
+                    TargetType = typeof(ScrollView),
+                };
+                Setter cornerRadiusSetter = new Setter
+                {
+                    Property = Control.CornerRadiusProperty,
+                    Value = new CornerRadius(12),
+                };
+                scrollViewStyle.Setters.Add(cornerRadiusSetter);
+
+                scrollView = new ScrollView
+                {
+                    CanContentRenderOutsideBounds = true,
+                    Style = scrollViewStyle,
+                    Template = (ControlTemplate)XamlReader.Load(TestUtilities.ProcessTestXamlForRepo(
+                        @"<ControlTemplate
+                            xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                            xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                            xmlns:controls='using:Microsoft.UI.Xaml.Controls'
+                            xmlns:primitives='using:Microsoft.UI.Xaml.Controls.Primitives'
+                            TargetType='controls:ScrollView'>
+                            <Grid x:Name='PART_Root' CornerRadius='{TemplateBinding CornerRadius}'>
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name='ContentClippingStates'>
+                                        <VisualState x:Name='ContentClipped' />
+                                        <VisualState x:Name='ContentNotClipped'>
+                                            <VisualState.Setters>
+                                                <Setter Target='PART_Root.CornerRadius' Value='0' />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <primitives:ScrollPresenter
+                                    x:Name='PART_ScrollPresenter'
+                                    CanContentRenderOutsideBounds='{TemplateBinding CanContentRenderOutsideBounds}'
+                                    Content='{TemplateBinding Content}' />
+                            </Grid>
+                        </ControlTemplate>")),
+                };
+
+                SetupDefaultUI(scrollView, rectangleScrollViewContent, scrollViewLoadedEvent);
+            });
+
+            WaitForEvent("Waiting for Loaded event", scrollViewLoadedEvent);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Grid root = VisualTreeHelper.GetChild(scrollView, 0) as Grid;
+                Verify.IsNotNull(root);
+                Verify.AreEqual("PART_Root", root.Name);
+                Verify.IsTrue(scrollView.CanContentRenderOutsideBounds);
+                Verify.IsTrue(scrollView.ScrollPresenter.CanContentRenderOutsideBounds);
+                Verify.AreEqual(new CornerRadius(12), scrollView.CornerRadius);
+
+                Verify.AreEqual(new CornerRadius(0), root.CornerRadius);
+                Verify.IsNull(scrollView.ScrollPresenter.Clip);
+
+                Log.Comment("Setting a local CornerRadius while content clipping is disabled.");
+                scrollView.CornerRadius = new CornerRadius(20);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Grid root = VisualTreeHelper.GetChild(scrollView, 0) as Grid;
+                Verify.AreEqual(new CornerRadius(20), root.CornerRadius);
+
+                Log.Comment("Clearing the local CornerRadius.");
+                scrollView.ClearValue(Control.CornerRadiusProperty);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Grid root = VisualTreeHelper.GetChild(scrollView, 0) as Grid;
+                Verify.AreEqual(new CornerRadius(12), scrollView.CornerRadius);
+                Verify.AreEqual(new CornerRadius(0), root.CornerRadius);
+
+                Log.Comment("Restoring content clipping.");
+                scrollView.CanContentRenderOutsideBounds = false;
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Grid root = VisualTreeHelper.GetChild(scrollView, 0) as Grid;
+                Verify.AreEqual(new CornerRadius(12), root.CornerRadius);
+                Verify.IsNotNull(scrollView.ScrollPresenter.Clip);
+
+                Content = null;
+            });
+        }
+
+        // Scenario: a ScrollView whose template has a vertical ScrollBar part and a PART_ScrollBarsSeparator, but no
+        //           PART_HorizontalScrollBar, with both HorizontalScrollBarVisibility and VerticalScrollBarVisibility set to Visible,
+        //           auto-hiding scroll controllers (test hook) and no mouse over the control. It is loaded, disabled and enabled again.
+        // Expected: both computed scroll bar visibilities are Visible, so the separator part is made Visible; the vertical ScrollBar
+        //           part is driven by the ScrollView (Maximum = ScrollableHeight, ViewportSize = ViewportHeight); the
+        //           ScrollBarsSeparatorStates group is ScrollBarsSeparatorCollapsed while enabled and
+        //           ScrollBarsSeparatorCollapsedDisabled while disabled (ScrollBarsSeparatorCollapsedWithoutAnimation /
+        //           ScrollBarsSeparatorCollapsed when OS animations are off), i.e. the auto-hiding separator is not expanded.
+        // A failure means: ScrollView::UpdateScrollControllersSeparatorVisualState (with AreBothScrollControllersVisible and
+        //           SharedHelpers::IsAncestor) mishandles a template that lacks one scroll controller, or the remaining
+        //           ScrollBar part is no longer driven.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a ScrollView template without a horizontal scroll bar part drives its vertical ScrollBar and keeps the auto-hiding scroll bars separator collapsed.")]
+        public void VerifyScrollBarsSeparatorStaysCollapsedWithoutHorizontalScrollBarPart()
+        {
+            if (!PlatformConfiguration.IsDebugBuildConfiguration())
+            {
+                // ScrollViewTestHooks, which forces the auto-hiding scroll controllers, is only available in debug product builds.
+                Log.Warning("Test is disabled on non-debug builds.");
+                return;
+            }
+
+            ScrollView scrollView = null;
+            Rectangle rectangleScrollViewContent = null;
+            AutoResetEvent scrollViewLoadedEvent = new AutoResetEvent(false);
+            bool animationsEnabled = new UISettings().AnimationsEnabled;
+            Exception uiException = null;
+
+            string GetSeparatorState()
+            {
+                Grid root = VisualTreeHelper.GetChild(scrollView, 0) as Grid;
+                Verify.IsNotNull(root, "Template root");
+                foreach (VisualStateGroup group in VisualStateManager.GetVisualStateGroups(root))
+                {
+                    if (group.Name == "ScrollBarsSeparatorStates")
+                    {
+                        return group.CurrentState?.Name;
+                    }
+                }
+                return null;
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                rectangleScrollViewContent = new Rectangle();
+                scrollView = new ScrollView
+                {
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Visible,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Visible,
+                    Template = (ControlTemplate)XamlReader.Load(TestUtilities.ProcessTestXamlForRepo(
+                        @"<ControlTemplate
+                            xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                            xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                            xmlns:controls='using:Microsoft.UI.Xaml.Controls'
+                            xmlns:primitives='using:Microsoft.UI.Xaml.Controls.Primitives'
+                            TargetType='controls:ScrollView'>
+                            <Grid x:Name='PART_Root'>
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name='ScrollBarsSeparatorStates'>
+                                        <VisualState x:Name='ScrollBarsSeparatorCollapsed' />
+                                        <VisualState x:Name='ScrollBarsSeparatorCollapsedDisabled' />
+                                        <VisualState x:Name='ScrollBarsSeparatorExpanded' />
+                                        <VisualState x:Name='ScrollBarsSeparatorDisplayedWithoutAnimation' />
+                                        <VisualState x:Name='ScrollBarsSeparatorExpandedWithoutAnimation' />
+                                        <VisualState x:Name='ScrollBarsSeparatorCollapsedWithoutAnimation' />
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width='*' />
+                                    <ColumnDefinition Width='Auto' />
+                                </Grid.ColumnDefinitions>
+                                <primitives:ScrollPresenter
+                                    x:Name='PART_ScrollPresenter'
+                                    Content='{TemplateBinding Content}' />
+                                <primitives:ScrollBar
+                                    x:Name='PART_VerticalScrollBar'
+                                    Grid.Column='1'
+                                    Orientation='Vertical' />
+                                <Border
+                                    x:Name='PART_ScrollBarsSeparator'
+                                    Grid.Column='1'
+                                    Width='12'
+                                    Height='12'
+                                    VerticalAlignment='Bottom' />
+                            </Grid>
+                        </ControlTemplate>")),
+                };
+            });
+
+            using (ScrollViewTestHooksHelper scrollViewTestHooksHelper = new ScrollViewTestHooksHelper(scrollView, autoHideScrollControllers: true))
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    SetupDefaultUI(scrollView, rectangleScrollViewContent, scrollViewLoadedEvent);
+                });
+
+                WaitForEvent("Waiting for Loaded event", scrollViewLoadedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    try
+                    {
+                        Log.Comment($"OS animations enabled: {animationsEnabled}");
+                        var verticalScrollBar = VisualTreeUtils.FindVisualChildByName(scrollView, "PART_VerticalScrollBar") as Microsoft.UI.Xaml.Controls.Primitives.ScrollBar;
+                        Verify.IsNotNull(verticalScrollBar, "PART_VerticalScrollBar");
+                        Verify.IsNull(VisualTreeUtils.FindVisualChildByName(scrollView, "PART_HorizontalScrollBar"), "The template has no PART_HorizontalScrollBar");
+                        Verify.AreEqual(Visibility.Visible, scrollView.ComputedHorizontalScrollBarVisibility, "HorizontalScrollBarVisibility=Visible");
+                        Verify.AreEqual(Visibility.Visible, scrollView.ComputedVerticalScrollBarVisibility, "VerticalScrollBarVisibility=Visible");
+                        var separator = VisualTreeUtils.FindVisualChildByName(scrollView, "PART_ScrollBarsSeparator") as UIElement;
+                        Verify.IsNotNull(separator, "PART_ScrollBarsSeparator");
+                        Verify.AreEqual(Visibility.Visible, separator.Visibility, "Both computed scroll bar visibilities are Visible, so the separator part is made Visible");
+                        Verify.IsTrue(scrollView.ScrollableHeight > 0, $"Precondition: the content is taller than the viewport (ScrollableHeight={scrollView.ScrollableHeight})");
+                        Verify.AreEqual(scrollView.ScrollableHeight, verticalScrollBar.Maximum, "The vertical ScrollBar part's Maximum is the ScrollView's ScrollableHeight");
+                        Verify.AreEqual(scrollView.ViewportHeight, verticalScrollBar.ViewportSize, "The vertical ScrollBar part's ViewportSize is the ScrollView's ViewportHeight");
+
+                        Verify.AreEqual(animationsEnabled ? "ScrollBarsSeparatorCollapsed" : "ScrollBarsSeparatorCollapsedWithoutAnimation", GetSeparatorState(),
+                            "Enabled: the separator stays collapsed");
+
+                        Log.Comment("Disabling the ScrollView.");
+                        scrollView.IsEnabled = false;
+                        scrollView.UpdateLayout();
+                    }
+                    catch (Exception e)
+                    {
+                        uiException = e;
+                    }
+                });
+                IdleSynchronizer.Wait();
+                Verify.IsNull(uiException, "Loading a ScrollView without a horizontal scroll bar part must not throw: " + uiException);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    try
+                    {
+                        Verify.AreEqual(animationsEnabled ? "ScrollBarsSeparatorCollapsedDisabled" : "ScrollBarsSeparatorCollapsed", GetSeparatorState(),
+                            "Disabled: the separator stays collapsed");
+
+                        Log.Comment("Enabling the ScrollView.");
+                        scrollView.IsEnabled = true;
+                        scrollView.UpdateLayout();
+                    }
+                    catch (Exception e)
+                    {
+                        uiException = e;
+                    }
+                });
+                IdleSynchronizer.Wait();
+                Verify.IsNull(uiException, "Disabling the ScrollView must not throw: " + uiException);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    try
+                    {
+                        Verify.AreEqual(animationsEnabled ? "ScrollBarsSeparatorCollapsed" : "ScrollBarsSeparatorCollapsedWithoutAnimation", GetSeparatorState(),
+                            "Enabled again: the separator stays collapsed");
+                    }
+                    catch (Exception e)
+                    {
+                        uiException = e;
+                    }
+                    finally
+                    {
+                        Content = null;
+                    }
+                });
+                IdleSynchronizer.Wait();
+                Verify.IsNull(uiException, "Re-enabling the ScrollView must not throw: " + uiException);
             }
         }
 

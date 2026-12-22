@@ -13,6 +13,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Tabular;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Data;
 using TableViewSampleApp.Controls;
 using TableViewSampleApp.Helpers;
 using TableViewSampleApp.Models;
@@ -26,24 +27,24 @@ namespace TableViewSampleApp.Pages;
 /// <summary>
 /// File Explorer scenario: a folder listing that opens in the sample's install folder, reads
 /// each folder off the UI thread, keeps folders first through computed SortMemberPath keys, and
-/// filters and groups one TableViewSource in place. Enter opens a folder, Backspace goes up.
+/// filters and groups one CollectionViewSource. Enter opens a folder, Backspace goes up.
 /// </summary>
 public sealed partial class FileExplorerPage : SamplePageBase
 {
-    // Nested listings read this deep and this many rows; every Add reshapes a ParentBy source.
-    private const int SubfolderLevels = 2;
-    private const int MaxNestedEntries = 500;
-
     private readonly Stack<string> _history = new();
     private string _currentDir = string.Empty;
-    private bool _listedNested;
     private int _navigationVersion;
+    private Func<object, bool>? _filter;
 
     public FileExplorerPage()
     {
         // <snippet>
-        Source = TableViewSource.From(Entries);    // created once; filtered and grouped in place
+        Source = new CollectionViewSource { Source = Entries };    // created once; TableView shows its View
+        Source.Filter += OnSourceFilter;                            // attached once; it reads _filter
         InitializeComponent();
+        FileTable.DoubleTapped += OnRowDoubleTapped; // snippet:skip
+        FileTable.Sorted += OnTableSorted; // snippet:skip
+        FileTable.SelectionChanged += OnSelectionChanged; // snippet:skip
 
         FileTable.HeadersVisibility = TableViewHeadersVisibility.Column;
         FileTable.GridLinesVisibility = TableViewGridLinesVisibility.Horizontal;
@@ -52,14 +53,18 @@ public sealed partial class FileExplorerPage : SamplePageBase
         FileTable.AddHandler(KeyDownEvent, new KeyEventHandler(OnTableKeyDown), handledEventsToo: true);
         // </snippet>
 
-        InitializeSample(Status, Shaping.Attach(FileTable, Source, (row, key) => KeyOf(row as FileSystemEntry, key), FileSystemBrowser.ParentFolder));
+        InitializeSample(Status, Shaping.Attach(FileTable, Source, GroupPathOf));
         TrackLifetime(OpenInitialFolder);
     }
 
+    // <snippet>
     // Folder contents replace the items of this one collection; the source is never rebuilt.
     public ObservableCollection<FileSystemEntry> Entries { get; } = new();
+    // </snippet>
 
-    public TableViewSource Source { get; }
+    // <snippet>
+    public CollectionViewSource Source { get; }
+    // </snippet>
 
     private void OpenInitialFolder()
     {
@@ -69,17 +74,12 @@ public sealed partial class FileExplorerPage : SamplePageBase
         }
     }
 
-    // <snippet>
     // ---- Navigation (the folder is read on a background thread) ---------------------------
 
     private async Task NavigateAsync(string path, bool addToHistory, string verb)
     {
         var version = ++_navigationVersion;
-        // Nested (Hierarchy modes): subfolder contents too, so ParentBy has folders to nest under.
-        var nested = IsHierarchical;
-        var listing = await Task.Run(() => nested
-            ? FileSystemBrowser.Read(path, SubfolderLevels, MaxNestedEntries)
-            : FileSystemBrowser.Read(path));
+        var listing = await Task.Run(() => FileSystemBrowser.Read(path));
 
         // A newer navigation started while this one was reading; drop the stale result.
         if (version != _navigationVersion)
@@ -100,7 +100,6 @@ public sealed partial class FileExplorerPage : SamplePageBase
         }
 
         _currentDir = listing.FullPath;
-        _listedNested = nested;
         var focusState = TableFocusState();
         Entries.Clear();
         foreach (var entry in listing.Entries)
@@ -118,7 +117,6 @@ public sealed partial class FileExplorerPage : SamplePageBase
 
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "{0}: {1} ({2:N0} items)", verb, DisplayName(_currentDir), Entries.Count));
     }
-    // </snippet>
 
     private FocusState TableFocusState()
     {
@@ -213,6 +211,7 @@ public sealed partial class FileExplorerPage : SamplePageBase
         }
     }
 
+    // <snippet>
     private void OnTableKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key == VirtualKey.Enter)
@@ -226,6 +225,7 @@ public sealed partial class FileExplorerPage : SamplePageBase
             GoUp();
         }
     }
+    // </snippet>
 
     private void OnRowDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => OpenSelectedFolder();
 
@@ -261,41 +261,39 @@ public sealed partial class FileExplorerPage : SamplePageBase
         _ = NavigateAsync(path, addToHistory: true, verb: "Opened");
     }
 
-    // <snippet>
-    // ---- Filter (TableViewSource.Filter) ---------------------------------------------------
+    // ---- Filter (the CollectionViewSource's Filter event) ------------------------
 
+    // <snippet>
     private void OnFilterChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (FilterSelector is null)
-        {
-            return;
-        }
+        if (FilterSelector is null) // snippet:skip
+        { // snippet:skip
+            return; // snippet:skip
+        } // snippet:skip
 
-        var filter = SampleShaping.SelectedTag(FilterSelector, "all");
-        switch (filter)
+        var filter = (string)((ComboBoxItem)((ComboBox)sender).SelectedItem).Tag;
+        _filter = filter switch
         {
-            case "folders":
-                Source.Filter(item => item is FileSystemEntry { IsFolder: true });
-                break;
-            case "files":
-                Source.Filter(item => item is FileSystemEntry { IsFolder: false });
-                break;
-            case "none":
-                Source.Filter(_ => false);
-                break;
-            default:
-                Source.ClearFilter();
-                break;
-        }
+            "folders" => item => item is FileSystemEntry { IsFolder: true },
+            "files" => item => item is FileSystemEntry { IsFolder: false },
+            "none" => _ => false,
+            _ => null,
+        };
 
-        // Fires once during InitializeComponent (SelectedIndex="0"); report user changes only.
-        if (IsLoaded)
-        {
-            SetLastAction(string.Format(CultureInfo.CurrentCulture, "Filter -> {0} ({1:N0} rows)", SampleShaping.Label(FilterSelector), VisibleCount()));
-        }
+        // The Filter handler reads _filter. Refresh filters again and keeps the view's sort, such as
+        // a header click's (adding or removing a Filter handler re-applies all the source's rules).
+        ((ICollectionViewShaping)Source.View).Refresh();
+
+        // Fires once during InitializeComponent (SelectedIndex="0"); report user changes only. // snippet:skip
+        if (IsLoaded) // snippet:skip
+        { // snippet:skip
+            SetLastAction(string.Format(CultureInfo.CurrentCulture, "Filter -> {0} ({1:N0} rows)", SampleShaping.Label(FilterSelector), VisibleCount())); // snippet:skip
+        } // snippet:skip
     }
 
-    // Nested, a filter also keeps each match's folders.
+    private void OnSourceFilter(object sender, FilterEventArgs e) => e.Accepted = _filter?.Invoke(e.Item) ?? true;
+    // </snippet>
+
     private int VisibleCount() => SampleShaping.SelectedTag(FilterSelector, "all") switch
     {
         "folders" => CountShown(Entries, entry => entry.IsFolder),
@@ -303,7 +301,6 @@ public sealed partial class FileExplorerPage : SamplePageBase
         "none" => 0,
         _ => Entries.Count,
     };
-    // </snippet>
 
     // ---- Actions ------------------------------------------------------------------------
 
@@ -317,13 +314,8 @@ public sealed partial class FileExplorerPage : SamplePageBase
             return;
         }
 
-        // Listing only: nothing is deleted on disk, and Refresh brings the row back. A nested folder
-        // takes its listed contents with it.
-        var prefix = entry.FullPath + Path.DirectorySeparatorChar;
-        foreach (var row in Entries.Where(row => row == entry || (entry.IsFolder && row.FullPath.StartsWith(prefix, StringComparison.Ordinal))).ToList())
-        {
-            Entries.Remove(row);
-        }
+        // Listing only: nothing is deleted on disk, and Refresh brings the row back.
+        Entries.Remove(entry);
 
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "Removed {0} from the listing (not from disk)", entry.Name));
     }
@@ -348,27 +340,24 @@ public sealed partial class FileExplorerPage : SamplePageBase
         RefreshReadouts();
     }
 
-    // <snippet>
-    // A sort declared BEFORE GroupBy orders the groups: newest first reads Today, Yesterday, ...
+    // Grouped by date, sort newest first: groups follow their first row, so they read Today, Yesterday, ...
     protected override void OnShapingApplying(ShapingApplyingEventArgs e)
     {
-        if (e.Mode is "grouped" or "groupedHierarchy" && e.Key == nameof(FileSystemEntry.DateModified))
+        if (e.Mode is "grouped" && e.Key == nameof(FileSystemEntry.DateModified))
         {
             FileTable.SortByColumn(DateModifiedColumn, SortDirection.Descending);
         }
     }
 
-    // A nested listing needs the subfolder contents, so switching in or out of the Hierarchy modes
-    // re-reads the folder.
-    protected override void OnShapingApplied(ShapingAppliedEventArgs e)
+    // The FileSystemEntry property a group-key Tag groups by.
+    private static string GroupPathOf(string key) => key switch
     {
-        if (e.IsHierarchical != _listedNested && _currentDir.Length > 0)
-        {
-            _ = NavigateAsync(_currentDir, addToHistory: false, verb: e.IsHierarchical ? "Re-read with subfolders" : "Re-read");
-        }
-    }
+        nameof(FileSystemEntry.IsFolder) => nameof(FileSystemEntry.Kind),
+        nameof(FileSystemEntry.DateModified) => nameof(FileSystemEntry.ModifiedBucket),
+        _ => nameof(FileSystemEntry.TypeDisplay),
+    };
 
-    // Never blank: TableViewSource fails fast on an empty group identity.
+    // Never blank, so the readouts name every group.
     private static object KeyOf(FileSystemEntry? entry, string key)
     {
         if (entry is null)
@@ -378,26 +367,11 @@ public sealed partial class FileExplorerPage : SamplePageBase
 
         var value = key switch
         {
-            nameof(FileSystemEntry.IsFolder) => entry.IsFolder ? "Folders" : "Files",
-            nameof(FileSystemEntry.DateModified) => ModifiedBucket(entry.DateModified),
+            nameof(FileSystemEntry.IsFolder) => entry.Kind,
+            nameof(FileSystemEntry.DateModified) => entry.ModifiedBucket,
             _ => entry.TypeDisplay,
         };
 
         return string.IsNullOrWhiteSpace(value) ? SampleShaping.NoneKey : value;
     }
-
-    private static string ModifiedBucket(DateTimeOffset modified)
-    {
-        var days = (DateTime.Now.Date - modified.LocalDateTime.Date).TotalDays;
-        return days switch
-        {
-            < 1 => "Today",
-            < 2 => "Yesterday",
-            < 8 => "Earlier this week",
-            < 31 => "Earlier this month",
-            < 366 => "Earlier this year",
-            _ => "A long time ago",
-        };
-    }
-    // </snippet>
 }

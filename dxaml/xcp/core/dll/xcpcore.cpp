@@ -44,6 +44,7 @@
 #include <DeferredMapping.h>
 #include <ImageDecodeBoundsFinder.h>
 #include <algorithm>
+#include <powrprof.h>
 #include <wrlhelper.h>
 #include <DeferredAnimationOperation.h>
 #include <D3D11Device.h>
@@ -55,6 +56,7 @@
 #include "CommonBrowserHost.h"
 #include "WinBrowserHost.h"
 #include "UIAWindow.h"
+#include "UIAWrapper.h"
 #include <windows.applicationmodel.preview.holographic.h>
 #include <XamlSchemaContext.h>
 #include "ParserSettings.h"
@@ -322,13 +324,21 @@ void ActivationFactoryCache::ResetCache()
 
     auto pfn = reinterpret_cast<PFN_DllGetActivationFactory>(
             GetProcAddress(module, exportName));
+    // A miss here is expected (the type may live in another module), and every caller falls
+    // back to another lookup. So don't use IFC_RETURN: it would leave an error context on
+    // this thread, and ErrorHelper::ProcessUnhandledError fail-fasts when any context is left,
+    // even for errors the app would otherwise survive (#11253).
     if (!pfn)
     {
-        IFC_RETURN(CLASS_E_CLASSNOTAVAILABLE);
+        return CLASS_E_CLASSNOTAVAILABLE;
     }
 
     wrl::ComPtr<IActivationFactory> activationFactory;
-    IFC_RETURN(pfn(activatableClassId, &activationFactory));
+    const HRESULT hr = pfn(activatableClassId, &activationFactory);
+    if (FAILED(hr))
+    {
+        return hr;
+    }
 
     return activationFactory->QueryInterface(iid, factory);
 }
@@ -1242,6 +1252,9 @@ CCoreServices::Create(_Out_ CCoreServices **ppCore)
     IFC(pCore->m_spTheming->SetRequestedTheme(
         FxCallbacks::FrameworkApplication_GetApplicationRequestedTheme(),
         false /* doNotifyThemeChange */));
+
+    // Like RequestedTheme, FocusVisualKind may have been set on the Application before this core existed.
+    pCore->m_isApplicationFocusVisualKindReveal = FxCallbacks::FrameworkApplication_GetFocusVisualKind() == DirectUI::FocusVisualKind::Reveal;
 
     pCore->m_themeWalkResourceCache.reset(new ThemeWalkResourceCache());
 
@@ -3317,6 +3330,8 @@ HRESULT CCoreServices::TryLoadXamlResourceHelper(
 
     if (foundResource)
     {
+        // For text XAML, pBuffer borrows from *ppMemory. The caller must retain
+        // the memory object until it has finished consuming those bytes.
         *ppMemory = spResourceMem.detach();
 
         if (pBuffer)
@@ -4981,6 +4996,25 @@ CCoreServices::UnregisterHostSite()
     m_pHostSite = NULL;
 }
 
+class DisplayStatusDispatcher : public CXcpObjectBase<IPALExecuteOnUIThread>
+{
+public:
+    DisplayStatusDispatcher(_In_ CCoreServices* core, bool isDisplayOn)
+        : m_core(core)
+        , m_isDisplayOn(isDisplayOn)
+    {
+    }
+
+    _Check_return_ HRESULT Execute() override
+    {
+        return m_core->OnDisplayStatusChanged(m_isDisplayOn);
+    }
+
+private:
+    CCoreServices* m_core;
+    bool m_isDisplayOn;
+};
+
 //------------------------------------------------------------------------
 //
 //  Synopsis:
@@ -4992,6 +5026,29 @@ _Check_return_ HRESULT
 CCoreServices::RegisterBrowserHost(_In_ IXcpBrowserHost *pBrowserHost)
 {
     m_pBrowserHost = pBrowserHost;
+
+    if (m_displayStatusNotification == nullptr)
+    {
+        DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS notification = {};
+        notification.Context = this;
+        notification.Callback = [](PVOID context, ULONG, PVOID setting) -> ULONG
+        {
+            const auto powerSetting = static_cast<POWERBROADCAST_SETTING*>(setting);
+            if (powerSetting->DataLength == sizeof(DWORD))
+            {
+                // A dimmed display still shows content, so only PowerMonitorOff counts as off.
+                const bool isDisplayOn = *reinterpret_cast<DWORD*>(powerSetting->Data) != PowerMonitorOff;
+                auto core = static_cast<CCoreServices*>(context);
+                xref_ptr<DisplayStatusDispatcher> displayStatusDispatcher;
+                displayStatusDispatcher.init(new DisplayStatusDispatcher(core, isDisplayOn));
+                IGNOREHR(core->ExecuteOnUIThread(displayStatusDispatcher, ReentrancyBehavior::CrashOnReentrancy));
+            }
+            return ERROR_SUCCESS;
+        };
+        IGNOREHR(HRESULT_FROM_WIN32(PowerSettingRegisterNotification(
+            &GUID_SESSION_DISPLAY_STATUS, DEVICE_NOTIFY_CALLBACK,
+            &notification, &m_displayStatusNotification)));
+    }
 
     return S_OK;
 }
@@ -5006,9 +5063,21 @@ CCoreServices::RegisterBrowserHost(_In_ IXcpBrowserHost *pBrowserHost)
 _Check_return_ HRESULT
 CCoreServices::UnregisterBrowserHost()
 {
+    UnregisterDisplayStatusNotification();
+
     m_pBrowserHost = NULL;
 
     return S_OK;
+}
+
+// Unregistering waits for a callback that is already running, so none can post to the browser host after this.
+void CCoreServices::UnregisterDisplayStatusNotification()
+{
+    if (m_displayStatusNotification != nullptr)
+    {
+        PowerSettingUnregisterNotification(m_displayStatusNotification);
+        m_displayStatusNotification = nullptr;
+    }
 }
 
 //------------------------------------------------------------------------
@@ -5802,9 +5871,31 @@ CCoreServices::UIAClientsAreListening(_In_ UIAXcp::APAutomationEvents eAutomatio
                 }
             }
         }
+
+        // A popup can close during a click handler, before its automation event is raised.
+        // Its UIA host and subscriptions remain valid until that host is deinitialized.
+        if (m_uiaWindowRegistry)
+        {
+            for (auto window : *m_uiaWindowRegistry)
+            {
+                if (S_OK == window->UIAClientsAreListening(eAutomationEvent))
+                {
+                    return S_OK;
+                }
+            }
+        }
     }
 
     return hr;
+}
+
+std::shared_ptr<std::vector<CUIAWindow*>> CCoreServices::GetUIAWindowRegistry()
+{
+    if (!m_uiaWindowRegistry)
+    {
+        m_uiaWindowRegistry = std::make_shared<std::vector<CUIAWindow*>>();
+    }
+    return m_uiaWindowRegistry;
 }
 
 //------------------------------------------------------------------------
@@ -5819,7 +5910,7 @@ _Check_return_ HRESULT
 CCoreServices::UIARaiseAutomationEvent(_In_ CAutomationPeer *pAP,
                                        _In_ UIAXcp::APAutomationEvents eAutomationEvent)
 {
-    CUIAWindow* uiaWindow = GetUIAWindowForElementRootNoRef(pAP->GetRootNoRef());
+    CUIAWindow* uiaWindow = GetUIAWindowForAutomationPeerNoRef(pAP);
     if (uiaWindow)
     {
         IFC_RETURN_ALLOW(uiaWindow->UIARaiseAutomationEvent(pAP, eAutomationEvent), E_NOTIMPL);
@@ -5849,7 +5940,7 @@ CCoreServices::UIARaiseAutomationPropertyChangedEvent(_In_ CAutomationPeer *pAP,
                                                       _In_ const CValue& oldValue,
                                                       _In_ const CValue& newValue)
 {
-    CUIAWindow* uiaWindow = GetUIAWindowForElementRootNoRef(pAP->GetRootNoRef());
+    CUIAWindow* uiaWindow = GetUIAWindowForAutomationPeerNoRef(pAP);
     if (uiaWindow)
     {
         IFC_RETURN_ALLOW(uiaWindow->UIARaiseAutomationPropertyChangedEvent(pAP, eAutomationProperty, oldValue, newValue), E_NOTIMPL);
@@ -5888,7 +5979,7 @@ CCoreServices::UIARaiseFocusChangedEventOnUIAWindow(_In_ CDependencyObject* send
 _Check_return_ HRESULT
 CCoreServices::UIARaiseTextEditTextChangedEvent(_In_ CAutomationPeer *pAP, _In_ UIAXcp::AutomationTextEditChangeType automationTextEditType, _In_ CValue *pChangedData)
 {
-    CUIAWindow* uiaWindow = GetUIAWindowForElementRootNoRef(pAP->GetRootNoRef());
+    CUIAWindow* uiaWindow = GetUIAWindowForAutomationPeerNoRef(pAP);
     if (uiaWindow)
     {
         IFC_RETURN_ALLOW(uiaWindow->UIARaiseTextEditTextChangedEvent(pAP, automationTextEditType, pChangedData), E_NOTIMPL);
@@ -5903,12 +5994,74 @@ _Check_return_ HRESULT CCoreServices::UIARaiseNotificationEvent(
     xstring_ptr displayString,
     _In_ xstring_ptr activityId)
 {
-    CUIAWindow* uiaWindow = GetUIAWindowForElementRootNoRef(ap->GetRootNoRef());
+    CUIAWindow* uiaWindow = GetUIAWindowForAutomationPeerNoRef(ap);
     if (uiaWindow)
     {
         IFC_RETURN_ALLOW(uiaWindow->UIARaiseNotificationEvent(ap, notificationKind, notificationProcessing, displayString, activityId), E_NOTIMPL);
     }
     return S_OK;
+}
+
+CUIAWindow* CCoreServices::GetUIAWindowForAutomationPeerNoRef(_In_ CAutomationPeer* peer)
+{
+    // Popup-only clients may never create the main window's UIA host, and the
+    // element can leave its tree before raising an event. Reuse its valid provider host.
+    if (auto wrapper = static_cast<CUIAWrapper*>(peer->GetUIAWrapper()))
+    {
+        if (auto window = wrapper->GetUIAWindowIfValid())
+        {
+            return window;
+        }
+    }
+    if (auto owner = peer->GetElementOwnerNoRef())
+    {
+        return GetUIAWindowForElementNoRef(owner, true /* onlyGet */);
+    }
+    return GetUIAWindowForElementRootNoRef(peer->GetRootNoRef());
+}
+
+CUIAWindow* CCoreServices::GetUIAWindowForElementNoRef(_In_ CDependencyObject* element, bool onlyGet)
+{
+    // Data-item peers can expose template children across a popup boundary.
+    // Ignore a cached parent whose owner is no longer in the element's ancestry.
+    for (auto ancestor = element; ancestor && !ancestor->OfTypeByIndex<KnownTypeIndex::Popup>();
+         ancestor = ancestor->GetParentFollowPopups())
+    {
+        auto peer = ancestor->GetAutomationPeer();
+        if (peer && peer->HasParent())
+        {
+            auto parent = peer->GetAPParent();
+            if (parent && do_pointer_cast<CAutomationPeer>(parent->GetDONoRef()))
+            {
+                auto owner = parent->GetElementOwnerNoRef();
+                for (auto current = ancestor->GetParentFollowPopups(); current; current = current->GetParentFollowPopups())
+                {
+                    if (current == owner)
+                    {
+                        return GetUIAWindowForElementNoRef(owner, onlyGet);
+                    }
+                }
+            }
+        }
+    }
+
+    xref_ptr<CPopup> popup(do_pointer_cast<CPopup>(element));
+    if (!popup || !popup->IsOpen() || !popup->IsWindowed())
+    {
+        popup = element->GetFirstAncestorPopup(true /* windowedPopupOnly */);
+    }
+    if (popup && popup->IsOpen() && popup->IsWindowed())
+    {
+        if (!onlyGet)
+        {
+            popup->EnsureUIAWindow();
+        }
+        if (auto popupWindow = popup->GetUIAWindow())
+        {
+            return popupWindow;
+        }
+    }
+    return GetUIAWindowForElementRootNoRef(GetRootForElement(element));
 }
 
 CUIAWindow* CCoreServices::GetUIAWindowForElementRootNoRef(_In_ CDependencyObject* elementRoot)
@@ -9005,6 +9158,8 @@ CCoreServices::BuildDeviceRelatedResources()
 
     IFC_RETURN(GetBrowserHost()->GetGraphicsDeviceManager()->WaitForD3DDependentResourceCreation());
 
+    IFC_RETURN(m_pNWWindowRenderTarget->GetDCompTreeHost()->RebuildXamlIslandResources());
+
     m_deviceLost = DeviceLostState::None;
 
     // We reset the device lost state above to allow us to release the new resources if the recovery process hits
@@ -9521,6 +9676,21 @@ _Check_return_ HRESULT CCoreServices::EnableRender(bool enable)
     return S_OK;
 }
 
+// Called on the UI thread when the session's display is turned on or off.
+_Check_return_ HRESULT CCoreServices::OnDisplayStatusChanged(bool isDisplayOn)
+{
+    // In background tasks, behave as though the display is always on, like SetWindowVisibility does.
+    if (!IsInBackgroundTask() && m_isDisplayOn != isDisplayOn)
+    {
+        m_isDisplayOn = isDisplayOn;
+
+        // Nothing is presented while the display is off, so handle it like a hidden window.
+        IFC_RETURN(OnVisibilityChanged(false /* isStartingUp */, false /* freezeDWMSnapshotIfHidden */));
+    }
+
+    return S_OK;
+}
+
 void CCoreServices::LogCoreServicesEvent(CoreServicesEvent coreServicesEvent)
 {
     m_coreServicesEventLog.Log( { m_uFrameNumber, coreServicesEvent } );
@@ -9686,6 +9856,7 @@ _Check_return_ HRESULT CCoreServices::OnVisibilityChanged(bool isStartingUp, boo
         DCompTreeHost *pDCompTreeHostNoRef = m_pNWWindowRenderTarget->GetDCompTreeHost();
 
         const bool isXamlVisible = IsXamlVisible();
+        const bool isShown = isXamlVisible && m_isDisplayOn;
 
         TraceCCoreServicesSetWindowVisibilityInfo(isXamlVisible);
 
@@ -9701,11 +9872,11 @@ _Check_return_ HRESULT CCoreServices::OnVisibilityChanged(bool isStartingUp, boo
         // proactively to get the first first frame ready as early as possible.
         if (isXamlVisible || !isStartingUp)
         {
-            IFC_RETURN(EnableRender(isXamlVisible));
+            IFC_RETURN(EnableRender(isShown));
         }
 
         // Start timer to offer resources while the app is running in the background.
-        if (!isXamlVisible)
+        if (!isShown)
         {
             // Freeze the DWM snapshot immediately on window invisibility.
             // Freezing at this time is more optimal than waiting for the resource timer,
@@ -9718,7 +9889,7 @@ _Check_return_ HRESULT CCoreServices::OnVisibilityChanged(bool isStartingUp, boo
             // while processing the WM_DESTROY. In such a case CoreApplicationView
             // processes the suspend before Deinitializing itself. But since the window
             // is already destroyed, taking its snapshot doesn't make sense.
-            if (m_pNWWindowRenderTarget != nullptr && freezeDWMSnapshotIfHidden)
+            if (m_pNWWindowRenderTarget != nullptr && freezeDWMSnapshotIfHidden && !isXamlVisible)
             {
                 if (pDCompTreeHostNoRef != nullptr &&
                     GetHostSite() != nullptr &&
@@ -9782,14 +9953,15 @@ CCoreServices::OnBackgroundResourceTimeout(
     )
 {
     CDispatcherTimer *pTimerNoRef = static_cast<CDispatcherTimer*>(pSender);
+    CCoreServices* core = pTimerNoRef->GetContext();
 
     // Since the event is raised asynchronously, check if the window became visible again after the
     // event was raised but before it was handled.
-    if (!pTimerNoRef->GetContext()->IsXamlVisible() && g_backgroundResourceTimerEnabled )
+    if ((!core->IsXamlVisible() || !core->m_isDisplayOn) && g_backgroundResourceTimerEnabled )
     {
         // If the timer fired and the window is still in the background, treat the app like it suspended.
         // This will release expensive resources, but will allow the app logic to continue to run.
-        IFC_RETURN(pTimerNoRef->GetContext()->OnSuspend(true /* isTriggeredByResourceTimer */, true /* allowOfferResources */));
+        IFC_RETURN(core->OnSuspend(true /* isTriggeredByResourceTimer */, true /* allowOfferResources */));
     }
 
     IFC_RETURN(pTimerNoRef->WorkComplete());
@@ -10347,6 +10519,11 @@ HRESULT CCoreServices::ShutdownToIdle()
     {
         delete m_pAllVirtualSurfaceImageSources;
         m_pAllVirtualSurfaceImageSources = nullptr;
+    }
+
+    if (m_uiaWindowRegistry && m_uiaWindowRegistry->empty())
+    {
+        m_uiaWindowRegistry.reset();
     }
 
     SetDefaultNavigationTransition(nullptr);
@@ -11641,6 +11818,19 @@ VisualTree* CCoreServices::GetMainVisualTree()
     return m_pMainVisualTree;
 }
 
+// Called before an add. If the container is full and at least half of its entries are expired, removes the
+// expired entries instead of letting the container grow. The scan only happens when the container would
+// reallocate anyway, so adds stay amortized constant time.
+template <typename Container, typename IsExpired>
+static void RemoveExpiredBeforeGrowth(Container& container, IsExpired isExpired)
+{
+    if (!container.empty() && container.size() == container.capacity() &&
+        static_cast<std::size_t>(std::count_if(container.begin(), container.end(), isExpired)) * 2 >= container.size())
+    {
+        container.erase(std::remove_if(container.begin(), container.end(), isExpired), container.end());
+    }
+}
+
 void CCoreServices::AddMutableStyleValueChangedListener(
     _In_ CStyle* const pStyle,
     xref::weakref_ptr<CFrameworkElement>& elementWeakRef)
@@ -11650,8 +11840,18 @@ void CCoreServices::AddMutableStyleValueChangedListener(
 
     if (pStyle->HasMutableSetters(false /* considerBasedOnStyle */) || shouldStoreSourceInfo)
     {
-        auto& associatedElements = m_appliedStyleTables.emplace(xref::get_weakref(pStyle), std::vector<xref::weakref_ptr<CFrameworkElement>>()).first->second;
-        associatedElements.emplace_back(elementWeakRef);
+        // Entries for destroyed elements and Styles are only removed when the element's Style is replaced or a
+        // mutable Setter changes. Clean them up when a table would otherwise grow.
+        auto styleWeakRef = xref::get_weakref(pStyle);
+        auto entry = m_appliedStyleTables.find(styleWeakRef);
+        if (entry == m_appliedStyleTables.end())
+        {
+            RemoveExpiredBeforeGrowth(m_appliedStyleTables, [](const auto& styleEntry) { return styleEntry.first.expired(); });
+            entry = m_appliedStyleTables.emplace(std::move(styleWeakRef), std::vector<xref::weakref_ptr<CFrameworkElement>>()).first;
+        }
+
+        RemoveExpiredBeforeGrowth(entry->second, [](const auto& element) { return element.expired(); });
+        entry->second.emplace_back(elementWeakRef);
     }
 
     // Recursively add the BasedOn Styles

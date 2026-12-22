@@ -46,7 +46,8 @@ void InkToolbarPenButton::OnApplyTemplateCore()
     if (!palette || palette.Size() == 0)
     {
         auto colors = GetColors();
-        auto brushes = winrt::single_threaded_vector<winrt::Brush>();
+        // Observable so it is also an IVector<IInspectable>, which the pen flyout's ItemsSource requires.
+        auto brushes = winrt::single_threaded_observable_vector<winrt::Brush>();
         for (auto const& color : colors)
         {
             brushes.Append(winrt::SolidColorBrush(color));
@@ -174,7 +175,8 @@ double InkToolbarPenButton::ContrastRatio(winrt::Windows::UI::Color const& a, wi
 // WCAG contrast and 7.0 threshold inline.
 winrt::IVector<winrt::Brush> InkToolbarPenButton::GetHighContrastPalette(int highContrastAdjustment)
 {
-    auto hcPalette = winrt::single_threaded_vector<winrt::Brush>();
+    auto hcPalette = winrt::single_threaded_observable_vector<winrt::Brush>();
+    int systemColorIndex = -1;
     try
     {
         winrt::Windows::UI::ViewManagement::UISettings settings;
@@ -204,17 +206,19 @@ winrt::IVector<winrt::Brush> InkToolbarPenButton::GetHighContrastPalette(int hig
                     }
                     if (keep)
                     {
-                        hcPalette.Append(brush);
-                        if (color.R == systemColor.R && color.G == systemColor.G && color.B == systemColor.B && color.A == systemColor.A)
+                        if (!systemPresent && color == systemColor)
                         {
                             systemPresent = true;
+                            systemColorIndex = static_cast<int>(hcPalette.Size());
                         }
+                        hcPalette.Append(brush);
                     }
                 }
             }
         }
         if (!systemPresent)
         {
+            systemColorIndex = static_cast<int>(hcPalette.Size());
             hcPalette.Append(winrt::SolidColorBrush(systemColor));
         }
     }
@@ -223,5 +227,55 @@ winrt::IVector<winrt::Brush> InkToolbarPenButton::GetHighContrastPalette(int hig
         InkToolbarLogHResult(e.code(), L"high-contrast palette build");
     }
     m_highContrastPalette = hcPalette;
+    m_highContrastSystemColorIndex = systemColorIndex;
     return hcPalette;
+}
+
+void InkToolbarPenButton::SelectBrushIndex(int index)
+{
+    // SelectedBrushIndex's change handler selects the brush too; also select it here for an unchanged index.
+    if (SelectedBrushIndex() != index)
+    {
+        SelectedBrushIndex(index);
+    }
+    SetSelectedBrushByIndex(index);
+}
+
+void InkToolbarPenButton::RefreshForHighContrast(int highContrastAdjustment)
+{
+    if (IsHighContrast())
+    {
+        // The high-contrast palette depends on the theme's background, so the same index can be a different color
+        // after a theme switch. Keep the selected color if the rebuilt palette still has it, else use the system color.
+        std::optional<winrt::Windows::UI::Color> selectedColor;
+        if (auto solid = SelectedBrush().try_as<winrt::SolidColorBrush>())
+        {
+            selectedColor = solid.Color();
+        }
+
+        auto palette = GetHighContrastPalette(highContrastAdjustment);
+        int index = m_highContrastSystemColorIndex;
+        if (selectedColor)
+        {
+            for (uint32_t i = 0; i < palette.Size(); ++i)
+            {
+                auto solid = palette.GetAt(i).try_as<winrt::SolidColorBrush>();
+                if (solid && solid.Color() == *selectedColor)
+                {
+                    index = static_cast<int>(i);
+                    break;
+                }
+            }
+        }
+        if (index >= 0)
+        {
+            SelectBrushIndex(index);
+        }
+    }
+    else
+    {
+        // Restore the normal-mode selection: SelectedBrushIndex and SelectedBrush both index the normal palette again.
+        SelectBrushIndex(m_normalModeBrushIndex >= 0 ? m_normalModeBrushIndex : SelectedBrushIndex());
+    }
+    UpdatePenButtonHelpText();
 }

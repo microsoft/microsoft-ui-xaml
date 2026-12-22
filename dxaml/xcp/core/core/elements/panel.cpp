@@ -4,6 +4,7 @@
 #include "precomp.h"
 #include "DependencyObject.h"
 #include "BrushTransition.g.h"
+#include <StructPropertyValue.h>
 
 //------------------------------------------------------------------------
 //
@@ -480,7 +481,7 @@ bool CPanel::IsMaskDirty(
         || pHwShapeRealization->MaskNeedsUpdate(
             renderCollapsedMask,
             m_pBackground, m_fNWBackgroundDirty, isFillBrushAnimated, pIsFillForHitTestOnly,
-            GetBorderBrush().get(), m_fNWBorderBrushDirty, isStrokeBrushAnimated, pIsStrokeForHitTestOnly);
+            CBorder::HasNonZeroThickness(GetBorderThickness()) ? GetBorderBrush().get() : nullptr, m_fNWBorderBrushDirty, isStrokeBrushAnimated, pIsStrokeForHitTestOnly);
 }
 
 xref_ptr<CBrush> CPanel::GetBackgroundBrush() const
@@ -497,14 +498,10 @@ xref_ptr<CBrush> CPanel::GetBorderBrush() const
 
 XTHICKNESS CPanel::GetBorderThickness() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::Panel_BorderThicknessProtected, &result));
-    return *(result.AsThickness());
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::Panel_BorderThicknessProtected);
 }
 
 XCORNERRADIUS CPanel::GetCornerRadius() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::Panel_CornerRadiusProtected, &result));
-    return *(result.AsCornerRadius());
+    return PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*this, KnownPropertyIndex::Panel_CornerRadiusProtected);
 }

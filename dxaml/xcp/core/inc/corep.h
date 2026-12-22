@@ -14,6 +14,8 @@
 #include <vector_set.h>
 #include <unordered_set>
 #include <deque>
+#include <memory>
+#include <vector>
 #include "ConnectedAnimationService.h"
 #include <UIThreadScheduler.h>
 #include <AKExport.h>
@@ -1144,6 +1146,7 @@ public:
 
 // Null out the reference to BH
     _Check_return_ HRESULT UnregisterBrowserHost();
+    void UnregisterDisplayStatusNotification();
 
 // Download services
 
@@ -1227,6 +1230,7 @@ public:
     IPALWorkItemFactory* GetWorkItemFactory() const { return m_pWorkItemFactory; }
 
 // UIAutomation Accessibility
+    std::shared_ptr<std::vector<CUIAWindow*>> GetUIAWindowRegistry();
     _Check_return_ HRESULT UIAClientsAreListening(_In_ UIAXcp::APAutomationEvents eAutomationEvent);
     _Check_return_ HRESULT UIARaiseAutomationEvent(_In_ CAutomationPeer *pAP,
                                                   _In_ UIAXcp::APAutomationEvents eAutomationEvent);
@@ -1245,6 +1249,8 @@ public:
         xstring_ptr displayString,
         _In_ xstring_ptr activityId);
     CUIAWindow* GetUIAWindowForElementRootNoRef(_In_ CDependencyObject* root);
+    CUIAWindow* GetUIAWindowForElementNoRef(_In_ CDependencyObject* element, bool onlyGet = false);
+    CUIAWindow* GetUIAWindowForAutomationPeerNoRef(_In_ CAutomationPeer* peer);
 
     void RegisterForStructureChangedEvent(
         _In_ CAutomationPeer* automationPeer,
@@ -1467,6 +1473,7 @@ public:
         return m_isRenderEnabled;
     }
     _Check_return_ HRESULT EnableRender(bool enable);
+    _Check_return_ HRESULT OnDisplayStatusChanged(bool isDisplayOn);
 
     _Check_return_ HRESULT LookupThemeResource(
         _In_ const xstring_ptr_view& strKey,
@@ -1914,6 +1921,8 @@ private:
     xvector<CUIElement*>        m_redirectionElementsNoRef;
     xvector<IGripper*>          m_grippersNoRef;
 
+    std::shared_ptr<std::vector<CUIAWindow*>> m_uiaWindowRegistry;
+
 //  TRUE when ResetVisualTree is processing
     bool                        m_bInResetVisualTree;
     // Set to true after resetting the visual tree. Causes NWDrawTree to fire an event used in a test hook.
@@ -1979,6 +1988,11 @@ private:
     // Not good enough in XamlIslandRoots mode. If any island is visible, we need to keep ticking.
     bool                        m_isWindowVisible;
     bool                        m_wasWindowEverMadeVisible;    // For debugging/post-mortem purposes
+
+    // GUID_SESSION_DISPLAY_STATUS. Nothing is presented while the session's display is off, so rendering is
+    // disabled as it is for a hidden window.
+    HPOWERNOTIFY                m_displayStatusNotification = nullptr;
+    bool                        m_isDisplayOn = true;
 
     enum class SuspendReason
     {

@@ -24,6 +24,11 @@ public:
     TEST_METHOD(NestedStoryboards)
     TEST_METHOD(ProgressRingStoryboard)
     TEST_METHOD(ProgressRingStoryboardKeyFrames)
+    TEST_METHOD(ProfilerBookkeepingIsOptIn)
+    TEST_METHOD(ProfilerBookkeepingAcrossThreads)
+    TEST_METHOD(ProfilerPreservesSuccessfulStartOwnership)
+    TEST_METHOD(ProfilerBoundsEventsAndReportsOmissions)
+    TEST_METHOD(ProfilerBoundsAndReplacesTargetMetadata)
 };
 
 } } } } } }

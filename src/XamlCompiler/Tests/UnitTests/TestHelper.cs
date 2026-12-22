@@ -80,10 +80,10 @@ namespace UnitTests
 
             CompilerDomRootToken compilerDomRootToken = new CompilerDomRootToken(null);
 
-            Assembly[] currentAssemblies = AppDomain.CurrentDomain.GetAssemblies();
-            DirectUISchemaContext directUISchemaContext = new DirectUISchemaContext(currentAssemblies, null, null, null, true);
+            // The .NET build of the compiler only reflects over the assemblies it reads from metadata (like the Native AOT one, which
+            // shares its code), which is all the product ever gives it (see CompileXamlInternal), not over runtime assemblies
+            DirectUISchemaContext directUISchemaContext = LoadSchema(SchemaMode.ManagedRuntime);
 
-            CompileXaml compileXaml = new CompileXaml();
             EventAssignment eventAssignment = new EventAssignment(null);
             FieldDefinition fieldDefinition = new FieldDefinition(null);
             InternalTypeEntry internalTypeEntry = new InternalTypeEntry(null);
@@ -569,10 +569,11 @@ namespace UnitTests
             return xamlEditor;
         }
 
-        public List<FileNameAndContentPair> GenerateCodeBehind(CodeGeneratorProjectContext cpx, List<string> xamlStrings, DirectUISchemaContext schema, CodeGenLanguage lang)
+        public List<FileNameAndContentPair> GenerateCodeBehind(CodeGeneratorProjectContext cpx, List<string> xamlStrings, DirectUISchemaContext schema, CodeGenLanguage lang, IList<string> rewrittenXaml = null)
         {
             XamlProjectInfo projectInfo = cpx.ProjectInfo;
             XamlClassCodeInfo sharedCodeInfo = null;
+            var fileInfos = new List<XamlFileCodeInfo>();
 
             string dummyFileName = "DummyFile.xaml";
             string dummyFilePath = Path.Combine(cpx.ProjectPath, dummyFileName);
@@ -600,6 +601,7 @@ namespace UnitTests
                 fileInfo.RelativePathFromGeneratedCodeToXamlFile = dummyFileName;
                 fileInfo.SourceXamlGivenPath = dummyFilePath;
                 sharedCodeInfo.AddXamlFileInfo(fileInfo);
+                fileInfos.Add(fileInfo);
             }
 
             if (!cpx.IsPass1)
@@ -615,19 +617,31 @@ namespace UnitTests
                 }
             }
 
-            if (!cpx.IsPass1 && (lang == CodeGenLanguage.Cpp || lang == CodeGenLanguage.CppWinRT))
+            if (lang == CodeGenLanguage.Cpp || lang == CodeGenLanguage.CppWinRT)
             {
                 cpx.ProjectInfo.ClassToHeaderFileMap = new Dictionary<string, string>();
                 cpx.ProjectInfo.ClassToHeaderFileMap.Add(sharedCodeInfo.ClassName.FullName, sharedCodeInfo.ClassName.ShortName + ".h");
 
-                // It's hard to get the real type into the ClassType field - just use Page
-                XamlTypeName xamlTypeName = new XamlTypeName("http://schemas.microsoft.com/winfx/2006/xaml/presentation", "Page");
-                sharedCodeInfo.ClassType = new TypeForCodeGen(schema.GetXamlType(xamlTypeName));
+                if (!cpx.IsPass1)
+                {
+                    // It's hard to get the real type into the ClassType field - just use Page
+                    XamlTypeName xamlTypeName = new XamlTypeName("http://schemas.microsoft.com/winfx/2006/xaml/presentation", "Page");
+                    sharedCodeInfo.ClassType = new TypeForCodeGen(schema.GetXamlType(xamlTypeName));
+                }
             }
 
             var codeLang = GetCodeLanguage(cpx.IsPass1, lang);
             XamlCodeGenerator codeGenerator = new XamlCodeGenerator(codeLang, cpx.IsPass1, projectInfo, null);
-            return codeGenerator.GenerateCodeBehind(sharedCodeInfo);
+            List<FileNameAndContentPair> codeBehind = codeGenerator.GenerateCodeBehind(sharedCodeInfo);
+            if (rewrittenXaml != null)
+            {
+                var rewriter = new XamlConnectionIdRewriter();
+                for (int index = 0; index < xamlStrings.Count; index++)
+                {
+                    rewrittenXaml.Add(rewriter.Parse(xamlStrings[index], sharedCodeInfo, fileInfos[index]));
+                }
+            }
+            return codeBehind;
         }
 
         public List<FileNameAndContentPair> GenerateTypeInfo(bool isPass1, XamlSchemaCodeInfo schemaInfo, XamlProjectInfo projectInfo,
@@ -729,8 +743,8 @@ namespace UnitTests
                 {
                     _frameworkAssemblyFilePaths = new List<string>();
 
-                    // Load .NET 8 references first because LibManagedDll and its C#/WinRT projection
-                    // closure target net8.0. The universe resolves the first simple-name match, so
+                    // Load .NET 10 references first because LibManagedDll and its C#/WinRT projection
+                    // closure target net10.0. The universe resolves the first simple-name match, so
                     // this order selects the matching BCL surface.
                     _frameworkAssemblyFilePaths.AddRange(Directory.EnumerateFiles(StagedFrameworkReferencesPath, "*.dll"));
 

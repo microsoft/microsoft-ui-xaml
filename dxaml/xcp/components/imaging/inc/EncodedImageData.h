@@ -64,6 +64,7 @@ private:
     _Check_return_ HRESULT ParseSvg(
         _In_ ID2D1DeviceContext5* d2dDeviceContext5,
         XRECT maxBounds);
+    _Check_return_ HRESULT ParseSvgWithSoftwareTarget(XRECT maxBounds);
     _Check_return_ HRESULT ParseWic();
 
     wistd::unique_ptr<IRawData> m_pRawData;

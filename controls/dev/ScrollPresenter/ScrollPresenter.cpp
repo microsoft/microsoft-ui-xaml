@@ -940,21 +940,7 @@ winrt::Size ScrollPresenter::ArrangeOverride(winrt::Size const& finalSize)
         renderSizeChanged = content.RenderSize() != oldRenderSize;
     }
 
-    // Set a rectangular clip on this ScrollPresenter the same size as the arrange
-    // rectangle so the content does not render beyond it.
-    auto rectangleGeometry = Clip().as<winrt::RectangleGeometry>();
-
-    if (!rectangleGeometry)
-    {
-        // Ensure that this ScrollPresenter has a rectangular clip.
-        winrt::RectangleGeometry newRectangleGeometry;
-        Clip(newRectangleGeometry);
-
-        rectangleGeometry = newRectangleGeometry;
-    }
-
-    const winrt::Rect newClipRect{ 0.0f, 0.0f, viewport.Width, viewport.Height };
-    rectangleGeometry.Rect(newClipRect);
+    UpdateViewportClip(viewport);
 
     if (layoutRoundFactorChanged)
     {
@@ -4060,6 +4046,10 @@ void ScrollPresenter::OnPropertyChanged(
 
         InvalidateMeasure();
     }
+    else if (dependencyProperty == s_CanContentRenderOutsideBoundsProperty)
+    {
+        InvalidateArrange();
+    }
     else if (dependencyProperty == s_HorizontalAnchorRatioProperty ||
         dependencyProperty == s_VerticalAnchorRatioProperty)
     {
@@ -5665,6 +5655,44 @@ void ScrollPresenter::UpdateManipulationRedirectionMode()
     }
 }
 
+void ScrollPresenter::UpdateViewportClip(const winrt::Size& viewport)
+{
+    const winrt::Rect viewportRect{ 0.0f, 0.0f, viewport.Width, viewport.Height };
+
+    if (m_viewportClip)
+    {
+        m_viewportClip.get().Rect(viewportRect);
+    }
+
+    const auto currentClip = Clip();
+
+    if (currentClip && (!m_viewportClip || currentClip != m_viewportClip.get()))
+    {
+        return;
+    }
+
+    if (CanContentRenderOutsideBounds())
+    {
+        if (m_viewportClip && currentClip == m_viewportClip.get())
+        {
+            Clip(nullptr);
+        }
+
+        return;
+    }
+
+    if (!m_viewportClip)
+    {
+        m_viewportClip.set(winrt::RectangleGeometry());
+        m_viewportClip.get().Rect(viewportRect);
+    }
+
+    if (!currentClip)
+    {
+        Clip(m_viewportClip.get());
+    }
+}
+
 void ScrollPresenter::OnContentSizeChanged(const winrt::UIElement& content)
 {
     SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
@@ -6290,6 +6318,7 @@ void ScrollPresenter::ProcessOffsetsChange(
     double zoomedHorizontalOffset = offsetsChange->ZoomedHorizontalOffset();
     double zoomedVerticalOffset = offsetsChange->ZoomedVerticalOffset();
     winrt::ScrollingScrollOptions options = offsetsChange->Options().try_as<winrt::ScrollingScrollOptions>();
+    const bool isBringIntoViewRequest = (static_cast<char>(operationTrigger) & static_cast<char>(InteractionTrackerAsyncOperationTrigger::BringIntoViewRequest)) != 0;
 
     SCROLLPRESENTER_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR_DBL, METH_NAME, this,
         L"zoomedHorizontalOffset",
@@ -6306,7 +6335,7 @@ void ScrollPresenter::ProcessOffsetsChange(
 
     animationMode = GetComputedAnimationMode(animationMode);
 
-    if (static_cast<char>(operationTrigger) & static_cast<char>(InteractionTrackerAsyncOperationTrigger::BringIntoViewRequest))
+    if (isBringIntoViewRequest)
     {
         if (winrt::UIElement content = Content())
         {
@@ -6418,6 +6447,17 @@ void ScrollPresenter::ProcessOffsetsChange(
         }
         else
         {
+            if (isBringIntoViewRequest)
+            {
+                // The InteractionTracker clamps TryUpdatePosition against its MinPosition/MaxPosition expression
+                // animations, which are evaluated on the compositor thread and may still reflect the previous layout
+                // after a content resize. Clamp to the UI thread's up-to-date extent instead, and disable the tracker's
+                // clamping below so it cannot re-apply the stale bounds.
+                // These bounds must stay in sync with ComputeMinMaxPositions / ComputePositionFromOffsets.
+                zoomedHorizontalOffset = std::clamp(zoomedHorizontalOffset, 0.0, ScrollableWidth());
+                zoomedVerticalOffset = std::clamp(zoomedVerticalOffset, 0.0, ScrollableHeight());
+            }
+
             const winrt::float2 targetPosition = ComputePositionFromOffsets(zoomedHorizontalOffset, zoomedVerticalOffset);
 
             SCROLLPRESENTER_TRACE_INFO_DBG(*this, TRACE_MSG_METH_METH_STR, METH_NAME, this,
@@ -6430,7 +6470,8 @@ void ScrollPresenter::ProcessOffsetsChange(
                 TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
             m_latestInteractionTrackerRequest = m_interactionTracker.TryUpdatePosition(
-                winrt::float3(targetPosition, 0.0f));
+                winrt::float3(targetPosition, 0.0f),
+                isBringIntoViewRequest ? winrt::InteractionTrackerClampingOption::Disabled : winrt::InteractionTrackerClampingOption::Auto);
             m_lastInteractionTrackerAsyncOperationType = InteractionTrackerAsyncOperationType::TryUpdatePosition;
 
             double newAnticipatedZoomedHorizontalOffset = std::max(0.0, zoomedHorizontalOffset);
@@ -7835,6 +7876,10 @@ winrt::hstring ScrollPresenter::DependencyPropertyToString(const winrt::IDepende
     else if (dependencyProperty == s_BackgroundProperty)
     {
         return L"Background";
+    }
+    else if (dependencyProperty == s_CanContentRenderOutsideBoundsProperty)
+    {
+        return L"CanContentRenderOutsideBounds";
     }
     else if (dependencyProperty == s_ContentOrientationProperty)
     {

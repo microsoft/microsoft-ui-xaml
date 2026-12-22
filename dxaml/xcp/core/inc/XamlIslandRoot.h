@@ -48,6 +48,10 @@ public:
     //  IFrameworkApplicationPrivate::CreateIslandRoot():
     _Check_return_ HRESULT Initialize();
 
+    // Release/RebuildContentIsland are used in tests when rebuilding all Composition resources.
+    _Check_return_ HRESULT ReleaseContentIsland();
+    _Check_return_ HRESULT RebuildContentIsland();
+
     KnownTypeIndex GetTypeIndex() const override
     {
         return DependencyObjectTraits<CXamlIslandRoot>::Index;
@@ -68,6 +72,8 @@ public:
     _Check_return_ HRESULT SetScreenOffsetOverride(_In_ wf::Point screenOffset);
 
     _Check_return_ HRESULT TrySetFocus(_Out_ boolean* pHasFocusNow);
+    // True while Xaml is giving the island host focus (e.g. from Control.Focus or NavigateFocus).
+    bool IsSettingHostFocus() const { return m_isSettingHostFocus; }
 
     void NWPropagateDirtyFlag(DirtyFlags flags) override;
 
@@ -119,7 +125,7 @@ public:
     bool HasFocus() const;
 
     wrl::ComPtr<ixp::IVisual> GetRootVisual() { return m_rootVisual; }
-    void SetRootVisual(_In_ ixp::IVisual* visual) { m_rootVisual = visual;}
+    void SetRootVisual(_In_opt_ ixp::IVisual* visual) { m_rootVisual = visual;}
 
     wrl::ComPtr<ixp::IInputPointerSource> GetInputPointerSource() const { return m_inputPointerSource; }
 
@@ -266,6 +272,8 @@ private:
     bool HasContent() const { XAML_FAIL_FAST(); return true; }
 
     _Check_return_ HRESULT InitializeCommon();
+    _Check_return_ HRESULT InitializeContentIsland();
+    _Check_return_ HRESULT ReleaseContentIslandResources();
     void InitializeOwnerHWNDForWindowedPopups(_In_ IUnknown* host);
     void InitInputObjects(_In_ ixp::IContentIsland* const contentIsland);
     void SubscribeToInputKeyboardSourceEvents();
@@ -307,6 +315,7 @@ private:
     void InstrumentationNewAreaMax(_In_ float width, _In_ float height);
 
     bool m_hasCapture = false;
+    bool m_isSettingHostFocus = false;
 
     ABI::Microsoft::UI::WindowId m_contentBridgeWindowId{};
     HWND m_contentBridgeWindow = nullptr;

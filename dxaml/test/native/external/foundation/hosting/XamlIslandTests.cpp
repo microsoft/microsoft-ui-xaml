@@ -22,6 +22,11 @@
 
 #include <AutomationClient/AutomationClientManager.h>
 #include <shlwapi.h>
+#include <UIAutomation.h>
+#include <detours.h>
+#include <intrin.h>
+#include <utility>
+#include <GeneratedClassProbe.h>
 
 using namespace Microsoft::UI;
 using namespace Microsoft::UI::Composition;
@@ -45,12 +50,94 @@ using namespace Platform;
                                 // is for evaluation purposes only and is subject to change or removal in future updates.
 
 #include "XamlIslandTestUtil.h"
+#include "ApplicationWithMuxc.h"
 
 namespace Microsoft::UI::Xaml::Tests::Foundation::Hosting {
 
-#include "ApplicationWithMuxc.h"
 #include "ApplicationLikeFileExplorer.h"
 #include "XamlIslandTestHelper.h"
+
+namespace
+{
+    auto g_realUiaLookupId = &::UiaLookupId;
+    thread_local std::function<void()> g_onXamlIsControlElementLookup;
+
+    bool IsCalledFromMicrosoftUIXaml(void* returnAddress)
+    {
+        HMODULE caller{};
+        return ::GetModuleHandleExW(
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                static_cast<LPCWSTR>(returnAddress),
+                &caller) &&
+            caller == ::GetModuleHandleW(L"Microsoft.UI.Xaml.dll");
+    }
+
+    int WINAPI UiaLookupIdDetour(AutomationIdentifierType type, const GUID* guid)
+    {
+        const int id = g_realUiaLookupId(type, guid);
+
+        // CUIAWindow::InitIds is the only Microsoft.UI.Xaml caller of this lookup.
+        if (g_onXamlIsControlElementLookup &&
+            type == AutomationIdentifierType_Property &&
+            IsEqualGUID(*guid, IsControlElement_Property_GUID) &&
+            IsCalledFromMicrosoftUIXaml(_ReturnAddress()))
+        {
+            // Disarm before invoking, since closing the island can reenter UIA.
+            std::exchange(g_onXamlIsControlElementLookup, nullptr)();
+        }
+
+        return id;
+    }
+
+    // The detour is process-wide; tests using it must run with method isolation.
+    class UiaLookupIdDetourScope
+    {
+    public:
+        UiaLookupIdDetourScope()
+        {
+            VERIFY_ARE_EQUAL(NO_ERROR, Update(true /* attach */));
+        }
+
+        ~UiaLookupIdDetourScope()
+        {
+            g_onXamlIsControlElementLookup = nullptr;
+            const LONG result = Update(false /* attach */);
+            if (result != NO_ERROR)
+            {
+                LOG_OUTPUT(L"Failed to remove the UiaLookupId detour: %d", result);
+            }
+        }
+
+        UiaLookupIdDetourScope(const UiaLookupIdDetourScope&) = delete;
+        UiaLookupIdDetourScope& operator=(const UiaLookupIdDetourScope&) = delete;
+
+    private:
+        static LONG Update(bool attach)
+        {
+            LONG result = DetourTransactionBegin();
+            if (result != NO_ERROR)
+            {
+                return result;
+            }
+
+            result = DetourUpdateThread(::GetCurrentThread());
+            if (result == NO_ERROR)
+            {
+                auto target = reinterpret_cast<PVOID*>(&g_realUiaLookupId);
+                auto detour = reinterpret_cast<PVOID>(UiaLookupIdDetour);
+                result = attach ? DetourAttach(target, detour) : DetourDetach(target, detour);
+            }
+
+            if (result != NO_ERROR)
+            {
+                DetourTransactionAbort();
+                return result;
+            }
+
+            return DetourTransactionCommit();
+        }
+    };
+}
 
 ref class XamlIslandTests_Application sealed : Microsoft::UI::Xaml::Application
 {
@@ -200,6 +287,24 @@ void XamlIslandTests::ClearFlags()
     m_flagMap.clear();
 }
 
+bool XamlIslandTests::ClassSetup()
+{
+    // Keep COM alive across tests without choosing an apartment model for the test thread.
+    VERIFY_SUCCEEDED(::CoIncrementMTAUsage(&m_mtaUsageCookie));
+    return true;
+}
+
+bool XamlIslandTests::ClassCleanup()
+{
+    ReleaseSharedXamlIslandTestApplication();
+    if (m_mtaUsageCookie)
+    {
+        VERIFY_SUCCEEDED(::CoDecrementMTAUsage(m_mtaUsageCookie));
+        m_mtaUsageCookie = nullptr;
+    }
+    return true;
+}
+
 bool XamlIslandTests::TestSetup()
 {
     // Need a better way to do this. This breaks between every test. Without it, we don't get a chance to attach at all.
@@ -246,6 +351,11 @@ void XamlIslandTests::ClearFlag(int id)
 void XamlIslandTests::PumpMessagesWhileWaitingForFlag(int id)
 {
     DrainMessageQueue();
+
+    if (GetFlag(id))
+    {
+        return;
+    }
 
     MSG msg = {};
     while (GetMessage(&msg, nullptr, 0, 0))
@@ -442,7 +552,15 @@ void XamlIslandTests::WindowsXamlManagerKeptAlive()
         IUnknown* rawUnk3 {reinterpret_cast<IUnknown*>(wxm3)};
         VERIFY_ARE_EQUAL(rawUnk1, rawUnk3);
 
+        Platform::WeakReference weakWxm(wxm3);
+        wxm2 = nullptr;
+        wxm3 = nullptr;
+
+        VERIFY_IS_NOT_NULL(weakWxm.Resolve<WindowsXamlManager>());
+
         dqc->ShutdownQueue();
+
+        VERIFY_IS_NULL(weakWxm.Resolve<WindowsXamlManager>());
     });
 
     WaitForSingleObjectWithTimeout(uiThread);
@@ -450,7 +568,7 @@ void XamlIslandTests::WindowsXamlManagerKeptAlive()
 
 void XamlIslandTests::ValidateXamlShutdownCompletedOnThread()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
 
     VERIFY_IS_NULL(Application::Current);
 
@@ -507,12 +625,12 @@ void XamlIslandTests::ValidateXamlShutdownCompletedOnThread()
     wxm2 = nullptr;
 
     VERIFY_ARE_EQUAL(2, numberOfTimesEventFired);
-
-    ::RoUninitialize();
 }
 
 void XamlIslandTests::ValidateXamlShutdownCompletedOnThreadWithDeferral()
 {
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
+
     Deferral^ deferral;
     bool didWxm1RaiseEvent {false};
     bool didWxm2RaiseEvent {false};
@@ -521,8 +639,6 @@ void XamlIslandTests::ValidateXamlShutdownCompletedOnThreadWithDeferral()
     Event uiThreadReady;
     WindowsXamlManager^ wxm1;
     WindowsXamlManager^ wxm2;
-
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
 
     VERIFY_IS_NULL(WindowsXamlManager::GetForCurrentThread());
 
@@ -554,6 +670,8 @@ void XamlIslandTests::ValidateXamlShutdownCompletedOnThreadWithDeferral()
                         VERIFY_IS_FALSE(didWxm2RaiseEvent);
                         didWxm1RaiseEvent = true;
 
+                        // XamlShutdownCompletedOnThreadEventArgs.g.h: internal class IID of the generated class.
+                        ProbeGeneratedClass(args, L"{c21339b3-e8f2-42b1-b5fc-335b78e66879}");
                         deferral = args->GetDispatcherQueueDeferral();
                     });
 
@@ -624,13 +742,11 @@ void XamlIslandTests::ValidateXamlShutdownCompletedOnThreadWithDeferral()
     WaitForSingleObjectWithTimeout(uiThread);
     VERIFY_IS_TRUE(didShutdownQueueComplete);
 
-    // Release objects before RoUninitialize().
+    // Release objects before ScopedRoInitialize calls RoUninitialize().
     wxm1 = nullptr;
     wxm2 = nullptr;
     deferral = nullptr;
     uiThreadDqc = nullptr;
-
-    ::RoUninitialize();
 }
 
 void XamlIslandTests::XamlUnloadsAutomatically()
@@ -714,7 +830,7 @@ DWORD WINAPI TwoWindowsOnSameThread_ThreadProc(_In_ LPVOID lpParameter)
     dwxs2 = nullptr;
 
     LOG_OUTPUT(L"  > Pumping messages for DWXS cleanup.");
-    xamlIslandTests->PumpMessagesWhileWaitingForFlag(2);    // flag will never come, but that doesn't matter since there's nothing to do afterwards anyway
+    xamlIslandTests->PumpMessagesWhileWaitingForFlag(2);
     dqc->ShutdownQueue();
 
     return 0;
@@ -722,7 +838,7 @@ DWORD WINAPI TwoWindowsOnSameThread_ThreadProc(_In_ LPVOID lpParameter)
 
 void XamlIslandTests::TwoWindowsOnSameThread()
 {
-    HANDLE uiThread = CreateThread(nullptr, 0, TwoWindowsOnSameThread_ThreadProc, this /* lpParameter */, 0, nullptr);
+    wil::unique_handle uiThread { CreateThread(nullptr, 0, TwoWindowsOnSameThread_ThreadProc, this /* lpParameter */, 0, nullptr) };
 
     LOG_OUTPUT(L"> Waiting 2 seconds for rendering...");
     Sleep(2000);
@@ -741,8 +857,13 @@ void XamlIslandTests::TwoWindowsOnSameThread()
     LOG_OUTPUT(L"> Waiting 1 second for cleanup...");
     Sleep(1000);
 
+    LOG_OUTPUT(L"> Signal UI thread to exit.");
+    SetFlagAndPokeHwnd(2, hwnd2);
+
+    LOG_OUTPUT(L"> Waiting for UI thread to exit...");
+    WaitForSingleObjectWithTimeout(uiThread);
+
     LOG_OUTPUT(L"> No crash. Exiting test.");
-    TerminateThread(uiThread, 0);
 }
 
 DWORD WINAPI TwoWindowsOnDifferentThreads_ThreadProc1(_In_ LPVOID lpParameter)
@@ -818,10 +939,8 @@ void XamlIslandTests::IslandStressWorker(IslandSceneKind sceneKind)
 {
     ClearFlags();
 
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
-    auto dqcOuter {DispatcherQueueController::CreateOnCurrentThread()};
-
-    auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread(RO_INIT_MULTITHREADED);
 
     auto run = [&](int id){
         HWND hwnd = this->CreateHwnd(id);
@@ -864,11 +983,11 @@ void XamlIslandTests::IslandStressWorker(IslandSceneKind sceneKind)
         WaitForSingleObjectWithTimeout(threadHandle);
     }
 
-    app->Cleanup();
-    app = nullptr;
-    dqcOuter->ShutdownQueue();
+    testHelper.Close();
 
-    VERIFY_IS_TRUE(XamlIslandTests_ApplicationWithMuxc::DidDestructorRun());
+    // Third-party components may have registered custom DPs that need to stay valid in order to restart WinUI after
+    // shutdown, so MUX no longer cleans up metadata after shutdown. That means the Application object stays alive
+    // for the duration of the process.
 }
 
 void XamlIslandTests::IslandsOnDifferentThreadsStress()
@@ -1049,11 +1168,10 @@ void XamlIslandTests::TwoDesktopIslandsInSameWindow()
     LOG_OUTPUT(L"> Clean up second island");
     SetFlagAndPokeHwnd(1, hwnd);
 
-    LOG_OUTPUT(L"> Waiting 1 second for cleanup...");
-    Sleep(1000);
+    LOG_OUTPUT(L"> Waiting for UI thread to exit...");
+    WaitForSingleObjectWithTimeout(uiThread);
 
     LOG_OUTPUT(L"> No crash. Exiting test.");
-    TerminateThread(uiThread.get(), 0);
 }
 
 DWORD WINAPI TwoXamlIslandsInSameWindow_ThreadProc(_In_ LPVOID lpParameter)
@@ -1649,18 +1767,105 @@ void XamlIslandTests::FailFastWhenMessagesNotPumpedAfterClosing()
     WaitForSingleObjectWithTimeout(uiThread);
 }
 
+void XamlIslandTests::GetDispatcherQueueFromThreadpoolAfterCoreShutdown()
+{
+    // Verifies that reading Window.DispatcherQueue from a thread-pool worker, on a closed Window that has outlived its
+    // thread's XAML core, returns the window's (now shut down) DispatcherQueue without touching the deleted core.
+
+    // Keep an Application alive on the test thread so Microsoft.UI.Xaml.dll stays loaded after the UI thread exits.
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
+
+    wrl::ComPtr<ABI::Microsoft::UI::Xaml::IWindow> survivingWindow;
+    DispatcherQueue^ uiThreadQueue; // The Window holds its queue weakly; keep it alive for the final check.
+    const auto identityOf = [](Platform::Object^ object) { return reinterpret_cast<uintptr_t>(CastHatTo<IUnknown>(object).Get()); };
+
+    // On a UI thread, show and close a Window while keeping a reference to it, then shut down that thread's
+    // DispatcherQueue, which deletes its XAML core.
+    auto uiThread = RunOnNewThread([&]() {
+        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+        {
+            auto dqc { DispatcherQueueController::CreateOnCurrentThread() };
+            WindowsXamlManager^ wxm = WindowsXamlManager::InitializeForCurrentThread();
+            uiThreadQueue = dqc->DispatcherQueue;
+
+            Window^ window = ref new Window();
+            CopyObjectTo(window, survivingWindow.ReleaseAndGetAddressOf());
+            VERIFY_IS_NOT_NULL(window->DispatcherQueue);
+            VERIFY_ARE_EQUAL(identityOf(uiThreadQueue), identityOf(window->DispatcherQueue));
+
+            bool closedRaised = false;
+            window->Closed += ref new ::Windows::Foundation::TypedEventHandler<Platform::Object^, WindowEventArgs^>(
+                [&closedRaised](Platform::Object^, WindowEventArgs^) { closedRaised = true; });
+
+            window->Activate();
+            DrainMessageQueue();
+
+            LOG_OUTPUT(L"Closing the Window while keeping a reference to it.");
+            window->Close();
+            DrainMessageQueue();
+            VERIFY_IS_TRUE(closedRaised);
+            VERIFY_IS_NOT_NULL(window->DispatcherQueue);
+            VERIFY_ARE_EQUAL(identityOf(uiThreadQueue), identityOf(window->DispatcherQueue));
+            window = nullptr;
+
+            LOG_OUTPUT(L"Shutting down the UI thread's DispatcherQueue, which deletes its XAML core.");
+            dqc->ShutdownQueue();
+
+            // WindowsXamlManager is cleared only after the core is deinitialized, so this confirms the core is gone.
+            VERIFY_IS_NULL(WindowsXamlManager::GetForCurrentThread());
+        }
+        ::RoUninitialize();
+    });
+    WaitForSingleObjectWithTimeout(uiThread);
+
+    VERIFY_IS_NOT_NULL(survivingWindow.Get());
+
+    struct WorkerContext
+    {
+        ABI::Microsoft::UI::Xaml::IWindow* window;
+        HRESULT roInitializeHr = E_UNEXPECTED;
+        HRESULT hr = E_UNEXPECTED;
+        wrl::ComPtr<ABI::Microsoft::UI::Dispatching::IDispatcherQueue> queue;
+    } context { survivingWindow.Get() };
+
+    LOG_OUTPUT(L"Reading Window.DispatcherQueue from an MTA thread-pool worker after core shutdown.");
+    PTP_WORK work = ::CreateThreadpoolWork(
+        [](PTP_CALLBACK_INSTANCE, void* pv, PTP_WORK) {
+            auto* ctx = static_cast<WorkerContext*>(pv);
+            ctx->roInitializeHr = ::RoInitialize(RO_INIT_MULTITHREADED);
+            if (SUCCEEDED(ctx->roInitializeHr))
+            {
+                ctx->hr = ctx->window->get_DispatcherQueue(ctx->queue.ReleaseAndGetAddressOf());
+                ::RoUninitialize();
+            }
+        },
+        &context,
+        nullptr);
+    VERIFY_IS_NOT_NULL(work);
+    ::SubmitThreadpoolWork(work);
+    ::WaitForThreadpoolWorkCallbacks(work, FALSE);
+    ::CloseThreadpoolWork(work);
+    VERIFY_SUCCEEDED(context.roInitializeHr);
+
+    // The getter returns the window's own DispatcherQueue, which has shut down and so rejects new work.
+    LOG_OUTPUT(L"Window.DispatcherQueue returned hr=0x%08x without crashing.", context.hr);
+    VERIFY_SUCCEEDED(context.hr);
+    VERIFY_IS_NOT_NULL(context.queue.Get());
+
+    DispatcherQueue^ queue = safe_cast<DispatcherQueue^>(ToObject(context.queue.Get()));
+    VERIFY_ARE_EQUAL(identityOf(uiThreadQueue), identityOf(queue));
+    VERIFY_IS_FALSE(queue->TryEnqueue(ref new DispatcherQueueHandler([]() {})));
+}
+
 
 void XamlIslandTests::IslandWithMuxcDoesntPoisonThread()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
-
-    auto dqcOuter {DispatcherQueueController::CreateOnCurrentThread()};
-
-    LOG_OUTPUT(L"Creating Application object...");
-    auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread(RO_INIT_MULTITHREADED);
 
     auto uiThread = RunOnNewThread([this]() {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_MULTITHREADED);
 
         HWND hwnd1 = this->CreateHwnd(1);
 
@@ -1676,6 +1881,7 @@ void XamlIslandTests::IslandWithMuxcDoesntPoisonThread()
                 auto dwxs = CreateDesktopWindowXamlSource(hwnd1, L"Button number 1", IslandSceneKind::WithNumberBox);
 
                 DrainMessageQueue();
+                ClearFlag(j);
 
                 DispatcherQueueTimer^ dqTimer {dqc->DispatcherQueue->CreateTimer()};
                 ::Windows::Foundation::TimeSpan timeSpan{};
@@ -1683,9 +1889,9 @@ void XamlIslandTests::IslandWithMuxcDoesntPoisonThread()
                 dqTimer->Interval = timeSpan;
                 dqTimer->Tick += ref new ::Windows::Foundation::TypedEventHandler<
                     DispatcherQueueTimer^,Platform::Object^>(
-                        [hwnd1,j,&dqTimer,this](DispatcherQueueTimer^,Platform::Object^)
+                        [hwnd1,j,this](DispatcherQueueTimer^ sender,Platform::Object^)
                         {
-                            dqTimer->Stop();
+                            sender->Stop();
                             LOG_OUTPUT(L"  > Tick event fired.");
                             SetFlagAndPokeHwnd(j, hwnd1);
                         });
@@ -1706,27 +1912,16 @@ void XamlIslandTests::IslandWithMuxcDoesntPoisonThread()
 
     WaitForSingleObjectWithTimeout(uiThread);
 
-    LOG_OUTPUT(L"Removing last WindowsXamlManager.");
-    app->Cleanup();
-    DrainMessageQueue();
-
     LOG_OUTPUT(L"Shutdown outer DispatcherQueue.");
-    dqcOuter->ShutdownQueue();
-
-    LOG_OUTPUT(L"Releasing reference to app.");
-    app = nullptr;
+    testHelper.Close();
     DrainMessageQueue();
 }
 
 void XamlIslandTests::IslandsWithSuddenShutdown()
 {
     ClearFlags();
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
-
-    auto dqcOuter {DispatcherQueueController::CreateOnCurrentThread()};
-
-    LOG_OUTPUT(L"Creating Application object...");
-    auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
     bool buttonUnloaded{false};
 
     auto uiThread = RunOnNewThread([&]() {
@@ -1786,15 +1981,17 @@ void XamlIslandTests::IslandsWithSuddenShutdown()
     WaitForSingleObjectWithTimeout(uiThread);
 
     LOG_OUTPUT(L"Shutdown outer DispatcherQueue.");
-    dqcOuter->ShutdownQueue();
-    app->Cleanup();
-    app = nullptr;
+    testHelper.Close();
 }
 
 void XamlIslandTests::ShutdownWithLeakDetection()
 {
-    XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread(RO_INIT_MULTITHREADED);
+    // This isolated test calls PerformProcessWideLeakDetection (which simulates DLL detach and deletes
+    // FrameworkApplication's static lock), so keep the Application uncached and clean up MUXC before detach.
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
+    auto testThreadDqc = DispatcherQueueController::CreateOnCurrentThread();
+    auto app = ref new XamlIslandTests_ApplicationWithMuxc();
+    auto testThreadWxm = WindowsXamlManager::InitializeForCurrentThread();
 
     HWND hwnd1 {NULL};
     DispatcherQueueController^ dqc;
@@ -1805,7 +2002,7 @@ void XamlIslandTests::ShutdownWithLeakDetection()
 
     auto uiThread = RunOnNewThread([&]()
     {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_MULTITHREADED);
 
         hwnd1 = this->CreateHwnd(1);
 
@@ -1858,7 +2055,11 @@ void XamlIslandTests::ShutdownWithLeakDetection()
     // TODO: Fix XAML Resources per-thread leak for islands apps
     Application::Current->Resources = nullptr;
 
-    testHelper.Close();
+    testThreadDqc->ShutdownQueue();
+    testThreadWxm = nullptr;
+    app->CleanupForLeakDetection();
+    app = nullptr;
+    testThreadDqc = nullptr;
 
     Microsoft::UI::Xaml::DxamlCoreTestHooks::PerformProcessWideLeakDetection(20 /*max stacks to show*/);
 
@@ -1871,7 +2072,7 @@ void XamlIslandTests::ShutdownWithLeakDetection()
 void XamlIslandTests::ShowTeachingTipWhileIslandClosing()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     DesktopWindowXamlSource^ dwxs;
@@ -1934,7 +2135,7 @@ void XamlIslandTests::ShowTeachingTipWhileIslandClosing()
 void XamlIslandTests::SetContentAfterCloseDoesNotCrash()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     DesktopWindowXamlSource^ dwxs;
@@ -1994,6 +2195,7 @@ public:
         LOG_OUTPUT(L"    > SystemBackdrop::OnTargetConnected called.");
         m_connectedCount++;
         m_previousConnectedTarget = connectedTarget;
+        m_previousConnectedXamlRoot = xamlRoot;
     }
 
     void OnTargetDisconnected(ICompositionSupportsSystemBackdrop^ disconnectedTarget) override
@@ -2005,6 +2207,7 @@ public:
 
     int GetConnectedCount() { return m_connectedCount; }
     ICompositionSupportsSystemBackdrop^ GetPreviousConnectedTarget() { return m_previousConnectedTarget; }
+    XamlRoot^ GetPreviousConnectedXamlRoot() { return m_previousConnectedXamlRoot; }
 
     int GetDisconnectedCount() { return m_disconnectedCount; }
     ICompositionSupportsSystemBackdrop^ GetPreviousDisconnectedTarget() { return m_previousDisconnectedTarget; }
@@ -2012,6 +2215,7 @@ public:
 private:
     int m_connectedCount {0};
     ICompositionSupportsSystemBackdrop^ m_previousConnectedTarget;
+    XamlRoot^ m_previousConnectedXamlRoot;
 
     int m_disconnectedCount {0};
     ICompositionSupportsSystemBackdrop^ m_previousDisconnectedTarget;
@@ -2019,10 +2223,10 @@ private:
 
 void XamlIslandTests::IslandSystemBackdrop()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
 
     auto uiThread = RunOnNewThread([this]() {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_MULTITHREADED);
 
         HWND hwnd = CreateHwnd(1);
         mu::WindowId windowId;
@@ -2071,10 +2275,49 @@ void XamlIslandTests::IslandSystemBackdrop()
     WaitForSingleObjectWithTimeout(uiThread);
 }
 
+void XamlIslandTests::IslandSystemBackdropBeforeContent()
+{
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
+
+    auto uiThread = RunOnNewThread([]()
+    {
+        ScopedRoInitialize uiRoInit(RO_INIT_MULTITHREADED);
+        auto dqc = DispatcherQueueController::CreateOnCurrentThread();
+        auto xi = ref new XamlIsland();
+        auto customBackdrop = ref new CustomBackdrop_TrackOnConnected();
+        auto target = safe_cast<ICompositionSupportsSystemBackdrop^>(xi);
+
+        VERIFY_IS_NULL(xi->Content);
+        LOG_OUTPUT(L"  > Setting SystemBackdrop before island content.");
+        xi->SystemBackdrop = customBackdrop;
+
+        VERIFY_IS_NULL(xi->Content);
+        VERIFY_ARE_EQUAL(1, customBackdrop->GetConnectedCount());
+        VERIFY_ARE_EQUAL(target, customBackdrop->GetPreviousConnectedTarget());
+        VERIFY_IS_NOT_NULL(customBackdrop->GetPreviousConnectedXamlRoot());
+        VERIFY_ARE_EQUAL(0, customBackdrop->GetDisconnectedCount());
+
+        LOG_OUTPUT(L"  > Setting island content after SystemBackdrop.");
+        xi->Content = ref new Grid();
+        VERIFY_ARE_EQUAL(customBackdrop->GetPreviousConnectedXamlRoot(), xi->Content->XamlRoot);
+        VERIFY_ARE_EQUAL(1, customBackdrop->GetConnectedCount());
+        VERIFY_ARE_EQUAL(0, customBackdrop->GetDisconnectedCount());
+
+        xi->SystemBackdrop = nullptr;
+        VERIFY_ARE_EQUAL(1, customBackdrop->GetDisconnectedCount());
+        VERIFY_ARE_EQUAL(target, customBackdrop->GetPreviousDisconnectedTarget());
+
+        dqc->ShutdownQueue();
+        return 0;
+    });
+
+    WaitForSingleObjectWithTimeout(uiThread);
+}
+
 void XamlIslandTests::PointerInput()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     Popup^ windowedPopup;
 
@@ -2150,12 +2393,8 @@ void XamlIslandTests::PointerInput()
 
 void XamlIslandTests::LoadedImageSurface_DecodeOnShutdownCrash()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
-
-    auto dqcOuter {DispatcherQueueController::CreateOnCurrentThread()};
-
-    LOG_OUTPUT(L"> Creating Application object...");
-    auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
 
     HWND hwnd { nullptr };
     DispatcherQueueController^ dqc;
@@ -2235,9 +2474,7 @@ void XamlIslandTests::LoadedImageSurface_DecodeOnShutdownCrash()
     });
 
     LOG_OUTPUT(L"Shutdown outer DispatcherQueue.");
-    dqcOuter->ShutdownQueue();
-    app->Cleanup();
-    app = nullptr;
+    testHelper.Close();
 
     LOG_OUTPUT(L"Sending WM_QUIT to make UI thread exit.");
     ::DestroyWindow(hwnd);
@@ -2248,7 +2485,7 @@ void XamlIslandTests::LoadedImageSurface_DecodeOnShutdownCrash()
 void XamlIslandTests::ToggleAccessKeyDisplayModeOnMultipleIslands()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     DesktopWindowXamlSource^ dwxs1;
@@ -2298,7 +2535,7 @@ void XamlIslandTests::ToggleAccessKeyDisplayModeOnMultipleIslands()
 void XamlIslandTests::FindXamlRootTopLevelWindow()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     DesktopWindowXamlSource^ dwxs1;
@@ -2340,7 +2577,7 @@ void XamlIslandTests::FindXamlRootTopLevelWindow()
 void XamlIslandTests::ValidateContentIsland()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     DesktopWindowXamlSource^ dwxs1;
@@ -2392,7 +2629,7 @@ void XamlIslandTests::ValidateContentIsland()
 void XamlIslandTests::ReparentScrollViewerAcrossIslands()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     IslandHelper^ ih1;
@@ -2468,7 +2705,7 @@ void XamlIslandTests::ReparentScrollViewerAcrossIslands()
 void XamlIslandTests::TwoUIThreads()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     Event blockUIThread1;
     Event uiThread1Done;
@@ -2511,7 +2748,7 @@ void XamlIslandTests::TwoUIThreads()
 void XamlIslandTests::DeviceLostTest()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
     auto ih2 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
@@ -2593,7 +2830,7 @@ void XamlIslandTests::DeviceLostTest()
 void XamlIslandTests::EnsureDwxsEventOrderDuringTabTraversal()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 
@@ -2811,6 +3048,977 @@ void XamlIslandTests::EnsureDwxsEventOrderDuringTabTraversal()
     VERIFY_IS_TRUE(areEventLogsSame);
 }
 
+namespace
+{
+    // Sets the calling thread's keyboard state so GetKeyState sees Tab/Shift as down, and restores it on scope exit.
+    struct ScopedFakeKeyState
+    {
+        ScopedFakeKeyState(bool tabDown, bool shiftDown)
+        {
+            VERIFY_IS_TRUE(!!::GetKeyboardState(m_saved));
+            BYTE state[256];
+            memcpy(state, m_saved, sizeof(state));
+            state[VK_TAB] = tabDown ? 0x80 : 0;
+            state[VK_SHIFT] = shiftDown ? 0x80 : 0;
+            state[VK_LSHIFT] = shiftDown ? 0x80 : 0;
+            VERIFY_IS_TRUE(!!::SetKeyboardState(state));
+        }
+
+        ~ScopedFakeKeyState()
+        {
+            ::SetKeyboardState(m_saved);
+        }
+
+        BYTE m_saved[256] {};
+    };
+
+    // The bridge forwards Win32 focus to its island input HWND (a child), so focus "in the island" is either.
+    bool IsFocusWithin(HWND bridge)
+    {
+        const HWND focus = ::GetFocus();
+        return focus && (focus == bridge || ::IsChild(bridge, focus));
+    }
+
+    // Compares by name: '==' and ReferenceEquals compare interface pointers, which can differ for the same element.
+    bool IsXamlFocused(FrameworkElement^ element)
+    {
+        auto focused = dynamic_cast<FrameworkElement^>(FocusManager::GetFocusedElement(element->XamlRoot));
+        return focused != nullptr && focused->Name == element->Name;
+    }
+
+    LRESULT QueryDialogCodeForTab(HWND hwnd)
+    {
+        MSG msg {};
+        msg.hwnd = hwnd;
+        msg.message = WM_KEYDOWN;
+        msg.wParam = VK_TAB;
+        return ::SendMessage(hwnd, WM_GETDLGCODE, VK_TAB, reinterpret_cast<LPARAM>(&msg));
+    }
+}
+
+// Regression test for https://github.com/microsoft/microsoft-ui-xaml/issues/9334: Win32 dialog hosts (IsDialogMessage)
+// ask the island HWND for WM_GETDLGCODE. Without an answer the dialog swallows typed characters and Tab skips the island.
+void XamlIslandTests::DialogHostedIslandAnswersGetDlgCode()
+{
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
+
+    auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    DesktopWindowXamlSource^ desktopWindowXamlSource;
+    Button^ button1;
+    Button^ button2;
+    HWND bridgeHwnd {};
+
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        desktopWindowXamlSource = safe_cast<DesktopWindowXamlSource^>(ih1->DesktopWindowXamlSource);
+        auto stackPanel = safe_cast<StackPanel^>(xaml_markup::XamlReader::Load(
+            L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+            L"  <Button x:Name='button1' Width='125' Height='50'>button1</Button>"
+            L"  <Button x:Name='button2' Width='125' Height='50'>button2</Button>"
+            L"</StackPanel>"));
+        button1 = safe_cast<Button^>(stackPanel->FindName("button1"));
+        button2 = safe_cast<Button^>(stackPanel->FindName("button2"));
+        desktopWindowXamlSource->Content = stackPanel;
+
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+            ABI::Microsoft::UI::WindowId {desktopWindowXamlSource->SiteBridge->WindowId.Value},
+            &bridgeHwnd));
+    });
+    LowBudgetWaitForIdle(ih1);
+
+    const LRESULT wantKeys = DLGC_WANTCHARS | DLGC_WANTARROWS;
+
+    auto focusAndVerify = [&](Button^ button, bool shift, bool expectWantTab)
+    {
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            ::SetFocus(bridgeHwnd);
+            VERIFY_IS_TRUE(IsFocusWithin(bridgeHwnd));
+        });
+        // Let the bridge's own focus restore finish so it can't override the Focus() call below.
+        LowBudgetWaitForIdle(ih1);
+
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_IS_TRUE(button->Focus(Microsoft::UI::Xaml::FocusState::Keyboard));
+        });
+        LowBudgetWaitForIdle(ih1);
+
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_IS_TRUE(IsXamlFocused(button));
+
+            ScopedFakeKeyState keys(true /* tabDown */, shift);
+            const LRESULT code = QueryDialogCodeForTab(::GetFocus());
+            LOG_OUTPUT(L"focused=%s shift=%d -> WM_GETDLGCODE=0x%x", button->Name->Data(), shift, static_cast<int>(code));
+            VERIFY_ARE_EQUAL(wantKeys, code & wantKeys);
+            VERIFY_ARE_EQUAL(expectWantTab, (code & DLGC_WANTTAB) != 0);
+            VERIFY_ARE_EQUAL(0, static_cast<int>(code & (DLGC_WANTALLKEYS | DLGC_WANTMESSAGE)));
+        });
+    };
+
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        LOG_OUTPUT(L"Focus entering the island without a SetFocus on the island HWND (Control.Focus) is covered too.");
+        VERIFY_IS_TRUE(button1->Focus(Microsoft::UI::Xaml::FocusState::Keyboard));
+    });
+    LowBudgetWaitForIdle(ih1);
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        VERIFY_IS_TRUE(IsFocusWithin(bridgeHwnd));
+        VERIFY_ARE_EQUAL(wantKeys, ::SendMessage(::GetFocus(), WM_GETDLGCODE, 0, 0) & wantKeys);
+    });
+
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        LOG_OUTPUT(L"The island HWND must be a dialog tab stop.");
+        VERIFY_IS_TRUE((::GetWindowLongPtr(bridgeHwnd, GWL_STYLE) & WS_TABSTOP) != 0);
+
+        LOG_OUTPUT(L"Without a Tab message, the island wants characters and arrows but not Tab/Enter/Escape.");
+        const LRESULT code = ::SendMessage(bridgeHwnd, WM_GETDLGCODE, 0, 0);
+        VERIFY_ARE_EQUAL(wantKeys, code & wantKeys);
+        VERIFY_ARE_EQUAL(0, static_cast<int>(code & (DLGC_WANTTAB | DLGC_WANTALLKEYS | DLGC_WANTMESSAGE)));
+    });
+
+    LOG_OUTPUT(L"Tab stays in the island while Xaml has another tab stop, and goes to the dialog at the edge.");
+    focusAndVerify(button1, false /* shift */, true /* expectWantTab */);
+    focusAndVerify(button2, false /* shift */, false /* expectWantTab */);
+    focusAndVerify(button2, true /* shift */, true /* expectWantTab */);
+    focusAndVerify(button1, true /* shift */, false /* expectWantTab */);
+}
+
+// Regression test for https://github.com/microsoft/microsoft-ui-xaml/issues/9334: when the dialog's Tab/Shift+Tab moves
+// Win32 focus into the island, Xaml focus goes to the first/last element instead of the element focused when the island
+// was left (which is at the edge, so the next Tab would leave the island again immediately).
+void XamlIslandTests::DialogTabEntryFocusesFirstOrLastElement()
+{
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
+
+    auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    DesktopWindowXamlSource^ desktopWindowXamlSource;
+    Button^ button1;
+    Button^ button2;
+    HWND bridgeHwnd {};
+    HWND nativeButtonHwnd {};
+    auto button1GotFocusEvent = std::make_shared<Event>();
+    auto button2GotFocusEvent = std::make_shared<Event>();
+
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        desktopWindowXamlSource = safe_cast<DesktopWindowXamlSource^>(ih1->DesktopWindowXamlSource);
+        auto stackPanel = safe_cast<StackPanel^>(xaml_markup::XamlReader::Load(
+            L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+            L"  <Button x:Name='button1' Width='125' Height='50'>button1</Button>"
+            L"  <Button x:Name='button2' Width='125' Height='50'>button2</Button>"
+            L"</StackPanel>"));
+        button1 = safe_cast<Button^>(stackPanel->FindName("button1"));
+        button2 = safe_cast<Button^>(stackPanel->FindName("button2"));
+        desktopWindowXamlSource->Content = stackPanel;
+
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+            ABI::Microsoft::UI::WindowId {desktopWindowXamlSource->SiteBridge->WindowId.Value},
+            &bridgeHwnd));
+
+        // A native tab stop next to the island, like an MFC dialog control. With only these two tab stops, the dialog's
+        // Tab and Shift+Tab from the native button both lead to the island.
+        nativeButtonHwnd = ::CreateWindowExW(0, L"BUTTON", L"native", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+            0, 0, 10, 10, ::GetParent(bridgeHwnd), nullptr, nullptr, nullptr);
+        VERIFY_IS_NOT_NULL(nativeButtonHwnd);
+
+        button1->GotFocus += ref new RoutedEventHandler([=](Platform::Object^, RoutedEventArgs^) { button1GotFocusEvent->Set(); });
+        button2->GotFocus += ref new RoutedEventHandler([=](Platform::Object^, RoutedEventArgs^) { button2GotFocusEvent->Set(); });
+    });
+    auto destroyNativeButton = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnIslandUIThread(ih1, [&]()
+            {
+                ::DestroyWindow(nativeButtonHwnd);
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Failed to destroy the native button.");
+        }
+    });
+    LowBudgetWaitForIdle(ih1);
+
+    auto gotFocusEventFor = [&](Button^ button)
+    {
+        return button == button1 ? button1GotFocusEvent : button2GotFocusEvent;
+    };
+
+    // Focuses 'leaveFrom' in Xaml, then moves Win32 focus to the native button.
+    auto leaveIslandFrom = [&](Button^ leaveFrom)
+    {
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            ::SetFocus(bridgeHwnd);
+            VERIFY_IS_TRUE(IsFocusWithin(bridgeHwnd));
+        });
+        // Let the bridge's own focus restore finish so it can't override the Focus() call below.
+        LowBudgetWaitForIdle(ih1);
+
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_IS_TRUE(leaveFrom->Focus(Microsoft::UI::Xaml::FocusState::Keyboard));
+        });
+        LowBudgetWaitForIdle(ih1);
+
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            ::SetFocus(nativeButtonHwnd);
+            VERIFY_ARE_EQUAL(nativeButtonHwnd, ::GetFocus());
+        });
+        LowBudgetWaitForIdle(ih1);
+
+        button1GotFocusEvent->Reset();
+        button2GotFocusEvent->Reset();
+    };
+
+    auto verifyXamlFocus = [&](Button^ expectedFocus, Button^ unexpectedFocus)
+    {
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            auto focused = FocusManager::GetFocusedElement(desktopWindowXamlSource->Content->XamlRoot);
+            auto focusedElement = dynamic_cast<Microsoft::UI::Xaml::FrameworkElement^>(focused);
+            LOG_OUTPUT(L"Xaml focus: %s", focusedElement ? focusedElement->Name->Data() : L"<null>");
+            if (expectedFocus)
+            {
+                VERIFY_IS_TRUE(IsXamlFocused(expectedFocus));
+            }
+            if (unexpectedFocus)
+            {
+                VERIFY_IS_FALSE(IsXamlFocused(unexpectedFocus));
+            }
+        });
+    };
+
+    // Moves Win32 focus back to the island the way the dialog manager does (SetFocus while Tab is down).
+    auto enterIslandAndVerify = [&](Button^ leaveFrom, bool tab, bool shift, Button^ expectedFocus, Button^ unexpectedFocus)
+    {
+        leaveIslandFrom(leaveFrom);
+
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            ScopedFakeKeyState keys(tab, shift);
+            ::SetFocus(bridgeHwnd);
+            VERIFY_IS_TRUE(IsFocusWithin(bridgeHwnd));
+        });
+
+        if (expectedFocus)
+        {
+            gotFocusEventFor(expectedFocus)->WaitForDefault();
+        }
+        LowBudgetWaitForIdle(ih1);
+        verifyXamlFocus(expectedFocus, unexpectedFocus);
+
+        if (expectedFocus && expectedFocus != leaveFrom)
+        {
+            // Entry goes straight to the first/last element; the previously focused element isn't restored first.
+            VERIFY_IS_FALSE(gotFocusEventFor(leaveFrom)->HasFired());
+        }
+    };
+
+    LOG_OUTPUT(L"Tab into the island focuses the first element.");
+    enterIslandAndVerify(button2, true /* tab */, false /* shift */, button1, nullptr);
+
+    LOG_OUTPUT(L"Shift+Tab into the island focuses the last element.");
+    enterIslandAndVerify(button1, true /* tab */, true /* shift */, button2, nullptr);
+
+    LOG_OUTPUT(L"Focus entering without Tab (e.g. click or activation) doesn't reset Xaml focus to the first element.");
+    enterIslandAndVerify(button2, false /* tab */, false /* shift */, nullptr, button1);
+
+    LOG_OUTPUT(L"End to end through the real dialog manager: IsDialogMessage(Tab) on the native button enters the island.");
+    leaveIslandFrom(button2);
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        ScopedFakeKeyState keys(true /* tabDown */, false /* shiftDown */);
+        MSG msg {};
+        msg.hwnd = nativeButtonHwnd;
+        msg.message = WM_KEYDOWN;
+        msg.wParam = VK_TAB;
+        VERIFY_IS_TRUE(!!::IsDialogMessageW(::GetParent(bridgeHwnd), &msg));
+        VERIFY_IS_TRUE(IsFocusWithin(bridgeHwnd));
+    });
+    button1GotFocusEvent->WaitForDefault();
+    LowBudgetWaitForIdle(ih1);
+    verifyXamlFocus(button1, nullptr);
+
+    LOG_OUTPUT(L"An island with nothing focusable isn't a dead tab stop: Tab moves on to the next native control.");
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        ::SetFocus(nativeButtonHwnd);
+        auto textBlock = ref new TextBlock();
+        textBlock->Text = L"nothing focusable";
+        desktopWindowXamlSource->Content = textBlock;
+    });
+    LowBudgetWaitForIdle(ih1);
+
+    // The dialog's Tab must first enter the island (so a regressed WS_TABSTOP/WM_GETDLGCODE can't pass), and the
+    // posted move must then take focus on to the next tab stop, which is the native button again.
+    auto tabThroughEmptyIsland = [&](bool shift)
+    {
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_ARE_EQUAL(nativeButtonHwnd, ::GetFocus());
+            ScopedFakeKeyState keys(true /* tabDown */, shift);
+            MSG msg {};
+            msg.hwnd = nativeButtonHwnd;
+            msg.message = WM_KEYDOWN;
+            msg.wParam = VK_TAB;
+            VERIFY_IS_TRUE(!!::IsDialogMessageW(::GetParent(bridgeHwnd), &msg));
+            VERIFY_IS_TRUE(IsFocusWithin(bridgeHwnd));
+        });
+        LowBudgetWaitForIdle(ih1);
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_ARE_EQUAL(nativeButtonHwnd, ::GetFocus());
+            VERIFY_IS_FALSE(desktopWindowXamlSource->HasFocus);
+        });
+    };
+    tabThroughEmptyIsland(false /* shift */);
+    LOG_OUTPUT(L"Same for Shift+Tab.");
+    tabThroughEmptyIsland(true /* shift */);
+
+    LOG_OUTPUT(L"An app that moves focus from TakeFocusRequested during entry ends up with consistent focus.");
+    wf::EventRegistrationToken takeFocusToken {};
+    auto takeFocusRequestedEvent = std::make_shared<Event>();
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        takeFocusToken = desktopWindowXamlSource->TakeFocusRequested +=
+            ref new TypedEventHandler<DesktopWindowXamlSource^, DesktopWindowXamlSourceTakeFocusRequestedEventArgs^>(
+                [&](DesktopWindowXamlSource^, DesktopWindowXamlSourceTakeFocusRequestedEventArgs^)
+                {
+                    takeFocusRequestedEvent->Set();
+                    ::SetFocus(nativeButtonHwnd);
+                });
+    });
+    auto removeTakeFocusHandler = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnIslandUIThread(ih1, [&]()
+            {
+                desktopWindowXamlSource->TakeFocusRequested -= takeFocusToken;
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Failed to remove the TakeFocusRequested handler.");
+        }
+    });
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        ScopedFakeKeyState keys(true /* tabDown */, false /* shiftDown */);
+        ::SetFocus(bridgeHwnd);
+    });
+    takeFocusRequestedEvent->WaitForDefault();
+    LowBudgetWaitForIdle(ih1);
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        VERIFY_ARE_EQUAL(nativeButtonHwnd, ::GetFocus());
+        VERIFY_IS_FALSE(desktopWindowXamlSource->HasFocus);
+    });
+}
+
+namespace
+{
+    // Sends Tab/Shift+Tab to the dialog manager from 'from', then dispatches the messages it posts while Tab is still
+    // down, like a real key press whose key-up is still queued. Returns where Win32 focus ends up.
+    HWND TabThroughDialog(HWND dialog, HWND from, bool shift)
+    {
+        ScopedFakeKeyState keys(true /* tabDown */, shift);
+        MSG msg {};
+        msg.hwnd = from;
+        msg.message = WM_KEYDOWN;
+        msg.wParam = VK_TAB;
+        VERIFY_IS_TRUE(!!::IsDialogMessageW(dialog, &msg));
+
+        for (int i = 0; i < 100 && ::PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE); ++i)
+        {
+            ::TranslateMessage(&msg);
+            ::DispatchMessageW(&msg);
+        }
+        return ::GetFocus();
+    }
+}
+
+// Regression test for https://github.com/microsoft/microsoft-ui-xaml/issues/9334: Tab from a native control skips any
+// number of adjacent islands with nothing focusable, in both directions, and an island closed by its own
+// TakeFocusRequested handler during that skip doesn't crash.
+void XamlIslandTests::DialogTabSkipsAdjacentEmptyIslands()
+{
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
+
+    auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    DesktopWindowXamlSource^ dwxs1;
+    DesktopWindowXamlSource^ dwxs2;
+    bool dwxs2Closed = false;
+    HWND dialogHwnd {};
+    HWND bridge1Hwnd {};
+    HWND bridge2Hwnd {};
+    HWND nativeEditHwnd {};
+
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        dwxs1 = safe_cast<DesktopWindowXamlSource^>(ih1->DesktopWindowXamlSource);
+        dwxs1->Content = ref new TextBlock();
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+            ABI::Microsoft::UI::WindowId {dwxs1->SiteBridge->WindowId.Value}, &bridge1Hwnd));
+        dialogHwnd = ::GetParent(bridge1Hwnd);
+
+        ABI::Microsoft::UI::WindowId dialogWindowId {};
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowIdFromWindow(dialogHwnd, &dialogWindowId));
+        dwxs2 = ref new DesktopWindowXamlSource();
+        dwxs2->Initialize(Microsoft::UI::WindowId {dialogWindowId.Value});
+        dwxs2->Content = ref new TextBlock();
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+            ABI::Microsoft::UI::WindowId {dwxs2->SiteBridge->WindowId.Value}, &bridge2Hwnd));
+        VERIFY_ARE_EQUAL(dialogHwnd, ::GetParent(bridge2Hwnd));
+
+        // The only other tab stop: Tab from it goes through both islands before coming back to it. An edit control,
+        // so the test also checks that the skip selects its text like the dialog manager does.
+        nativeEditHwnd = ::CreateWindowExW(0, L"EDIT", L"native", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+            0, 0, 50, 20, dialogHwnd, nullptr, nullptr, nullptr);
+        VERIFY_IS_NOT_NULL(nativeEditHwnd);
+    });
+    auto cleanup = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnIslandUIThread(ih1, [&]()
+            {
+                ::DestroyWindow(nativeEditHwnd);
+                if (!dwxs2Closed)
+                {
+                    CloseObject(dwxs2);
+                }
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Failed to clean up the native edit control and second island.");
+        }
+    });
+    LowBudgetWaitForIdle(ih1);
+
+    for (const bool shift : {false, true})
+    {
+        LOG_OUTPUT(L"%s from the native edit skips both empty islands and comes back to it, with its text selected.", shift ? L"Shift+Tab" : L"Tab");
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            ::SetFocus(nativeEditHwnd);
+            ::SendMessageW(nativeEditHwnd, EM_SETSEL, 0, 0);
+            VERIFY_ARE_EQUAL(nativeEditHwnd, TabThroughDialog(dialogHwnd, nativeEditHwnd, shift));
+        });
+        LowBudgetWaitForIdle(ih1);
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_ARE_EQUAL(nativeEditHwnd, ::GetFocus());
+            DWORD selStart = 0;
+            DWORD selEnd = 0;
+            ::SendMessageW(nativeEditHwnd, EM_GETSEL, reinterpret_cast<WPARAM>(&selStart), reinterpret_cast<LPARAM>(&selEnd));
+            VERIFY_ARE_EQUAL(0u, selStart);
+            VERIFY_ARE_EQUAL(static_cast<DWORD>(::GetWindowTextLengthW(nativeEditHwnd)), selEnd);
+        });
+    }
+
+    LOG_OUTPUT(L"Closing an island from its TakeFocusRequested handler during the skip doesn't crash.");
+    auto takeFocusRequestedEvent = std::make_shared<Event>();
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        dwxs2->TakeFocusRequested +=
+            ref new TypedEventHandler<DesktopWindowXamlSource^, DesktopWindowXamlSourceTakeFocusRequestedEventArgs^>(
+                [&](DesktopWindowXamlSource^ sender, DesktopWindowXamlSourceTakeFocusRequestedEventArgs^)
+                {
+                    takeFocusRequestedEvent->Set();
+                    dwxs2Closed = true;
+                    CloseObject(sender);
+                });
+        ::SetFocus(nativeEditHwnd);
+        TabThroughDialog(dialogHwnd, nativeEditHwnd, false /* shift */);
+    });
+    takeFocusRequestedEvent->WaitForDefault();
+    LowBudgetWaitForIdle(ih1);
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        VERIFY_IS_TRUE(dwxs2Closed);
+        VERIFY_IS_FALSE(dwxs1->HasFocus);
+
+        // Keyboard input isn't stranded: Win32 focus is on a live window in the dialog, not in a closed island.
+        // The dialog itself counts: closing the focused island hands focus to its parent, as in any Win32 app.
+        const HWND focus = ::GetFocus();
+        LOG_OUTPUT(L"Win32 focus after the close: %p (native edit %p, dialog %p)", focus, nativeEditHwnd, dialogHwnd);
+        VERIFY_IS_TRUE(focus == dialogHwnd || ::IsChild(dialogHwnd, focus));
+        VERIFY_IS_FALSE(IsFocusWithin(bridge2Hwnd));
+    });
+}
+
+// Regression test for https://github.com/microsoft/microsoft-ui-xaml/issues/9334: when the app itself moves focus into
+// the island while Tab is down (Control.Focus or DesktopWindowXamlSource.NavigateFocus), the dialog-entry handling must
+// not replace the element or the navigation request the app chose.
+void XamlIslandTests::DialogTabEntryKeepsAppChosenFocus()
+{
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
+
+    auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    DesktopWindowXamlSource^ desktopWindowXamlSource;
+    Button^ button1;
+    Button^ button2;
+    HWND bridgeHwnd {};
+    HWND nativeButtonHwnd {};
+    auto button1GotFocusEvent = std::make_shared<Event>();
+    auto button2GotFocusEvent = std::make_shared<Event>();
+
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        desktopWindowXamlSource = safe_cast<DesktopWindowXamlSource^>(ih1->DesktopWindowXamlSource);
+        auto stackPanel = safe_cast<StackPanel^>(xaml_markup::XamlReader::Load(
+            L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+            L"  <Button x:Name='button1' Width='125' Height='50'>button1</Button>"
+            L"  <Button x:Name='button2' Width='125' Height='50'>button2</Button>"
+            L"</StackPanel>"));
+        button1 = safe_cast<Button^>(stackPanel->FindName("button1"));
+        button2 = safe_cast<Button^>(stackPanel->FindName("button2"));
+        desktopWindowXamlSource->Content = stackPanel;
+
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+            ABI::Microsoft::UI::WindowId {desktopWindowXamlSource->SiteBridge->WindowId.Value},
+            &bridgeHwnd));
+
+        nativeButtonHwnd = ::CreateWindowExW(0, L"BUTTON", L"native", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+            0, 0, 10, 10, ::GetParent(bridgeHwnd), nullptr, nullptr, nullptr);
+        VERIFY_IS_NOT_NULL(nativeButtonHwnd);
+
+        button1->GotFocus += ref new RoutedEventHandler([=](Platform::Object^, RoutedEventArgs^) { button1GotFocusEvent->Set(); });
+        button2->GotFocus += ref new RoutedEventHandler([=](Platform::Object^, RoutedEventArgs^) { button2GotFocusEvent->Set(); });
+    });
+    auto cleanup = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnIslandUIThread(ih1, [&]()
+            {
+                ::DestroyWindow(nativeButtonHwnd);
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Failed to destroy the native button.");
+        }
+    });
+    LowBudgetWaitForIdle(ih1);
+
+    // Leaves the island from button1, with Win32 focus on the native button (from which the dialog's Tab leads to the island).
+    auto leaveIslandFromButton1 = [&]()
+    {
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            ::SetFocus(bridgeHwnd);
+        });
+        LowBudgetWaitForIdle(ih1);
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_IS_TRUE(button1->Focus(Microsoft::UI::Xaml::FocusState::Keyboard));
+        });
+        LowBudgetWaitForIdle(ih1);
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            ::SetFocus(nativeButtonHwnd);
+            VERIFY_ARE_EQUAL(nativeButtonHwnd, ::GetFocus());
+        });
+        LowBudgetWaitForIdle(ih1);
+        button1GotFocusEvent->Reset();
+        button2GotFocusEvent->Reset();
+    };
+
+    auto verifyButton2Focused = [&]()
+    {
+        button2GotFocusEvent->WaitForDefault();
+        LowBudgetWaitForIdle(ih1);
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_IS_TRUE(IsFocusWithin(bridgeHwnd));
+            VERIFY_IS_TRUE(IsXamlFocused(button2));
+        });
+        VERIFY_IS_FALSE(button1GotFocusEvent->HasFired());
+    };
+
+    LOG_OUTPUT(L"Control.Focus while Tab is down keeps the element the app chose (not the first element).");
+    leaveIslandFromButton1();
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        ScopedFakeKeyState keys(true /* tabDown */, false /* shiftDown */);
+        VERIFY_IS_TRUE(button2->Focus(Microsoft::UI::Xaml::FocusState::Keyboard));
+    });
+    verifyButton2Focused();
+
+    LOG_OUTPUT(L"NavigateFocus(Last) while Tab is down keeps the app's request (not First).");
+    leaveIslandFromButton1();
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        ScopedFakeKeyState keys(true /* tabDown */, false /* shiftDown */);
+        auto result = desktopWindowXamlSource->NavigateFocus(ref new XamlSourceFocusNavigationRequest(XamlSourceFocusNavigationReason::Last));
+        VERIFY_IS_TRUE(result->WasFocusMoved);
+    });
+    verifyButton2Focused();
+}
+
+namespace
+{
+    INT_PTR CALLBACK TestDialogProc(HWND, UINT message, WPARAM, LPARAM)
+    {
+        return message == WM_INITDIALOG ? TRUE : FALSE;
+    }
+
+    // Creates an empty modeless dialog (#32770) from an in-memory template.
+    HWND CreateTestDialog(HWND parent, DWORD style, DWORD exStyle)
+    {
+        struct alignas(4) Template
+        {
+            DLGTEMPLATE dialog;
+            WORD menu;
+            WORD windowClass;
+            WORD title;
+        } dialogTemplate {};
+        dialogTemplate.dialog.style = style;
+        dialogTemplate.dialog.dwExtendedStyle = exStyle;
+        dialogTemplate.dialog.cx = 300;
+        dialogTemplate.dialog.cy = 200;
+        return ::CreateDialogIndirectParamW(nullptr, &dialogTemplate.dialog, parent, &TestDialogProc, 0);
+    }
+}
+
+// Regression test for https://github.com/microsoft/microsoft-ui-xaml/issues/9334 with a real Win32 dialog (the MFC CDialog
+// scenario), the island hosted in a nested child dialog (DS_CONTROL, WS_EX_CONTROLPARENT), and Tab handled by the outer
+// dialog's IsDialogMessage: Tab enters and leaves the island in the outer tab order, and an empty island is skipped
+// through the dialog manager (WM_NEXTDLGCTL) without wrapping inside the child dialog.
+void XamlIslandTests::DialogTabInNestedWin32Dialog()
+{
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
+
+    auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    DesktopWindowXamlSource^ dwxs;
+    StackPanel^ stackPanel;
+    Button^ button1;
+    Button^ button2;
+    HWND outerDialog {};
+    HWND innerDialog {};
+    HWND bridgeHwnd {};
+    HWND beforeButton {};
+    HWND afterEdit {};
+    auto button1GotFocusEvent = std::make_shared<Event>();
+    auto button2GotFocusEvent = std::make_shared<Event>();
+
+    // Registered before setup, so a failed setup VERIFY doesn't leak the dialog or the source into later tests.
+    auto cleanup = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnIslandUIThread(ih1, [&]()
+            {
+                if (dwxs)
+                {
+                    try
+                    {
+                        CloseObject(dwxs);
+                    }
+                    catch (...)
+                    {
+                        LOG_OUTPUT(L"Failed to close the island.");
+                    }
+                }
+                if (outerDialog)
+                {
+                    ::DestroyWindow(outerDialog);
+                }
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Failed to clean up the nested dialog.");
+        }
+    });
+
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        HWND owner {};
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+            ABI::Microsoft::UI::WindowId {safe_cast<DesktopWindowXamlSource^>(ih1->DesktopWindowXamlSource)->SiteBridge->WindowId.Value},
+            &owner));
+        owner = ::GetAncestor(owner, GA_ROOT);
+
+        // Creation order is the tab order: beforeButton, the child dialog (with the island), afterEdit.
+        outerDialog = CreateTestDialog(owner, WS_POPUP | WS_CAPTION | WS_VISIBLE, 0);
+        VERIFY_IS_NOT_NULL(outerDialog);
+        beforeButton = ::CreateWindowExW(0, L"BUTTON", L"before", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+            0, 0, 50, 20, outerDialog, nullptr, nullptr, nullptr);
+        VERIFY_IS_NOT_NULL(beforeButton);
+        innerDialog = CreateTestDialog(outerDialog, DS_CONTROL | WS_CHILD | WS_VISIBLE, WS_EX_CONTROLPARENT);
+        VERIFY_IS_NOT_NULL(innerDialog);
+        afterEdit = ::CreateWindowExW(0, L"EDIT", L"after", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+            0, 250, 50, 20, outerDialog, nullptr, nullptr, nullptr);
+        VERIFY_IS_NOT_NULL(afterEdit);
+
+        ABI::Microsoft::UI::WindowId innerWindowId {};
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowIdFromWindow(innerDialog, &innerWindowId));
+        dwxs = ref new DesktopWindowXamlSource();
+        dwxs->Initialize(Microsoft::UI::WindowId {innerWindowId.Value});
+        stackPanel = safe_cast<StackPanel^>(xaml_markup::XamlReader::Load(
+            L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+            L"  <Button x:Name='button1' Width='125' Height='50'>button1</Button>"
+            L"  <Button x:Name='button2' Width='125' Height='50'>button2</Button>"
+            L"</StackPanel>"));
+        button1 = safe_cast<Button^>(stackPanel->FindName("button1"));
+        button2 = safe_cast<Button^>(stackPanel->FindName("button2"));
+        button1->GotFocus += ref new RoutedEventHandler([=](Platform::Object^, RoutedEventArgs^) { button1GotFocusEvent->Set(); });
+        button2->GotFocus += ref new RoutedEventHandler([=](Platform::Object^, RoutedEventArgs^) { button2GotFocusEvent->Set(); });
+        dwxs->Content = stackPanel;
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+            ABI::Microsoft::UI::WindowId {dwxs->SiteBridge->WindowId.Value}, &bridgeHwnd));
+        VERIFY_ARE_EQUAL(innerDialog, ::GetParent(bridgeHwnd));
+    });
+    LowBudgetWaitForIdle(ih1);
+
+    auto sendTab = [&](HWND from, bool shift)
+    {
+        ScopedFakeKeyState keys(true /* tabDown */, shift);
+        MSG msg {};
+        msg.hwnd = from;
+        msg.message = WM_KEYDOWN;
+        msg.wParam = VK_TAB;
+        VERIFY_IS_TRUE(!!::IsDialogMessageW(outerDialog, &msg));
+    };
+
+    // Tab from the control before the child dialog enters at the first element, and Tab from the last element
+    // leaves to the control after it; Shift+Tab mirrors both. Checks the edge element refuses Tab (DLGC_WANTTAB) too.
+    for (const bool shift : {false, true})
+    {
+        const HWND from = shift ? afterEdit : beforeButton;
+        const HWND to = shift ? beforeButton : afterEdit;
+        Button^ entryElement = shift ? button2 : button1;
+        Button^ exitElement = shift ? button1 : button2;
+        auto entryGotFocusEvent = shift ? button2GotFocusEvent : button1GotFocusEvent;
+
+        LOG_OUTPUT(L"%s from the native control enters the island at the %s element.", shift ? L"Shift+Tab" : L"Tab", shift ? L"last" : L"first");
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            ::SetFocus(from);
+            entryGotFocusEvent->Reset();
+            sendTab(from, shift);
+            VERIFY_IS_TRUE(IsFocusWithin(bridgeHwnd));
+        });
+        entryGotFocusEvent->WaitForDefault();
+        LowBudgetWaitForIdle(ih1);
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_IS_TRUE(IsXamlFocused(entryElement));
+            ScopedFakeKeyState keys(true /* tabDown */, shift);
+            VERIFY_IS_TRUE((QueryDialogCodeForTab(::GetFocus()) & DLGC_WANTTAB) != 0);
+        });
+
+        LOG_OUTPUT(L"%s from the %s element leaves the island to the next control in the outer dialog.", shift ? L"Shift+Tab" : L"Tab", shift ? L"first" : L"last");
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_IS_TRUE(exitElement->Focus(Microsoft::UI::Xaml::FocusState::Keyboard));
+        });
+        LowBudgetWaitForIdle(ih1);
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_IS_TRUE(IsXamlFocused(exitElement));
+            sendTab(::GetFocus(), shift);
+            VERIFY_ARE_EQUAL(to, ::GetFocus());
+        });
+        LowBudgetWaitForIdle(ih1);
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_IS_FALSE(dwxs->HasFocus);
+        });
+    }
+
+    LOG_OUTPUT(L"An empty island is skipped in the outer dialog's tab order, in both directions.");
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        auto textBlock = ref new TextBlock();
+        textBlock->Text = L"nothing focusable";
+        dwxs->Content = textBlock;
+    });
+    LowBudgetWaitForIdle(ih1);
+
+    for (const bool shift : {false, true})
+    {
+        const HWND from = shift ? afterEdit : beforeButton;
+        const HWND expected = shift ? beforeButton : afterEdit;
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            ::SetFocus(from);
+            ::SendMessageW(afterEdit, EM_SETSEL, 0, 0);
+            VERIFY_ARE_EQUAL(expected, TabThroughDialog(outerDialog, from, shift));
+        });
+        LowBudgetWaitForIdle(ih1);
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            LOG_OUTPUT(L"%s: focus %p (expected %p)", shift ? L"Shift+Tab" : L"Tab", ::GetFocus(), expected);
+            VERIFY_ARE_EQUAL(expected, ::GetFocus());
+            VERIFY_IS_FALSE(dwxs->HasFocus);
+            if (!shift)
+            {
+                DWORD selStart = 0;
+                DWORD selEnd = 0;
+                ::SendMessageW(afterEdit, EM_GETSEL, reinterpret_cast<WPARAM>(&selStart), reinterpret_cast<LPARAM>(&selEnd));
+                VERIFY_ARE_EQUAL(0u, selStart);
+                VERIFY_ARE_EQUAL(static_cast<DWORD>(::GetWindowTextLengthW(afterEdit)), selEnd);
+            }
+        });
+    }
+}
+
+namespace
+{
+    std::wstring FocusedElementName(::Microsoft::UI::Xaml::XamlRoot^ xamlRoot)
+    {
+        auto focused = dynamic_cast<::Microsoft::UI::Xaml::FrameworkElement^>(FocusManager::GetFocusedElement(xamlRoot));
+        if (focused == nullptr)
+        {
+            return L"<none>";
+        }
+        return focused->Name != nullptr ? std::wstring(focused->Name->Data()) : std::wstring(L"<unnamed>");
+    }
+
+    HRESULT GetSiteBridgeHwnd(DesktopWindowXamlSource^ dwxs, HWND* hwnd)
+    {
+        return ABI::Microsoft::UI::GetWindowFromWindowId(ABI::Microsoft::UI::WindowId{ dwxs->SiteBridge->WindowId.Value }, hwnd);
+    }
+}
+
+void XamlIslandTests::NavigateFocusDirectionalUsesHintRect()
+{
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
+
+    auto ih = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    // Island scene in DIPs; both hint rects lie above the island (Down requests) and are as wide as the buttons:
+    //   hint 1 x 130..190: alignedRight (130,140) is fully under it, nearPartlyRight (172,10) 30% under it.
+    //   hint 2 x 10..70:   alignedLeft  (10,140)  is fully under it, nearPartlyLeft  (52,10)  30% under it.
+    // The near and the aligned candidate are both in the hint's shadow, so on distance alone the near one wins. The
+    // manifold seeded from the hint rect adds its overlap (1.0 vs 0.3) times the manifold weight: the aligned one wins.
+    DesktopWindowXamlSource^ dwxs;
+    Canvas^ root;
+    HRESULT setupHr = S_OK;
+    auto loadedEvent = std::make_shared<Event>();
+    wf::EventRegistrationToken loadedToken{};
+
+    auto detachLoaded = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnIslandUIThread(ih, [&]()
+            {
+                if (loadedToken.Value != 0)
+                {
+                    root->Loaded -= loadedToken;
+                }
+                root = nullptr;
+                dwxs = nullptr;
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Failed to detach the Loaded handler.");
+        }
+    });
+
+    RunOnIslandUIThread(ih, [&]()
+    {
+        try
+        {
+            dwxs = safe_cast<DesktopWindowXamlSource^>(ih->DesktopWindowXamlSource);
+            HWND bridgeHwnd = nullptr;
+            setupHr = GetSiteBridgeHwnd(dwxs, &bridgeHwnd);
+            if (SUCCEEDED(setupHr))
+            {
+                const HWND hostHwnd = ::GetAncestor(bridgeHwnd, GA_ROOT);
+                ::SetWindowPos(hostHwnd, nullptr, 0, 0, 640, 520, SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);
+                dwxs->SiteBridge->MoveAndResize({ 0, 0, 600, 460 });
+
+                root = safe_cast<Canvas^>(XamlReader::Load(
+                    L"<Canvas xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <Button x:Name='nearPartlyLeft' Canvas.Left='52' Canvas.Top='10' Width='60' Height='30'/>"
+                    L"  <Button x:Name='nearPartlyRight' Canvas.Left='172' Canvas.Top='10' Width='60' Height='30'/>"
+                    L"  <Button x:Name='alignedLeft' Canvas.Left='10' Canvas.Top='140' Width='60' Height='30'/>"
+                    L"  <Button x:Name='alignedRight' Canvas.Left='130' Canvas.Top='140' Width='60' Height='30'/>"
+                    L"</Canvas>"));
+                loadedToken = root->Loaded += ref new RoutedEventHandler([loadedEvent](Platform::Object^, RoutedEventArgs^)
+                {
+                    loadedEvent->Set();
+                });
+                dwxs->Content = root;
+
+                // Keyboard focus starts on the host, outside the island.
+                ::SetFocus(hostHwnd);
+            }
+        }
+        catch (Platform::Exception^ e)
+        {
+            setupHr = e->HResult;
+        }
+    });
+    VERIFY_SUCCEEDED(setupHr);
+    loadedEvent->WaitForDefault();
+    LowBudgetWaitForIdle(ih);
+
+    struct NavigateResult
+    {
+        HRESULT hr = S_OK;
+        bool moved = false;
+        std::wstring focused;
+    };
+    auto navigateDown = [&](::Windows::Foundation::Rect hintRect)
+    {
+        NavigateResult result;
+        RunOnIslandUIThread(ih, [&]()
+        {
+            try
+            {
+                auto navigation = dwxs->NavigateFocus(ref new XamlSourceFocusNavigationRequest(XamlSourceFocusNavigationReason::Down, hintRect));
+                result.moved = navigation->WasFocusMoved;
+                result.focused = FocusedElementName(root->XamlRoot);
+            }
+            catch (Platform::Exception^ e)
+            {
+                result.hr = e->HResult;
+            }
+        });
+        LowBudgetWaitForIdle(ih);
+        LOG_OUTPUT(L"NavigateFocus(Down, x=%d) -> moved=%d focused=%s", static_cast<int>(hintRect.X), result.moved, result.focused.c_str());
+        return result;
+    };
+
+    const NavigateResult intoRightColumn = navigateDown(::Windows::Foundation::Rect(130, -40, 60, 30));
+    VERIFY_SUCCEEDED(intoRightColumn.hr);
+    VERIFY_IS_TRUE(intoRightColumn.moved);
+    VERIFY_ARE_EQUAL(std::wstring(L"alignedRight"), intoRightColumn.focused);
+
+    // Each request reseeds the manifold from its own hint rect, replacing the one left by the previous move.
+    const NavigateResult intoLeftColumn = navigateDown(::Windows::Foundation::Rect(10, -40, 60, 30));
+    VERIFY_SUCCEEDED(intoLeftColumn.hr);
+    VERIFY_IS_TRUE(intoLeftColumn.moved);
+    VERIFY_ARE_EQUAL(std::wstring(L"alignedLeft"), intoLeftColumn.focused);
+}
+
 void XamlIslandTests::CommandBarFlyoutTest_VerifyCBFOverflowPopup(ContentIsland^ secondaryItemsContentIsland)
 {
     VisualTreeVerifier^ verifier = VisualTreeVerifier::CreateFromVisual(secondaryItemsContentIsland->Root);
@@ -2893,7 +4101,7 @@ void XamlIslandTests::CommandBarFlyoutTest_VerifyCBF(IslandHelper^ ih)
 void XamlIslandTests::CommandBarFlyoutTest()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 
@@ -3075,7 +4283,7 @@ void XamlIslandTests::EnsureWin32SetOnProgrammaticFocusToFocusedElement()
     //  +-------------------------------------------+
 
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     TextBox^ textBox;
     wf::EventRegistrationToken textBoxGotFocusToken {};
@@ -3193,7 +4401,7 @@ void XamlIslandTests::EnsureWin32SetOnProgrammaticFocusToFocusedElement()
 void XamlIslandTests::StagedFlyoutTest()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     IslandHelper^ ih;
@@ -3298,7 +4506,7 @@ void XamlIslandTests::StagedFlyoutTest()
 void XamlIslandTests::CloseWindowSuddenly()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 
@@ -3357,7 +4565,7 @@ void XamlIslandTests::CloseWindowSuddenly()
 void XamlIslandTests::UnrootedAutoSuggestBox()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     IslandHelper^ ih;
@@ -3423,7 +4631,7 @@ void XamlIslandTests::UnrootedAutoSuggestBox()
 void XamlIslandTests::CloseIslandWhileAsbPopupOpening()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     IslandHelper^ ih;
@@ -3473,7 +4681,7 @@ void XamlIslandTests::CloseIslandWhileAsbPopupOpening()
 void XamlIslandTests::ValidateUiaAfterVisualTreeReset()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     IslandHelper^ ih;
@@ -3549,6 +4757,62 @@ void XamlIslandTests::ValidateUiaAfterVisualTreeReset()
     LowBudgetWaitForIdle(ih);
 }
 
+void XamlIslandTests::ValidateIslandCloseDuringUiaInitialization()
+{
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
+    testHelper.StartAndPrepNewUIThreadWithWindow();
+
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        auto dwxs = CreateDesktopWindowXamlSource(testHelper.m_topLevelHwnd, L"UIA initialization");
+
+        wrl::ComPtr<ABI::Windows::Foundation::IClosable> closable;
+        VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(dwxs)->QueryInterface(IID_PPV_ARGS(&closable)));
+        auto closeIsland = wil::scope_exit([&] { (void)closable->Close(); });
+
+        HWND islandHwnd{};
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+            ABI::Microsoft::UI::WindowId{ dwxs->SiteBridge->WindowId.Value },
+            &islandHwnd));
+        VERIFY_IS_NOT_NULL(islandHwnd);
+
+        wrl::ComPtr<IUIAutomation> automation;
+        VERIFY_SUCCEEDED(::CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation)));
+
+        bool closeInjected = false;
+        HRESULT closeResult = E_PENDING;
+        UiaLookupIdDetourScope detour;
+
+        g_onXamlIsControlElementLookup = [&]
+        {
+            closeInjected = true;
+            LOG_OUTPUT(L"Closing the island before UiaLookupId returns to CUIAWindow::InitIds.");
+            // A synchronous close is not deferred by the PauseNewDispatch in InitIds.
+            closeResult = closable->Close();
+        };
+
+        // Like a focus-driven accessibility query, a same-thread UIA query makes the island create its
+        // UIA window lazily through ContentIsland.AutomationProviderRequested.
+        wrl::ComPtr<IUIAutomationElement> root;
+        HRESULT queryResult = automation->ElementFromHandle(islandHwnd, &root);
+        if (SUCCEEDED(queryResult) && !closeInjected)
+        {
+            wrl::ComPtr<IUIAutomationCondition> trueCondition;
+            wrl::ComPtr<IUIAutomationElement> child;
+            queryResult = automation->CreateTrueCondition(&trueCondition);
+            if (SUCCEEDED(queryResult))
+            {
+                queryResult = root->FindFirst(TreeScope_Children, trueCondition.Get(), &child);
+            }
+        }
+        LOG_OUTPUT(L"UIA query returned 0x%08x.", queryResult);
+
+        VERIFY_IS_TRUE(closeInjected, L"The provider request must reach CUIAWindow::InitIds.");
+        VERIFY_SUCCEEDED(closeResult);
+    });
+}
+
 void XamlIslandTests::ValidateUiaConcurrentWithIslandClose()
 {
     // Regression test: a re-entrant UIA call (bounding-rect / property fetch)
@@ -3592,7 +4856,7 @@ void XamlIslandTests::ValidateUiaConcurrentWithIslandClose()
         LOG_OUTPUT(L"=== ValidateUiaConcurrentWithIslandClose iteration %d ===", iter);
 
         XamlIslandTestHelper testHelper(this);
-        testHelper.StartAppOnCurrentThread();
+        testHelper.EnsureAppOnCurrentThread();
         testHelper.StartAndPrepNewUIThreadWithWindow();
 
         IslandHelper^ ih;
@@ -3726,7 +4990,7 @@ void XamlIslandTests::ValidateUiaConcurrentWithIslandClose()
 void XamlIslandTests::ValidateDispatcherShutdownModeInIslandsApp()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     LOG_OUTPUT(L"DispatcherShutdownMode should default to OnExplicitShutdown.");
     VERIFY_ARE_EQUAL(DispatcherShutdownMode::OnExplicitShutdown, Application::Current->DispatcherShutdownMode);
@@ -3801,6 +5065,349 @@ void XamlIslandTests::ValidateDispatcherShutdownModeInDesktopApp()
     WaitForSingleObjectWithTimeout(uiThread);
 }
 
+void XamlIslandTests::ValidateExitClosesAllWindowsInDesktopApp()
+{
+    constexpr int windowCount = 3;
+    std::array<HWND, windowCount> hwnds {};
+    int windowsVisibleBeforeExit = 0;
+    int closedEventCount = 0;
+    int closedEventCountAfterExit = -1;
+    int windowsAliveAfterExit = -1;
+    bool exitQueued = false;
+
+    auto uiThread = RunOnNewThread([&]() {
+        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+
+        Application::Start(ref new ApplicationInitializationCallback(
+            [&](ApplicationInitializationCallbackParams^) {
+                ref new Application();
+
+                auto windows = std::make_shared<std::vector<Window^>>();
+                for (int i = 0; i < windowCount; i++)
+                {
+                    Window^ window = ref new Window();
+                    window->Closed += ref new TypedEventHandler<Platform::Object^, WindowEventArgs^>(
+                        [&](Platform::Object^, WindowEventArgs^) { closedEventCount++; });
+                    window->Activate();
+
+                    HWND hwnd {};
+                    if (SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+                        ABI::Microsoft::UI::WindowId { window->AppWindow->Id.Value }, &hwnd)))
+                    {
+                        hwnds[i] = hwnd;
+                    }
+                    windows->push_back(window);
+                }
+
+                // Call Exit later from the message loop, the way an app does from a button click.
+                exitQueued = DispatcherQueue::GetForCurrentThread()->TryEnqueue(ref new DispatcherQueueHandler([&, windows]
+                {
+                    for (HWND hwnd : hwnds)
+                    {
+                        if (::IsWindow(hwnd) && ::IsWindowVisible(hwnd))
+                        {
+                            windowsVisibleBeforeExit++;
+                        }
+                    }
+
+                    Application::Current->Exit();
+
+                    closedEventCountAfterExit = closedEventCount;
+                    windowsAliveAfterExit = 0;
+                    for (HWND hwnd : hwnds)
+                    {
+                        if (::IsWindow(hwnd))
+                        {
+                            windowsAliveAfterExit++;
+                        }
+                    }
+
+                    // If Exit left a window open, close it so the message loop ends and the test reports
+                    // a failure instead of hanging. This is a no-op for windows that are already closed.
+                    for (Window^ window : *windows)
+                    {
+                        window->Close();
+                    }
+                }));
+                if (!exitQueued)
+                {
+                    for (Window^ window : *windows)
+                    {
+                        window->Close();
+                    }
+                }
+            }));
+    });
+    WaitForSingleObjectWithTimeout(uiThread);
+
+    VERIFY_IS_TRUE(exitQueued);
+    LOG_OUTPUT(L"Windows visible before Exit: %d, Closed events during Exit: %d, HWNDs alive after Exit: %d",
+        windowsVisibleBeforeExit, closedEventCountAfterExit, windowsAliveAfterExit);
+    VERIFY_ARE_EQUAL(windowCount, windowsVisibleBeforeExit);
+    VERIFY_ARE_EQUAL(windowCount, closedEventCountAfterExit);
+    VERIFY_ARE_EQUAL(0, windowsAliveAfterExit);
+}
+
+struct ApplicationBehaviorState
+{
+    Application^ application = nullptr;
+    ResourceDictionary^ resources = nullptr;
+    DebugSettings^ debugSettings = nullptr;
+    FocusVisualKind focusVisualKind{};
+    ApplicationHighContrastAdjustment highContrastAdjustment{};
+    ApplicationTheme requestedTheme{};
+    bool enableFrameRateCounter{};
+    bool failFastOnErrors{};
+};
+
+void VerifyApplicationBehaviorAtCoreShutdown(const ApplicationBehaviorState& state)
+{
+    VERIFY_IS_NULL(Application::Current);
+
+    // Calling Exit when WinUI is already shut down is a no-op
+    state.application->Exit();
+
+    //
+    // WinUI's Application object is a combination of things that are process-wide, independent of any UI
+    // thread (like Xaml metadata, HighContrastAdjustment getter, FocusVisualKind, DebugSettings object,
+    // and FailFastOnErrors), and things that are tied to a UI thread (everything else). Confirm that the
+    // parts independent of the UI thread still work after shutdown, and the UI-thread-dependent stuff
+    // returns RPC_E_WRONG_THREAD.
+    //
+
+    VERIFY_ARE_EQUAL(state.highContrastAdjustment, state.application->HighContrastAdjustment);
+    VERIFY_ARE_EQUAL(state.focusVisualKind, state.application->FocusVisualKind);
+    VERIFY_IS_TRUE(state.debugSettings == state.application->DebugSettings);
+    VERIFY_ARE_EQUAL(state.failFastOnErrors, state.debugSettings->FailFastOnErrors);
+
+    auto appXamlUri = ref new Uri(L"ms-appx:///App.xaml");
+    VERIFY_THROWS_SPECIFIC_WINRT(
+        Application::LoadComponent(state.application, appXamlUri),
+        Platform::Exception^,
+        [](Platform::Exception^ exception) { return exception->HResult == RPC_E_WRONG_THREAD; });
+
+    VERIFY_THROWS_SPECIFIC_WINRT(
+        static_cast<void>(state.application->Resources),
+        Platform::Exception^,
+        [](Platform::Exception^ exception) { return exception->HResult == RPC_E_WRONG_THREAD; });
+    VERIFY_THROWS_SPECIFIC_WINRT(
+        static_cast<void>(state.application->DispatcherShutdownMode),
+        Platform::Exception^,
+        [](Platform::Exception^ exception) { return exception->HResult == RPC_E_WRONG_THREAD; });
+    VERIFY_THROWS_SPECIFIC_WINRT(
+        static_cast<void>(state.application->RequestedTheme),
+        Platform::Exception^,
+        [](Platform::Exception^ exception) { return exception->HResult == RPC_E_WRONG_THREAD; });
+    VERIFY_THROWS_SPECIFIC_WINRT(
+        state.application->RequestedTheme = state.requestedTheme,
+        Platform::Exception^,
+        [](Platform::Exception^ exception) { return exception->HResult == RPC_E_WRONG_THREAD; });
+
+    const auto newHighContrastAdjustment =
+        state.highContrastAdjustment == ApplicationHighContrastAdjustment::Auto
+        ? ApplicationHighContrastAdjustment::None
+        : ApplicationHighContrastAdjustment::Auto;
+    VERIFY_THROWS_SPECIFIC_WINRT(
+        state.application->HighContrastAdjustment = newHighContrastAdjustment,
+        Platform::Exception^,
+        [](Platform::Exception^ exception) { return exception->HResult == RPC_E_WRONG_THREAD; });
+
+    VERIFY_THROWS_SPECIFIC_WINRT(
+        static_cast<void>(state.debugSettings->EnableFrameRateCounter),
+        Platform::Exception^,
+        [](Platform::Exception^ exception) { return exception->HResult == RPC_E_WRONG_THREAD; });
+}
+
+void VerifyApplicationBehaviorAfterStartup(ApplicationBehaviorState& state)
+{
+    auto restartedApplication = Application::Current;
+    VERIFY_IS_NOT_NULL(restartedApplication);
+    if (restartedApplication == nullptr)
+    {
+        return;
+    }
+
+    VERIFY_IS_TRUE(state.application == restartedApplication);
+
+    auto restartedResources = restartedApplication->Resources;
+    VERIFY_IS_NOT_NULL(restartedResources);
+    VERIFY_IS_TRUE(state.resources != restartedResources);
+    state.resources = restartedResources;
+
+    VERIFY_IS_TRUE(state.debugSettings == restartedApplication->DebugSettings);
+
+    state.enableFrameRateCounter = !state.enableFrameRateCounter;
+    state.debugSettings->EnableFrameRateCounter = state.enableFrameRateCounter;
+    VERIFY_ARE_EQUAL(state.enableFrameRateCounter, state.debugSettings->EnableFrameRateCounter);
+}
+
+void XamlIslandTests::ApplicationBehaviorAtCoreShutdown()
+{
+    auto uiThread = RunOnNewThread([]()
+    {
+        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+
+        ApplicationBehaviorState state;
+
+        VERIFY_IS_NULL(Application::Current);
+
+        Application::Start(ref new ApplicationInitializationCallback(
+            [&](ApplicationInitializationCallbackParams^)
+            {
+                state.application = ref new Application();
+
+                auto dispatcherQueue = DispatcherQueue::GetForCurrentThread();
+                VERIFY_IS_NOT_NULL(dispatcherQueue);
+                if (dispatcherQueue == nullptr)
+                {
+                    ::PostQuitMessage(0);
+                    return;
+                }
+
+                const bool queued = dispatcherQueue->TryEnqueue(ref new DispatcherQueueHandler([&]
+                {
+                    auto currentApplication = Application::Current;
+                    VERIFY_IS_NOT_NULL(currentApplication);
+                    if (currentApplication == nullptr)
+                    {
+                        ::PostQuitMessage(0);
+                        return;
+                    }
+
+                    // Queue teardown after asserts
+                    currentApplication->Exit();
+                    VERIFY_IS_TRUE(state.application == currentApplication);
+
+                    state.resources = state.application->Resources;
+                    VERIFY_IS_NOT_NULL(state.resources);
+                    state.debugSettings = state.application->DebugSettings;
+                    VERIFY_IS_NOT_NULL(state.debugSettings);
+
+                    static_cast<void>(state.application->DispatcherShutdownMode);
+                    state.focusVisualKind = state.application->FocusVisualKind;
+                    state.highContrastAdjustment = state.application->HighContrastAdjustment;
+                    state.requestedTheme = state.application->RequestedTheme;
+
+                    state.enableFrameRateCounter = state.debugSettings->EnableFrameRateCounter;
+                    state.failFastOnErrors = state.debugSettings->FailFastOnErrors;
+                }));
+                VERIFY_IS_TRUE(queued);
+                if (!queued)
+                {
+                    ::PostQuitMessage(0);
+                }
+            }));
+
+        VerifyApplicationBehaviorAtCoreShutdown(state);
+
+        Application::Start(ref new ApplicationInitializationCallback(
+            [&](ApplicationInitializationCallbackParams^)
+            {
+                auto dispatcherQueue = DispatcherQueue::GetForCurrentThread();
+                VERIFY_IS_NOT_NULL(dispatcherQueue);
+                if (dispatcherQueue == nullptr)
+                {
+                    ::PostQuitMessage(0);
+                    return;
+                }
+
+                const bool queued = dispatcherQueue->TryEnqueue(ref new DispatcherQueueHandler([&]
+                {
+                    auto restartedApplication = Application::Current;
+                    VERIFY_IS_NOT_NULL(restartedApplication);
+                    if (restartedApplication == nullptr)
+                    {
+                        ::PostQuitMessage(0);
+                        return;
+                    }
+
+                    // Queue teardown after asserts
+                    restartedApplication->Exit();
+
+                    VerifyApplicationBehaviorAfterStartup(state);
+                }));
+                VERIFY_IS_TRUE(queued);
+                if (!queued)
+                {
+                    ::PostQuitMessage(0);
+                }
+            }));
+
+        VerifyApplicationBehaviorAtCoreShutdown(state);
+
+        auto dispatcherQueueController = DispatcherQueueController::CreateOnCurrentThread();
+        auto windowsXamlManager = WindowsXamlManager::InitializeForCurrentThread();
+        VERIFY_IS_NOT_NULL(windowsXamlManager);
+
+        VerifyApplicationBehaviorAfterStartup(state);
+
+        dispatcherQueueController->ShutdownQueue();
+        VerifyApplicationBehaviorAtCoreShutdown(state);
+
+        CloseObject(windowsXamlManager);
+    });
+    WaitForSingleObjectWithTimeout(uiThread);
+}
+
+// Application.FocusVisualKind is one value per process, but each UI thread's Xaml core keeps its own copy, which backs
+// the IsApplicationFocusVisualKindReveal theme resource.
+void XamlIslandTests::FocusVisualKindUpdatesEachUIThreadCore()
+{
+    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+
+    auto isRevealResourceSet = []()
+    {
+        auto button = safe_cast<Button^>(XamlReader::Load(
+            L"<Button xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"UseSystemFocusVisuals='{ThemeResource IsApplicationFocusVisualKindReveal}'/>"));
+        return button->UseSystemFocusVisuals;
+    };
+
+    auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+    auto ih2 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        Application::Current->FocusVisualKind = FocusVisualKind::Reveal;
+        VERIFY_IS_TRUE(isRevealResourceSet());
+    });
+
+    LOG_OUTPUT(L"The other UI thread's core must pick up the value without setting it.");
+    LowBudgetWaitForIdle(ih2);
+    RunOnIslandUIThread(ih2, [&]()
+    {
+        VERIFY_IS_TRUE(isRevealResourceSet());
+    });
+
+    LOG_OUTPUT(L"A set from a thread without a Xaml core must reach every UI thread's core.");
+    Application::Current->FocusVisualKind = FocusVisualKind::HighVisibility;
+    LowBudgetWaitForIdle(ih1);
+    LowBudgetWaitForIdle(ih2);
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        VERIFY_IS_FALSE(isRevealResourceSet());
+    });
+    RunOnIslandUIThread(ih2, [&]()
+    {
+        VERIFY_IS_FALSE(isRevealResourceSet());
+    });
+
+    LOG_OUTPUT(L"A core created after the value was set must start from it.");
+    Application::Current->FocusVisualKind = FocusVisualKind::Reveal;
+    auto ih3 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    RunOnIslandUIThread(ih3, [&]()
+    {
+        VERIFY_IS_TRUE(isRevealResourceSet());
+    });
+
+    ih1 = nullptr;
+    ih2 = nullptr;
+    ih3 = nullptr;
+
+    ::RoUninitialize();
+}
+
 void XamlIslandTests::ValidateCallbackErrorPropagatesInDesktopApp()
 {
     // Regression test for Bug 39852717: When the app's ApplicationInitializationCallback
@@ -3837,7 +5444,7 @@ void XamlIslandTests::ValidateCallbackErrorPropagatesInDesktopApp()
 void XamlIslandTests::EffectiveViewportChangedInWindowedPopup()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     IslandHelper^ ih1;
@@ -3945,7 +5552,7 @@ void XamlIslandTests::EffectiveViewportChangedInWindowedPopup()
 void XamlIslandTests::ValidateUiaFindAllWithWindowedPopup()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 
@@ -3984,7 +5591,7 @@ void XamlIslandTests::ValidateUiaFindAllWithWindowedPopup()
     ::Sleep(500);
 
     LowBudgetWaitForIdle(ih1);
-    
+
     RunOnIslandUIThread(ih1, [&]()
     {
         popup->IsOpen = true;
@@ -4026,10 +5633,10 @@ void XamlIslandTests::ValidateUiaFindAllWithWindowedPopup()
         };
 
         visitElement(L"Root", windowElement.Get());
-        
+
         wrl::ComPtr<IUIAutomationCondition> trueCondition;
         LogThrow_IfFailed(automation->CreateTrueCondition(&trueCondition));
-        
+
         wrl::ComPtr<IUIAutomationElementArray> children;
         LogThrow_IfFailed(windowElement->FindAll(TreeScope_Descendants, trueCondition.Get(), &children));
 
@@ -4064,9 +5671,9 @@ int GetRefCount(IUnknown* unk)
 void XamlIslandTests::ValidateNavigationView()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
-    IUnknown* unk {nullptr};    
+    IUnknown* unk {nullptr};
 
     LOG_OUTPUT(L"Create MyNavView...");
     {
@@ -4077,10 +5684,10 @@ void XamlIslandTests::ValidateNavigationView()
         unk->AddRef();
         unk->AddRef();
         unk->AddRef();
-        
+
         navView->SelectedItem = 1;
     }
-    
+
     int refcount = GetRefCount(unk);
     VERIFY_ARE_EQUAL(3, refcount);
 
@@ -4114,7 +5721,7 @@ void XamlIslandTests::WinUI3CohabitationWithFakeMuxModule()
     auto freeFake = wil::scope_exit([&] { ::FreeLibrary(fakeModule); });
 
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     IslandHelper^ islandHelper = nullptr;
@@ -4355,7 +5962,7 @@ void XamlIslandTests::PopupsWorkInHwndlessIslands()
                                     <Flyout x:Name="WindowlessFlyout">
                                         <TextBlock Text="Flyout content" />
                                     </Flyout>
-                                </Button.Flyout>    
+                                </Button.Flyout>
                             </Button>
                             <Button x:Name="WindowedFlyoutButton" Content="Click to open windowed flyout">
                                 <Button.Flyout>
@@ -4364,7 +5971,7 @@ void XamlIslandTests::PopupsWorkInHwndlessIslands()
                                         <MenuFlyoutItem Text="Item 2" />
                                         <MenuFlyoutItem Text="Item 3" />
                                     </MenuFlyout>
-                                </Button.Flyout>    
+                                </Button.Flyout>
                             </Button>
                         </StackPanel>
                     </Grid>)"));

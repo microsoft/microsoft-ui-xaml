@@ -181,6 +181,54 @@ void LinedFlowLayoutItemCollectionTransitionProvider::StartMoveTransitions(
             visual.Opacity(1.0f);
             visual.Scale(ScaleVisible);
             Translate(animationGroup, compositor, oldBounds, newBounds, waitBeforeAnimations + QuickAnimationDuration / 2, true /* presetInitialValue */);
+
+            // The element has already been arranged at its new size. If it grew, we'll clip it back to its old size
+            // and animate the clip away alongside the translation. A clip cannot show more than the new size,
+            // so a shrinking element still snaps. The layout slots include the element's margins, so we compare its
+            // rendered size plus margins with the old slot; an element that still fits its old slot with its margins
+            // is not clipped. We only clip a direction in which the slot grew: an element that overflows a slot that
+            // kept its size is already clipped by its layout clip.
+            const auto element = progress.Element();
+            const auto elementAsFE = element.try_as<winrt::FrameworkElement>();
+            const winrt::Thickness margin = elementAsFE ? elementAsFE.Margin() : winrt::Thickness{ 0 };
+            const float rightInset = newBounds.Width - oldBounds.Width > Epsilon ?
+                std::max(0.0f, element.ActualSize().x + static_cast<float>(margin.Left + margin.Right) - oldBounds.Width) : 0.0f;
+            const float bottomInset = newBounds.Height - oldBounds.Height > Epsilon ?
+                std::max(0.0f, element.ActualSize().y + static_cast<float>(margin.Top + margin.Bottom) - oldBounds.Height) : 0.0f;
+
+            // XAML applies UIElement.Clip through this same visual clip, so we only replace a clip we set ourselves.
+            const auto currentClip = visual.Clip();
+            const bool isOurClip = currentClip && m_clipByVisual.HasKey(visual) && m_clipByVisual.Lookup(visual) == currentClip;
+
+            if ((rightInset > Epsilon || bottomInset > Epsilon) && !element.Clip() && (!currentClip || isOurClip))
+            {
+                auto clip = compositor.CreateInsetClip(0.0f, 0.0f, rightInset, bottomInset);
+                visual.Clip(clip);
+                m_clipByVisual.Insert(visual, clip);
+
+                auto clipAnimation = compositor.CreateScalarKeyFrameAnimation();
+                clipAnimation.InsertKeyFrame(1.0f, 0.0f, GetEaseInFunction(compositor));
+                clipAnimation.Duration(DefaultAnimationDuration);
+                clipAnimation.DelayTime(waitBeforeAnimations + QuickAnimationDuration / 2);
+                clip.StartAnimation(L"RightInset", clipAnimation);
+                clip.StartAnimation(L"BottomInset", clipAnimation);
+
+                finishedAction = [strongThis = get_strong(), visual, element, clip, progress]()
+                {
+                    // A later move may have replaced our clip, or the app may have set UIElement.Clip in the meantime.
+                    if (strongThis->m_clipByVisual.HasKey(visual) && strongThis->m_clipByVisual.Lookup(visual) == clip)
+                    {
+                        strongThis->m_clipByVisual.Remove(visual);
+
+                        if (visual.Clip() == clip && !element.Clip())
+                        {
+                            visual.Clip(nullptr);
+                        }
+                    }
+
+                    progress.Complete();
+                };
+            }
         }
         else
         {

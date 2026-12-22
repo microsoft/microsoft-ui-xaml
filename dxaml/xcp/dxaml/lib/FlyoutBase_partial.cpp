@@ -914,7 +914,7 @@ _Check_return_ HRESULT FlyoutBase::EnsureAssociatedXamlRoot(_In_opt_ xaml::IDepe
         nullptr,
         &visualTree));
 
-    if (visualTree)
+    if (visualTree && visualTree->GetOrCreateXamlRootNoRef() != nullptr)
     {
         visualTree->AttachElement(GetHandle());
     }
@@ -995,8 +995,12 @@ _Check_return_ HRESULT FlyoutBase::ShowAtWithOptionsImpl(
     ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
     IFC_RETURN(this->get_XamlRoot(&xamlRoot));
 
-    // The call to EnsureAssociatedXamlRoot guarantees that if it succeeds we'll have a valid xamlRoot pointer.
-    FAIL_FAST_ASSERT(xamlRoot != nullptr);
+    if (!xamlRoot)
+    {
+        // The associated VisualTree has already shut down (e.g. a delayed ShowAt call on an
+        // element from a closed window); silently skip opening just like a non-live placement target.
+        return S_OK;
+    }
 
     // If we're going to need to transform to root, let's create the transform now.
     if (placementTarget && (position || exclusionRect))
@@ -1270,6 +1274,8 @@ _Check_return_ HRESULT FlyoutBase::Open()
 
     IFC_RETURN(EnsurePopupAndPresenter());
 
+    IFC_RETURN(ForwardAutomationPropertiesToPopup());
+
     // Set how the popup will be dismissed. This needs to be done each time the flyout is
     // opened because the placement mode may change. In theory we should wait until the
     // placement logic has been executed to get the final placement, but the light dismiss
@@ -1344,6 +1350,27 @@ _Check_return_ HRESULT FlyoutBase::Open()
     // the popup is left with a transparent background. Do the propagation after the popup opens instead. Windowed
     // popups support having a backdrop set after the popup is open.
     IFC_RETURN(ForwardSystemBackdropToPopup());
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT FlyoutBase::ForwardAutomationPropertiesToPopup()
+{
+    // The popup is its own UIA window and is marked as a dialog by default, so Narrator reads all of its
+    // content when it opens. A flyout that sets AutomationProperties.IsDialog (for example to false, for a
+    // tool or options flyout) gets that value on the popup instead. Done on every open so later changes to
+    // the flyout's property apply; flyouts that don't set it keep the default.
+    if (!m_tpPopup)
+    {
+        return S_OK;
+    }
+
+    if (!GetHandle()->IsPropertyDefault(MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::AutomationProperties_IsDialog)))
+    {
+        BOOLEAN isDialog = FALSE;
+        IFC_RETURN(DirectUI::AutomationProperties::GetIsDialogStatic(this, &isDialog));
+        IFC_RETURN(DirectUI::AutomationProperties::SetIsDialogStatic(m_tpPopup.Cast<Popup>(), isDialog));
+    }
 
     return S_OK;
 }
@@ -1527,12 +1554,19 @@ _Check_return_ HRESULT FlyoutBase::ForwardTargetPropertiesToPresenter()
     IFC_RETURN(spPresenterAsFE.Cast<FrameworkElement>()->put_AllowFocusWhenDisabled(allowFocusWhenDisabled));
 
     IFC_RETURN(ForwardThemeToPresenter());
-    
+
     return S_OK;
 }
 
 _Check_return_ HRESULT FlyoutBase::ForwardThemeToPresenter()
 {
+    // A staged flyout may not have a presenter yet. Skip forwarding the theme in that case. Later, when the staged
+    // flyout opens, Open() will forward the theme at that time after creating the presenter.
+    if (!m_tpPresenter)
+    {
+        return S_OK;
+    }
+
     ctl::ComPtr<IFrameworkElement> spPresenterAsFE;
     IFC_RETURN(m_tpPresenter.As(&spPresenterAsFE));
 

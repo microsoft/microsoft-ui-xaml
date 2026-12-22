@@ -36,24 +36,25 @@ public sealed partial class ToolTipsPage : SamplePageBase
     public ToolTipsPage()
     {
         // <snippet>
-        Source = TableViewSource.From(People);     // created once; reshaped in place, never rebuilt
+        Source = new CollectionViewSource { Source = People };     // created once; TableView shows its View
         InitializeComponent();
-
-        // The control sorts the TableViewSource itself when a header is clicked; no app code is
-        // needed for the Name, Department and Salary columns.
         AttachCellToolTips();
         ApplyHeaderToolTips("original");
         // </snippet>
         InitializeSample(Status, Shaping.Attach(PeopleTable, Source));
     }
 
+    // <snippet>
     public ObservableCollection<Person> People { get; } = PersonData.Take(40);
-
-    public TableViewSource Source { get; }
+    // </snippet>
 
     // <snippet>
+    public CollectionViewSource Source { get; }
+    // </snippet>
+
     // ---- Cell tooltips ----------------------------------------------------------------------
 
+    // <snippet>
     private void AttachCellToolTips()
     {
         // A tooltip on an image cell: the person's name.
@@ -71,7 +72,9 @@ public sealed partial class ToolTipsPage : SamplePageBase
 
         // Salary deliberately gets nothing, so it is easy to confirm no tooltip appears.
     }
+    // </snippet>
 
+    // <snippet>
     private void DetachCellToolTips()
     {
         // Clearing the binding retracts the tooltip; there is no separate remove call.
@@ -80,14 +83,16 @@ public sealed partial class ToolTipsPage : SamplePageBase
         BioColumn.CellToolTipBinding = null;
         DepartmentColumn.CellToolTipBinding = null;
     }
+    // </snippet>
 
+    // <snippet>
     private void OnCellToolTipsToggled(object sender, RoutedEventArgs e)
     {
-        // Fires during InitializeComponent (IsOn="True"); the constructor attaches the bindings.
-        if (!IsLoaded)
-        {
-            return;
-        }
+        // Fires during InitializeComponent (IsOn="True"); the constructor attaches the bindings. // snippet:skip
+        if (!IsLoaded) // snippet:skip
+        { // snippet:skip
+            return; // snippet:skip
+        } // snippet:skip
 
         if (CellToolTipsToggle.IsOn)
         {
@@ -100,20 +105,24 @@ public sealed partial class ToolTipsPage : SamplePageBase
             SetLastAction("Cell tooltips -> detached (CellToolTipBinding = null)");
         }
     }
+    // </snippet>
 
     // ---- Header tooltips --------------------------------------------------------------------
 
+    // <snippet>
     private void OnHeaderToolTipsChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!IsLoaded)
-        {
-            return;
-        }
+        if (!IsLoaded) // snippet:skip
+        { // snippet:skip
+            return; // snippet:skip
+        } // snippet:skip
 
-        ApplyHeaderToolTips(SampleShaping.SelectedTag(HeaderToolTipsSelector, "original"));
+        ApplyHeaderToolTips((string)((ComboBoxItem)((ComboBox)sender).SelectedItem).Tag);
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "Header tooltips -> {0}", SampleShaping.Label(HeaderToolTipsSelector)));
     }
+    // </snippet>
 
+    // <snippet>
     private void ApplyHeaderToolTips(string mode)
     {
         switch (mode)
@@ -186,8 +195,7 @@ public sealed partial class ToolTipsPage : SamplePageBase
         var from = person.Department;
         person.Department = SampleShaping.Next(PersonData.Departments, from);
 
-        // GroupBy takes a delegate, not a property path, so the control cannot re-bucket the row
-        // on PropertyChanged; re-apply the grouping when the grouped-on value changed.
+        // Grouping does not follow PropertyChanged: refresh so the row moves to its new group.
         ReapplyIfGroupedOn(nameof(Person.Department));
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "Moved {0} from {1} to {2}", person.FullName, from, person.Department));
     }

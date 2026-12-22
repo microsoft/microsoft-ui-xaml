@@ -11,6 +11,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
 {
     using System.Collections.Generic;
     using System.Linq;
+    using Microsoft.UI.Xaml.Markup.Compiler.Lmr;
     using System;
     
     /// <summary>
@@ -57,7 +58,7 @@ namespace ");
      var appClassType = Model.CodeInfo.ClassType; 
      if (appClassType != null && appClassType.UnderlyingType != null) 
      { 
-         var ctor = appClassType.UnderlyingType.GetConstructor(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, System.Type.EmptyTypes, null); 
+         var ctor = appClassType.UnderlyingType.GetConstructorLmr(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, System.Type.EmptyTypes, null); 
          hasParameterlessCtor = ctor != null; 
      } 
             this.Write("    partial class ");
@@ -233,6 +234,8 @@ this.Write("                    ");
 this.Write(this.ToStringHelper.ToStringWithCulture(objectInitName));
 
 this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ProjectInfo.UsingCSWinRT && element.Type.IsString() ? "target == null ? null : " : ""));
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ObjectCast(element.Type, "target")));
 
@@ -1558,7 +1561,7 @@ this.Write(";\r\n                        break;\r\n");
                      } 
 this.Write("                }\r\n                this.Update_(");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(ObjectCast(bindUniverse.RootStep.ValueType, "item")));
+this.Write(this.ToStringHelper.ToStringWithCulture(ObjectCast(bindUniverse.RootStep.ValueType, NeedsUnionUnwrapping(bindUniverse) ? "UnwrapUnion(item)" : "item")));
 
 this.Write(", 1 << phase);\r\n            }\r\n\r\n            public void Recycle()\r\n            {" +
         "\r\n");
@@ -1765,6 +1768,24 @@ this.Write("                    default:\r\n                    {\r\n           
         "      }\r\n                }\r\n            }\r\n");
 
          }
+         if (NeedsUnionUnwrapping(bindUniverse)) 
+         { 
+this.Write("\r\n            // Unwraps C# union values (which are boxed IUnion instances) when the " +
+        "item isn\'t already of the\r\n            // template\'s data type, so that eg. a unio" +
+        "n of Dog and Cat can bind to a template for either type.\r\n            private st" +
+        "atic global::System.Object UnwrapUnion(global::System.Object value)\r\n           " +
+        " {\r\n                if (!(value is ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.DataRootType));
+
+this.Write(") && value is ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IUnion)));
+
+this.Write(" union)\r\n                {\r\n                    return union.Value;\r\n    " +
+        "            }\r\n                return value;\r\n            }\r\n");
+
+         } 
 this.Write("\r\n            public bool SetDataRoot(global::System.Object newDataRoot)\r\n       " +
         "     {\r\n");
 
@@ -1773,6 +1794,11 @@ this.Write("\r\n            public bool SetDataRoot(global::System.Object newDat
 this.Write("                this.bindingsTracking.ReleaseAllListeners();\r\n");
 
              }
+             if (NeedsUnionUnwrapping(bindUniverse)) 
+             { 
+this.Write("                newDataRoot = UnwrapUnion(newDataRoot);\r\n");
+
+             } 
 this.Write("                if (newDataRoot != null)\r\n                {\r\n                    " +
         "this.dataRoot = ");
 
@@ -3183,7 +3209,7 @@ this.Write("\");\r\n");
              } else { 
 this.Write("                    ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.BindUniverse.RootElement.ReferenceExpression));
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.BindUniverse.LoadRootElement.ReferenceExpression));
 
 this.Write(".FindName(\"");
 
@@ -3342,7 +3368,7 @@ this.Write("        if (obj != null)\r\n        {\r\n");
          }
          List<BindPathStep> stepsWithFallback = new List<BindPathStep>();
          string lastCondition = null;
-         foreach (BindPathStep childStep in (from step in steps where step.IsIncludedInUpdate orderby step.PhaseList select step))
+         foreach (BindPathStep childStep in steps.Where(step => step.IsIncludedInUpdate).OrderBy(step => step.PhaseList, StringComparer.Ordinal))
          {
              if(checkPhaseCondition)
              {
