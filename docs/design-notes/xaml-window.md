@@ -110,6 +110,9 @@ What to expect:
   Windows 11 gives windows are part of the frame, so they go too. Use rounded content instead.
 * A borderless transparent window has no system border and nothing that shows it's the active window, including in high
   contrast, so the app has to draw its own.
+* An app that puts the title bar back with `SetBorderAndTitleBar(true, true)` must also set
+  `AppWindow.TitleBar.ExtendsContentIntoTitleBar` to false. The presenter sets it to true when it removes the title bar, and
+  doesn't set it back. This happens with or without transparency.
 * With a border, the caption buttons can keep an opaque background. The app controls it through `AppWindow.TitleBar`.
 * `SystemBackdrop` still draws when it's set, so it covers the desktop. The two properties are independent, and either can be
   changed without affecting the other.
