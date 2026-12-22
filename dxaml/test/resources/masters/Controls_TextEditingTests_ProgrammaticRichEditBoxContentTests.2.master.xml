@@ -323,6 +323,7 @@
                             <Property Name="Grid.Column" Value="0" />
                             <Property Name="Grid.ColumnSpan" Value="2" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -582,6 +583,7 @@
                             <Property Name="Grid.Column" Value="0" />
                             <Property Name="Grid.ColumnSpan" Value="2" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -842,6 +844,7 @@
                             <Property Name="Grid.Column" Value="0" />
                             <Property Name="Grid.ColumnSpan" Value="2" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -1101,6 +1104,7 @@
                             <Property Name="Grid.Column" Value="0" />
                             <Property Name="Grid.ColumnSpan" Value="2" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -1361,6 +1365,7 @@
                             <Property Name="Grid.Column" Value="0" />
                             <Property Name="Grid.ColumnSpan" Value="2" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -1621,6 +1626,7 @@
                             <Property Name="Grid.Column" Value="0" />
                             <Property Name="Grid.ColumnSpan" Value="2" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -1882,6 +1888,7 @@
                             <Property Name="Grid.Column" Value="0" />
                             <Property Name="Grid.ColumnSpan" Value="2" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -2143,6 +2150,7 @@
                             <Property Name="Grid.Column" Value="0" />
                             <Property Name="Grid.ColumnSpan" Value="2" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -2404,6 +2412,7 @@
                             <Property Name="Grid.Column" Value="0" />
                             <Property Name="Grid.ColumnSpan" Value="2" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -2624,6 +2633,7 @@
                             <Property Name="Content" Value="[NULL]" />
                             <Property Name="Foreground" Value="#99FFFFFF" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -3314,6 +3324,7 @@
                             <Property Name="Content" Value="[NULL]" />
                             <Property Name="Foreground" Value="#99FFFFFF" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -3990,6 +4001,7 @@
                             <Property Name="Content" Value="[NULL]" />
                             <Property Name="Foreground" Value="#99FFFFFF" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -4211,6 +4223,7 @@
                             <Property Name="Content" Value="[NULL]" />
                             <Property Name="Foreground" Value="#99FFFFFF" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -4887,6 +4900,7 @@
                             <Property Name="Content" Value="[NULL]" />
                             <Property Name="Foreground" Value="#99FFFFFF" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -5564,6 +5578,7 @@
                             <Property Name="Content" Value="[NULL]" />
                             <Property Name="Foreground" Value="#99FFFFFF" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -6240,6 +6255,7 @@
                             <Property Name="Content" Value="[NULL]" />
                             <Property Name="Foreground" Value="#99FFFFFF" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -6462,6 +6478,7 @@
                             <Property Name="Content" Value="[NULL]" />
                             <Property Name="Foreground" Value="#99FFFFFF" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -6684,6 +6701,7 @@
                             <Property Name="Content" Value="[NULL]" />
                             <Property Name="Foreground" Value="#99FFFFFF" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -6988,6 +7006,7 @@
                             <Property Name="Grid.Column" Value="0" />
                             <Property Name="Grid.ColumnSpan" Value="2" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -7237,6 +7256,7 @@
                             <Property Name="Grid.Column" Value="0" />
                             <Property Name="Grid.ColumnSpan" Value="2" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
@@ -7496,6 +7516,7 @@
                             <Property Name="Grid.Column" Value="0" />
                             <Property Name="Grid.ColumnSpan" Value="2" />
                             <Property Name="Grid.Row" Value="2" />
+                            <Property Name="TextWrapping" Value="2" />
                             <Property Name="Visibility" Value="0" />
                           </Properties>
                         </Element>
