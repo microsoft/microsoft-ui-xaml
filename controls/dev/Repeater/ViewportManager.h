@@ -84,6 +84,7 @@ private:
     void TryInvalidateMeasure();
     void UnregisterScrollAnchorCandidates(winrt::UIElement const& exceptionElement, bool registerAsPreparedAndArrangedElements);
     winrt::Rect GetLayoutVisibleWindowDiscardAnchor() const;
+    bool WasWindowMeasured(const winrt::Rect& visibleWindow) const;
 
     winrt::hstring GetLayoutId() const;
     void OnCompositionTargetRendering(winrt::IInspectable const& sender, winrt::IInspectable const& args);
@@ -141,6 +142,11 @@ private:
     // to m_unshiftableShift in OnLayoutUpdated (and not yet cleared), so a suppressed reversal
     // reconciles m_unshiftableShift even when pre-existing compensation shares the reversal's sign.
     winrt::Point m_lastUnshiftableShiftContribution{};
+
+    // Origins of the visible windows the layout was measured with in the current layout sequence. A
+    // suppressed reversal ends the sequence only if the resulting window is one of them: measuring it
+    // again would restart the cycle, while any other window still has to be measured.
+    std::vector<winrt::Point> m_measuredWindowOrigins{};
 
     int m_lastScrollPresenterViewChangeCorrelationId{ -1 };
 

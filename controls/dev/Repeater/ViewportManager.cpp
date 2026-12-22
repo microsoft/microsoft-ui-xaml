@@ -23,6 +23,16 @@ constexpr float PendingViewportShiftTolerance = 1.0f;
 
 namespace
 {
+    // Returns true if the pending shift undoes the previous one: opposite direction, and equal within
+    // PendingViewportShiftTolerance.
+    bool IsReversal(float pending, float previous)
+    {
+        return pending != 0.0f &&
+            previous != 0.0f &&
+            ((pending > 0.0f) != (previous > 0.0f)) &&
+            std::abs(pending + previous) <= PendingViewportShiftTolerance;
+    }
+
     // Returns true if this axis needs a follow-up measure pass. When the scroller did not shift
     // this axis and the pending shift cancels the previous unfulfilled shift (equal and opposite
     // within PendingViewportShiftTolerance) within consecutive passes of the same layout sequence,
@@ -40,10 +50,7 @@ namespace
             return true;
         }
 
-        const bool reversing =
-            lastUnfulfilled != 0.0f &&
-            ((pending > 0.0f) != (lastUnfulfilled > 0.0f)) &&
-            std::abs(pending + lastUnfulfilled) <= PendingViewportShiftTolerance;
+        const bool reversing = IsReversal(pending, lastUnfulfilled);
         // Keep the latest unfulfilled delta across passes so an alternating two-axis cycle
         // remains suppressed while the other axis drives another measure pass; OnOwnerArranged
         // clears history once both axes settle.
@@ -205,6 +212,7 @@ void ViewportManager::SetVisibleWindow(const winrt::Rect& visibleWindow)
             m_lastUnfulfilledViewportShift.Y = 0.0f;
             m_lastUnshiftableShiftContribution.Y = 0.0f;
         }
+        m_measuredWindowOrigins.clear();
 
         m_visibleWindow = visibleWindow;
     }
@@ -404,6 +412,7 @@ void ViewportManager::ResetUnshiftableShift()
 void ViewportManager::ResetLastUnfulfilledViewportShift()
 {
     m_lastUnshiftableShiftContribution = {};
+    m_measuredWindowOrigins.clear();
     if (m_lastUnfulfilledViewportShift.X != 0.0f || m_lastUnfulfilledViewportShift.Y != 0.0f)
     {
         ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
@@ -538,6 +547,12 @@ void ViewportManager::OnOwnerMeasuring()
 
     SetLastLayoutRealizationWindow(currentLayoutRealizationWindow);
 
+    const winrt::Rect visibleWindow = GetLayoutVisibleWindow();
+    if (!WasWindowMeasured(visibleWindow))
+    {
+        m_measuredWindowOrigins.push_back(winrt::Point{ visibleWindow.X, visibleWindow.Y });
+    }
+
     if (m_skipScrollAnchorRegistrationsDuringNextMeasurePass)
     {
         ITEMSREPEATER_TRACE_VERBOSE_DBG(nullptr, TRACE_MSG_METH_STR, METH_NAME, this, L"m_skipScrollAnchorRegistrationsDuringNextMeasurePass reset.");
@@ -603,6 +618,15 @@ void ViewportManager::OnOwnerArranged()
         const bool resetY = m_unshiftableShift.Y != 0.0f && std::abs(m_visibleWindow.Y - verticalOffset) < 1.0;
         if (resetX || resetY)
         {
+            // A pending shift that undoes m_unshiftableShift leaves the window the layout was just measured
+            // with, so consume both here without a corrective measure. That measure would overwrite the
+            // pending shift before OnLayoutUpdated can detect the reversal, and the cycle would go on.
+            const bool isReversedX = resetX && IsReversal(m_pendingViewportShift.X, m_unshiftableShift.X);
+            const bool isReversedY = resetY && IsReversal(m_pendingViewportShift.Y, m_unshiftableShift.Y);
+            SetPendingViewportShift(winrt::Point{
+                isReversedX ? 0.0f : m_pendingViewportShift.X,
+                isReversedY ? 0.0f : m_pendingViewportShift.Y });
+
             // Reset m_unshiftableShift per axis & trigger measure path. This situation arises for example
             // when the first item in a collection is removed and the layout origin is increased.
             SetUnshiftableShift(
@@ -616,8 +640,11 @@ void ViewportManager::OnOwnerArranged()
             {
                 m_lastUnshiftableShiftContribution.Y = 0.0f;
             }
-            TryInvalidateMeasure();
-            resetAny = true;
+            if ((resetX && !isReversedX) || (resetY && !isReversedY))
+            {
+                TryInvalidateMeasure();
+                resetAny = true;
+            }
         }
     }
 
@@ -747,7 +774,9 @@ void ViewportManager::OnLayoutUpdated(winrt::IInspectable const& sender, winrt::
             SetUnshiftableShift(nextUnshiftableX, nextUnshiftableY);
         }
 
-        if (xNeedsMeasure || yNeedsMeasure)
+        // A suppressed reversal whose compensation OnOwnerArranged already dropped changes the window. That
+        // window still needs a measure if it is new, for example because the other axis has shifted too.
+        if (xNeedsMeasure || yNeedsMeasure || !WasWindowMeasured(GetLayoutVisibleWindow()))
         {
             ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
                 GetLayoutId().data(), L"Layout Updated with pending shift - invalidating measure",
@@ -1121,7 +1150,7 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
         }
 
         ResetPendingViewportShift();
-        if (xNeedsMeasure || yNeedsMeasure)
+        if (xNeedsMeasure || yNeedsMeasure || !WasWindowMeasured(GetLayoutVisibleWindow()))
         {
             invalidateMeasure = true;
         }
@@ -1262,6 +1291,17 @@ bool ViewportManager::UpdateViewport(winrt::Rect const& effectiveViewport)
     }
 
     return false;
+}
+
+// Returns True when the layout was already measured with the given visible window in the current layout sequence.
+bool ViewportManager::WasWindowMeasured(const winrt::Rect& visibleWindow) const
+{
+    return std::any_of(m_measuredWindowOrigins.cbegin(), m_measuredWindowOrigins.cend(),
+        [&visibleWindow](const winrt::Point& origin)
+        {
+            return std::abs(origin.X - visibleWindow.X) <= PendingViewportShiftTolerance &&
+                std::abs(origin.Y - visibleWindow.Y) <= PendingViewportShiftTolerance;
+        });
 }
 
 void ViewportManager::ResetLayoutRealizationWindowCacheBuffer()
