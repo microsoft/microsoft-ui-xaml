@@ -8,7 +8,8 @@ parameters:
 jobs:
 - job: ${{ parameters.runTestJobName }}
   dependsOn: ${{ parameters.dependsOn }}
-  condition: not(failed())
+  # Use succeeded() rather than not(failed()) so canceled/skipped upstream jobs or runs skip static tests.
+  condition: succeeded()
   continueOnError: true
   timeoutInMinutes: 120
   pool:
