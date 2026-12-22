@@ -156,7 +156,9 @@ bool PersonPicture::IsImageSourceLoaded(winrt::ImageSource const& imageSource)
         return bitmapSource.PixelWidth() > 0 && bitmapSource.PixelHeight() > 0;
     }
 
-    return true;
+    // Other sources, such as RenderTargetBitmap and SoftwareBitmapSource, do not report whether they have an image yet.
+    // Keep the initials for them, so the avatar is never blank.
+    return false;
 }
 
 void PersonPicture::UpdateInitialsVisibility()

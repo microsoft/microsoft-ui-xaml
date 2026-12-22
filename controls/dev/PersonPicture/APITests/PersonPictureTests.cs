@@ -231,6 +231,33 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyInitialsStayVisibleForSourceWithoutLoadState()
+        {
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var personPicture = new PersonPicture
+                    {
+                        Initials = "TT",
+                        ProfilePicture = new RenderTargetBitmap()
+                    };
+                    Content = personPicture;
+                    Content.UpdateLayout();
+
+                    var initialsTextBlock = (TextBlock)VisualTreeUtils.FindVisualChildByName(personPicture, "InitialsTextBlock");
+                    Verify.IsNotNull(initialsTextBlock, "Expected InitialsTextBlock template part.");
+                    Verify.AreEqual(Visibility.Visible, initialsTextBlock?.Visibility,
+                        "InitialsTextBlock should stay visible, because a RenderTargetBitmap does not report whether it has an image.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        [TestMethod]
         public void VerifyInitialsVisibilityForAsyncAndFailedProfilePicture()
         {
             var validOpened = new ManualResetEvent(false);
