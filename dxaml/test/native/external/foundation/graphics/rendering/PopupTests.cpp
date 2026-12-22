@@ -1439,7 +1439,7 @@ void PopupTests::EffectiveViewportWalkWhileReopeningPopup()
     auto viewportChangedCount = std::make_shared<int>(0);
     auto layoutRunsDuringOpen = std::make_shared<int>(0);
     auto viewportChanged = CreateSafeEventRegistration(FrameworkElement, EffectiveViewportChanged);
-    auto gettingFocus = CreateSafeEventRegistration(StackPanel, GettingFocus);
+    auto gettingFocus = CreateSafeEventRegistration(Popup, GettingFocus);
 
     auto closeOnExit = wil::scope_exit([&]()
     {
@@ -1516,7 +1516,8 @@ void PopupTests::EffectiveViewportWalkWhileReopeningPopup()
     {
         auto runs = layoutRunsDuringOpen;
         auto panelNoRef = panel;
-        gettingFocus.Attach(panel, ref new wf::TypedEventHandler<UIElement^, Input::GettingFocusEventArgs^>(
+        // A light-dismiss popup is focusable itself, so Open moves focus to the popup, not into its child.
+        gettingFocus.Attach(popup, ref new wf::TypedEventHandler<UIElement^, Input::GettingFocusEventArgs^>(
             [runs, panelNoRef](UIElement^, Input::GettingFocusEventArgs^)
             {
                 ++(*runs);
