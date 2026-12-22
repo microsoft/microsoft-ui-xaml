@@ -431,6 +431,9 @@ namespace winrt::BindTestbed::implementation
         TwoWayTargetUpdateState<double> twoWayState_obj6_Value{};
         TwoWayTargetUpdateState<double> twoWayState_obj7_Value{};
 
+        // Number of the latest update of each path. Setting a target can start a newer update of the same path, and the rest of the older one is skipped then.
+        uint32_t updateNumber_DOModel{};
+
         bool TryGet_Model_IntPropWithINPC(int32_t& val)
         {
             ::winrt::BindTestbedModel::DataModel obj{nullptr};
@@ -603,13 +606,20 @@ namespace winrt::BindTestbed::implementation
 
         void Update_DOModel(::winrt::BindTestbedModel::DOModel obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_DOModel;
             _bindingsTracking->UpdateDependencyPropertyChangedListener(obj, ::winrt::BindTestbedModel::DOModel::YinPropertyDPProperty(), cacheDPC_DOModel_YinPropertyDP, tokenDPC_DOModel_YinPropertyDP);
             if (obj)
             {
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                 {
-                    Update_DOModel_YinPropertyDP(obj.YinPropertyDP(), phase);
-                    Update_DOModel_YangObj(obj.YangObj(), phase);
+                    if (updateNumber == updateNumber_DOModel)
+                    {
+                        Update_DOModel_YinPropertyDP(obj.YinPropertyDP(), phase);
+                    }
+                    if (updateNumber == updateNumber_DOModel)
+                    {
+                        Update_DOModel_YangObj(obj.YangObj(), phase);
+                    }
                 }
             }
         }

@@ -540,7 +540,8 @@ namespace winrt::BindTestbed::implementation
         TwoWayTargetUpdateState<::winrt::Windows::Foundation::IReference<bool>> twoWayState_obj12_IsChecked{};
         TwoWayTargetUpdateState<double> twoWayState_obj31_FontSize{};
 
-        // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+        // Number of the latest update of each path. Setting a target can start a newer update of the same path, and the rest of the older one is skipped then.
+        uint32_t updateNumber_DataContext_Cast_DataContext_To_CastingModel{};
         uint32_t updateNumber_DataContext_Cast_DataContext_To_CastingModel_Username{};
         uint32_t updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked{};
         uint32_t updateNumber_DataContext_Cast_DataContext_To_CastingModel_IntVal{};
@@ -703,17 +704,39 @@ namespace winrt::BindTestbed::implementation
 
         void Update_DataContext_Cast_DataContext_To_CastingModel(::winrt::BindTestbed::CastingModel obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_DataContext_Cast_DataContext_To_CastingModel;
             if (obj)
             {
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                 {
-                    Update_DataContext_Cast_DataContext_To_CastingModel_Username(obj.Username(), phase);
-                    Update_DataContext_Cast_DataContext_To_CastingModel_IsChecked(obj.IsChecked(), phase);
-                    Update_DataContext_Cast_DataContext_To_CastingModel_IsVisibleNullable(obj.IsVisibleNullable(), phase);
-                    Update_DataContext_Cast_DataContext_To_CastingModel_IsVisible(obj.IsVisible(), phase);
-                    Update_DataContext_Cast_DataContext_To_CastingModel_VisibilityValue(obj.VisibilityValue(), phase);
-                    Update_DataContext_Cast_DataContext_To_CastingModel_DoubleVal(obj.DoubleVal(), phase);
-                    Update_DataContext_Cast_DataContext_To_CastingModel_IntVal(obj.IntVal(), phase);
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel)
+                    {
+                        Update_DataContext_Cast_DataContext_To_CastingModel_Username(obj.Username(), phase);
+                    }
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel)
+                    {
+                        Update_DataContext_Cast_DataContext_To_CastingModel_IsChecked(obj.IsChecked(), phase);
+                    }
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel)
+                    {
+                        Update_DataContext_Cast_DataContext_To_CastingModel_IsVisibleNullable(obj.IsVisibleNullable(), phase);
+                    }
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel)
+                    {
+                        Update_DataContext_Cast_DataContext_To_CastingModel_IsVisible(obj.IsVisible(), phase);
+                    }
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel)
+                    {
+                        Update_DataContext_Cast_DataContext_To_CastingModel_VisibilityValue(obj.VisibilityValue(), phase);
+                    }
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel)
+                    {
+                        Update_DataContext_Cast_DataContext_To_CastingModel_DoubleVal(obj.DoubleVal(), phase);
+                    }
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel)
+                    {
+                        Update_DataContext_Cast_DataContext_To_CastingModel_IntVal(obj.IntVal(), phase);
+                    }
                 }
                 if ((phase & (NOT_PHASED | (1 << 0))) != 0)
                 {
@@ -729,8 +752,11 @@ namespace winrt::BindTestbed::implementation
             uint32_t const updateNumber = ++updateNumber_DataContext_Cast_DataContext_To_CastingModel_Username;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // CastingTests.xaml line 28
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj5, obj);
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_Username)
+                {
+                    // CastingTests.xaml line 28
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj5, obj);
+                }
                 if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_Username)
                 {
                     // CastingTests.xaml line 29
@@ -749,8 +775,11 @@ namespace winrt::BindTestbed::implementation
             uint32_t const updateNumber = ++updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // CastingTests.xaml line 33
-                Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(obj8, obj);
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked)
+                {
+                    // CastingTests.xaml line 33
+                    Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(obj8, obj);
+                }
                 if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked)
                 {
                     // CastingTests.xaml line 34
@@ -899,8 +928,11 @@ namespace winrt::BindTestbed::implementation
             uint32_t const updateNumber = ++updateNumber_DataContext_Cast_DataContext_To_CastingModel_IntVal;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // CastingTests.xaml line 83
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(obj30, obj);
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_IntVal)
+                {
+                    // CastingTests.xaml line 83
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(obj30, obj);
+                }
                 if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_IntVal)
                 {
                     // CastingTests.xaml line 84

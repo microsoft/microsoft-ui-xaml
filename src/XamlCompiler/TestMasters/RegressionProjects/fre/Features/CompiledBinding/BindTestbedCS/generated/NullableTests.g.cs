@@ -61,7 +61,8 @@ namespace BindTestbed
             // Fields for two-way binding target update state.
             private TwoWayTargetUpdateState<global::System.Nullable<global::System.Double>> twoWayState_obj4_NullableDoubleDP;
 
-            // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+            // Number of the latest update of each path. Setting a target can start a newer update of the same path, and the rest of the older one is skipped then.
+            private int updateNumber_Model;
             private int updateNumber_Model_NullableDoublePropertyDP;
 
             private NullableTests_obj1_BindingsTracking bindingsTracking;
@@ -221,6 +222,7 @@ namespace BindTestbed
             }
             private void Update_Model(global::BindTestbedModel.DataModel obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_Model;
                 this.bindingsTracking.UpdateChildListeners_Model(obj);
                 if (obj != null)
                 {
@@ -231,8 +233,14 @@ namespace BindTestbed
                     }
                     if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                     {
-                        this.Update_Model_NullableDoublePropertyDP(obj.NullableDoublePropertyDP, phase);
-                        this.Update_Model_M_FunctionReturningNullableDouble_2231344659(phase);
+                        if (updateNumber == this.updateNumber_Model)
+                        {
+                            this.Update_Model_NullableDoublePropertyDP(obj.NullableDoublePropertyDP, phase);
+                        }
+                        if (updateNumber == this.updateNumber_Model)
+                        {
+                            this.Update_Model_M_FunctionReturningNullableDouble_2231344659(phase);
+                        }
                     }
                 }
             }
@@ -269,7 +277,10 @@ namespace BindTestbed
             private void Update_Model_NullableDoublePropertyDP(global::System.Nullable<global::System.Double> obj, int phase)
             {
                 int updateNumber = ++this.updateNumber_Model_NullableDoublePropertyDP;
-                this.Update_Model_M_FunctionReturningNullableDouble_2231344659(phase);
+                if (updateNumber == this.updateNumber_Model_NullableDoublePropertyDP)
+                {
+                    this.Update_Model_M_FunctionReturningNullableDouble_2231344659(phase);
+                }
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     if (updateNumber == this.updateNumber_Model_NullableDoublePropertyDP)
@@ -366,10 +377,17 @@ namespace BindTestbed
                         global::BindTestbedModel.DataModel obj = sender as global::BindTestbedModel.DataModel;
                         if (global::System.String.IsNullOrEmpty(propName))
                         {
+                            int updateNumber = bindings.updateNumber_Model;
                             if (obj != null)
                             {
-                                bindings.Update_Model_NullableDoublePropertyDP(obj.NullableDoublePropertyDP, DATA_CHANGED);
-                                bindings.Update_Model_M_FunctionReturningNullableDouble_2231344659(DATA_CHANGED);
+                                if (updateNumber == bindings.updateNumber_Model)
+                                {
+                                    bindings.Update_Model_NullableDoublePropertyDP(obj.NullableDoublePropertyDP, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_Model)
+                                {
+                                    bindings.Update_Model_M_FunctionReturningNullableDouble_2231344659(DATA_CHANGED);
+                                }
                             }
                         }
                         else

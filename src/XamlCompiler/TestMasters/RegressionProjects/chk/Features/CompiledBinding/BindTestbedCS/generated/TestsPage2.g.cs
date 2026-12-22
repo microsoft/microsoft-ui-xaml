@@ -351,7 +351,8 @@ namespace BindTestbed
             private TwoWayTargetUpdateState<global::System.String> twoWayState_obj25_Text;
             private TwoWayTargetUpdateState<global::System.Int32> twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column;
 
-            // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+            // Number of the latest update of each path. Setting a target can start a newer update of the same path, and the rest of the older one is skipped then.
+            private int updateNumber_Model;
             private int updateNumber_Model_IntPropWithINPC;
             private int updateNumber_Model_Employees_I0;
 
@@ -770,15 +771,28 @@ namespace BindTestbed
             }
             private void Update_Model(global::BindTestbedModel.DataModel obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_Model;
                 this.bindingsTracking.UpdateChildListeners_Model(obj);
                 if (obj != null)
                 {
                     if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                     {
-                        this.Update_Model_IntPropertyDP(obj.IntPropertyDP, phase);
-                        this.Update_Model_IntPropWithINPC(obj.IntPropWithINPC, phase);
-                        this.Update_Model_Employees(obj.Employees, phase);
-                        this.Update_Model_BoolPropWithINPC(obj.BoolPropWithINPC, phase);
+                        if (updateNumber == this.updateNumber_Model)
+                        {
+                            this.Update_Model_IntPropertyDP(obj.IntPropertyDP, phase);
+                        }
+                        if (updateNumber == this.updateNumber_Model)
+                        {
+                            this.Update_Model_IntPropWithINPC(obj.IntPropWithINPC, phase);
+                        }
+                        if (phase != DATA_CHANGED || updateNumber == this.updateNumber_Model)
+                        {
+                            this.Update_Model_Employees(obj.Employees, phase);
+                        }
+                        if (updateNumber == this.updateNumber_Model)
+                        {
+                            this.Update_Model_BoolPropWithINPC(obj.BoolPropWithINPC, phase);
+                        }
                     }
                     if ((phase & (NOT_PHASED | (1 << 0))) != 0)
                     {
@@ -829,10 +843,13 @@ namespace BindTestbed
                 int updateNumber = ++this.updateNumber_Model_IntPropWithINPC;
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // TestsPage2.xaml line 77
-                    if (!isobj11FontSizeDisabled)
+                    if (updateNumber == this.updateNumber_Model_IntPropWithINPC)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(this.obj11, obj);
+                        // TestsPage2.xaml line 77
+                        if (!isobj11FontSizeDisabled)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(this.obj11, obj);
+                        }
                     }
                     if (updateNumber == this.updateNumber_Model_IntPropWithINPC)
                     {
@@ -1666,12 +1683,25 @@ namespace BindTestbed
                         global::BindTestbedModel.DataModel obj = sender as global::BindTestbedModel.DataModel;
                         if (global::System.String.IsNullOrEmpty(propName))
                         {
+                            int updateNumber = bindings.updateNumber_Model;
                             if (obj != null)
                             {
-                                bindings.Update_Model_IntPropertyDP(obj.IntPropertyDP, DATA_CHANGED);
-                                bindings.Update_Model_IntPropWithINPC(obj.IntPropWithINPC, DATA_CHANGED);
-                                bindings.Update_Model_Employees(obj.Employees, DATA_CHANGED);
-                                bindings.Update_Model_BoolPropWithINPC(obj.BoolPropWithINPC, DATA_CHANGED);
+                                if (updateNumber == bindings.updateNumber_Model)
+                                {
+                                    bindings.Update_Model_IntPropertyDP(obj.IntPropertyDP, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_Model)
+                                {
+                                    bindings.Update_Model_IntPropWithINPC(obj.IntPropWithINPC, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_Model)
+                                {
+                                    bindings.Update_Model_Employees(obj.Employees, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_Model)
+                                {
+                                    bindings.Update_Model_BoolPropWithINPC(obj.BoolPropWithINPC, DATA_CHANGED);
+                                }
                             }
                         }
                         else

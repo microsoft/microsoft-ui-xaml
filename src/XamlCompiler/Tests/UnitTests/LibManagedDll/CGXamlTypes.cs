@@ -331,6 +331,19 @@ namespace LibManagedDll
                 PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Name)));
             }
         }
+
+        public string Title { get; set; }
+
+        private TwoWayModel _detail;
+        public TwoWayModel Detail
+        {
+            get => _detail;
+            set
+            {
+                _detail = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Detail)));
+            }
+        }
     }
 
     public struct MyCustomValueStruct

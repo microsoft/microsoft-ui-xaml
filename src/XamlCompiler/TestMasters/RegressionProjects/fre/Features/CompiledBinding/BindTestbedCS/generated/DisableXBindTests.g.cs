@@ -132,6 +132,9 @@ namespace BindTestbed
             private TwoWayTargetUpdateState<global::System.Double> twoWayState_obj6_Value;
             private TwoWayTargetUpdateState<global::System.Double> twoWayState_obj7_Value;
 
+            // Number of the latest update of each path. Setting a target can start a newer update of the same path, and the rest of the older one is skipped then.
+            private int updateNumber_DOModel;
+
             private DisableXBindTests_obj1_BindingsTracking bindingsTracking;
 
             public DisableXBindTests_obj1_Bindings()
@@ -399,13 +402,20 @@ namespace BindTestbed
             }
             private void Update_DOModel(global::BindTestbedModel.DOModel obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_DOModel;
                 this.bindingsTracking.UpdateChildListeners_DOModel(obj);
                 if (obj != null)
                 {
                     if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                     {
-                        this.Update_DOModel_YinPropertyDP(obj.YinPropertyDP, phase);
-                        this.Update_DOModel_YangObj(obj.YangObj, phase);
+                        if (updateNumber == this.updateNumber_DOModel)
+                        {
+                            this.Update_DOModel_YinPropertyDP(obj.YinPropertyDP, phase);
+                        }
+                        if (updateNumber == this.updateNumber_DOModel)
+                        {
+                            this.Update_DOModel_YangObj(obj.YangObj, phase);
+                        }
                     }
                 }
             }

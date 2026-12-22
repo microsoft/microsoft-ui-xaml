@@ -496,8 +496,10 @@ namespace BindTestbed
             private TwoWayTargetUpdateState<global::BindTestbedModel.IEmployee> twoWayState_obj19_Employee;
             private TwoWayTargetUpdateState<global::Windows.UI.Color> twoWayState_obj27_Color;
 
-            // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+            // Number of the latest update of each path. Setting a target can start a newer update of the same path, and the rest of the older one is skipped then.
+            private int updateNumber_Model;
             private int updateNumber_Model_ManagerProp_FirstName;
+            private int updateNumber_DOModel;
             private int updateNumber_Model_ColorPropWithINPC;
 
             private TwoWayTests_obj1_BindingsTracking bindingsTracking;
@@ -784,19 +786,44 @@ namespace BindTestbed
             }
             private void Update_Model(global::BindTestbedModel.DataModel obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_Model;
                 this.bindingsTracking.UpdateChildListeners_Model(obj);
                 if (obj != null)
                 {
                     if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                     {
-                        this.Update_Model_Employees(obj.Employees, phase);
-                        this.Update_Model_ManagerProp(obj.ManagerProp, phase);
-                        this.Update_Model_NullEmployee(obj.NullEmployee, phase);
-                        this.Update_Model_IntPropWithINPC(obj.IntPropWithINPC, phase);
-                        this.Update_Model_ColorPropWithINPC(obj.ColorPropWithINPC, phase);
-                        this.Update_Model_StringPropAsInteger(obj.StringPropAsInteger, phase);
-                        this.Update_Model_ThatOneGuy(obj.ThatOneGuy, phase);
-                        this.Update_Model_Managers(obj.Managers, phase);
+                        if (phase != DATA_CHANGED || updateNumber == this.updateNumber_Model)
+                        {
+                            this.Update_Model_Employees(obj.Employees, phase);
+                        }
+                        if (updateNumber == this.updateNumber_Model)
+                        {
+                            this.Update_Model_ManagerProp(obj.ManagerProp, phase);
+                        }
+                        if (updateNumber == this.updateNumber_Model)
+                        {
+                            this.Update_Model_NullEmployee(obj.NullEmployee, phase);
+                        }
+                        if (updateNumber == this.updateNumber_Model)
+                        {
+                            this.Update_Model_IntPropWithINPC(obj.IntPropWithINPC, phase);
+                        }
+                        if (updateNumber == this.updateNumber_Model)
+                        {
+                            this.Update_Model_ColorPropWithINPC(obj.ColorPropWithINPC, phase);
+                        }
+                        if (updateNumber == this.updateNumber_Model)
+                        {
+                            this.Update_Model_StringPropAsInteger(obj.StringPropAsInteger, phase);
+                        }
+                        if (updateNumber == this.updateNumber_Model)
+                        {
+                            this.Update_Model_ThatOneGuy(obj.ThatOneGuy, phase);
+                        }
+                        if (updateNumber == this.updateNumber_Model)
+                        {
+                            this.Update_Model_Managers(obj.Managers, phase);
+                        }
                     }
                 }
             }
@@ -850,10 +877,13 @@ namespace BindTestbed
                 int updateNumber = ++this.updateNumber_Model_ManagerProp_FirstName;
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // TwoWayTests.xaml line 46
-                    if (!isobj6TextDisabled)
+                    if (updateNumber == this.updateNumber_Model_ManagerProp_FirstName)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj6, obj, null);
+                        // TwoWayTests.xaml line 46
+                        if (!isobj6TextDisabled)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj6, obj, null);
+                        }
                     }
                     if (updateNumber == this.updateNumber_Model_ManagerProp_FirstName)
                     {
@@ -913,14 +943,24 @@ namespace BindTestbed
             }
             private void Update_DOModel(global::BindTestbedModel.DOModel obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_DOModel;
                 this.bindingsTracking.UpdateChildListeners_DOModel(obj);
                 if (obj != null)
                 {
                     if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                     {
-                        this.Update_DOModel_YinPropertyDP(obj.YinPropertyDP, phase);
-                        this.Update_DOModel_YangObj(obj.YangObj, phase);
-                        this.Update_DOModel_A_BindTestbedModel_AttachedProperties_AttachedString(global::BindTestbedModel.AttachedProperties.GetAttachedString(obj), phase);
+                        if (updateNumber == this.updateNumber_DOModel)
+                        {
+                            this.Update_DOModel_YinPropertyDP(obj.YinPropertyDP, phase);
+                        }
+                        if (updateNumber == this.updateNumber_DOModel)
+                        {
+                            this.Update_DOModel_YangObj(obj.YangObj, phase);
+                        }
+                        if (updateNumber == this.updateNumber_DOModel)
+                        {
+                            this.Update_DOModel_A_BindTestbedModel_AttachedProperties_AttachedString(global::BindTestbedModel.AttachedProperties.GetAttachedString(obj), phase);
+                        }
                     }
                 }
             }
@@ -973,10 +1013,13 @@ namespace BindTestbed
                 int updateNumber = ++this.updateNumber_Model_ColorPropWithINPC;
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // TwoWayTests.xaml line 64
-                    if (!isobj14TextDisabled)
+                    if (updateNumber == this.updateNumber_Model_ColorPropWithINPC)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj14, (global::System.String)this.LookupConverter("ColorToStringConverter").Convert(obj, typeof(global::System.String), null, null), null);
+                        // TwoWayTests.xaml line 64
+                        if (!isobj14TextDisabled)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj14, (global::System.String)this.LookupConverter("ColorToStringConverter").Convert(obj, typeof(global::System.String), null, null), null);
+                        }
                     }
                     if (updateNumber == this.updateNumber_Model_ColorPropWithINPC)
                     {
@@ -1639,16 +1682,41 @@ namespace BindTestbed
                         global::BindTestbedModel.DataModel obj = sender as global::BindTestbedModel.DataModel;
                         if (global::System.String.IsNullOrEmpty(propName))
                         {
+                            int updateNumber = bindings.updateNumber_Model;
                             if (obj != null)
                             {
-                                bindings.Update_Model_Employees(obj.Employees, DATA_CHANGED);
-                                bindings.Update_Model_ManagerProp(obj.ManagerProp, DATA_CHANGED);
-                                bindings.Update_Model_NullEmployee(obj.NullEmployee, DATA_CHANGED);
-                                bindings.Update_Model_IntPropWithINPC(obj.IntPropWithINPC, DATA_CHANGED);
-                                bindings.Update_Model_ColorPropWithINPC(obj.ColorPropWithINPC, DATA_CHANGED);
-                                bindings.Update_Model_StringPropAsInteger(obj.StringPropAsInteger, DATA_CHANGED);
-                                bindings.Update_Model_ThatOneGuy(obj.ThatOneGuy, DATA_CHANGED);
-                                bindings.Update_Model_Managers(obj.Managers, DATA_CHANGED);
+                                if (updateNumber == bindings.updateNumber_Model)
+                                {
+                                    bindings.Update_Model_Employees(obj.Employees, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_Model)
+                                {
+                                    bindings.Update_Model_ManagerProp(obj.ManagerProp, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_Model)
+                                {
+                                    bindings.Update_Model_NullEmployee(obj.NullEmployee, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_Model)
+                                {
+                                    bindings.Update_Model_IntPropWithINPC(obj.IntPropWithINPC, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_Model)
+                                {
+                                    bindings.Update_Model_ColorPropWithINPC(obj.ColorPropWithINPC, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_Model)
+                                {
+                                    bindings.Update_Model_StringPropAsInteger(obj.StringPropAsInteger, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_Model)
+                                {
+                                    bindings.Update_Model_ThatOneGuy(obj.ThatOneGuy, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_Model)
+                                {
+                                    bindings.Update_Model_Managers(obj.Managers, DATA_CHANGED);
+                                }
                             }
                         }
                         else

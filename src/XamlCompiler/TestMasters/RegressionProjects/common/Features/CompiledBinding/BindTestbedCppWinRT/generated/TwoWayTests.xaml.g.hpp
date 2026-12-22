@@ -1112,8 +1112,10 @@ namespace winrt::BindTestbed::implementation
         TwoWayTargetUpdateState<::winrt::BindTestbedModel::IEmployee> twoWayState_obj22_Employee{};
         TwoWayTargetUpdateState<::winrt::Windows::UI::Color> twoWayState_obj30_Color{};
 
-        // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+        // Number of the latest update of each path. Setting a target can start a newer update of the same path, and the rest of the older one is skipped then.
+        uint32_t updateNumber_Model{};
         uint32_t updateNumber_Model_ManagerProp_FirstName{};
+        uint32_t updateNumber_DOModel{};
         uint32_t updateNumber_Model_IntPropWithINPC{};
         uint32_t updateNumber_Model_ColorPropWithINPC{};
         ::winrt::Microsoft::UI::Xaml::ResourceDictionary localResources { nullptr };
@@ -1202,25 +1204,62 @@ namespace winrt::BindTestbed::implementation
 
         void Update_Model(::winrt::BindTestbedModel::DataModel obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_Model;
             _bindingsTracking->UpdatePropertyChangedListener(obj, cachePC_Model, tokenPC_Model);
             if (obj)
             {
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                 {
-                    Update_Model_Employees(obj.Employees(), phase);
-                    Update_Model_ManagerProp(obj.ManagerProp(), phase);
-                    Update_Model_NullEmployee(obj.NullEmployee(), phase);
-                    Update_Model_IntPropWithINPC(obj.IntPropWithINPC(), phase);
-                    Update_Model_ColorPropWithINPC(obj.ColorPropWithINPC(), phase);
-                    Update_Model_StringPropAsInteger(obj.StringPropAsInteger(), phase);
-                    Update_Model_StringPropWithINPC(obj.StringPropWithINPC(), phase);
-                    Update_Model_NullableIntPropWithINPC(obj.NullableIntPropWithINPC(), phase);
-                    Update_Model_ThatOneGuy(obj.ThatOneGuy(), phase);
-                    Update_Model_ReentrancyString(obj.ReentrancyString(), phase);
-                    Update_Model_Managers(obj.Managers(), phase);
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_Employees(obj.Employees(), phase);
+                    }
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_ManagerProp(obj.ManagerProp(), phase);
+                    }
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_NullEmployee(obj.NullEmployee(), phase);
+                    }
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_IntPropWithINPC(obj.IntPropWithINPC(), phase);
+                    }
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_ColorPropWithINPC(obj.ColorPropWithINPC(), phase);
+                    }
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_StringPropAsInteger(obj.StringPropAsInteger(), phase);
+                    }
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_StringPropWithINPC(obj.StringPropWithINPC(), phase);
+                    }
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_NullableIntPropWithINPC(obj.NullableIntPropWithINPC(), phase);
+                    }
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_ThatOneGuy(obj.ThatOneGuy(), phase);
+                    }
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_ReentrancyString(obj.ReentrancyString(), phase);
+                    }
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_Managers(obj.Managers(), phase);
+                    }
                 }
             }
-                Update_BindTestbedModel_DataModel_M_UpdateReentrancyString_2909797973(phase);
+                if (updateNumber == updateNumber_Model)
+                {
+                    Update_BindTestbedModel_DataModel_M_UpdateReentrancyString_2909797973(phase);
+                }
         }
 
         void Update_Model_Employees(::winrt::BindTestbedModel::EmployeeCollection obj, int32_t phase)
@@ -1270,8 +1309,11 @@ namespace winrt::BindTestbed::implementation
             uint32_t const updateNumber = ++updateNumber_Model_ManagerProp_FirstName;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // TwoWayTests.xaml line 46
-                Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj6, obj);
+                if (updateNumber == updateNumber_Model_ManagerProp_FirstName)
+                {
+                    // TwoWayTests.xaml line 46
+                    Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj6, obj);
+                }
                 if (updateNumber == updateNumber_Model_ManagerProp_FirstName)
                 {
                     // TwoWayTests.xaml line 50
@@ -1313,15 +1355,25 @@ namespace winrt::BindTestbed::implementation
 
         void Update_DOModel(::winrt::BindTestbedModel::DOModel obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_DOModel;
             _bindingsTracking->UpdateDependencyPropertyChangedListener(obj, ::winrt::BindTestbedModel::DOModel::YinPropertyDPProperty(), cacheDPC_DOModel_YinPropertyDP, tokenDPC_DOModel_YinPropertyDP);
             _bindingsTracking->UpdateDependencyPropertyChangedListener(obj, ::winrt::BindTestbedModel::AttachedProperties::AttachedStringProperty(), cacheDPC_DOModel_A_BindTestbedModel_AttachedProperties_AttachedString, tokenDPC_DOModel_A_BindTestbedModel_AttachedProperties_AttachedString);
             if (obj)
             {
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                 {
-                    Update_DOModel_YinPropertyDP(obj.YinPropertyDP(), phase);
-                    Update_DOModel_YangObj(obj.YangObj(), phase);
-                    Update_DOModel_A_BindTestbedModel_AttachedProperties_AttachedString(::winrt::BindTestbedModel::AttachedProperties::GetAttachedString(obj), phase);
+                    if (updateNumber == updateNumber_DOModel)
+                    {
+                        Update_DOModel_YinPropertyDP(obj.YinPropertyDP(), phase);
+                    }
+                    if (updateNumber == updateNumber_DOModel)
+                    {
+                        Update_DOModel_YangObj(obj.YangObj(), phase);
+                    }
+                    if (updateNumber == updateNumber_DOModel)
+                    {
+                        Update_DOModel_A_BindTestbedModel_AttachedProperties_AttachedString(::winrt::BindTestbedModel::AttachedProperties::GetAttachedString(obj), phase);
+                    }
                 }
             }
         }
@@ -1361,8 +1413,11 @@ namespace winrt::BindTestbed::implementation
             uint32_t const updateNumber = ++updateNumber_Model_IntPropWithINPC;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // TwoWayTests.xaml line 60
-                Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj13, ::winrt::to_hstring(obj));
+                if (updateNumber == updateNumber_Model_IntPropWithINPC)
+                {
+                    // TwoWayTests.xaml line 60
+                    Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj13, ::winrt::to_hstring(obj));
+                }
                 if (updateNumber == updateNumber_Model_IntPropWithINPC)
                 {
                     // TwoWayTests.xaml line 80
@@ -1376,8 +1431,11 @@ namespace winrt::BindTestbed::implementation
             uint32_t const updateNumber = ++updateNumber_Model_ColorPropWithINPC;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // TwoWayTests.xaml line 63
-                Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj14, ::winrt::unbox_value<::winrt::hstring>(LookupConverter(L"ColorToStringConverter").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::hstring>(), nullptr, ::winrt::hstring{})));
+                if (updateNumber == updateNumber_Model_ColorPropWithINPC)
+                {
+                    // TwoWayTests.xaml line 63
+                    Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj14, ::winrt::unbox_value<::winrt::hstring>(LookupConverter(L"ColorToStringConverter").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::hstring>(), nullptr, ::winrt::hstring{})));
+                }
                 if (updateNumber == updateNumber_Model_ColorPropWithINPC)
                 {
                     // TwoWayTests.xaml line 68
@@ -1906,20 +1964,57 @@ namespace winrt::BindTestbed::implementation
                 auto obj = sender.as<::winrt::BindTestbedModel::DataModel>();
                 if (propName.empty())
                 {
+                    uint32_t const updateNumber = updateNumber_Model;
                     if (obj)
                     {
-                        Update_Model_Employees(obj.Employees(), DATA_CHANGED);
-                        Update_Model_ManagerProp(obj.ManagerProp(), DATA_CHANGED);
-                        Update_Model_NullEmployee(obj.NullEmployee(), DATA_CHANGED);
-                        Update_Model_IntPropWithINPC(obj.IntPropWithINPC(), DATA_CHANGED);
-                        Update_Model_ColorPropWithINPC(obj.ColorPropWithINPC(), DATA_CHANGED);
-                        Update_Model_StringPropAsInteger(obj.StringPropAsInteger(), DATA_CHANGED);
-                        Update_Model_StringPropWithINPC(obj.StringPropWithINPC(), DATA_CHANGED);
-                        Update_Model_NullableIntPropWithINPC(obj.NullableIntPropWithINPC(), DATA_CHANGED);
-                        Update_Model_ThatOneGuy(obj.ThatOneGuy(), DATA_CHANGED);
-                        Update_Model_ReentrancyString(obj.ReentrancyString(), DATA_CHANGED);
-                        Update_Model_Managers(obj.Managers(), DATA_CHANGED);
-                        Update_BindTestbedModel_DataModel_M_UpdateReentrancyString_2909797973(DATA_CHANGED);
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_Employees(obj.Employees(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_ManagerProp(obj.ManagerProp(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_NullEmployee(obj.NullEmployee(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_IntPropWithINPC(obj.IntPropWithINPC(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_ColorPropWithINPC(obj.ColorPropWithINPC(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_StringPropAsInteger(obj.StringPropAsInteger(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_StringPropWithINPC(obj.StringPropWithINPC(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_NullableIntPropWithINPC(obj.NullableIntPropWithINPC(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_ThatOneGuy(obj.ThatOneGuy(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_ReentrancyString(obj.ReentrancyString(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_Managers(obj.Managers(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_BindTestbedModel_DataModel_M_UpdateReentrancyString_2909797973(DATA_CHANGED);
+                        }
                     }
                 }
                 else if (propName == L"Employees")

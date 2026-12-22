@@ -840,7 +840,8 @@ namespace winrt::BindTestbed::implementation
         TwoWayTargetUpdateState<::winrt::hstring> twoWayState_obj25_Text{};
         TwoWayTargetUpdateState<int32_t> twoWayState_obj43_Microsoft_UI_Xaml_Controls_Grid_Column{};
 
-        // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+        // Number of the latest update of each path. Setting a target can start a newer update of the same path, and the rest of the older one is skipped then.
+        uint32_t updateNumber_Model{};
         uint32_t updateNumber_Model_IntPropWithINPC{};
         ::winrt::Microsoft::UI::Xaml::ResourceDictionary localResources { nullptr };
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::FrameworkElement> converterLookupRoot;
@@ -936,16 +937,29 @@ namespace winrt::BindTestbed::implementation
 
         void Update_Model(::winrt::BindTestbedModel::DataModel obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_Model;
             _bindingsTracking->UpdatePropertyChangedListener(obj, cachePC_Model, tokenPC_Model);
             _bindingsTracking->UpdateDependencyPropertyChangedListener(obj, ::winrt::BindTestbedModel::DataModel::IntPropertyDPProperty(), cacheDPC_Model_IntPropertyDP, tokenDPC_Model_IntPropertyDP);
             if (obj)
             {
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                 {
-                    Update_Model_IntPropertyDP(obj.IntPropertyDP(), phase);
-                    Update_Model_IntPropWithINPC(obj.IntPropWithINPC(), phase);
-                    Update_Model_Employees(obj.Employees(), phase);
-                    Update_Model_BoolPropWithINPC(obj.BoolPropWithINPC(), phase);
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_IntPropertyDP(obj.IntPropertyDP(), phase);
+                    }
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_IntPropWithINPC(obj.IntPropWithINPC(), phase);
+                    }
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_Employees(obj.Employees(), phase);
+                    }
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_BoolPropWithINPC(obj.BoolPropWithINPC(), phase);
+                    }
                 }
                 if ((phase & (NOT_PHASED | (1 << 0))) != 0)
                 {
@@ -999,8 +1013,11 @@ namespace winrt::BindTestbed::implementation
             uint32_t const updateNumber = ++updateNumber_Model_IntPropWithINPC;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // TestsPage2.xaml line 81
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(obj11, obj);
+                if (updateNumber == updateNumber_Model_IntPropWithINPC)
+                {
+                    // TestsPage2.xaml line 81
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(obj11, obj);
+                }
                 if (updateNumber == updateNumber_Model_IntPropWithINPC)
                 {
                     // TestsPage2.xaml line 121
@@ -1518,6 +1535,7 @@ namespace winrt::BindTestbed::implementation
 
         void UpdateFallback_Model(int phase)
         {
+            ++updateNumber_Model;
             UpdateFallback_Model_ManagerProp(phase);
         }
 
@@ -1685,12 +1703,25 @@ namespace winrt::BindTestbed::implementation
                 auto obj = sender.as<::winrt::BindTestbedModel::DataModel>();
                 if (propName.empty())
                 {
+                    uint32_t const updateNumber = updateNumber_Model;
                     if (obj)
                     {
-                        Update_Model_IntPropertyDP(obj.IntPropertyDP(), DATA_CHANGED);
-                        Update_Model_IntPropWithINPC(obj.IntPropWithINPC(), DATA_CHANGED);
-                        Update_Model_Employees(obj.Employees(), DATA_CHANGED);
-                        Update_Model_BoolPropWithINPC(obj.BoolPropWithINPC(), DATA_CHANGED);
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_IntPropertyDP(obj.IntPropertyDP(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_IntPropWithINPC(obj.IntPropWithINPC(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_Employees(obj.Employees(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_BoolPropWithINPC(obj.BoolPropWithINPC(), DATA_CHANGED);
+                        }
                     }
                 }
                 else if (propName == L"IntPropertyDP")

@@ -206,6 +206,7 @@ namespace Microsoft.UI.Xaml
         public event RoutedEventHandler LostFocus;
         public void RaiseLoading() => Loading?.Invoke(this, null);
         public void RaiseLostFocus() => LostFocus?.Invoke(this, new RoutedEventArgs());
+        public void RaiseDataContextChanged(object value) => DataContextChanged?.Invoke(this, new DataContextChangedEventArgs { NewValue = value });
     }
 
     public interface IDataTemplateExtension
@@ -243,8 +244,8 @@ namespace Microsoft.UI.Xaml.Markup
     public static class XamlBindingHelper
     {
         public static void SetDataTemplateComponent(Microsoft.UI.Xaml.DependencyObject element, IDataTemplateComponent value) { }
-        public static void SuspendRendering(Microsoft.UI.Xaml.UIElement target) { }
-        public static void ResumeRendering(Microsoft.UI.Xaml.UIElement target) { }
+        public static void SuspendRendering(Microsoft.UI.Xaml.FrameworkElement target) { }
+        public static void ResumeRendering(Microsoft.UI.Xaml.FrameworkElement target) { }
         public static object ConvertValue(Type type, object value) => value;
     }
 }
@@ -417,6 +418,27 @@ namespace LibManagedDll
                 PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Name)));
             }
         }
+
+        public string Title { get; set; }
+
+        private TwoWayModel _detail;
+        public TwoWayModel Detail
+        {
+            get => _detail;
+            set
+            {
+                _detail = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Detail)));
+            }
+        }
+
+        // Changes both properties and says so with one notification for all properties.
+        public void Load(string name, TwoWayModel detail)
+        {
+            _name = name;
+            _detail = detail;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(string.Empty));
+        }
     }
 
     public partial class TwoWayEnumBindingPage : Microsoft.UI.Xaml.Controls.Page, System.ComponentModel.INotifyPropertyChanged
@@ -563,7 +585,13 @@ namespace LibManagedDll
 
         public string SameText(string text) => text;
 
-        public string FormatAmount(int amount) => $""${amount}.00"";
+        public Action<int> FormattingAmount;
+
+        public string FormatAmount(int amount)
+        {
+            FormattingAmount?.Invoke(amount);
+            return $""${amount}.00"";
+        }
 
         public void ParseAmount(string text)
         {
@@ -1008,17 +1036,19 @@ public static class Harness
         }
 
         [TestMethod]
-        [DataRow("{x:Bind Model.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=none}")]
-        [DataRow("{x:Bind SameText(Model.Name), Mode=OneWay, FallbackValue=none}")]
-        public void TwoWayBinding_SourceChangedWhileFallbackValueIsSet_SecondTargetGetsTheNewValue(string firstBinding)
+        [DataRow("{x:Bind Model.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=none}", "Model.Name")]
+        [DataRow("{x:Bind SameText(Model.Name), Mode=OneWay, FallbackValue=none}", "Model.Name")]
+        [DataRow("{x:Bind Model.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=none}", "Model.Detail.Name")]
+        public void TwoWayBinding_SourceChangedWhileFallbackValueIsSet_SecondTargetGetsTheNewValue(string firstBinding, string secondPath)
         {
             RunCompiledScenario(
                 $@"<StackPanel>
                     <TextBox Text='{firstBinding}'/>
-                    <TextBox Text='{{x:Bind Model.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=none}}'/>
+                    <TextBox Text='{{x:Bind {secondPath}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=none}}'/>
                 </StackPanel>",
                 @"
-                var page = new TwoWayEnumBindingPage { Model = new TwoWayModel { Name = ""A"" } };
+                TwoWayModel Create(string name) => new TwoWayModel { Name = name, Detail = new TwoWayModel { Name = name } };
+                var page = new TwoWayEnumBindingPage { Model = Create(""A"") };
                 var first = new TextBox();
                 var second = new TextBox();
                 var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
@@ -1032,7 +1062,7 @@ public static class Harness
 
                 // A value replaces the fallback while the fallback is being set.
                 trigger = ""none"";
-                replacement = new TwoWayModel { Name = ""B"" };
+                replacement = Create(""B"");
                 page.Model = null;
                 if (first.Text != ""B"" || second.Text != ""B"")
                     throw new Exception($""Expected 'B' in both targets, got '{first.Text}' and '{second.Text}'"");
@@ -1040,9 +1070,142 @@ public static class Harness
                 // The fallback replaces a value while the value is being set.
                 trigger = ""C"";
                 replacement = null;
-                page.Model = new TwoWayModel { Name = ""C"" };
+                page.Model = Create(""C"");
                 if (first.Text != ""none"" || second.Text != ""none"")
                     throw new Exception($""Expected the fallback in both targets, got '{first.Text}' and '{second.Text}'"");");
+        }
+
+        [TestMethod]
+        [DataRow("initial update")]
+        [DataRow("new parent")]
+        [DataRow("all properties")]
+        public void TwoWayBinding_ParentReplacedWhileChildPathTargetIsSet_OtherChildPathsUseTheNewParent(string change)
+        {
+            RunCompiledScenario(
+                @"<StackPanel>
+                    <TextBox Text='{x:Bind Model.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/>
+                    <TextBox Text='{x:Bind Model.Detail.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/>
+                    <TextBox Text='{x:Bind Model.Title, Mode=OneTime}'/>
+                </StackPanel>",
+                $@"
+                var page = new TwoWayEnumBindingPage();
+                var name = new TextBox();
+                var detail = new TextBox();
+                var title = new TextBox();
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, name);
+                bindings.Connect(3, detail);
+                bindings.Connect(4, title);
+
+                var oldDetail = new TwoWayModel {{ Name = ""A detail"" }};
+                var newParent = new TwoWayModel {{ Name = ""B"", Detail = new TwoWayModel {{ Name = ""B detail"" }} }};
+                name.RegisterPropertyChangedCallback(TextBox.TextProperty, (s, dp) => {{ if (name.Text == ""A"") page.Model = newParent; }});
+
+                switch (""{change}"")
+                {{
+                    case ""initial update"":
+                        page.Model = new TwoWayModel {{ Name = ""A"", Detail = oldDetail, Title = ""A title"" }};
+                        page.RaiseLoading();
+                        if (title.Text != ""A title"")
+                            throw new Exception($""The one-time target has no value: '{{title.Text}}'"");
+                        break;
+                    case ""new parent"":
+                        page.RaiseLoading();
+                        page.Model = new TwoWayModel {{ Name = ""A"", Detail = oldDetail }};
+                        break;
+                    case ""all properties"":
+                        page.Model = new TwoWayModel();
+                        page.RaiseLoading();
+                        page.Model.Load(""A"", oldDetail);
+                        break;
+                }}
+                if (name.Text != ""B"" || detail.Text != ""B detail"")
+                    throw new Exception($""Expected the values of the new parent, got '{{name.Text}}' and '{{detail.Text}}'"");
+
+                // The bindings have to listen to the new objects now, and no longer to the old ones.
+                newParent.Detail.Name = ""C detail"";
+                oldDetail.Name = ""outdated"";
+                if (detail.Text != ""C detail"")
+                    throw new Exception($""Expected 'C detail', got '{{detail.Text}}'"");");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_FunctionChangesItsArgument_TargetGetsTheNewResult()
+        {
+            RunCompiledScenario(
+                "<TextBox Text='{x:Bind FormatAmount(Amount), BindBack=ParseAmount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var amount = new TextBox();
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, amount);
+                page.RaiseLoading();
+
+                page.FormattingAmount = value => { if (value == 5) page.Amount = 7; };
+                page.Amount = 5;
+
+                if (page.Amount != 7 || amount.Text != page.FormatAmount(7))
+                    throw new Exception($""Expected '{page.FormatAmount(7)}', got source={page.Amount}, target='{amount.Text}'"");");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_OneTimeTargetOfEarlierPhaseChangesSource_TwoWayTargetGetsTheNewValue()
+        {
+            RunCompiledScenario(
+                CreateTemplate("<TextBox Text='{x:Bind Name, Mode=OneTime}'/><TextBox x:Phase='1' Text='{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/>"),
+                @"
+                var item = new TwoWayModel { Name = ""A"" };
+                var root = new StackPanel();
+                var oneTime = new TextBox();
+                var twoWay = new TextBox();
+                var bindings = ((IComponentConnector)new TwoWayEnumBindingPage()).GetBindingConnector(3, root);
+                bindings.Connect(3, root);
+                bindings.Connect(4, oneTime);
+                bindings.Connect(5, twoWay);
+
+                oneTime.RegisterPropertyChangedCallback(TextBox.TextProperty, (s, dp) => item.Name = ""B"");
+                root.RaiseDataContextChanged(item);
+
+                if (oneTime.Text != ""A"" || twoWay.Text != ""B"")
+                    throw new Exception($""Expected 'A' once and then 'B', got '{oneTime.Text}' and '{twoWay.Text}'"");");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_TemplateGetsAnotherItemWhileTargetIsSet_AllTargetsShowTheNewItem()
+        {
+            RunCompiledScenario(
+                CreateTemplate("<TextBox Text='{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/><TextBox Text='{x:Bind Detail.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/><TextBox Text='{x:Bind Title, Mode=OneTime}'/>"),
+                @"
+                TwoWayModel Create(string name) => new TwoWayModel { Name = name, Detail = new TwoWayModel { Name = name + "" detail"" }, Title = name + "" title"" };
+                var newItem = Create(""B"");
+                var root = new StackPanel();
+                var name = new TextBox();
+                var detail = new TextBox();
+                var title = new TextBox();
+                var bindings = ((IComponentConnector)new TwoWayEnumBindingPage()).GetBindingConnector(3, root);
+                bindings.Connect(3, root);
+                bindings.Connect(4, name);
+                bindings.Connect(5, detail);
+                bindings.Connect(6, title);
+
+                var template = (IDataTemplateComponent)bindings;
+                name.RegisterPropertyChangedCallback(TextBox.TextProperty, (s, dp) => { if (name.Text == ""A"") template.ProcessBindings(newItem, 0, 0, out _); });
+                template.ProcessBindings(Create(""A""), 0, 0, out _);
+
+                newItem.Detail.Name = ""C detail"";
+                if (name.Text != ""B"" || detail.Text != ""C detail"" || title.Text != ""B title"")
+                    throw new Exception($""Expected the values of the new item, got '{name.Text}', '{detail.Text}' and '{title.Text}'"");");
+        }
+
+        private static string CreateTemplate(string content)
+        {
+            return $@"<ContentControl>
+                <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType='dll:TwoWayModel'>
+                        <StackPanel>{content}</StackPanel>
+                    </DataTemplate>
+                </ContentControl.ContentTemplate>
+            </ContentControl>";
         }
 
         [TestMethod]
@@ -1550,41 +1713,61 @@ public static class Harness
         }
 
         [TestMethod]
-        public void TwoWayBinding_TargetSetAfterAnotherOne_IsSkippedIfOutdated()
+        public void TwoWayBinding_OutdatedUpdate_SkipsWhatIsLeft()
         {
             const string twoWay = "<Slider Value='{x:Bind SliderValue, Mode=TwoWay}'/>";
             const string oneWay = "<Slider Value='{x:Bind SliderValue, Mode=OneWay}'/>";
-            const string childPath = "<ContentControl Content='{x:Bind Model.Name.Length, Mode=OneWay}'/>";
-            const string withFallback = "<TextBox Text='{x:Bind Model.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=none}'/>";
+            const string nameLength = "<ContentControl Content='{x:Bind Model.Name.Length, Mode=OneWay}'/>";
+            const string name = "<TextBox Text='{x:Bind Model.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=none}'/>";
+            const string detailName = "<TextBox Text='{x:Bind Model.Detail.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=none}'/>";
+            const string title = "<TextBox Text='{x:Bind Model.Title, Mode=OneTime}'/>";
+            const string amount = "<TextBox Text='{x:Bind FormatAmount(Amount), BindBack=ParseAmount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/>";
 
-            // PATH is the path that both targets use, SETTER the method that sets the second target.
-            foreach (var (language, start, check) in new[]
+            // start numbers an update of PATH, read gets the number for a change handler, and check is around a CALL that can be outdated.
+            foreach (var (language, start, read, check) in new[]
             {
-                (CodeGenLanguage.CSharp, @"int updateNumber = \+\+this\.updateNumber_PATH;", @"if \(updateNumber == this\.updateNumber_PATH\)\s*\{[^}]*SETTER\("),
-                (CodeGenLanguage.CppWinRT, @"uint32_t const updateNumber = \+\+updateNumber_PATH;", @"if \(updateNumber == updateNumber_PATH\)\s*\{[^}]*SETTER\("),
-                (CodeGenLanguage.Cpp, @"const unsigned int updateNumber = \+\+this->updateNumber_PATH;", @"if \(updateNumber == this->updateNumber_PATH\)\s*\{[^}]*SETTER\("),
-                (CodeGenLanguage.VisualBasic, @"Me\.updateNumber_PATH \+= 1\s*Dim updateNumber As Long = Me\.updateNumber_PATH", @"If updateNumber = Me\.updateNumber_PATH Then\s*Me\.SETTER\("),
+                (CodeGenLanguage.CSharp, @"int updateNumber = \+\+this\.updateNumber_PATH;", @"int updateNumber = bindings\.updateNumber_PATH;", @"if \(updateNumber == (this|bindings)\.updateNumber_PATH\)\s*\{[^}]*CALL\("),
+                (CodeGenLanguage.CppWinRT, @"uint32_t const updateNumber = \+\+updateNumber_PATH;", @"uint32_t const updateNumber = updateNumber_PATH;", @"if \(updateNumber == updateNumber_PATH\)\s*\{[^}]*CALL\("),
+                (CodeGenLanguage.Cpp, @"const unsigned int updateNumber = \+\+this->updateNumber_PATH;", @"const unsigned int updateNumber = this->updateNumber_PATH;", @"if \(updateNumber == this->updateNumber_PATH\)\s*\{[^}]*CALL\("),
+                (CodeGenLanguage.VisualBasic, @"Me\.updateNumber_PATH \+= 1\s*Dim updateNumber As Long = Me\.updateNumber_PATH", @"Dim updateNumber As Long = bindings\.updateNumber_PATH", @"If updateNumber = (Me|bindings)\.updateNumber_PATH Then\s*(Me|bindings)\.CALL\("),
             })
             {
+                void AssertCount(int expected, string code, string pattern, string path, string call = "")
+                {
+                    pattern = pattern.Replace("PATH", path).Replace("CALL", call);
+                    Assert.AreEqual(expected, Regex.Matches(code, pattern, RegexOptions.Singleline).Count, $"{language}, matches of {pattern} in:{Environment.NewLine}{code}");
+                }
+
                 foreach (string first in new[] { twoWay, oneWay })
                 {
                     string code = GeneratePageCode($"<StackPanel>{first}{twoWay}</StackPanel>", language);
-                    AssertGenerated(code, start.Replace("PATH", "SliderValue"));
-                    AssertGenerated(code, check.Replace("PATH", "SliderValue").Replace("SETTER", "SetTwoWay_3_Value"));
+                    AssertCount(1, code, start, "SliderValue");
+                    AssertCount(1, code, check, "SliderValue", "SetTwoWay_3_Value");
                 }
 
                 // The targets of a child path are set first, so even the only target of the path itself can be outdated.
-                // Values and fallback values have to be numbered together, because each can replace the other one.
-                string nested = GeneratePageCode($"<StackPanel>{childPath}{withFallback}</StackPanel>", language);
-                AssertGenerated(nested, start.Replace("PATH", "Model_Name") + @"((?!updateNumber).)*Update_Model_Name_Length\(");
-                Assert.AreEqual(2, Regex.Matches(nested, start.Replace("PATH", "Model_Name")).Count, $"Expected a value and a fallback update for {language}:{Environment.NewLine}{nested}");
-                Assert.AreEqual(2, Regex.Matches(nested, check.Replace("PATH", "Model_Name").Replace("SETTER", "SetTwoWay_3_Text")).Count, $"Expected a check in both updates for {language}:{Environment.NewLine}{nested}");
+                // Values and fallback values are numbered together, because each can replace the other one.
+                string nested = GeneratePageCode($"<StackPanel>{nameLength}{name}</StackPanel>", language);
+                AssertCount(2, nested, start, "Model_Name");
+                AssertCount(1, nested, check, "Model_Name", "Update_Model_Name_Length");
+                AssertCount(2, nested, check, "Model_Name", "SetTwoWay_3_Text");
 
-                // Without another target nothing can be outdated, and one-way bindings are generated as before.
-                foreach (string targets in new[] { twoWay, oneWay + oneWay })
+                // If the parent is replaced, its other child paths are skipped too: in its update and in its handler for "all properties".
+                string siblings = GeneratePageCode($"<StackPanel>{name}{detailName}</StackPanel>", language);
+                AssertCount(1, siblings, read, "Model");
+                AssertCount(2, siblings, check, "Model", "Update_Model_Detail");
+                AssertCount(3, siblings, check, "Model", "UpdateFallback_Model_Detail");
+
+                // The number is taken before the function is called, because the function can change its argument.
+                string function = GeneratePageCode(amount, language);
+                AssertCount(1, function, start + @"((?!updateNumber).)*FormatAmount\(", @"M_FormatAmount_\d+");
+                AssertCount(1, function, check, @"M_FormatAmount_\d+", "SetTwoWay_2_Text");
+
+                // Without anything that can be outdated, the code stays as it was.
+                foreach (string targets in new[] { twoWay, oneWay + oneWay, name + title })
                 {
                     string code = GeneratePageCode($"<StackPanel>{targets}</StackPanel>", language);
-                    Assert.IsFalse(code.Contains("updateNumber"), $"Unexpected update counter for {language}:{Environment.NewLine}{code}");
+                    Assert.IsFalse(code.Contains("updateNumber"), $"Unexpected update number for {language}:{Environment.NewLine}{code}");
                 }
             }
         }

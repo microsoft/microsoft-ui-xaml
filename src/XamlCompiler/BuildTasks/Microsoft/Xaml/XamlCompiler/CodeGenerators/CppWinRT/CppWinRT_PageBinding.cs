@@ -417,12 +417,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
             this.Write("{};\r\n");
       } 
-      var countedSteps = bindUniverse.BindPathSteps.Values.Where(step => GetAssignmentsThatCanBeOutdated(step).Any()).ToList(); 
-      if (countedSteps.Any()) { 
+      var numberedSteps = bindUniverse.BindPathSteps.Values.Where(step => NeedsUpdateNumber(step, bindUniverse)).ToList(); 
+      if (numberedSteps.Any()) { 
             this.Write("\r\n        // Number of the latest update of each path. Setting a target can start" +
-                    " a newer update, and the rest of the outer one is outdated then.\r\n");
+                    " a newer update of the same path, and the rest of the older one is skipped then." +
+                    "\r\n");
       } 
-      foreach (var bindStep in countedSteps) { 
+      foreach (var bindStep in numberedSteps) { 
             this.Write("        uint32_t updateNumber_");
             this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
             this.Write("{};\r\n");
@@ -462,14 +463,16 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write(" obj, int32_t phase)\r\n");
       }
             this.Write("        {\r\n");
-      if (!(bindStep is FunctionStep)) { Output_StartUpdate(bindStep); }
+      // The function of a function step is only queued here. It is called and numbered later.
+      BindPathStep numberedStep = !(bindStep is FunctionStep) && NeedsUpdateNumber(bindStep, bindUniverse) ? bindStep : null;
+      Output_StartUpdate(numberedStep, true);
       Output_UpdateChildListeners_Call(bindStep, "obj");
-      Output_Update_Steps(bindStep.ValueType.IsNullable, bindStep.Children, true, "phase");
+      Output_Update_Steps(bindStep.ValueType.IsNullable, bindStep.Children, true, "phase", numberedStep);
       // Dependents are function bindings: a null value is a valid argument, not an unresolved path.
-      Output_Update_Steps(false, bindStep.Dependents, false, "phase");
+      Output_Update_Steps(false, bindStep.Dependents, false, "phase", numberedStep);
       foreach (int distinctPhase in bindStep.DistinctPhases) { 
-          Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false);
-          Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false);
+          Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false, numberedStep);
+          Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false, numberedStep);
       }
       if (bindStep is RootStep) { 
           Output_Update_Steps(false, bindUniverse.BindPathSteps.Values.Where(s => s.Parent is StaticRootStep), false, "phase");
@@ -484,17 +487,15 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write("\r\n        void UpdateFallback_");
             this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
             this.Write("(int phase)\r\n        {\r\n");
-          Output_StartUpdate(bindStep, isFallback: true);
-          foreach (BindPathStep childStep in bindStep.Children.Concat(bindStep.Dependents)) { 
-              if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue)) { 
-            this.Write("            UpdateFallback_");
-            this.Write(this.ToStringHelper.ToStringWithCulture(childStep.CodeName));
-            this.Write("(phase);\r\n");
-              } 
+          BindPathStep numberedStep = NeedsUpdateNumber(bindStep, bindUniverse) ? bindStep : null;
+          var stepsWithFallback = bindStep.Children.Concat(bindStep.Dependents).Where(s => s.BindStatus.HasFlag(BindStatus.HasFallbackValue)).ToList();
+          Output_StartUpdate(numberedStep, stepsWithFallback.Any(s => s.IsTrackingSource) || bindStep.BindAssignments.Any(ba => ba.IsTrackingSource && ba.BindStatus.HasFlag(BindStatus.HasFallbackValue)));
+          foreach (BindPathStep childStep in stepsWithFallback) { 
+              Output_Visit(numberedStep, childStep, "phase", Indent.None, () => Output_FallbackCall(childStep, "phase"));
           }
           foreach (int distinctPhase in bindStep.DistinctPhases)  { 
-              Output_Binding_Phased_Fallback_SetValue(distinctPhase, true, bindStep);
-              Output_Binding_Phased_Fallback_SetValue(distinctPhase, false, bindStep);
+              Output_Binding_Phased_Fallback_SetValue(distinctPhase, true, bindStep, numberedStep);
+              Output_Binding_Phased_Fallback_SetValue(distinctPhase, false, bindStep, numberedStep);
           } 
             this.Write("        }\r\n");
       } 
@@ -526,7 +527,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
             this.Write(">();\r\n                if (propName.empty())\r\n                {\r\n");
               PushIndent(Indent.TwoTabs);
-              Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, "DATA_CHANGED");
+              Output_Update_TrackingSteps(step, bindUniverse);
               PopIndent();
             this.Write("                }\r\n");
               foreach (string propertyName in step.TrackingSteps.OfType<PropertyStep>().Select(p => p.PropertyName).Distinct()) { 
@@ -575,7 +576,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
             this.Write(">();\r\n");
           PushIndent();
-          Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, "DATA_CHANGED");
+          Output_Update_TrackingSteps(step, bindUniverse);
           PopIndent();
             this.Write("            }\r\n");
       }
@@ -602,7 +603,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
             this.Write(">();\r\n");
               PushIndent();
-              Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, "DATA_CHANGED");
+              Output_Update_TrackingSteps(step, bindUniverse);
               PopIndent();
             this.Write("            }\r\n");
           }
@@ -629,7 +630,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
             this.Write(">();\r\n");
               PushIndent();
-              Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, "DATA_CHANGED");
+              Output_Update_TrackingSteps(step, bindUniverse);
               PopIndent();
             this.Write("            }\r\n");
           }
@@ -1387,48 +1388,88 @@ this.Write(");\r\n");
              Output_ApiInformationCall_Pop(step.ApiInformation, Indent.OneTab); 
          }
      }
- private void Output_StartUpdate(BindPathStep bindStep, bool isFallback = false)
+ private void Output_StartUpdate(BindPathStep numberedStep, bool isNumberUsed)
  {
-     var assignments = GetAssignmentsThatCanBeOutdated(bindStep);
-     if (assignments.Any(ba => !isFallback || ba.BindStatus.HasFlag(BindStatus.HasFallbackValue)))
+     if (numberedStep != null && isNumberUsed)
      {
 this.Write("            uint32_t const updateNumber = ++updateNumber_");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
+this.Write(this.ToStringHelper.ToStringWithCulture(numberedStep.CodeName));
 
 this.Write(";\r\n");
 
      }
-     else if (assignments.Any())
+     else if (numberedStep != null)
      {
 this.Write("            ++updateNumber_");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
+this.Write(this.ToStringHelper.ToStringWithCulture(numberedStep.CodeName));
 
 this.Write(";\r\n");
 
      }
  }
- private void Output_UnlessOutdated(BindPathStep bindStep, bool canBeOutdated, Action outputAssignment)
+ // Writes an action of an update, which is skipped if a newer update of the same path has started in the meantime.
+ private void Output_UnlessOutdated(BindPathStep numberedStep, Indent indent, Action output, bool goesOnInitially = false)
  {
-     if (!canBeOutdated)
+     if (numberedStep == null)
      {
-         outputAssignment();
+         output();
          return;
      }
-this.Write("            if (updateNumber == updateNumber_");
+     PushIndent(indent);
+this.Write("            if (");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
+this.Write(this.ToStringHelper.ToStringWithCulture(goesOnInitially ? "phase != DATA_CHANGED || " : ""));
+
+this.Write("updateNumber == updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(numberedStep.CodeName));
 
 this.Write(")\r\n            {\r\n");
 
-     PushIndent();
-     outputAssignment();
      PopIndent();
+     PushIndent();
+     output();
+     PopIndent();
+     PushIndent(indent);
 this.Write("            }\r\n");
 
+     PopIndent();
  }
- private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult)
+ private void Output_Visit(BindPathStep numberedStep, BindPathStep next, string phaseParam, Indent indent, Action outputCall)
+ {
+     bool goesOnInitially = phaseParam == "phase" && GoesOnInitially(numberedStep, next);
+     Output_UnlessOutdated(GetStepToCheck(numberedStep, next.IsTrackingSource), indent, outputCall, goesOnInitially);
+ }
+ private void Output_Update_TrackingSteps(BindPathStep step, BindUniverse bindUniverse)
+ {
+     BindPathStep numberedStep = step.TrackingSteps.Any() && NeedsUpdateNumber(step, bindUniverse) ? step : null;
+     if (numberedStep != null)
+     {
+this.Write("            uint32_t const updateNumber = updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write(";\r\n");
+
+     }
+     Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, KnownStrings.DataChanged, numberedStep);
+ }
+ private void Output_FallbackCall(BindPathStep step, string phaseParam)
+ {
+this.Write("            UpdateFallback_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
+
+this.Write(");\r\n");
+
+ }
+ private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult, BindPathStep numberedStep)
  {
      var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking select ba;
      if (matchingBindAssignments.Count() > 0)
@@ -1441,18 +1482,16 @@ this.Write(this.ToStringHelper.ToStringWithCulture(condition));
 this.Write(")\r\n            {\r\n");
 
          PushIndent();
-         // A function step only queues its function here. Its targets are set later, with the result.
-         var outdatableAssignments = isFunctionResult || !(bindStep is FunctionStep) ? GetAssignmentsThatCanBeOutdated(bindStep) : new List<IBindAssignment>();
          foreach (BindAssignment bindAssignment in matchingBindAssignments)
          {
-             Output_UnlessOutdated(bindStep, outdatableAssignments.Contains(bindAssignment), () => Output_Binding_SetValue(bindAssignment, isFunctionResult));
+             Output_UnlessOutdated(GetStepToCheck(numberedStep, isTracking), Indent.None, () => Output_Binding_SetValue(bindAssignment, isFunctionResult));
          }
          PopIndent();
 this.Write("            }\r\n");
 
      }
  }
- private void Output_Binding_Phased_Fallback_SetValue(int phase, bool isTracking, BindPathStep bindStep)
+ private void Output_Binding_Phased_Fallback_SetValue(int phase, bool isTracking, BindPathStep bindStep, BindPathStep numberedStep)
  {
      var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking && ba.BindStatus.HasFlag(BindStatus.HasFallbackValue) select ba;
      if (matchingBindAssignments.Count() > 0)
@@ -1465,10 +1504,9 @@ this.Write(this.ToStringHelper.ToStringWithCulture(condition));
 this.Write(")\r\n            {\r\n");
 
          PushIndent();
-         var outdatableAssignments = GetAssignmentsThatCanBeOutdated(bindStep);
          foreach (BindAssignment bindAssignment in matchingBindAssignments)
          {
-             Output_UnlessOutdated(bindStep, outdatableAssignments.Contains(bindAssignment), () => Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CppWinRTName(), true, true));
+             Output_UnlessOutdated(GetStepToCheck(numberedStep, isTracking), Indent.None, () => Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CppWinRTName(), true, true));
          }
          PopIndent();
 this.Write("            }\r\n");
@@ -1725,7 +1763,7 @@ this.Write("(DATA_CHANGED);\r\n            }\r\n");
 
      }
  }
- private void Output_Update_Steps(bool checkForNull, IEnumerable<BindPathStep> steps, bool checkPhaseCondition, string phaseParam)
+ private void Output_Update_Steps(bool checkForNull, IEnumerable<BindPathStep> steps, bool checkPhaseCondition, string phaseParam, BindPathStep numberedStep = null)
  {
      if (steps.Count() > 0) 
      {
@@ -1736,7 +1774,7 @@ this.Write("            if (obj)\r\n            {\r\n");
          }
          List<BindPathStep> stepsWithFallback = new List<BindPathStep>();
          string lastCondition = null;
-         foreach (BindPathStep childStep in steps.Where(step => step.IsIncludedInUpdate).OrderBy(step => step.PhaseList, StringComparer.Ordinal))
+         foreach (BindPathStep childStep in GetVisitedSteps(steps))
          {
              if(checkPhaseCondition) 
              { 
@@ -1757,7 +1795,7 @@ this.Write(")\r\n                {\r\n");
 
                  }
                  PushIndent();
-                 Output_UpdateCall(childStep, phaseParam); 
+                 Output_Visit(numberedStep, childStep, phaseParam, Indent.OneTab, () => Output_UpdateCall(childStep, phaseParam));
                  PopIndent();
              }
              else
@@ -1768,7 +1806,7 @@ this.Write("                }\r\n");
 
                  }
                  lastCondition = null;
-                 Output_UpdateCall(childStep, phaseParam); 
+                 Output_Visit(numberedStep, childStep, phaseParam, Indent.OneTab, () => Output_UpdateCall(childStep, phaseParam));
              } 
              if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue)) 
              {
@@ -1796,29 +1834,19 @@ this.Write("                if (");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(GetPhaseCondition(childStep)));
 
-this.Write(")\r\n                {\r\n                    UpdateFallback_");
+this.Write(")\r\n                {\r\n");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(childStep.CodeName));
-
-this.Write("(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
-
-this.Write(");\r\n                }\r\n");
+                         PushIndent(Indent.TwoTabs);
+                         Output_Visit(numberedStep, childStep, phaseParam, Indent.None, () => Output_FallbackCall(childStep, phaseParam));
+                         PopIndent();
+this.Write("                }\r\n");
 
                      } 
                      else 
                      { 
-this.Write("                UpdateFallback_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(childStep.CodeName));
-
-this.Write("(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
-
-this.Write(");\r\n");
-
+                         PushIndent();
+                         Output_Visit(numberedStep, childStep, phaseParam, Indent.None, () => Output_FallbackCall(childStep, phaseParam));
+                         PopIndent();
                      } 
                  }
 this.Write("            }\r\n");
@@ -1926,6 +1954,8 @@ this.Write(this.ToStringHelper.ToStringWithCulture(functionStep.CodeName));
 
 this.Write("(int phase)\r\n        {\r\n");
 
+         BindPathStep numberedStep = NeedsUpdateNumber(functionStep, bindUniverse) ? functionStep : null;
+         Output_StartUpdate(numberedStep, true);
          foreach (var param in functionStep.Parameters.OrderBy(p => p.HasTryGetValue)) {
              if (param.HasTryGetValue && functionStep.RequiresSafeParameterRetrieval) {
                  if (param.AssignmentType.IsNullable) {
@@ -2034,10 +2064,9 @@ this.Write(this.ToStringHelper.ToStringWithCulture(instanceStep == null ? functi
 
 this.Write(";\r\n");
 
-         Output_StartUpdate(functionStep);
          foreach (int distinctPhase in functionStep.DistinctPhases) {
-             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true);
-             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true);
+             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true, numberedStep);
+             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true, numberedStep);
          }
 this.Write("        }\r\n");
 

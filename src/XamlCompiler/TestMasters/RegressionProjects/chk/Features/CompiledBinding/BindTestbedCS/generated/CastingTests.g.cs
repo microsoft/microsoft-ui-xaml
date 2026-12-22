@@ -165,7 +165,9 @@ namespace BindTestbed
             private TwoWayTargetUpdateState<global::System.Nullable<global::System.Boolean>> twoWayState_obj14_IsChecked;
             private TwoWayTargetUpdateState<global::System.Double> twoWayState_obj37_FontSize;
 
-            // Number of the latest update of each path. Setting a target can start a newer update, and the rest of the outer one is outdated then.
+            // Number of the latest update of each path. Setting a target can start a newer update of the same path, and the rest of the older one is skipped then.
+            private int updateNumber_DataContext;
+            private int updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM;
             private int updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_Username;
             private int updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked;
             private int updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IntVal;
@@ -745,12 +747,19 @@ namespace BindTestbed
             }
             private void Update_DataContext(global::System.Object obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_DataContext;
                 if (obj != null)
                 {
                     if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                     {
-                        this.Update_DataContext_Cast_DataContext_To_String(obj.ToString(), phase);
-                        this.Update_DataContext_Cast_DataContext_To_CastingTestsVM((global::BindTestbed.CastingTestsVM)obj, phase);
+                        if (phase != DATA_CHANGED || updateNumber == this.updateNumber_DataContext)
+                        {
+                            this.Update_DataContext_Cast_DataContext_To_String(obj.ToString(), phase);
+                        }
+                        if (phase != DATA_CHANGED || updateNumber == this.updateNumber_DataContext)
+                        {
+                            this.Update_DataContext_Cast_DataContext_To_CastingTestsVM((global::BindTestbed.CastingTestsVM)obj, phase);
+                        }
                     }
                 }
             }
@@ -775,20 +784,48 @@ namespace BindTestbed
             }
             private void Update_DataContext_Cast_DataContext_To_CastingTestsVM(global::BindTestbed.CastingTestsVM obj, int phase)
             {
+                int updateNumber = ++this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM;
                 this.bindingsTracking.UpdateChildListeners_DataContext_Cast_DataContext_To_CastingTestsVM(obj);
                 if (obj != null)
                 {
                     if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                     {
-                        this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_Username(obj.Username, phase);
-                        this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked(obj.IsChecked, phase);
-                        this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsVisibleNullable(obj.IsVisibleNullable, phase);
-                        this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsVisible(obj.IsVisible, phase);
-                        this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_M_GetIsCheckedNullable_371857150(phase);
-                        this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_VisibilityValue(obj.VisibilityValue, phase);
-                        this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_DoubleVal(obj.DoubleVal, phase);
-                        this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IntVal(obj.IntVal, phase);
-                        this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_MoneyProp(obj.MoneyProp, phase);
+                        if (phase != DATA_CHANGED || updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                        {
+                            this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_Username(obj.Username, phase);
+                        }
+                        if (phase != DATA_CHANGED || updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                        {
+                            this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked(obj.IsChecked, phase);
+                        }
+                        if (phase != DATA_CHANGED || updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                        {
+                            this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsVisibleNullable(obj.IsVisibleNullable, phase);
+                        }
+                        if (phase != DATA_CHANGED || updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                        {
+                            this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsVisible(obj.IsVisible, phase);
+                        }
+                        if (phase != DATA_CHANGED || updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                        {
+                            this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_M_GetIsCheckedNullable_371857150(phase);
+                        }
+                        if (phase != DATA_CHANGED || updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                        {
+                            this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_VisibilityValue(obj.VisibilityValue, phase);
+                        }
+                        if (phase != DATA_CHANGED || updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                        {
+                            this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_DoubleVal(obj.DoubleVal, phase);
+                        }
+                        if (phase != DATA_CHANGED || updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                        {
+                            this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IntVal(obj.IntVal, phase);
+                        }
+                        if (phase != DATA_CHANGED || updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                        {
+                            this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_MoneyProp(obj.MoneyProp, phase);
+                        }
                     }
                     if ((phase & (NOT_PHASED | (1 << 0))) != 0)
                     {
@@ -803,10 +840,13 @@ namespace BindTestbed
                 int updateNumber = ++this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_Username;
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // CastingTests.xaml line 32
-                    if (!isobj7TextDisabled)
+                    if (updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_Username)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj7, obj, null);
+                        // CastingTests.xaml line 32
+                        if (!isobj7TextDisabled)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj7, obj, null);
+                        }
                     }
                     if (updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_Username)
                     {
@@ -831,7 +871,10 @@ namespace BindTestbed
                 int updateNumber = ++this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked;
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                 {
-                    this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked_M_Equals_2609910045(phase);
+                    if (phase != DATA_CHANGED || updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked)
+                    {
+                        this.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked_M_Equals_2609910045(phase);
+                    }
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
@@ -1078,10 +1121,13 @@ namespace BindTestbed
                 int updateNumber = ++this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IntVal;
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
-                    // CastingTests.xaml line 95
-                    if (!isobj36FontSizeDisabled)
+                    if (updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IntVal)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(this.obj36, obj);
+                        // CastingTests.xaml line 95
+                        if (!isobj36FontSizeDisabled)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(this.obj36, obj);
+                        }
                     }
                     if (updateNumber == this.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IntVal)
                     {
@@ -1399,17 +1445,45 @@ namespace BindTestbed
                         global::BindTestbed.CastingTestsVM obj = sender as global::BindTestbed.CastingTestsVM;
                         if (global::System.String.IsNullOrEmpty(propName))
                         {
+                            int updateNumber = bindings.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM;
                             if (obj != null)
                             {
-                                bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_Username(obj.Username, DATA_CHANGED);
-                                bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked(obj.IsChecked, DATA_CHANGED);
-                                bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsVisibleNullable(obj.IsVisibleNullable, DATA_CHANGED);
-                                bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsVisible(obj.IsVisible, DATA_CHANGED);
-                                bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_M_GetIsCheckedNullable_371857150(DATA_CHANGED);
-                                bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_VisibilityValue(obj.VisibilityValue, DATA_CHANGED);
-                                bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_DoubleVal(obj.DoubleVal, DATA_CHANGED);
-                                bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IntVal(obj.IntVal, DATA_CHANGED);
-                                bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_MoneyProp(obj.MoneyProp, DATA_CHANGED);
+                                if (updateNumber == bindings.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                                {
+                                    bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_Username(obj.Username, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                                {
+                                    bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsChecked(obj.IsChecked, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                                {
+                                    bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsVisibleNullable(obj.IsVisibleNullable, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                                {
+                                    bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IsVisible(obj.IsVisible, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                                {
+                                    bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_M_GetIsCheckedNullable_371857150(DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                                {
+                                    bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_VisibilityValue(obj.VisibilityValue, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                                {
+                                    bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_DoubleVal(obj.DoubleVal, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                                {
+                                    bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_IntVal(obj.IntVal, DATA_CHANGED);
+                                }
+                                if (updateNumber == bindings.updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM)
+                                {
+                                    bindings.Update_DataContext_Cast_DataContext_To_CastingTestsVM_MoneyProp(obj.MoneyProp, DATA_CHANGED);
+                                }
                             }
                         }
                         else
