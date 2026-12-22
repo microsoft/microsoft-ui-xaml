@@ -30,12 +30,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     control = LoadControl();
                     // Inspect the animated element, not the group: enumerating the states would fault in the XBF.
                     marker = control.FindVisualChildByName("Marker");
-                    Verify.IsNotNull(marker);
+                    if (marker == null)
+                    {
+                        return;
+                    }
                     // This independent, nonempty state uses a generated transition, not the explicit
                     // transition under test. It observes WinUI's effective policy, including test overrides.
                     Verify.IsTrue(VisualStateManager.GoToState(control, "A", false));
                     Verify.IsTrue(VisualStateManager.GoToState(control, "PolicyProbe", true));
                 });
+                // A failed Verify only logs on the UI thread. Checking here stops the test.
+                Verify.IsTrue(marker != null, "The template must contain the marker.");
                 Verify.IsTrue(RunOnUIThread.WaitForTick(DefaultWaitTimeInMS), "The policy probe must produce a frame.");
                 RunOnUIThread.Execute(() =>
                 {
@@ -78,6 +83,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     var control = LoadControl();
                     marker = control.FindVisualChildByName("Marker");
+                    if (marker == null)
+                    {
+                        return;
+                    }
                     Verify.IsTrue(VisualStateManager.GoToState(control, "B", false));
                     var root = (FrameworkElement)VisualTreeHelper.GetChild(control, 0);
                     var state = VisualStateManager.GetVisualStateGroups(root).Single().States.Single(s => s.Name == "B");
@@ -89,6 +98,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(96.0, marker.Width);
                     Verify.IsTrue(VisualStateManager.GoToState(control, "B", false));
                 });
+                Verify.IsTrue(marker != null, "The template must contain the marker.");
                 IdleSynchronizer.Wait();
                 RunOnUIThread.Execute(() => Verify.AreEqual(48.0, marker.Width));
             }

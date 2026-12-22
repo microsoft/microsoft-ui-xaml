@@ -92,9 +92,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 tabView.SelectedIndex = 1;
                 var item = GetTab(tabView, 5);
+                if (item == null)
+                {
+                    return;
+                }
                 border = item.FindVisualChildByName("BottomBorderLine");
                 Verify.IsTrue(VisualStateManager.GoToState(item, "NoBottomBorderLine", false));
             });
+            Verify.IsTrue(border != null, "The tab must have a bottom border line.");
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
@@ -113,6 +118,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 item = GetTab(tabView, 5);
+                if (item == null)
+                {
+                    return;
+                }
                 item.Template = LoadItemTemplate(@"
                     <VisualState x:Name='NormalBottomBorderLine'/>
                     <VisualState x:Name='NoBottomBorderLine'>
@@ -124,6 +133,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var state = VisualStateManager.GetVisualStateGroups(root).Single().States.Single(s => s.Name == "NoBottomBorderLine");
                 ((StateTrigger)state.StateTriggers.Single()).IsActive = true;
             });
+            Verify.IsTrue(item != null, "The tab must be realized.");
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
@@ -146,11 +156,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     RunOnUIThread.Execute(() =>
                     {
                         var item = GetTab(tabView, 5);
+                        if (item == null)
+                        {
+                            return;
+                        }
+                        // Width animates on the UI thread. Completing a storyboard does not end a compositor animation
+                        // such as Opacity, so its Completed event would only fire after the full hour.
                         item.Template = LoadItemTemplate(@"
                             <VisualState x:Name='NormalBottomBorderLine'>
                                 <Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName='Marker' Storyboard.TargetProperty='Opacity'
-                                                     From='0' To='1' Duration='1:00:00'/>
+                                    <DoubleAnimation Storyboard.TargetName='Marker' Storyboard.TargetProperty='Width'
+                                                     From='0' To='1' Duration='1:00:00' EnableDependentAnimation='True'/>
                                 </Storyboard>
                             </VisualState>");
                         item.ApplyTemplate();
@@ -159,6 +175,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         storyboard.Completed += onCompleted;
                         tabView.SelectedIndex = 1;
                     });
+                    Verify.IsTrue(storyboard != null, "The tab must have its storyboard.");
                     Verify.IsTrue(RunOnUIThread.WaitForTick(DefaultWaitTimeInMS), "The running storyboard must produce a frame.");
                     RunOnUIThread.Execute(() =>
                     {
@@ -191,12 +208,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 tabView.SelectedIndex = 1;
                 var item = GetTab(tabView, 1);
+                if (item == null)
+                {
+                    return;
+                }
                 border = item.FindVisualChildByName("BottomBorderLine");
                 // Reproduce deselection during dragging: CommonStates clears the same
                 // Visibility setter that the still-current NoBottomBorderLine state uses.
                 Verify.IsTrue(VisualStateManager.GoToState(item, "Selected", false));
                 Verify.IsTrue(VisualStateManager.GoToState(item, "Normal", false));
             });
+            Verify.IsTrue(border != null, "The tab must have a bottom border line.");
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
@@ -217,6 +239,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 tabView.SelectedIndex = 1;
                 var item = GetTab(tabView, 5);
+                if (item == null)
+                {
+                    return;
+                }
                 var manager = new BottomBorderVisualStateManager();
                 VisualStateManager.SetCustomVisualStateManager((FrameworkElement)VisualTreeHelper.GetChild(item, 0), manager);
 
@@ -248,6 +274,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 tabView.SelectedIndex = 1;
                 var item = GetTab(tabView, 5);
+                if (item == null)
+                {
+                    return;
+                }
                 Verify.AreEqual("NormalBottomBorderLine", GetBottomBorderState(item));
 
                 var replacement = LoadItemTemplate(@"
@@ -297,6 +327,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return tabView;
         }
 
+        // A failed Verify only logs on the UI thread, so callers must stop when this returns null.
         private static TabViewItem GetTab(TabView tabView, int index)
         {
             var item = tabView.ContainerFromIndex(index) as TabViewItem;
@@ -332,6 +363,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             for (int i = 0; i < tabView.TabItems.Count; i++)
             {
+                var item = GetTab(tabView, i);
+                if (item == null)
+                {
+                    return;
+                }
                 string expected = "NormalBottomBorderLine";
                 if (tabView.SelectedIndex >= 0)
                 {
@@ -339,7 +375,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         i == tabView.SelectedIndex - 1 ? "LeftOfSelectedTab" :
                         i == tabView.SelectedIndex + 1 ? "RightOfSelectedTab" : expected;
                 }
-                Verify.AreEqual(expected, GetBottomBorderState(GetTab(tabView, i)), $"Tab {i}, selected index {tabView.SelectedIndex}");
+                Verify.AreEqual(expected, GetBottomBorderState(item), $"Tab {i}, selected index {tabView.SelectedIndex}");
             }
         }
 
