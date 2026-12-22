@@ -827,10 +827,11 @@ _Check_return_ HRESULT DesktopWindowImpl::CloseImpl()
         m_bIsClosed = true;
         guard.release(); // success, no need to reset closing and closed states
 
-        if (!m_bMinimizedOrHidden)
+        if (m_bWindowVisible)
         {
             // if this call fails, we don't want to reset shutdown status
             // better to crash
+            m_bWindowVisible = false;
             VERIFYHR(RaiseWindowVisibilityChangedEvent(FALSE));
         }
 
@@ -1738,6 +1739,15 @@ LRESULT DesktopWindowImpl::OnMessage(
             return LResultFromHResult(OnMoved(wParam, lParam));
         case WM_SIZE:
             return LResultFromHResult(OnSizeChanged(wParam, lParam));
+        case WM_WINDOWPOSCHANGED:
+        {
+            // Delivered after the native show/hide transition. Updating after
+            // BaseWindow has processed it makes Window.Visible agree with the
+            // event argument inside a VisibilityChanged handler.
+            const auto result = BaseWindow::OnMessage(uMsg, wParam, lParam);
+            const HRESULT hr = UpdateWindowVisibility();
+            return FAILED(hr) ? LResultFromHResult(hr) : result;
+        }
         case WM_ACTIVATE:
             return LResultFromHResult(OnActivate(wParam, lParam));
         case WM_NCRBUTTONUP:
@@ -1868,16 +1878,21 @@ _Check_return_ HRESULT DesktopWindowImpl::OnActivate(WPARAM wParam, LPARAM lPara
     }
 
     //
-    // If this is the first time the window has been activated, fire Window.Visible.
-    // a window can be activated to minimized state (ShowWindow SW_SHOWMINIMIZED), skip the below steps in that case
+    // If this is the first activation, preserve the historical activation path
+    // only when WM_WINDOWPOSCHANGED did not already publish the visible state.
+    // A non-activating AppWindow.Show(false) is a real visible transition and
+    // must publish true; OnActivate must then not duplicate it.
     if (!isWindowMinimized && m_bInitialWindowActivation)
     {
         // Force focus on the island.
         SetFocusToContentIsland();
 
-        // Raise VisibilityChanged on initial Window Activation
         m_bInitialWindowActivation = false;
-        IFC_RETURN(RaiseWindowVisibilityChangedEvent(TRUE));
+        if (!m_bWindowVisible)
+        {
+            m_bWindowVisible = true;
+            IFC_RETURN(RaiseWindowVisibilityChangedEvent(TRUE));
+        }
     }
 
     return S_OK;
@@ -1986,6 +2001,26 @@ LRESULT DesktopWindowImpl::OnDpiChanged(
     return 0;
 }
 
+_Check_return_ HRESULT DesktopWindowImpl::UpdateWindowVisibility()
+{
+    if (m_bIsClosed)
+    {
+        return S_OK;
+    }
+
+    // Match Window.Visible exactly: a minimized window is not effectively
+    // visible even if its native WS_VISIBLE bit remains set.
+    const BOOLEAN isVisible = !::IsIconic(m_hwnd.get()) && ::IsWindowVisible(m_hwnd.get());
+    if (isVisible == m_bWindowVisible)
+    {
+        return S_OK;
+    }
+
+    m_bWindowVisible = isVisible;
+    IFC_RETURN(RaiseWindowVisibilityChangedEvent(isVisible));
+    return S_OK;
+}
+
 _Check_return_ HRESULT DesktopWindowImpl::OnSizeChanged(
     WPARAM wParam,
     LPARAM lParam)
@@ -2003,31 +2038,7 @@ _Check_return_ HRESULT DesktopWindowImpl::OnSizeChanged(
     ResizeWindowToDesktopWindowXamlSourceWindowDimensions(wParam, lParam);
     IFC_RETURN(RaiseWindowSizeChangedEvent());
 
-    switch (wParam)
-    {
-        case SIZE_RESTORED:
-        case SIZE_MAXIMIZED:
-        {
-            if (m_bMinimizedOrHidden)
-            {
-                m_bMinimizedOrHidden = false;
-
-                IFC_RETURN(RaiseWindowVisibilityChangedEvent(TRUE /* visible */));
-            }
-        }
-        break;
-
-        case SIZE_MINIMIZED:
-        {
-            if (!m_bMinimizedOrHidden)
-            {
-                m_bMinimizedOrHidden = true;
-
-                IFC_RETURN(RaiseWindowVisibilityChangedEvent(FALSE /* visible */));
-            }
-        }
-        break;
-    }
+    IFC_RETURN(UpdateWindowVisibility());
     
     // NOTE: This is fragile. We need the window's "restored size" while the AppWindow is in a presenter
     // other than Overlapped (FullScreen/CompactOverlay) so the Width/Height getters return correct values.

@@ -149,6 +149,58 @@ namespace Microsoft.UI.Xaml.Tests.Hosting.Win32.WPF
             TestServices.WindowHelper.WaitForIdle();
         }
 
+        private const int SW_SHOWNA = 8;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies effective visibility for a non-activating show followed by minimize.")]
+        public void ValidateVisibilityChangedOnNonActivatingShowAndMinimize()
+        {
+            Window desktopWindow = null;
+            var visibilityChanges = new List<bool>();
+            Windows.Foundation.TypedEventHandler<object, WindowVisibilityChangedEventArgs> handler = null;
+
+            UIExecutor.Execute(() =>
+            {
+                desktopWindow = new Window();
+                desktopWindow.Content = new StackPanel();
+                handler = (sender, args) =>
+                {
+                    Verify.AreEqual(desktopWindow.Visible, args.Visible);
+                    visibilityChanges.Add(args.Visible);
+                };
+                desktopWindow.VisibilityChanged += handler;
+
+                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(desktopWindow);
+                ShowWindow(hwnd, SW_SHOWNA);
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsTrue(desktopWindow.Visible);
+                Verify.AreEqual(1, visibilityChanges.Count);
+                Verify.IsTrue(visibilityChanges[0]);
+
+                var presenter = (Microsoft.UI.Windowing.OverlappedPresenter)desktopWindow.AppWindow.Presenter;
+                presenter.Minimize();
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsFalse(desktopWindow.Visible);
+                Verify.AreEqual(2, visibilityChanges.Count);
+                Verify.IsFalse(visibilityChanges[1]);
+
+                desktopWindow.VisibilityChanged -= handler;
+                desktopWindow.Close();
+            });
+            TestServices.WindowHelper.WaitForIdle();
+        }
+
         [TestMethod]
         [TestProperty("Description", "Verifies that we can retrieve a Window instance from the framework application in desktop mode")]
         public void ValidateWindowCanBeRetrievedFromApplication()
