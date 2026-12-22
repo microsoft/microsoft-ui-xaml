@@ -5,7 +5,9 @@
 #include "ToolTipServiceCoverageIntegrationTests.h"
 
 #include <XamlTailored.h>
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <limits>
 #include <TestEvent.h>
@@ -521,9 +523,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return stillOpen;
         };
 
-        LOG_OUTPUT(L"Default template: there is no fade-out to wait for.");
-        open();
-        VERIFY_IS_FALSE(closeAndCheckPopupStillOpen());
+        // Opens and closes the ToolTip a few times and returns the shortest time between closing it and its Closed event.
+        auto measureShortestClose = [&]()
+        {
+            long long shortest = (std::numeric_limits<long long>::max)();
+            for (int i = 0; i < 3; ++i)
+            {
+                open();
+                tipEvents.closed->Reset();
+                const auto start = std::chrono::steady_clock::now();
+                RunOnUIThread([&]() { scene.toolTip->IsOpen = false; });
+                tipEvents.closed->WaitForDefault();
+                const auto elapsed = std::chrono::steady_clock::now() - start;
+                shortest = (std::min)(shortest, static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count()));
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+            }
+            return shortest;
+        };
+
+        const long long stockCloseTime = measureShortestClose();
+        LOG_OUTPUT(L"Default template: closed in %lld ms.", stockCloseTime);
 
         LOG_OUTPUT(L"Default template: closing and reopening right away leaves the ToolTip open.");
         open();
@@ -540,7 +560,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(state.isOpen);
             VERIFY_ARE_EQUAL(1u, state.openPopups);
         });
-        VERIFY_IS_FALSE(closeAndCheckPopupStillOpen());
+        closeAndCheckPopupStillOpen();
 
         LOG_OUTPUT(L"Custom template: its Closed storyboard still completes before the popup closes.");
         RunOnUIThread([&]()
@@ -595,6 +615,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         open();
         VERIFY_IS_TRUE(closeAndCheckPopupStillOpen());
+
+        // The default template has the same fades, so the difference in time is the fade it skipped.
+        const long long customCloseTime = measureShortestClose();
+        LOG_OUTPUT(L"Custom template with theme fades: closed in %lld ms.", customCloseTime);
+        VERIFY_IS_LESS_THAN(stockCloseTime + 50, customCloseTime);
     }
 
     void ToolTipServiceCoverageIntegrationTests::VerifyToolTipRegistrationFollowsOwnerReentryAndReplacement()

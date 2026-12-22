@@ -2171,11 +2171,10 @@ _Check_return_ HRESULT ToolTip::ChangeVisualState(
         IFC(ShouldSkipStockFade(&skipFade));
         IFC(GoToState(bUseTransitions && !skipFade, L"Closed", &bWentToState));
 
-        if (!bWentToState || alreadyInClosedState || skipFade)
+        if (!bWentToState || alreadyInClosedState)
         {
             // We could not go to the "Closed" state. This could happen if there is no Closed state or if we were already in
-            // the Closed state. If we skipped the built-in fade-out there is nothing to wait for, so we close right away.
-            // The Closed storyboard of a custom template still plays to its end.
+            // the Closed state.
             // Ordinarily, the Storyboard Completed event will trigger the call to Close(), but if this is not going to happen,
             // we need to call it directly from here.
             m_bClosing = FALSE;
