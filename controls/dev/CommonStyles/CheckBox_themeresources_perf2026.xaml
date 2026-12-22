@@ -268,6 +268,7 @@
   </ResourceDictionary.ThemeDictionaries>
   <x:Double x:Key="CheckBoxBorderThickness">1</x:Double>
   <x:Double x:Key="CheckBoxSize">20</x:Double>
+  <!-- CheckBoxGlyphSize only sizes the fallback font glyph. The animated check mark that is normally shown scales with CheckBoxSize. -->
   <x:Double x:Key="CheckBoxGlyphSize">12</x:Double>
   <x:Double x:Key="CheckBoxHeight">32</x:Double>
   <x:Double x:Key="CheckBoxMinWidth">120</x:Double>

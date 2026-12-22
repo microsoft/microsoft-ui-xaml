@@ -623,12 +623,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
-        // Scenario: override CheckBoxSize in an ancestor's resources (lightweight styling) and load a CheckBox.
-        // Expected: the check box square uses the overridden size instead of the default 20.
-        // A failure means: the CheckBox template looks up CheckBoxSize with StaticResource again, which can't be
+        // Scenario: override CheckBoxSize and/or CheckBoxGlyphSize in an ancestor's resources (lightweight styling) and load
+        //           a CheckBox, unchecked and checked.
+        // Expected: the check box square uses CheckBoxSize and the fallback glyph uses CheckBoxGlyphSize, each independently
+        //           of the other. CheckBoxGlyphSize doesn't affect the animated check mark, which scales with CheckBoxSize.
+        // A failure means: the CheckBox template looks up one of the keys with StaticResource again, which can't be
         //                  overridden from app resources (#10370).
         [TestMethod]
         public void VerifyCheckBoxLightweightStyling()
+        {
+            VerifyCheckBoxSizes("<x:Double x:Key='CheckBoxSize'>14</x:Double>", isChecked: false, expectedBoxSize: 14, expectedGlyphSize: 12);
+            VerifyCheckBoxSizes("<x:Double x:Key='CheckBoxGlyphSize'>8</x:Double>", isChecked: true, expectedBoxSize: 20, expectedGlyphSize: 8);
+        }
+
+        private void VerifyCheckBoxSizes(string resources, bool isChecked, double expectedBoxSize, double expectedGlyphSize)
         {
             StackPanel root = null;
             CheckBox checkBox = null;
@@ -637,15 +645,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 root = (StackPanel)XamlReader.Load(
-                    @"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                    $@"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
                         xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
                             <StackPanel.Resources>
-                                <x:Double x:Key='CheckBoxSize'>14</x:Double>
-                                <x:Double x:Key='CheckBoxGlyphSize'>8</x:Double>
+                                {resources}
                             </StackPanel.Resources>
                             <CheckBox x:Name='TestCheckBox' Content='Test label'/>
                       </StackPanel>");
                 checkBox = (CheckBox)root.FindName("TestCheckBox");
+                checkBox.IsChecked = isChecked;
                 checkBox.Loaded += (sender, args) => { checkBoxLoadedEvent.Set(); };
                 Content = root;
                 Content.UpdateLayout();
@@ -658,8 +666,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 var normalRectangle = (Microsoft.UI.Xaml.Shapes.Rectangle)GetVisualChildByName(checkBox, "NormalRectangle");
 
-                Verify.AreEqual(14.0, normalRectangle.Width);
-                Verify.AreEqual(14.0, normalRectangle.Height);
+                Verify.AreEqual(expectedBoxSize, normalRectangle.Width);
+                Verify.AreEqual(expectedBoxSize, normalRectangle.Height);
+
+                var checkGlyph = (AnimatedIcon)GetVisualChildByName(checkBox, "CheckGlyph");
+                var fallbackGlyph = (FontIconSource)checkGlyph.FallbackIconSource;
+                Verify.AreEqual(expectedGlyphSize, fallbackGlyph.FontSize);
             });
         }
 
