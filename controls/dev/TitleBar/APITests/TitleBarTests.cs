@@ -621,6 +621,60 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: a TitleBar with a fixed logical size and a right header, laid out with the wrong padding; then the window
+        //           is resized, which raises XamlRoot.Changed but not the TitleBar's SizeChanged.
+        // Expected: correcting the padding moves the right header, and its passthrough (clickable) region moves with it.
+        // A failure means: the region stays where the header was, so part of the header drags the window instead of
+        //                  reacting to clicks.
+        [TestMethod]
+        public void VerifyPassthroughRegionFollowsPaddingOnXamlRootChanged()
+        {
+            Func<TitleBar> createTitleBar = () => new TitleBar()
+            {
+                Width = 400,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                RightHeader = new Button() { Content = "Right" },
+            };
+
+            using (var host = new TitleBarWindowHost(createTitleBar))
+            {
+                FrameworkElement rightHeader = null;
+                RectInt32[] staleRects = null;
+                var xamlRootChanged = new AutoResetEvent(false);
+                int sizeChangedCount = 0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    rightHeader = GetTemplatePart(host.TitleBar, "PART_RightHeaderPresenter");
+                    var layoutRoot = GetTemplatePart(host.TitleBar, "PART_LayoutRoot");
+                    var rightColumn = (ColumnDefinition)layoutRoot.FindName("RightPaddingColumn");
+                    rightColumn.Width = new GridLength(rightColumn.Width.Value + 50);
+                    host.TitleBar.RecomputeDragRegions();
+
+                    staleRects = host.GetRegionRects(NonClientRegionKind.Passthrough);
+                    VerifyRegionRects(staleRects, rightHeader);
+
+                    host.TitleBar.SizeChanged += (sender, args) => sizeChangedCount++;
+                    host.TitleBar.XamlRoot.Changed += (sender, args) => xamlRootChanged.Set();
+                    var size = host.Window.AppWindow.Size;
+                    host.Window.AppWindow.Resize(new SizeInt32(size.Width - 60, size.Height - 40));
+                });
+                Verify.IsTrue(xamlRootChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for XamlRoot.Changed");
+                host.WaitForLayout();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var rects = host.GetRegionRects(NonClientRegionKind.Passthrough);
+                    Verify.AreEqual(0, sizeChangedCount, "The TitleBar keeps its logical size");
+                    VerifyRegionRects(rects, rightHeader);
+                    if (staleRects.Length > 0 && rects.Length > 0)
+                    {
+                        Verify.AreNotEqual(staleRects[0].X, rects[0].X, "The right header has moved");
+                    }
+                });
+            }
+        }
+
         private static void VerifyColumnWidth(double expectedWidth, ColumnDefinition column)
         {
             Verify.IsTrue(Math.Abs(expectedWidth - column.Width.Value) < 0.5,

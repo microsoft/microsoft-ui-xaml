@@ -65,6 +65,7 @@ private:
     void OnFlowDirectionChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args);
     void OnIconLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable& args);
     void OnContentLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable& args);
+    void UpdateDragRegionAfterLayout();
     void FindInteractableElements(const winrt::DependencyObject& element, bool parentIsDragRegion);
 
     void LoadBackButton();
@@ -85,6 +86,7 @@ private:
     winrt::XamlRoot::Changed_revoker m_xamlRootChangedRevoker{};
     winrt::FrameworkElement::LayoutUpdated_revoker m_iconLayoutUpdatedRevoker{};
     winrt::FrameworkElement::LayoutUpdated_revoker m_contentLayoutUpdatedRevoker{};
+    winrt::FrameworkElement::LayoutUpdated_revoker m_paddingLayoutUpdatedRevoker{};
     // Add a cached AppWindow field to avoid repeated GetFromWindowId calls
     winrt::Microsoft::UI::Windowing::AppWindow m_appWindow{ nullptr };
     PropertyChanged_revoker m_flowDirectionChangedRevoker{};

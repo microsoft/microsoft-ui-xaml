@@ -230,6 +230,27 @@ void TitleBar::OnXamlRootChanged(const winrt::XamlRoot& /*sender*/, const winrt:
     // The caption insets are in physical pixels, so the padding columns depend on RasterizationScale. A TitleBar can
     // keep its size in DIPs through a scale change, so SizeChanged isn't enough to refresh them.
     UpdatePadding();
+
+    // New padding moves the headers, and without a SizeChanged nothing else updates their clickable regions.
+    UpdateDragRegionAfterLayout();
+}
+
+// Updates the clickable regions once, when the next layout pass has given the elements their final bounds.
+void TitleBar::UpdateDragRegionAfterLayout()
+{
+    const auto weakThis = winrt::make_weak(static_cast<winrt::TitleBar>(*this));
+    m_paddingLayoutUpdatedRevoker = LayoutUpdated(winrt::auto_revoke,
+        [weakThis](const winrt::IInspectable&, const winrt::IInspectable&)
+        {
+            if (const auto strongThis = weakThis.get())
+            {
+                const auto titleBar = winrt::get_self<TitleBar>(strongThis);
+                titleBar->UpdateDragRegion();
+
+                // This releases the lambda, so it has to come last.
+                titleBar->m_paddingLayoutUpdatedRevoker.revoke();
+            }
+        });
 }
 
 void TitleBar::OnFlowDirectionChanged(const winrt::DependencyObject& /*sender*/, const winrt::DependencyProperty& /*args*/)
