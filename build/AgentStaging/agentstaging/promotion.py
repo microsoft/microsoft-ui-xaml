@@ -38,12 +38,30 @@ def _dt(value):
     return parse_iso(value)
 
 
-def should_cut(state, lkg, open_promotion, now, owners, last_promoted_sha=None, last_cut_at=None, recut=False):
-    """Cut once per IST day at/after `schedules.promotionIst`; `recut` allows the same-day re-cut."""
+def working_days_since(start, now):
+    """Mon-Fri IST days after `start`'s day up to and including `now`'s day (0 without a start)."""
+    start = _dt(start)
+    if start is None:
+        return 0
+    day, end = start.astimezone(IST).date(), now.astimezone(IST).date()
+    count = 0
+    while day < end:
+        day += timedelta(days=1)
+        if day.weekday() < 5:
+            count += 1
+    return count
+
+
+def should_cut(state, lkg, open_promotion, now, owners, last_promoted_sha=None, last_cut_at=None, recut=False,
+               cut_shas=()):
+    """Cut once per IST weekday at/after `schedules.promotionIst`, only from an LKG not cut before and only while
+    staging is not frozen; `recut` allows the same-day re-cut."""
     state = _as(PipelineState, state) or PipelineState()
     lkg = _as(LkgRecord, lkg)
     if state.promotionPaused:
         return False, "promotion paused; run /promotion resume"
+    if state.frozen:
+        return False, "staging is frozen; promotion waits for a green run"
     if open_promotion:
         return False, "previous promotion PR is still open (no overlapping promotions)"
     if lkg is None:
@@ -54,10 +72,14 @@ def should_cut(state, lkg, open_promotion, now, owners, last_promoted_sha=None, 
         return False, f"LKG {lkg.sha} was already promoted"
     if recut:
         return True, f"re-cut from {lkg.tag}"
+    if lkg.sha in set(cut_shas):
+        return False, f"LKG {lkg.tag} was already cut; waiting for a newer LKG"
 
+    now_ist = now.astimezone(IST)
+    if now_ist.weekday() >= 5:
+        return False, "no promotion on the weekend"
     slot = (owners.get("schedules") or {}).get("promotionIst", "08:00")
     hour, minute = (int(x) for x in slot.split(":"))
-    now_ist = now.astimezone(IST)
     if (now_ist.hour, now_ist.minute) < (hour, minute):
         return False, f"before the {slot} IST promotion slot"
     last = _dt(last_cut_at)

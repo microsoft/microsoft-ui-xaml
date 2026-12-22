@@ -18,7 +18,7 @@ How to land a change in `staging/agentic_signoff` and what happens after it merg
    | Line | Example | Used for |
    | --- | --- | --- |
    | `PR-Owner: @<login>` | `PR-Owner: @your-login` | Who gets the failure notification for this change (defaults to the author) |
-   | `Tests: <selectors>` | `Tests: *.NumberBoxTests.ValidateRounding` | Change-specific TAEF tests run with the hourly validation (comma-separated) |
+   | `Tests: <selectors>` | `Tests: *.NumberBoxTests.ValidateRounding` | Change-specific TAEF tests run with the scheduled validation (comma-separated) |
    | `Depends-On: #<pr>` | `Depends-On: #12345` | Merge order and revert grouping |
    | `Agent:` / `Model:` | `Agent: coding-agent` | Agent PRs only: which agent and model produced the change |
 
@@ -48,11 +48,11 @@ date with the branch ("Update branch").
 
 ## After merge
 
-- **Hourly validation** builds x64 and arm64 and runs the x64 BVT plus the change-specific tests of every PR merged
+- **Validation every 6 hours** (03:30, 09:30, 15:30 and 21:30 IST) builds x64 and arm64 and runs the x64 BVT plus the change-specific tests of every PR merged
   since the last known good commit (LKG). arm64 is build-only, as in `main`. A green run tags a new LKG.
-- **Daily at 08:00 IST** the newest LKG is proposed to `main` in a promotion PR that runs the full `main` pipeline and
+- **Weekdays at 08:00 IST**, when there is a new LKG and staging is not frozen, the newest LKG is proposed to `main` in a promotion PR that runs the full `main` pipeline and
   needs 2 human reviewers. It is the only PR into `main` that is merged with a merge commit.
-- **Daily at 03:00 IST** `main` is merged into staging.
+- **Daily at 03:00 IST** `main` is merged into staging (skipped while staging is frozen).
 
 ## When validation fails
 
@@ -73,7 +73,7 @@ rollback, eject, invalidate and overrides). Only pipeline owners and operators c
 | `/staging pause` · `/staging resume` | Stop or restart scheduled validation |
 | `/staging freeze` · `/staging unfreeze` | Freeze or reopen intake |
 | `/staging run-now` · `/staging sync` | Validate now · merge `main` into staging now |
-| `/staging interval <1-4>` | Hours between validation runs |
+| `/staging interval <1-4 or 6>` | Hours between validation runs |
 | `/staging kill-switch on\|off <reason>` | Stop all staging automation |
 | `/staging rollback <reason>` | Reset staging to the LKG |
 | `/approve-revert <incident>` | Approve the proposed revert for an incident |

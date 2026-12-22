@@ -11,14 +11,15 @@ trigger: none
 pr: none
 
 schedules:
-# Hourly (validationIntervalHours = 1). For 2-4 hours change the hours field, for example '0 */2 * * *'.
-# The controller also skips runs inside the interval stored in the state (dashboard setting).
-- cron: '0 * * * *'
+# Every 6 hours (validationIntervalHours = 6): 03:30, 09:30, 15:30 and 21:30 IST. A run takes about 5 hours, so 6 hours
+# never queues runs; the 03:30 run follows the 03:00 sync from main and gives the 08:00 promotion a fresh LKG.
+# For 1-4 hours change the hours field (for example '0 */4 * * *') and set validationIntervalHours to match.
+- cron: '0 4,10,16,22 * * *'
   displayName: Staging validation
   branches:
     include:
     - staging/agentic_signoff
-  # Run every hour even without new commits: a run skipped while another held the lock must not leave the head
+  # Run every slot even without new commits: a run skipped while another held the lock must not leave the head
   # unvalidated until the next push. validation-plan still skips a head that was already validated.
   always: true
 
@@ -40,10 +41,10 @@ parameters:
   type: boolean
   default: false
 - name: validationIntervalHours
-  displayName: 'Validation interval in hours (1-4; the cron above must match)'
+  displayName: 'Validation interval in hours (1-4 or 6; the cron above must match)'
   type: number
-  default: 1
-  values: [1, 2, 3, 4]
+  default: 6
+  values: [1, 2, 3, 4, 6]
 - name: arm64TestsEnabled
   displayName: 'Also run arm64 tests (off: arm64 is build-only, as in main; LKG never needs arm64 tests)'
   type: boolean

@@ -12,6 +12,7 @@ from agentstaging.promotion import (  # noqa: E402
     on_promotion_failure,
     render_pr_body,
     should_cut,
+    working_days_since,
 )
 
 OWNERS = {"schedules": {"promotionIst": "08:00"}}
@@ -55,6 +56,25 @@ class ShouldCutTests(unittest.TestCase):
         now = utc("2026-12-11T06:00")
         ok, _ = should_cut(PipelineState(), LKG, None, now, OWNERS, last_cut_at=utc("2026-12-11T02:30"), recut=True)
         self.assertTrue(ok)
+
+    def test_skips_while_frozen_on_weekends_and_for_an_lkg_already_cut(self):
+        friday = utc("2026-12-11T03:00")
+        ok, reason = should_cut(PipelineState(frozen=True), LKG, None, friday, OWNERS)
+        self.assertEqual((ok, "frozen" in reason), (False, True))
+        ok, reason = should_cut(PipelineState(), LKG, None, utc("2026-12-12T03:00"), OWNERS)
+        self.assertEqual((ok, "weekend" in reason), (False, True))
+        # A closed (stale) promotion already used this LKG: re-cutting it fails on the existing branch.
+        ok, reason = should_cut(PipelineState(), LKG, None, friday, OWNERS, cut_shas={"abc123"})
+        self.assertEqual((ok, "already cut" in reason), (False, True))
+        self.assertTrue(should_cut(PipelineState(), LKG, None, friday, OWNERS, cut_shas={"abc123"}, recut=True)[0])
+
+
+class StaleTests(unittest.TestCase):
+    def test_working_days_skip_weekends(self):
+        # Thu 10 Dec -> Mon 14 Dec IST: Fri and Mon are 2 working days.
+        self.assertEqual(working_days_since(utc("2026-12-10T05:00"), utc("2026-12-14T05:00")), 2)
+        self.assertEqual(working_days_since(utc("2026-12-10T05:00"), utc("2026-12-15T05:00")), 3)
+        self.assertEqual(working_days_since(None, utc("2026-12-15T05:00")), 0)
 
 
 class ManifestTests(unittest.TestCase):

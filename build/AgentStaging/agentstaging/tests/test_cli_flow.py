@@ -3,6 +3,7 @@
 import io
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 import subprocess
 import sys
@@ -607,6 +608,26 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("culprits changed", out)
         branch.assert_not_called()
+
+    def test_sync_is_skipped_while_frozen(self):
+        self.store.update("state", "pipeline", lambda v: dict(v, frozen=True))
+        with mock.patch.object(cli, "_git") as run_git:
+            code, out = self.cli("sync-main")
+        self.assertEqual(code, 0)
+        self.assertIn("frozen", out)
+        run_git.assert_not_called()
+
+    def test_stale_promotion_alerts_once_per_day(self):
+        self.store.update("state", "pipeline", lambda v: dict(v, frozen=True))
+        self.store.create("lkg", "old", {"sha": "a" * 40, "tag": "staging-lkg/20261208-0100", "runId": "1",
+                                         "createdAt": "2026-12-08T01:00:00Z"})
+        # Tue 15 Dec 2026 09:00 IST: Wed, Thu, Fri, Mon and Tue are 5 working days after the LKG.
+        with mock.patch.object(cli, "now_utc", return_value=datetime(2026, 12, 15, 3, 30, tzinfo=timezone.utc)):
+            self.cli("promotion-cut")
+            self.cli("promotion-cut")
+        alerts = [c for c in self.teams.calls if c[0] == "post_card"]
+        self.assertEqual(len(alerts), 1)
+        self.assertIn("5 working days", json.dumps(alerts[0][1]))
 
     def test_replayed_actions_keep_an_operator_resume(self):
         from agentstaging.executor import Executor

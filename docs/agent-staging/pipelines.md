@@ -10,10 +10,10 @@ path (`/build/AzurePipelinesTemplates/...`).
 
 | Pipeline (file) | Trigger | Purpose |
 | --- | --- | --- |
-| `WinUI-Staging-Validation` | Hourly cron on `staging/agentic_signoff`, `always: true` (the plan skips an already-validated head) | Plan, Build (x64fre, arm64fre), BVT, change-specific tests, Finish (WI-34) |
+| `WinUI-Staging-Validation` | `0 4,10,16,22 * * *` (every 6 hours: 03:30, 09:30, 15:30, 21:30 IST) on `staging/agentic_signoff`, `always: true` (the plan skips an already-validated head) | Plan, Build (x64fre, arm64fre), BVT, change-specific tests, Finish (WI-34) |
 | `WinUI-Staging-ShadowBvt` | `0 2,10,18 * * *` on `staging/agentic_signoff` | Phase-0 shadow BVT: builds x64fre and arm64fre, BVT on x64fre, no state writes (WI-39) |
-| `WinUI-Staging-SyncMain` | `30 21 * * *` (03:00 IST) on `staging/agentic_signoff` | `agentstaging sync-main`: merge `main` into staging; skips when `main` is unchanged (WI-40) |
-| `WinUI-Staging-Promotion` | `30 2 * * *` (08:00 IST) on `staging/agentic_signoff` | `agentstaging promotion-cut` from the newest promotable LKG (WI-49) |
+| `WinUI-Staging-SyncMain` | `30 21 * * *` (03:00 IST) on `staging/agentic_signoff` | `agentstaging sync-main`: merge `main` into staging; skips when `main` is unchanged or staging is frozen (WI-40) |
+| `WinUI-Staging-Promotion` | `30 2 * * 1-5` (weekdays 08:00 IST) on `staging/agentic_signoff` | `agentstaging promotion-cut` from the newest promotable LKG; skips while staging is frozen, when that LKG was already cut, or while a promotion PR is open; alerts the pipeline owner after 3 working days without a promotion (WI-49) |
 | `WinUI-Staging-PromotionMonitor` | `*/10 * * * *` on `staging/agentic_signoff` | `agentstaging process-requests` (approved operator commands), then `promotion-monitor` (WI-52b) |
 | `WinUI-Staging-Culprit` | Queued by agentstaging | `rank-suspects` (deterministic, in-repo), `probe-plan`, queues probe runs (WI-44) |
 | `WinUI-Staging-Probe` | Queued by the culprit pipeline, on the staging head | Builds one staging commit (the `sha` parameter) on the failing architecture with the current pipeline, runs the failing tests, `probe-record` (WI-44) |
@@ -50,7 +50,7 @@ Parameters:
 | --- | --- | --- |
 | `mode` | `scheduled` | `verify-branch`: queued on a revert branch; Build + BVT only, `--dry-run` state writes and `--force`, no LKG, posts GitHub commit status `staging-verify-branch` with the Gatekeeper token |
 | `force` | `false` | Passes `--force` to `validation-plan` |
-| `validationIntervalHours` | `1` | 1 to 4. Exported as `AGENT_STAGING_VALIDATION_INTERVAL_HOURS`. The cron is hourly; for 2-4 hours edit the cron hours field (for example `0 */2 * * *`). The controller also honors the interval stored in the state |
+| `validationIntervalHours` | `6` | 1 to 4 or 6. Exported as `AGENT_STAGING_VALIDATION_INTERVAL_HOURS`. The cron runs every 6 hours (a run takes about 5 hours); for 1 to 4 hours edit the cron hours field (for example `0 */4 * * *`) |
 | `arm64TestsEnabled` | `false` | arm64 is build-only, as in `main`. `true` also runs the BVT on arm64 (needs a Win11-25H2 arm64 image, WI-36); LKG and the run result never require arm64 tests |
 | `arm64Win11_25H2Image` | `Win11-25H2-pro-arm64` | `ImageOverride` demand for the arm64 test jobs in `WinDevPool-Arm64` (placeholder name until WI-36) |
 | `runRepoChecks` | `true` | Run RegenCheck (whitespace-only differences are ignored) |

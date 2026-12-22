@@ -591,6 +591,10 @@ def cmd_lkg(args):
 def cmd_sync_main(args):
     from . import notify
 
+    if load_state(_store(args)).frozen:
+        # A sync adds commits to a red window and makes recovery and culprit search harder; resume after a green run.
+        print(f"{STAGING_BRANCH} is frozen; skipping the sync from {MAIN_BRANCH}")
+        return 0
     _git("fetch", "--quiet", "origin", MAIN_BRANCH, STAGING_BRANCH)
     behind = _git("rev-list", "--count", f"origin/{STAGING_BRANCH}..origin/{MAIN_BRANCH}").strip()
     if behind == "0":
@@ -669,6 +673,28 @@ def github_login(github):
         return ""
 
 
+PROMOTION_STALE_WORKING_DAYS = 3
+
+
+def _alert_if_promotion_stale(args, store, state, merged, records, now, reason):
+    """Notify the pipeline owner once per IST day when nothing reached main for PROMOTION_STALE_WORKING_DAYS
+    working days (since the last merged promotion, or the first LKG before any promotion)."""
+    from . import promotion
+
+    since = merged[-1].get("mergedAt") if merged else min((r.createdAt for r in records if r.createdAt), default="")
+    days = promotion.working_days_since(since or None, now)
+    today = now.astimezone(promotion.IST).date().isoformat()
+    if days < PROMOTION_STALE_WORKING_DAYS or state.promotionStaleNotifiedOn == today:
+        return
+    executor = _executor(args, store, now=now)
+    executor.run([{"type": "notify", "stage": "promotion-stale", "recipients": ["pipeline-owner"],
+                   "title": f"No promotion to {MAIN_BRANCH} for {days} working days",
+                   "body": f"Nothing has been promoted from {STAGING_BRANCH} to {MAIN_BRANCH} for {days} working "
+                           f"days. Today's cut was skipped: {reason}."}])
+    if not args.dry_run:
+        store.update("state", "pipeline", lambda v: dict(v, promotionStaleNotifiedOn=today), default={})
+
+
 def cmd_promotion_cut(args):
     from . import lkg, promotion
 
@@ -684,11 +710,13 @@ def cmd_promotion_cut(args):
     last = merged[-1].get("lkgSha", "") if merged else ""
     last_cut = max((v.get("openedAt", "") for _, v in promotions), default="")
     recut_keys = [k for k, v in promotions if v.get("recutRequested") and not v.get("recutDone")]
+    cut_shas = {v.get("lkgSha") for _, v in promotions if v.get("lkgSha")}
     ok, reason = promotion.should_cut(state, latest, open_promotions[0] if open_promotions else None, now,
                                       config.load_owners(), last_promoted_sha=last, last_cut_at=last_cut or None,
-                                      recut=bool(recut_keys))
+                                      recut=bool(recut_keys), cut_shas=cut_shas)
     print(f"promotion cut: {ok} ({reason})")
     if not ok:
+        _alert_if_promotion_stale(args, store, state, merged, records, now, reason)
         return 0
     _git("fetch", "--quiet", "origin", MAIN_BRANCH, STAGING_BRANCH)
     base = _git("merge-base", f"origin/{MAIN_BRANCH}", latest.sha).strip()
