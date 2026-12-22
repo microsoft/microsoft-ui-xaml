@@ -39,5 +39,10 @@
             <ComboBoxItem Content="Item 3"/>
         </ComboBox>
 
+        <TextBlock Text="ComboBox with a two-way x:Bind to an enum property:" Margin="0,20,0,0"/>
+        <ComboBox x:Name="EnumComboBox"
+            ItemsSource="{x:Bind Options}"
+            SelectedItem="{x:Bind SelectedOption, Mode=TwoWay}"/>
+
     </StackPanel>
 </local:TestPage>
