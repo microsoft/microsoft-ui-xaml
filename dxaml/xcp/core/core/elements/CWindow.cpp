@@ -86,7 +86,8 @@ _Check_return_ HRESULT CWindow::SetValue(_In_ const SetValueParams& args)
             IFC_RETURN(DirectUI::DXamlCore::GetCurrent()->GetPeer<DirectUI::Window>(this, &window));
             IFCPTR_RETURN(window);
 
-            const BOOLEAN value = args.m_value.AsBool() ? TRUE : FALSE;
+            bool value = false;
+            IFC_RETURN(args.m_value.GetBool(value));
             IFC_RETURN(window->put_HasTransparentBackground(value));
         }
         return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP
