@@ -43,6 +43,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(VerifyCaretStaysInDisplayedTextNextToInlineObjects)
+                TEST_METHOD_PROPERTY(L"Description", L"When MaxLines hides the text after an inline object, or the object itself, Right, Ctrl+Right and Ctrl+End don't leave the displayed text, and with Shift they don't select the hidden text, as next to plain text. From the end of the displayed text, Left and Ctrl+Left stop before the object. Text that a RichTextBlockOverflow displays stays reachable.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(VerifyRightArrowTreatsCrLfInClusteredLineAsOneStep)
                 TEST_METHOD_PROPERTY(L"Description", L"Right/Left move the caret over each accent cluster and over a CR LF line break in one step, and Down/Up move between the lines of a CR LF line break and of a LineBreak element.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

@@ -82,6 +82,28 @@ namespace
         return position;
     }
 
+    // Moves next to an object, to 'edge' or past the tags beyond it in the given direction. As for the text range step, a
+    // stop has to be an insertion position, which a position past the displayed text, as with MaxLines, is not. Returns
+    // false, without moving, if there is none.
+    bool TryMoveToObjectEdge(_In_ ITextContainer* textContainer, uint32_t edge, bool isForward, _Inout_ CPlainTextPosition* plainTextPosition)
+    {
+        for (uint32_t stop = SkipTags(textContainer, edge, isForward);; isForward ? stop-- : stop++)
+        {
+            const CPlainTextPosition position(textContainer, stop, LineForwardCharacterForward);
+            bool isAtInsertionPosition = false;
+            IFCFAILFAST(position.IsAtInsertionPosition(&isAtInsertionPosition));
+            if (isAtInsertionPosition)
+            {
+                *plainTextPosition = position;
+                return true;
+            }
+            if (stop == edge)
+            {
+                return false;
+            }
+        }
+    }
+
     // One caret step by character. The text range step skips positions that hold no text, and an InlineUIContainer's
     // two positions hold none, so next to an object it jumps over the object and the character after it. The caret
     // counts the object as one character instead. UI Automation keeps the text range step.
@@ -100,14 +122,15 @@ namespace
         if (next == PositionKind::ObjectStart || next == PositionKind::ObjectEnd)
         {
             const uint32_t distance = next == (isForward ? PositionKind::ObjectStart : PositionKind::ObjectEnd) ? 2 : 1;
-            const uint32_t stop = isForward ? SkipTags(textContainer, edge + distance, true) : SkipTags(textContainer, edge - distance, false);
-            *moveCount = 1;
-            *plainTextPosition = CPlainTextPosition(textContainer, stop, LineForwardCharacterForward);
-            return S_OK;
+            if (TryMoveToObjectEdge(textContainer, isForward ? edge + distance : edge - distance, isForward, plainTextPosition))
+            {
+                *moveCount = 1;
+                return S_OK;
+            }
         }
 
-        // Otherwise the step stops before the first object it would jump over, or goes over it if only tags and a
-        // paragraph start came first.
+        // Otherwise the step stops before the first displayed object it would jump over, or goes over it if only tags and
+        // a paragraph start came first.
         IFCFAILFAST(CTextRangeAdapter::MoveByCharacter(count, moveCount, plainTextPosition));
         uint32_t newOffset;
         IFCFAILFAST(plainTextPosition->GetOffset(&newOffset));
@@ -120,10 +143,16 @@ namespace
                 : GetPositionKind(textContainer, isForward ? position : position - 1);
             if (kind == (isForward ? PositionKind::ObjectStart : PositionKind::ObjectEnd))
             {
-                const uint32_t stop = passedText ? SkipTags(textContainer, position, !isForward)
-                    : isForward ? SkipTags(textContainer, position + 2, true) : SkipTags(textContainer, position - 2, false);
-                *plainTextPosition = CPlainTextPosition(textContainer, stop, LineForwardCharacterForward);
-                return S_OK;
+                if (!isForward && position - 1 == newOffset)
+                {
+                    // The displayed text ends with this object, between its two tags. End stops there too, after the object.
+                    return S_OK;
+                }
+                if ((passedText && TryMoveToObjectEdge(textContainer, position, !isForward, plainTextPosition)) ||
+                    TryMoveToObjectEdge(textContainer, isForward ? position + 2 : position - 2, isForward, plainTextPosition))
+                {
+                    return S_OK;
+                }
             }
             passedText = passedText || (kind != PositionKind::Tag && kind != PositionKind::LineBreakStart && kind != PositionKind::Barrier);
         }
@@ -171,6 +200,21 @@ _Check_return_ HRESULT TextNavigationHelper::MoveByWord(
             kind = GetPositionKind(textContainer, ++position);
         }
         *plainTextPosition = CPlainTextPosition(textContainer, position, LineForwardCharacterForward);
+
+        // Past the displayed text, as with MaxLines, move back to the last displayed position, as after a word below, but
+        // not back over the object when the caret is already past it.
+        bool isAtInsertionPosition = false;
+        IFCFAILFAST(plainTextPosition->IsAtInsertionPosition(&isAtInsertionPosition));
+        if (!isAtInsertionPosition)
+        {
+            IFCFAILFAST(TextNavigationHelper::SkipHiddenCharacters(false /*isMoveForward*/, plainTextPosition));
+            uint32_t displayedOffset;
+            IFCFAILFAST(plainTextPosition->GetOffset(&displayedOffset));
+            if (displayedOffset < origOffset)
+            {
+                *plainTextPosition = origPosition;
+            }
+        }
         return S_OK;
     }
 
@@ -198,10 +242,12 @@ _Check_return_ HRESULT TextNavigationHelper::MoveByWord(
         {
             // When moving backward, check if the MoveByCharacter call went farther than MoveByWord, and if it did,
             // then move back over the character and try MoveByWord again, to move to the start of the word now
-            // that the hidden characters have been skipped by MoveByCharacter.
+            // that the hidden characters have been skipped by MoveByCharacter.  An inline object is a word of its own,
+            // so when MoveByCharacter went over one, the caret is at the start of the word already.
             uint32_t newOffsetByChar;
             IFCFAILFAST(plainTextPosition->GetOffset(&newOffsetByChar));
-            if (newOffsetByChar < newOffset)
+            SkipTags(textContainer, origOffset, false, &kind);
+            if (newOffsetByChar < newOffset && kind != PositionKind::ObjectStart && kind != PositionKind::ObjectEnd)
             {
                 IFCFAILFAST(MoveByCharacter(1, plainTextPosition));
                 IFCFAILFAST(CTextRangeAdapter::MoveByWord(count, &moveCount, plainTextPosition));
