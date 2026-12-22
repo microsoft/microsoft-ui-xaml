@@ -70,7 +70,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static void VerifySample((int Column, int Row)[] map, double size, double x, double y, int expectedColumn, int expectedRow)
         {
             int index = ColorSpectrumTestHooks.GetHsvValueIndexAtPosition(x, y, size, size, map.Length);
-            Verify.IsTrue(index >= 0 && index < map.Length, $"Index {index} for ({x}, {y}) at size {size} is inside the map");
+            bool isInsideMap = index >= 0 && index < map.Length;
+            Verify.IsTrue(isInsideMap, $"Index {index} for ({x}, {y}) at size {size} is inside the map");
+            if (!isInsideMap)
+            {
+                // A failed Verify doesn't throw here. Skip the lookup, so the remaining cases still run.
+                return;
+            }
+
             Verify.AreEqual(expectedColumn, map[index].Column, $"Column for ({x}, {y}) at size {size}");
             Verify.AreEqual(expectedRow, map[index].Row, $"Row for ({x}, {y}) at size {size}");
         }
