@@ -3135,6 +3135,32 @@ Entry c_typeEntries[] =
     },
     {
         /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.Label",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make_self<XamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.Label",
+                /* Arg 2 - BaseTypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.ContentControl",
+                /* Arg 3 - Activator func */ 
+                (std::function<winrt::IInspectable()>)[](){ return ActivateInstanceWithFactory<winrt::ILabelFactory>(L"Microsoft.UI.Xaml.Controls.Label"); },
+                /* Arg 4 - Populate properties func */ 
+                (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
+                {
+                    winrt::ILabelStatics statics = GetFactory<winrt::ILabelStatics>(L"Microsoft.UI.Xaml.Controls.Label");
+                    {
+                        xamlType.AddDPMember(L"Target", L"Microsoft.UI.Xaml.UIElement", statics.TargetProperty(), false /* isContent */);
+                    }
+
+                });
+
+            return static_cast<winrt::IXamlType>(*xamlType);
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
         L"Microsoft.UI.Xaml.Controls.LayoutPanel",
         /* Arg2 CreateXamlTypeCallback */ 
         []()
@@ -9357,6 +9383,7 @@ std::wstring_view c_knownNamespacePrefixes[] =
 #include "ItemContainer.properties.h"
 #include "ItemsRepeater.properties.h"
 #include "ItemsView.properties.h"
+#include "Label.properties.h"
 #include "LayoutPanel.properties.h"
 #include "LinedFlowLayout.properties.h"
 #include "MapControl.properties.h"
@@ -9467,6 +9494,7 @@ void ClearTypeProperties()
     ItemContainerProperties::ClearProperties();
     ItemsRepeaterProperties::ClearProperties();
     ItemsViewProperties::ClearProperties();
+    LabelProperties::ClearProperties();
     LayoutPanelProperties::ClearProperties();
     LinedFlowLayoutProperties::ClearProperties();
     MapControlProperties::ClearProperties();

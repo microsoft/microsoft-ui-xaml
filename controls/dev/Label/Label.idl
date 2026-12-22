@@ -1,0 +1,17 @@
+namespace MU_XC_NAMESPACE
+{
+
+[MUX_PREVIEW]
+[webhosthidden]
+[MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+[MUX_PROPERTY_CHANGED_CALLBACK_METHODNAME("OnPropertyChanged")]
+unsealed runtimeclass Label : Microsoft.UI.Xaml.Controls.ContentControl
+{
+    Label();
+
+    Microsoft.UI.Xaml.UIElement Target{ get; set; };
+
+    static Microsoft.UI.Xaml.DependencyProperty TargetProperty{ get; };
+}
+
+}

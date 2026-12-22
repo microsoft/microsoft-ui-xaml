@@ -70,5 +70,6 @@
     <Import Project="$(MSBuildThisFileDirectory)dev\TitleBar\TitleBar.vcxitems" Label="Shared" Condition="$(FeatureTitleBarEnabled) == 'true' Or $(FeatureTitleBarEnabled) == 'productOnly'" />
     <Import Project="$(MSBuildThisFileDirectory)dev\InkCanvas\InkCanvas.vcxitems" Label="Shared" Condition="$(FeatureInkCanvasEnabled) == 'true' Or $(FeatureInkCanvasEnabled) == 'productOnly'" />
     <Import Project="$(MSBuildThisFileDirectory)dev\InkToolbar\InkToolbar.vcxitems" Label="Shared" Condition="$(FeatureInkToolbarEnabled) == 'true' Or $(FeatureInkToolbarEnabled) == 'productOnly'" />
+    <Import Project="$(MSBuildThisFileDirectory)dev\Label\Label.vcxitems" Label="Shared" Condition="$(FeatureLabelEnabled) == 'true' Or $(FeatureLabelEnabled) == 'productOnly'" />
   </ImportGroup>
 </Project>

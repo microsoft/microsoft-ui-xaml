@@ -1,0 +1,88 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<ResourceDictionary xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:Microsoft.UI.Xaml.Controls" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Default">
+      <StaticResource x:Key="LabelForeground" ResourceKey="TextFillColorPrimaryBrush" />
+      <StaticResource x:Key="LabelForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
+      <StaticResource x:Key="LabelBackground" ResourceKey="ControlFillColorTransparentBrush" />
+      <StaticResource x:Key="LabelBorderBrush" ResourceKey="ControlFillColorTransparentBrush" />
+      <Thickness x:Key="LabelPadding">0</Thickness>
+      <Thickness x:Key="LabelBorderThickness">0</Thickness>
+      <CornerRadius x:Key="LabelCornerRadius">0</CornerRadius>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Light">
+      <StaticResource x:Key="LabelForeground" ResourceKey="TextFillColorPrimaryBrush" />
+      <StaticResource x:Key="LabelForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
+      <StaticResource x:Key="LabelBackground" ResourceKey="ControlFillColorTransparentBrush" />
+      <StaticResource x:Key="LabelBorderBrush" ResourceKey="ControlFillColorTransparentBrush" />
+      <Thickness x:Key="LabelPadding">0</Thickness>
+      <Thickness x:Key="LabelBorderThickness">0</Thickness>
+      <CornerRadius x:Key="LabelCornerRadius">0</CornerRadius>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="HighContrast">
+      <StaticResource x:Key="LabelForeground" ResourceKey="SystemControlForegroundBaseHighBrush" />
+      <StaticResource x:Key="LabelForegroundDisabled" ResourceKey="SystemControlDisabledBaseMediumLowBrush" />
+      <StaticResource x:Key="LabelBackground" ResourceKey="SystemControlTransparentBrush" />
+      <StaticResource x:Key="LabelBorderBrush" ResourceKey="SystemControlTransparentBrush" />
+      <Thickness x:Key="LabelPadding">0</Thickness>
+      <Thickness x:Key="LabelBorderThickness">0</Thickness>
+      <CornerRadius x:Key="LabelCornerRadius">0</CornerRadius>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+  <Style x:Key="DefaultLabelStyle" TargetType="controls:Label">
+    <Setter Property="Foreground" Value="{ThemeResource LabelForeground}" />
+    <Setter Property="Background" Value="{ThemeResource LabelBackground}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource LabelBorderBrush}" />
+    <Setter Property="BorderThickness" Value="{ThemeResource LabelBorderThickness}" />
+    <Setter Property="Padding" Value="{ThemeResource LabelPadding}" />
+    <Setter Property="CornerRadius" Value="{ThemeResource LabelCornerRadius}" />
+    <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
+    <Setter Property="FontSize" Value="{ThemeResource ControlContentThemeFontSize}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="controls:Label">
+          <Grid x:Name="RootGrid"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+            <VisualStateManager.VisualStateGroups>
+              <VisualStateGroup x:Name="CommonStates">
+                <VisualState x:Name="Normal" />
+                <VisualState x:Name="Disabled">
+                  <VisualState.Setters>
+                    <Setter Target="AccessTextBlock.Foreground" Value="{ThemeResource LabelForegroundDisabled}" />
+                    <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource LabelForegroundDisabled}" />
+                  </VisualState.Setters>
+                </VisualState>
+              </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <TextBlock x:Name="AccessTextBlock"
+                       Foreground="{TemplateBinding Foreground}"
+                       FontFamily="{TemplateBinding FontFamily}"
+                       FontSize="{TemplateBinding FontSize}"
+                       FontWeight="{TemplateBinding FontWeight}"
+                       FontStyle="{TemplateBinding FontStyle}"
+                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                       Visibility="Collapsed" />
+            <ContentPresenter x:Name="ContentPresenter"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
+                              ContentTransitions="{TemplateBinding ContentTransitions}"
+                              Foreground="{TemplateBinding Foreground}"
+                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+</ResourceDictionary>
