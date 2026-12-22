@@ -26,12 +26,12 @@ parameters:
 
 jobs:
 - job: ${{ parameters.runTestJobName }}
-  # Instrumenting the product DLL(s) adds several minutes, so give the coverage flow more
-  # headroom. Every other caller keeps the existing 60-minute timeout.
+  # Include headroom for cold pulls when WindowsContainerImage is pinned to an un-precached digest
+  # (Initialize containers alone can take ~50-60 minutes before job steps start).
   ${{ if eq(parameters.collectCodeCoverage, true) }}:
-    timeoutInMinutes: 90
+    timeoutInMinutes: 150
   ${{ else }}:
-    timeoutInMinutes: 60
+    timeoutInMinutes: 120
   dependsOn: ${{ parameters.dependsOn }}
   condition: not(failed())
   pool:
