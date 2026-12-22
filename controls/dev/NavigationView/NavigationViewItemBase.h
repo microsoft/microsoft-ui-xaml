@@ -84,7 +84,8 @@ public:
     bool IsInNavigationViewOwnedRepeater() const { return m_isInNavigationViewOwnedRepeater; };
 
     void IsSelectedSetForCurrentItem(bool isSelectedSetForCurrentItem) { m_isSelectedSetForCurrentItem = isSelectedSetForCurrentItem; };
-    bool IsSelectedSetForCurrentItem() const { return m_isSelectedSetForCurrentItem; };
+    // Also true if IsSelected has a {Binding}.
+    bool IsSelectedSetForCurrentItem() const;
 
 protected:
 

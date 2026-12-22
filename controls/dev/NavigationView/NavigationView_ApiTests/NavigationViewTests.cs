@@ -14,6 +14,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Markup;
@@ -7661,25 +7662,35 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         private NavigationView SetupCompiledTemplateNavigationView(string templateKey, ObservableCollection<CompiledTemplateItem> items)
         {
-            NavigationView navView = null;
+            return SetupCompiledTemplateNavigationViews(templateKey, items)[0];
+        }
+
+        private NavigationView[] SetupCompiledTemplateNavigationViews(string templateKey, params ObservableCollection<CompiledTemplateItem>[] itemsSources)
+        {
+            NavigationView[] navViews = null;
             RunOnUIThread.Execute(() =>
             {
                 var page = new MUXControlsTestApp.NavigationViewCompiledTemplatesPage();
-                navView = new NavigationView {
+                var panel = new StackPanel { Orientation = Orientation.Horizontal };
+                navViews = Array.ConvertAll(itemsSources, items => new NavigationView {
                     PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
                     IsSettingsVisible = false,
-                    Width = 800,
+                    Width = 800.0 / itemsSources.Length,
                     Height = 460,
                     Content = new Grid { Height = 600 },
                     MenuItemsSource = items,
                     MenuItemTemplate = (DataTemplate)page.Resources[templateKey]
-                };
-                page.Content = navView;
+                });
+                foreach (var navView in navViews)
+                {
+                    panel.Children.Add(navView);
+                }
+                page.Content = panel;
                 Content = page;
                 Content.UpdateLayout();
             });
             IdleSynchronizer.Wait();
-            return navView;
+            return navViews;
         }
 
         [TestMethod]
@@ -7750,14 +7761,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             // A removed selected item leaves IsSelected=true on its container, and the next item reuses that container. If the template
             // doesn't bind IsSelected, the old value must go. If it binds it TwoWay, the new item's value must win, also when it is
             // equal to the old one or when x:Phase sets it only after the container is prepared, and neither item may be written to.
-            foreach (var (templateKey, newItemIsSelected) in new[] {
-                ("UnboundIsSelectedTemplate", false),
-                ("PhasedUnboundIsSelectedTemplate", false),
-                ("TwoWayIsSelectedTemplate", true),
-                ("TwoWayIsSelectedTemplate", false),
-                ("PhasedTwoWayIsSelectedTemplate", true) })
+            // The same goes for a TwoWay {Binding} that the app adds between two phases, for example in a Loaded handler.
+            foreach (var (templateKey, newItemIsSelected, bindInCode) in new[] {
+                ("UnboundIsSelectedTemplate", false, false),
+                ("PhasedUnboundIsSelectedTemplate", false, false),
+                ("PhasedUnboundIsSelectedTemplate", true, true),
+                ("TwoWayIsSelectedTemplate", true, false),
+                ("TwoWayIsSelectedTemplate", false, false),
+                ("PhasedTwoWayIsSelectedTemplate", true, false) })
             {
-                var step = $"{templateKey}, new item IsSelected={newItemIsSelected}";
+                var step = $"{templateKey}, new item IsSelected={newItemIsSelected}, bindInCode={bindInCode}";
                 var isBound = !templateKey.Contains("Unbound");
                 var removedItem = new CompiledTemplateItem("Removed");
                 var newItem = new CompiledTemplateItem("New") { IsSelected = newItemIsSelected };
@@ -7777,6 +7790,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     items.RemoveAt(1);
                     items.Add(newItem);
                     Verify.IsNull(navView.SelectedItem, $"{step}: Precondition: removing the selected item clears the selection.");
+
+                    if (bindInCode)
+                    {
+                        Content.UpdateLayout();
+                        container.SetBinding(NavigationViewItemBase.IsSelectedProperty,
+                            new Binding { Source = newItem, Path = new PropertyPath("IsSelected"), Mode = BindingMode.TwoWay });
+                    }
                 });
                 IdleSynchronizer.Wait();
 
@@ -7788,6 +7808,56 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(0, itemWrites, $"{step}: No item's IsSelected should be changed.");
                 });
             }
+        }
+
+        [TestMethod]
+        public void VerifyPhasedContainerReusedByOtherNavigationViewKeepsIsSelected()
+        {
+            // Two NavigationViews with the same template also share its recycled containers. The first one prepares a container that still
+            // has IsSelected=true from a removed item, and will reset it after the phases. Before that, the second one reuses the container
+            // for its selected item. IsSelected is right for that item, so it must stay.
+            var removedItem = new CompiledTemplateItem("Removed");
+            var newItem = new CompiledTemplateItem("New");
+            var selectedItem = new CompiledTemplateItem("Selected");
+            var items = new ObservableCollection<CompiledTemplateItem> { new CompiledTemplateItem("Other"), removedItem };
+            var otherItems = new ObservableCollection<CompiledTemplateItem> { selectedItem };
+            var navViews = SetupCompiledTemplateNavigationViews("PhasedUnboundIsSelectedTemplate", items, otherItems);
+            NavigationViewItem container = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                navViews[0].SelectedItem = removedItem;
+                navViews[1].SelectedItem = selectedItem;
+            });
+            // The first switch to Top loads the repeater there, which sets IsSelected again. The switch below must not do that.
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left })
+            {
+                RunOnUIThread.Execute(() => navViews[1].PaneDisplayMode = mode);
+                WaitForSelectionIndicatorAnimation();
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                container = navViews[0].ContainerFromMenuItem(removedItem) as NavigationViewItem;
+                items.RemoveAt(1);
+                items.Add(newItem);
+                Content.UpdateLayout();
+                Verify.IsNotNull(container, "Precondition: the removed item was realized.");
+                Verify.AreEqual(container, navViews[0].ContainerFromMenuItem(newItem), "Precondition: the new item reuses the container.");
+
+                // The container that is recycled first is reused first. The switch lets the second NavigationView get a new container.
+                items.RemoveAt(1);
+                navViews[1].PaneDisplayMode = NavigationViewPaneDisplayMode.Top;
+                Content.UpdateLayout();
+                Verify.AreEqual(container, navViews[1].ContainerFromMenuItem(selectedItem), "Precondition: the other NavigationView reuses the container.");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(true, container?.IsSelected, "The container of the selected item should stay selected.");
+                Verify.AreEqual(selectedItem, navViews[1].SelectedItem, "The second NavigationView should keep its selected item.");
+            });
         }
 
         [TestMethod]
