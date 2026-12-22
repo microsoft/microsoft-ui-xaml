@@ -95,6 +95,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                         mismatchedApp.TryTerminateUnhealthyWindow(mismatchedTracked, waitForWindowClose: () => true),
                         "TryTerminateUnhealthyWindow must fail when the tracked process fails identity verification.");
                     Verify.IsFalse(mismatchedHelper.HasExited, "Identity-mismatched process must remain alive.");
+
+                    // 2b. Tracked handle whose PID is in excludedProcessIds (pre-existing instance) -> must leave process alive and return false.
+                    var excludedApp = CreateUnpackagedApplication(processName: "ping.exe");
+                    var excluded = new HashSet<uint> { mismatchedTracked.ProcessId };
+                    Verify.IsFalse(
+                        excludedApp.TryTerminateUnhealthyWindow(mismatchedTracked, waitForWindowClose: () => true, excludedProcessIds: excluded),
+                        "TryTerminateUnhealthyWindow must refuse to terminate a tracked process present in excludedProcessIds.");
+                    Verify.IsFalse(mismatchedHelper.HasExited, "Pre-existing excluded tracked process must remain alive.");
                 }
                 CleanupHelperProcess(mismatchedHelper);
                 mismatchedHelper = null;
