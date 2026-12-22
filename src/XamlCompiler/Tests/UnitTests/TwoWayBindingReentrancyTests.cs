@@ -1728,7 +1728,7 @@ int main()
                 {
                     try
                     {
-                        process.Kill();
+                        process.Kill(entireProcessTree: true);
                     }
                     catch (InvalidOperationException)
                     {
