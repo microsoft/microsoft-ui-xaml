@@ -275,6 +275,19 @@ void TreeView::OnPropertyChanged(const winrt::DependencyPropertyChangedEventArgs
                 }
             }
         }
+
+        UpdateSelectedValue();
+    }
+    else if (property == s_SelectedValuePathProperty)
+    {
+        UpdateSelectedValue();
+    }
+    else if (property == s_SelectedValueProperty)
+    {
+        if (!m_isUpdatingSelectedValue)
+        {
+            SelectItemByValue(args.NewValue());
+        }
     }
 }
 
@@ -621,4 +634,155 @@ winrt::TreeViewNode TreeView::GetAssociatedNodeImpl(winrt::IInspectable const& i
         }
     }
     return nullptr;
+}
+
+void TreeView::UpdateSelectedValue()
+{
+    if (m_isUpdatingSelectedValue)
+    {
+        return;
+    }
+
+    m_isUpdatingSelectedValue = true;
+    auto resetGuard = gsl::finally([this]()
+    {
+        m_isUpdatingSelectedValue = false;
+    });
+
+    const auto newValue = EvaluateSelectedValuePath(SelectedItem(), SelectedValuePath());
+    if (!AreValuesEqual(SelectedValue(), newValue))
+    {
+        SelectedValue(newValue);
+    }
+}
+
+void TreeView::SelectItemByValue(winrt::IInspectable const& targetValue)
+{
+    if (!targetValue)
+    {
+        if (SelectedItem() != nullptr)
+        {
+            SelectedItem(nullptr);
+        }
+        return;
+    }
+
+    const auto matchingItem = FindItemByValue(m_rootNode.get(), targetValue, SelectedValuePath());
+    if (matchingItem && SelectedItem() != matchingItem)
+    {
+        SelectedItem(matchingItem);
+    }
+}
+
+winrt::IInspectable TreeView::EvaluateSelectedValuePath(winrt::IInspectable const& item, winrt::hstring const& path) const
+{
+    if (!item)
+    {
+        return nullptr;
+    }
+
+    if (path.empty())
+    {
+        return item;
+    }
+
+    winrt::Border bindingTarget;
+    winrt::Binding binding;
+    binding.Source(item);
+    binding.Path(winrt::PropertyPath(path));
+    binding.Mode(winrt::BindingMode::OneTime);
+
+    winrt::BindingOperations::SetBinding(bindingTarget, winrt::FrameworkElement::TagProperty(), binding);
+    auto value = bindingTarget.Tag();
+    bindingTarget.ClearValue(winrt::FrameworkElement::TagProperty());
+    return value;
+}
+
+winrt::IInspectable TreeView::FindItemByValue(
+    winrt::TreeViewNode const& node,
+    winrt::IInspectable const& targetValue,
+    winrt::hstring const& path) const
+{
+    if (!node)
+    {
+        return nullptr;
+    }
+
+    const auto listControl = ListControl();
+    const bool isContentMode = listControl && listControl->IsContentMode();
+    if (node != m_rootNode.get())
+    {
+        const auto item = isContentMode ? node.Content() : static_cast<winrt::IInspectable>(node);
+        if (item)
+        {
+            const auto candidateValue = EvaluateSelectedValuePath(item, path);
+            if (AreValuesEqual(candidateValue, targetValue))
+            {
+                return item;
+            }
+        }
+    }
+
+    for (auto const& childNode : node.Children())
+    {
+        if (auto match = FindItemByValue(childNode, targetValue, path))
+        {
+            return match;
+        }
+    }
+
+    return nullptr;
+}
+
+/* static */
+bool TreeView::AreValuesEqual(winrt::IInspectable const& lhs, winrt::IInspectable const& rhs)
+{
+    if (lhs == rhs)
+    {
+        return true;
+    }
+
+    if (!lhs || !rhs)
+    {
+        return false;
+    }
+
+    const auto lhsProp = lhs.try_as<winrt::IPropertyValue>();
+    const auto rhsProp = rhs.try_as<winrt::IPropertyValue>();
+    if (!lhsProp || !rhsProp || lhsProp.Type() != rhsProp.Type())
+    {
+        return false;
+    }
+
+    switch (lhsProp.Type())
+    {
+    case winrt::PropertyType::String:
+        return lhsProp.GetString() == rhsProp.GetString();
+    case winrt::PropertyType::Int32:
+        return lhsProp.GetInt32() == rhsProp.GetInt32();
+    case winrt::PropertyType::UInt32:
+        return lhsProp.GetUInt32() == rhsProp.GetUInt32();
+    case winrt::PropertyType::Int64:
+        return lhsProp.GetInt64() == rhsProp.GetInt64();
+    case winrt::PropertyType::UInt64:
+        return lhsProp.GetUInt64() == rhsProp.GetUInt64();
+    case winrt::PropertyType::Int16:
+        return lhsProp.GetInt16() == rhsProp.GetInt16();
+    case winrt::PropertyType::UInt16:
+        return lhsProp.GetUInt16() == rhsProp.GetUInt16();
+    case winrt::PropertyType::UInt8:
+        return lhsProp.GetUInt8() == rhsProp.GetUInt8();
+    case winrt::PropertyType::Single:
+        return lhsProp.GetSingle() == rhsProp.GetSingle();
+    case winrt::PropertyType::Double:
+        return lhsProp.GetDouble() == rhsProp.GetDouble();
+    case winrt::PropertyType::Boolean:
+        return lhsProp.GetBoolean() == rhsProp.GetBoolean();
+    case winrt::PropertyType::Guid:
+        return lhsProp.GetGuid() == rhsProp.GetGuid();
+    case winrt::PropertyType::Char16:
+        return lhsProp.GetChar16() == rhsProp.GetChar16();
+    default:
+        return false;
+    }
 }

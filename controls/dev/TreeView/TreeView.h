@@ -63,6 +63,11 @@ private:
     void OnItemsAdded(int index, int count);
     void OnItemsRemoved(int index, int count);
     winrt::TreeViewNode GetAssociatedNodeImpl(winrt::IInspectable const& item, winrt::TreeViewNode const& node);
+    void UpdateSelectedValue();
+    void SelectItemByValue(winrt::IInspectable const& targetValue);
+    winrt::IInspectable EvaluateSelectedValuePath(winrt::IInspectable const& item, winrt::hstring const& path) const;
+    winrt::IInspectable FindItemByValue(winrt::TreeViewNode const& node, winrt::IInspectable const& targetValue, winrt::hstring const& path) const;
+    static bool AreValuesEqual(winrt::IInspectable const& lhs, winrt::IInspectable const& rhs);
 
 public:
     // IFrameworkElementOverrides
@@ -85,4 +90,5 @@ private:
 
     bool m_isSyncingSelection{ false };
     bool m_coalesceSelectionChange{ false };
+    bool m_isUpdatingSelectedValue{ false };
 };

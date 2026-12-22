@@ -22,6 +22,8 @@ GlobalDependencyProperty TreeViewProperties::s_ItemsSourceProperty{ nullptr };
 GlobalDependencyProperty TreeViewProperties::s_ItemTemplateProperty{ nullptr };
 GlobalDependencyProperty TreeViewProperties::s_ItemTemplateSelectorProperty{ nullptr };
 GlobalDependencyProperty TreeViewProperties::s_SelectedItemProperty{ nullptr };
+GlobalDependencyProperty TreeViewProperties::s_SelectedValueProperty{ nullptr };
+GlobalDependencyProperty TreeViewProperties::s_SelectedValuePathProperty{ nullptr };
 GlobalDependencyProperty TreeViewProperties::s_SelectionModeProperty{ nullptr };
 
 TreeViewProperties::TreeViewProperties()
@@ -136,6 +138,28 @@ void TreeViewProperties::EnsureProperties()
                 ValueHelper<winrt::IInspectable>::BoxedDefaultValue(),
                 winrt::PropertyChangedCallback(&OnSelectedItemPropertyChanged));
     }
+    if (!s_SelectedValueProperty)
+    {
+        s_SelectedValueProperty =
+            InitializeDependencyProperty(
+                L"SelectedValue",
+                winrt::name_of<winrt::IInspectable>(),
+                winrt::name_of<winrt::TreeView>(),
+                false /* isAttached */,
+                ValueHelper<winrt::IInspectable>::BoxedDefaultValue(),
+                winrt::PropertyChangedCallback(&OnSelectedValuePropertyChanged));
+    }
+    if (!s_SelectedValuePathProperty)
+    {
+        s_SelectedValuePathProperty =
+            InitializeDependencyProperty(
+                L"SelectedValuePath",
+                winrt::name_of<winrt::hstring>(),
+                winrt::name_of<winrt::TreeView>(),
+                false /* isAttached */,
+                ValueHelper<winrt::hstring>::BoxedDefaultValue(),
+                winrt::PropertyChangedCallback(&OnSelectedValuePathPropertyChanged));
+    }
     if (!s_SelectionModeProperty)
     {
         s_SelectionModeProperty =
@@ -160,6 +184,8 @@ void TreeViewProperties::ClearProperties()
     s_ItemTemplateProperty = nullptr;
     s_ItemTemplateSelectorProperty = nullptr;
     s_SelectedItemProperty = nullptr;
+    s_SelectedValueProperty = nullptr;
+    s_SelectedValuePathProperty = nullptr;
     s_SelectionModeProperty = nullptr;
 }
 
@@ -172,6 +198,22 @@ void TreeViewProperties::OnItemsSourcePropertyChanged(
 }
 
 void TreeViewProperties::OnSelectedItemPropertyChanged(
+    winrt::DependencyObject const& sender,
+    winrt::DependencyPropertyChangedEventArgs const& args)
+{
+    auto owner = sender.as<winrt::TreeView>();
+    winrt::get_self<TreeView>(owner)->OnPropertyChanged(args);
+}
+
+void TreeViewProperties::OnSelectedValuePropertyChanged(
+    winrt::DependencyObject const& sender,
+    winrt::DependencyPropertyChangedEventArgs const& args)
+{
+    auto owner = sender.as<winrt::TreeView>();
+    winrt::get_self<TreeView>(owner)->OnPropertyChanged(args);
+}
+
+void TreeViewProperties::OnSelectedValuePathPropertyChanged(
     winrt::DependencyObject const& sender,
     winrt::DependencyPropertyChangedEventArgs const& args)
 {
@@ -302,6 +344,32 @@ void TreeViewProperties::SelectedItem(winrt::IInspectable const& value)
 winrt::IInspectable TreeViewProperties::SelectedItem()
 {
     return ValueHelper<winrt::IInspectable>::CastOrUnbox(static_cast<TreeView*>(this)->GetValue(s_SelectedItemProperty));
+}
+
+void TreeViewProperties::SelectedValue(winrt::IInspectable const& value)
+{
+    [[gsl::suppress(con)]]
+    {
+    static_cast<TreeView*>(this)->SetValue(s_SelectedValueProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
+    }
+}
+
+winrt::IInspectable TreeViewProperties::SelectedValue()
+{
+    return ValueHelper<winrt::IInspectable>::CastOrUnbox(static_cast<TreeView*>(this)->GetValue(s_SelectedValueProperty));
+}
+
+void TreeViewProperties::SelectedValuePath(winrt::hstring const& value)
+{
+    [[gsl::suppress(con)]]
+    {
+    static_cast<TreeView*>(this)->SetValue(s_SelectedValuePathProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
+    }
+}
+
+winrt::hstring TreeViewProperties::SelectedValuePath()
+{
+    return ValueHelper<winrt::hstring>::CastOrUnbox(static_cast<TreeView*>(this)->GetValue(s_SelectedValuePathProperty));
 }
 
 void TreeViewProperties::SelectionMode(winrt::TreeViewSelectionMode const& value)

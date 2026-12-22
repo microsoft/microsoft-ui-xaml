@@ -167,6 +167,17 @@ unsealed runtimeclass TreeView : Microsoft.UI.Xaml.Controls.Control
         Object SelectedItem{ get; set; };
         Windows.Foundation.Collections.IVector<Object> SelectedItems{ get; };
     }
+
+    [MUX_PUBLIC_V12]
+    {
+        [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+        Object SelectedValue{ get; set; };
+        [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+        String SelectedValuePath{ get; set; };
+
+        static Microsoft.UI.Xaml.DependencyProperty SelectedValueProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty SelectedValuePathProperty{ get; };
+    }
 }
 
 [MUX_PUBLIC]
@@ -225,6 +236,11 @@ unsealed runtimeclass TreeViewItem : Microsoft.UI.Xaml.Controls.ListViewItem
 
         static Microsoft.UI.Xaml.DependencyProperty HasUnrealizedChildrenProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty ItemsSourceProperty{ get; };
+    }
+
+    [MUX_PUBLIC_V12]
+    {
+        void ExpandSubtree();
     }
 }
 

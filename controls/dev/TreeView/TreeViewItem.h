@@ -25,6 +25,7 @@ public:
     void UpdateMultipleSelection(TreeNodeSelectionState const& state);
     void UpdateIndentation(int depth);
     bool IsSelectedInternal();
+    void ExpandSubtree();
 
     // IControlOverrides
     void OnKeyDown(winrt::KeyRoutedEventArgs const& e);
@@ -85,6 +86,7 @@ private:
     void UpdateTreeViewItemVisualState(TreeNodeSelectionState const& state);
     void RaiseSelectionChangeEvents(bool isSelected);
 
+    static void ExpandNodeSubtree(winrt::TreeViewNode const& node);
     static bool constexpr IsDirectionalKey(winrt::VirtualKey key);
 };
 

@@ -804,3 +804,35 @@ TreeNodeSelectionState TreeViewItem::CheckBoxSelectionState(winrt::CheckBox cons
 
     return TreeNodeSelectionState::PartialSelected;
 }
+
+void TreeViewItem::ExpandSubtree()
+{
+    if (const auto node = TreeNode())
+    {
+        ExpandNodeSubtree(node);
+    }
+    else
+    {
+        IsExpanded(true);
+    }
+}
+
+/* static */
+void TreeViewItem::ExpandNodeSubtree(winrt::TreeViewNode const& node)
+{
+    if (!node)
+    {
+        return;
+    }
+
+    if (!node.IsExpanded())
+    {
+        node.IsExpanded(true);
+    }
+
+    const auto children = node.Children();
+    for (uint32_t i = 0; i < children.Size(); ++i)
+    {
+        ExpandNodeSubtree(children.GetAt(i));
+    }
+}

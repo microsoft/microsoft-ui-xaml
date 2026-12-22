@@ -36,6 +36,12 @@ public:
     void SelectedItem(winrt::IInspectable const& value);
     winrt::IInspectable SelectedItem();
 
+    void SelectedValue(winrt::IInspectable const& value);
+    winrt::IInspectable SelectedValue();
+
+    void SelectedValuePath(winrt::hstring const& value);
+    winrt::hstring SelectedValuePath();
+
     void SelectionMode(winrt::TreeViewSelectionMode const& value);
     winrt::TreeViewSelectionMode SelectionMode();
 
@@ -48,6 +54,8 @@ public:
     static winrt::DependencyProperty ItemTemplateProperty() { return s_ItemTemplateProperty; }
     static winrt::DependencyProperty ItemTemplateSelectorProperty() { return s_ItemTemplateSelectorProperty; }
     static winrt::DependencyProperty SelectedItemProperty() { return s_SelectedItemProperty; }
+    static winrt::DependencyProperty SelectedValueProperty() { return s_SelectedValueProperty; }
+    static winrt::DependencyProperty SelectedValuePathProperty() { return s_SelectedValuePathProperty; }
     static winrt::DependencyProperty SelectionModeProperty() { return s_SelectionModeProperty; }
 
     static GlobalDependencyProperty s_CanDragItemsProperty;
@@ -59,6 +67,8 @@ public:
     static GlobalDependencyProperty s_ItemTemplateProperty;
     static GlobalDependencyProperty s_ItemTemplateSelectorProperty;
     static GlobalDependencyProperty s_SelectedItemProperty;
+    static GlobalDependencyProperty s_SelectedValueProperty;
+    static GlobalDependencyProperty s_SelectedValuePathProperty;
     static GlobalDependencyProperty s_SelectionModeProperty;
 
     winrt::event_token Collapsed(winrt::TypedEventHandler<winrt::TreeView, winrt::TreeViewCollapsedEventArgs> const& value);
@@ -89,6 +99,14 @@ public:
         winrt::DependencyPropertyChangedEventArgs const& args);
 
     static void OnSelectedItemPropertyChanged(
+        winrt::DependencyObject const& sender,
+        winrt::DependencyPropertyChangedEventArgs const& args);
+
+    static void OnSelectedValuePropertyChanged(
+        winrt::DependencyObject const& sender,
+        winrt::DependencyPropertyChangedEventArgs const& args);
+
+    static void OnSelectedValuePathPropertyChanged(
         winrt::DependencyObject const& sender,
         winrt::DependencyPropertyChangedEventArgs const& args);
 
