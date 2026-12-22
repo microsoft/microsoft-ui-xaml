@@ -1889,11 +1889,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 RunOnUIThread.Execute(() => MUXControlsTestApp.App.CurrentWindow.Activate());
                 IdleSynchronizer.Wait();
-                opened = TryRunAndWaitForFlyout(flyout, true, () => dropDown.Expand());
-                if (opened)
-                {
-                    RunOnUIThread.Execute(() => opened = flyout.IsOpen);
-                }
+                opened = TryOpenFlyout(flyout, () => dropDown.Expand());
             }
             Verify.IsTrue(opened, $"{step}: the pen dropdown should open.");
             if (!opened) { return; }
@@ -1935,7 +1931,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(expected[i], actual[i] ?? 0u, $"{step}: high-contrast palette color {i} (ARGB).");
                 }
             });
-            RunAndWaitForFlyout(flyout, false, $"{step}: the pen dropdown", () => dropDown.Collapse());
+            bool isOpen = false;
+            RunOnUIThread.Execute(() => isOpen = flyout.IsOpen);
+            if (isOpen)
+            {
+                RunAndWaitForFlyout(flyout, false, $"{step}: the pen dropdown", () => dropDown.Collapse());
+            }
         }
 
         private static uint ToArgb(WinColor c)
@@ -2216,60 +2217,56 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return loaded ? toolbar : null;
         }
 
-        // Runs uiAction on the UI thread exactly once and waits (bounded) for the flyout to reach the expected open state.
-        // When closing (opened == false), checks !flyout.IsOpen so a flyout already light-dismissed by transient OS
-        // focus loss during high-contrast switching does not time out waiting for a Closed event that already fired.
-        // When opening (opened == true), always waits for FlyoutBase.Opened so Opened handlers populate flyout content.
-        private static bool TryRunAndWaitForFlyout(FlyoutBase flyout, bool opened, Action uiAction)
+        // Runs uiAction on the UI thread and returns whether the flyout raised Opened and remained open.
+        private static bool TryOpenFlyout(FlyoutBase flyout, Action uiAction)
         {
-            bool reached = false;
-            bool subscribed = false;
+            bool opened = false;
             using (var raised = new ManualResetEvent(false))
             {
                 EventHandler<object> handler = (s, e) => raised.Set();
+                RunOnUIThread.Execute(() => flyout.Opened += handler);
                 try
                 {
-                    RunOnUIThread.Execute(() =>
-                    {
-                        if (!opened && !flyout.IsOpen)
-                        {
-                            uiAction();
-                            raised.Set();
-                            return;
-                        }
-                        if (opened) { flyout.Opened += handler; } else { flyout.Closed += handler; }
-                        subscribed = true;
-                        uiAction();
-                        if (!opened && !flyout.IsOpen)
-                        {
-                            raised.Set();
-                        }
-                    });
-                    reached = raised.WaitOne(DefaultWaitTimeInMS);
-                    if (!reached && !opened)
-                    {
-                        RunOnUIThread.Execute(() => reached = !flyout.IsOpen);
-                    }
+                    RunOnUIThread.Execute(uiAction);
+                    opened = raised.WaitOne(DefaultWaitTimeInMS);
                 }
                 finally
                 {
-                    if (subscribed)
-                    {
-                        RunOnUIThread.Execute(() =>
-                        {
-                            if (opened) { flyout.Opened -= handler; } else { flyout.Closed -= handler; }
-                        });
-                    }
+                    RunOnUIThread.Execute(() => flyout.Opened -= handler);
                 }
             }
             IdleSynchronizer.Wait();
-            return reached;
+            if (opened)
+            {
+                RunOnUIThread.Execute(() => opened = flyout.IsOpen);
+            }
+            return opened;
         }
 
-        // Runs uiAction on the UI thread and verifies (bounded) that the flyout reaches the expected open state.
+        // Runs uiAction on the UI thread and waits (bounded) for the flyout to raise Opened or Closed.
         private static void RunAndWaitForFlyout(FlyoutBase flyout, bool opened, string description, Action uiAction)
         {
-            Verify.IsTrue(TryRunAndWaitForFlyout(flyout, opened, uiAction), $"{description} should {(opened ? "open" : "close")}.");
+            using (var raised = new ManualResetEvent(false))
+            {
+                EventHandler<object> handler = (s, e) => raised.Set();
+                RunOnUIThread.Execute(() =>
+                {
+                    if (opened) { flyout.Opened += handler; } else { flyout.Closed += handler; }
+                });
+                try
+                {
+                    RunOnUIThread.Execute(uiAction);
+                    Verify.IsTrue(raised.WaitOne(DefaultWaitTimeInMS), $"{description} should {(opened ? "open" : "close")}.");
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (opened) { flyout.Opened -= handler; } else { flyout.Closed -= handler; }
+                    });
+                }
+            }
+            IdleSynchronizer.Wait();
         }
 
         private static void CloseIfOpen(FlyoutBase flyout)
