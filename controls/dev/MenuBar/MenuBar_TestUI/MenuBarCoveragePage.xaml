@@ -34,7 +34,7 @@
                 </muxc:MenuBarItem>
                 <muxc:MenuBarItem x:Name="Menu2Item" AutomationProperties.AutomationId="Menu2Item" Title="Menu 2">
                     <MenuFlyoutSubItem Text="Menu 2 sub">
-                        <MenuFlyoutItem Text="Sub leaf"/>
+                        <MenuFlyoutItem Text="Sub leaf" GotFocus="SubLeaf_GotFocus"/>
                         <MenuFlyoutSubItem Text="Nested sub">
                             <MenuFlyoutItem Text="Nested leaf"/>
                         </MenuFlyoutSubItem>
@@ -50,6 +50,9 @@
                     </MenuFlyoutSubItem>
                 </muxc:MenuBarItem>
             </muxc:MenuBar>
+            <CheckBox x:Name="CancelFocusMoveCheckBox" AutomationProperties.AutomationId="CancelFocusMoveCheckBox" Content="Try to move focus from Sub leaf to the button, and cancel it"/>
+            <Button x:Name="FocusMoveTarget" AutomationProperties.AutomationId="FocusMoveTarget" Content="Focus move target" GettingFocus="FocusMoveTarget_GettingFocus"/>
+            <TextBlock x:Name="FocusMoveStatus" AutomationProperties.AutomationId="FocusMoveStatus" Text="None"/>
         </StackPanel>
     </Grid>
 </local:TestPage>

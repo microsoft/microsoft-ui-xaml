@@ -221,6 +221,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // Scenario: open the submenu of Menu 2, where the page tries to move focus from the leaf item to a button outside the
+        //     menu and the button cancels the move. Then press Right.
+        // Expected: the leaf item keeps focus, and Right closes the menu tree and opens the next top-level menu.
+        // Failure means: MenuBarItem::OnGettingFocus stops listening to an open submenu when a focus move out of it is canceled.
+        [TestMethod]
+        public void RightArrowSwitchesMenusAfterCanceledFocusMoveOutOfSubMenu()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                FindElement.ById<CheckBox>("CancelFocusMoveCheckBox").Check();
+                Wait.ForIdle();
+
+                FindElement.ById<Button>("Menu2Item").Invoke();
+                Wait.ForIdle();
+                KeyboardHelper.PressKey(Key.Right);
+                Verify.AreEqual("Canceled", FindElement.ById<TextBlock>("FocusMoveStatus").DocumentText, "The focus move out of the submenu should be canceled.");
+                Verify.IsTrue(FindElement.ByName("Sub leaf").HasKeyboardFocus, "Sub leaf should keep focus.");
+
+                KeyboardHelper.PressKey(Key.Right);
+                VerifyElement.Found("Menu 3 sub", FindBy.Name);
+                VerifyElement.NotFound("Sub leaf", FindBy.Name);
+
+                KeyboardHelper.PressKey(Key.Escape);
+            }
+        }
+
         // Scenario: navigate to a SplitMenuFlyoutItem inside a MenuBarItem, open its submenu via Right on its secondary button,
         //     and press Right from its leaf item.
         // Expected: Right on the secondary button opens the split submenu instead of switching top-level menus, and Right on
