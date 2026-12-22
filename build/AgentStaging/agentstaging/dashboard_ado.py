@@ -419,7 +419,8 @@ def render_sections(snapshot, links, crons=None):
         "**State** recorded" if snapshot.get("recorded") is not None else "**State** inferred from runs",
     ]
     waiting = [o for o in snapshot.get("overrides", []) if o.get("state") in ("pending", "unconfirmed", "denied",
-                                                                              "error", "not handled")
+                                                                              "error", "not handled", "queued",
+                                                                              "failed", "skipped")
                and (now - (_dt(o["at"]) or now)).total_seconds() < 86400]
     requests = ["**Requests:** " + " · ".join(
         f"{_link(o['command'], o['url'])} by {_md(o['actor'])} {_ago(o['at'], now)}: **{o['state']}**"

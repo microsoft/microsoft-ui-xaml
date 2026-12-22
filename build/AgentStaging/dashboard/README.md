@@ -6,8 +6,9 @@ The "WinUI agentic signoff staging" dashboard in the WinUI Azure DevOps project 
 pipeline runs `python -m agentstaging dashboard-publish` every 30 minutes: `agentstaging/dashboard_live.py` reads
 GitHub (pull requests, slash commands on the tracking issue), Azure DevOps (staging runs, their stages and logs, agent
 pools), git (LKG tags, PR ancestry) and the state store (the recorded stall, freeze and kill switch, and the outcome the
-Promotion Monitor records on each slash-command comment it handles, so every posted command shows as applied, denied,
-pending or not handled; a comment is never treated as applied on its own), and `agentstaging/dashboard_ado.py` renders
+Promotion Monitor records on each slash-command comment it handles, so every posted command shows as applied, queued,
+failed, skipped, denied, pending or not handled; queued commands are applied only once their request is done, and a
+comment is never treated as applied on its own), and `agentstaging/dashboard_ado.py` renders
 one Markdown widget per section (the publisher owns the dashboard layout and removes other widgets):
 
 | Section | Content |

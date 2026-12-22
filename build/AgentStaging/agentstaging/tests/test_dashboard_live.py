@@ -121,6 +121,15 @@ class RunTests(unittest.TestCase):
         self.assertEqual(states, ["denied", "applied", "pending", "not handled", "unconfirmed"])
         self.assertEqual({o["state"] for o in request_states(overrides, None, now)}, {"unconfirmed"})
 
+    def test_a_queued_command_is_applied_only_when_its_request_is_done(self):
+        rows = [{"id": i, "at": "2026-12-22T09:00:00Z", "actor": "op", "command": "/staging rollback bad"}
+                for i in range(1, 6)]
+        queued = lambda status: {"result": "queued", "requestKey": "k", "request": status and {"status": status}}
+        outcomes = {"1": queued("pending"), "2": queued("done"), "3": queued("failed: no open incident to roll back"),
+                    "4": queued("skipped: no processor"), "5": queued(None)}
+        self.assertEqual([o["state"] for o in request_states(rows, outcomes)],
+                         ["queued", "applied", "failed", "skipped", "unconfirmed"])
+
     def test_a_newer_run_that_planned_to_validate_ends_the_stall(self):
         stalled = dict(summarize_run(build(), stages(build="succeeded"), {"result": "fail", "failureType": "test"}),
                        stalled=True)

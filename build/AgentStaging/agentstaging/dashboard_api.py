@@ -180,10 +180,10 @@ def handle_webhook(store, event: str, payload: dict, teams, owners, now, repo="m
         except ConflictError:
             return 202, {"ignored": "already handled"}
 
-    def outcome(result):
+    def outcome(result, **extra):
         # The claim carries the outcome so the dashboard can show exactly what happened to this comment.
         if claimed:
-            store.update("comments", str(comment["id"]), lambda v: dict(v, action=cmd.name, result=result))
+            store.update("comments", str(comment["id"]), lambda v: dict(v, action=cmd.name, result=result, **extra))
 
     allowed, reason = commands.authorize(cmd, actor, teams, owners)
     if not allowed:
@@ -197,8 +197,16 @@ def handle_webhook(store, event: str, payload: dict, teams, owners, now, repo="m
     except Exception:
         outcome("error")
         raise
-    outcome("ok")
+    # Finish the request handoff before reporting: a retry skips this claimed comment, so a failed status write
+    # must not leave a queued PR command without its PR.
+    request_key = entry.details.get("requestKey")
     issue = payload.get("issue") or {}
-    if issue.get("pull_request") and entry.details.get("requestKey"):
-        store.update("requests", entry.details["requestKey"], lambda v: dict(v, pr=issue.get("number")))
+    if issue.get("pull_request") and request_key:
+        store.update("requests", request_key, lambda v: dict(v, pr=issue.get("number")))
+    # A queued command is only requested here; the Promotion Monitor runs it later and records the result on the
+    # request, which the dashboard follows through `requestKey`.
+    if request_key:
+        outcome("queued", requestKey=request_key)
+    else:
+        outcome("ok")
     return 200, {"ok": True, "audit": entry.to_dict()}

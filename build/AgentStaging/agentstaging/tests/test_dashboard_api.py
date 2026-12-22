@@ -117,12 +117,15 @@ class WebhookTests(DashboardTests):
         self.assertEqual((code, body["ignored"]), (202, "no command"))
 
     def test_override_request_records_pr(self):
-        code, body = dashboard_api.handle_webhook(
-            self.store, "issue_comment", self.payload("/agent-review override false positive, see thread"),
-            self.teams, self.owners, NOW)
+        payload = self.payload("/agent-review override false positive, see thread")
+        payload["comment"]["id"] = 21
+        code, body = dashboard_api.handle_webhook(self.store, "issue_comment", payload, self.teams, self.owners, NOW)
         self.assertEqual(code, 200, body)
-        request = self.store.list("requests")[0][1].value
-        self.assertEqual((request["command"], request["pr"]), ("agent-review.override", 77))
+        key, stored = self.store.list("requests")[0]
+        self.assertEqual((stored.value["command"], stored.value["pr"]), ("agent-review.override", 77))
+        # Queued, not applied: the monitor runs it later and the dashboard follows the request.
+        claim = self.store.get("comments", "21").value
+        self.assertEqual((claim["result"], claim["requestKey"]), ("queued", key))
 
     def test_other_repository_is_ignored(self):
         payload = self.payload("/staging resume fixed")

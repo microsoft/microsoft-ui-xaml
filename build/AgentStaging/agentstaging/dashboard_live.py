@@ -176,6 +176,22 @@ def staging_status(frozen, runs, plan, recorded=None):
     return "healthy"
 
 
+def _claim_state(claim):
+    """`applied` only for a completed action: a queued command follows its request (`claim["request"]`) until the
+    Promotion Monitor records done, failed or skipped."""
+    result = claim.get("result")
+    if result == "queued":
+        status = str((claim.get("request") or {}).get("status", ""))
+        if not status:
+            return "unconfirmed"
+        if status == "pending":
+            return "queued"
+        if status == "done":
+            return "applied"
+        return "failed" if status.startswith("failed") else "skipped"
+    return {"ok": "applied", "denied": "denied", "error": "error"}.get(result, "unconfirmed")
+
+
 def request_states(overrides, outcomes, now=None, grace=timedelta(minutes=30)):
     """Marks each posted slash command from the outcome the Promotion Monitor records on that exact comment's claim
     (`outcomes`: comment id -> claim, None when there is no store). Applied or denied only from an exact match;
@@ -191,7 +207,7 @@ def request_states(overrides, outcomes, now=None, grace=timedelta(minutes=30)):
             if parse_command(o["command"]) is None:
                 state = "not a command"
             elif claim:
-                state = {"ok": "applied", "denied": "denied", "error": "error"}.get(claim.get("result"), "unconfirmed")
+                state = _claim_state(claim)
             else:
                 posted = _dt(o["at"])
                 state = "pending" if now is None or posted is None or now - posted < grace else "not handled"
@@ -446,7 +462,11 @@ class LiveCollector:
         for cid in {str(i) for i in ids if i is not None}:
             stored = self.store.get("comments", cid)
             if stored:
-                out[cid] = stored.value
+                claim = dict(stored.value)
+                if claim.get("requestKey"):
+                    request = self.store.get("requests", claim["requestKey"])
+                    claim["request"] = request.value if request else None
+                out[cid] = claim
         return out
 
     # --- git
