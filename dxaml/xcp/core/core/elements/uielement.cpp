@@ -3061,7 +3061,7 @@ CUIElement::ReleasePointerCaptures()
 
 _Check_return_ HRESULT
 CUIElement::TransformToVisualHelperGetTransformer(
-    _In_ CUIElement* pVisual,
+    _In_opt_ CUIElement* pVisual,
     _Out_ bool* isReverse,
     _Outptr_ ITransformer** returnValue)
 {
@@ -3209,53 +3209,55 @@ CUIElement::TransformToVisual(
     _In_ bool ignore3D,
     _Out_ xref_ptr<CGeneralTransform>* transform)
 {
-    bool bIsReverse = false;
-    bool bIs2D = false;
-    xref_ptr<ITransformer> transformer;
+    VisualTransform result;
+    IFC_RETURN(GetVisualTransform(pVisual, result, ignore3D));
 
-    CREATEPARAMETERS cp(GetContext());
-
-    IFC_RETURN(TransformToVisualHelperGetTransformer(pVisual, &bIsReverse, transformer.ReleaseAndGetAddressOf()));
-
-    // If we can convert this CInternalTransform to a CMatrixTransform, do so for compatibility.
-    bIs2D = !transformer || transformer->IsPure2D() || ignore3D;
-    if (bIs2D)
+    if (result.m_generalTransform)
     {
-        CMILMatrix matTransform(FALSE);
+        *transform = std::move(result.m_generalTransform);
+    }
+    else
+    {
+        CREATEPARAMETERS cp(GetContext());
         xref_ptr<CMatrix> matrix;
         xref_ptr<CMatrixTransform> matrixTransform;
 
         IFC_RETURN(CMatrixTransform::Create(reinterpret_cast<CDependencyObject**>(matrixTransform.ReleaseAndGetAddressOf()), &cp));
         IFC_RETURN(CMatrix::Create(reinterpret_cast<CDependencyObject**>(matrix.ReleaseAndGetAddressOf()), &cp));
 
-        if (transformer)
-        {
-            matTransform = transformer->Get2DMatrixIgnore3D();
-            if (bIsReverse)
-            {
-                if (!matTransform.Invert())
-                {
-                    matTransform.SetToIdentity();
-                }
-            }
-        }
-        else
-        {
-            matTransform.SetToIdentity();
-        }
-
-        matrix->m_matrix = matTransform;
+        matrix->m_matrix = result.m_matrix;
         IFC_RETURN(matrixTransform->SetValueByKnownIndex(KnownPropertyIndex::MatrixTransform_Matrix, matrix.get()));
-
         *transform = std::move(matrixTransform);
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CUIElement::GetVisualTransform(
+    _In_opt_ CUIElement* visual,
+    _Out_ VisualTransform& result,
+    bool ignore3D)
+{
+    bool isReverse = false;
+    xref_ptr<ITransformer> transformer;
+    IFC_RETURN(TransformToVisualHelperGetTransformer(visual, &isReverse, transformer.ReleaseAndGetAddressOf()));
+
+    if (!transformer || transformer->IsPure2D() || ignore3D)
+    {
+        result.m_generalTransform.reset();
+        result.m_matrix = transformer ? transformer->Get2DMatrixIgnore3D() : CMILMatrix(TRUE);
+        if (isReverse && !result.m_matrix.Invert())
+        {
+            result.m_matrix.SetToIdentity();
+        }
     }
     else
     {
+        CREATEPARAMETERS cp(GetContext());
         xref_ptr<CInternalTransform> internalTransform;
-
         IFC_RETURN(CInternalTransform::Create((CDependencyObject**)(internalTransform.ReleaseAndGetAddressOf()), &cp));
-        internalTransform->SetTransformer(transformer.get(), bIsReverse);
-        *transform = std::move(internalTransform);
+        internalTransform->SetTransformer(transformer.get(), isReverse);
+        result.m_generalTransform = std::move(internalTransform);
     }
 
     return S_OK;

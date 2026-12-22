@@ -316,8 +316,8 @@ _Check_return_ HRESULT GetAncestorClipsInClientSpace(
         CRectangleGeometry* rectangle = do_pointer_cast<CRectangleGeometry>(element->GetClip());
         if (rectangle)
         {
-            xref_ptr<CGeneralTransform> xform;
-            IFC_RETURN(element->TransformToVisual(nullptr, &xform));
+            VisualTransform xform;
+            IFC_RETURN(element->GetVisualTransform(nullptr, xform));
 
             XRECTF clipRect = rectangle->m_rc;
             XRECTF transformedClipRect = {};
@@ -328,7 +328,7 @@ _Check_return_ HRESULT GetAncestorClipsInClientSpace(
             }
 
             transformedClipRect = {};
-            IFC_RETURN(xform->TransformRect(clipRect, &transformedClipRect));
+            IFC_RETURN(xform.TransformRect(clipRect, &transformedClipRect));
 
             const XRECTF clipRectInClientSpace = GetEffectiveNudgingClip(element, transformedClipRect);
             IntersectRect(&clipsOfAncestors, &clipRectInClientSpace);
@@ -346,8 +346,8 @@ _Check_return_ HRESULT GetAncestorClipsInClientSpace(
 
             if (elementDefiningClipSpace)
             {
-                xref_ptr<CGeneralTransform> xform;
-                IFC_RETURN(elementDefiningClipSpace->TransformToVisual(nullptr, &xform));
+                VisualTransform xform;
+                IFC_RETURN(elementDefiningClipSpace->GetVisualTransform(nullptr, xform));
 
                 XRECTF clipRect = layoutClipRect->m_rc;
                 XRECTF transformedClipRect = {};
@@ -358,7 +358,7 @@ _Check_return_ HRESULT GetAncestorClipsInClientSpace(
                 }
 
                 transformedClipRect = {};
-                IFC_RETURN(xform->TransformRect(clipRect, &transformedClipRect));
+                IFC_RETURN(xform.TransformRect(clipRect, &transformedClipRect));
 
                 const XRECTF clipRectInClientSpace = GetEffectiveNudgingClip(element, transformedClipRect);
                 IntersectRect(&clipsOfAncestors, &clipRectInClientSpace);
@@ -383,17 +383,17 @@ _Check_return_ HRESULT GetFocusRectWithNudging(
     _In_ const bool isBorderlessRevealFocus,
     _Out_ XRECTF& transformedClientToElementRect)
 {
-    xref_ptr<CGeneralTransform> elementToClientTransform;
+    VisualTransform elementToClientTransform;
 
     const XRECTF focusRectBounds = ShrinkRectByThickness(elementBounds, focusRectMargin);
 
-    IFC_RETURN(element->TransformToVisual(nullptr, &elementToClientTransform));
+    IFC_RETURN(element->GetVisualTransform(nullptr, elementToClientTransform));
 
     XRECTF elementBoundsInClientSpace = {};
-    IFC_RETURN(elementToClientTransform->TransformRect(elementBounds, &elementBoundsInClientSpace));
+    IFC_RETURN(elementToClientTransform.TransformRect(elementBounds, &elementBoundsInClientSpace));
 
     XRECTF focusRectBoundsInClientSpace = {};
-    IFC_RETURN(elementToClientTransform->TransformRect(focusRectBounds, &focusRectBoundsInClientSpace));
+    IFC_RETURN(elementToClientTransform.TransformRect(focusRectBounds, &focusRectBoundsInClientSpace));
 
     {
         wf::Rect visibleBounds = {};
@@ -469,8 +469,8 @@ _Check_return_ HRESULT GetFocusRectWithNudging(
             (focusRectHost.ScrollContentPresenter ? focusRectHost.ScrollContentPresenter : focusRectHost.Element)->GetFirstChildNoAddRef() :
             focusRectHost.Element;
 
-        xref_ptr<CGeneralTransform> scrollContentToClientTransform;
-        IFC_RETURN(scrollContent->TransformToVisual(nullptr, &scrollContentToClientTransform));
+        VisualTransform scrollContentToClientTransform;
+        IFC_RETURN(scrollContent->GetVisualTransform(nullptr, scrollContentToClientTransform));
 
         XRECTF scrollContentBounds = GetElementLayoutBoundsWithMargins(scrollContent);
 
@@ -492,7 +492,7 @@ _Check_return_ HRESULT GetFocusRectWithNudging(
         }
 
         XRECTF scrollContentInClientSpace = {};
-        IFC_RETURN(scrollContentToClientTransform->TransformRect(scrollContentBounds, &scrollContentInClientSpace));
+        IFC_RETURN(scrollContentToClientTransform.TransformRect(scrollContentBounds, &scrollContentInClientSpace));
 
         NudgeInsideContainer(
             focusRectBoundsInClientSpace,
@@ -504,7 +504,7 @@ _Check_return_ HRESULT GetFocusRectWithNudging(
     }
 
     // invert Client elementTransform and xform focusRectInClientSpace back to element space
-    IFC_RETURN(elementToClientTransform->TransformRectInverse(focusRectBoundsInClientSpace, &transformedClientToElementRect));
+    IFC_RETURN(elementToClientTransform.TransformRect(focusRectBoundsInClientSpace, &transformedClientToElementRect, true /* inverse */));
 
     return S_OK;
 }
