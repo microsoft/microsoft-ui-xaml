@@ -21,6 +21,8 @@
 #include "NavigationViewItemBaseRevokers.h"
 #include "IndexPath.h"
 #include "InspectingDataSource.h"
+#include "QPCTimer.h"
+#include "BuildTreeScheduler.h"
 #include "NavigationViewAutomationPeer.h"
 #include "StackLayout.h"
 #include "ItemsRepeater.h"
@@ -1373,36 +1375,23 @@ void NavigationView::OnRepeaterElementPrepared(const winrt::ItemsRepeater& ir, c
             // nor fires spurious selection-model updates, while preserving both {Binding} and compiled {x:Bind}
             // IsSelected bindings.
             const bool isInMenuTree = IsContainerInMenuItemsTree(nvi);
-            // When the template binds IsSelected with {x:Bind}, the binding has set it for this item by now, or will in a later x:Phase.
-            const bool compiledBindingSetsIsSelected = nvibImpl->IsSelectedSetForCurrentItem() ||
-                ItemsRepeater::GetVirtualizationInfo(nvi)->Phase() > 0;
-            auto computeFreshSelectionState = [&]()
-            {
-                if (!isInMenuTree)
-                {
-                    return PreparedContainerSelectionState{};
-                }
-                const auto genBefore = m_selectionChangeGeneration;
-                auto state = ComputePreparedContainerSelectionState(nvi, ir, args.Index());
-                if (m_selectionChangeGeneration != genBefore)
-                {
-                    // A source callback (e.g. GetAt/IndexOf) redirected selection mid-query, so discard this result. The redirect has
-                    // already updated the selection model, so recompute without asking the source, which could redirect again.
-                    state = ComputePreparedContainerSelectionState(nvi, ir, args.Index(), false /*checkSelectedItem*/);
-                }
-                return state;
-            };
-            auto selectionState = computeFreshSelectionState();
+            auto selectionState = isInMenuTree ? ComputePreparedContainerSelectionState(nvi, ir, args.Index()) : PreparedContainerSelectionState{};
 
-            if (item && item != nvi && isInMenuTree && !compiledBindingSetsIsSelected && !nvi.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()))
+            // If the template binds IsSelected with {x:Bind}, the binding has set it for this item by now, or will in a later x:Phase.
+            if (item && item != nvi && isInMenuTree && !nvibImpl->IsSelectedSetForCurrentItem() &&
+                nvi.IsSelected() != selectionState.isSelected && !nvi.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()))
             {
-                if (nvi.IsSelected() != selectionState.isSelected)
+                if (ItemsRepeater::GetVirtualizationInfo(nvi)->Phase() > 0)
+                {
+                    SyncIsSelectedAfterPhasing(nvi);
+                }
+                else
                 {
                     const auto generation = m_selectionChangeGeneration;
                     nvi.IsSelected(selectionState.isSelected);
                     if (m_selectionChangeGeneration != generation)
                     {
-                        selectionState = computeFreshSelectionState();
+                        selectionState = ComputePreparedContainerSelectionState(nvi, ir, args.Index());
                     }
                 }
             }
@@ -3007,6 +2996,7 @@ NavigationView::PreparedContainerSelectionState NavigationView::ComputePreparedC
     bool checkSelectedItem)
 {
     PreparedContainerSelectionState state{};
+    const auto generation = m_selectionChangeGeneration;
 
     // Resolve the container's index path BEFORE snapshotting m_selectionModel/SelectedItem so
     // any app callback triggered during path resolution cannot leave us comparing a stale snapshot.
@@ -3059,7 +3049,54 @@ NavigationView::PreparedContainerSelectionState NavigationView::ComputePreparedC
         }
     }
 
+    if (generation != m_selectionChangeGeneration && checkSelectedItem)
+    {
+        // A source callback (e.g. GetAt/IndexOf) redirected selection mid-query, so discard this result. The redirect has
+        // already updated the selection model, so recompute without asking the source, which could redirect again.
+        return ComputePreparedContainerSelectionState(nvi, ir, preparedIndex, false /*checkSelectedItem*/);
+    }
+
     return state;
+}
+
+// Updates IsSelected of a container whose template uses x:Phase, unless a binding sets it in one of the phases. Doing that before the
+// last phase is not safe: a two-way {x:Bind} would write the value to the item before the item's own value is read.
+void NavigationView::SyncIsSelectedAfterPhasing(const winrt::NavigationViewItem& nvi)
+{
+    // Not get_weak(), see the constructor.
+    auto weakThis {winrt::make_weak(static_cast<winrt::NavigationView>(*this))};
+    // The phase is the priority, so this runs after the phases of all containers.
+    BuildTreeScheduler::RegisterWork(std::numeric_limits<int>::max(), [weakThis, weakContainer = winrt::make_weak(nvi)]()
+        {
+            auto const strongThis = weakThis.get();
+            auto const container = weakContainer.get();
+            if (!strongThis || !container)
+            {
+                return;
+            }
+
+            auto const containerImpl = winrt::get_self<NavigationViewItem>(container);
+            if (!containerImpl->IsInNavigationViewOwnedRepeater() || containerImpl->IsSelectedSetForCurrentItem())
+            {
+                return;
+            }
+
+            auto const rawThis = winrt::get_self<NavigationView>(strongThis);
+            auto const repeater = rawThis->GetParentItemsRepeaterForContainer(container);
+            const int index = repeater ? repeater.GetElementIndex(container) : -1;
+            if (index < 0)
+            {
+                return;
+            }
+
+            const bool isSelected = rawThis->ComputePreparedContainerSelectionState(container, repeater, index).isSelected;
+            if (container.IsSelected() != isSelected)
+            {
+                container.IsSelected(isSelected);
+                // The selection indicator may have been placed based on the old value.
+                rawThis->AnimateSelectionChangedToSelectedItem();
+            }
+        });
 }
 
 void NavigationView::UpdateIsChildSelectedForIndexPath(const winrt::IndexPath& ip, bool isChildSelected)

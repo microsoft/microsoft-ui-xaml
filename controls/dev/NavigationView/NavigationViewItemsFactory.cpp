@@ -68,8 +68,8 @@ winrt::UIElement NavigationViewItemsFactory::GetElementCore(winrt::ElementFactor
                 newItem.IsSelected(false);
             }
         }
-        // The compiled {x:Bind} containers skipped above are reset in NavigationView::OnRepeaterElementPrepared, unless a binding
-        // sets IsSelected for the new item before that.
+        // The compiled {x:Bind} containers skipped above are reset in NavigationView::OnRepeaterElementPrepared, or after the last
+        // x:Phase, unless a binding sets IsSelected for the new item before that.
         winrt::get_self<NavigationViewItemBase>(newItem)->IsSelectedSetForCurrentItem(false);
         return newItem;
     }

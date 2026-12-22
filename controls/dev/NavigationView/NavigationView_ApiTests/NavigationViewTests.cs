@@ -7685,50 +7685,63 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void VerifyCollapsedCompiledTemplateParentShowsSelectionIndicatorInReusedChildContainer()
         {
-            // #12411 with the {x:Bind} template from the issue. In Top the inserted item reuses the parent's container. That releases
-            // the container of the selected child, which still has IsSelected=true, and the parent reuses it.
-            var childItem = new CompiledTemplateItem("Child");
-            var parentItem = new CompiledTemplateItem("Parent", childItem);
-            var insertedItem = new CompiledTemplateItem("Inserted");
-            var items = new ObservableCollection<CompiledTemplateItem> { parentItem };
-            var navView = SetupCompiledTemplateNavigationView("UnboundIsSelectedTemplate", items);
-            NavigationViewItem childContainer = null;
-
-            RunOnUIThread.Execute(() => ((NavigationViewItem)navView.ContainerFromMenuItem(parentItem)).IsExpanded = true);
-            WaitForSelectionIndicatorAnimation();
-            RunOnUIThread.Execute(() =>
+            // #12411 with the {x:Bind} template from the issue, with and without x:Phase. The inserted item reuses the parent's container.
+            // That releases the container of the selected child, which still has IsSelected=true, and the parent reuses it. With x:Phase
+            // the container is released in a later phase, so the parent reuses it two switches later.
+            foreach (var templateKey in new[] { "UnboundIsSelectedTemplate", "PhasedUnboundIsSelectedTemplate" })
             {
-                navView.SelectedItem = childItem;
-                childContainer = navView.ContainerFromMenuItem(childItem) as NavigationViewItem;
-            });
-            WaitForSelectionIndicatorAnimation();
-            RunOnUIThread.Execute(() => ((NavigationViewItem)navView.ContainerFromMenuItem(parentItem)).IsExpanded = false);
-            WaitForSelectionIndicatorAnimation();
+                var childItem = new CompiledTemplateItem("Child");
+                var parentItem = new CompiledTemplateItem("Parent", childItem);
+                var insertedItem = new CompiledTemplateItem("Inserted");
+                var items = new ObservableCollection<CompiledTemplateItem> { parentItem };
+                var navView = SetupCompiledTemplateNavigationView(templateKey, items);
+                var failures = new List<string>();
+                NavigationViewItem childContainer = null;
+                bool isChildContainerReused = false;
 
-            RunOnUIThread.Execute(() =>
-            {
-                items.Insert(0, insertedItem);
-                navView.PaneDisplayMode = NavigationViewPaneDisplayMode.Top;
-            });
-            WaitForSelectionIndicatorAnimation();
+                RunOnUIThread.Execute(() => ((NavigationViewItem)navView.ContainerFromMenuItem(parentItem)).IsExpanded = true);
+                WaitForSelectionIndicatorAnimation();
+                RunOnUIThread.Execute(() =>
+                {
+                    navView.SelectedItem = childItem;
+                    childContainer = navView.ContainerFromMenuItem(childItem) as NavigationViewItem;
+                });
+                WaitForSelectionIndicatorAnimation();
+                RunOnUIThread.Execute(() => ((NavigationViewItem)navView.ContainerFromMenuItem(parentItem)).IsExpanded = false);
+                WaitForSelectionIndicatorAnimation();
 
-            RunOnUIThread.Execute(() =>
-            {
-                var parentContainer = navView.ContainerFromMenuItem(parentItem) as NavigationViewItem;
-                Verify.IsNotNull(parentContainer, "Precondition: the parent is realized.");
-                Verify.AreEqual(childContainer, parentContainer, "Precondition: the parent reuses the child's container.");
-                Verify.AreEqual(false, parentContainer?.IsSelected, "The parent should not keep IsSelected from the child.");
-                Verify.AreEqual(true, parentContainer?.IsChildSelected, "The parent has the selected child.");
-            });
-            var failures = new List<string>();
-            CheckSelectionIndicator(navView, new List<object> { insertedItem, parentItem }, childItem, "after the first switch to Top", failures, parentItem);
+                foreach (var mode in new[] { NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top })
+                {
+                    var step = $"{templateKey}, after the switch to {mode}";
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (!items.Contains(insertedItem))
+                        {
+                            items.Insert(0, insertedItem);
+                        }
+                        navView.PaneDisplayMode = mode;
+                    });
+                    WaitForSelectionIndicatorAnimation();
 
-            foreach (var failure in failures)
-            {
-                Log.Error(failure);
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var parentContainer = navView.ContainerFromMenuItem(parentItem) as NavigationViewItem;
+                        Verify.IsNotNull(parentContainer, $"{step}: Precondition: the parent is realized.");
+                        Verify.AreEqual(false, parentContainer?.IsSelected, $"{step}: The parent should not keep IsSelected from the child.");
+                        Verify.AreEqual(true, parentContainer?.IsChildSelected, $"{step}: The parent has the selected child.");
+                        isChildContainerReused |= parentContainer == childContainer;
+                    });
+                    CheckSelectionIndicator(navView, new List<object> { insertedItem, parentItem }, childItem, step, failures, parentItem);
+                }
+
+                foreach (var failure in failures)
+                {
+                    Log.Error(failure);
+                }
+
+                Verify.IsTrue(isChildContainerReused, $"{templateKey}: Precondition: the parent reuses the child's container.");
+                Verify.AreEqual(0, failures.Count, $"{templateKey}: The collapsed parent should show the selection indicator for its selected child");
             }
-
-            Verify.AreEqual(0, failures.Count, "The collapsed parent should show the selection indicator for its selected child");
         }
 
         [TestMethod]
@@ -7739,12 +7752,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             // equal to the old one or when x:Phase sets it only after the container is prepared, and neither item may be written to.
             foreach (var (templateKey, newItemIsSelected) in new[] {
                 ("UnboundIsSelectedTemplate", false),
+                ("PhasedUnboundIsSelectedTemplate", false),
                 ("TwoWayIsSelectedTemplate", true),
                 ("TwoWayIsSelectedTemplate", false),
                 ("PhasedTwoWayIsSelectedTemplate", true) })
             {
                 var step = $"{templateKey}, new item IsSelected={newItemIsSelected}";
-                var isBound = templateKey != "UnboundIsSelectedTemplate";
+                var isBound = !templateKey.Contains("Unbound");
                 var removedItem = new CompiledTemplateItem("Removed");
                 var newItem = new CompiledTemplateItem("New") { IsSelected = newItemIsSelected };
                 var items = new ObservableCollection<CompiledTemplateItem> { new CompiledTemplateItem("Other"), removedItem };

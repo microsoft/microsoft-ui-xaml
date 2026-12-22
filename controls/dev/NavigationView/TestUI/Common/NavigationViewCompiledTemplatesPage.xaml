@@ -12,6 +12,10 @@
             <muxcontrols:NavigationViewItem Content="{x:Bind Name}" MenuItemsSource="{x:Bind Children}" />
         </DataTemplate>
 
+        <DataTemplate x:Key="PhasedUnboundIsSelectedTemplate" x:DataType="local:NavigationViewCompiledTemplateItem">
+            <muxcontrols:NavigationViewItem Content="{x:Bind Name}" MenuItemsSource="{x:Bind Children}" x:Phase="1" />
+        </DataTemplate>
+
         <DataTemplate x:Key="TwoWayIsSelectedTemplate" x:DataType="local:NavigationViewCompiledTemplateItem">
             <muxcontrols:NavigationViewItem Content="{x:Bind Name}" IsSelected="{x:Bind IsSelected, Mode=TwoWay}" />
         </DataTemplate>

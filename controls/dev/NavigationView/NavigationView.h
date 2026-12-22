@@ -159,6 +159,7 @@ private:
         bool isChildSelected{ false };
     };
     PreparedContainerSelectionState ComputePreparedContainerSelectionState(const winrt::NavigationViewItem& nvi, const winrt::ItemsRepeater& ir, int preparedIndex, bool checkSelectedItem = true);
+    void SyncIsSelectedAfterPhasing(const winrt::NavigationViewItem& nvi);
     bool IsContainerInMenuItemsTree(const winrt::NavigationViewItemBase& nvib);
     void UpdateIsChildSelected(const winrt::IndexPath& prevIP, const winrt::IndexPath& nextIP);
     void RaiseExpandingEvent(const winrt::NavigationViewItemBase& container);
