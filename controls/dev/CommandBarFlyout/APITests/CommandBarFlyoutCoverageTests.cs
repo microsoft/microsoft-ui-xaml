@@ -842,9 +842,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             try
             {
-                // The flyout only removes its shadow for the expand animation when system animations are on.
-                Verify.IsTrue(SystemParametersInfoGet(SPI_GETCLIENTAREAANIMATION, 0, ref originalAnimations, 0), "SPI_GETCLIENTAREAANIMATION");
-                Verify.IsTrue(SystemParametersInfoSet(SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(1), SPIF_SENDCHANGE), "SPI_SETCLIENTAREAANIMATION");
+                // The flyout only removes its shadow for the expand animation when system animations are on. Verify failures
+                // only log in MUXControlsTestApp, so stop here rather than run, and later restore, with a guessed setting.
+                bool read = SystemParametersInfoGet(SPI_GETCLIENTAREAANIMATION, 0, ref originalAnimations, 0);
+                if (!read || !SystemParametersInfoSet(SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(1), SPIF_SENDCHANGE))
+                {
+                    string message = $"SystemParametersInfo({(read ? "SPI_SETCLIENTAREAANIMATION" : "SPI_GETCLIENTAREAANIMATION")}) failed: {Marshal.GetLastWin32Error()}";
+                    Verify.Fail(message);
+                    throw new InvalidOperationException(message);
+                }
                 animationsChanged = true;
                 Verify.IsTrue(new global::Windows.UI.ViewManagement.UISettings().AnimationsEnabled, "Precondition: system animations are on.");
 
