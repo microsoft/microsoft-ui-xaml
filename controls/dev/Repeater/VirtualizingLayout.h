@@ -10,6 +10,8 @@ class VirtualizingLayout :
     public winrt::implementation::VirtualizingLayoutT<VirtualizingLayout, Layout>
 {
 public:
+    ForwardRefToBaseReferenceTracker(Layout)
+
     VirtualizingLayout();
 
 #pragma region IVirtualizingLayoutOverrides

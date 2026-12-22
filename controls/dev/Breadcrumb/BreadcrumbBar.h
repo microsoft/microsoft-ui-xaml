@@ -32,12 +32,12 @@ public:
     void ReIndexVisibleElementsForAccessibility() const;
 
 private:
+    void OnUnloaded(const winrt::IInspectable&, const winrt::RoutedEventArgs&);
     void OnBreadcrumbBarItemsRepeaterLoaded(const winrt::IInspectable&, const winrt::RoutedEventArgs&);
     void OnElementPreparedEvent(const winrt::ItemsRepeater&, const winrt::ItemsRepeaterElementPreparedEventArgs&);
     void OnElementIndexChangedEvent(const winrt::ItemsRepeater&, const winrt::ItemsRepeaterElementIndexChangedEventArgs&);
     void OnElementClearingEvent(const winrt::ItemsRepeater&, const winrt::ItemsRepeaterElementClearingEventArgs&);
     void OnBreadcrumbBarItemsSourceCollectionChanged(const winrt::IInspectable&, const winrt::IInspectable&);
-    void OnFlowDirectionChanged(winrt::DependencyObject const&, winrt::DependencyProperty const&);
 
     // Keyboard navigation
     void OnGettingFocus(const winrt::IInspectable&, const winrt::GettingFocusEventArgs& args);
@@ -53,7 +53,6 @@ private:
     void UpdateItemsRepeaterItemsSource();
     void UpdateItemTemplate();
     void UpdateEllipsisBreadcrumbBarItemDropDownItemTemplate();
-    void UpdateBreadcrumbBarItemsFlowDirection();
 
     void ResetLastBreadcrumbBarItem();
     void ForceUpdateLastElement();
@@ -83,7 +82,7 @@ private:
     com_ptr<BreadcrumbIterable> m_itemsIterable{ nullptr };
 
     tracker_ref<winrt::ItemsRepeater> m_itemsRepeater { this };
-    com_ptr<BreadcrumbElementFactory> m_itemsRepeaterElementFactory{ nullptr };
+    tracker_com_ref<BreadcrumbElementFactory> m_itemsRepeaterElementFactory{ this };
     com_ptr<BreadcrumbLayout> m_itemsRepeaterLayout{ nullptr };
 
     // Pointers to first and last items to update visual states

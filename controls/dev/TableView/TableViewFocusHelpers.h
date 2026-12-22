@@ -5,9 +5,63 @@
 
 namespace TableViewDetails
 {
+    inline winrt::Thickness OffsetContentPadding(winrt::Thickness padding, double offset)
+    {
+        offset = std::clamp(offset, -std::max(0.0, padding.Top), std::max(0.0, padding.Bottom));
+        padding.Top += offset;
+        padding.Bottom -= offset;
+        return padding;
+    }
+
+    inline void SetRowChromeSeparatorInsets(
+        winrt::FrameworkElement const& chrome, winrt::Thickness const& separator)
+    {
+        if (chrome)
+        {
+            winrt::Thickness const margin{ 0.0, separator.Top, 0.0, separator.Bottom };
+            if (chrome.Margin() != margin)
+            {
+                chrome.Margin(margin);
+            }
+        }
+    }
+
+    inline double RoundLayoutValue(winrt::FrameworkElement const& element, double value)
+    {
+        const auto layoutValue = static_cast<float>(value);
+        if (element.UseLayoutRounding())
+        {
+            if (auto const root = element.XamlRoot())
+            {
+                const auto scale = root.RasterizationScale();
+                return static_cast<float>(std::floor(layoutValue * scale + 0.5) / scale);
+            }
+        }
+        return layoutValue;
+    }
+
+    inline winrt::Thickness GetRowChromeSeparatorInsets(winrt::FrameworkElement const& chrome)
+    {
+        if (!chrome)
+        {
+            return {};
+        }
+        auto const margin = chrome.Margin();
+        const auto top = RoundLayoutValue(chrome, margin.Top);
+        // FrameworkElement rounds the total margin and the near-edge offset separately.
+        const auto height = RoundLayoutValue(chrome, static_cast<float>(margin.Top) + static_cast<float>(margin.Bottom));
+        return { 0.0, top, 0.0, height - top };
+    }
+
+    inline bool IsKeyDown(winrt::VirtualKey key)
+    {
+        return (winrt::InputKeyboardSource::GetKeyStateForCurrentThread(key) &
+            winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
+    }
+
     // One step up that crosses popup boundaries. A popup's content (a ComboBox dropdown, a flyout)
     // is not a visual descendant of the element that owns it, so a plain VisualTreeHelper walk from
-    // a dropdown item never reaches the editor that opened it.
+    // a dropdown item never reaches the control that opened it.
     inline winrt::DependencyObject GetPopupAwareParent(
         winrt::DependencyObject const& element,
         winrt::IVectorView<winrt::Popup> const& openPopups)
@@ -95,31 +149,5 @@ namespace TableViewDetails
             current = GetPopupAwareParent(current, openPopups);
         }
         return false;
-    }
-
-    // Closes any dropdown open inside `root`. An editor removed with its dropdown open (Enter both
-    // opens a closed ComboBox and commits the edit) leaves the dropdown to restore focus to an
-    // element that is no longer in the tree, and focus falls back to an arbitrary element.
-    inline void CloseOpenDropDowns(winrt::DependencyObject const& root, int depth = 0)
-    {
-        if (!root || depth > 32)
-        {
-            return;
-        }
-
-        if (auto const comboBox = root.try_as<winrt::ComboBox>())
-        {
-            if (comboBox.IsDropDownOpen())
-            {
-                comboBox.IsDropDownOpen(false);
-            }
-            return;
-        }
-
-        const int32_t count = winrt::VisualTreeHelper::GetChildrenCount(root);
-        for (int32_t i = 0; i < count; ++i)
-        {
-            CloseOpenDropDowns(winrt::VisualTreeHelper::GetChild(root, i), depth + 1);
-        }
     }
 }

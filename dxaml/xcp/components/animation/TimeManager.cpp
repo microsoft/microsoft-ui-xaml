@@ -3,6 +3,8 @@
 
 #include "precomp.h"
 #include "TimeMgr.h"
+#include <XamlProfilerTracing.h>
+#include <iterator>
 
 // Temporary wchar_t mangling compatibility shim for microsoft.internal.winuidetails NuGet package.
 // The NuGet was compiled with /Zc:wchar_t- (wchar_t = unsigned short).
@@ -132,6 +134,7 @@ CTimeManager::SetAnimationOnProperty(
         DEBUG_TRACE_PRINTANIMATION(L"STORING ...  ", DOWeakRef, nPropertyIndex, pAnimation);
     }
 
+    pAnimation->TraceAnimationActivity(XamlAnimationOperation::Registered);
     return S_OK;
 }
 
@@ -142,8 +145,10 @@ void CTimeManager::ClearAnimationOnProperty(
     const auto position = m_hashTable.find(HashKey(DOWeakRef, nPropertyIndex));
     if (position != m_hashTable.end())
     {
+        xref_ptr<CAnimation> animation = position->second;
         DEBUG_TRACE_PRINTANIMATION(L"DELETING ... ", DOWeakRef, nPropertyIndex, position->second.get());
         m_hashTable.erase(position);
+        animation->TraceAnimationActivity(XamlAnimationOperation::Unregistered);
     }
 }
 
@@ -213,7 +218,7 @@ HRESULT CTimeManager::OnWUCAnimationCompleted(
     if (timelineIterator != m_activeWUCAnimations.end())
     {
         xref_ptr<CTimeline> timeline = timelineIterator->second;
-        timeline->OnDCompAnimationCompleted();
+        timeline->OnDCompAnimationCompleted(scopedBatch.get());
 
         // We don't expect completed to fire multiple times. If the animation starts again later, we'll create a new scoped batch for it.
         DetachWUCCompletedHandler(scopedBatch);
@@ -249,6 +254,8 @@ bool CTimeManager::AddActiveWUCAnimation(
         const auto& xamlAnimation = GetAnimationOnProperty(weakRef, targetPropertyIndex);
         ASSERT(xamlAnimation != nullptr);
 
+        xamlAnimation->StartProfilerAnimationHandoff();
+        xamlAnimation->TraceAnimationActivity(XamlAnimationOperation::WucStarted);
         xamlAnimation->SetWUCScopedBatch(scopedBatch);
         xamlAnimation->SetWUCAnimator(animator);
 
@@ -344,6 +351,41 @@ void CTimeManager::StartWUCAnimation(
         // The Xaml animation corresponding to this WUC animation couldn't be found (e.g. the Xaml target has been released,
         // so the Xaml animation is no longer registered as active). Stop the WUC animation.
         IFCFAILFAST(helper.Stop(animator.Get()));
+    }
+}
+
+void CTimeManager::TraceActiveWUCAnimations()
+{
+    if (!XamlProfilerTracing::IsProfilerEnabled() || m_activeWUCAnimations.empty())
+    {
+        return;
+    }
+
+    const uint64_t second = GetTickCount64() / 1000;
+    if (m_lastProfilerAnimationObservationSecond == second)
+    {
+        return;
+    }
+    m_lastProfilerAnimationObservationSecond = second;
+
+    // Snapshot before source-info callbacks can reenter Xaml and change the active map.
+    xref_ptr<CTimeline> observations[64];
+    const size_t count = (std::min)(m_activeWUCAnimations.size(), _countof(observations));
+    auto iterator = m_activeWUCAnimations.begin();
+    const size_t offset = m_profilerAnimationObservationOffset % m_activeWUCAnimations.size();
+    std::advance(iterator, offset);
+    for (size_t index = 0; index < count; ++index)
+    {
+        observations[index] = iterator->second;
+        if (++iterator == m_activeWUCAnimations.end())
+        {
+            iterator = m_activeWUCAnimations.begin();
+        }
+    }
+    m_profilerAnimationObservationOffset = offset + count;
+    for (size_t index = 0; index < count; ++index)
+    {
+        observations[index]->TraceAnimationActivity(XamlAnimationOperation::ObservedActive);
     }
 }
 

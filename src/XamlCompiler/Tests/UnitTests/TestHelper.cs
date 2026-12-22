@@ -80,10 +80,10 @@ namespace UnitTests
 
             CompilerDomRootToken compilerDomRootToken = new CompilerDomRootToken(null);
 
-            Assembly[] currentAssemblies = AppDomain.CurrentDomain.GetAssemblies();
-            DirectUISchemaContext directUISchemaContext = new DirectUISchemaContext(currentAssemblies, null, null, null, true);
+            // The .NET build of the compiler only reflects over the assemblies it reads from metadata (like the Native AOT one, which
+            // shares its code), which is all the product ever gives it (see CompileXamlInternal), not over runtime assemblies
+            DirectUISchemaContext directUISchemaContext = LoadSchema(SchemaMode.ManagedRuntime);
 
-            CompileXaml compileXaml = new CompileXaml();
             EventAssignment eventAssignment = new EventAssignment(null);
             FieldDefinition fieldDefinition = new FieldDefinition(null);
             InternalTypeEntry internalTypeEntry = new InternalTypeEntry(null);
@@ -617,14 +617,17 @@ namespace UnitTests
                 }
             }
 
-            if (!cpx.IsPass1 && (lang == CodeGenLanguage.Cpp || lang == CodeGenLanguage.CppWinRT))
+            if (lang == CodeGenLanguage.Cpp || lang == CodeGenLanguage.CppWinRT)
             {
                 cpx.ProjectInfo.ClassToHeaderFileMap = new Dictionary<string, string>();
                 cpx.ProjectInfo.ClassToHeaderFileMap.Add(sharedCodeInfo.ClassName.FullName, sharedCodeInfo.ClassName.ShortName + ".h");
 
-                // It's hard to get the real type into the ClassType field - just use Page
-                XamlTypeName xamlTypeName = new XamlTypeName("http://schemas.microsoft.com/winfx/2006/xaml/presentation", "Page");
-                sharedCodeInfo.ClassType = new TypeForCodeGen(schema.GetXamlType(xamlTypeName));
+                if (!cpx.IsPass1)
+                {
+                    // It's hard to get the real type into the ClassType field - just use Page
+                    XamlTypeName xamlTypeName = new XamlTypeName("http://schemas.microsoft.com/winfx/2006/xaml/presentation", "Page");
+                    sharedCodeInfo.ClassType = new TypeForCodeGen(schema.GetXamlType(xamlTypeName));
+                }
             }
 
             var codeLang = GetCodeLanguage(cpx.IsPass1, lang);
@@ -740,8 +743,8 @@ namespace UnitTests
                 {
                     _frameworkAssemblyFilePaths = new List<string>();
 
-                    // Load .NET 8 references first because LibManagedDll and its C#/WinRT projection
-                    // closure target net8.0. The universe resolves the first simple-name match, so
+                    // Load .NET 10 references first because LibManagedDll and its C#/WinRT projection
+                    // closure target net10.0. The universe resolves the first simple-name match, so
                     // this order selects the matching BCL surface.
                     _frameworkAssemblyFilePaths.AddRange(Directory.EnumerateFiles(StagedFrameworkReferencesPath, "*.dll"));
 

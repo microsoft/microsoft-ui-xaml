@@ -4,13 +4,17 @@
 #include "pch.h"
 #include "common.h"
 #include "TableView.h"
+#include "TableViewFocusHelpers.h"
+#include "TableViewFallbackMetrics.h"
 #include "TableViewColumnHeader.h"
 #include "TableViewColumn.h"
 #include "TableViewRow.h"
 #include "TableViewCellsPanel.h"
 #include "TableViewToolTipHelpers.h"
 #include "TableViewAutomationPeer.h"
-#include "TableViewSource.h"
+#include "TableViewColumnHeaderAutomationPeer.h"
+#include "TableViewRowFlattener.h"
+#include "ShapingHelpers.h"
 #include "TableViewRowTemplateSelector.h"
 #include "TableViewGroupHeader.h"
 #include "SortIndicator.h"
@@ -31,38 +35,66 @@ static constexpr std::wstring_view s_HeaderRowPartName{ L"PART_HeaderRow"sv };
 static constexpr std::wstring_view s_HeaderHostPartName{ L"PART_HeaderHost"sv };
 static constexpr std::wstring_view s_EmptyStatePresenterPartName{ L"PART_EmptyStatePresenter"sv };
 static constexpr std::wstring_view s_ResizeGripperWidthKey{ L"TableViewResizeGripperWidth"sv };
-// Matches TableViewResizeGripperWidth in the theme dictionaries; used when that key is missing or
-// unusable.
-static constexpr double c_resizeGripperWidthFallback{ 8.0 };
-
-// Fallbacks mirroring the resources shipped in TableView.xaml.
-static constexpr double c_defaultRowIndentSize{ 16.0 };
-static constexpr double c_defaultRowExpanderSize{ 24.0 };
-static constexpr double c_defaultGroupExpanderSize{ 24.0 };
-static constexpr double c_defaultGroupExpanderSpacing{ 8.0 };
 static constexpr std::wstring_view s_SortIndicatorSizeKey{ L"SortIndicatorSize"sv };
-// Matches SortIndicatorSize in SortIndicator_themeresources.xaml; used only when that key is
-// missing or unusable.
-static constexpr double c_sortIndicatorSizeFallback{ 16.0 };
 
 namespace
 {
-    // cppwinrt's == compares raw ABI pointers, which can differ for the same object across a QI,
-    // so fall back to canonical IUnknown identity.
-    bool IsSameObject(winrt::IInspectable const& left, winrt::IInspectable const& right)
+    // The collection a plain ItemsSource is viewed through: a vector as it is, so the view follows its
+    // changes; an enumerable-only source is read once, as CollectionViewSource reads one.
+    winrt::IInspectable ToViewSource(winrt::IInspectable const& itemsSource)
     {
-        if (left == right)
+        if (itemsSource.try_as<winrt::Windows::Foundation::Collections::IVector<winrt::IInspectable>>() ||
+            itemsSource.try_as<winrt::Microsoft::UI::Xaml::Interop::IBindableVector>())
         {
-            return true;
+            return itemsSource;
         }
+        if (itemsSource.try_as<winrt::Windows::Foundation::Collections::IIterable<winrt::IInspectable>>() ||
+            itemsSource.try_as<winrt::Microsoft::UI::Xaml::Interop::IBindableIterable>())
+        {
+            return winrt::single_threaded_vector<winrt::IInspectable>(
+                ShapingHelpers::EnumerateInspectableItems(itemsSource, true, ShapingHelpers::CollectionOwner::Caller));
+        }
+        throw winrt::hresult_invalid_argument(L"TableView: ItemsSource must be a collection.");
+    }
 
-        if (!left || !right)
+    GlobalDependencyProperty s_gridLineResourceProperty{ nullptr };
+
+    using TableViewDetails::IsSameObject;
+
+    // Whether view is an IsSourceGrouped view over source: one group per item of source, in order, whose Group is that
+    // item. Nothing else identifies the data a view that cannot be sorted shows; an empty source proves nothing.
+    bool IsGroupedViewOf(winrt::Microsoft::UI::Xaml::Data::ICollectionView const& view, winrt::IInspectable const& source)
+    {
+        if (!view || !source)
         {
             return false;
         }
-
-        return left.as<winrt::Windows::Foundation::IUnknown>() ==
-               right.as<winrt::Windows::Foundation::IUnknown>();
+        try
+        {
+            auto const groups = view.CollectionGroups();
+            if (!groups)
+            {
+                return false;
+            }
+            auto const items = ShapingHelpers::EnumerateInspectableItems(source);
+            if (items.empty() || items.size() != groups.Size())
+            {
+                return false;
+            }
+            for (uint32_t i = 0; i < groups.Size(); ++i)
+            {
+                auto const group = groups.GetAt(i).try_as<winrt::Microsoft::UI::Xaml::Data::ICollectionViewGroup>();
+                if (!group || !IsSameObject(group.Group(), items[i]))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+        catch (...)
+        {
+            return false;
+        }
     }
 
     winrt::ScrollViewer FindScrollViewerAncestor(winrt::DependencyObject const& start, winrt::DependencyObject const& boundary)
@@ -327,10 +359,11 @@ namespace
     // Resolves a key the way {ThemeResource} would from `start`: ancestors nearest first, then
     // Application.Resources, then global theme resources, with theme dictionaries selected as
     // EnsureActiveThemeDictionary does (see ThemeDictionaryKeys).
-    winrt::IInspectable LookupElementResource(winrt::FrameworkElement const& start, std::wstring_view key, bool highContrast = false)
+    winrt::IInspectable LookupElementResource(winrt::FrameworkElement const& start, winrt::IInspectable const& boxedKey,
+        bool highContrast, bool includeGlobal = true)
     {
         ElementResourceQuery query;
-        query.boxedKey = winrt::box_value(winrt::hstring{ key });
+        query.boxedKey = boxedKey;
 
         const auto systemHighContrastVariant = SystemHighContrastVariantKey();
 
@@ -378,13 +411,28 @@ namespace
             }
         }
 
-        return query.GlobalValue();
+        return includeGlobal ? query.GlobalValue() : nullptr;
+    }
+
+    winrt::IInspectable LookupElementResource(winrt::FrameworkElement const& start, std::wstring_view key, bool highContrast = false)
+    {
+        return LookupElementResource(start, winrt::box_value(winrt::hstring{ key }), highContrast);
     }
 
     bool WantsHorizontalLines(winrt::TableViewGridLinesVisibility visibility) noexcept
     {
         return visibility == winrt::TableViewGridLinesVisibility::Horizontal ||
             visibility == winrt::TableViewGridLinesVisibility::All;
+    }
+
+    bool HasVisibleBorderBrush(const winrt::Brush& brush)
+    {
+        if (!brush || brush.Opacity() <= 0.0)
+        {
+            return false;
+        }
+        const auto solid = brush.try_as<winrt::SolidColorBrush>();
+        return !solid || solid.Color().A != 0;
     }
 
     double TerminalEdgeTolerance(const winrt::FrameworkElement& element) noexcept
@@ -453,10 +501,13 @@ namespace
         cache.density.hasRowMinHeight = false;
         cache.density.hasCellPadding = false;
         cache.density.hasHeaderCellPadding = false;
+        cache.density.hasGroupHeaderMinHeight = false;
+        cache.density.hasGroupHeaderPadding = false;
         cache.font.hasCellFontSize = false;
-        cache.hierarchy.hasRowIndentSize = false;
-        cache.hierarchy.hasRowExpanderSize = false;
-        cache.hierarchy.hasGroupHeaderContentOffset = false;
+        cache.density.hasCellTextPadding = false;
+        cache.density.hasHeaderTextPadding = false;
+        cache.density.hasGroupHeaderTextPadding = false;
+        cache.groupHeader.hasGroupHeaderContentOffset = false;
         cache.gridLine.hasBrush = false;
     }
 
@@ -473,27 +524,7 @@ namespace
         return false;
     }
 
-    double DensityRowMinHeightFallback(winrt::TableViewDensity density)
-    {
-        switch (density)
-        {
-        case winrt::TableViewDensity::Compact: return 30.0;
-        case winrt::TableViewDensity::Comfortable: return 48.0;
-        default: return 40.0; // Standard
-        }
-    }
-
-    winrt::Thickness DensityCellPaddingFallback(winrt::TableViewDensity density)
-    {
-        switch (density)
-        {
-        case winrt::TableViewDensity::Compact: return winrt::ThicknessHelper::FromLengths(8, 2, 8, 2);
-        case winrt::TableViewDensity::Comfortable: return winrt::ThicknessHelper::FromLengths(8, 8, 8, 8);
-        default: return winrt::ThicknessHelper::FromLengths(8, 4, 8, 4); // Standard
-        }
-    }
-
-    // The stock style always supplies TabularSurfaceGridLineBrush; on a miss draw only in High Contrast.
+    // The stock style always supplies TableViewGridLineBrush; on a miss draw only in High Contrast.
     winrt::Brush CreateGridLineFallbackBrush(winrt::FrameworkElement const& start, bool highContrast)
     {
         if (!highContrast)
@@ -501,11 +532,17 @@ namespace
             return nullptr;
         }
 
+        const auto systemColor = ::GetSysColor(COLOR_GRAYTEXT);
         return winrt::SolidColorBrush(winrt::unbox_value_or<winrt::Color>(
-            LookupElementResource(start, L"SystemColorWindowTextColor", true),
-            winrt::Colors::White()));
+            LookupElementResource(start, L"SystemColorGrayTextColor", true),
+            winrt::Color{ 255, GetRValue(systemColor), GetGValue(systemColor), GetBValue(systemColor) }));
     }
 
+}
+
+void TableView::ClearResourceProperties()
+{
+    s_gridLineResourceProperty = nullptr;
 }
 
 winrt::Brush TableView::GetGridLineBrush()
@@ -520,7 +557,35 @@ winrt::Brush TableView::GetGridLineBrush()
         return cache.gridLine.brush;
     }
 
-    auto brush = LookupElementResource(*this, L"TabularSurfaceGridLineBrush", highContrast).try_as<winrt::Brush>();
+    if (!s_gridLineResourceProperty)
+    {
+        s_gridLineResourceProperty = InitializeDependencyProperty(
+            L"TableViewGridLineResource",
+            winrt::name_of<winrt::IInspectable>(),
+            winrt::name_of<winrt::TableView>(),
+            true /* isAttached */,
+            nullptr /* defaultValue */);
+    }
+
+    // Let XAML resolve aliases in this element's theme and preserve actual dictionary precedence.
+    // Comparing the returned brush with a fallback cannot distinguish a shared-brush app override.
+    ClearValue(s_gridLineResourceProperty);
+    try
+    {
+        SetThemeResourceBinding(s_gridLineResourceProperty, L"TableViewGridLineBrush");
+    }
+    catch (winrt::hresult_error const& error)
+    {
+        // The binding API reports a missing resource as E_FAIL. Retain the custom-template
+        // fallback only for a genuine miss; propagate malformed resources and other failures.
+        if (error.code() != E_FAIL || LookupElementResource(*this, L"TableViewGridLineBrush", highContrast))
+        {
+            throw;
+        }
+        TVDiag::LogDebugger(L"TableViewGridLineBrush was not found; using the gridline fallback.");
+    }
+
+    auto brush = GetValue(s_gridLineResourceProperty).try_as<winrt::Brush>();
     if (!brush)
     {
         brush = CreateGridLineFallbackBrush(*this, highContrast);
@@ -560,6 +625,11 @@ TableView::TableView()
 
     SetDefaultStyleKey(this);
 
+    if (!ShouldFallbackToComPointers())
+    {
+        m_reachabilityProbe.set(winrt::Microsoft::UI::Xaml::Controls::RowDefinition{});
+    }
+
     // Construction is only a setup heuristic; equivalent resources or custom templates are valid.
     static thread_local bool s_reportedMissingResources{ false };
     if (!TabularControlsResources::HasBeenCreatedOnCurrentThread() && !s_reportedMissingResources)
@@ -577,7 +647,20 @@ TableView::TableView()
 
     auto weakThis = get_weak();
 
-    // Use bubbling KeyDown so focused editors can consume typing keys before row navigation.
+    for (auto const& property : { winrt::Control::BorderBrushProperty(), winrt::Control::BorderThicknessProperty() })
+    {
+        RegisterPropertyChangedCallback(property,
+            [weakThis](winrt::DependencyObject const&, winrt::DependencyProperty const&)
+            {
+                if (auto strongThis = weakThis.get())
+                {
+                    strongThis->InvalidateArrange();
+                    strongThis->QueueTerminalGridLineRefresh();
+                }
+            });
+    }
+
+    // Use bubbling KeyDown so focused cell content can consume typing keys before row navigation.
     m_keyDownHandler = winrt::KeyEventHandler(
         [weakThis](winrt::IInspectable const& sender, winrt::KeyRoutedEventArgs const& args)
         {
@@ -626,6 +709,23 @@ TableView::TableView()
         });
     AddHandler(winrt::UIElement::PreviewKeyDownEvent(), winrt::box_value(m_previewKeyDownHandler), false /* handledEventsToo */);
 
+    m_tableGettingFocusRevoker = GettingFocus(winrt::auto_revoke,
+        [weakThis](winrt::IInspectable const& sender, winrt::Microsoft::UI::Xaml::Input::GettingFocusEventArgs const& args)
+        {
+            if (auto strongThis = weakThis.get())
+            {
+                try
+                {
+                    strongThis->OnTableGettingFocus(sender, args);
+                }
+                catch (...)
+                {
+                    TVDiag::LogRetailF(L"[TableView] Resolving the focus target failed (HRESULT 0x%08X).",
+                        static_cast<unsigned int>(winrt::to_hresult()));
+                }
+            }
+        });
+
     // handledEventsToo: rows and headers mark their presses handled, and a press anywhere in the
     // table is the user taking focus over from a pending re-shape restore.
     AddHandler(
@@ -635,7 +735,26 @@ TableView::TableView()
             {
                 if (auto strongThis = weakThis.get())
                 {
+                    strongThis->m_cellIntentColumn = -1;
+                    strongThis->m_drillInOffset = -1.0;
+                    strongThis->m_drillRestoreOffset = -1.0;
                     strongThis->CancelReshapeFocusRestoreForUserInput();
+                }
+            })),
+        true /* handledEventsToo */);
+
+    // The body scroller handles the wheel. Any wheel scroll is the user's own, so Left no longer undoes
+    // the drill-in's reveal; Ctrl+wheel zooms rather than scrolls.
+    AddHandler(
+        winrt::UIElement::PointerWheelChangedEvent(),
+        winrt::box_value(winrt::PointerEventHandler(
+            [weakThis](winrt::IInspectable const&, winrt::PointerRoutedEventArgs const& args)
+            {
+                auto const strongThis = weakThis.get();
+                if (strongThis && (args.KeyModifiers() & winrt::Windows::System::VirtualKeyModifiers::Control) != winrt::Windows::System::VirtualKeyModifiers::Control)
+                {
+                    strongThis->m_drillInOffset = -1.0;
+                    strongThis->m_drillRestoreOffset = -1.0;
                 }
             })),
         true /* handledEventsToo */);
@@ -653,31 +772,6 @@ TableView::TableView()
                 // the edge the previous direction chose.
                 strongThis->RefreshGridLinesOnRealizedRows();
                 strongThis->QueueTerminalGridLineRefresh();
-            }
-        });
-
-    // Editing gestures. Separate from the navigation handlers above; the key sets are disjoint.
-    // handledEventsToo is required because a single-line TextBox marks Enter handled and the commit
-    // must still run - each key case in OnKeyDownForEditing owns its own Handled policy.
-    m_editingKeyDownHandler = winrt::KeyEventHandler(
-        [weakThis](winrt::IInspectable const& sender, winrt::KeyRoutedEventArgs const& args)
-        {
-            if (auto strongThis = weakThis.get())
-            {
-                strongThis->OnKeyDownForEditing(sender, args);
-            }
-        });
-    AddHandler(winrt::UIElement::KeyDownEvent(), winrt::box_value(m_editingKeyDownHandler), true /* handledEventsToo */);
-
-    // Commit when focus leaves the open editor. Uses the typed LosingFocus event so the incoming
-    // focus target is known - a plain LostFocus cannot tell "moved inside the editor" from
-    // "clicked another cell".
-    m_editingLosingFocusRevoker = LosingFocus(winrt::auto_revoke,
-        [weakThis](winrt::UIElement const& sender, winrt::Microsoft::UI::Xaml::Input::LosingFocusEventArgs const& args)
-        {
-            if (auto strongThis = weakThis.get())
-            {
-                strongThis->OnLosingFocusForEditing(sender, args);
             }
         });
 
@@ -708,20 +802,40 @@ void TableView::OnTableViewLoaded(const winrt::IInspectable& /*sender*/, const w
 {
     TableViewTelemetry::BeginSession(m_telemetrySession);
     TableViewTelemetry::ReportFirstLoad();
-    ReclaimItemsSource();
+    if (m_rowFlattener)
+    {
+        // The view may have been sorted while this table was not loaded.
+        QueueReconcileSortStateWithSource();
+        NoteTipInitializationSource();
+    }
     // The first of the session's two samples; a session that ends without Unloaded carries this one alone.
     SampleInstanceTelemetry();
 
-    // ThemeSettings requires a WindowId, so it can only be created once we have a XamlRoot.
-    if (m_themeSettings)
+    // A StartBringItemIntoView made before Loaded; posted so the rows have their first layout.
+    if (HasPendingBringIntoView())
     {
-        return; // already created for this hosting session
+        ArmPendingBringIntoView();
+        PostPendingBringIntoViewAttempt();
+    }
+
+    if (std::exchange(m_anchorReleaseDeferred, false))
+    {
+        ReleaseRowsRepeaterAnchor(nullptr);
     }
 
     auto xamlRoot = XamlRoot();
     if (!xamlRoot)
     {
         return;
+    }
+
+    m_xamlRootChangedRevoker = xamlRoot.Changed(winrt::auto_revoke, { get_weak(), &TableView::OnXamlRootChanged });
+    OnXamlRootChanged(xamlRoot, nullptr);
+
+    // ThemeSettings requires a WindowId, so it can only be created once we have a XamlRoot.
+    if (m_themeSettings)
+    {
+        return; // already created for this hosting session
     }
 
     try
@@ -762,6 +876,24 @@ void TableView::OnTableViewLoaded(const winrt::IInspectable& /*sender*/, const w
     }
 }
 
+void TableView::OnXamlRootChanged(const winrt::XamlRoot& sender, const winrt::XamlRootChangedEventArgs& /*args*/)
+{
+    const auto scale = sender.RasterizationScale();
+    if (m_layoutRasterizationScale == scale)
+    {
+        return;
+    }
+    m_layoutRasterizationScale = scale;
+    ForEachRealizedRow([](winrt::TableViewRow const& row)
+    {
+        winrt::get_self<TableViewRow>(row)->RefreshGridLines();
+    });
+    ForEachRealizedGroupHeader([](winrt::TableViewGroupHeader const& header, int32_t)
+    {
+        winrt::get_self<TableViewGroupHeader>(header)->RefreshGridLines();
+    });
+}
+
 void TableView::OnThemeSettingsChanged(
     const winrt::Microsoft::UI::System::ThemeSettings& sender, const winrt::IInspectable& /*args*/)
 {
@@ -781,9 +913,17 @@ void TableView::OnThemeSettingsChanged(
     {
         RebuildHeaders();
         RefreshGridLinesOnRealizedRows();
+        ForEachRealizedRow([](winrt::TableViewRow const& row)
+        {
+            winrt::get_self<TableViewRow>(row)->RefreshVisualState();
+        });
         QueueTerminalGridLineRefresh();
-        // Lead-cell padding and indent are imperative; re-derive from the new metrics.
-        RefreshRealizedRowHierarchyState();
+        // Lead-cell padding is imperative; re-derive it from the new metrics.
+        RefreshRealizedRowLeadCellOffsets();
+        ForEachRealizedGroupHeader([](winrt::TableViewGroupHeader const& header, int32_t)
+        {
+            winrt::get_self<TableViewGroupHeader>(header)->RefreshDensity();
+        });
     }
 }
 
@@ -797,7 +937,7 @@ try
     m_templateApplied = true;
     m_templateIncomplete = false;
     // The template is expanded before this runs, so with a source attached Initialize's inputs are ready.
-    if (m_activeSource.get()) { StartTipInitialization(); }
+    if (m_rowFlattener) { StartTipInitialization(); }
     __super::OnApplyTemplate();
     InvalidateTableViewResourceCache(this);
     CancelHeaderFocusRestore();
@@ -871,41 +1011,39 @@ try
             m_headerHostLoadedToken = {};
         }
 
-        // Auto-revoke would also release these on reassignment below, but the old band must not
+        // Auto-revoke would also release this on reassignment below, but the old band must not
         // raise focus events into a control whose template has already been swapped.
-        m_headerHostGettingFocusRevoker.revoke();
         m_headerHostGotFocusRevoker.revoke();
     }
     m_headerContextRequestedRevoker.revoke();
-    m_templateRootContextRequestedRevoker.revoke();
-
-    // Below the TableView so TableView.ContextFlyout (and any ancestor's) stays closed while a cell
-    // is editing; the framework shows an element's ContextFlyout before its own handlers run.
-    m_templateRootContextRequestedRevoker = TableViewDetails::HookTemplateRootContextRequested(*this,
-        [weakThis = get_weak()](auto&&, winrt::ContextRequestedEventArgs const& args)
-        {
-            if (auto strongThis = weakThis.get())
-            {
-                strongThis->SuppressContextRequestWhileEditing(args);
-            }
-        });
     if (auto oldBodyScroller = m_bodyScroller.get())
     {
         oldBodyScroller.ViewChanged(m_bodyScrollerViewChangedToken);
         m_bodyScrollerViewChangedToken = {};
         m_bodyScrollerSizeChangedRevoker.revoke();
     }
+    m_bodyManipulationStartedRevoker.revoke();
+    m_bodyManipulationCompletedRevoker.revoke();
+    m_bodyManipulating = false;
+    m_headerScrollerViewChangedRevoker.revoke();
 
     // Reset resolved-on-Loaded refs so re-templating re-resolves them against the new tree.
     m_headerRow.set(nullptr);
     m_headerScroller.set(nullptr);
     m_bodyScroller.set(nullptr);
+    StopHeaderScrollAnimation();
 
     m_bodyBringIntoViewRevoker.revoke();
+    // Pending releases belonged to the old repeater, which takes its anchor with it.
+    m_anchorReleaseTargets.clear();
+    m_anchorReleaseDeferred = false;
     m_rowsRepeater.set(GetTemplateChild(hstring{ s_RowsRepeaterPartName }).try_as<winrt::ItemsRepeater>());
     m_headerRow.set(GetTemplateChild(hstring{ s_HeaderRowPartName }).try_as<winrt::FrameworkElement>());
     m_headerHost.set(GetTemplateChild(hstring{ s_HeaderHostPartName }).try_as<winrt::Panel>());
     m_emptyStatePresenter.set(GetTemplateChild(hstring{ s_EmptyStatePresenterPartName }).try_as<winrt::ContentControl>());
+    CancelColumnReorderDrag();
+    m_suppressHeaderTap = false;
+    HookColumnReorderInput();
     // Every part is looked up as optional, so nothing else reports a template without one. TableView's own template
     // has all three, so a missing one is the app's template.
     if (!m_rowsRepeater.get() || !m_headerRow.get() || !m_headerHost.get())
@@ -920,21 +1058,8 @@ try
     // Defer ScrollViewer ancestor lookup until Loaded because template parts are not fully connected here.
     if (auto headerHost = m_headerHost.get())
     {
-        // One tab stop for the header band, matching Explorer and WinUI list controls: Tab crosses
-        // bands, arrows stay inside. Apply it at PART_HeaderHost, not TableViewCellsPanel; the panel
-        // is shared layout, while the focus policy belongs to the two host bands.
+        // Keeps XAML's tab walk from stopping on each header; the table is the single tab stop.
         headerHost.TabFocusNavigation(winrt::KeyboardNavigationMode::Once);
-
-        // Redirect band entry from the first header to the remembered column.
-        m_headerHostGettingFocusRevoker = headerHost.GettingFocus(winrt::auto_revoke,
-            [weakThis](winrt::IInspectable const& sender,
-                winrt::Microsoft::UI::Xaml::Input::GettingFocusEventArgs const& args)
-            {
-                if (auto strongThis = weakThis.get())
-                {
-                    strongThis->OnHeaderHostGettingFocus(sender, args);
-                }
-            });
 
         // Update the shared column cursor whenever a header actually takes focus.
         m_headerHostGotFocusRevoker = headerHost.GotFocus(winrt::auto_revoke,
@@ -1048,8 +1173,9 @@ try
     // recycled the focused row, so the pre-reshape position is only observable here.
     m_bodyFocusTrackerGotFocusRevoker = GotFocus(
         winrt::auto_revoke, { this, &TableView::OnTableViewGotFocusForBodyTracking });
-    m_bodyFocusTrackerLosingFocusRevoker = LosingFocus(
-        winrt::auto_revoke, { this, &TableView::OnTableViewLosingFocusForBodyTracking });
+    // handledEventsToo: a child that marks LosingFocus handled does not cancel the move, which is still a newer focus.
+    m_bodyFocusTrackerLosingFocusRevoker = AddRoutedEventHandler<RoutedEventType::LosingFocus>(
+        *this, { this, &TableView::OnTableViewLosingFocusForBodyTracking }, true /* handledEventsToo */);
 
     // Body horizontal scrolling drives the header ScrollViewer; vertical stickiness is structural.
 
@@ -1083,9 +1209,17 @@ try
                     // Rebuild headers and realized rows so grid-line brushes re-resolve.
                     strongThis->RebuildHeaders();
                     strongThis->RefreshGridLinesOnRealizedRows();
+                    strongThis->ForEachRealizedRow([](winrt::TableViewRow const& row)
+                    {
+                        winrt::get_self<TableViewRow>(row)->RefreshVisualState();
+                    });
                     strongThis->QueueTerminalGridLineRefresh();
-                    // Re-apply indent and lead-cell reservation against the new theme's metrics.
-                    strongThis->RefreshRealizedRowHierarchyState();
+                    // Re-apply the lead-cell offset against the new theme's metrics.
+                    strongThis->RefreshRealizedRowLeadCellOffsets();
+                    strongThis->ForEachRealizedGroupHeader([](winrt::TableViewGroupHeader const& header, int32_t)
+                    {
+                        winrt::get_self<TableViewGroupHeader>(header)->RefreshDensity();
+                    });
                 }
                 catch (...)
                 {
@@ -1105,6 +1239,15 @@ catch (...)
 
 void TableView::OnHeaderHostLoaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
 {
+    // Header template content exists only after the first layout. App sort-key overrides can throw.
+    try
+    {
+        RefreshHeaderTabStopsInternal();
+    }
+    catch (...)
+    {
+        TVDiag::LogRetailF(L"[TableView] Refreshing header tab stops failed.");
+    }
     if (m_headerScroller.get())
     {
         return; // already resolved
@@ -1116,6 +1259,24 @@ void TableView::OnHeaderHostLoaded(const winrt::IInspectable& /*sender*/, const 
         m_headerScroller.set(scroller);
         // Header pans can transiently desync; reverse-sync can clamp when header/body extents differ.
         UpdateHeaderVisibility();
+        if (scroller)
+        {
+            m_headerScrollerViewChangedRevoker = scroller.ViewChanged(winrt::auto_revoke,
+                [weakThis = get_weak()](winrt::IInspectable const& sender, winrt::ScrollViewerViewChangedEventArgs const&)
+                {
+                    if (auto const strongThis = weakThis.get())
+                    {
+                        // The drag's geometry is stale once the band scrolls.
+                        if (auto const& drag = strongThis->m_columnReorder;
+                            drag && drag->dragging && std::abs(sender.as<winrt::ScrollViewer>().HorizontalOffset() - drag->headerOffset) >= 0.5)
+                        {
+                            strongThis->QueueCancelColumnReorderDrag();
+                        }
+                        strongThis->UpdateHeaderScrollOffset();
+                    }
+                });
+        }
+        StartHeaderScrollAnimation();
     }
 }
 
@@ -1152,13 +1313,35 @@ void TableView::OnRowsRepeaterLoaded(const winrt::IInspectable& /*sender*/, cons
             // Viewport resize (ViewChanged only covers scroll/zoom) must rerun table-level measure
             // so Star widths resolve after the subtree has refreshed its measured-width caches.
             m_bodyScrollerSizeChangedRevoker = bodyScroller.SizeChanged(winrt::auto_revoke,
-                [weakThis](winrt::IInspectable const& /*sender*/, winrt::SizeChangedEventArgs const& /*args*/)
+                [weakThis](winrt::IInspectable const& /*sender*/, winrt::SizeChangedEventArgs const& args)
                 {
                     if (auto strongThis = weakThis.get())
                     {
+                        if (args.NewSize().Width != args.PreviousSize().Width)
+                        {
+                            strongThis->ExpireLockedColumnHolds();
+                        }
                         strongThis->InvalidateMeasure();
                         strongThis->RefreshFrozenColumns();
                         strongThis->QueueTerminalGridLineRefresh();
+                    }
+                });
+
+            m_bodyManipulationStartedRevoker = bodyScroller.DirectManipulationStarted(winrt::auto_revoke,
+                [weakThis](auto const&, auto const&)
+                {
+                    if (auto strongThis = weakThis.get())
+                    {
+                        strongThis->m_bodyManipulating = true;
+                        strongThis->QueueCancelColumnReorderDrag();
+                    }
+                });
+            m_bodyManipulationCompletedRevoker = bodyScroller.DirectManipulationCompleted(winrt::auto_revoke,
+                [weakThis](auto const&, auto const&)
+                {
+                    if (auto strongThis = weakThis.get())
+                    {
+                        strongThis->m_bodyManipulating = false;
                     }
                 });
 
@@ -1166,6 +1349,7 @@ void TableView::OnRowsRepeaterLoaded(const winrt::IInspectable& /*sender*/, cons
             InvalidateMeasure();
             RefreshFrozenColumns();
             QueueTerminalGridLineRefresh();
+            StartHeaderScrollAnimation();
         }
     }
 }
@@ -1182,12 +1366,18 @@ bool TableView::HasRowsViewport()
 
 void TableView::OnBodyScrollerViewChanged(
     const winrt::IInspectable& /*sender*/,
-    const winrt::ScrollViewerViewChangedEventArgs& /*args*/)
+    const winrt::ScrollViewerViewChangedEventArgs& args)
 {
     auto bodyScroller = m_bodyScroller.get();
     if (!bodyScroller)
     {
         return;
+    }
+
+    if (m_drillRevealPending && !args.IsIntermediate())
+    {
+        m_drillRevealPending = false;
+        m_drillSettledOffset = bodyScroller.HorizontalOffset();
     }
 
     // A keyboard move's ChangeView has applied; its pending focus may re-measure positions now.
@@ -1217,20 +1407,100 @@ void TableView::OnBodyScrollerViewChanged(
         RefreshTerminalGridLines();
     }
 
-    auto headerScroller = m_headerScroller.get();
-    if (!headerScroller)
+    if (!args.IsIntermediate())
+    {
+        InvalidateArrange();
+        QueueTerminalGridLineRefresh();
+    }
+
+    SyncHeaderScroller();
+}
+
+void TableView::SyncHeaderScroller()
+{
+    auto const headerScroller = m_headerScroller.get();
+    auto const bodyScroller = m_bodyScroller.get();
+    if (!headerScroller || !bodyScroller || headerScroller == bodyScroller)
     {
         return;
     }
 
-    if (std::abs(headerScroller.HorizontalOffset() - bodyHOffset) < 0.5)
+    // ChangeView applies on the next layout pass, so HorizontalOffset can still read an older position.
+    const double bodyHOffset = bodyScroller.HorizontalOffset();
+    if (std::abs(headerScroller.HorizontalOffset() - bodyHOffset) < 0.5 && std::abs(m_headerRequestedOffset - bodyHOffset) < 0.5)
     {
-        // Skip near-equal offsets to avoid ViewChanged ping-pong.
         return;
     }
-
-    // Instant tracking keeps header and body visually glued.
+    m_headerRequestedOffset = bodyHOffset;
     headerScroller.ChangeView(bodyHOffset, nullptr, nullptr, true);
+}
+
+// Translation carries the band the rest of the way while the body pans on the compositor; it is 0 at rest.
+void TableView::StartHeaderScrollAnimation()
+{
+    auto const headerHost = m_headerHost.get();
+    auto const headerScroller = m_headerScroller.get();
+    auto const bodyScroller = m_bodyScroller.get();
+    if (m_headerScrollOffset || !headerHost || !headerScroller || !bodyScroller || headerScroller == bodyScroller)
+    {
+        return;
+    }
+
+    CancelColumnReorderDrag();
+    SyncHeaderScroller();
+    // ChangeView raises ViewChanging synchronously, and a handler can re-template or unload the TableView.
+    if (m_headerScrollOffset || m_headerHost.get() != headerHost || m_headerScroller.get() != headerScroller ||
+        m_bodyScroller.get() != bodyScroller)
+    {
+        return;
+    }
+
+    try
+    {
+        auto const bodyProperties = winrt::ElementCompositionPreview::GetScrollViewerManipulationPropertySet(bodyScroller);
+        auto const compositor = bodyProperties.Compositor();
+        auto offset = compositor.CreatePropertySet();
+        offset.InsertScalar(L"X", static_cast<float>(headerScroller.HorizontalOffset()));
+        auto const animation = compositor.CreateExpressionAnimation(L"Vector3(body.Translation.X + header.X, 0, 0)");
+        animation.SetReferenceParameter(L"body", bodyProperties);
+        animation.SetReferenceParameter(L"header", offset);
+        animation.Target(L"Translation");
+        headerHost.StartAnimation(animation);
+        m_headerScrollAnimation = animation;
+        m_headerScrollOffset = offset;
+        m_bodyManipulationProperties = bodyProperties;
+    }
+    catch (...)
+    {
+        TVDiag::LogRetailF(L"[TableView] Starting the header scroll animation failed.");
+    }
+}
+
+void TableView::UpdateHeaderScrollOffset()
+{
+    if (auto const headerScroller = m_headerScroller.get(); headerScroller && m_headerScrollOffset)
+    {
+        try
+        {
+            m_headerScrollOffset.InsertScalar(L"X", static_cast<float>(headerScroller.HorizontalOffset()));
+        }
+        catch (...)
+        {
+            StopHeaderScrollAnimation();
+        }
+    }
+}
+
+void TableView::StopHeaderScrollAnimation()
+{
+    if (auto const headerHost = m_headerHost.get(); headerHost && m_headerScrollAnimation)
+    {
+        // Unlike StopAnimation, setting Translation cancels without writing the last animated value back.
+        try { headerHost.Translation({ 0.0f, 0.0f, 0.0f }); } catch (...) {}
+    }
+    m_headerScrollAnimation = nullptr;
+    m_headerScrollOffset = nullptr;
+    m_bodyManipulationProperties = nullptr;
 }
 
 winrt::AutomationPeer TableView::OnCreateAutomationPeer()
@@ -1245,6 +1515,11 @@ void TableView::OnItemsSourcePropertyChanged(const winrt::DependencyPropertyChan
     {
         return;
     }
+
+    // A pending StartBringItemIntoView names a row or item of the data set being replaced, and an item request still
+    // expanding its groups must stop.
+    ++m_bringIntoViewRequest;
+    CancelPendingBringItemIntoView();
 
     // Until Initialize has its verdict, attaching a source is part of initialization rather than a tracked swap.
     auto const initializing = !m_tip.initializationDone;
@@ -1268,20 +1543,8 @@ void TableView::OnItemsSourcePropertyChanged(const winrt::DependencyPropertyChan
 
     try
     {
-        // The edited item is about to leave the control. Forced, because the data set is already gone
-        // by the time a handler could react, so the close cannot be vetoed. No-focus teardown: this is
-        // a dependency-property change callback, and moving focus from one re-enters the framework.
-        if (IsEditing())
-        {
-            TerminateEditWithoutVisualRestore(false /* insideLayoutPass */, true /* sourceReplaced */);
-        }
-
-        // The current cell belongs to the old data set. Left alone, CurrentItem keeps returning an item
-        // that is not in the new source, BeginEdit fails with no diagnostic, and the discarded item
-        // stays rooted by the tracker. WPF DataGrid likewise resets CurrentItem/CurrentCell here.
-        //
-        // Per-row begin-edit press state needs no reset: it is compared by item identity, so an entry
-        // left over from the previous data set can never match an item from the new one.
+        // The current cell belongs to the old data set; left alone, the discarded item stays rooted by
+        // the tracker. WPF DataGrid likewise resets CurrentItem/CurrentCell here.
         SetCurrentCell(nullptr, nullptr);
 
         // The column set changed; reset the shared cursor so first header entry does not skip an
@@ -1292,18 +1555,17 @@ void TableView::OnItemsSourcePropertyChanged(const winrt::DependencyPropertyChan
         // table measure pass pulls measured widths from the by-then re-realized rows, so the outgoing rows'
         // stale content no longer pins the columns.
         ResetColumnDesiredWidths();
+        ExpireLockedColumnHolds();
 
-        // A different collection invalidates any projection we synthesized over the old one, so the
-        // shaping state that lived in it goes with it. AdoptItemsSource mints a fresh projection here
-        // (the active source is still available to it as the previous source to detach), and
-        // RefreshRowsPipeline then pushes the new view into the repeater. This is the only path that
-        // reassigns the active source - every other re-entry keeps it and only refreshes the pipeline.
+        // The only path that replaces the view and row projection; every other re-entry only refreshes the pipeline.
 
         // PART_RowsRepeater is driven from the flat ItemsSource DP. The sort belonged to the discarded
         // projection, so the reported sort state and the chevron go with it - otherwise they describe
-        // an order the new rows are not in.
+        // an order the new rows are not in. A header sort is kept aside first: a new view of the same
+        // data gets it back.
+        auto sortIntent = TakeTableSortIntent();
         ResetSortStateForNewItemsSource();
-        AdoptItemsSource();
+        AdoptItemsSource(std::move(sortIntent));
         RefreshRowsPipeline();
     }
     catch (...)
@@ -1322,7 +1584,18 @@ void TableView::OnHeadersVisibilityPropertyChanged(const winrt::DependencyProper
         return;
     }
 
+    if (!ShouldShowColumnHeaders())
+    {
+        MoveFocusOffCollapsingHeaders();
+    }
+
     UpdateHeaderVisibility();
+    if (ShouldShowColumnHeaders())
+    {
+        // Hidden headers are inactive; restore the tab stops stamped while they were hidden.
+        RefreshHeaderTabStopsInternal();
+        SyncHeaderScroller();
+    }
     InvalidateMeasure();
     QueueTerminalGridLineRefresh();
 
@@ -1349,6 +1622,10 @@ void TableView::OnGridLinesVisibilityPropertyChanged(const winrt::DependencyProp
 
     ApplyGridLinesToHeader();
     RefreshGridLinesOnRealizedRows();
+    ForEachRealizedGroupHeader([](winrt::TableViewGroupHeader const& header, int32_t)
+    {
+        winrt::get_self<TableViewGroupHeader>(header)->RefreshGridLines();
+    });
     QueueTerminalGridLineRefresh();
 }
 
@@ -1373,7 +1650,6 @@ void TableView::OnAlternatingRowBackgroundPropertyChanged(const winrt::Dependenc
     RefreshRowBackgroundsOnRealizedRows();
 }
 
-// Header lines are always drawn; only the last separator yields to the outer border.
 void TableView::ApplyGridLinesToHeader()
 {
     auto host = m_headerHost.get();
@@ -1384,26 +1660,38 @@ void TableView::ApplyGridLinesToHeader()
 
     const auto headerCells = host.Children();
     const uint32_t headerCellCount = headerCells.Size();
+    uint32_t firstVisibleHeaderCell = headerCellCount;
     uint32_t lastVisibleHeaderCell = headerCellCount;
-    for (uint32_t i = headerCellCount; i > 0; --i)
+    for (uint32_t i = 0; i < headerCellCount; ++i)
     {
-        if (auto headerCell = headerCells.GetAt(i - 1).try_as<winrt::FrameworkElement>())
+        if (auto headerCell = headerCells.GetAt(i).try_as<winrt::FrameworkElement>())
         {
             const auto column = headerCell.Tag().try_as<winrt::TableViewColumn>();
             if (headerCell.Visibility() == winrt::Visibility::Visible &&
                 column &&
                 column.ActualWidth() > 0.0)
             {
-                lastVisibleHeaderCell = i - 1;
-                break;
+                if (firstVisibleHeaderCell == headerCellCount)
+                {
+                    firstVisibleHeaderCell = i;
+                }
+                lastVisibleHeaderCell = i;
             }
         }
     }
 
+    // Edge states use local coordinates; XAML mirrors the header subtree in RTL.
     for (uint32_t i = 0; i < headerCellCount; ++i)
     {
         if (auto header = headerCells.GetAt(i).try_as<winrt::TableViewColumnHeader>())
         {
+            const bool leadingEdge = i == firstVisibleHeaderCell;
+            const bool trailingEdge = m_suppressTrailingGridLine && i == lastVisibleHeaderCell;
+            const wchar_t* edgeState = leadingEdge && trailingEdge ? L"SingleHeader" :
+                leadingEdge ? L"LeftEdgeHeader" :
+                trailingEdge ? L"RightEdgeHeader" : L"InteriorHeader";
+            winrt::VisualStateManager::GoToState(header, edgeState, false);
+
             if (auto const gridLine = winrt::get_self<TableViewColumnHeader>(header)->GetGridLineInternal())
             {
                 gridLine.Visibility(
@@ -1489,21 +1777,45 @@ void TableView::QueueTerminalGridLineRefresh(bool isGeometryRetry)
         });
 }
 
+std::optional<winrt::Rect> TableView::GetInnerBorderBounds()
+{
+    if (auto layoutRoot = GetTemplateChild(L"PART_LayoutRoot").try_as<winrt::FrameworkElement>())
+    {
+        winrt::Rect bounds{};
+        if (TryGetBoundsRelativeTo(layoutRoot, *this, bounds))
+        {
+            return bounds;
+        }
+        return std::nullopt;
+    }
+
+    // Older/custom templates need not expose the arranged inner frame.
+    const auto border = BorderThickness();
+    return winrt::Rect{
+        static_cast<float>(border.Left),
+        static_cast<float>(border.Top),
+        static_cast<float>((std::max)(0.0, ActualWidth() - border.Left - border.Right)),
+        static_cast<float>((std::max)(0.0, ActualHeight() - border.Top - border.Bottom)) };
+}
+
 std::optional<bool> TableView::ShouldSuppressTrailingGridLine()
 {
     const auto border = BorderThickness();
     // Both edges are read in the panel's logical coordinate space, which XAML mirrors wholesale
     // under RTL, so the logical trailing edge meets BorderThickness.Right in either direction.
     const double outerThickness = (std::max)(0.0, border.Right);
+    // A terminal column at the viewport edge is not an interior divider, even without a frame.
     if (outerThickness <= 0.0 || ActualWidth() <= 0.0)
     {
         return false;
     }
 
     winrt::FrameworkElement candidate{ nullptr };
+    const auto repeater = m_rowsRepeater.get();
     ForEachRealizedRow([&](winrt::TableViewRow const& row)
     {
-        if (!candidate)
+        // Repeater children awaiting reuse keep their old cell geometry after a filter reset.
+        if (!candidate && repeater && repeater.GetElementIndex(row) >= 0)
         {
             candidate = winrt::get_self<TableViewRow>(row)->GetLastVisibleCellInternal();
         }
@@ -1541,7 +1853,12 @@ std::optional<bool> TableView::ShouldSuppressTrailingGridLine()
 
     // TransformToVisual reports the panel's logical coordinate space.
     const double candidateEdge = bounds.X + bounds.Width;
-    const double outerEdge = ActualWidth() - outerThickness;
+    const auto innerBounds = GetInnerBorderBounds();
+    if (!innerBounds)
+    {
+        return std::nullopt;
+    }
+    const double outerEdge = innerBounds->X + innerBounds->Width;
     return std::abs(candidateEdge - outerEdge) <= TerminalEdgeTolerance(*this);
 }
 
@@ -1555,7 +1872,7 @@ std::optional<bool> TableView::ShouldSuppressBottomGridLine(
     }
 
     const double bottomThickness = (std::max)(0.0, BorderThickness().Bottom);
-    if (bottomThickness <= 0.0 || ActualHeight() <= 0.0)
+    if (bottomThickness <= 0.0 || ActualHeight() <= 0.0 || !HasVisibleBorderBrush(BorderBrush()))
     {
         return false;
     }
@@ -1566,8 +1883,24 @@ std::optional<bool> TableView::ShouldSuppressBottomGridLine(
         return std::nullopt;
     }
 
-    const double innerBottom = ActualHeight() - bottomThickness;
-    return std::abs(bounds.Y + bounds.Height - innerBottom) <= TerminalEdgeTolerance(*this);
+    const auto innerBounds = GetInnerBorderBounds();
+    if (!innerBounds)
+    {
+        return std::nullopt;
+    }
+
+    double tolerance = TerminalEdgeTolerance(*this);
+    if (auto scroller = m_bodyScroller.get();
+        scroller && scroller.ScrollableHeight() > 0.0 &&
+        std::abs(scroller.VerticalOffset() - scroller.ScrollableHeight()) <= tolerance)
+    {
+        // At the scroll limit, viewport and content translations can round independently.
+        // Allow their combined pixel rounding, not arbitrary space below short content.
+        tolerance *= 2.0;
+    }
+
+    const double innerBottom = innerBounds->Y + innerBounds->Height;
+    return std::abs(bounds.Y + bounds.Height - innerBottom) <= tolerance;
 }
 
 void TableView::RefreshTerminalGridLines()
@@ -1603,14 +1936,18 @@ void TableView::RefreshTerminalGridLines()
     {
         // Select by geometry rather than by item index: once content overflows and scrolls, the
         // container meeting the inner bottom edge is not the last item.
-        const double innerBottom = ActualHeight() - (std::max)(0.0, BorderThickness().Bottom);
+        const auto innerBounds = GetInnerBorderBounds();
+        terminalGeometryUnavailable = !innerBounds.has_value();
+        const double innerBottom = innerBounds
+            ? innerBounds->Y + innerBounds->Height
+            : ActualHeight() - (std::max)(0.0, BorderThickness().Bottom);
         double closestDistance = std::numeric_limits<double>::infinity();
         const int32_t childCount = winrt::VisualTreeHelper::GetChildrenCount(repeater);
         for (int32_t i = 0; i < childCount; ++i)
         {
             const auto child =
                 winrt::VisualTreeHelper::GetChild(repeater, i).try_as<winrt::FrameworkElement>();
-            if (!child)
+            if (!child || repeater.GetElementIndex(child) < 0)
             {
                 continue;
             }
@@ -1676,22 +2013,26 @@ void TableView::RefreshTerminalGridLines()
     const bool hasBottomGridLine =
         terminalRow
             ? WantsHorizontalLines(GridLinesVisibility())
-            : terminalGroupHeader && terminalGroupHeader.BorderThickness().Bottom > 0.0;
+            : terminalGroupHeader && GridLinesVisibility() != winrt::TableViewGridLinesVisibility::None &&
+                terminalGroupHeader.BorderThickness().Bottom > 0.0;
+    const bool canSuppressBottom =
+        hasBottomGridLine && BorderThickness().Bottom > 0.0 && HasVisibleBorderBrush(BorderBrush());
     auto bottomResult = terminalElement
         ? ShouldSuppressBottomGridLine(terminalElement, hasBottomGridLine)
         : std::optional<bool>{ false };
     // A container that failed its transform could be the real edge container, so a negative
     // result is only trustworthy once every container was measurable.
-    if (terminalGeometryUnavailable && !bottomResult.value_or(false))
+    if (canSuppressBottom && terminalGeometryUnavailable && !bottomResult.value_or(false))
     {
         bottomResult = std::nullopt;
     }
     const bool suppressBottom = bottomResult.value_or(m_suppressBottomGridLine);
     m_suppressBottomGridLine = suppressBottom;
 
+    // The leading header can change without moving the terminal column or its gridline.
+    ApplyGridLinesToHeader();
     if (trailingChanged || terminalColumnChanged)
     {
-        ApplyGridLinesToHeader();
         RefreshGridLinesOnRealizedRows();
     }
 
@@ -1793,183 +2134,172 @@ void TableView::RefreshRealizedRowsAfterGroupExpansion()
     InvalidateMeasure();
 }
 
-void TableView::AdoptItemsSource(bool reclaimActiveSource)
+void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
 {
+    namespace data = winrt::Microsoft::UI::Xaml::Data;
+    const uint64_t adoption = ++m_itemsSourceAdoption;
     auto const itemsSource = ItemsSource();
-    // Reclaiming keeps the projection this table already minted, and with it the shaping state.
-    winrt::TableViewSource tableViewSource = reclaimActiveSource ? m_activeSource.get() : winrt::TableViewSource{ nullptr };
-    if (!tableViewSource)
-    {
-        tableViewSource = itemsSource.try_as<winrt::TableViewSource>();
-        m_telemetrySourceKinds = tableViewSource ? TableViewTelemetry::SourceKind::AppSupplied : 0u;
-    }
 
-    // Normalize the source. When the app hands us a plain collection, project it through a
-    // TableViewSource of our own so the control has exactly one row pipeline rather than a shaped
-    // path and a raw one. This mirrors ItemsControl, which always routes ItemsSource through a
-    // collection view, so the grid above it never has to ask what kind of source it was given.
-    //
-    // This runs only when ItemsSource actually changes, so there is never a prior projection to
-    // reuse here - a different collection invalidated it, and the re-entries that must keep the
-    // active projection (OnApplyTemplate, repeater Loaded, a shaping verb) go through
-    // RefreshRowsPipeline and never reach this method.
-    if (!tableViewSource && itemsSource)
+    // Every source is shown through a view (as in WPF): an ICollectionView as is, anything else wrapped in an
+    // internal CollectionViewSource. The view sorts, filters and groups; the projection only presents rows.
+    data::ICollectionView view{ nullptr };
+    data::CollectionViewSource internalViewSource{ nullptr };
+    uint32_t sourceKinds = 0u;
+    if (itemsSource)
     {
-        // Deliberately unguarded. The shaping engine accepts exactly the collection interfaces
-        // ItemsSourceView does, so a source it refuses is one XAML cannot project either, and
-        // ItemsRepeater raises that as an error rather than degrading. Let it surface.
-        tableViewSource = winrt::TableViewSource::From(itemsSource);
-        m_telemetrySourceKinds = TableViewTelemetry::SourceKind::Projected;
-    }
-
-    StopAwaitingSource();
-    if (tableViewSource && !winrt::get_self<::TableViewSource>(tableViewSource)->SetOwningTableView(*this))
-    {
-        TVDiag::LogRetailF(L"[TableView] ItemsSource is a TableViewSource already bound to another TableView; ignored.");
-        // Retry when the owner lets go; OnTableViewLoaded retries too.
-        auto weakThis = get_weak();
-        winrt::get_self<::TableViewSource>(tableViewSource)->AddOwnerReleasedHandler(*this, [weakThis]()
+        view = itemsSource.try_as<data::ICollectionView>();
+        if (view)
         {
-            if (auto strongThis = weakThis.get(); strongThis && strongThis->IsLoaded())
-            {
-                strongThis->ReclaimItemsSource();
-            }
-        });
-        m_awaitedSource = winrt::make_weak(tableViewSource);
-        tableViewSource = nullptr;
+            sourceKinds = TableViewTelemetry::SourceKind::AppSupplied;
+        }
+        else
+        {
+            // Deliberately unguarded: a source that is not a collection fails the assignment.
+            internalViewSource = data::CollectionViewSource{};
+            internalViewSource.Source(ToViewSource(itemsSource));
+            view = internalViewSource.View();
+            sourceKinds = TableViewTelemetry::SourceKind::Projected;
+        }
     }
 
-    // Publish the new source before releasing the previous one: the release synchronously runs
-    // other tables' waiters, and an app handler reached from there can assign this table's
-    // ItemsSource again. That nested adoption must see coherent state and must win.
-    auto const previouslyOwned = m_activeSource.get();
-    m_activeSource.set(tableViewSource);
-    m_activeSourceReleased = false;
+    std::shared_ptr<TableViewRowFlattener> flattener;
+    if (view)
+    {
+        flattener = std::make_shared<TableViewRowFlattener>(this,
+            [weakThis = get_weak()]() -> winrt::IInspectable
+            {
+                auto const strongThis = weakThis.get();
+                return strongThis && !strongThis->IsReleased() ? static_cast<winrt::TableView>(*strongThis) : nullptr;
+            },
+            view);
+        flattener->Start();
+    }
+
+    // App code above (the collection, the view's getters) set ItemsSource again: that adoption is complete and current.
+    if (adoption != m_itemsSourceAdoption)
+    {
+        return;
+    }
+
+    // Revoked through a local before anything is published: the remove accessor is app code, which can set ItemsSource
+    // again, and that adoption then owns the members below.
+    {
+        auto previousSortChanged = std::move(m_collectionViewSortChangedRevoker);
+        previousSortChanged.revoke();
+    }
+    if (adoption != m_itemsSourceAdoption)
+    {
+        return;
+    }
+
+    if (auto const previous = std::exchange(m_rowFlattener, flattener))
+    {
+        previous->SetRowsChangedHandler(nullptr);
+        previous->SetGroupsReassignedHandler(nullptr);
+    }
+    m_internalViewSource.set(internalViewSource);
+    m_telemetrySourceKinds = sourceKinds;
+    m_collectionViewShaping.set(nullptr);
+    m_collectionViewCustomSort = nullptr;
+    m_collectionViewSortByTable = false;
 
     // A remembered body position names a row of the old source.
     ForgetBodyFocusPosition();
     m_reshapeFocusValid = false;
     m_reshapeFocusRow = -1;
     CancelReshapeFocusRestore();
+    CancelContainerFocusRestore();
 
-    if (tableViewSource)
+    if (!flattener)
     {
-        auto* const sourceImpl = winrt::get_self<::TableViewSource>(tableViewSource);
+        if (sortIntent)
+        {
+            // No view: the next view of the same data may take the sort back.
+            sortIntent->Dormant = true;
+            m_tableSortIntent = std::move(sortIntent);
+        }
+        return;
+    }
 
-        // The source raises this rather than calling back into TableView by name, so the shaping
-        // stack stays below the control. Weak, because the control owns the source through
-        // m_activeSource and a strong capture would be a cycle.
-        auto weakThis = get_weak();
-        sourceImpl->SetProjectionChangedHandler([weakThis]()
+    // Weak, because the control owns the projection and a strong capture would be a cycle.
+    auto weakThis = get_weak();
+    flattener->SetRowsChangedHandler([weakThis]()
+    {
+        if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
         {
-            if (auto strongThis = weakThis.get())
-            {
-                strongThis->OnTableViewSourceProjectionChanged();
-            }
-        });
-        sourceImpl->SetShapingChangedHandler([weakThis](bool reorderOnly)
+            strongThis->OnFlattenedRowsChanged();
+        }
+    });
+    flattener->SetGroupsReassignedHandler([weakThis](std::vector<winrt::hstring> const& identities)
+    {
+        if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
         {
-            if (auto strongThis = weakThis.get())
-            {
-                strongThis->OnTableViewSourceShapingChanged(reorderOnly);
-            }
-        });
-        AttachSourceTip(tableViewSource);
-        // Live reshape must not end the user's edit; DrainCoalescedEditReshape resumes it.
-        sourceImpl->SetLiveShapingHold([weakThis]()
-        {
-            auto strongThis = weakThis.get();
-            return strongThis && strongThis->IsEditing();
-        });
-        // CustomSortComparer ranks are frozen at header sort; re-place the edited row.
-        sourceImpl->SetLiveItemChangedHook([weakThis](winrt::IInspectable const& item, bool reshapePending)
-        {
-            auto strongThis = weakThis.get();
-            return strongThis && strongThis->RepositionCustomSortItem(item, reshapePending);
-        });
-        sourceImpl->SetRowsReleasedHook([weakThis](winrt::IInspectable const& item, std::vector<winrt::IInspectable> const& liveRows)
-        {
-            if (auto strongThis = weakThis.get())
-            {
-                strongThis->ReleaseCustomSortRows(item, liveRows);
-            }
-        });
-        sourceImpl->SetLiveItemReshapeHandler([weakThis]()
-        {
-            if (auto strongThis = weakThis.get())
-            {
-                TableViewTelemetry::MarkUsed(strongThis->m_telemetrySession, strongThis->m_telemetrySession.generation,
-                    TableViewTelemetry::Feature::LiveShaping);
-            }
-        });
+            strongThis->RetireGroupAutomationElements(identities);
+        }
+    });
 
+    // A view that can be sorted through its SortDescriptions: the internal view over a plain collection
+    // and a CollectionViewSource's View. The arrow follows a sort applied to the view directly.
+    if (auto const shaping = view.try_as<data::ICollectionViewShaping>())
+    {
+        m_collectionViewShaping.set(shaping);
+        auto const sortDescriptions = shaping.SortDescriptions();
+        if (adoption != m_itemsSourceAdoption)
+        {
+            return;
+        }
+        // Registered into a local: the add accessor is app code too.
+        auto sortChangedRevoker = sortDescriptions.VectorChanged(winrt::auto_revoke,
+            [weakThis](auto const&, auto const&)
+            {
+                if (auto strongThis = weakThis.get(); strongThis && !strongThis->m_updatingCollectionViewSort && !strongThis->IsReleased())
+                {
+                    // A CollectionViewSource rule change of any kind, which copies its sort into the view, or the app's
+                    // own sort replaces the header sort, and the arrow follows it. A copy clears and then appends: each
+                    // step is not the table's.
+                    strongThis->m_collectionViewSortByTable = false;
+                    strongThis->m_tableSortIntent.reset();
+                    strongThis->QueueReconcileSortStateWithSource();
+                }
+            });
+        if (adoption != m_itemsSourceAdoption)
+        {
+            return;
+        }
+        m_collectionViewSortChangedRevoker = std::move(sortChangedRevoker);
+
+        if (sortIntent)
+        {
+            RestoreTableSortIntent(*sortIntent);
+        }
+
+        // Lights the arrow for a sort the view already has; Loaded does it for a table not loaded yet.
         if (IsLoaded())
         {
-            // The source may have been sorted while another table owned it.
-            m_rerankCustomSortOnReconcile = reclaimActiveSource;
             QueueReconcileSortStateWithSource();
         }
-        else
-        {
-            // No Unloaded will come to release it; OnTableViewLoaded reclaims it.
-            m_activeSourceReleased = true;
-            sourceImpl->ReleaseOwningTableView(*this);
-        }
     }
-
-    // Detach the previous source last. Swapping ItemsSource between two TableViewSources leaves
-    // the old one alive and still subscribed to the app's collection, so without this it keeps a
-    // back-pointer to this control and a later rebuild of that discarded source would drive a
-    // TableView it no longer belongs to. A nested adoption may have made it active again.
-    if (previouslyOwned && previouslyOwned != tableViewSource && previouslyOwned != m_activeSource.get())
+    else if (sortIntent && IsGroupedViewOf(view, sortIntent->SourceCollection.get()))
     {
-        winrt::get_self<::TableViewSource>(previouslyOwned)->ReleaseOwningTableView(*this);
+        // The arrow is already off (ResetSortStateForNewItemsSource); the next shaping view may take the sort back.
+        // Any other view that cannot be sorted is not known to show the same data, so the sort goes with it.
+        sortIntent->Dormant = true;
+        m_tableSortIntent = std::move(sortIntent);
     }
 }
-
 void TableView::RefreshRowsPipeline()
 {
     // Recompute the cached row view from whatever the active source currently projects. A shaping
     // verb can swap the projection underneath us, so this is refreshed on every re-entry, not just
     // on a source change.
-    winrt::IInspectable rowsSource{ nullptr };
-
-    // Held so the generation bump below can tell a genuine provider swap from a re-entry that
-    // merely re-reads the same one.
-    auto const previousRowMetadata = m_tableViewSourceRowMetadata;
-    m_tableViewSourceRowMetadata = nullptr;
-
-    if (auto const activeSource = m_activeSource.get())
-    {
-        auto* const sourceImpl = winrt::get_self<::TableViewSource>(activeSource);
-        // Straight through: for a TableViewSource the row view IS the projection's view.
-        m_rowsItemsSourceView = sourceImpl->GetItemsSourceView();
-        m_tableViewSourceRowMetadata = sourceImpl->GetRowMetadata();
-        rowsSource = m_rowsItemsSourceView ? m_rowsItemsSourceView.as<winrt::IInspectable>() : nullptr;
-    }
-    else
-    {
-        // Null ItemsSource: nothing to project, so the repeater empties out below.
-        m_rowsItemsSourceView = nullptr;
-    }
-
-    // Bump only when the provider that produced previously handed-out row identities has actually
-    // been replaced, so a request captured against the old one can tell it is stale. Identities are
-    // value-based strings, so without the bump the same string could name an unrelated group in a
-    // new projection. Bumping unconditionally is equally wrong in the other direction: this method
-    // also runs on re-entries that keep the very same projection (OnApplyTemplate, a Loaded repump
-    // after an unload drain, an applied sort), and a bump there silently discards a queued group
-    // toggle that is still perfectly valid.
-    if (m_tableViewSourceRowMetadata != previousRowMetadata)
-    {
-        ++m_rowMetadataGeneration;
-    }
+    RefreshCachedProjection();
+    winrt::IInspectable const rowsSource = m_rowsItemsSourceView ? m_rowsItemsSourceView.as<winrt::IInspectable>() : nullptr;
 
     if (auto repeater = m_rowsRepeater.get())
     {
         // Subscribe BEFORE the repeater adopts the view: handlers run in subscription order, so we
         // see a Reset while the focused row is still realized.
-        UpdateReshapeFocusDetectorSubscription(m_rowsItemsSourceView);
+        UpdateReshapeFocusDetectorSubscription(m_rowsItemsSourceView.get());
 
         // ItemsRepeater has no identity short-circuit: re-assigning the same source tears down
         // every container and resets scroll. Guard so a theme-change or Loaded repump does not
@@ -1981,7 +2311,6 @@ void TableView::RefreshRowsPipeline()
 
         UpdateItemsSourceCollectionChangedSubscription();
         UpdateEmptyState();
-        UpdateRowHierarchyResetSubscription();
 
         // Re-point selection at the new source. SelectionModel::Source clears unconditionally, so a
         // swap always drops the selection; then drain anything requested before a source existed.
@@ -1990,114 +2319,62 @@ void TableView::RefreshRowsPipeline()
     // else: OnApplyTemplate hasn't run yet; the repeater will be sourced from there.
 }
 
-void TableView::OnTableViewSourceProjectionChanged()
+void TableView::RefreshCachedProjection()
+{
+    // Held so the generation bump below can tell a genuine provider swap from a re-entry that
+    // merely re-reads the same one.
+    auto const previousRowMetadata = m_tableViewSourceRowMetadata;
+    m_tableViewSourceRowMetadata = nullptr;
+
+    if (auto const flattener = m_rowFlattener)
+    {
+        m_rowsItemsSourceView.set(flattener->ItemsSourceView());
+        m_tableViewSourceRowMetadata = flattener->RowMetadata();
+    }
+    else
+    {
+        // Null ItemsSource: nothing to project, so the repeater empties out.
+        m_rowsItemsSourceView.set(nullptr);
+    }
+
+    // Bump only when the provider was replaced: identities are value-based, so a new projection can reuse one
+    // for another group, but a re-entry that keeps the projection must not drop a still-valid queued toggle.
+    if (m_tableViewSourceRowMetadata != previousRowMetadata)
+    {
+        ++m_rowMetadataGeneration;
+        m_pendingGroupExpansionStates.clear();
+        m_groupAutomationElements.clear();
+    }
+}
+
+void TableView::OnFlattenedRowsChanged()
 {
     SupersedeTipOperation();
+    ForgetReplacedTableComparerSort();
+    // An index names a row of the old rows; an item request finds its item again.
+    if (!m_pendingBringIntoViewByItem)
+    {
+        CancelPendingBringItemIntoView();
+    }
 
     // The repeater's focus rescue during recycling must not be mistaken for the user's position.
     SuppressBodyFocusTrackingForThisTurn();
 
-    // Capture first: RefreshRowsPipeline tears down realized rows synchronously, and
-    // TerminateEditWithoutVisualRestore can move focus before that.
+    // Capture first: RefreshRowsPipeline tears down realized rows synchronously.
     CaptureBodyFocusForReshape();
 
-    // A shaping verb swapped the projected shape after we bound, so the cached view and row
-    // metadata describe the previous projection. Re-read them and re-drive the rows.
-    if (IsEditing())
-    {
-        // The edited item may not exist in the new projection. Forced, for the same reason as an
-        // ItemsSource swap: the shape is already gone by the time a handler could veto it.
-        TerminateEditWithoutVisualRestore();
-    }
-
+    // The projection was rebuilt: re-read the cached view and row metadata, and re-drive the rows.
     RefreshRowsPipeline();
     QueueGroupExpansionRowRefresh();
-
-    // In-place projection rewrites (e.g. declaring a hierarchy over the same view) re-prepare no
-    // rows, so restamp them. Deferred until the repeater reconciles.
-    QueueRefreshRealizedRowHierarchyState();
 }
 
-void TableView::UpdateRowHierarchyResetSubscription()
+void TableView::OnRowsReorderedBySort()
 {
-    winrt::ItemsSourceView view{ nullptr };
-    if (auto const repeater = m_rowsRepeater.get())
-    {
-        view = repeater.ItemsSourceView();
-    }
-
-    if (m_rowHierarchyResetRevoker && SameInspectableIdentity(view, m_rowHierarchyResetView))
-    {
-        return;
-    }
-
-    m_rowHierarchyResetRevoker = {};
-    m_rowHierarchyResetView = nullptr;
-
-    if (view)
-    {
-        m_rowHierarchyResetRevoker = view.CollectionChanged(
-            winrt::auto_revoke, { this, &TableView::OnRowsSourceResetForHierarchy });
-        m_rowHierarchyResetView = view;
-    }
-}
-
-void TableView::OnRowsSourceResetForHierarchy(
-    const winrt::IInspectable& /*sender*/,
-    const winrt::NotifyCollectionChangedEventArgs& args)
-{
-    // Reset only: splices restamp via ElementIndexChanged or the toggling verb. A Reset may
-    // republish metadata for the same rows (e.g. a collapsed node losing its last child).
-    if (!args || args.Action() != winrt::NotifyCollectionChangedAction::Reset)
-    {
-        return;
-    }
-
-    QueueRefreshRealizedRowHierarchyState();
-}
-
-void TableView::QueueRefreshRealizedRowHierarchyState()
-{
-    // Deferred and coalesced: raised mid-rebuild, before the repeater reconciles indices.
-    if (m_rowHierarchyRefreshQueued)
-    {
-        return;
-    }
-    auto weakThis = get_weak();
-    auto const queue = winrt::DispatcherQueue::GetForCurrentThread();
-    // Unlatch if the post fails (queue shutting down) so later Resets can still queue a restamp.
-    m_rowHierarchyRefreshQueued = queue && queue.TryEnqueue([weakThis]()
-    {
-        if (auto strongThis = weakThis.get())
-        {
-            strongThis->m_rowHierarchyRefreshQueued = false;
-            strongThis->RefreshRealizedRowHierarchyState();
-        }
-    });
-}
-
-void TableView::OnTableViewSourceShapingChanged(bool reorderOnly)
-{
-    SupersedeTipOperation();
-    if (!reorderOnly)
-    {
-        QueueGroupExpansionRowRefresh();
-    }
-
-    // The new shape is in place by now (re-order and rebuild have both run).
+    // The new order is in place by now.
     RestoreBodyFocusAfterReshape();
 
-    // The app may have declared or cleared a sort straight on the source, which the control has no
-    // other way to learn about. Reconcile before anything else so the chevrons never outlive the
-    // axis they describe.
-    if (!m_isApplyingControlInitiatedSort)
-    {
-        QueueReconcileSortStateWithSource();
-    }
-
-    // A programmatic shaping verb rewrites the projection with no input event behind it, so
-    // nothing else tells a UIA client that the rows it cached are stale. A pure re-order keeps the
-    // same children in a new order; anything else can add or remove them.
+    // A programmatic re-sort keeps the same children in a new order with no input event behind it, so
+    // nothing else tells a UIA client that the rows it cached are stale.
     if (!winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::StructureChanged))
     {
         return;
@@ -2111,15 +2388,7 @@ void TableView::OnTableViewSourceShapingChanged(bool reorderOnly)
 
     if (auto const tableViewPeer = peer.try_as<winrt::TableViewAutomationPeer>())
     {
-        auto* const impl = winrt::get_self<TableViewAutomationPeer>(tableViewPeer);
-        if (reorderOnly)
-        {
-            impl->RaiseStructureChangedForSortChange();
-        }
-        else
-        {
-            impl->RaiseStructureChangedForVirtualizationReset();
-        }
+        winrt::get_self<TableViewAutomationPeer>(tableViewPeer)->RaiseStructureChangedForSortChange();
     }
 }
 
@@ -2145,13 +2414,24 @@ void TableView::UpdateItemsSourceCollectionChangedSubscription()
         if (auto view = repeater.ItemsSourceView())
         {
             m_itemsSourceCollectionChangedRevoker = view.CollectionChanged(
-                winrt::auto_revoke, { this, &TableView::OnItemsSourceCollectionChanged });
+                winrt::auto_revoke, { get_weak(), &TableView::OnItemsSourceCollectionChanged });
         }
     }
 }
 
-void TableView::OnItemsSourceCollectionChanged(const winrt::IInspectable& /*sender*/, const winrt::IInspectable& /*args*/)
+void TableView::OnItemsSourceCollectionChanged(const winrt::IInspectable& /*sender*/, const winrt::IInspectable& args)
 {
+    if (IsReleased())
+    {
+        return;
+    }
+
+    if (auto const changeArgs = args.try_as<winrt::NotifyCollectionChangedEventArgs>();
+        changeArgs && changeArgs.Action() == winrt::NotifyCollectionChangedAction::Reset)
+    {
+        ForgetReplacedTableComparerSort();
+    }
+
     SupersedeTipOperation();
     UpdateEmptyState();
     QueueTerminalGridLineRefresh();
@@ -2159,20 +2439,21 @@ void TableView::OnItemsSourceCollectionChanged(const winrt::IInspectable& /*send
 
 void TableView::UpdateReshapeFocusDetectorSubscription(const winrt::ItemsSourceView& view)
 {
-    if (m_reshapeFocusDetectorRevoker && SameInspectableIdentity(view, m_reshapeFocusDetectorView))
+    if (m_reshapeFocusDetectorRevoker && SameInspectableIdentity(view, m_reshapeFocusDetectorView.get()))
     {
         // Re-subscribing would move us behind the repeater.
         return;
     }
 
     m_reshapeFocusDetectorRevoker = {};
-    m_reshapeFocusDetectorView = nullptr;
+    m_reshapeFocusDetectorView.set(nullptr);
+    ++m_rowsSourceVersion;
 
     if (view)
     {
         m_reshapeFocusDetectorRevoker = view.CollectionChanged(
-            winrt::auto_revoke, { this, &TableView::OnRowsSourceResetForFocus });
-        m_reshapeFocusDetectorView = view;
+            winrt::auto_revoke, { get_weak(), &TableView::OnRowsSourceResetForFocus });
+        m_reshapeFocusDetectorView.set(view);
     }
 }
 
@@ -2180,20 +2461,56 @@ void TableView::OnRowsSourceResetForFocus(
     const winrt::IInspectable& /*sender*/,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
-    // Only a Reset recycles every realized row; on Add/Remove focus rides along with its element.
-    if (args.Action() != winrt::NotifyCollectionChangedAction::Reset)
+    ++m_rowsSourceVersion;
+
+    if (IsReleased())
     {
+        return;
+    }
+
+    // A Remove recycles the focused row (a live move removes and re-inserts it); a Reset recycles every realized row.
+    const auto action = args.Action();
+    if (action != winrt::NotifyCollectionChangedAction::Reset)
+    {
+        const int32_t focusedRow = GetBodyFocusRowBeforeChange();
+        if (action == winrt::NotifyCollectionChangedAction::Remove && focusedRow >= 0)
+        {
+            const int32_t start = args.OldStartingIndex();
+            auto const oldItems = args.OldItems();
+            const int32_t count = oldItems ? static_cast<int32_t>(oldItems.Size()) : 1;
+            if (start >= 0 && focusedRow >= start && focusedRow < start + count)
+            {
+                if (m_reshapeFocusValid && m_reshapeFocusFollowsItem)
+                {
+                    // The row focus was moved to is recycled too: ItemsRepeater moves focus on again.
+                    RecordFocusRescueSource();
+                }
+                else
+                {
+                    CaptureBodyFocusForMove(focusedRow);
+                }
+            }
+        }
+        if (m_lastBodyFocusValid && focusedRow >= 0)
+        {
+            m_lastBodyFocusRow = focusedRow;
+        }
+        ShiftLastBodyFocusRow(args);
         return;
     }
 
     SuppressBodyFocusTrackingForThisTurn();
 
+    // TableView's own re-shapes claim the capture in this turn and keep the row index; one the view raised on its own
+    // (a live restore, the app's rule change) follows the item if its row was in view.
+    const bool wasCaptured = m_reshapeFocusValid;
+    const int32_t focusedRow = GetBodyFocusRowBeforeChange();
     CaptureBodyFocusForReshape();
-
-    // Close the edit before the repeater recycles the editor's container for another record.
-    if (IsEditing())
+    if (!wasCaptured && m_reshapeFocusValid && m_reshapeFocusItem.get() && IsBodyRowInViewport(focusedRow))
     {
-        TerminateEditWithoutVisualRestore();
+        m_reshapeFocusFollowsItem = true;
+        m_reshapeFocusMovedElsewhere = false;
+        RecordFocusRescueSource();
     }
 }
 
@@ -2252,10 +2569,38 @@ static std::wstring_view DensitySuffix(winrt::TableViewDensity density)
 {
     switch (density)
     {
-    case winrt::TableViewDensity::Compact: return L"Compact"sv;
-    case winrt::TableViewDensity::Comfortable: return L"Comfortable"sv;
-    default: return L""sv;
+    case winrt::TableViewDensity::Comfortable: return L"Large"sv;
+    case winrt::TableViewDensity::Compact: return L"Small"sv;
+    default: return L"Medium"sv;
     }
+}
+
+template <typename T>
+static T GetDensityResource(
+    TableView& owner,
+    std::wstring_view baseKey,
+    bool& hasValue,
+    T& value,
+    T const& fallback)
+{
+    if (!hasValue)
+    {
+        std::wstring key{ baseKey };
+        key += DensitySuffix(owner.Density());
+        value = winrt::unbox_value_or<T>(LookupElementResource(owner, key), fallback);
+        if constexpr (std::is_same_v<T, winrt::Thickness>)
+        {
+            if (!std::isfinite(value.Left) || !std::isfinite(value.Top) ||
+                !std::isfinite(value.Right) || !std::isfinite(value.Bottom) ||
+                value.Left < 0.0 || value.Top < 0.0 || value.Right < 0.0 || value.Bottom < 0.0)
+            {
+                TVDiag::LogRetailF(L"[TableView] Invalid padding resource '%s'; using density defaults.", key.c_str());
+                value = fallback;
+            }
+        }
+        hasValue = true;
+    }
+    return value;
 }
 
 bool TableView::IsHighContrast()
@@ -2278,71 +2623,52 @@ bool TableView::IsHighContrast()
 
 double TableView::GetDensityRowMinHeight()
 {
-    auto& cache = GetTableViewResourceCache(this);
-    if (cache.density.hasRowMinHeight)
-    {
-        return cache.density.rowMinHeight;
-    }
-
-    std::wstring key{ L"TableViewRowMinHeight" };
-    key += DensitySuffix(Density());
-    const auto fallback = DensityRowMinHeightFallback(Density());
-    if (auto raw = LookupElementResource(*this, key))
-    {
-        cache.density.rowMinHeight = winrt::unbox_value_or<double>(raw, fallback);
-        cache.density.hasRowMinHeight = true;
-        return cache.density.rowMinHeight;
-    }
-    // Resource-miss fallback mirrors Fluent density defaults so Standard stays taller than Compact.
-    cache.density.rowMinHeight = fallback;
-    cache.density.hasRowMinHeight = true;
-    return cache.density.rowMinHeight;
+    auto& metrics = GetTableViewResourceCache(this).density;
+    return GetDensityResource(*this, L"TableViewRowMinHeight", metrics.hasRowMinHeight, metrics.rowMinHeight,
+        TableViewDetails::GetDensityFallbackMetrics(Density()).rowMinHeight);
 }
 
 winrt::Thickness TableView::GetDensityCellPadding()
 {
-    auto& cache = GetTableViewResourceCache(this);
-    if (cache.density.hasCellPadding)
-    {
-        return cache.density.cellPadding;
-    }
-
-    std::wstring key{ L"TableViewCellPadding" };
-    key += DensitySuffix(Density());
-    const auto fallback = DensityCellPaddingFallback(Density());
-    if (auto raw = LookupElementResource(*this, key))
-    {
-        cache.density.cellPadding = winrt::unbox_value_or<winrt::Thickness>(raw, fallback);
-        cache.density.hasCellPadding = true;
-        return cache.density.cellPadding;
-    }
-    // Resource-miss fallback mirrors density padding presets; Standard keeps the legacy padding.
-    cache.density.cellPadding = fallback;
-    cache.density.hasCellPadding = true;
-    return cache.density.cellPadding;
+    auto& metrics = GetTableViewResourceCache(this).density;
+    return GetDensityResource(*this, L"TableViewCellPadding", metrics.hasCellPadding, metrics.cellPadding,
+        TableViewDetails::GetDensityFallbackMetrics(Density()).cellPadding);
 }
 
 winrt::Thickness TableView::GetDensityHeaderCellPadding()
 {
-    auto& cache = GetTableViewResourceCache(this);
-    if (cache.density.hasHeaderCellPadding)
-    {
-        return cache.density.headerCellPadding;
-    }
+    auto& metrics = GetTableViewResourceCache(this).density;
+    return GetDensityResource(*this, L"TableViewHeaderCellPadding", metrics.hasHeaderCellPadding, metrics.headerCellPadding,
+        TableViewDetails::GetDensityFallbackMetrics(Density()).cellPadding);
+}
 
-    std::wstring key{ L"TableViewHeaderCellPadding" };
-    key += DensitySuffix(Density());
-    const auto fallback = DensityCellPaddingFallback(Density());
-    if (auto raw = LookupElementResource(*this, key))
-    {
-        cache.density.headerCellPadding = winrt::unbox_value_or<winrt::Thickness>(raw, fallback);
-        cache.density.hasHeaderCellPadding = true;
-        return cache.density.headerCellPadding;
-    }
-    // Resource-miss fallback mirrors cell-padding density presets.
-    cache.density.headerCellPadding = fallback;
-    cache.density.hasHeaderCellPadding = true;
-    return cache.density.headerCellPadding;
+winrt::Thickness TableView::GetDensityCellTextPadding()
+{
+    auto& metrics = GetTableViewResourceCache(this).density;
+    return GetDensityResource(*this, L"TableViewCellTextPadding", metrics.hasCellTextPadding, metrics.cellTextPadding,
+        TableViewDetails::GetDensityFallbackMetrics(Density()).textPadding);
+}
+
+winrt::Thickness TableView::GetDensityHeaderTextPadding()
+{
+    auto& metrics = GetTableViewResourceCache(this).density;
+    return GetDensityResource(*this, L"TableViewHeaderTextPadding", metrics.hasHeaderTextPadding, metrics.headerTextPadding,
+        TableViewDetails::GetDensityFallbackMetrics(Density()).textPadding);
+}
+
+winrt::Thickness TableView::GetDensityGroupHeaderTextPadding()
+{
+    auto& metrics = GetTableViewResourceCache(this).density;
+    auto fallback = TableViewDetails::GetDensityFallbackMetrics(Density()).textPadding;
+    fallback.Left = fallback.Right = 0;
+    return GetDensityResource(*this, L"TableViewGroupHeaderTextPadding", metrics.hasGroupHeaderTextPadding,
+        metrics.groupHeaderTextPadding, fallback);
+}
+
+winrt::Thickness TableView::GetDisplayCellPadding(double contentVerticalOffset)
+{
+    return TableViewDetails::OffsetContentPadding(
+        GetDensityCellTextPadding(), contentVerticalOffset);
 }
 
 double TableView::GetCellFontSize()
@@ -2353,8 +2679,10 @@ double TableView::GetCellFontSize()
         return cache.font.cellFontSize;
     }
 
-    constexpr double fallback = 14.0;
-    if (auto raw = LookupElementResource(*this, L"TableViewCellFontSize"))
+    const bool isSmall = Density() == winrt::TableViewDensity::Compact;
+    const double fallback = TableViewDetails::c_cellFontSizeFallback;
+    if (auto raw = LookupElementResource(*this,
+        isSmall ? L"TableViewCellFontSizeSmall" : L"TableViewCellFontSize"))
     {
         cache.font.cellFontSize = winrt::unbox_value_or<double>(raw, fallback);
         cache.font.hasCellFontSize = true;
@@ -2390,62 +2718,59 @@ void TableView::AttachFocusCornerRadius(winrt::FrameworkElement const& target)
         });
 }
 
-double TableView::GetRowIndentSize()
+double TableView::GetDensityGroupHeaderMinHeight()
 {
-    // Cached: hit per realized row on every pass, and resource lookup walks the whole tree. Cleared
-    // by density/theme/HC invalidation; other runtime swaps need rows re-prepared.
-    auto& cache = GetTableViewResourceCache(this);
-    if (cache.hierarchy.hasRowIndentSize)
-    {
-        return cache.hierarchy.rowIndentSize;
-    }
-
-    double resolved = c_defaultRowIndentSize;
-    if (auto raw = LookupElementResource(*this, L"TableViewRowIndentSize"))
-    {
-        const double value = winrt::unbox_value_or<double>(raw, c_defaultRowIndentSize);
-        // Negative or non-finite indent would pull content under the chevron; fall back.
-        if (std::isfinite(value) && value >= 0.0)
-        {
-            resolved = value;
-        }
-    }
-
-    cache.hierarchy.rowIndentSize = resolved;
-    cache.hierarchy.hasRowIndentSize = true;
-    return resolved;
+    auto& metrics = GetTableViewResourceCache(this).density;
+    return GetDensityResource(*this, L"TableViewGroupHeaderMinHeight", metrics.hasGroupHeaderMinHeight,
+        metrics.groupHeaderMinHeight, TableViewDetails::GetDensityFallbackMetrics(Density()).rowMinHeight);
 }
 
-double TableView::GetRowExpanderSize()
+winrt::Style TableView::GetGroupHeaderStyle(winrt::TableViewGroupHeader const& header)
 {
-    auto& cache = GetTableViewResourceCache(this);
-    if (cache.hierarchy.hasRowExpanderSize)
+    if (auto const style = header ? header.Style() : nullptr)
     {
-        return cache.hierarchy.rowExpanderSize;
+        return style;
     }
-
-    double resolved = c_defaultRowExpanderSize;
-    if (auto raw = LookupElementResource(*this, L"TableViewRowExpanderSize"))
-    {
-        const double value = winrt::unbox_value_or<double>(raw, c_defaultRowExpanderSize);
-        if (std::isfinite(value) && value >= 0.0)
-        {
-            resolved = value;
-        }
-    }
-
-    cache.hierarchy.rowExpanderSize = resolved;
-    cache.hierarchy.hasRowExpanderSize = true;
-    return resolved;
+    // Implicit styles do not populate the public Style property; exclude the framework default.
+    return LookupElementResource(*this, box_value(winrt::TypeName{
+        winrt::hstring_name_of<winrt::TableViewGroupHeader>(), winrt::TypeKind::Metadata }),
+        IsHighContrast(), false).try_as<winrt::Style>();
 }
 
-// Grouped root-row indent: the group header's expander gutter plus TableViewGroupExpanderSpacing.
-// The header's Padding is not included, so a root chevron sits Padding.Left (8px by default) left of
-// the group key text.
+bool TableView::IsDefaultGroupHeaderContentTemplate(winrt::TableViewGroupHeader const& header)
+{
+    auto const property = winrt::ContentControl::ContentTemplateProperty();
+    if (header.ReadLocalValue(property) != winrt::DependencyProperty::UnsetValue())
+    {
+        return false;
+    }
+
+    auto const owner = winrt::get_self<TableViewGroupHeader>(header)->GetOwningTableView();
+    auto const ownerImpl = owner ? winrt::get_self<TableView>(owner) : nullptr;
+    auto style = ownerImpl ? ownerImpl->GetGroupHeaderStyle(header) : header.Style();
+    if (!style)
+    {
+        // Exclude the framework Style: a same-named root in an app template is not ours.
+        style = LookupElementResource(header, box_value(winrt::TypeName{
+            winrt::hstring_name_of<winrt::TableViewGroupHeader>(), winrt::TypeKind::Metadata }),
+            ownerImpl && ownerImpl->IsHighContrast(), false).try_as<winrt::Style>();
+    }
+    return !StyleSetsProperty(style, property);
+}
+
+winrt::Thickness TableView::GetDensityGroupHeaderPadding()
+{
+    auto& metrics = GetTableViewResourceCache(this).density;
+    return GetDensityResource(*this, L"TableViewGroupHeaderPadding", metrics.hasGroupHeaderPadding, metrics.groupHeaderPadding,
+        TableViewDetails::GetDensityFallbackMetrics(Density()).groupHeaderPadding);
+}
+
+// The group header's expander gutter plus TableViewGroupExpanderSpacing; the header's Padding is not
+// included.
 double TableView::GetGroupHeaderContentOffset()
 {
     auto& cache = GetTableViewResourceCache(this);
-    if (!cache.hierarchy.hasGroupHeaderContentOffset)
+    if (!cache.groupHeader.hasGroupHeaderContentOffset)
     {
         auto const lookup = [this](std::wstring_view key, double fallback)
         {
@@ -2460,13 +2785,13 @@ double TableView::GetGroupHeaderContentOffset()
             return fallback;
         };
 
-        cache.hierarchy.groupHeaderContentOffset =
-            lookup(L"TableViewGroupExpanderSize", c_defaultGroupExpanderSize) +
-            lookup(L"TableViewGroupExpanderSpacing", c_defaultGroupExpanderSpacing);
-        cache.hierarchy.hasGroupHeaderContentOffset = true;
+        cache.groupHeader.groupHeaderContentOffset =
+            lookup(L"TableViewGroupExpanderSize", TableViewDetails::c_defaultGroupExpanderSize) +
+            lookup(L"TableViewGroupExpanderSpacing", TableViewDetails::c_defaultGroupExpanderSpacing);
+        cache.groupHeader.hasGroupHeaderContentOffset = true;
     }
 
-    return cache.hierarchy.groupHeaderContentOffset;
+    return cache.groupHeader.groupHeaderContentOffset;
 }
 
 void TableView::OnDensityPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
@@ -2476,6 +2801,18 @@ void TableView::OnDensityPropertyChanged(const winrt::DependencyPropertyChangedE
         return;
     }
 
+    auto const resolveFontSizes = [this](winrt::TableViewDensity density)
+    {
+        const bool isSmall = density == winrt::TableViewDensity::Compact;
+        return std::pair{
+            winrt::unbox_value_or<double>(LookupElementResource(*this,
+                isSmall ? L"TableViewCellFontSizeSmall" : L"TableViewCellFontSize"), TableViewDetails::c_cellFontSizeFallback),
+            winrt::unbox_value_or<double>(LookupElementResource(*this,
+                isSmall ? L"TableViewHeaderFontSizeSmall" : L"TableViewHeaderFontSize"), TableViewDetails::c_headerFontSizeFallback) };
+    };
+    const bool fontSizesChanged =
+        resolveFontSizes(winrt::unbox_value<winrt::TableViewDensity>(args.OldValue())) != resolveFontSizes(Density());
+
     InvalidateTableViewResourceCache(this);
 
     // Density changes require rebuilding headers and refreshing realized rows.
@@ -2484,44 +2821,54 @@ void TableView::OnDensityPropertyChanged(const winrt::DependencyPropertyChangedE
     {
         winrt::get_self<TableViewRow>(row)->RefreshDensity();
     });
+    ForEachRealizedGroupHeader([](winrt::TableViewGroupHeader const& header, int32_t)
+    {
+        winrt::get_self<TableViewGroupHeader>(header)->RefreshDensity();
+    });
 
-    // Density changes only vertical padding and row height (horizontal cell padding is identical
-    // across all presets), so it does not alter Auto content *width*. Re-measure for the new row
-    // metrics and re-pin frozen columns (clips depend on row height); the grow-only Auto accumulator
-    // is deliberately left intact since density is not a data-set change.
+    // Preserve off-screen cells' grow-only maxima unless density-specific font sizes change.
+    if (fontSizesChanged)
+    {
+        ResetColumnDesiredWidths();
+    }
     InvalidateMeasure();
     RefreshFrozenColumns();
 }
 
-// A column becoming read-only must close an edit open ON THAT COLUMN, for the same reason the
-// control-level IsReadOnly does: otherwise the user keeps an editor, and a committable value, on a
-// cell that now reports it cannot be edited. Uses the no-focus teardown because this arrives from a
-// dependency-property change callback, where moving focus re-enters focus/layout processing.
-void TableView::OnColumnIsReadOnlyChanged(winrt::TableViewColumn const& column)
+// Column state decides which cells are actionable, so the cell tab stops are restamped. A focused
+// cell that stopped being actionable hands focus to its row.
+void TableView::RefreshCellFocusLevelsInternal()
 {
-    if (!column || !IsEditing())
+    ForEachRealizedRow([](winrt::TableViewRow const& row)
     {
-        return;
-    }
+        auto const rowImpl = winrt::get_self<TableViewRow>(row);
+        rowImpl->SetCellLevelInternal(rowImpl->IsCellLevelInternal());
+    });
 
-    if (m_currentEditColumn.get() == column)
+    if (auto const queue = DispatcherQueue())
     {
-        TerminateEditWithoutVisualRestore();
-    }
-}
-
-void TableView::OnIsReadOnlyPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& /*args*/)
-{
-    // Turning the control read-only must close an open cell, or the user keeps an editor - and a
-    // committable value - on a control that now reports it cannot be edited. Forced, because
-    // read-only is a control-level statement a handler must not veto. Uses the no-focus teardown:
-    // this runs from a DP change callback, where moving focus re-enters focus/layout processing.
-    if (IsReadOnly())
-    {
-        if (IsEditing())
-        {
-            TerminateEditWithoutVisualRestore();
-        }
+        queue.TryEnqueue([weakThis = get_weak()]()
+            {
+                auto const strongThis = weakThis.get();
+                int32_t rowIndex = -1;
+                int32_t column = -1;
+                try
+                {
+                    if (strongThis && !strongThis->IsReleased() && strongThis->TryGetFocusedCell(rowIndex, column, true /* requireExactCell */))
+                    {
+                        auto const row = strongThis->GetRealizedRowAt(rowIndex);
+                        auto const rowImpl = row ? winrt::get_self<TableViewRow>(row) : nullptr;
+                        if (rowImpl && !rowImpl->IsCellActionableInternal(rowImpl->GetVisibleCellInternal(column)))
+                        {
+                            strongThis->FocusRowContainerInternal(row);
+                        }
+                    }
+                }
+                catch (...)
+                {
+                    TVDiag::LogRetailF(L"[TableView] Moving focus off an inactive cell failed.");
+                }
+            });
     }
 }
 
@@ -2566,6 +2913,7 @@ void TableView::OnRowElementPrepared(
     const winrt::ItemsRepeater& /*sender*/,
     const winrt::ItemsRepeaterElementPreparedEventArgs& args)
 {
+    auto const layoutScope = BeginLayoutCallbackScope();
     TableViewTelemetry::NoteContent(m_telemetrySession, TableViewTelemetry::ContentShown::Rows);
     if (auto row = args.Element().try_as<winrt::TableViewRow>())
     {
@@ -2575,13 +2923,13 @@ void TableView::OnRowElementPrepared(
         rowImpl->SetTerminalGridLineSuppression({
             .suppressTrailing = m_suppressTrailingGridLine,
             .suppressBottom = false }, false /* refresh */);
-        if (!rowImpl->EnsureOwningTableViewInternal(*this))
+        if (!rowImpl->EnsureOwningTableViewInternal(*this, true /* skipIfCellsCurrent */))
         {
             rowImpl->RefreshGridLines();
             rowImpl->RefreshRowBackground();
         }
         rowImpl->RefreshCellToolTips();
-        RefreshRowHierarchyState(row, args.Index());
+        rowImpl->ApplyLeadCellOffset();
         RefreshRowSelectionState(row);
         InvalidateMeasureForRowRealizationChange();
         QueueTerminalGridLineRefresh();
@@ -2601,34 +2949,9 @@ void TableView::OnRowElementClearing(
     const winrt::ItemsRepeater& /*sender*/,
     const winrt::ItemsRepeaterElementClearingEventArgs& args)
 {
+    auto const layoutScope = BeginLayoutCallbackScope();
     if (auto row = args.Element().try_as<winrt::TableViewRow>())
     {
-        // A recycled row is about to be re-bound to a different item; an edit left open would keep
-        // an editor over the new item, and the next commit would write into the wrong data object.
-        // ElementClearing runs inside the repeater's measure pass, so this must not restore the
-        // display visual.
-        if (row == m_currentEditRow.get())
-        {
-            if (!TerminateEditWithoutVisualRestore(true /* insideLayoutPass */))
-            {
-                // The teardown was refused - the only way that happens here is an edit still in the
-                // Beginning window, where app code (a BeginningEdit handler or the editing binding)
-                // mutated the collection and recycled the row underneath us. The row
-                // must not go back to the pool holding a live editor, so abandon it directly and
-                // make BeginEdit unwind instead of promoting to Editing.
-                winrt::get_self<TableViewRow>(row)->AbandonCellEdit();
-                m_abandonPendingBeginEdit = true;
-                ++m_editGeneration;
-                m_currentEditRow.set(nullptr);
-                m_currentEditItem.set(nullptr);
-                m_currentEditColumn.set(nullptr);
-                m_editUneditedValue.set(nullptr);
-
-                TVDiag::LogRetailF(
-                    L"[TableView] A row was recycled while an edit was still opening; the edit was abandoned.");
-            }
-        }
-
         auto const rowImpl = winrt::get_self<TableViewRow>(row);
         // No longer the drilled row; the cursor level and column survive for re-entry.
         if (auto const drilled = m_cellLevelRow.get(); drilled && IsSameObject(row, drilled))
@@ -2649,10 +2972,8 @@ void TableView::OnRowElementClearing(
         // ElementPrepared/ElementIndexChanged callback. Keep the weak owner available so that path
         // can rebuild cells and publish a live row peer; item-identity tracking still rejects stale
         // peers after the rebind.
-        if (!rowImpl->EnsureOwningTableViewInternal(*this))
-        {
-            rowImpl->RefreshGridLines();
-        }
+        rowImpl->SetOwningTableViewInternal(*this, false /* rebuildCells */);
+        rowImpl->RefreshGridLines();
         InvalidateMeasureForRowRealizationChange();
         QueueTerminalGridLineRefresh();
     }
@@ -2676,6 +2997,7 @@ void TableView::OnRowElementIndexChanged(
     const winrt::ItemsRepeater& /*sender*/,
     const winrt::ItemsRepeaterElementIndexChangedEventArgs& args)
 {
+    auto const layoutScope = BeginLayoutCallbackScope();
     auto const row = args.Element().try_as<winrt::TableViewRow>();
     if (!row)
     {
@@ -2704,51 +3026,43 @@ void TableView::OnRowElementIndexChanged(
         rowImpl->RefreshRowBackground();
     }
 
-    // ...and so must hierarchy state: a moved row may be at a new depth.
-    RefreshRowHierarchyState(row, args.NewIndex());
-
     // ...and so must selected chrome. The element keeps its item here (only its index moved), so
     // this normally re-derives the same answer - it is the cheap guarantee that a row whose index
     // shifted under an insert cannot end up disagreeing with the model.
     RefreshRowSelectionState(row);
 }
 
-// Pushes this index's hierarchy metadata onto the row (Level 0 for flat/grouped sources).
-void TableView::RefreshRowHierarchyState(winrt::TableViewRow const& row, int32_t index)
+void TableView::RefreshRealizedRowLeadCellOffsets()
 {
-    if (!row)
+    ForEachRealizedRow([](winrt::TableViewRow const& row)
     {
-        return;
-    }
-
-    TableViewRowInfo rowInfo{};
-    // Use only data-row metadata: a recycled row can be re-prepared at an index that just became
-    // a group header (same guard as PrepareGroupHeaderElement).
-    const bool hasRowInfo =
-        TryGetTableViewSourceRowInfo(index, rowInfo) && rowInfo.Kind == TableViewRowKind::Data;
-
-    auto const rowImpl = winrt::get_self<TableViewRow>(row);
-    if (!hasRowInfo)
-    {
-        rowImpl->SetHierarchyStateInternal(0, false, false);
-        return;
-    }
-
-    // Ask the source whether it is a tree: a leaf root (Level 1, not expandable) looks like a
-    // grouped data row but must still reserve chevron width.
-    const bool isHierarchicalRow =
-        m_tableViewSourceRowMetadata && m_tableViewSourceRowMetadata->IsHierarchicalSource();
-    rowImpl->SetHierarchyStateInternal(
-        isHierarchicalRow ? (std::max)(1, rowInfo.Level) : 0,
-        rowInfo.IsExpandable,
-        rowInfo.IsExpanded);
+        winrt::get_self<TableViewRow>(row)->ApplyLeadCellOffset();
+    });
 }
 
 using TableViewDetails::GetColumnHeaderText;
 
-// Includes BasedOn styles.
-static bool StyleSetsProperty(const winrt::Style& style, const winrt::DependencyProperty& property)
+static void ValidateStyleBasedOnChain(winrt::Style const& style)
 {
+    auto slow = style;
+    auto fast = style;
+    while (fast && fast.BasedOn())
+    {
+        slow = slow.BasedOn();
+        fast = fast.BasedOn().BasedOn();
+        if (slow == fast)
+        {
+            // Let native validation originate the usual invalid-style error.
+            style.Seal();
+            return;
+        }
+    }
+}
+
+// Includes BasedOn styles.
+bool TableView::StyleSetsProperty(const winrt::Style& style, const winrt::DependencyProperty& property)
+{
+    ValidateStyleBasedOnChain(style);
     for (auto current = style; current; current = current.BasedOn())
     {
         for (auto const& setterBase : current.Setters())
@@ -2760,6 +3074,53 @@ static bool StyleSetsProperty(const winrt::Style& style, const winrt::Dependency
         }
     }
     return false;
+}
+
+// The setter a sealed Style applies: the last one in the most-derived Style that has one, even null.
+static winrt::IInspectable StyleSetterValue(const winrt::Style& style, const winrt::DependencyProperty& property)
+{
+    ValidateStyleBasedOnChain(style);
+    for (auto current = style; current; current = current.BasedOn())
+    {
+        bool found = false;
+        winrt::IInspectable value{ nullptr };
+        for (auto const& setterBase : current.Setters())
+        {
+            if (auto const setter = setterBase.try_as<winrt::Setter>(); setter && setter.Property() == property)
+            {
+                found = true;
+                value = nullptr;
+                try
+                {
+                    value = setter.Value();
+                }
+                catch (winrt::hresult_error const& e)
+                {
+                    // Reading an {x:Null} Setter.Value of a typed property fails with E_FAIL, yet the Style applies null.
+                    if (e.code() != E_FAIL)
+                    {
+                        throw;
+                    }
+                }
+            }
+        }
+        if (found)
+        {
+            return value;
+        }
+    }
+    return nullptr;
+}
+
+// Asked once, with the header's real content in place; the caller applies the result locally so the
+// framework does not ask the selector again with a possibly different answer.
+static winrt::DataTemplate SelectStyleHeaderTemplate(
+    const winrt::DataTemplateSelector& styleSelector,
+    const winrt::ContentControl& header,
+    const winrt::IInspectable& headerContent)
+{
+    header.Content(headerContent);
+    return styleSelector.SelectTemplate(headerContent, header);
 }
 
 // GetColumnHeaderText renders an untemplated IStringable for automation purposes, but only a genuine string
@@ -2983,21 +3344,6 @@ void TableView::MoveHeaderFocusOffRemovedColumn(
     }
 }
 
-// The body element focus enters on from outside: the current row or cell, else the viewport edge.
-bool TableView::FocusBodyAfterHeaderRemoval(winrt::FocusState focusState)
-{
-    winrt::UIElement target{ nullptr };
-    if (auto const edgeRow = FindViewportEdgeRowInternal(false))
-    {
-        target = ResolveFocusEntryTarget(edgeRow, nullptr, winrt::FocusNavigationDirection::None).Element;
-    }
-    if (!target)
-    {
-        target = FindViewportEdgeElementInternal(false, true /* includeGroupHeaders */);
-    }
-    return target && target.Focus(focusState);
-}
-
 void TableView::RebuildHeaders()
 {
     // App code run while the old headers are released (focus, tooltip and content changes) can ask
@@ -3022,6 +3368,11 @@ void TableView::RebuildHeaders()
 
 void TableView::RebuildHeadersCore()
 {
+    // The reorder preview lives on the old header cells.
+    if (m_columnReorder && m_columnReorder->dragging)
+    {
+        QueueCancelColumnReorderDrag();
+    }
     m_headerSortSpaceArmedColumn = nullptr;
     auto const removedFocusColumn = m_headerFocusRemovedColumn.get();
     auto const fallbackFocusColumn = m_headerFocusFallbackColumn.get();
@@ -3130,30 +3481,52 @@ void TableView::RebuildHeadersCore()
     removingFocused = focusedAtTeardown && winrt::VisualTreeHelper::GetParent(focusedAtTeardown) != host;
     ReleaseHeaderCells(host);
     removingFocused = true;
+    std::vector<winrt::TableViewColumnHeader> discardedHeaders;
+    for (auto const& child : host.Children())
+    {
+        if (auto const header = child.try_as<winrt::TableViewColumnHeader>())
+        {
+            discardedHeaders.push_back(header);
+        }
+    }
     host.Children().Clear();
     removingFocused = false;
+    // A peer may outlive its header; detached, it can no longer act on the column.
+    for (auto const& header : discardedHeaders)
+    {
+        winrt::get_self<TableViewColumnHeader>(header)->SetOwnerInternal(nullptr, nullptr);
+    }
 
     m_rebuildingHeaders = true;
     auto const rebuildingGuard = wil::scope_exit([this]() noexcept { m_rebuildingHeaders = false; });
 
     const winrt::Thickness cachedHeaderCellPadding = GetDensityHeaderCellPadding();
     const double cachedRowMinHeight = GetDensityRowMinHeight();
+    const winrt::Thickness cachedHeaderTextPadding = GetDensityHeaderTextPadding();
+    const bool isSmall = Density() == winrt::TableViewDensity::Compact;
+    const double smallHeaderFontSize = isSmall
+        ? winrt::unbox_value_or<double>(LookupElementResource(*this, L"TableViewHeaderFontSizeSmall"), TableViewDetails::c_headerFontSizeFallback)
+        : TableViewDetails::c_headerFontSizeFallback;
     // unbox_value_or, not unbox_value: the key is app-overridable and a non-double would throw out
     // of RebuildHeaders; a non-positive or non-finite override would flow straight into Width().
     double cachedResizeGripperWidth = winrt::unbox_value_or<double>(
-        LookupElementResource(*this, s_ResizeGripperWidthKey), c_resizeGripperWidthFallback);
+        LookupElementResource(*this, s_ResizeGripperWidthKey), TableViewDetails::c_resizeGripperWidthFallback);
     if (!std::isfinite(cachedResizeGripperWidth) || cachedResizeGripperWidth <= 0.0)
     {
-        cachedResizeGripperWidth = c_resizeGripperWidthFallback;
+        cachedResizeGripperWidth = TableViewDetails::c_resizeGripperWidthFallback;
     }
     double cachedSortIndicatorWidth = winrt::unbox_value_or<double>(
-        LookupElementResource(*this, s_SortIndicatorSizeKey), c_sortIndicatorSizeFallback);
+        LookupElementResource(*this, s_SortIndicatorSizeKey), TableViewDetails::c_sortIndicatorSizeFallback);
     if (!std::isfinite(cachedSortIndicatorWidth) || cachedSortIndicatorWidth <= 0.0)
     {
-        cachedSortIndicatorWidth = c_sortIndicatorSizeFallback;
+        cachedSortIndicatorWidth = TableViewDetails::c_sortIndicatorSizeFallback;
     }
     const bool canUserSortColumns = CanUserSortColumns();
     auto const tableHeaderStyle = CompatibleHeaderStyle(ColumnHeaderStyle());
+    auto const implicitHeaderStyle = CompatibleHeaderStyle(LookupElementResource(*this,
+        winrt::box_value(winrt::TypeName{
+            winrt::hstring_name_of<winrt::TableViewColumnHeader>(), winrt::TypeKind::Metadata }),
+        IsHighContrast(), false /* includeGlobal */).try_as<winrt::Style>());
 
     if (auto columns = Columns())
     {
@@ -3175,14 +3548,28 @@ void TableView::RebuildHeadersCore()
             // never-accessed Setters reseals it and re-merges its BasedOn setters.
             const bool styleSetsMinHeight = StyleSetsProperty(headerStyle, winrt::FrameworkElement::MinHeightProperty());
             const bool styleSetsPadding = StyleSetsProperty(headerStyle, winrt::Control::PaddingProperty());
+            const bool styleSetsFontSize = StyleSetsProperty(
+                headerStyle ? headerStyle : implicitHeaderStyle, winrt::Control::FontSizeProperty());
+            const bool styleSetsCornerRadius = StyleSetsProperty(headerStyle, winrt::Control::CornerRadiusProperty());
+            auto const styleContentTemplate = StyleSetterValue(headerStyle, winrt::ContentControl::ContentTemplateProperty()).try_as<winrt::DataTemplate>();
+            auto const styleContentTemplateSelector = styleContentTemplate ? winrt::DataTemplateSelector{ nullptr } :
+                StyleSetterValue(headerStyle, winrt::ContentControl::ContentTemplateSelectorProperty()).try_as<winrt::DataTemplateSelector>();
+            if (styleContentTemplateSelector)
+            {
+                // Held off locally so the Style's selector is only asked by the probe below.
+                header.ContentTemplateSelector(nullptr);
+            }
             if (headerStyle)
             {
                 header.Style(headerStyle);
             }
 
-            const bool headerIsResizable = CanUserResizeColumns() && column.CanResize();
-            const bool headerIsSortable = canUserSortColumns && column.CanSort();
-            AttachFocusCornerRadius(header);
+            const bool headerIsResizable = CanUserResizeColumns() && column.CanUserResize();
+            const bool headerIsSortable = canUserSortColumns && IsColumnUserSortableInternal(column);
+            if (!styleSetsCornerRadius)
+            {
+                AttachFocusCornerRadius(header);
+            }
             const winrt::hstring headerText = GetColumnHeaderText(column);
             if (!headerText.empty())
             {
@@ -3195,12 +3582,20 @@ void TableView::RebuildHeadersCore()
             }
             if (!styleSetsPadding)
             {
-                header.Padding(cachedHeaderCellPadding);
+                headerImpl->SetDensityPaddingInternal(cachedHeaderCellPadding);
             }
+            if (isSmall && !styleSetsFontSize)
+            {
+                header.FontSize(smallHeaderFontSize);
+            }
+
+            header.Tag(column);
 
             if (auto headerTemplateSelector = column.HeaderTemplateSelector())
             {
                 header.Content(column.Header());
+                // A local null keeps a Style's ContentTemplate from outranking the selector.
+                header.ContentTemplate(nullptr);
                 header.ContentTemplateSelector(headerTemplateSelector);
             }
             else if (auto headerTemplate = column.HeaderTemplate())
@@ -3208,25 +3603,52 @@ void TableView::RebuildHeadersCore()
                 header.Content(column.Header());
                 header.ContentTemplate(headerTemplate);
             }
-            else if (!headerText.empty() && IsPlainStringHeader(column))
+            else if (!headerText.empty() && IsPlainStringHeader(column) && !styleContentTemplate)
             {
-                // A ContentPresenter renders a bare string through an implicit TextBlock carrying no
-                // TextTrimming, so a too-wide header hard-clips mid-glyph while its cells ellipsize.
-                winrt::TextBlock headerBlock;
-                headerBlock.Text(headerText);
-                headerBlock.TextTrimming(winrt::TextTrimming::CharacterEllipsis);
-                headerBlock.VerticalAlignment(winrt::VerticalAlignment::Center);
-                // The header's peer already announces this text.
-                winrt::AutomationProperties::SetAccessibilityView(headerBlock, winrt::AccessibilityView::Raw);
-                header.Content(headerBlock);
-                headerImpl->SetOwnsContentInternal(true);
+                winrt::DataTemplate selected{ nullptr };
+                if (styleContentTemplateSelector)
+                {
+                    // Contained, unlike a column's HeaderTemplateSelector that the framework calls: TableView calls this
+                    // one while it rebuilds the band, so a throw would leave the band half built.
+                    try
+                    {
+                        selected = SelectStyleHeaderTemplate(styleContentTemplateSelector, header, column.Header());
+                    }
+                    catch (...)
+                    {
+                        TVDiag::LogRetailF(L"[TableView] A header Style's ContentTemplateSelector threw; using the default header text.");
+                        NoteRecoveredAppFault(TableViewTip::Operation::HeaderRefresh, TableViewTip::Stage::HeaderRefresh,
+                            TableViewTip::AppFaultKind::Callback, winrt::to_hresult());
+                    }
+                }
+                if (selected)
+                {
+                    header.Content(column.Header());
+                    header.ContentTemplate(selected);
+                }
+                else
+                {
+                    // A ContentPresenter renders a bare string through an implicit TextBlock carrying no
+                    // TextTrimming, so a too-wide header hard-clips mid-glyph while its cells ellipsize.
+                    winrt::TextBlock headerBlock;
+                    headerBlock.Text(headerText);
+                    headerBlock.TextTrimming(winrt::TextTrimming::CharacterEllipsis);
+                    headerBlock.VerticalAlignment(winrt::VerticalAlignment::Center);
+                    // The header's peer already announces this text.
+                    winrt::AutomationProperties::SetAccessibilityView(headerBlock, winrt::AccessibilityView::Raw);
+                    header.Content(headerBlock);
+                    headerImpl->SetOwnsContentInternal(true,
+                        styleSetsPadding ? header.Padding() : cachedHeaderTextPadding);
+                }
             }
             else
             {
+                if (styleContentTemplateSelector)
+                {
+                    header.ClearValue(winrt::ContentControl::ContentTemplateSelectorProperty());
+                }
                 header.Content(column.Header());
             }
-
-            header.Tag(column);
 
             TableViewDetails::ApplyHeaderToolTip(header, column.HeaderToolTip());
 
@@ -3240,9 +3662,18 @@ void TableView::RebuildHeadersCore()
                 auto weakThis = get_weak();
                 header.Tapped([weakThis, column](auto const&, winrt::TappedRoutedEventArgs const& args)
                 {
+                    if (args.Handled())
+                    {
+                        return;
+                    }
                     if (auto strongThis = weakThis.get())
                     {
-                        if (strongThis->ToggleSortDirection(column))
+                        // A press that became a reorder drag is not a click.
+                        if (strongThis->ConsumeColumnReorderTap())
+                        {
+                            args.Handled(true);
+                        }
+                        else if (strongThis->ToggleSortDirectionFromUserInput(column))
                         {
                             args.Handled(true);
                         }
@@ -3269,35 +3700,33 @@ void TableView::RebuildHeadersCore()
     ApplyGridLinesToHeader();
     RefreshResizeGripperAvailability();
 
+    RefreshHeaderTabStopsInternal();
     headerFocusMoveRevoker.revoke();
-    if (focusedHeaderColumn && !headerFocusMovedAway)
+    if ((focusedHeaderColumn || focusBody) && !headerFocusMovedAway)
     {
-        RestoreHeaderFocus(focusedHeaderColumn, focusedHeaderState);
-    }
-    else if (focusBody && !headerFocusMovedAway)
-    {
-        // Focus parks only when no other header could take it, so headers built now replaced the
-        // removed columns; keep focus in the header band before falling back to the body.
-        winrt::TableViewColumn firstHeaderColumn{ nullptr };
-        if (auto const columns = Columns())
+        // The focused header if still actionable, else the first actionable header, else the body.
+        winrt::TableViewColumn target{ nullptr };
+        winrt::TableViewColumn first{ nullptr };
+        for (auto const& child : host.Children())
         {
-            for (auto const& column : columns)
+            auto const cell = child.try_as<winrt::FrameworkElement>();
+            if (!cell || !IsHeaderCellActionableInternal(cell))
             {
-                if (column && column.Visibility() == winrt::Visibility::Visible &&
-                    winrt::get_self<TableViewColumn>(column)->GetOwningTableView() == *this)
-                {
-                    firstHeaderColumn = column;
-                    break;
-                }
+                continue;
             }
+            auto const column = cell.Tag().try_as<winrt::TableViewColumn>();
+            first = first ? first : column;
+            target = column == focusedHeaderColumn ? column : target;
         }
-        if (firstHeaderColumn)
+        target = target ? target : first;
+        const auto state = focusedHeaderColumn ? focusedHeaderState : removedFocusState;
+        if (target)
         {
-            RestoreHeaderFocus(firstHeaderColumn, removedFocusState);
+            RestoreHeaderFocus(target, state);
         }
         else
         {
-            FocusBodyAfterHeaderRemoval(removedFocusState);
+            FocusBodyEntryTarget(false /* select */, state);
         }
     }
 }
@@ -3456,6 +3885,34 @@ void TableView::RefreshSortIndicators()
     }
 }
 
+void TableView::RaiseColumnSortStateAutomationChanged(const winrt::TableViewColumn& column, winrt::SortDirection oldDirection)
+{
+    if (!column || !winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
+    {
+        return;
+    }
+    auto const header = TableViewCellsPanel::CellForColumn(m_headerHost.get(), column);
+    if (!header)
+    {
+        return;
+    }
+    if (auto const peer = winrt::FrameworkElementAutomationPeer::FromElement(header))
+    {
+        // The header peer reports the sort state through its help text.
+        winrt::hstring oldText;
+        if (auto const headerPeer = peer.try_as<winrt::TableViewColumnHeaderAutomationPeer>())
+        {
+            oldText = winrt::get_self<TableViewColumnHeaderAutomationPeer>(headerPeer)->HelpTextForSortDirection(oldDirection);
+        }
+        auto const newText = peer.GetHelpText();
+        if (oldText != newText)
+        {
+            peer.RaisePropertyChangedEvent(
+                winrt::AutomationElementIdentifiers::HelpTextProperty(), winrt::box_value(oldText), winrt::box_value(newText));
+        }
+    }
+}
+
 void TableView::OnColumnHeaderStylePropertyChanged(const winrt::DependencyPropertyChangedEventArgs& /*args*/)
 {
     // Rebuild, not restyle in place: the style also decides whether density sets MinHeight/Padding.
@@ -3464,58 +3921,16 @@ void TableView::OnColumnHeaderStylePropertyChanged(const winrt::DependencyProper
 
 void TableView::OnCanUserSortColumnsPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& /*args*/)
 {
-    // The chevron and the click handler are stamped at header-build time. Queued first so it still
-    // runs when a Sorting or Sorted handler throws.
+    // The chevron and the click handler are stamped at header-build time. Gates user input only (as in
+    // WPF), so an applied sort is left in place.
     QueueRebuildHeaders();
-
-    // The gate turning off must also drop any sort it was responsible for; leaving the rows in a
-    // sorted order with no affordance to change it would strand the user.
-    if (!CanUserSortColumns())
-    {
-        // A sort cannot run while an edit is opening, and must not close it once open; clear once no edit is open.
-        if (m_editState == EditState::Beginning)
-        {
-            QueueReshapeAfterEditCloses([this]()
-            {
-                if (!CanUserSortColumns())
-                {
-                    ClearSortInternal(false);
-                }
-            });
-        }
-        else
-        {
-            ClearSortInternal(false);
-        }
-    }
 }
 
-void TableView::OnColumnCanSortChanged(const winrt::TableViewColumn& column)
+void TableView::OnColumnCanUserSortChanged(const winrt::TableViewColumn& /*column*/)
 {
-    // The chevron and the click handler are stamped at header-build time. Queued first so it still
-    // runs when a Sorting or Sorted handler throws.
+    // The chevron and the click handler are stamped at header-build time. CanUserSort gates user
+    // input only, so an applied sort is left in place.
     QueueRebuildHeaders();
-
-    // A column that just opted out must not keep an active sort applied to it. One lit only by the
-    // app's source sort keeps it: the app owns that axis.
-    if (column && !column.CanSort() && column.SortDirection() != winrt::SortDirection::None && !IsSortLitOnlyByApp())
-    {
-        if (m_editState == EditState::Beginning)
-        {
-            QueueReshapeAfterEditCloses([this, weakColumn = winrt::make_weak(column)]()
-            {
-                if (auto const optedOut = weakColumn.get(); optedOut && !optedOut.CanSort() && !IsSortLitOnlyByApp())
-                {
-                    SortByColumnInternal(optedOut, winrt::SortDirection::None, false, false);
-                }
-            });
-        }
-        else
-        {
-            // Bypasses the CanSort gate that just closed; the public methods keep refusing.
-            SortByColumnInternal(column, winrt::SortDirection::None, false, false);
-        }
-    }
 }
 
 double TableView::GetHeaderMeasuredWidthForColumn(const winrt::TableViewColumn& column) const{
@@ -3557,10 +3972,15 @@ void TableView::QueueRebuildHeaders()
 
     m_rebuildHeadersQueued = true;
     auto weakThis = get_weak();
-    if (!dispatcher.TryEnqueue([weakThis]()
+    if (!dispatcher.TryEnqueue([weakThis, generation = m_rebuildHeadersQueueGeneration]()
         {
-            if (auto strongThis = weakThis.get())
+            if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
             {
+                // A user reorder already ran this rebuild.
+                if (generation != strongThis->m_rebuildHeadersQueueGeneration)
+                {
+                    return;
+                }
                 strongThis->m_rebuildHeadersQueued = false;
                 try
                 {
@@ -3620,6 +4040,10 @@ void TableView::QueueRaiseColumnsStructureChanged()
             if (auto strongThis = weakThis.get())
             {
                 strongThis->m_columnsStructureChangedQueued = false;
+                if (strongThis->IsReleased())
+                {
+                    return;
+                }
                 try
                 {
                     strongThis->RaiseColumnsStructureChanged();
@@ -3636,32 +4060,6 @@ void TableView::QueueRaiseColumnsStructureChanged()
     }
 }
 
-void TableView::StopAwaitingSource()
-{
-    if (auto const awaitedSource = m_awaitedSource.get())
-    {
-        winrt::get_self<::TableViewSource>(awaitedSource)->RemoveOwnerReleasedHandler(*this);
-    }
-    m_awaitedSource = nullptr;
-}
-
-void TableView::ReclaimItemsSource()
-{
-    if (m_activeSource.get() ? !m_activeSourceReleased : !ItemsSource().try_as<winrt::TableViewSource>())
-    {
-        return;
-    }
-
-    AdoptItemsSource(true /* reclaimActiveSource */);
-    // While drained, OnRowsRepeaterLoaded re-sources the repeater.
-    if (!m_rowsSourceDrained)
-    {
-        RefreshRowsPipeline();
-    }
-    // A source refused while another table owned it arrives here.
-    NoteTipInitializationSource();
-}
-
 void TableView::OnTableViewUnloaded()
 {
     // A re-parent can raise Loaded before the stale Unloaded; tearing down now would leave a live
@@ -3671,6 +4069,10 @@ void TableView::OnTableViewUnloaded()
         return;
     }
 
+    m_xamlRootChangedRevoker.revoke();
+    m_layoutRasterizationScale = 0.0;
+    CancelColumnResizeDrag();
+    CancelColumnReorderDrag();
     m_headerSortSpaceArmedColumn = nullptr;
     IgnoreTipInitializationUnloadedBeforeRender();
     IgnoreTip(TableViewTip::IgnoreReason::Unloaded);
@@ -3678,11 +4080,17 @@ void TableView::OnTableViewUnloaded()
     TableViewTelemetry::EndSession(m_telemetrySession);
     // Neither a pending restore nor a remembered position may outlive this tree.
     CancelReshapeFocusRestore();
+    // A request still in flight can be dropped with the tree; its target must not swallow a later one.
+    m_anchorReleaseTargets.clear();
     ForgetBodyFocusPosition();
     m_reshapeFocusValid = false;
     m_reshapeFocusRow = -1;
     CancelHeaderFocusRestore();
+    // A static FocusManager subscription; don't leave it to the destructor, which can run after XAML shutdown.
+    m_headerCollapseFocusRevoker.revoke();
     RevokeTipInitializationLayout();
+    ++m_bringIntoViewRequest;
+    CancelPendingBringItemIntoView();
 
     if (m_pendingGroupFocusLayoutToken.value)
     {
@@ -3733,16 +4141,6 @@ void TableView::OnTableViewUnloaded()
         m_rowsSourceDrained = true; // Remember that Loaded must restore the source.
     }
 
-    // An unloaded table may stay alive until GC; let a newly loaded one bind the source meanwhile.
-    // OnTableViewLoaded reclaims it.
-    // Flag first: the release runs other tables' waiters synchronously.
-    if (auto const activeSource = m_activeSource.get(); activeSource && !m_activeSourceReleased)
-    {
-        m_activeSourceReleased = true;
-        winrt::get_self<::TableViewSource>(activeSource)->ReleaseOwningTableView(*this);
-    }
-    StopAwaitingSource();
-
     // Detach ViewChanged so deferred scroll callbacks do not run after unload.
     if (auto bodyScroller = m_bodyScroller.get())
     {
@@ -3754,8 +4152,13 @@ void TableView::OnTableViewUnloaded()
         }
     }
     m_bodyScrollerSizeChangedRevoker.revoke();
+    m_bodyManipulationStartedRevoker.revoke();
+    m_bodyManipulationCompletedRevoker.revoke();
+    m_bodyManipulating = false;
+    m_headerScrollerViewChangedRevoker.revoke();
     m_bodyScroller.set(nullptr);
     m_headerScroller.set(nullptr);
+    StopHeaderScrollAnimation();
 
     // Drop the ThemeSettings subscription and instance so a subsequent Loaded re-creates it against
     // the (possibly different) window's WindowId. IsHighContrast falls back to AccessibilitySettings
@@ -3871,7 +4274,8 @@ bool TableView::ApplyColumnResizeDrag(TableView* owner, const winrt::TableViewCo
     auto const current = col.Width();
     const double currentValue =
         current.GridUnitType == winrt::GridUnitType::Pixel ? current.Value : col.ActualWidth();
-    if (std::abs(currentValue - next) < 0.0001)
+    if (std::abs(currentValue - next) < 0.0001 &&
+        !(state.commitPixelWidth && current.GridUnitType != winrt::GridUnitType::Pixel))
     {
         return false;
     }
@@ -3879,7 +4283,7 @@ bool TableView::ApplyColumnResizeDrag(TableView* owner, const winrt::TableViewCo
     auto const columnImpl = winrt::get_self<TableViewColumn>(col);
     if (!state.didWrite && owner)
     {
-        owner->FreezeColumnsBeforeResize(col, state.frozen);
+        owner->FreezeColumnsBeforeResize(col, state);
     }
     auto const resizeScope = columnImpl->BeginUserResizeScope();
     col.Width(winrt::GridLengthHelper::FromPixels(next));
@@ -3893,7 +4297,8 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
     double gripperWidth,
     const winrt::hstring& headerText)
 {
-    auto weakThis = get_weak();
+    // TableView is unsealed, so take the weak reference through the outer object, not get_weak() (cppwinrt #1431).
+    auto const weakThis = winrt::make_weak(static_cast<winrt::TableView>(*this));
     winrt::ResizeGripper gripperVisual;
     gripperVisual.DragOrientation(winrt::Orientation::Horizontal);
     // Pointer affordance only here: the header cell owns keyboard focus, and one tab stop per
@@ -3910,7 +4315,30 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
 
     // Deltas must be measured against the TableView: its frame does not move while a column
     // resizes, and unlike the XamlRoot it is below any scale an app applies above the control.
-    gripperVisual.ManipulationContainer(*this);
+    // Hand the TableView to each gesture through a weak capture. Storing it in the gripper's ManipulationContainer
+    // property kept the TableView alive, because the TableView owns the gripper through its header.
+    gripperVisual.ManipulationStarting([weakThis](auto const&, winrt::ManipulationStartingRoutedEventArgs const& args)
+    {
+        if (auto const table = weakThis.get())
+        {
+            args.Container(table);
+        }
+    });
+
+    auto weakHeaderCell = winrt::make_weak(headerCell);
+    gripperVisual.PointerEntered([weakHeaderCell](auto const&, auto const&)
+    {
+        TableViewDetails::SuppressOwnedToolTip(weakHeaderCell.get());
+    });
+    // Exited alone can be missed (a gesture torn down, the header left from the gripper's edge).
+    auto const restoreHeaderToolTip = [weakHeaderCell](auto const&, auto const&)
+    {
+        TableViewDetails::RestoreOwnedToolTip(weakHeaderCell.get());
+    };
+    gripperVisual.PointerExited(restoreHeaderToolTip);
+    gripperVisual.PointerCanceled(restoreHeaderToolTip);
+    gripperVisual.PointerCaptureLost(restoreHeaderToolTip);
+    headerCell.PointerExited(restoreHeaderToolTip);
 
     // shared_ptr so the handler closures keep it alive, and so Escape can reach the live drag.
     auto state = std::make_shared<ColumnResizeDragState>();
@@ -3921,12 +4349,16 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
     gripperVisual.DragStarted(
         [weakColumn, weakThis, state](winrt::IInspectable const& sender, winrt::IInspectable const&)
     {
-        auto const strongThis = weakThis.get();
+        auto const table = weakThis.get();
+        auto const strongThis = table ? winrt::get_self<TableView>(table) : nullptr;
 
         // Before the guard below: a stale didWrite would revert to the previous drag's start width.
         state->didWrite = false;
         state->didDelta = false;
         state->frozen.clear();
+        state->lockedHoldsBefore.reset();
+        state->lastPressTimestamp = 0;
+        state->commitPixelWidth = false;
 
         // One resize at a time. Manipulation arbitrates per element, so a second contact on a
         // DIFFERENT gripper would otherwise run a concurrent drag that Escape could not reach.
@@ -3974,16 +4406,17 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
         }
 
         state->didDelta = true;
-        ApplyColumnResizeDrag(weakThis.get().get(), col, *state, vargs.TotalDelta());
+        auto const table = weakThis.get();
+        ApplyColumnResizeDrag(table ? winrt::get_self<TableView>(table) : nullptr, col, *state, vargs.TotalDelta());
     });
 
     // Canceled means the gesture was torn down rather than released (Escape, palm rejection, the
     // header rebuilt mid-drag): revert. A clean release announces the new width instead.
-    auto weakHeaderCell = winrt::make_weak(headerCell);
     gripperVisual.DragCompleted(
         [weakColumn, weakThis, weakHeaderCell, state](winrt::ResizeGripper const&, winrt::ResizeGripperDragCompletedEventArgs const& cargs)
     {
-        auto const strongThis = weakThis.get();
+        auto const table = weakThis.get();
+        auto const strongThis = table ? winrt::get_self<TableView>(table) : nullptr;
 
         // Cleared first: reverting the width below can rebuild the headers, and a stale pointer
         // here would let Escape end a gesture that no longer exists.
@@ -3997,6 +4430,13 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
 
         if (cargs.Canceled())
         {
+            // Before the widths below: restoring them runs app code that may end the holds again.
+            if (strongThis && state->lockedHoldsBefore)
+            {
+                std::tie(strongThis->m_lockedColumnHolds, strongThis->m_lockedColumnHoldsSignature) = std::move(*state->lockedHoldsBefore);
+                strongThis->InvalidateMeasure();
+            }
+
             // Only when a write actually happened, so a press that never moved cannot pin an
             // Auto/Star column.
             // Non-empty only when a freeze actually ran, so this needs no didWrite gate: a write
@@ -4035,11 +4475,152 @@ winrt::ResizeGripper TableView::CreateResizeGripper(
             strongThis->RefreshResizeGripperAvailability();
         }
     });
+
+    // PointerPressed with handledEventsToo: the gripper handles its presses, so DoubleTapped never arrives.
+    gripperVisual.AddHandler(
+        winrt::UIElement::PointerPressedEvent(),
+        winrt::box_value(winrt::PointerEventHandler(
+            [weakColumn, weakThis, state](winrt::IInspectable const& sender, winrt::PointerRoutedEventArgs const& args)
+    {
+        auto const gripper = sender.try_as<winrt::UIElement>();
+        // Relative to the XamlRoot content, the space the slop is in: local DIPs grow under an ancestor scale.
+        auto const point = args.GetCurrentPoint(nullptr);
+        if (!point ||
+            args.Pointer().PointerDeviceType() != winrt::Microsoft::UI::Input::PointerDeviceType::Mouse ||
+            !point.Properties().IsLeftButtonPressed())
+        {
+            state->lastPressTimestamp = 0;
+            return;
+        }
+
+        const auto timestamp = point.Timestamp();
+        const auto position = point.Position();
+        const double slop = TableView::DoubleClickSlop(gripper);
+        const bool isDoubleClick =
+            state->lastPressTimestamp != 0 &&
+            timestamp >= state->lastPressTimestamp &&
+            (timestamp - state->lastPressTimestamp) <= TableView::DoubleClickIntervalMicroseconds() &&
+            std::abs(position.X - state->lastPressPosition.X) <= slop &&
+            std::abs(position.Y - state->lastPressPosition.Y) <= slop;
+
+        state->lastPressTimestamp = isDoubleClick ? 0 : timestamp;
+        state->lastPressPosition = position;
+
+        if (isDoubleClick)
+        {
+            auto const table = weakThis.get();
+            if (auto const col = weakColumn.get(); table && col)
+            {
+                winrt::get_self<TableView>(table)->AutoFitColumn(col);
+            }
+        }
+    })),
+        true /* handledEventsToo */);
+
     return gripperVisual;
 }
 
-// Escape is the only host-driven cancel left: the gripper ends its own gesture on release, on a
-// canceled contact and on unload. Idempotent - EndDrag no-ops when no drag is in flight.
+double TableView::DoubleClickSlop(const winrt::UIElement& element)
+{
+    // SM_CXDOUBLECLK is in physical pixels; positions are DIPs. Not cached: both can change at run time.
+    const auto cx = static_cast<double>(::GetSystemMetrics(SM_CXDOUBLECLK));
+    const auto cy = static_cast<double>(::GetSystemMetrics(SM_CYDOUBLECLK));
+    const double physical = (std::max)((std::max)(cx, cy), 4.0) / 2.0;
+
+    double scale = 1.0;
+    if (element)
+    {
+        if (auto const root = element.XamlRoot())
+        {
+            const auto rasterization = root.RasterizationScale();
+            if (rasterization > 0.0)
+            {
+                scale = rasterization;
+            }
+        }
+    }
+
+    return physical / scale;
+}
+
+uint64_t TableView::DoubleClickIntervalMicroseconds()
+{
+    // PointerPoint.Timestamp is in microseconds, GetDoubleClickTime in milliseconds.
+    return static_cast<uint64_t>(::GetDoubleClickTime()) * 1000ull;
+}
+
+namespace
+{
+    // Re-measures at the previous constraint so the probe leaves layout as it found it.
+    double MeasureUnconstrainedWidth(const winrt::UIElement& cell)
+    {
+        auto const fe = cell.try_as<winrt::FrameworkElement>();
+        if (!fe || cell.Visibility() != winrt::Visibility::Visible)
+        {
+            return 0.0;
+        }
+
+        const auto previous = winrt::Microsoft::UI::Xaml::Controls::Primitives::LayoutInformation::GetAvailableSize(fe);
+        cell.Measure({ std::numeric_limits<float>::infinity(), previous.Height });
+        const double width = cell.DesiredSize().Width;
+        cell.Measure(previous);
+        return std::isfinite(width) ? std::max(0.0, width) : 0.0;
+    }
+}
+
+// Measured fresh: cached Auto widths are grow-only and absent for Pixel and Star columns.
+bool TableView::AutoFitColumn(const winrt::TableViewColumn& column)
+{
+    if (!GetAvailableResizeGripper(column))
+    {
+        return false;
+    }
+
+    double fitted = 0.0;
+    if (ShouldShowColumnHeaders())
+    {
+        if (auto const host = m_headerHost.get())
+        {
+            if (winrt::UIElement const headerCell = TableViewCellsPanel::CellForColumn(host, column))
+            {
+                fitted = MeasureUnconstrainedWidth(headerCell);
+            }
+        }
+    }
+
+    if (auto const repeater = m_rowsRepeater.get())
+    {
+        ForEachRealizedRow([&](winrt::TableViewRow const& row)
+        {
+            if (repeater.GetElementIndex(row) < 0)
+            {
+                return;
+            }
+
+            auto const rowImpl = winrt::get_self<TableViewRow>(row);
+            winrt::UIElement const cell = TableViewCellsPanel::CellForColumn(rowImpl->GetCellsHostPanelInternal(), column);
+            if (!cell)
+            {
+                return;
+            }
+
+            fitted = std::max(fitted, MeasureUnconstrainedWidth(cell));
+        });
+    }
+
+    if (!(fitted > 0.0))
+    {
+        return false;
+    }
+
+    const double lo = NonNegativeFiniteOrZero(column.MinWidth());
+    const double hi = MaxWidthForColumn(column, lo);
+    return TryResizeColumnFromAutomation(column, std::clamp(fitted, lo, hi), true /* commitPixelWidth */);
+}
+
+// Host-driven cancels: Escape, and the table's Unloaded. The table's Unloaded is dispatched before
+// the gripper's, so a removed table reverts the drag even if the app goes idle between the two; the
+// gripper's later Unloaded then finds no drag. Idempotent - EndDrag no-ops when no drag is in flight.
 void TableView::CancelColumnResizeDrag()
 {
     auto const state = m_activeColumnResizeDrag;
@@ -4066,7 +4647,7 @@ bool TableView::IsColumnResizeAllowed(const winrt::TableViewColumn& column)
 {
     return column &&
         CanUserResizeColumns() &&
-        column.CanResize() &&
+        column.CanUserResize() &&
         column.Visibility() == winrt::Visibility::Visible &&
         winrt::get_self<TableViewColumn>(column)->GetOwningTableView() == *this;
 }
@@ -4098,7 +4679,7 @@ bool TableView::CanResizeColumnFromAutomation(const winrt::TableViewColumn& colu
     return GetAvailableResizeGripper(column) != nullptr;
 }
 
-bool TableView::TryResizeColumnFromAutomation(const winrt::TableViewColumn& column, double width)
+bool TableView::TryResizeColumnFromAutomation(const winrt::TableViewColumn& column, double width, bool commitPixelWidth)
 {
     auto const gripper = GetAvailableResizeGripper(column);
     if (!gripper || gripper.IsDragging())
@@ -4108,9 +4689,10 @@ bool TableView::TryResizeColumnFromAutomation(const winrt::TableViewColumn& colu
 
     // DragStarted anchors the gesture at ActualWidth, so the offset is taken from the same value.
     const double totalDelta = width - column.ActualWidth();
+    commitPixelWidth = commitPixelWidth && column.Width().GridUnitType != winrt::GridUnitType::Pixel;
 
     // Rounding noise from the pixel conversion; writing it would pin an Auto or Star column.
-    if (std::abs(totalDelta) < 1e-3)
+    if (std::abs(totalDelta) < 1e-3 && !commitPixelWidth)
     {
         return true;
     }
@@ -4120,6 +4702,11 @@ bool TableView::TryResizeColumnFromAutomation(const winrt::TableViewColumn& colu
     if (!gripper.IsDragging())
     {
         return false;
+    }
+
+    if (auto const state = m_activeColumnResizeDrag; commitPixelWidth && state && state->gripper.get() == gripper)
+    {
+        state->commitPixelWidth = true;
     }
 
     bool applied = true;
@@ -4163,5 +4750,6 @@ void TableView::OnCanUserResizeColumnsPropertyChanged(const winrt::DependencyPro
         return;
     }
 
+    // Gates user input only: resize holds and authored shares survive the toggle.
     RebuildHeaders();
 }

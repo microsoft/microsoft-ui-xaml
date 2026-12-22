@@ -2,6 +2,8 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <RenderingResourceDiagnostics.h>
+#include <XamlProfilerTracing.h>
 
 #include <windows.ui.core.h>
 #include <CoreWindow.h>
@@ -244,6 +246,10 @@ _Check_return_ HRESULT CXamlIslandRoot::InitializeContentIsland()
 
     ctl::ComPtr<ixp::IContainerVisual> containerRootVisual;
     IFCFAILFAST(pCompositor->CreateContainerVisual(&containerRootVisual));
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::ContainerVisual);
+    }
 
     ctl::ComPtr<ixp::IVisual> rootVisual;
     IFCFAILFAST(containerRootVisual.As(&rootVisual));
@@ -1296,6 +1302,11 @@ _Check_return_ HRESULT CXamlIslandRoot::TrySetFocus(_Out_ boolean* pHasFocusNow)
     if (!HasFocus())
     {
         // Failing to set focus isn't a fatal condition, so we'll just pass the return value.
+        // Focus handlers (app code) can run during the call and close the island.
+        xref_ptr<CXamlIslandRoot> keepAlive(this);
+        const bool wasSettingHostFocus = m_isSettingHostFocus;
+        m_isSettingHostFocus = true;
+        auto restoreSettingHostFocus = wil::scope_exit([&] { m_isSettingHostFocus = wasSettingHostFocus; });
         IFC_RETURN(m_inputFocusController->TrySetFocus(pHasFocusNow));
     }
     else

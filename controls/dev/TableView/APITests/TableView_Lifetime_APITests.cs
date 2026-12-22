@@ -1,11 +1,16 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Tabular;
+using Microsoft.UI.Xaml.Data;
 using MUXControlsTestApp.Utilities;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -25,6 +30,57 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     public class TableViewLifetimeTests : TableViewApiTestBase
     {
         [TestMethod]
+        [TestProperty("Description", "Verifies rebuilt text headers avoid self-referencing padding bindings and are collected while their TableView remains loaded.")]
+        public void VerifyRebuiltTextHeadersAreCollected()
+        {
+            TableView tableView = null;
+            var tracked = new Dictionary<string, WeakReference>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableView(MakeManyItems(40), headers: new[] { "Name", "Role" }, width: 400, height: 300);
+                LoadContent(tableView);
+            });
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var headers = FindVisualChildrenByType<TableViewColumnHeader>(tableView);
+                Verify.AreEqual(2, headers.Count);
+                foreach (var header in headers)
+                {
+                    Verify.IsNotNull(header.Content as TextBlock);
+                    var presenter = header.FindVisualChildByName("PART_ContentPresenter");
+                    Verify.IsNotNull(presenter);
+                    var name = $"Header {tracked.Count / 2}";
+                    tracked[name] = new WeakReference(header);
+                    tracked[name + " presenter"] = new WeakReference(presenter);
+                }
+                tableView.Density = TableViewDensity.Compact;
+                tableView.UpdateLayout();
+                foreach (var header in headers)
+                {
+                    Verify.IsNull(header.Content, "Rebuilding must release the old generated header content.");
+                    var presenter = (ContentPresenter)header.FindVisualChildByName("PART_ContentPresenter");
+                    var binding = presenter.GetBindingExpression(ContentPresenter.PaddingProperty);
+                    Verify.IsNotNull(binding, "Releasing generated content must restore the padding binding.");
+                    Verify.IsNull(binding.ParentBinding.Source,
+                        "A restored padding binding must not strongly root its owning header through Source.");
+                }
+            });
+            SettleAfterLoad();
+
+            AssertCollected(tracked);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(tableView.IsLoaded, "The table must outlive the released headers.");
+                Verify.AreEqual(2, FindVisualChildrenByType<TableViewColumnHeader>(tableView).Count);
+            });
+            GC.KeepAlive(tableView);
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a TableView is collected after it is unloaded, while the items source it was bound to stays alive.")]
         public void VerifyTableViewIsCollectedWhileItsItemsSourceOutlivesIt()
         {
@@ -43,8 +99,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a TableView bound through a shaped source with live sort-key tracking is still collected after unload.")]
-        public void VerifyTableViewIsCollectedAfterShapedSourceWithLiveTracking()
+        [TestProperty("Description", "Verifies a TableView whose header sorted its internal view is still collected after unload.")]
+        public void VerifyTableViewIsCollectedAfterHeaderSort()
         {
             var items = new ObservableCollection<NotifyingPerson>(
                 Enumerable.Range(0, 40).Select(i => new NotifyingPerson { Name = $"Person {i}", Role = $"Role {i % 5}" }));
@@ -67,6 +123,270 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies the views a CollectionViewSource replaces when its Source changes, and their sources, are collected while the CollectionViewSource (with a sort rule and a Filter handler) and the header-sorted TableView bound to it stay alive.")]
+        public void VerifyReplacedCollectionViewSourceViewsAreCollected()
+        {
+            CollectionViewSource cvs = null;
+            TableView tableView = null;
+            var tracked = new Dictionary<string, WeakReference>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                cvs = new CollectionViewSource { Source = MakeNotifyingPeople() };
+                cvs.SortDescriptions.Add(new Microsoft.UI.Xaml.Data.SortDescription("Role", CollectionViewSortDirection.Ascending));
+                cvs.Filter += (sender, args) => args.Accepted = true;
+                tableView = CreateTableView(cvs.View, headers: new[] { "Name", "Role" }, width: 400, height: 300);
+                tableView.SetBinding(TableView.ItemsSourceProperty, new Binding { Source = cvs });
+                LoadContent(tableView);
+            });
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() => Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending), "Precondition: the Name column sorts."));
+            SettleAfterLoad();
+
+            for (var replacement = 0; replacement < 5; replacement++)
+            {
+                var name = $"Replacement {replacement}";
+                RunOnUIThread.Execute(() => TrackViewAndReplaceSource(cvs, tracked, name));
+                SettleAfterLoad();
+            }
+
+            AssertCollected(tracked);
+
+            RunOnUIThread.Execute(() => Verify.AreSame(cvs.View, tableView.ItemsSource, "The table shows the current View."));
+            GC.KeepAlive(cvs);
+            GC.KeepAlive(tableView);
+        }
+
+        private static ObservableCollection<NotifyingPerson> MakeNotifyingPeople()
+            => new ObservableCollection<NotifyingPerson>(
+                Enumerable.Range(0, 20).Select(i => new NotifyingPerson { Name = $"Person {i}", Role = $"Role {i % 5}" }));
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void TrackViewAndReplaceSource(CollectionViewSource cvs, Dictionary<string, WeakReference> tracked, string name)
+        {
+            tracked[name + " view"] = new WeakReference(cvs.View);
+            tracked[name + " source"] = new WeakReference(cvs.Source);
+            cvs.Source = MakeNotifyingPeople();
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies rebuilding cells on recycled rows releases the old item's PropertyChanged binding subscriptions.")]
+        public void VerifyRecycledCellsReleaseDataItemBindingSubscriptions()
+        {
+            var allItems = Enumerable.Range(0, 100)
+                .Select(i => new NotifyingPerson { Name = $"Person {i}", Role = $"Role {i % 5}" })
+                .ToList();
+            var items = new ObservableCollection<NotifyingPerson>(allItems);
+            TableView tableView = null;
+            int baselineSubscriptions = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableView(items, headers: new[] { "Name", "Role" }, width: 400, height: 240);
+                tableView.Columns[1].DisplayMemberBinding =
+                    new Binding { Source = allItems[0], Path = new PropertyPath("Role") };
+                tableView.Columns[0].CellToolTipBinding =
+                    new Binding { Source = allItems[0], Path = new PropertyPath("Name") };
+                LoadContent(tableView);
+            });
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var row in GetRealizedRows(tableView))
+                {
+                    GetCellPeer(row, 0);
+                }
+
+                baselineSubscriptions = allItems.Sum(item => item.PropertyChangedSubscriberCount);
+                Verify.IsGreaterThan(baselineSubscriptions, 0, "Realized bindings must subscribe to their source items.");
+            });
+
+            foreach (var cycle in Enumerable.Range(0, 3))
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    while (items.Count > 1)
+                    {
+                        items.RemoveAt(items.Count - 1);
+                    }
+                    tableView.UpdateLayout();
+                });
+                SettleAfterLoad();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (var item in allItems.Skip(1))
+                    {
+                        items.Add(item);
+                    }
+                    tableView.UpdateLayout();
+                });
+                SettleAfterLoad();
+            }
+
+            CollectGarbage();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(
+                    baselineSubscriptions,
+                    allItems.Sum(item => item.PropertyChangedSubscriberCount),
+                    "Repeatedly filtering and restoring the source must not retain discarded cell bindings.");
+            });
+            GC.KeepAlive(tableView);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies source changes that reach an unloaded TableView released on the finalizer thread, before its queued delete runs, do not call into it.")]
+        public void VerifySourceChangesSkipATableViewReleasedOffThread()
+        {
+            var items = new ObservableCollection<Person>(MakeManyItems(40));
+            var tracked = new Dictionary<string, WeakReference>();
+            var selectionChanges = new int[1];
+
+            RunOnUIThread.Execute(() => CreateAndLoadSelectedTable(items, tracked, selectionChanges));
+            SettleAfterLoad();
+            RunOnUIThread.Execute(() => Content = null);
+            SettleAfterLoad();
+
+            var collected = false;
+            var raisedBefore = 0;
+            Exception thrown = null;
+            RunOnUIThread.Execute(() =>
+            {
+                raisedBefore = selectionChanges[0];
+                // Collected on the UI thread, so the delete the finalizer posts here cannot run before the changes.
+                for (var attempt = 0; attempt < 5 && !collected; attempt++)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                    collected = !tracked["TableView"].IsAlive;
+                }
+
+                // The second collection queues more finalizers (CsWinRT's event source and object references hold the
+                // table too); until they run, the table is still referenced, not released.
+                GC.WaitForPendingFinalizers();
+
+                if (collected)
+                {
+                    try
+                    {
+                        // Removes the selected row, inserts one, then resets.
+                        items.RemoveAt(0);
+                        items.Insert(0, new Person { Name = "Person 40", Role = "Role 40" });
+                        items.Clear();
+                    }
+                    catch (Exception e)
+                    {
+                        thrown = e;
+                    }
+                }
+            });
+            SettleAfterLoad();
+
+            Verify.IsTrue(collected, "Precondition: the TableView was collected while its rows were still subscribed to the source.");
+            Verify.IsNull(thrown, $"A source change must not reach a released TableView: {thrown}");
+            Verify.AreEqual(raisedBefore, selectionChanges[0], "A released TableView must not raise SelectionChanged for later source changes.");
+            Verify.AreEqual(0, items.Count, "The app's changes must complete.");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a templated TableView's native object is deleted once its wrapper is collected: an app column it holds is released.")]
+        public void VerifyCollectedTableViewIsDeleted()
+        {
+            var items = new SubscriberCountingCollection(MakeManyItems(40));
+            var tracked = new Dictionary<string, WeakReference>();
+            WeakReference column = null;
+
+            RunOnUIThread.Execute(() => column = CreateAndLoadTableWithAppColumn(items, tracked));
+            SettleAfterLoad();
+            RunOnUIThread.Execute(() => Verify.IsGreaterThan(items.Subscribers, 0, "Precondition: the table listens to the source."));
+
+            RunOnUIThread.Execute(() => Content = null);
+            SettleAfterLoad();
+            RunOnUIThread.Execute(() => Log.Comment($"Source subscribers after unload: {items.Subscribers}."));
+            AssertCollected(tracked);
+
+            // Only the table's columns collection holds the app's column (a plain COM reference), so it is collected only
+            // once the table is deleted; the release reaching zero off the UI thread queues the delete there.
+            for (var attempt = 0; attempt < 5 && column.IsAlive; attempt++)
+            {
+                CollectGarbage(passes: 1);
+            }
+            RunOnUIThread.Execute(() => Log.Comment($"Source subscribers after collection: {items.Subscribers}."));
+
+            Verify.IsFalse(column.IsAlive, "A collected TableView must be deleted and release its columns.");
+            Verify.AreEqual(0, items.Subscribers, "Nothing of the deleted table listens to the source.");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private WeakReference CreateAndLoadTableWithAppColumn(object itemsSource, Dictionary<string, WeakReference> tracked)
+        {
+            CreateAndLoadSelectedTable(itemsSource, tracked, new int[1]);
+            var tableView = (TableView)Content;
+            var column = new ProbeColumn { Header = "Probe" };
+            tableView.Columns.Add(column);
+            tableView.UpdateLayout();
+            return new WeakReference(column);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a TableView the app keeps across removal from the tree and a collection, then puts back, still follows its source.")]
+        public void VerifyTableViewReattachedAfterCollectionFollowsItsSource()
+        {
+            var items = new ObservableCollection<Person>(MakeManyItems(40));
+            var tracked = new Dictionary<string, WeakReference>();
+            TableView tableView = null;
+            object selected = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                CreateAndLoadSelectedTable(items, tracked, new int[1]);
+                tableView = (TableView)Content;
+                selected = tableView.SelectedItem;
+            });
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() => Content = null);
+            SettleAfterLoad();
+            CollectGarbage();
+            Verify.IsTrue(tracked["TableView"].IsAlive, "Precondition: the app keeps the table.");
+
+            RunOnUIThread.Execute(() => LoadContent(tableView));
+            SettleAfterLoad();
+
+            var added = new Person { Name = "A new person", Role = "Role" };
+            RunOnUIThread.Execute(() => items.Insert(0, added));
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.UpdateLayout();
+                Verify.AreSame(selected, tableView.SelectedItem, "The selection stays on its item.");
+                Verify.AreEqual(1, tableView.SelectedIndex, "SelectedIndex moved with the item.");
+                var first = GetRowsRepeater(tableView).TryGetElement(0) as FrameworkElement;
+                Verify.IsNotNull(first, "The first row is realized.");
+                Verify.AreSame(added, first.DataContext, "The first row shows the inserted item.");
+            });
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CreateAndLoadSelectedTable(object itemsSource, Dictionary<string, WeakReference> tracked, int[] selectionChanges)
+        {
+            var tableView = CreateTableView(itemsSource, headers: new[] { "Name", "Role" }, width: 400, height: 300);
+            tableView.SelectionChanged += (s, e) => selectionChanges[0]++;
+            LoadContent(tableView);
+            tableView.UpdateLayout();
+            tableView.Select(0);
+            Verify.AreEqual(0, tableView.SelectedIndex, "Precondition: row 0 is selected.");
+
+            tracked["TableView"] = new WeakReference(tableView);
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies realizing automation peers for a TableView does not keep the control alive after unload.")]
         public void VerifyAutomationPeersDoNotKeepTheTableAlive()
         {
@@ -82,6 +402,60 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             AssertCollected(tracked);
 
             Verify.AreEqual(40, items.Count, "The items source must still be alive after the table was collected.");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a grouped TableView, its group headers and their group elements are collected after unload, once scrolling and a collapse have rebound the headers (#12443).")]
+        public void VerifyGroupHeaderPeersDoNotKeepTheTableAlive()
+        {
+            var items = Enumerable.Range(0, 80).Select(i => new Person { Name = $"Person {i}", Role = $"G{i / 10}" }).ToList();
+            Microsoft.UI.Xaml.Data.CollectionViewSource source = null;
+            var tracked = new Dictionary<string, WeakReference>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                source = TableViewShapingTestHelpers.MakeShapingView(items, "Role");
+                CreateAndLoadTable(source.View, tracked);
+            });
+            SettleAfterLoad();
+
+            foreach (var step in new object[] { "Collapse", "Expand", 100000.0, 0.0 })
+            {
+                RunOnUIThread.Execute(() => WalkAndDriveGroupHeaders(tracked, step));
+                SettleAfterLoad();
+            }
+
+            RunOnUIThread.Execute(() => Content = null);
+
+            AssertCollected(tracked);
+
+            Verify.IsTrue(tracked.Keys.Any(key => key.StartsWith("Group element")), "Precondition: group elements were tracked.");
+            Verify.AreEqual(80, items.Count, "The items must still be alive after the table was collected.");
+            GC.KeepAlive(source);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void WalkAndDriveGroupHeaders(Dictionary<string, WeakReference> tracked, object step)
+        {
+            var tableView = (TableView)tracked["TableView"].Target;
+            AutomationPeer first = null;
+            foreach (var header in GetProjectedElements(tableView, false).OfType<TableViewGroupHeader>())
+            {
+                var own = FrameworkElementAutomationPeer.CreatePeerForElement(header);
+                var peer = own.EventsSource ?? own;
+                peer.GetName();
+                first ??= peer;
+                tracked[$"Header {tracked.Count}"] = new WeakReference(header);
+                tracked[$"Group element {tracked.Count}"] = new WeakReference(peer);
+            }
+
+            if (step is double offset)
+            {
+                GetBodyScroller(tableView).ChangeView(null, offset, null, true);
+                return;
+            }
+            var provider = (IExpandCollapseProvider)first.GetPattern(PatternInterface.ExpandCollapse);
+            if ((string)step == "Collapse") { provider.Collapse(); } else { provider.Expand(); }
         }
 
         [TestMethod]
@@ -174,14 +548,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void CreateAndLoadShapedTable(object itemsSource, Dictionary<string, WeakReference> tracked)
         {
-            var source = TableViewSource.From(itemsSource);
-            source.Sort("Name", SortDirection.Ascending);
-
-            var tableView = CreateTableView(source, headers: new[] { "Name", "Role" }, width: 400, height: 300);
+            var tableView = CreateTableView(itemsSource, headers: new[] { "Name", "Role" }, width: 400, height: 300);
             LoadContent(tableView);
+            tableView.UpdateLayout();
+            // A header sort writes a SortDescription to the view the table wraps the collection in.
+            Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending), "Precondition: the Name column sorts.");
 
             tracked["TableView"] = new WeakReference(tableView);
-            tracked["TableViewSource"] = new WeakReference(source);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -314,12 +687,41 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
     }
 
+    // Counts the handlers subscribed to CollectionChanged: native ones leave only when their owner is deleted.
+    internal sealed class SubscriberCountingCollection : ObservableCollection<Person>
+    {
+        public SubscriberCountingCollection(IEnumerable<Person> items) : base(items) { }
+
+        public int Subscribers { get; private set; }
+
+        public override event NotifyCollectionChangedEventHandler CollectionChanged
+        {
+            add { base.CollectionChanged += value; Subscribers++; }
+            remove { base.CollectionChanged -= value; Subscribers--; }
+        }
+    }
+
     internal sealed class NotifyingPerson : INotifyPropertyChanged
     {
         private string _name;
         private string _role;
+        private PropertyChangedEventHandler _propertyChanged;
 
-        public event PropertyChangedEventHandler PropertyChanged;
+        public event PropertyChangedEventHandler PropertyChanged
+        {
+            add
+            {
+                _propertyChanged += value;
+                PropertyChangedSubscriberCount++;
+            }
+            remove
+            {
+                _propertyChanged -= value;
+                PropertyChangedSubscriberCount--;
+            }
+        }
+
+        public int PropertyChangedSubscriberCount { get; private set; }
 
         public string Name
         {
@@ -333,7 +735,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             set { _role = value; Raise(nameof(Role)); }
         }
 
-        private void Raise(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+        private void Raise(string property) => _propertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
     }
 
     internal static class TableViewLifetimeTestHelpers
@@ -350,6 +752,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Retried because a rooted object never becomes collectable, so retrying cannot hide a leak.
         private const int CollectionAttempts = 5;
 
+        internal static void CollectGarbage(int passes = CollectionAttempts)
+        {
+            for (var pass = 0; pass < passes; pass++)
+            {
+                IdleSynchronizer.Wait();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            }
+
+            IdleSynchronizer.Wait();
+        }
+
         internal static void AssertCollected(Dictionary<string, WeakReference> tracked)
         {
             Verify.IsGreaterThan(tracked.Count, 0, "The fixture must have tracked at least one object.");
@@ -358,13 +773,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             for (var attempt = 1; attempt <= CollectionAttempts; attempt++)
             {
-                IdleSynchronizer.Wait();
-
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                GC.Collect();
-
-                IdleSynchronizer.Wait();
+                CollectGarbage(passes: 1);
 
                 alive = tracked.Where(pair => pair.Value.IsAlive).Select(pair => pair.Key).ToList();
 

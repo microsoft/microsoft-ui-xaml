@@ -2,6 +2,8 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <RenderingResourceDiagnostics.h>
+#include <XamlProfilerTracing.h>
 #include <DCompTreeHost.h>
 #include <core.h> // Remove in the future when possible
 #include <corep.h> // Remove in the future when possible
@@ -130,6 +132,10 @@ _Check_return_ HRESULT AlphaMask::Impl::Ensure(_In_ CUIElement* pUIElement)
     {
         wrl::ComPtr<WUComp::ICompositor> spCompositor = GetDCompTreeHostNoRef(pUIElement)->GetCompositor();
         IFCFAILFAST(spCompositor->CreateSurfaceBrush(m_spCompositionSurfaceBrush.ReleaseAndGetAddressOf()));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::SurfaceBrush);
+        }
 
         // It is not safe to assume we can create a DComp surface at this time as it's possible the D3D device
         // and main SurfaceFactory were released.  This can happen if the app is using the ReleaseGraphicsDeviceOnSuspend
@@ -242,8 +248,14 @@ _Check_return_ HRESULT AlphaMask::Impl::EnsureBackingSurface(
 
     *adjustedScaleFactor = 1.0f;
 
+    // A surface created on a device that has since been replaced (e.g. after device lost recovery) can't be drawn
+    // into with the current device's D2D context, so recreate it.
+    const bool deviceMismatch = (m_spBackingSurface != nullptr) &&
+        (m_spBackingSurface->GetDevice() != pDCompTreeHostNoRef->GetGraphicsDevice());
+
     if ((m_spBackingSurface == nullptr) ||
         m_spBackingSurface->IsDiscarded() ||
+        deviceMismatch ||
         (width != m_spBackingSurface->GetWidthWithoutGutters()) ||
         (height != m_spBackingSurface->GetHeightWithoutGutters()))
     {

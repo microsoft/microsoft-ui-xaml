@@ -59,6 +59,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Set UIElement.ProtectedCursor on an element that's not ever been the live tree")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CapturePointerFailsOnHitTestInvisibleElement)
+                TEST_METHOD_PROPERTY(L"Description", L"During a mouse press, CapturePointer on an element with IsHitTestVisible=false fails with E_INVALIDARG and leaves it without captures, while the pressed element captures the pointer and loses the capture on release.")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
         };
     } } }
 } } } }

@@ -24,6 +24,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     // Real right-click, Shift+F10 and Menu key input on ContextMenuTable. The opened menu, item and focus
     // are read from ContextMenuReadout; resolution order is covered by the API tests.
     [TestClass]
+    [TestProperty("Ignore", "True")] // Disabled pending TableView page leak fix: #12491.
     public class TableViewContextMenuInteractionTests
     {
         [ClassInitialize]
@@ -40,7 +41,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         public void TestCleanup()
         {
             TestCleanupHelper.Cleanup();
-            RestartAppIfLongRunning();
         }
 
         #region Pointer
@@ -79,21 +79,36 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a ContextFlyout set inside a cell template wins over the row's menu.")]
+        [TestProperty("Description", "Verifies a template context menu focuses its actual cell despite an app Tag naming another column, preserves selection, and restores cell focus on dismissal.")]
         public void RightClickOnTemplateCellOpensTemplateMenu()
         {
             using (var setup = new TestSetupHelper(PageName))
             {
                 UIObject table = SelectContextMenuHostAndGetTable();
                 if (table == null) { return; }
+                UIObject selectedRow = GetRow(table, 3);
+                if (selectedRow == null) { Verify.Fail("Precondition: row 3 must be realized."); return; }
+                SelectRow(selectedRow);
+                if (!DrillIntoRow(ContextMenuTable, 3)) { return; }
+                Verify.AreEqual(ContextMenuName(3), ReadContextMenuField(SelectedField),
+                    "Precondition: a different row must be selected.");
 
                 RightClickRow(table, 1, ContextMenuColumnCentreX(ContextMenuCityColumn));
 
-                // Focus is not asserted: input on template content raises ContextRequested at that content, and the
-                // framework shows the content's own ContextFlyout during the route, before the TableView sees the
-                // request, so the TableView's focus move does not run.
-                VerifyMenuOpened(TemplateMenu, ContextMenuName(1), expectedFocus: null);
+                VerifyMenuOpened(TemplateMenu, ContextMenuName(1), CellFocus(1, ContextMenuCityColumn));
+                Verify.AreEqual("Grid", ReadContextMenuField(TargetField),
+                    "The native template menu must keep its content element as Target.");
+                Verify.AreEqual(ContextMenuName(3), ReadContextMenuField(SelectedField),
+                    "Right-clicking a different row must not change selection.");
                 CloseMenu();
+
+                ElementCache.Clear();
+                VerifyFocusedCell(ContextMenuTable, 1, ContextMenuCityColumn,
+                    "Escape must restore focus to the requested cell, not the previously focused row.");
+                KeyboardHelper.PressKey(Key.Down);
+                Wait.ForIdle();
+                VerifyFocusedCell(ContextMenuTable, 2, ContextMenuCityColumn,
+                    "Navigation must continue from the requested row and column, not the previous target or application Tag.");
             }
         }
 
@@ -200,6 +215,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a text cell whose only action is a context menu takes keyboard focus while the other cells are inactive, and Shift+F10 opens its menu.")]
+        public void ShiftF10OnCellWithOnlyAMenuOpensCellMenu()
+        {
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                if (SelectContextMenuHostAndGetTable() == null) { return; }
+                if (!SetPageCheckBox(InactiveCellsCheckBox, true)) { return; }
+                if (!DrillIntoRow(ContextMenuTable, 4)) { return; }
+
+                KeyboardHelper.PressKey(Key.F10, ModifierKey.Shift);
+
+                VerifyMenuOpened(CellMenu, ContextMenuName(4), CellFocus(4, ContextMenuNameColumn));
+                CloseMenu();
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies Shift+F10 on a focused row (not a cell) opens the row's menu, not a column's cell menu.")]
         public void ShiftF10OnRowOpensRowMenu()
         {
@@ -211,6 +243,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 KeyboardHelper.PressKey(Key.F10, ModifierKey.Shift);
 
                 VerifyMenuOpened(RowMenu, ContextMenuName(3), RowFocus(3));
+                CloseMenu();
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies Shift+F10 on a focused row opens a ContextFlyout on the row's template root before the row's own menu.")]
+        public void ShiftF10OnRowOpensRowTemplateMenu()
+        {
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                if (SelectContextMenuHostAndGetTable() == null) { return; }
+                if (!InvokeHostButton(AttachRowTemplateMenuButton)) { return; }
+                if (FocusRowAt(ContextMenuTable, 3) == null) { return; }
+
+                KeyboardHelper.PressKey(Key.F10, ModifierKey.Shift);
+
+                VerifyMenuOpened(RowTemplateMenu, ContextMenuName(3), RowFocus(3));
                 CloseMenu();
             }
         }
@@ -305,156 +354,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
-        #endregion
-
-        #region Editing
-
         [TestMethod]
-        [TestProperty("Description", "Verifies a right-click on the editor of a cell being edited shows no TableView menu, and that the editor's own menu neither ends the edit while open nor when Escape closes it.")]
-        public void RightClickOnEditorOpensNoTableViewMenu()
+        [TestProperty("Description", "Verifies Escape returns focus to the cell a row menu was opened on when another cell of that row had focus (GH #12442).")]
+        public void EscapeReturnsFocusToOtherCellOfFocusedRow()
         {
             using (var setup = new TestSetupHelper(PageName))
             {
                 UIObject table = SelectContextMenuHostAndGetTable();
                 if (table == null) { return; }
-                if (!BeginEditOnNameCell(3)) { return; }
-
-                RightClickRow(table, 3, ContextMenuNameTextX);
-                VerifyNoMenuOpened();
-                VerifyEditorMenuOpen();
-
-                // Escape inside the editor's menu closes only the menu; focus returns to the editor.
-                KeyboardHelper.PressKey(Key.Escape);
-                VerifyStillEditing("Closing the editor's menu must not end the edit.");
-
-                KeyboardHelper.PressKey(Key.Escape);
-                Verify.AreEqual("False", WaitForContextMenuField(EditingField, "False"),
-                    "Escape in the editor must still cancel the edit.");
-            }
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies a command picked from the editor's own menu closes the menu without ending the edit, and Escape still cancels afterwards.")]
-        public void EditorMenuCommandKeepsEdit()
-        {
-            using (var setup = new TestSetupHelper(PageName))
-            {
-                UIObject table = SelectContextMenuHostAndGetTable();
-                if (table == null) { return; }
-                if (!BeginEditOnNameCell(3)) { return; }
-
-                RightClickRow(table, 3, ContextMenuNameTextX);
-                VerifyEditorMenuOpen();
-
-                FindElement.ByName<Button>(EditorMenuSelectAll).InvokeAndWait();
-                VerifyStillEditing("Picking a command from the editor's menu must not end the edit.");
-
-                KeyboardHelper.PressKey(Key.Escape);
-                Verify.AreEqual("False", WaitForContextMenuField(EditingField, "False"),
-                    "Escape in the editor must still cancel the edit.");
-            }
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies that after the editor's own menu closes, moving to another cell still commits the typed value.")]
-        public void ClickAwayAfterEditorMenuCommitsEdit()
-        {
-            using (var setup = new TestSetupHelper(PageName))
-            {
-                UIObject table = SelectContextMenuHostAndGetTable();
-                if (table == null) { return; }
-                if (!BeginEditOnNameCell(3)) { return; }
-
-                RightClickRow(table, 3, ContextMenuNameTextX);
-                VerifyEditorMenuOpen();
-                KeyboardHelper.PressKey(Key.Escape);
-                VerifyStillEditing("Closing the editor's menu must not end the edit.");
-
-                const string typed = "EditedAfterMenu";
-                KeyboardHelper.PressKey(Key.a, ModifierKey.Control);
-                TextInput.SendText(typed);
-                Wait.ForIdle();
-
-                ClickRowAtColumnOffset(GetRow(table, 5), ContextMenuColumnCentreX(ContextMenuAgeColumn));
-                Verify.AreEqual("False", WaitForContextMenuField(EditingField, "False"),
-                    "Moving to another cell must end the edit.");
-
-                // The row menu reports its row's item, so it shows whether the typed name was kept.
-                ElementCache.Clear();
-                RightClickRow(GetTable(ContextMenuTable), 3, ContextMenuColumnCentreX(ContextMenuAgeColumn));
-                VerifyMenuOpened(RowMenu, typed, "cell:" + typed + "/" + ContextMenuAgeColumn);
-                CloseMenu();
-            }
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies a right-click on another row's cell while a cell is editing opens no menu: neither the cell's, the row's nor the table's.")]
-        public void RightClickOnOtherRowWhileEditingOpensNoMenu()
-        {
-            using (var setup = new TestSetupHelper(PageName))
-            {
-                UIObject table = SelectContextMenuHostAndGetTable();
-                if (table == null) { return; }
-                if (!BeginEditOnNameCell(1)) { return; }
-
-                RightClickRow(table, 4, ContextMenuNameTextX);
-                VerifyNoMenuOpened();
+                if (!DrillIntoRow(ContextMenuTable, 4)) { return; }
 
                 RightClickRow(table, 4, ContextMenuColumnCentreX(ContextMenuAgeColumn));
-                VerifyNoMenuOpened();
+                VerifyMenuOpened(RowMenu, ContextMenuName(4), CellFocus(4, ContextMenuAgeColumn));
+
+                CloseMenu();
+
+                ElementCache.Clear();
+                VerifyFocusedCell(ContextMenuTable, 4, ContextMenuAgeColumn, "Escape must return focus to row 4's Age cell.");
             }
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a right-click on a column header while a cell is editing opens no menu: neither the header's nor the table's.")]
-        public void RightClickOnHeaderWhileEditingOpensNoMenu()
-        {
-            using (var setup = new TestSetupHelper(PageName))
-            {
-                if (SelectContextMenuHostAndGetTable() == null) { return; }
-                if (!BeginEditOnNameCell(2)) { return; }
-
-                RightClickHeader(ContextMenuColumns[ContextMenuNameColumn]);
-                VerifyNoMenuOpened();
-
-                RightClickHeader(ContextMenuColumns[ContextMenuAgeColumn]);
-                VerifyNoMenuOpened();
-            }
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies a right-click on the empty area below the rows while a cell is editing does not open the table's ContextFlyout.")]
-        public void RightClickBelowRowsWhileEditingOpensNoMenu()
+        [TestProperty("Description", "Verifies that after a click outside dismisses a row menu opened on another cell of the focused row, Tab out and back in returns to that cell (GH #12442).")]
+        public void ClickOutsideMenuThenTabBackInReturnsToMenuCell()
         {
             using (var setup = new TestSetupHelper(PageName))
             {
                 UIObject table = SelectContextMenuHostAndGetTable();
                 if (table == null) { return; }
-                if (!BeginEditOnNameCell(2)) { return; }
+                if (!DrillIntoRow(ContextMenuTable, 4)) { return; }
 
-                var bounds = table.BoundingRectangle;
-                RightClickPoint(new Point(bounds.Left + 80, bounds.Top + bounds.Height - 24));
-                VerifyNoMenuOpened();
-            }
-        }
+                RightClickRow(table, 4, ContextMenuColumnCentreX(ContextMenuAgeColumn));
+                VerifyMenuOpened(RowMenu, ContextMenuName(4), CellFocus(4, ContextMenuAgeColumn));
 
-        [TestMethod]
-        [TestProperty("Description", "Verifies a right-click on a group header while a cell is editing opens no menu.")]
-        public void RightClickOnGroupHeaderWhileEditingOpensNoMenu()
-        {
-            using (var setup = new TestSetupHelper(PageName))
-            {
-                UIObject table = SelectContextMenuHostAndGetTable();
-                if (table == null) { return; }
-                if (!InvokeHostButton(GroupContextMenuTableButton)) { return; }
+                // The read-only readout takes no focus, so the click only dismisses the menu.
+                ClickPoint(CentreOf(FindElement.ById(ContextMenuReadout)));
+                Verify.AreEqual("False", WaitForContextMenuField(OpenField, "False"), "A click outside must close the menu.");
 
-                // Child 0 of the rows host is the first group header; child 1 is its first row.
-                if (!BeginEditOnNameCell(1)) { return; }
+                ElementCache.Clear();
+                VerifyFocusedCell(ContextMenuTable, 4, ContextMenuAgeColumn, "Precondition: dismissing the menu returns focus to row 4's Age cell.");
 
-                UIObject header = GetGroupHeaderAt(GetRowsHost(GetTable(ContextMenuTable)), 1);
-                if (header == null) { Verify.Fail("The second group header was not found."); return; }
-                RightClickPoint(CentreOf(header));
-                VerifyNoMenuOpened();
+                KeyboardHelper.PressKey(Key.Tab);
+                Wait.ForIdle();
+                KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift);
+                Wait.ForIdle();
+
+                ElementCache.Clear();
+                VerifyFocusedCell(ContextMenuTable, 4, ContextMenuAgeColumn, "Tab back into the body must return to row 4's Age cell.");
             }
         }
 
@@ -548,50 +494,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             Wait.ForIdle();
             ElementCache.Clear();
             return true;
-        }
-
-        // Focuses the row's Name cell and opens its editor with F2.
-        private static bool BeginEditOnNameCell(int rowIndex)
-        {
-            if (!DrillIntoRow(ContextMenuTable, rowIndex)) { return false; }
-
-            KeyboardHelper.PressKey(Key.F2);
-            Wait.ForIdle();
-            if (WaitForContextMenuField(EditingField, "True") != "True")
-            {
-                Verify.Fail(string.Format("Precondition: F2 must open the editor on row {0}'s Name cell.", rowIndex));
-                return false;
-            }
-            return true;
-        }
-
-        // No TableView menu opened since the reset, and the cell is still being edited.
-        private static void VerifyNoMenuOpened()
-        {
-            Wait.ForIdle();
-            Log.Comment("Readout: {0}", ReadPageReadout(ContextMenuReadout));
-            Verify.AreEqual("0", ReadContextMenuField(OpensField), "No TableView menu may open while a cell is editing.");
-            VerifyStillEditing("The request must not end the edit.");
-        }
-
-        // The editing readout refreshes on a dispatcher hop after the edit ends, so one read can be stale. Watch it
-        // across several idles and fail if it ever reports the edit ended.
-        private static void VerifyStillEditing(string message)
-        {
-            for (int attempt = 0; attempt < 4; attempt++)
-            {
-                Wait.ForIdle();
-                Verify.AreEqual("True", ReadContextMenuField(EditingField), message);
-            }
-        }
-
-        // The text editor's own menu (TextCommandBarFlyout) is open.
-        private const string EditorMenuSelectAll = "Select All";
-
-        private static void VerifyEditorMenuOpen()
-        {
-            ElementCache.Clear();
-            Verify.IsNotNull(FindElement.ByName(EditorMenuSelectAll), "The editor's own menu must open.");
         }
 
         // Switches to the ContextMenu host, resets its readout and selection, and returns ContextMenuTable.

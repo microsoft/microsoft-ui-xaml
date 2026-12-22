@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Globalization;
 using Win8Xaml.CompilerProxies;
 
 namespace UnitTests
@@ -239,6 +240,23 @@ namespace UnitTests
             };
             string result = _testHelper.MatchErrors(validator, expectedErrors, null);
             Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void WMC0020_ExplicitStringInTextBlockInlines()
+        {
+            // Naming a string must not make it assignable to TextBlock's Inline collection.
+            foreach (string name in new[] { "", "x:Name='named'" })
+            {
+                string xaml = @"
+<Page xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+      xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+    <TextBlock><x:String " + name + @">Text</x:String></TextBlock>
+</Page>";
+                var validator = _testHelper.ValidateXAML(xaml);
+                string result = _testHelper.MatchErrors(validator, new[] { "WMC0020" }, null);
+                Assert.IsNull(result, result);
+            }
         }
 
         [TestMethod]
@@ -1187,6 +1205,49 @@ namespace UnitTests
             string result = _testHelper.MatchErrors(validator, null, null);
             Assert.IsNull(result, result);
 
+        }
+
+        [TestMethod]
+        public void WMC0905_FieldModifiersAreCultureInvariant()
+        {
+            string xaml = @"
+<Page
+    x:Class='BlankCs01.BlankPage'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+    <Grid>
+        <Button x:Name='privateUpper' x:FieldModifier='PRIVATE' />
+        <Button x:Name='privateMixed' x:FieldModifier='pRiVaTe' />
+        <Button x:Name='publicUpper' x:FieldModifier='PUBLIC' />
+        <Button x:Name='protectedUpper' x:FieldModifier='PROTECTED' />
+        <Button x:Name='internalUpper' x:FieldModifier='INTERNAL' />
+        <Button x:Name='friendUpper' x:FieldModifier='FRIEND' />
+    </Grid>
+</Page>";
+
+            CultureInfo originalCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                foreach (string cultureName in new[] { "en-US", "tr-TR" })
+                {
+                    CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+                    foreach (bool isPass1 in new[] { true, false })
+                    {
+                        var validator = _testHelper.ValidateXAML(xaml, isPass1: isPass1);
+                        string result = _testHelper.MatchErrors(validator, null, null);
+                        Assert.IsNull(result, $"{cultureName}, pass1={isPass1}: {result}");
+
+                        validator = _testHelper.ValidateXAML(
+                            xaml.Replace("'PRIVATE'", "'INVALID'"), isPass1: isPass1);
+                        result = _testHelper.MatchErrors(validator, new[] { "WMC0905" }, null);
+                        Assert.IsNull(result, $"{cultureName}, pass1={isPass1}: {result}");
+                    }
+                }
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = originalCulture;
+            }
         }
 
         [TestMethod]

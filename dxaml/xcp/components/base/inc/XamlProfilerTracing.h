@@ -6,6 +6,7 @@
 #include <TraceLoggingInterop.h>
 #include <cstdint>
 #include <evntrace.h>
+#include <unknwn.h>
 
 namespace XcpAllocation
 {
@@ -27,14 +28,14 @@ class XamlProfilerLogging : public wil::TraceLoggingProvider
     #pragma warning (suppress : 6387)
     IMPLEMENT_TRACELOGGING_CLASS_WITH_MICROSOFT_TELEMETRY_AND_CALLBACK(
         XamlProfilerLogging, "Microsoft-Windows-XAML-Profiler",
-        (0xa1b2c3d4, 0xe5f6, 0x4a5b, 0x9c, 0x8d, 0x7e, 0x6f, 0x5a, 0x4b, 0x3c, 0x2d));
+        (0xb3f4d2db, 0x9f31, 0x4f20, 0xa0, 0x4a, 0xb9, 0xb1, 0x6d, 0x59, 0x61, 0xa1));
 
 public:
-    ~XamlProfilerLogging();
+    ~XamlProfilerLogging() override;
 };
 
-// The provider is available in all configurations for surface and peer tracing.
-// Call sites not yet migrated remain guarded by XAMLPROFILER_ENABLED.
+// Instrumentation is compiled in all configurations.
+// Event emission is controlled by runtime ETW enablement.
 
 #include "XamlTelemetry.h"
 
@@ -42,10 +43,90 @@ class CDependencyObject;
 
 uint64_t XamlProfilerGetPeerHandle(_In_opt_ const CDependencyObject* obj) noexcept;
 
-#ifdef XAMLPROFILER_ENABLED
-uint64_t XamlProfilerGetCoreSize(_In_opt_ const CDependencyObject* obj) noexcept;
+enum class XamlAnimationOperation : uint32_t
+{
+    BeginRequested,
+    Begin,
+    BeginFailed,
+    PauseRequested,
+    ResumeRequested,
+    StopRequested,
+    SeekRequested,
+    Registered,
+    Unregistered,
+    Observed,
+    Destroyed,
+    WucCreated,
+    WucStarted,
+    WucPaused,
+    WucResumed,
+    WucSeek,
+    WucCompleted,
+    WucDetached,
+    WucResourcesReleased,
+    WucReplaced,
+    Completed,
+    Prepared,
+    StartRequested,
+    Canceled,
+    ResetRequested,
+    TimeoutCandidate,
+    PropertyStart,
+    ObservedActive,
+    CompletionTrackingDetached,
+    WucStopped,
+    Suspended,
+    ResumedFromSuspend,
+};
 
-#endif // XAMLPROFILER_ENABLED
+struct XamlAnimationTraceState
+{
+    uint64_t id = 0;
+    uint64_t parentId = 0;
+    uint64_t rootId = 0;
+    uint64_t rootRun = 0;
+    uint64_t run = 0;
+    uint64_t handoffId = 0;
+    uint64_t startedRootId = 0;
+    uint64_t startedRootRun = 0;
+    uint64_t startedRun = 0;
+    uint64_t serviceId = 0;
+    uint64_t baseId = 0;
+    uint32_t omittedEvents = 0;
+    bool handoffActive = false;
+    bool startKnown = false;
+};
+
+// Used under the animation-state lock. A fixed window can burst at its boundary. The last ReservedTerminalEventsPerSecond
+// records of each second are kept for terminal records, after which an object stops ticking and reports nothing that
+// would correct a dropped one, so other records can't crowd them out.
+class XamlAnimationEventBudget
+{
+public:
+    static constexpr uint32_t MaxEventsPerSecond = 512;
+    static constexpr uint32_t ReservedTerminalEventsPerSecond = 64;
+    static constexpr uint32_t MaxLifecycleEventsPerRun = 64;
+
+    bool TryAcquire(uint64_t second, uint32_t cost = 1, bool terminal = false) noexcept
+    {
+        if (second > m_second)
+        {
+            m_second = second;
+            m_count = 0;
+        }
+        const uint32_t limit = terminal ? MaxEventsPerSecond : MaxEventsPerSecond - ReservedTerminalEventsPerSecond;
+        if (m_count > limit || cost > limit - m_count)
+        {
+            return false;
+        }
+        m_count += cost;
+        return true;
+    }
+
+private:
+    uint64_t m_second = 0;
+    uint32_t m_count = 0;
+};
 
 class XamlProfilerTracing final : public TelemetryBase
 {
@@ -54,8 +135,61 @@ class XamlProfilerTracing final : public TelemetryBase
 
 public:
 
-    static void EnableAllocationProfiling(bool enabled) noexcept;
-    static bool IsAllocationProfilingEnabled() noexcept;
+    // Shared cached ETW state; querying must not initialize the provider on allocation paths.
+    static void SetProfilerEnabled(bool enabled) noexcept;
+    static bool IsProfilerEnabled() noexcept;
+    static void BeginStoryboard(_In_ const void* storyboard);
+    static bool TryGetStoryboardState(
+        _In_ const void* storyboard, uint32_t stateKey, bool observation, bool destroyed,
+        _Out_ uint64_t& storyboardId, _Out_ uint64_t& runId);
+    static void ForgetStoryboard(_In_ const void* storyboard);
+
+    static bool HasAnimationState(_In_ const void* animation);
+    static PCWSTR GetAnimationOperationName(XamlAnimationOperation operation);
+    static bool TryGetAnimationTraceState(
+        _In_ const void* animation, _In_opt_ const void* parent, _In_opt_ const void* root,
+        XamlAnimationOperation operation, _Out_ XamlAnimationTraceState& state, uint32_t eventCost = 1);
+    // Called at the successful native start, even while disabled for an already-tracked lifetime.
+    static void StartAnimationHandoff(
+        _In_ const void* animation, _In_opt_ const void* parent, _In_opt_ const void* root);
+    static void ObserveAnimationHandoff(_In_ const void* animation);
+    static void EndAnimationHandoff(_In_ const void* animation);
+    static void SetConnectedAnimationContext(
+        _In_ const void* animation, uint64_t serviceId, _In_opt_ const void* baseAnimation);
+    static uint64_t AllocateAnimationServiceId();
+    static void CacheAnimationTarget(
+        _In_ const void* animation, _In_reads_opt_(nameLength) const wchar_t* name, uint32_t nameLength,
+        _In_reads_opt_(propertyLength) const wchar_t* property, uint32_t propertyLength);
+    static bool GetAnimationTarget(
+        _In_ const void* animation, _Out_ wchar_t (&name)[257], _Out_ wchar_t (&property)[257]);
+    static bool CopyAnimationLabel(
+        _In_reads_opt_(length) const wchar_t* source, uint32_t length, _Out_ wchar_t (&output)[257]);
+    static void AnimationActivity(
+        const XamlAnimationTraceState& state, XamlAnimationOperation operation, int32_t result, uint64_t objectAddress,
+        _In_z_ const wchar_t* name, _In_z_ const wchar_t* targetName, _In_z_ const wchar_t* propertyPath,
+        _In_z_ const wchar_t* sourceUri, uint64_t sourceLocation, uint32_t type, uint32_t flags,
+        _In_z_ const wchar_t* kind = L"Timeline", uint64_t requestedDelay = 0,
+        _In_z_ const wchar_t* sourceName = L"", _In_z_ const wchar_t* destinationName = L"");
+
+    // XAML bookkeeping only: neither an active clock nor an independent animation proves presentation.
+    DEFINE_TRACELOGGING_EVENT_PARAM10(StoryboardActivity,
+        uint64_t, StoryboardId,
+        uint64_t, ObjectAddress,
+        uint64_t, RunId,
+        PCWSTR,   Operation,
+        PCWSTR,   Name,
+        PCWSTR,   State,
+        bool,     IsPaused,
+        bool,     HasIndependentAnimation,
+        bool,     IsInTimeManager,
+        uint32_t, ChildCount,
+        TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
+
+    static void NotifyChildInserted(_In_opt_ IUnknown* parentVisual, _In_opt_ IUnknown* childVisual);
+    static void NotifyChildRemoved(_In_opt_ IUnknown* parentVisual, _In_opt_ IUnknown* childVisual);
+    static void NotifyChildrenCleared(_In_opt_ IUnknown* parentVisual);
+    static void NotifyRootSet(_In_opt_ IUnknown* visual, uint64_t targetId);
+    static void NotifyRootCleared(uint64_t targetId);
 
     DEFINE_TRACELOGGING_EVENT_PARAM2(PeerAssociated,
         uint64_t, ElementId,
@@ -77,22 +211,46 @@ public:
         bool,     IsAlphaMask,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
-#ifdef XAMLPROFILER_ENABLED
+    // Reports a transient BeginDraw update texture. Atlased surfaces may share this resource;
+    // its interface is not retained after the observation. OffsetX/OffsetY identify the
+    // gutter-excluded content origin within the update texture.
+    DEFINE_TRACELOGGING_EVENT_PARAM10(DCompSurfaceTextureObserved,
+        uint64_t, SurfaceId,
+        uint64_t, ResourceId,
+        uint32_t, Width,
+        uint32_t, Height,
+        uint32_t, MipLevels,
+        uint32_t, ArraySize,
+        uint32_t, Format,
+        uint32_t, SampleCount,
+        int32_t,  OffsetX,
+        int32_t,  OffsetY,
+        TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
-    DEFINE_TRACELOGGING_EVENT_PARAM6(ChildAdded,
+    DEFINE_TRACELOGGING_EVENT_PARAM3(GraphicsResourceCreated,
+        uint32_t, ResourceKind,
+        PCWSTR,   ResourceName,
+        bool,     HasLifetime,
+        TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
+
+    DEFINE_TRACELOGGING_EVENT_PARAM3(GraphicsResourceDestroyed,
+        uint32_t, ResourceKind,
+        PCWSTR,   ResourceName,
+        bool,     HasLifetime,
+        TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
+
+    DEFINE_TRACELOGGING_EVENT_PARAM5(ChildAdded,
         uint64_t, ParentId,
         uint64_t, ChildId,
         uint32_t, Index,
-        PCWSTR,   ChildLabel,
         bool,     IsTemplateChild,
         uint64_t, ChildPeerHandle,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
-    DEFINE_TRACELOGGING_EVENT_PARAM6(ChildInserted,
+    DEFINE_TRACELOGGING_EVENT_PARAM5(ChildInserted,
         uint64_t, ParentId,
         uint64_t, ChildId,
         uint32_t, Index,
-        PCWSTR,   ChildLabel,
         bool,     IsTemplateChild,
         uint64_t, ChildPeerHandle,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
@@ -102,17 +260,12 @@ public:
         uint64_t, ChildId,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
-    DEFINE_TRACELOGGING_EVENT_PARAM10(ElementEnteredTree,
+    DEFINE_TRACELOGGING_EVENT_PARAM5(ElementEnteredTree,
         uint64_t, ElementId,
         uint64_t, ParentId,
         bool,     IsLive,
-        PCWSTR,   Label,
         bool,     IsTemplateChild,
         uint64_t, PeerHandle,
-        uint64_t, CoreSize,
-        PCWSTR,   SourceFileUri,
-        uint32_t, SourceLine,
-        uint32_t, SourceColumn,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
     // Fired when a UIElement leaves the live tree.
@@ -122,19 +275,16 @@ public:
         bool, IsLive,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
-    DEFINE_TRACELOGGING_EVENT_PARAM5(ContentChanged,
+    DEFINE_TRACELOGGING_EVENT_PARAM4(ContentChanged,
         uint64_t, ParentId,
         uint64_t, OldContentId,
         uint64_t, NewContentId,
-        PCWSTR,   NewContentLabel,
         uint64_t, NewContentPeerHandle,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
-    DEFINE_TRACELOGGING_EVENT_PARAM5(PopupOpened,
+    DEFINE_TRACELOGGING_EVENT_PARAM3(PopupOpened,
         uint64_t, PopupId,
         uint64_t, ChildId,
-        PCWSTR,   PopupLabel,
-        PCWSTR,   ChildLabel,
         uint64_t, ChildPeerHandle,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
@@ -143,11 +293,10 @@ public:
         uint64_t, ChildId,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
-    DEFINE_TRACELOGGING_EVENT_PARAM5(CompPeerLinked,
+    DEFINE_TRACELOGGING_EVENT_PARAM4(CompPeerLinked,
         uint64_t, UIElementId,
         uint64_t, CompNodeId,
         uint64_t, ParentCompNodeId,
-        PCWSTR,   ElementLabel,
         uint64_t, UIElementPeerHandle,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
@@ -170,13 +319,10 @@ public:
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
     // Fired when a WUC visual is inserted as a child of another WUC visual.
-    DEFINE_TRACELOGGING_EVENT_PARAM6(WucVisualChildInserted,
+    DEFINE_TRACELOGGING_EVENT_PARAM3(WucVisualChildInserted,
         uint64_t, ParentVisualId,
         uint64_t, ChildVisualId,
-        uint64_t, OwnerCompNodeId,
-        int32_t,  Index,
         PCWSTR,   VisualType,
-        PCWSTR,   Properties,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
     // Fired when a WUC visual is removed from its parent's children collection.
@@ -189,12 +335,10 @@ public:
         uint64_t, ParentVisualId,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
-    DEFINE_TRACELOGGING_EVENT_PARAM5(WucVisualRootSet,
+    DEFINE_TRACELOGGING_EVENT_PARAM3(WucVisualRootSet,
         uint64_t, VisualId,
         uint64_t, TargetId,
-        uint64_t, OwnerCompNodeId,
         PCWSTR,   VisualType,
-        PCWSTR,   Properties,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
     // Fired when a composition target/island root is cleared (Root set to null).
@@ -212,13 +356,15 @@ public:
         bool,     IsVirtual,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
-    DEFINE_TRACELOGGING_EVENT_PARAM3(VisualSurfaceChanged,
+    // Role is 0 for brush, 1 for mask. UIElementId is the current core element;
+    // unlinking clears both SurfaceId and UIElementId.
+    DEFINE_TRACELOGGING_EVENT_PARAM4(VisualSurfaceChanged,
         uint64_t, VisualId,
         uint64_t, SurfaceId,
         uint32_t, Role,
+        uint64_t, UIElementId,
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
-#endif // XAMLPROFILER_ENABLED
 };
 
 inline void NTAPI XamlProfilerLogging::Callback(
@@ -226,240 +372,11 @@ inline void NTAPI XamlProfilerLogging::Callback(
 {
     if (control == EVENT_CONTROL_CODE_ENABLE_PROVIDER || control == EVENT_CONTROL_CODE_DISABLE_PROVIDER)
     {
-        XamlProfilerTracing::EnableAllocationProfiling(control == EVENT_CONTROL_CODE_ENABLE_PROVIDER);
+        XamlProfilerTracing::SetProfilerEnabled(control == EVENT_CONTROL_CODE_ENABLE_PROVIDER);
     }
 }
 
 inline XamlProfilerLogging::~XamlProfilerLogging()
 {
-    XamlProfilerTracing::EnableAllocationProfiling(false);
+    XamlProfilerTracing::SetProfilerEnabled(false);
 }
-
-#ifdef XAMLPROFILER_ENABLED
-
-// Element-scoped events are TraceLogging events on the existing Microsoft-Windows-XAML provider
-// {531a35ab-63ce-4bcf-aa98-f88c7a89e455}, through the same XamlTelemetryLogging registration that
-// XamlTelemetry uses, rather than on Microsoft-Windows-XAML-Profiler. TraceLogging events are
-// self-describing, so WPA/TraceProcessor decode their names and typed identity fields without a
-// registered manifest.
-class XamlElementTracing final : public TelemetryBase
-{
-    #pragma warning (suppress : 6387)
-    IMPLEMENT_TELEMETRY_CLASS(XamlElementTracing, XamlTelemetryLogging);
-
-public:
-
-    struct Identity
-    {
-        uint64_t uiElement = 0;
-        uint64_t objectPointer = 0;
-    };
-
-    static Identity GetIdentity(
-        _In_opt_ CDependencyObject* object,
-        _In_opt_ CDependencyObject* relatedUIElement);
-
-    // Resolve relationships only when the event can actually be emitted at its original level.
-#define TRACE_ELEMENT_EVENT(OpName, Object, RelatedUIElement, Level, ...) \
-    do \
-    { \
-        if (TraceLoggingProviderEnabled(TraceLoggingType::Provider(), Level, 0)) \
-        { \
-            const auto identity = GetIdentity(Object, RelatedUIElement); \
-            if (identity.uiElement != 0 && identity.objectPointer == 0) \
-            { \
-                TraceLoggingWrite(TraceLoggingType::Provider(), OpName, \
-                    TraceLoggingLevel(Level), \
-                    TraceLoggingValue(identity.uiElement, "ElementId"), \
-                    __VA_ARGS__); \
-            } \
-            else if (identity.uiElement != 0) \
-            { \
-                TraceLoggingWrite(TraceLoggingType::Provider(), OpName, \
-                    TraceLoggingLevel(Level), \
-                    TraceLoggingValue(identity.uiElement, "ElementId"), \
-                    TraceLoggingValue(identity.objectPointer, "objectpointer"), \
-                    __VA_ARGS__); \
-            } \
-            else \
-            { \
-                TraceLoggingWrite(TraceLoggingType::Provider(), OpName, \
-                    TraceLoggingLevel(Level), \
-                    TraceLoggingValue(identity.objectPointer, "objectpointer"), \
-                    __VA_ARGS__); \
-            } \
-        } \
-    } while (false)
-
-#define DEFINE_ELEMENT_ACTIVITY(OpName, Level) \
-    static void OpName##Begin(CDependencyObject* object, CDependencyObject* relatedUIElement = nullptr) \
-    { \
-        TRACE_ELEMENT_EVENT(#OpName, object, relatedUIElement, Level, \
-            TraceLoggingOpcode(WINEVENT_OPCODE_START)); \
-    } \
-    static void OpName##End(CDependencyObject* object, CDependencyObject* relatedUIElement = nullptr) \
-    { \
-        TRACE_ELEMENT_EVENT(#OpName, object, relatedUIElement, Level, \
-            TraceLoggingOpcode(WINEVENT_OPCODE_STOP)); \
-    }
-
-    // Layout-manager passes (CLayoutManager): the subject is the layout root.
-    DEFINE_ELEMENT_ACTIVITY(FireLayoutUpdated, WINEVENT_LEVEL_INFO);
-    DEFINE_ELEMENT_ACTIVITY(FireSizeChanged, WINEVENT_LEVEL_INFO);
-    // Per-element size-changed notification: the subject is the element whose size changed.
-    DEFINE_ELEMENT_ACTIVITY(IndividualSizeChanged, WINEVENT_LEVEL_INFO);
-    // Root visual set on a visual tree: the subject is the root element.
-    DEFINE_ELEMENT_ACTIVITY(PutRootVisual, WINEVENT_LEVEL_INFO);
-
-    // Top-level layout passes (CLayoutManager::UpdateLayout): the subject is the layout root.
-    DEFINE_ELEMENT_ACTIVITY(Layout, WINEVENT_LEVEL_INFO);
-    DEFINE_ELEMENT_ACTIVITY(Measure, WINEVENT_LEVEL_INFO);
-    DEFINE_ELEMENT_ACTIVITY(Arrange, WINEVENT_LEVEL_INFO);
-
-    static void RealizeTransition(CDependencyObject* object)
-    {
-        TRACE_ELEMENT_EVENT("RealizeTransition", object, nullptr, WINEVENT_LEVEL_INFO,
-            TraceLoggingOpcode(WINEVENT_OPCODE_INFO));
-    }
-    DEFINE_ELEMENT_ACTIVITY(CancelTransitions, WINEVENT_LEVEL_INFO);
-    DEFINE_ELEMENT_ACTIVITY(ProcessLayoutForTransition, WINEVENT_LEVEL_VERBOSE);
-
-    DEFINE_ELEMENT_ACTIVITY(UpdateFocus, WINEVENT_LEVEL_INFO);
-    DEFINE_ELEMENT_ACTIVITY(XYFocusEntered, WINEVENT_LEVEL_INFO);
-    // XYFocusEntered adds the retail Begin's focus-direction string on the Begin edge.
-    static void XYFocusEnteredBegin(CDependencyObject* object, PCWSTR Direction)
-    {
-        TRACE_ELEMENT_EVENT("XYFocusEntered", object, nullptr, WINEVENT_LEVEL_INFO,
-            TraceLoggingOpcode(WINEVENT_OPCODE_START),
-            TraceLoggingValue(Direction, "Direction"));
-    }
-
-    DEFINE_ELEMENT_ACTIVITY(GenerateContainer, WINEVENT_LEVEL_INFO);
-    static void GenerateContainerBegin()
-    {
-        TraceLoggingWrite(TraceLoggingType::Provider(), "GenerateContainer",
-            TraceLoggingOpcode(WINEVENT_OPCODE_START),
-            TraceLoggingLevel(WINEVENT_LEVEL_INFO));
-    }
-    DEFINE_ELEMENT_ACTIVITY(GenerateItems, WINEVENT_LEVEL_INFO);
-    DEFINE_ELEMENT_ACTIVITY(GenerateMCContainer, WINEVENT_LEVEL_INFO);
-    static void GenerateMCContainerBegin(int32_t Index)
-    {
-        TraceLoggingWrite(TraceLoggingType::Provider(), "GenerateMCContainer",
-            TraceLoggingOpcode(WINEVENT_OPCODE_START),
-            TraceLoggingLevel(WINEVENT_LEVEL_INFO),
-            TraceLoggingValue(Index, "ItemIndex"));
-    }
-    DEFINE_ELEMENT_ACTIVITY(PlaceElement, WINEVENT_LEVEL_INFO);
-    // PlaceElement adds the retail Begin's data index on the Begin edge.
-    static void PlaceElementBegin(CDependencyObject* object, int32_t DataIndex)
-    {
-        TRACE_ELEMENT_EVENT("PlaceElement", object, nullptr, WINEVENT_LEVEL_INFO,
-            TraceLoggingOpcode(WINEVENT_OPCODE_START),
-            TraceLoggingValue(DataIndex, "ItemIndex"));
-    }
-    DEFINE_ELEMENT_ACTIVITY(PrepareContainer, WINEVENT_LEVEL_INFO);
-    DEFINE_ELEMENT_ACTIVITY(MeasureChild, WINEVENT_LEVEL_INFO);
-    DEFINE_ELEMENT_ACTIVITY(VirtualizationMeasure, WINEVENT_LEVEL_INFO);
-    DEFINE_ELEMENT_ACTIVITY(VirtualizationAdd, WINEVENT_LEVEL_INFO);
-    DEFINE_ELEMENT_ACTIVITY(VirtualizationCleanup, WINEVENT_LEVEL_INFO);
-    DEFINE_ELEMENT_ACTIVITY(UpdateLogicalScrollData, WINEVENT_LEVEL_INFO);
-    static void VirtualizationIsEnabledByLayout(CDependencyObject* object, bool IsVirtualizationActive, PCWSTR ElementName, PCWSTR ClassName, PCWSTR ParentClassName)
-    {
-        TRACE_ELEMENT_EVENT("VirtualizationIsEnabledByLayout", object, nullptr, WINEVENT_LEVEL_INFO,
-            TraceLoggingValue(IsVirtualizationActive, "IsEnabled"),
-            TraceLoggingValue(ElementName, "Name"),
-            TraceLoggingValue(ClassName, "ClassType"),
-            TraceLoggingValue(ParentClassName, "PropertyType"));
-    }
-    DEFINE_ELEMENT_ACTIVITY(GetElementCount, WINEVENT_LEVEL_VERBOSE);
-
-    // Control template/style operations (CControl): the subject is the control, not the style.
-    DEFINE_ELEMENT_ACTIVITY(GetBuiltInStyle, WINEVENT_LEVEL_INFO);
-    // GetBuiltInStyle adds the retail End's resolved style target-type name on the End edge.
-    static void GetBuiltInStyleEnd(CDependencyObject* object, PCWSTR StyleName)
-    {
-        TRACE_ELEMENT_EVENT("GetBuiltInStyle", object, nullptr, WINEVENT_LEVEL_INFO,
-            TraceLoggingOpcode(WINEVENT_OPCODE_STOP),
-            TraceLoggingValue(StyleName, "ClassName"));
-    }
-
-    // Hit-testing (CUIElement::BoundsTestEntry): the subject is the subtree being hit-tested.
-    DEFINE_ELEMENT_ACTIVITY(HitTest, WINEVENT_LEVEL_INFO);
-    static void OuterBoundsStats(CDependencyObject* object, uint32_t RecalculatedCount, uint32_t ReusedCount)
-    {
-        TRACE_ELEMENT_EVENT("OuterBoundsStats", object, nullptr, WINEVENT_LEVEL_INFO,
-            TraceLoggingValue(RecalculatedCount, "RecalculatedCount"),
-            TraceLoggingValue(ReusedCount, "ReusedCount"));
-    }
-
-    static void InnerBoundsStats(CDependencyObject* object, uint32_t RecalculatedCount, uint32_t ReusedCount)
-    {
-        TRACE_ELEMENT_EVENT("InnerBoundsStats", object, nullptr, WINEVENT_LEVEL_INFO,
-            TraceLoggingValue(RecalculatedCount, "RecalculatedCount"),
-            TraceLoggingValue(ReusedCount, "ReusedCount"));
-    }
-
-    static void ContentBoundsStats(CDependencyObject* object, uint32_t RecalculatedCount, uint32_t ReusedCount)
-    {
-        TRACE_ELEMENT_EVENT("ContentBoundsStats", object, nullptr, WINEVENT_LEVEL_INFO,
-            TraceLoggingValue(RecalculatedCount, "RecalculatedCount"),
-            TraceLoggingValue(ReusedCount, "ReusedCount"));
-    }
-
-    static void ChildBoundsStats(CDependencyObject* object, uint32_t RecalculatedCount, uint32_t ReusedCount)
-    {
-        TRACE_ELEMENT_EVENT("ChildBoundsStats", object, nullptr, WINEVENT_LEVEL_INFO,
-            TraceLoggingValue(RecalculatedCount, "RecalculatedCount"),
-            TraceLoggingValue(ReusedCount, "ReusedCount"));
-    }
-
-    // Hub section count (Hub_Partial.cpp): the subject is the Hub whose section count changed.
-    static void HubSectionCount(CDependencyObject* object, uint32_t SectionCount)
-    {
-        TRACE_ELEMENT_EVENT("HubSectionCount", object, nullptr, WINEVENT_LEVEL_INFO,
-            TraceLoggingValue(SectionCount, "CurrentSectionCount"));
-    }
-
-    // Frame navigation (Frame_Partial.cpp): the subject is the Frame, not its content.
-    static void FrameNavigated(CDependencyObject* object, PCWSTR Descriptor, uint8_t NavigationMode)
-    {
-        TRACE_ELEMENT_EVENT("FrameNavigated", object, nullptr, WINEVENT_LEVEL_INFO,
-            TraceLoggingValue(Descriptor, "PageDescriptor"),
-            TraceLoggingValue(NavigationMode, "NavigationMode"));
-    }
-
-    static void FrameNavigating(CDependencyObject* object, PCWSTR Descriptor, uint8_t NavigationMode)
-    {
-        TRACE_ELEMENT_EVENT("FrameNavigating", object, nullptr, WINEVENT_LEVEL_INFO,
-            TraceLoggingValue(Descriptor, "PageDescriptor"),
-            TraceLoggingValue(NavigationMode, "NavigationMode"));
-    }
-
-    // Text input scope/keyboard skin (CPasswordBox): the subject is the PasswordBox.
-    static void SendInputScopeToRichEdit(CDependencyObject* object, uint32_t InputScope)
-    {
-        TRACE_ELEMENT_EVENT("SendInputScopeToRichEdit", object, nullptr, WINEVENT_LEVEL_INFO,
-            TraceLoggingValue(InputScope, "InputScopeValue"));
-    }
-
-    static void SetIhmKeyboardSkin(CDependencyObject* object, uint32_t KeyboardSkin)
-    {
-        TRACE_ELEMENT_EVENT("SetIhmKeyboardSkin", object, nullptr, WINEVENT_LEVEL_INFO,
-            TraceLoggingValue(KeyboardSkin, "IKSkinValue"));
-    }
-
-    DEFINE_ELEMENT_ACTIVITY(SetupCCC, WINEVENT_LEVEL_INFO);
-    // SetupCCC adds the retail Begin's item index on the Begin edge.
-    static void SetupCCCBegin(CDependencyObject* object, int32_t ItemIndex, CDependencyObject* relatedUIElement = nullptr)
-    {
-        TRACE_ELEMENT_EVENT("SetupCCC", object, relatedUIElement, WINEVENT_LEVEL_INFO,
-            TraceLoggingOpcode(WINEVENT_OPCODE_START),
-            TraceLoggingValue(ItemIndex, "ItemIndex"));
-    }
-
-#undef DEFINE_ELEMENT_ACTIVITY
-#undef TRACE_ELEMENT_EVENT
-};
-
-#endif // XAMLPROFILER_ENABLED

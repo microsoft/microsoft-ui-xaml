@@ -363,6 +363,85 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void RelativePanelIntegrationTests::VerifyLayoutAfterChildrenChange()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 400));
+        WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree, false /*resizeWindow*/);
+
+        xaml_controls::RelativePanel^ relativePanel = nullptr;
+
+        auto makeRectangle = []() -> xaml_shapes::Rectangle^
+        {
+            auto rectangle = ref new xaml_shapes::Rectangle;
+            rectangle->Width = 100.0;
+            rectangle->Height = 100.0;
+            return rectangle;
+        };
+
+        auto verifyDesiredSize = [&](double width, double height)
+        {
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(relativePanel->DesiredSize.Width, width);
+                VERIFY_ARE_EQUAL(relativePanel->DesiredSize.Height, height);
+            });
+        };
+
+        RunOnUIThread([&]()
+        {
+            relativePanel = ref new xaml_controls::RelativePanel;
+            relativePanel->HorizontalAlignment = Microsoft::UI::Xaml::HorizontalAlignment::Left;
+            relativePanel->VerticalAlignment = Microsoft::UI::Xaml::VerticalAlignment::Top;
+
+            auto first = makeRectangle();
+            auto below = makeRectangle();
+            auto rightOf = makeRectangle();
+            xaml_controls::RelativePanel::SetBelow(below, first);
+            xaml_controls::RelativePanel::SetRightOf(rightOf, first);
+
+            relativePanel->Children->Append(first);
+            relativePanel->Children->Append(below);
+            relativePanel->Children->Append(rightOf);
+
+            TestServices::WindowHelper->WindowContent = relativePanel;
+        });
+        verifyDesiredSize(200.0, 200.0);
+
+        // The child after the removed one now takes its place in the graph; it must not keep the Below constraint.
+        LOG_OUTPUT(L"Removing the child that is below the first one.");
+        RunOnUIThread([&]()
+        {
+            relativePanel->Children->RemoveAt(1);
+        });
+        verifyDesiredSize(200.0, 100.0);
+
+        LOG_OUTPUT(L"Adding a child below the last one.");
+        RunOnUIThread([&]()
+        {
+            auto added = makeRectangle();
+            xaml_controls::RelativePanel::SetBelow(added, relativePanel->Children->GetAt(1));
+            relativePanel->Children->Append(added);
+        });
+        verifyDesiredSize(200.0, 200.0);
+
+        LOG_OUTPUT(L"Replacing all children with a single child.");
+        RunOnUIThread([&]()
+        {
+            relativePanel->Children->Clear();
+            relativePanel->Children->Append(makeRectangle());
+        });
+        verifyDesiredSize(100.0, 100.0);
+
+        LOG_OUTPUT(L"Removing all children.");
+        RunOnUIThread([&]()
+        {
+            relativePanel->Children->Clear();
+        });
+        verifyDesiredSize(0.0, 0.0);
+    }
+
     void  RelativePanelIntegrationTests::VerifyLayoutViaXamlReader()
     {
         TestCleanupWrapper cleanup;

@@ -21,6 +21,7 @@
 #include <StyleCustomRuntimeData.h>
 #include <CustomWriterRuntimeContext.h>
 #include <CustomWriterRuntimeObjectCreator.h>
+#include <XamlBinaryFormatSubReader2.h>
 #include <XamlOptimizedNodeList.h>
 #include <EnumDefs.h>
 #include <MarkupExtension.h>
@@ -194,6 +195,39 @@ _Check_return_ HRESULT OptimizedStyle::Initialize(
     if (!OptionalChangeState::IsOptimizeApplyStylesEnabled())
     {
         IFC_RETURN(EnsureAllValuesRealized());
+    }
+    else
+    {
+        for (size_t index = 0; index < m_basedOnBegin; index++)
+        {
+            if (!m_realizedStates[index] && m_runtimeData->SetterHasObjectValue(m_dataIndices[index]))
+            {
+                //
+                // Normally we want to defer evaluating a Setter's value until it's actually needed. This Setter on
+                // this Style might be overridden by another Style or a local value, so evaluating it early might
+                // just be a waste of time. There is a problem with x:Binds, however. An x:Bind might have generated
+                // code that depends on the object that's the value of this Setter (or objects nested inside the value
+                // of this Setter). Normally that object wouldn't be created until the Style is applied, but x:Binds
+                // can be evaluated earlier during Loading. Deferring the Setter evaluation would cause an AV when we
+                // evaluate the x:Bind.
+                //
+                // As a workaround, scan this setter value's XBF for a SetConnectionId command. SetConnectionId
+                // commands are used to identify the current instance in the parser for x:Bind, or for other things
+                // like names or event handler hookups. We don't have enough information to tell what scenario the
+                // connection id is for, so we assume it might be for an x:Bind and realize it early.
+                //
+                bool hasConnectionId = false;
+                IFC_RETURN(m_runtimeContext->GetReader()->HasConnectionId(
+                    m_runtimeData->GetSetterValueToken(m_dataIndices[index]).GetIndex(),
+                    &hasConnectionId));
+
+                if (hasConnectionId)
+                {
+                    // Connect these objects before Loading can initialize compiled bindings.
+                    IFC_RETURN(EnsureValueRealized(index));
+                }
+            }
+        }
     }
 
     return S_OK;
@@ -552,6 +586,30 @@ bool OptimizedStyle::HasPropertySetter(_In_ const KnownPropertyIndex propertyId)
     return std::find(m_properties.begin(), m_properties.end(), propertyId) != m_properties.end();
 }
 
+// Returns and clears the setter's cached deferred realization error, or S_OK if none is recorded.
+_Check_return_ HRESULT OptimizedStyle::TakeDeferredValueError(_In_ unsigned int setterIndex)
+{
+    ASSERT(setterIndex < m_properties.size());
+
+    if (setterIndex >= m_basedOnBegin)
+    {
+        ASSERT(m_style->m_pBasedOn != nullptr);
+        setterIndex -= static_cast<unsigned int>(m_basedOnBegin);
+        return m_style->m_pBasedOn->TakeDeferredValueError(setterIndex);
+    }
+
+    if (m_runtimeData && !m_realizedStates[setterIndex] && m_values[setterIndex].GetType() == valueUnsigned)
+    {
+        const HRESULT hr = static_cast<HRESULT>(m_values[setterIndex].AsUnsigned());
+        ASSERT(FAILED(hr));
+        AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
+        m_values[setterIndex].Unset();
+        return hr;
+    }
+
+    return S_OK;
+}
+
 // Get the value of a property in the style. Return null CValue if property is not found.
 _Check_return_ HRESULT OptimizedStyle::GetPropertyValue(_In_ KnownPropertyIndex propertyId, _In_ bool getFromBasedOn, _Outptr_opt_ CValue** ppValue)
 {
@@ -591,7 +649,13 @@ _Check_return_ HRESULT OptimizedStyle::GetPropertyValue(_In_ KnownPropertyIndex 
     // Realize the value if it was deferred
     if (m_runtimeData && !m_realizedStates[foundIndex])
     {
-        IFC_RETURN(EnsureValueRealized(foundIndex));
+        const HRESULT hr = EnsureValueRealized(foundIndex);
+        if (FAILED(hr) && !m_realizedStates[foundIndex])
+        {
+            AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
+            m_values[foundIndex].SetUnsigned(static_cast<UINT32>(hr));
+        }
+        IFC_RETURN(hr);
     }
 
     auto& foundVal = m_values[foundIndex];
@@ -808,10 +872,10 @@ _Check_return_ HRESULT OptimizedStyle::NotifySetterApplied(_In_ unsigned int set
     {
         // The index is within the range of this style's owned setters.
 
-        // Realize the value if it was deferred
+        // Unrealized values have no peer to protect. Property evaluation will realize them when needed.
         if (m_runtimeData && !m_realizedStates[setterIndex])
         {
-            IFC_RETURN(EnsureValueRealized(setterIndex));
+            return S_OK;
         }
 
         if (!m_peggedStates[setterIndex])

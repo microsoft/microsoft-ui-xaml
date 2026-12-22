@@ -849,29 +849,19 @@ CFrameworkElement::OnStyleChanged(
             IFC(pNewStyle->GetPropertyAtSetterIndex(i, &propIndex));
             const CDependencyProperty* pDP = MetadataAPI::GetDependencyPropertyByIndex(propIndex);
 
-            // Skip NotifySetterApplied only when this style's value is overridden by a real
-            // Style layer (the FrameworkElement's Style property or implicit style). That layer
-            // is permanent for the duration of this style application, so the deferred
-            // Setter.Value can never become effective and there's no need to realize/peg it.
-            //
-            // We must NOT skip for transient sources like Local or Animation, since
-            // those can be cleared (ClearValue, animation ending) and would then expose this
-            // style's value, which must already be realized at that point.
-            //
-            // IsPropertySetByStyle returns true for both BuiltInStyle and Style sources, so
-            // it must be read BEFORE InvalidateProperty, otherwise the newly-applied
-            // BuiltInStyle would itself satisfy IsPropertySetByStyle and be misreported as a
-            // "Style" override.
-            bool canSkipNotify = OptionalChangeState::IsOptimizeApplyStylesEnabled() &&
-                baseValueSource != BaseValueSourceUnknown &&
-                baseValueSource < BaseValueSourceStyle &&
-                IsPropertySetByStyle(pDP);
+            // Discard older failures before invalidating.
+            IGNOREHR(pNewStyle->TakeDeferredValueError(i));
 
-            IGNOREHR(InvalidateProperty(pDP, baseValueSource));
-            if (!canSkipNotify)
+            if (FAILED(InvalidateProperty(pDP, baseValueSource)))
             {
-                IFC(pNewStyle->NotifySetterApplied(i));
+                // Note: This only reports a deferred realization failure from this setter on
+                // this style, not a failure from another setter/style or later value processing.
+                IFC(pNewStyle->TakeDeferredValueError(i));
             }
+
+            // Applying the value can create its peer. Notify afterward so the style can keep
+            // that peer alive even when the value is subsequently overridden.
+            IFC(pNewStyle->NotifySetterApplied(i));
         }
 
         if (pNewStyle->HasMutableSetters() || shouldStoreSourceInfo)
@@ -3675,49 +3665,6 @@ Cleanup:
     }
 
     RRETURN(hr);
-}
-
-namespace CoreImports
-{
-    _Check_return_ HRESULT CFrameworkElement_GetLayoutInformation(
-        _In_ CFrameworkElement* pElement,
-        _Out_ XUINT32* pcFloats,
-        _Out_writes_(*pcFloats) XFLOAT** ppFloats)
-    {
-        HRESULT hr = S_OK;
-        CLayoutStorage* pLS = pElement->GetLayoutStorage();
-
-        if (pLS)
-        {
-            // We add one to accommodate the flags
-            *pcFloats = (sizeof(CLayoutStorage) / sizeof(XFLOAT)) + 1;
-
-            // A temp buffer, This will hold the LayoutStorage info PLUS one more XFLOAT to
-            // hold the LayoutFlags
-            XFLOAT* tempResult = new XFLOAT[*pcFloats];
-
-            // Step 1: Copy LayoutStorage into the first (cFloats - 1) elements of the temp buffer
-            memcpy(tempResult, &pLS->m_previousAvailableSize, (*pcFloats - 1) * sizeof(XFLOAT));
-
-            // Step 2: Copy LayoutFlags into the last element of the buffer
-            XUINT32 flags = pElement->GetLayoutFlagsRaw();
-            XUINT32* pFlags = (XUINT32*)(&tempResult[*pcFloats-1]);
-            *pFlags = flags;
-
-            *ppFloats = tempResult;
-        }
-        else
-        {
-            // We add one to accommodate the flags
-            *pcFloats = 1;
-            XUINT32 flags = pElement->GetLayoutFlagsRaw();
-            XFLOAT* pFlags = reinterpret_cast<XFLOAT*>(&flags);
-            *ppFloats = new XFLOAT[*pcFloats];
-            *ppFloats[0] = *pFlags;
-        }
-
-        RRETURN(hr);//RRETURN_REMOVAL
-    }
 }
 
 XINT32 CFrameworkElement::IsDefaultHeight()
