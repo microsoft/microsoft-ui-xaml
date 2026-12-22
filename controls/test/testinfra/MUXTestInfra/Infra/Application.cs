@@ -357,14 +357,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
             // Launch sometimes times out but the app is just slow to launch and Launch has what appears to be
             // a 5-second timeout built in. 5 seconds isn't always enough in VM scenarios. If we try again, 
-            // Launch will see that the app is already running and move on.
+            // Launch will see that a UWP app is already running and move on. A desktop app would run twice, so give a copy
+            // that is still running two more tries to show its window before starting another one.
             const int MaxLaunchRetries = 5;
             for (int retries = 1; retries <= MaxLaunchRetries; ++retries)
             {
                 try
                 {
                     Log.Comment("Attempting launch, try #{0}...", retries);
-                    if (_isPackaged)
+                    if (retries > 1 && !_isUWPApp && UIObject.Root.Children.TryFind(_windowCondition, out coreWindow))
+                    {
+                        NativeMethods.SetForegroundWindow(coreWindow.NativeWindowHandle);
+                    }
+                    else if (retries > 1 && retries < 4 && IsDesktopAppRunning())
+                    {
+                        throw new UIObjectNotFoundException("The app is running but does not show its window yet.");
+                    }
+                    else if (_isPackaged)
                     {
                         coreWindow = _isUWPApp ? LaunchUWPApp() : LaunchNonUWPApp();
                     }
@@ -414,6 +423,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             }
 
             return coreWindow;
+        }
+
+        private bool IsDesktopAppRunning()
+        {
+            string processName = Path.GetFileNameWithoutExtension(_isPackaged ? _appProcessName : _unpackagedExePath);
+
+            // For an empty name, GetProcessesByName returns every process on the machine.
+            return !_isUWPApp && !string.IsNullOrEmpty(processName) && Process.GetProcessesByName(processName).Length > 0;
         }
 
         private UIObject LaunchUWPApp()
