@@ -33,9 +33,6 @@ namespace OptionalChangeState
     constexpr int BitIndex_SymbolIconNoGridOptimization = 6;
     constexpr int BitIndex_BindingValidation = 7;
 
-    // Changes that apply unless the app calls DisableChange.
-    constexpr uint64_t DefaultEnabledChanges = 1ULL << BitIndex_BindingValidation;
-
     inline bool IsOptionalChangeEnabled(int bitIndex)
     {
         ASSERT(bitIndex >= 0 && bitIndex < 64);

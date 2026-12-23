@@ -17,13 +17,18 @@ If the source implements `INotifyDataErrorInfo` and has errors for `Name`, then 
 | `Validation.HasError`, `Validation.Errors` | Read-only attached properties. `Errors` is empty, never null, when there are no errors. |
 | `Validation.ErrorTemplate` | The `ControlTemplate` to show over an element with errors. Null shows nothing. |
 | `Validation.AddErrorHandler`, `RemoveErrorHandler` | Handlers for the error event, which bubbles. |
-| `Binding.ValidatesOnNotifyDataErrors` | Report `INotifyDataErrorInfo` errors. True by default. |
+| `Binding.ValidatesOnNotifyDataErrors` | Report `INotifyDataErrorInfo` errors. True by default, but the app has to turn the feature on. |
 | `Binding.ValidatesOnExceptions` | Report exceptions from the source property's setter. False by default. |
 | `Binding.NotifyOnValidationError` | Raise the error event. False by default. |
 | `ValidationError` | `ErrorContent`, `BindingInError` and `Exception`. |
 
-Apps can turn the feature off with `XamlChangeId.BindingValidation`. See
-[XamlOptionalChanges](../api-specs/XamlOptionalChanges/XamlOptionalChanges-Spec.md#bindingvalidation).
+The feature is off by default, so that existing apps do not change. Apps turn it on with `XamlChangeId.BindingValidation` before
+XAML starts. See [XamlOptionalChanges](../api-specs/XamlOptionalChanges/XamlOptionalChanges-Spec.md#bindingvalidation). Until then
+`ValidatesOnNotifyDataErrors` is also true, as in WPF, but nothing is validated.
+
+```cs
+XamlOptionalChanges.EnableChange(XamlChangeId.BindingValidation);
+```
 
 ## How it works
 
@@ -101,6 +106,7 @@ private because the XAML compiler generates different code for `{x:Bind}` as soo
 
 | WPF | WinUI |
 |---|---|
+| Always on | The app opts in. |
 | `Validation.ErrorEvent`, `Validation.Error="..."` in markup, and `handledEventsToo` | Use `AddErrorHandler`. |
 | `RemoveErrorHandler` accepts an equal delegate | It needs the same delegate object, as `UIElement.RemoveHandler` does. Keep it in a variable: C# creates a new one each time that a method name is used. |
 | `ValidationError.Exception` is the exception that was thrown | It is an `HRESULT`. .NET apps see a new exception of the matching type, without the original message, which is in `ErrorContent`. |

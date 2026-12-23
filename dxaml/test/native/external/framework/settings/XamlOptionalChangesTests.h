@@ -53,9 +53,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"Verifies unrecognized values: pre-lock Enable/Disable returns FALSE, post-lock both throw E_ILLEGAL_STATE_CHANGE")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(BindingValidationIsEnabledByDefault)
+        BEGIN_TEST_METHOD(BindingValidationIsDisabledByDefault)
             TEST_METHOD_PROPERTY(L"Description",
-                L"Validates that BindingValidation starts enabled, unlike the other changes, and that DisableChange restores the old behavior of DataErrorsChangedEventArgs.")
+                L"Validates that BindingValidation starts disabled, and that DataErrorsChangedEventArgs only accepts an empty name once it is enabled.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(StaticsWritePublicApiCallEvents)

@@ -194,7 +194,7 @@ _Check_return_ HRESULT XamlOptionalChangesFactory::IsLockedImpl(_Out_ BOOLEAN* p
 {
     {
         auto lock = wil::AcquireSRWLockExclusive(&s_srwLock);
-        s_enabledChanges = OptionalChangeState::DefaultEnabledChanges;
+        s_enabledChanges = 0;
         s_locked = false;
     }
 }

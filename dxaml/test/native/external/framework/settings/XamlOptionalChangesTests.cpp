@@ -219,7 +219,7 @@ void XamlOptionalChangesTests::UnrecognizedValueContract()
     VERIFY_IS_FALSE(!!enabled);
 }
 
-void XamlOptionalChangesTests::BindingValidationIsEnabledByDefault()
+void XamlOptionalChangesTests::BindingValidationIsDisabledByDefault()
 {
     auto statics = GetStatics();
 
@@ -233,20 +233,20 @@ void XamlOptionalChangesTests::BindingValidationIsEnabledByDefault()
     ComPtr<ABI::Microsoft::UI::Xaml::Data::IDataErrorsChangedEventArgsFactory> argsFactory;
     VERIFY_SUCCEEDED(activationFactory.As(&argsFactory));
 
-    // An empty name means that the errors of the whole object changed.
-    BOOLEAN val = FALSE;
+    BOOLEAN val = TRUE;
     ComPtr<ABI::Microsoft::UI::Xaml::Data::IDataErrorsChangedEventArgs> args;
-    VERIFY_SUCCEEDED(statics->IsChangeEnabled(xaml_settings_abi::XamlChangeId_BindingValidation, &val));
-    VERIFY_IS_TRUE(!!val);
-    VERIFY_SUCCEEDED(argsFactory->CreateInstance(nullptr, &args));
-
-    args = nullptr;
-    VERIFY_SUCCEEDED(statics->DisableChange(xaml_settings_abi::XamlChangeId_BindingValidation, &val));
-    VERIFY_IS_TRUE(!!val);
     VERIFY_SUCCEEDED(statics->IsChangeEnabled(xaml_settings_abi::XamlChangeId_BindingValidation, &val));
     VERIFY_IS_FALSE(!!val);
     VERIFY_ARE_EQUAL(E_INVALIDARG, argsFactory->CreateInstance(nullptr, &args));
     VERIFY_SUCCEEDED(argsFactory->CreateInstance(WRL::Wrappers::HStringReference(L"Name").Get(), &args));
+
+    // An empty name means that the errors of the whole object changed.
+    args = nullptr;
+    VERIFY_SUCCEEDED(statics->EnableChange(xaml_settings_abi::XamlChangeId_BindingValidation, &val));
+    VERIFY_IS_TRUE(!!val);
+    VERIFY_SUCCEEDED(statics->IsChangeEnabled(xaml_settings_abi::XamlChangeId_BindingValidation, &val));
+    VERIFY_IS_TRUE(!!val);
+    VERIFY_SUCCEEDED(argsFactory->CreateInstance(nullptr, &args));
 }
 
 void XamlOptionalChangesTests::StaticsWritePublicApiCallEvents()

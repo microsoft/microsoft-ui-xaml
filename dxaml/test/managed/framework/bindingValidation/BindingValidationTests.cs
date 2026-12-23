@@ -45,6 +45,13 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
             base.CommonClassCleanup();
         }
 
+        // WindowHelper opts in for all tests. Apps have to do that themselves, see DoesNothingUntilTheAppOptsIn.
+        [TestInitialize]
+        public void TestSetup()
+        {
+            UIExecutor.Execute(() => Verify.IsTrue(XamlOptionalChanges.IsChangeEnabled(XamlChangeId.BindingValidation)));
+        }
+
         [TestCleanup]
         public void TestCleanup()
         {
@@ -1230,16 +1237,15 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
         }
 
         [TestMethod]
-        [TestProperty("Data:XamlOptionalChanges", "{BindingValidation:false}")]
-        [Description("Apps can turn the feature off. Bindings that ask for validation do not validate either.")]
-        public void CanBeDisabled()
+        [Description("In an app that does not opt in, bindings work as they did before, even if they ask for validation.")]
+        public void DoesNothingUntilTheAppOptsIn()
         {
-            // Class setup runs before TAEF exposes TestData. Initialize on the test thread, so that WindowHelper applies it.
-            TestServices.WindowHelper.InitializeXaml();
             try
             {
                 UIExecutor.Execute(() =>
                 {
+                    // Back to the state that an app starts with.
+                    TestServices.Utilities.ResetOptionalChanges();
                     Verify.IsFalse(XamlOptionalChanges.IsChangeEnabled(XamlChangeId.BindingValidation));
 
                     var error = new ErrorWithVisual();
@@ -1252,7 +1258,6 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
 
                     Bind(box, FrameworkElement.TagProperty, model, "Name", b =>
                     {
-                        b.ValidatesOnNotifyDataErrors = true;
                         b.NotifyOnValidationError = true;
                         Verify.IsTrue(b.ValidatesOnNotifyDataErrors);
                     });
@@ -1281,7 +1286,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
             finally
             {
                 TestServices.WindowHelper.ResetWindowContentAndWaitForIdle();
-                UIExecutor.Execute(() => TestServices.Utilities.ResetOptionalChanges());
+                TestServices.WindowHelper.InitializeXaml();
             }
         }
 

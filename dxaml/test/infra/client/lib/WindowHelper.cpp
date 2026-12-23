@@ -2216,6 +2216,7 @@ void WindowHelper::InitializeXamlCore(_In_ xaml_markup::IXamlMetadataProvider* c
         optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_GamepadKeyRouting, &mutated);
         optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_CollectionMoveNotifications, &mutated);
         optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_SymbolIconNoGridOptimization, &mutated);
+        optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_BindingValidation, &mutated);
 
         // Apply per-test overrides from XamlOptionalChanges test data.
         for (const auto& [changeId, enabled] : changeOverrides)
