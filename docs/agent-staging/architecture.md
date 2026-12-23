@@ -8,7 +8,7 @@ proposal (tracked in the internal ADO deliverable). The runtime is:
 - **ADO pipelines** (`build/AgentStaging/*.yml`, registered under `\AgentStaging`): scheduled validation,
   sync, promotion, monitor and probe jobs. They call `python -m agentstaging <command>`.
 - **GitHub workflows** (`.github/workflows/staging-*.yml`): per-PR intake checks on PRs into staging.
-- **GitHub identity**: either the optional Gatekeeper GitHub App (check runs, webhook commands) or, like main's pipelines, a bot PAT (`STAGING_GITHUB_PAT`, as `WinUI-MirrorGitHubIssues` uses `GITHUB_PAT`) with the existing GitHub service connection for pushes. With a PAT, results are commit statuses (`action_required` is reported as failure, "Action required: ...") and slash commands are read by polling comments every 10 minutes (`process-requests`).
+- **GitHub identity**: either the optional Gatekeeper GitHub App (check runs) or, like main's pipelines, a bot PAT (`STAGING_GITHUB_PAT`, as `WinUI-MirrorGitHubIssues` uses `GITHUB_PAT`) with the existing GitHub service connection for pushes. With a PAT, results are commit statuses (`action_required` is reported as failure, "Action required: ..."). Either way, slash commands are read by polling comments every 10 minutes (`process-requests`).
 - **State** (`agentstaging.store`): Azure Table Storage in production, `FileStore` in tests and dry runs.
 - **Cortex** (gim-home/winui-cortex): `winui-pr-review` (primary and verifier runs) and the Agency
   culprit-ranking workflow.

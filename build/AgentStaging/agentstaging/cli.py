@@ -1344,8 +1344,8 @@ COMMENT_CURSOR = "commentCursor"
 
 
 def poll_comment_commands(store, github, repo, now):
-    """Slash commands from PR/issue comments without an App webhook: read new comments since the last poll and
-    record them through the same handler the webhook uses. Returns the number of comments handled."""
+    """Slash commands from PR/issue comments: read new comments since the last poll and record each one through
+    the comment command handler. Returns the number of comments handled."""
     from datetime import timedelta
     from . import dashboard_api
 
@@ -1387,15 +1387,15 @@ def _advance_cursor(store, updated_at, floor):
 
 
 def cmd_process_requests(args):
-    """Executes pending operator requests recorded by /commands and the dashboard."""
+    """Executes pending operator requests recorded by slash commands."""
     from . import lkg
     from .models import LkgRecord
 
     store = _store(args)
     now = now_utc()
     executor = _executor(args, store, now=now)
-    if executor.github is not None and not getattr(executor.github, "app_token", False):
-        # With the Gatekeeper App, comments arrive by webhook; polling is the no-App path.
+    if executor.github is not None:
+        # Comments are always polled: no webhook receiver is hosted, with or without the Gatekeeper App.
         poll_comment_commands(store, executor.github, args.repo, now)
     handled = 0
     for key, stored in store.list("requests"):
