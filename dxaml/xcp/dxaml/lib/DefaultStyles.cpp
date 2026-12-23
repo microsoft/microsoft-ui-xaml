@@ -742,6 +742,15 @@ _Check_return_ HRESULT DefaultStyles::GetDefaultStyleByTypeName(
 
     IFC(ResolveStyle(strTypeName, pStyles, ppStyle));
 
+    // A derived control inherits the DefaultStyleResourceUri that its base class sets, but its own style is usually not in
+    // that file. Search for it like for a control without a DefaultStyleResourceUri.
+    if (pUri && !*ppStyle)
+    {
+        ctl::release_interface(pStyles);
+        IFC(m_cache.GetStyles(wszNamespace, strAssemblyName.GetBuffer(), nullptr, &pStyles));
+        IFC(ResolveStyle(strTypeName, pStyles, ppStyle));
+    }
+
 Cleanup:
     delete[] wszNamespace;
     delete[] szTraceString;
