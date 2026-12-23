@@ -33,6 +33,11 @@ struct reference_tracker_custom_implements_t
     using type = reference_tracker_implements<D, WinRTClassType, ImplT, I ...>;
 };
 
+// Id of an exited UI thread while one of its objects is destroyed on the current thread (see
+// ReferenceTracker::DeleteInstanceOnUIThread). Meanwhile the other objects of that thread accept calls
+// from the current thread, so the destructor can still unhook and release them.
+inline thread_local DWORD s_exitedOwningThreadId{};
+
 template <typename D, template <typename, typename ...> class ImplT, typename ... I>
 struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, public ITrackerHandleManager
 {
@@ -55,7 +60,7 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
 
     bool IsOnThread()
     {
-        return ::GetCurrentThreadId() == m_owningThreadId;
+        return ::GetCurrentThreadId() == m_owningThreadId || m_owningThreadId == s_exitedOwningThreadId;
     }
 
     void CheckThread()
@@ -132,10 +137,13 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
     }
 
     // Post final release to the UI thread when invoked off-thread. If we're already on the UI thread
-    // (or have no DispatcherQueue), add a non-delegating safety ref and destroy synchronously.
+    // (or have no DispatcherQueue), add a non-delegating safety ref and destroy synchronously. If the
+    // UI thread has shut down its DispatcherQueue and exited, nothing can run there any more, so destroy
+    // synchronously on this thread too.
     static void DeleteInstanceOnUIThread(std::unique_ptr<D>&& self) noexcept
     {
         bool queued = false;
+        DWORD exitedOwningThreadId{};
         
         // See if we're on the UI thread
         if(!self->IsOnThread())
@@ -156,9 +164,27 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
                     static_cast<ReferenceTracker*>(instance)->NonDelegatingRelease();
                 });
                 self.release();
-                dispatcherQueue.TryEnqueue(std::move(handler));
 
-                queued = true;
+                if (dispatcherQueue.TryEnqueue(handler))
+                {
+                    queued = true;
+                }
+                else
+                {
+                    // TryEnqueue fails once the DispatcherQueue has shut down, and then the handler never runs.
+                    const DWORD owningThreadId = static_cast<ReferenceTracker*>(rawInstance)->m_owningThreadId;
+                    if (IsThreadRunning(owningThreadId))
+                    {
+                        // The UI thread may still use the objects this one references (it may be finishing its
+                        // shutdown, or the process may be exiting), so destroying it here could race with that
+                        // thread. Keep it alive.
+                        return;
+                    }
+
+                    // The reference the handler was given is still ours. Take it back and destroy here.
+                    self.reset(rawInstance);
+                    exitedOwningThreadId = owningThreadId;
+                }
             }
             else
             {
@@ -180,7 +206,17 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
             // inner of a composed (e.g. C#-derived) object, this->outer() is already being torn
             // down and calling AddRef() would delegate to the dying outer CCW.
             static_cast<ReferenceTracker*>(self.get())->NonDelegatingAddRef();
-            self.reset();
+
+            if (exitedOwningThreadId)
+            {
+                const DWORD previousExitedOwningThreadId = std::exchange(s_exitedOwningThreadId, exitedOwningThreadId);
+                self.reset();
+                s_exitedOwningThreadId = previousExitedOwningThreadId;
+            }
+            else
+            {
+                self.reset();
+            }
         }
     }
 
@@ -215,6 +251,12 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
     winrt::DispatcherQueue m_dispatcherQueue{ nullptr };
 
 private:
+    static bool IsThreadRunning(DWORD threadId) noexcept
+    {
+        const winrt::handle thread{ ::OpenThread(SYNCHRONIZE, FALSE, threadId) };
+        return thread && ::WaitForSingleObject(thread.get(), 0) == WAIT_TIMEOUT;
+    }
+
     DWORD m_owningThreadId{};
 };
 
