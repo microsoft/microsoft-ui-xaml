@@ -241,7 +241,7 @@ extends:
             scripts:
             - displayName: 'agentstaging probe-record'
               script: |
-                python -m agentstaging --store "$(AgentStagingStore)" probe-record --incident "${{ parameters.incidentId }}" --sha ${{ parameters.sha }} --result $(probe.result)
+                python -m agentstaging --store "$(AgentStagingStore)" probe-record --incident "${{ parameters.incidentId }}" --sha ${{ parameters.sha }} --result $(probe.result) --tests-run "$(stagingResultsDir)\summary.json"
                 exit $LASTEXITCODE
 
         - pwsh: |

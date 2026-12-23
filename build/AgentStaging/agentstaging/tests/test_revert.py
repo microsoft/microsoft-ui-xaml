@@ -50,6 +50,11 @@ class PlanRevertTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan_revert(WINDOW, {42})
 
+    def test_sync_merge_culprit_rejected(self):
+        w = [c(1, ["a.cpp"]), StagingCommit(sha="m", pr=0, kind="sync")]
+        with self.assertRaises(ValueError):
+            plan_revert(w, {0})
+
 
 class PlanRollbackTests(unittest.TestCase):
     def test_reverts_tail_after_lkg_newest_first(self):

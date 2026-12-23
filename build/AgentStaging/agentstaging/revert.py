@@ -35,6 +35,10 @@ def plan_revert(window, culprits):
     missing = culprits - {c.pr for c in commits}
     if missing:
         raise ValueError(f"culprits not in window: {sorted(missing)}")
+    syncs = [c.sha for c in commits if c.pr in culprits and c.kind == "sync"]
+    if syncs:
+        # Reverting a sync merge keeps main's ancestry: the next sync would not restore its content.
+        raise ValueError(f"sync merges cannot be reverted as culprits: {syncs}")
     deps = set(dependents(commits, culprits))
     chosen = [c for c in reversed(commits) if c.pr in culprits or c.pr in deps]
     prs = [c.pr for c in chosen]
