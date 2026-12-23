@@ -49,6 +49,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         bool IsSameObject(Platform::Object^ first, Platform::Object^ second)
         {
+            if (first == nullptr || second == nullptr)
+            {
+                return first == nullptr && second == nullptr;
+            }
             Microsoft::WRL::ComPtr<IUnknown> firstUnknown;
             Microsoft::WRL::ComPtr<IUnknown> secondUnknown;
             VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(first)->QueryInterface(IID_PPV_ARGS(&firstUnknown)));

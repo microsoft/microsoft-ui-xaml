@@ -11,6 +11,7 @@
 #include <TreeHelper.h>
 #include <ControlHelper.h>
 #include <ItemsCoverageTestHelpers.h>
+#include <atomic>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -446,9 +447,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // and CarouselPanel::remove_VerticalSnapPointsChanged (CarouselPanel_Interfaces_Partial.cpp) test HasHandlers()
         // instead of !HasHandlers() before disabling notifications.
         // That is not observable here because a non-carouseling panel never has snap point keys to compare.)
-        auto verticalRaised = std::make_shared<int>(0);
-        auto horizontalRaised = std::make_shared<int>(0);
-        auto makeHandler = [](std::shared_ptr<int> counter)
+        auto verticalRaised = std::make_shared<std::atomic<int>>(0);
+        auto horizontalRaised = std::make_shared<std::atomic<int>>(0);
+        auto makeHandler = [](std::shared_ptr<std::atomic<int>> counter)
         {
             return ref new wf::EventHandler<Platform::Object^>([counter](Platform::Object^, Platform::Object^) { ++(*counter); });
         };
@@ -487,9 +488,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 auto vertical = panel->GetIrregularSnapPoints(xaml_controls::Orientation::Vertical, xaml_primitives::SnapPointsAlignment::Far);
                 VERIFY_IS_TRUE(!vertical || vertical->Size == 0);
             });
-            LOG_OUTPUT(L"After resizing item %d to %.0f: vertical events %d, horizontal events %d", index, height, *verticalRaised, *horizontalRaised);
-            VERIFY_ARE_EQUAL(0, *verticalRaised);
-            VERIFY_ARE_EQUAL(0, *horizontalRaised);
+            LOG_OUTPUT(L"After resizing item %d to %.0f: vertical events %d, horizontal events %d", index, height, verticalRaised->load(), horizontalRaised->load());
+            VERIFY_ARE_EQUAL(0, verticalRaised->load());
+            VERIFY_ARE_EQUAL(0, horizontalRaised->load());
             return true;
         };
 
@@ -543,8 +544,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // The panel keeps scrolling normally after the handler churn.
         Run([&]() { panel->SetVerticalOffset(3); });
         VERIFY_IS_LESS_THAN(std::abs(VerticalOffset(panel) - 3.0), c_tolerance);
-        VERIFY_ARE_EQUAL(0, *verticalRaised);
-        VERIFY_ARE_EQUAL(0, *horizontalRaised);
+        VERIFY_ARE_EQUAL(0, verticalRaised->load());
+        VERIFY_ARE_EQUAL(0, horizontalRaised->load());
     }
 
     void CarouselPanelIntegrationTests::MakeVisibleReturnsEmptyRectAndDoesNotScroll()
@@ -725,6 +726,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_ARE_EQUAL(xaml_controls::VirtualizationMode::Standard, xaml_controls::VirtualizingStackPanel::GetVirtualizationMode(scene.host));
             first = safe_cast<xaml::UIElement^>(scene.host->ContainerFromIndex(0));
+            VERIFY_IS_NOT_NULL(first);
         });
 
         // Half an item: the first container stays realized (same instance) and moves up by 20px.
@@ -732,6 +734,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]()
         {
             auto current = dynamic_cast<xaml::UIElement^>(scene.host->ContainerFromIndex(0));
+            VERIFY_IS_NOT_NULL(current);
             VERIFY_IS_TRUE(ControlHelper::AreSameObject(current, first));
             if (current)
             {
