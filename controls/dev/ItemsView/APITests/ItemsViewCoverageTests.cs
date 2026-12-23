@@ -902,8 +902,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Replaces the template of a loaded ItemsView that uses a custom VerticalScrollController and an empty ItemsSource (no realized items), and verifies the old parts are restored and released and the new parts present the items and selection set afterwards.")]
-        public void VerifyRetemplatingReleasesOldPartsAndRestoresScrollController()
+        [TestProperty("Description", "Replaces the template of a loaded ItemsView that uses a custom VerticalScrollController and an empty ItemsSource (no realized items), and verifies the old parts are restored and released and the new parts present the items and selection set afterwards. Replacing the template while items are realized is not covered.")]
+        public void VerifyRetemplatingWithEmptyItemsSourceReleasesOldPartsAndRestoresScrollController()
         {
             const int itemCount = 20;
             ItemsView itemsView = null;
@@ -918,8 +918,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 customScrollController = annotatedScrollBar.ScrollController;
                 Verify.IsNotNull(customScrollController, "Precondition: AnnotatedScrollBar exposes a ScrollController");
 
-                // The template is replaced while no item is realized: replacing it after items were realized makes the next layout
-                // fail with E_INVALIDARG, which is reported separately as a product concern. A non-null but empty ItemsSource lets
+                // The template is replaced while no item is realized, so this test does not cover retemplating with realized
+                // items: replacing the template after items were realized makes the next layout fail with E_INVALIDARG (a known product
+                // issue). A non-null but empty ItemsSource lets
                 // the test observe that the original ItemsRepeater's ItemsSource is cleared while no item is realized.
                 emptyItems = new ObservableCollection<string>();
                 itemsView = CreateItemsView(emptyItems, ItemsViewSelectionMode.Single);

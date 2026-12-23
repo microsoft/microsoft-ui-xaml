@@ -346,7 +346,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         public void ValidatePendingPhasesInVisibleWindowRunFirst()
         {
             const int itemCount = 12;
-            const double itemHeight = 50;
             var items = Enumerable.Range(0, itemCount).Select(i => new PhasedItem(i)).ToList();
             var calls = new List<PhaseCall>();
             var phase1Order = new List<int>();
@@ -389,7 +388,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 scrollViewer.ViewChanged += onViewChanged;
                 Content = scrollViewer;
                 Content.UpdateLayout();
-                Verify.AreEqual(itemCount * itemHeight - 225, scrollViewer.ScrollableHeight);
+                Log.Comment($"Extent {scrollViewer.ExtentHeight}, viewport {scrollViewer.ViewportHeight}, scrollable {scrollViewer.ScrollableHeight}");
+                Verify.IsGreaterThan(scrollViewer.ScrollableHeight, 0.0, "Precondition: the items overflow the viewport.");
                 scrollViewer.ChangeView(null, scrollViewer.ScrollableHeight, null, disableAnimation: true);
             });
 
@@ -398,7 +398,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual(itemCount * itemHeight - 225, scrollViewer.VerticalOffset, "Scrolled to the end.");
+                // Layout rounding at non-100% display scales changes the measured 50px item height, so the expectations
+                // below use the ScrollViewer's extent and viewport and the items' measured sizes.
+                Verify.IsLessThan(Math.Abs(scrollViewer.ScrollableHeight - scrollViewer.VerticalOffset), 1.0 / repeater.XamlRoot.RasterizationScale + 0.001, "Scrolled to the end.");
                 repeater.ItemTemplate = new RecordingPhasedElementFactory(2, calls, onCall);
                 Content.UpdateLayout();
             });
@@ -415,13 +417,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.AreEqual(itemCount, phase1Order.Distinct().Count(), "Each element got phase 1 once.");
 
                 var visible = new List<int>();
+                double expectedTop = 0;
+                double positionTolerance = 0.5 / repeater.XamlRoot.RasterizationScale + 0.001;
                 for (int i = 0; i < itemCount; i++)
                 {
                     var element = repeater.TryGetElement(i);
                     Verify.IsNotNull(element, $"Item {i} is realized.");
                     double top = element.TransformToVisual(repeater).TransformPoint(new global::Windows.Foundation.Point(0, 0)).Y;
-                    Verify.AreEqual(i * itemHeight, top, $"Item {i} position.");
-                    if (top + itemHeight > viewportTop && top < viewportBottom)
+                    double height = element.DesiredSize.Height;
+                    Verify.IsLessThan(Math.Abs(expectedTop - top), positionTolerance, $"Item {i} is placed after the measured items before it.");
+                    expectedTop += height;
+                    if (top + height > viewportTop && top < viewportBottom)
                     {
                         visible.Add(i);
                     }
