@@ -88,8 +88,9 @@ class AdoGitStore(Store):
         return f"{self.base}/{path}?{urllib.parse.urlencode(query)}"
 
     def _request(self, method, url, body=None, accept="application/json", raw=False):
-        """Decoded JSON (raw bytes with raw=True), or None for 404. 409 raises _Rejected; 429/5xx and network errors
-        retry. Azure DevOps answers a bad credential with 203 and a sign-in page, which is an error here."""
+        """Decoded JSON (raw bytes with raw=True), or None for a GET that answers 404. 409 raises _Rejected; 429/5xx
+        and network errors retry. Azure DevOps answers a bad credential with 203 and a sign-in page, which is an error
+        here."""
         headers = {"Authorization": auth_header(self.token_provider() or ""), "Accept": accept,
                    "User-Agent": "winui-agent-staging"}
         data = None
@@ -109,8 +110,8 @@ class AdoGitStore(Store):
             except urllib.error.HTTPError as error:
                 detail = error.read().decode("utf-8", "replace")[:300] if error.fp else ""
                 error.close()
-                if error.code == 404:
-                    return None
+                if error.code == 404 and method == "GET":
+                    return None  # a missing ref, commit, tree or blob; never a write
                 if error.code == 409:
                     raise _Rejected(f"HTTP 409 {detail}") from None
                 if (error.code == 429 or error.code >= 500) and attempt < HTTP_RETRIES:
@@ -219,11 +220,15 @@ class AdoGitStore(Store):
             body = {"refUpdates": [{"name": self.ref, "oldObjectId": head or ZERO_ID}],
                     "commits": [{"comment": message, "changes": changes}]}
             try:
-                self._request("POST", self._url("pushes"), body)
+                result = self._request("POST", self._url("pushes"), body)
             except _Rejected:
                 # Another writer moved (or created) the branch; re-read it and re-check the etags.
                 self.sleep(random.uniform(0, min(2.0, 0.1 * 2 ** attempt)))
                 continue
+            # A save is reported only once Azure DevOps confirms the branch moved to the new commit.
+            updates = (result or {}).get("refUpdates") or []
+            if not any(u.get("name") == self.ref and u.get("newObjectId") not in (None, "", ZERO_ID) for u in updates):
+                raise RuntimeError(f"{self.ref}: push was not confirmed ({str(result)[:200]})")
             for (*_, data), etag in zip(encoded, etags):
                 self._blobs.setdefault(etag, data)
             return etags

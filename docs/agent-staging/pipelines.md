@@ -197,8 +197,15 @@ Phase 1 moves existing state from Azure Table Storage to the state repository. F
 only switch.
 
 1. Set up the [state store repository](#state-store-repository) (steps 1 to 3).
-2. Turn the kill switch on (`/staging kill-switch on <reason>`) and wait for running staging pipelines to finish,
-   so nothing writes the Azure store during the copy.
+2. Stop every writer. The kill switch is not enough: the Promotion Monitor keeps processing slash commands (so the
+   switch can be released), and that writes state. Instead, disable the staging pipelines that write state, so
+   nothing is queued, scheduled or triggered during the copy: `WinUI-Staging-PromotionMonitor`,
+   `WinUI-Staging-Validation`, `WinUI-Staging-SyncMain`, `WinUI-Staging-Promotion`, `WinUI-Staging-Culprit`,
+   `WinUI-Staging-Probe`, `WinUI-Staging-Revert`, `WinUI-Staging-ShadowBvt` and `WinUI-Staging-HealthCheck`
+   (Pipelines > the pipeline > ... > Settings > *Disabled*, or set the definition's `queueStatus` to `disabled`
+   through the REST API). Wait until none of them has a running or queued run. Slash commands posted from now on are
+   not lost: the comment cursor is part of the copied state, so the monitor handles them once, from the new store,
+   after step 6.
 3. From a clone of this repository, with an Azure Storage token for the account and an Azure DevOps token that can
    push to the state repository (an Entra token, or a PAT with *Code (read and write)*):
 
@@ -214,10 +221,12 @@ only switch.
    ```
 
    `store-copy` is idempotent: equal records are skipped and changed ones are replaced with compare-and-set, so it
-   can be rerun after an interruption. It writes up to 200 records per push.
+   can be rerun after an interruption. It writes up to 200 records per push. The last run must report 0 new and 0
+   changed records; otherwise something still writes, so go back to step 2.
 4. Set `AgentStagingStore` in variable group `AgentStaging-Secrets` to the adogit URL.
-5. Run `WinUI-Staging-HealthCheck` (its store check writes and reads a record), then turn the kill switch off
-   (`/staging kill-switch off <reason>`).
+5. Enable `WinUI-Staging-HealthCheck` and run it (its store check writes and reads a record in the new store).
+6. Enable the other pipelines disabled in step 2. The Promotion Monitor then catches up on slash commands posted
+   during the cutover.
 
 To roll back, set `AgentStagingStore` back to the `azuretable:` value (copy back first with `store-copy --from
 <adogit> --to <azuretable>` if the new store has newer records). Phase 2, after a stable period, removes

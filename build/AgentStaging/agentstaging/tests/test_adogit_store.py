@@ -32,6 +32,7 @@ class FakeAzureRepos:
         self.refs = {"refs/heads/state-old": "f" * 40}  # matches the prefix filter but is not the store's branch
         self.calls = []
         self.before_push = None  # hook: simulate another writer just before a push is applied
+        self.push_override = None  # an HTTP status or body to answer pushes with instead of applying them
 
     def _tree_id(self, entries):
         tree = hashlib.sha1(json.dumps(entries, sort_keys=True).encode()).hexdigest()
@@ -103,6 +104,8 @@ class FakeAzureRepos:
                     archive.writestr(blob, self.blobs[blob])
             return buffer.getvalue()
         if method == "POST" and path == "pushes":
+            if self.push_override is not None:
+                return self.push_override
             if self.before_push:
                 self.before_push()
             (update,), (commit,) = body["refUpdates"], body["commits"]
@@ -163,6 +166,15 @@ class AdoGitStoreTests(unittest.TestCase):
         self.store.create("state", "pipeline", {"a": 1})
         with self.assertRaises(ConflictError):
             self.store.create("state", "pipeline", {"a": 2})
+
+    def test_a_save_needs_a_confirmed_push(self):
+        # An unavailable repository (404) or an unconfirmed push must fail the write, never report it saved.
+        for answer in (404, {}, {"refUpdates": [{"name": REF, "newObjectId": ZERO_ID}]}):
+            self.ado.push_override = answer
+            with self.assertRaises(RuntimeError):
+                self.store.create("state", "pipeline", {"a": 1})
+        self.ado.push_override = None
+        self.assertIsNone(self.store.get("state", "pipeline"))
 
     def test_replace_with_stale_or_missing_etag_conflicts(self):
         self.store.create("state", "k", {"a": 1})
