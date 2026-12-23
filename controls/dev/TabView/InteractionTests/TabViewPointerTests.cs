@@ -113,13 +113,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 DragTo(reorderTab1, noDropArea);
                 Verify.AreEqual("completed", GetText("ReorderDragTextBlock"), "ReorderTab1 was dragged and the drag is over.");
 
-                Log.Comment("Select another tab without moving the mouse over ReorderTab1.");
-                FindElement.ByName<TabItem>("ReorderTab0").Select();
-                Wait.ForIdle();
+                SelectOtherTabAndVerifyDragVisualIsHidden();
+            }
+        }
 
-                FindElement.ByName<Button>("GetReorderTab1DragVisualButton").InvokeAndWait();
-                Verify.AreEqual("Collapsed", GetText("ReorderTab1DragVisualTextBlock"),
-                    "The drag visual (a box in the color of a selected tab) is hidden after the drag.");
+        [TestMethod]
+        [TestProperty("Description", "In a TabView with the default CanDragTabs and CanReorderTabs, a tab moved to another place no longer shows its drag visual when another tab is selected.")]
+        public void DragVisualIsHiddenAfterReorderingTab()
+        {
+            using (var setup = new TestSetupHelper("TabView Pointer Tests"))
+            {
+                UIObject reorderTab1 = FindElement.ByName("ReorderTab1");
+                UIObject reorderTab2 = FindElement.ByName("ReorderTab2");
+                Verify.IsNotNull(reorderTab1, "ReorderTab1");
+                Verify.IsNotNull(reorderTab2, "ReorderTab2");
+
+                Log.Comment("Touch drag, because an injected mouse drag ends before it reaches the other tab.");
+                InputHelper.DragToTarget(reorderTab1, reorderTab2, 40);
+                ElementCache.Refresh();
+                VerifyTabs("ReorderTabs", "ReorderTab0,ReorderTab2,ReorderTab1", "ReorderTab1 was moved behind ReorderTab2.");
+
+                SelectOtherTabAndVerifyDragVisualIsHidden();
             }
         }
 
@@ -181,6 +195,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             ElementCache.Refresh();
         }
 
+        private static void SelectOtherTabAndVerifyDragVisualIsHidden()
+        {
+            Log.Comment("Select another tab without moving the pointer over ReorderTab1.");
+            FindElement.ByName<TabItem>("ReorderTab0").Select();
+            Wait.ForIdle();
+
+            FindElement.ByName<Button>("GetReorderTab1DragVisualButton").InvokeAndWait();
+            Verify.AreEqual("Collapsed", GetText("ReorderTab1DragVisualTextBlock"),
+                "The drag visual (a box in the color of a selected tab) is hidden after the drag.");
+        }
+
         private static string GetText(string name)
         {
             TextBlock textBlock = FindElement.ByName<TextBlock>(name);
@@ -191,22 +216,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         // Checks the tabs that SourceTabs actually exposes in the UIA tree: DragItem0, DragItem1 and DragItem2, in order.
         private static void VerifySourceTabs(string message)
         {
-            UIObject sourceTabs = FindElement.ByName("SourceTabs");
-            Verify.IsNotNull(sourceTabs, "SourceTabs");
-            if (sourceTabs == null)
+            VerifyTabs("SourceTabs", "DragItem0,DragItem1,DragItem2", message);
+        }
+
+        private static void VerifyTabs(string tabViewName, string expectedTabs, string message)
+        {
+            UIObject tabView = FindElement.ByName(tabViewName);
+            Verify.IsNotNull(tabView, tabViewName);
+            if (tabView == null)
             {
                 return;
             }
 
             var tabNames = new global::System.Collections.Generic.List<string>();
-            foreach (UIObject element in sourceTabs.Descendants)
+            foreach (UIObject element in tabView.Descendants)
             {
                 if (element.ControlType == ControlType.TabItem)
                 {
                     tabNames.Add(element.Name);
                 }
             }
-            Verify.AreEqual("DragItem0,DragItem1,DragItem2", string.Join(",", tabNames), message);
+            Verify.AreEqual(expectedTabs, string.Join(",", tabNames), message);
         }
     }
 }
