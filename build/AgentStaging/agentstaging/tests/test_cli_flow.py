@@ -617,6 +617,56 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertIn("frozen", out)
         run_git.assert_not_called()
 
+    def test_kill_switch_stops_sync_and_promotion_monitor(self):
+        self.store.update("state", "pipeline", lambda v: dict(v, killSwitch=True, killSwitchReason="incident"))
+        self.store.create("promotions", "promote/a", {"pr": 55, "state": "open", "lkgSha": self.lkg})
+        with mock.patch.object(cli, "_git") as run_git:
+            code, out = self.cli("sync-main")
+        self.assertEqual(code, 0)
+        self.assertIn("kill switch on", out)
+        run_git.assert_not_called()
+        code, out = self.cli("promotion-monitor")
+        self.assertEqual(code, 0)
+        self.assertIn("kill switch on", out)
+        self.assertEqual(self.github.calls, [])
+        self.assertNotIn("lastCheckedAt", self.store.get("promotions", "promote/a").value)
+
+    def request(self, command, *args):
+        self.store.append("requests", {"at": "2026-12-11T00:00:00Z", "command": command, "args": list(args),
+                                       "reason": "r", "actor": "op", "status": "pending"}, "2026-12-11T00:00:00Z")
+
+    def requests(self):
+        return {s.value["command"]: s.value["status"] for _, s in self.store.list("requests")}
+
+    def test_promote_and_sync_requests_send_no_undeclared_force_parameter(self):
+        self.request("promotion.promote")
+        self.request("staging.run-now")
+        with mock.patch.dict(os.environ, {"STAGING_PROMOTION_PIPELINE_ID": "11", "STAGING_VALIDATION_PIPELINE_ID": "12"}):
+            self.assertEqual(self.cli("process-requests")[0], 0)
+        queued = {c[1][0]: c[1][2] for c in self.ado.calls if c[0] == "queue_build"}
+        self.assertEqual(queued, {11: {}, 12: {"force": "true"}})
+
+    def test_eject_uses_the_requested_pr(self):
+        from agentstaging.models import LkgRecord
+
+        for i, (sha, prs) in enumerate((("l0", [5]), ("l1", [10, 11]), ("l2", [12]), ("l3", [13]))):
+            self.store.create("lkg", f"staging-lkg/2026121{i}-0000", LkgRecord(
+                sha=sha, tag=f"staging-lkg/2026121{i}-0000", runId=str(i), createdAt=f"2026-12-1{i}T00:00:00Z",
+                prs=prs).to_dict())
+        manifest = {"prs": [{"pr": 10}, {"pr": 11}, {"pr": 12}]}
+        self.store.create("promotions", "promote/a", {"pr": 55, "state": "open", "lkgSha": "l2", "manifest": manifest})
+        self.request("eject", "99")
+        self.cli("process-requests")
+        self.assertTrue(self.requests()["eject"].startswith("failed: #99 is not in promotion PR #55"))
+        self.assertEqual(self.store.get("promotions", "promote/a").value["state"], "open")
+        self.request("eject", "#10")
+        self.cli("process-requests")
+        flags = {s.value["sha"]: s.value["promotable"] for _, s in self.store.list("lkg")}
+        # l1 is older than the promoted LKG (l2) but already contains #10.
+        self.assertEqual(flags, {"l0": True, "l1": False, "l2": False, "l3": False})
+        promo = self.store.get("promotions", "promote/a").value
+        self.assertEqual((promo["state"], promo["ejectedPrs"], promo["recutRequested"]), ("closed", [10], True))
+
     def test_stale_promotion_alerts_once_per_day(self):
         self.store.update("state", "pipeline", lambda v: dict(v, frozen=True))
         self.store.create("lkg", "old", {"sha": "a" * 40, "tag": "staging-lkg/20261208-0100", "runId": "1",

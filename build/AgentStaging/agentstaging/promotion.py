@@ -4,6 +4,7 @@ Spec §7, §23, §25, §28 and proposal §10.1/§10.1a.
 """
 
 from datetime import datetime, timedelta, timezone
+import re
 
 from . import PROMOTE_BRANCH_PREFIX
 from .models import LkgRecord, PipelineState, StagingCommit, parse_iso, utc_iso
@@ -58,6 +59,8 @@ def should_cut(state, lkg, open_promotion, now, owners, last_promoted_sha=None, 
     staging is not frozen; `recut` allows the same-day re-cut."""
     state = _as(PipelineState, state) or PipelineState()
     lkg = _as(LkgRecord, lkg)
+    if state.killSwitch:
+        return False, f"kill switch on: {state.killSwitchReason}".rstrip(": ")
     if state.promotionPaused:
         return False, "promotion paused; run /promotion resume"
     if state.frozen:
@@ -86,6 +89,19 @@ def should_cut(state, lkg, open_promotion, now, owners, last_promoted_sha=None, 
     if last is not None and last.astimezone(IST).date() == now_ist.date():
         return False, f"already cut on {now_ist.date().isoformat()} IST"
     return True, f"daily promotion from {lkg.tag}"
+
+
+def ejected_in_window(commits, ejected):
+    """Ejected PRs (`/eject`) still in a promotion window: present and not reverted by a later window commit
+    (a revert names the PR in its title, e.g. `Revert #N (staging-break)` or `Revert "Title (#N)"`)."""
+    ejected = set(ejected or ())
+    present = []
+    commits = [_as(StagingCommit, c) for c in commits]
+    for i, c in enumerate(commits):
+        if c.pr in ejected and c.kind != "revert" and not any(
+                r.kind == "revert" and re.search(rf"#{c.pr}\b", r.title) for r in commits[i + 1:]):
+            present.append(c.pr)
+    return sorted(set(present))
 
 
 def build_manifest(lkg, commits, main_reverts, now=None):
@@ -221,14 +237,15 @@ def on_promotion_failure(record, kind, now):
         actions.append({"type": "requeue-when-main-green", "pr": pr})
     elif kind == BATCH:
         rec["state"] = "closed-batch-caused"
+        # Cleanup first: it must not depend on the culprit-search dispatch.
         actions += [
-            {"type": "culprit-search", "scope": "promotion-manifest", "pr": pr},
             {"type": "close-pr", "pr": pr, "reason": "batch-caused promotion failure"},
             {"type": "mark-lkgs-not-promotable", "pr": pr, "fromLkgSha": rec.get("lkgSha"),
              "containing": "culprit"},
             {"type": "record-staging-escape", "pr": pr},
             {"type": "recut-promotion", "sameDay": True, "after": "next LKG with fix or revert",
              "manifestDeltaFrom": pr},
+            {"type": "culprit-search", "scope": "promotion-manifest", "pr": pr},
         ]
     else:
         rec["state"] = "awaiting-owner-decision"

@@ -204,7 +204,11 @@ class Executor:
         definition = self.pipelines.get("culprit")
         params = {k: str(v) for k, v in (("incidentId", action.get("incident")), ("promotionPr", action.get("pr")),
                                          ("lkgSha", action.get("lkgSha")), ("runId", action.get("runId"))) if v}
-        if definition and self.ado:
+        if not incident:
+            # WinUI-Staging-Culprit searches a staging incident's window and requires its id; a promotion failure has
+            # no incident, so Azure would reject the run. Its ADO task and notifications carry the investigation.
+            self.log(f"culprit search not queued without a staging incident: {params}")
+        elif definition and self.ado:
             self._queue_once(definition, params, action)
         else:
             self.log(f"culprit search requested but no culprit pipeline configured: {params}")
@@ -292,7 +296,7 @@ class Executor:
 
     def _update_promotion_record(self, action):
         record = action.get("record") or {}
-        build = action.get("buildId")
+        build = action.get("failureKey") or action.get("buildId")
         self._promotion(action["pr"], lambda v: dict(v, promotion=record,
                                                      classified=v.get("classified", []) + [build]))
         if "attempts" in record:
@@ -315,14 +319,14 @@ class Executor:
         if self.store is None:
             return
         start = action.get("fromLkgSha")
+        reason = action.get("reason") or f"promotion PR #{action.get('pr')} failed (batch-caused)"
         records = sorted((LkgRecord.from_dict(s.value) for _, s in self.store.list("lkg")), key=lambda r: r.createdAt)
         marking = start is None
         for record in records:
             if record.sha == start:
                 marking = True
             if marking:
-                self.store.update("lkg", record.tag, lambda v: dict(
-                    v, promotable=False, notPromotableReason=f"promotion PR #{action.get('pr')} failed (batch-caused)"))
+                self.store.update("lkg", record.tag, lambda v: dict(v, promotable=False, notPromotableReason=reason))
 
     def _open_sync_pr(self, action):
         self.log(f"sync conflict PR for {action.get('branch')}")

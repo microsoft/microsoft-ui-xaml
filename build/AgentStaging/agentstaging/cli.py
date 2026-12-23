@@ -591,7 +591,11 @@ def cmd_lkg(args):
 def cmd_sync_main(args):
     from . import notify
 
-    if load_state(_store(args)).frozen:
+    state = load_state(_store(args))
+    if state.killSwitch:
+        print(f"kill switch on; skipping the sync from {MAIN_BRANCH}: {state.killSwitchReason}")
+        return 0
+    if state.frozen:
         # A sync adds commits to a red window and makes recovery and culprit search harder; resume after a green run.
         print(f"{STAGING_BRANCH} is frozen; skipping the sync from {MAIN_BRANCH}")
         return 0
@@ -721,6 +725,13 @@ def cmd_promotion_cut(args):
     _git("fetch", "--quiet", "origin", MAIN_BRANCH, STAGING_BRANCH)
     base = _git("merge-base", f"origin/{MAIN_BRANCH}", latest.sha).strip()
     commits = [c for c in window(base, latest.sha) if c.kind != "sync"]
+    still_ejected = promotion.ejected_in_window(commits, {p for _, v in promotions for p in v.get("ejectedPrs") or []})
+    if still_ejected:
+        reason = (f"LKG {latest.tag} still contains ejected PR(s) " + ", ".join(f"#{p}" for p in still_ejected)
+                  + f"; revert them on {STAGING_BRANCH} first")
+        print(f"promotion cut: False ({reason})")
+        _alert_if_promotion_stale(args, store, state, merged, records, now, reason)
+        return 0
     manifest = promotion.build_manifest(latest, commits, [])
     body = promotion.render_pr_body(manifest)
     record = {"branch": manifest["branch"], "lkgTag": latest.tag, "lkgSha": latest.sha, "state": "open",
@@ -748,6 +759,11 @@ def cmd_promotion_monitor(args):
 
     store = _store(args)
     now = now_utc()
+    state = load_state(store)
+    if state.killSwitch:
+        # No merges, reruns, comments or notifications; operator commands (process-requests) still run.
+        print(f"kill switch on; promotion monitoring skipped: {state.killSwitchReason}")
+        return 0
     executor = _executor(args, store, now=now)
     github, ado = executor.github, executor.ado
     main_status = _main_status(ado)
@@ -1349,7 +1365,9 @@ def cmd_process_requests(args):
                 var = {"staging.run-now": "STAGING_VALIDATION_PIPELINE_ID", "staging.sync": "STAGING_SYNC_PIPELINE_ID",
                        "promotion.promote": "STAGING_PROMOTION_PIPELINE_ID"}[name]
                 definition = os.environ.get(var, "")
-                params = {"force": "true"} if name != "staging.sync" else {}
+                # Only WinUI-Staging-Validation declares `force`; Azure rejects undeclared template parameters, and
+                # promotion-cut applies its own eligibility (a re-cut requested by /eject or /reject is allowed).
+                params = {"force": "true"} if name == "staging.run-now" else {}
                 if definition.isdigit() and executor.ado and not args.dry_run:
                     executor.ado.queue_build(int(definition), STAGING_BRANCH if name != "staging.sync" else MAIN_BRANCH, params)
                 else:
@@ -1369,15 +1387,27 @@ def cmd_process_requests(args):
                     if latest and executor.github and not args.dry_run:
                         executor.github.update_ref(f"tags/{LKG_POINTER_TAG}", latest.sha, force=True)
             elif name in ("eject", "reject"):
-                promo = next((s.value for _, s in store.list("promotions") if s.value.get("state") == "open"), None)
+                promo_key, promo = next(((k, s.value) for k, s in store.list("promotions")
+                                         if s.value.get("state") == "open"), (None, None))
+                ejected = int(str(rargs[0]).lstrip("#")) if name == "eject" else None
+                batch = {p.get("pr") for p in ((promo or {}).get("manifest") or {}).get("prs", [])}
                 if promo is None:
                     result = "failed: no open promotion PR"
+                elif name == "eject" and ejected not in batch:
+                    result = f"failed: #{ejected} is not in promotion PR #{promo['pr']}"
                 else:
                     actions = [{"type": "close-pr", "pr": promo["pr"], "reason": f"{name}: {request.get('reason', '')}"},
                                {"type": "recut-promotion", "manifestDeltaFrom": promo["pr"]}]
                     if name == "eject":
+                        # Every LKG from the first one containing the PR also contains it, including LKGs older
+                        # than the promoted one; the re-cut must start below them.
+                        first = next((r for r in sorted((LkgRecord.from_dict(s.value) for _, s in store.list("lkg")),
+                                                        key=lambda r: r.createdAt) if ejected in r.prs), None)
                         actions.insert(1, {"type": "mark-lkgs-not-promotable", "pr": promo["pr"],
-                                           "fromLkgSha": promo.get("lkgSha")})
+                                           "fromLkgSha": first.sha if first else promo.get("lkgSha"),
+                                           "reason": f"contains #{ejected}, ejected from promotion PR #{promo['pr']}"})
+                        store.update("promotions", promo_key,
+                                     lambda v: dict(v, ejectedPrs=sorted(set(v.get("ejectedPrs", [])) | {ejected})))
                     executor.run(actions)
             elif name in ("agent-review.override", "agent-review.resolve"):
                 pr_number = request.get("pr")

@@ -49,17 +49,20 @@ escalates at 24 h, and merges it once checks, a completed successful `WinUI-GitH
 candidate (`refs/pull/N/merge` at the PR's merge commit) and 2 area-expert approvals are in: a true merge of the approved head SHA, which only the pipeline
 identity may do (pull-request-only bypass); everyone else's PRs into `main` stay squash-only.
 
-- Batch-caused failure: the PR is closed, the LKGs from it on are marked not promotable, the culprit search runs
-  and a re-cut happens the same day after the fix or revert lands in staging.
+- Batch-caused failure: the PR is closed, the LKGs from it on are marked not promotable and a re-cut happens the
+  same day after the fix or revert lands in staging. The ADO task and notifications drive the investigation (the
+  culprit pipeline only searches staging incidents).
 - Pre-existing on main: labeled `blocked-by-main`, re-queued when main is green.
 - 3 failed attempts pause promotion until `/promotion resume <reason>`.
-- `/eject <pr> <reason>` drops a PR from the batch (closes the promotion PR and re-cuts); `/reject <reason>`
+- `/eject <pr> <reason>` drops a PR of the open batch: it closes the promotion PR, marks every LKG containing the
+  PR not promotable and re-cuts; no later cut includes the PR until it is reverted on staging. `/reject <reason>`
   closes the promotion PR without blaming a PR.
 
 ## Kill switch
 
 `/staging kill-switch on <reason>` (any `@microsoft/tm-winui` member) stops intake (the intake check fails every
-PR) and staging automation. Only the accountable owner can turn it off with `/staging kill-switch off <reason>`.
+PR) and staging automation, including the promotion cut, the Promotion Monitor and the main sync (operator commands
+still run). Only the accountable owner can turn it off with `/staging kill-switch off <reason>`.
 
 ## LKG
 

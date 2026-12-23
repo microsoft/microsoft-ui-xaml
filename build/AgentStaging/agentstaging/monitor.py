@@ -1,7 +1,7 @@
 """Promotion Monitor Agent, deterministic core (WI-52b, spec §24, proposal §10.2).
 
 `record` is the monitor's per-PR memory, updated by the caller from the returned actions:
-`reruns` {buildId: count}, `classified` [buildId], `reminded`, `escalated`, `promotion`
+`reruns` {buildId: count}, `classified` ["buildId:attempt:result"], `reminded`, `escalated`, `promotion`
 (the promotion.on_promotion_failure record) and optional `mainStatus`. Nothing is ever pushed.
 """
 
@@ -76,7 +76,9 @@ def monitor_step(pr, runs, record, now):
     # candidate no run is attributable, so nothing run-based happens.
     current = [r for r in runs if candidate and r.get("sourceVersion") == candidate]
     run = max(current, key=lambda r: r.get("id", 0)) if current else None
-    run_failed = run is not None and str(run.get("result", "")).lower() in promotion.FAILED_RESULTS
+    # A retry keeps the build id and leaves the previous result until it completes, so only a completed attempt counts.
+    run_failed = (run is not None and str(run.get("result", "")).lower() in promotion.FAILED_RESULTS
+                  and str(run.get("status", "completed")).lower() == "completed")
     run_actions = len(actions)
     if not candidate:
         notes.append("GitHub has not computed a merge candidate yet; waiting.")
@@ -87,6 +89,8 @@ def monitor_step(pr, runs, record, now):
         notes.append(f"Build {run.get('id')} attempt {run.get('attempt', 1)}: {run.get('result')}.")
     else:
         build_id = run.get("id")
+        # In-place retries keep the build id; each completed attempt is a separate failure to classify.
+        failure_key = f"{build_id}:{run.get('attempt', 1)}:{str(run.get('result', '')).lower()}"
         failed = [j for j in run.get("jobs") or [] if _failed(j)]
         test_jobs = [j for j in failed if not _is_build(j) and not j.get("infra")]
         reruns = int((record.get("reruns") or {}).get(str(build_id), 0))
@@ -95,8 +99,8 @@ def monitor_step(pr, runs, record, now):
             actions.append({"type": "rerun-failed-jobs", "pr": number, "buildId": build_id,
                             "jobs": [j.get("name") for j in test_jobs], "rerun": reruns + 1})
             notes.append(f"Build {build_id}: test jobs failed; rerun {reruns + 1}/{MAX_RERUNS} requested.")
-        elif build_id in (record.get("classified") or []):
-            notes.append(f"Build {build_id} failure already handled.")
+        elif failure_key in (record.get("classified") or []):
+            notes.append(f"Build {build_id} attempt {run.get('attempt', 1)} failure already handled.")
         else:
             main_status = pr.get("mainStatus") or record.get("mainStatus") or {"failingTests": [], "green": True}
             kind = promotion.classify_promotion_failure(failed or run.get("jobs") or [], main_status)
@@ -104,7 +108,7 @@ def monitor_step(pr, runs, record, now):
             rec, follow = promotion.on_promotion_failure(prev, kind, now)
             actions.extend(a for a in follow if a["type"] != "update-status-comment")
             actions.append({"type": "update-promotion-record", "pr": number, "buildId": build_id,
-                            "classification": kind, "record": rec})
+                            "failureKey": failure_key, "classification": kind, "record": rec})
             notes.append(f"Build {build_id} failed after {reruns + 1} attempt(s): {kind}; state {rec.get('state')}.")
 
     if run_failed:
@@ -122,7 +126,9 @@ def monitor_step(pr, runs, record, now):
                             "reason": f"{len(approvals)}/{required} approvals after 8h"})
     notes.append(f"Approvals {len(approvals)}/{required}.")
 
-    checks = pr.get("checks") or {}
+    # A skipped check did not apply to this PR (e.g. staging-merge-gate, whose job only runs for staging PRs but is
+    # also triggered by reviews on main PRs). Any other non-success conclusion, including pending, still blocks.
+    checks = {n: c for n, c in (pr.get("checks") or {}).items() if c != "skipped"}
     green = bool(checks) and all(c == "success" for c in checks.values())
     # The pipeline builds refs/pull/N/merge, so a run only counts when it validated the live merge candidate.
     validated = (run is not None and str(run.get("result", "")).lower() == "succeeded"
