@@ -2928,6 +2928,160 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: the last item of the bar has the focus, and the app selects an item of the overflow menu, for example for Back.
+        // Expected: that item stays selected and nothing is invoked, also when the selection follows the focus. The focused item has to
+        // leave the bar, so the focus goes to the button of the menu where it is now.
+        [TestMethod]
+        public void VerifyOverflowItemStaysSelectedWhenTheFocusedItemLeavesTheBar()
+        {
+            NavigationView navView = null;
+            ItemsRepeater primaryRepeater = null;
+            Button overflowButton = null;
+            var items = new List<NavigationViewItem>();
+            var invokedItems = new List<object>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    SelectionFollowsFocus = NavigationViewSelectionFollowsFocus.Enabled,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 400,
+                    Height = 200
+                };
+                for (int i = 0; i < 10; i++)
+                {
+                    items.Add(new NavigationViewItem { Content = $"Item {i}" });
+                    navView.MenuItems.Add(items[i]);
+                }
+                navView.ItemInvoked += (_, args) => invokedItems.Add(args.InvokedItem);
+                Content = navView;
+                Content.UpdateLayout();
+                primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
+                overflowButton = (Button)VisualTreeUtils.FindVisualChildByName(navView, "TopNavOverflowButton");
+            });
+            IdleSynchronizer.Wait();
+
+            // The first item is not in the bar yet and has no known width, so the bar is measured again. The second one moves at once.
+            bool IsInBar(NavigationViewItem item) => object.ReferenceEquals(primaryRepeater, VisualTreeHelper.GetParent(item));
+            foreach (bool selectLastItem in new[] { true, false })
+            {
+                NavigationViewItem focusedItem = null;
+                NavigationViewItem overflowItem = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    focusedItem = items.Last(IsInBar);
+                    overflowItem = selectLastItem ? items.Last() : items.First(item => !IsInBar(item));
+                    navView.SelectedItem = focusedItem;
+                    Verify.IsTrue(focusedItem.Focus(FocusState.Keyboard), "Precondition: the last item of the bar takes the focus.");
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsFalse(IsInBar(overflowItem), "Precondition: the other item is in the overflow menu.");
+                    invokedItems.Clear();
+                    navView.SelectedItem = overflowItem;
+                });
+                DrainLowPriorityDispatcherQueue();
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsFalse(IsInBar(focusedItem), $"Precondition: the focused item had to leave the bar (selectLastItem={selectLastItem}).");
+                    Verify.IsTrue(IsInBar(overflowItem), $"The selected item should be in the bar (selectLastItem={selectLastItem}).");
+                    Verify.AreSame(overflowItem, navView.SelectedItem, $"The item that the app selected should stay selected (selectLastItem={selectLastItem}).");
+                    Verify.AreEqual(0, invokedItems.Count, $"No item should be invoked, but {string.Join(", ", invokedItems)} was (selectLastItem={selectLastItem}).");
+                    Verify.AreSame(overflowButton, Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(navView.XamlRoot), $"The overflow button should have the focus (selectLastItem={selectLastItem}).");
+                });
+            }
+        }
+
+        // Scenario: the user clicks a parent in the overflow menu, and a handler of the app selects its child.
+        // Expected: the menu stays open and shows the child, as without the handler. The parent moves into the bar when the menu closes, and
+        // it is collapsed there.
+        [TestMethod]
+        public void VerifyOverflowMenuStaysOpenWhenAHandlerSelectsTheChildOfTheInvokedItem()
+        {
+            foreach (bool selectInItemInvoked in new[] { true, false })
+            {
+                NavigationView navView = null;
+                ItemsRepeater primaryRepeater = null;
+                Button overflowButton = null;
+                NavigationViewItem parent = null;
+                NavigationViewItem child = null;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    navView = new NavigationView
+                    {
+                        PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                        IsSettingsVisible = false,
+                        IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                        Width = 300,
+                        Height = 200
+                    };
+                    for (int i = 0; i < 8; i++)
+                    {
+                        navView.MenuItems.Add(new NavigationViewItem { Content = $"Item {i}" });
+                    }
+                    child = new NavigationViewItem { Content = "Child" };
+                    parent = (NavigationViewItem)navView.MenuItems[5];
+                    parent.MenuItems.Add(child);
+                    if (selectInItemInvoked)
+                    {
+                        navView.ItemInvoked += (_, args) =>
+                        {
+                            if (object.ReferenceEquals(args.InvokedItemContainer, parent))
+                            {
+                                navView.SelectedItem = child;
+                            }
+                        };
+                    }
+                    else
+                    {
+                        navView.SelectionChanged += (_, args) =>
+                        {
+                            if (object.ReferenceEquals(args.SelectedItem, parent))
+                            {
+                                navView.SelectedItem = child;
+                            }
+                        };
+                    }
+                    Content = navView;
+                    Content.UpdateLayout();
+                    primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
+                    overflowButton = (Button)VisualTreeUtils.FindVisualChildByName(navView, "TopNavOverflowButton");
+                    overflowButton.Flyout.ShowAt(overflowButton);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() => ((IInvokeProvider)new NavigationViewItemAutomationPeer(parent).GetPattern(PatternInterface.Invoke)).Invoke());
+                DrainLowPriorityDispatcherQueue();
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreSame(child, navView.SelectedItem, $"The handler should win (selectInItemInvoked={selectInItemInvoked}).");
+                    Verify.IsTrue(overflowButton.Flyout.IsOpen, $"The overflow menu should stay open (selectInItemInvoked={selectInItemInvoked}).");
+                    Verify.IsTrue(parent.IsExpanded, $"The menu should show the child (selectInItemInvoked={selectInItemInvoked}).");
+                    Verify.IsNotNull(VisualTreeHelper.GetParent(child), $"The child should be in the menu (selectInItemInvoked={selectInItemInvoked}).");
+                    overflowButton.Flyout.Hide();
+                });
+                DrainLowPriorityDispatcherQueue();
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreSame(child, navView.SelectedItem, $"The child should stay selected (selectInItemInvoked={selectInItemInvoked}).");
+                    Verify.AreSame(primaryRepeater, VisualTreeHelper.GetParent(parent), $"The parent should be in the bar now (selectInItemInvoked={selectInItemInvoked}).");
+                    Verify.IsFalse(parent.IsExpanded, $"The parent should be collapsed in the bar (selectInItemInvoked={selectInItemInvoked}).");
+                });
+            }
+        }
+
         [TestMethod]
         public void VerifyOverflowItemSelectedDuringLayoutOfOpenChildFlyoutIsPromoted()
         {

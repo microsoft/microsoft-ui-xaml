@@ -816,6 +816,7 @@ void NavigationView::UpdateLeftRepeaterItemSource(const winrt::IInspectable& ite
 void NavigationView::UpdateTopNavRepeatersItemSource(const winrt::IInspectable& items)
 {
     ++m_topDataProviderChangeGeneration;
+    m_invokedOverflowParentIndex = s_itemNotFound;
 
     // Change data source and setup vectors
     m_topDataProvider.SetDataSource(items);
@@ -1126,6 +1127,19 @@ void NavigationView::RaiseItemInvokedForNavigationViewItem(const winrt::Navigati
 void NavigationView::OnNavigationViewItemInvoked(const winrt::NavigationViewItem& nvi)
 {
     m_shouldRaiseItemInvokedAfterSelection = true;
+
+    if (IsTopNavigationView() && DoesNavigationViewItemHaveChildren(nvi))
+    {
+        const auto ip = GetIndexPathForContainer(nvi);
+        if (ip.GetSize() > 1 && ip.GetAt(0) == c_mainMenuBlockIndex && !m_topDataProvider.IsItemInPrimaryList(ip.GetAt(1)))
+        {
+            m_invokedOverflowParentIndex = ip.GetAt(1);
+        }
+    }
+    auto resetInvokedOverflowParent = gsl::finally([this]()
+    {
+        m_invokedOverflowParentIndex = s_itemNotFound;
+    });
 
     const bool updateSelection = m_selectionModel && nvi.SelectsOnInvoked();
     if (updateSelection)
@@ -3556,6 +3570,17 @@ void NavigationView::KeyboardFocusLastItemFromItem(const winrt::NavigationViewIt
 
 void NavigationView::OnRepeaterGettingFocus(const winrt::IInspectable& sender, const winrt::GettingFocusEventArgs& args)
 {
+    // If the focused item leaves the bar to make room for the selected one, the repeater gives the focus to another item, which would be
+    // invoked when the selection follows the focus. The focused item is in the overflow menu now, so focus the button of that menu.
+    if (m_lastSelectedItemPendingAnimationInTopNav.get() && sender == m_topNavRepeater.get() && IsTopNavRepeaterLayoutInProgress())
+    {
+        if (auto const overflowButton = m_topNavOverflowButton.get())
+        {
+            args.TrySetNewFocusedElement(overflowButton);
+        }
+        return;
+    }
+
     // Tab or Shift+Tab: focus entering a root repeater from outside goes to the selected item if it is in that repeater,
     // and focus moving within the same root repeater leaves it, whether or not an item is selected.
     if (m_TabKeyPrecedesFocusChange && args.InputDevice() == winrt::FocusInputDeviceKind::Keyboard)
@@ -3913,6 +3938,7 @@ winrt::DependencyObject NavigationView::ContainerFromMenuItem(winrt::IInspectabl
 void NavigationView::OnTopNavDataSourceChanged(winrt::NotifyCollectionChangedEventArgs const& args)
 {
     ++m_topDataProviderChangeGeneration;
+    m_invokedOverflowParentIndex = s_itemNotFound;
 
     CloseTopNavigationViewFlyout();
 
@@ -4138,7 +4164,11 @@ void NavigationView::OnSelectedItemPropertyChanged(winrt::DependencyPropertyChan
                 UnselectPrevItem(oldItem, SelectedItem());
                 return;
             }
-            if (overflowIndex != s_itemNotFound && !m_topDataProvider.IsItemInPrimaryList(overflowIndex))
+            if (IsInvokedInOpenOverflowMenu(overflowIndex))
+            {
+                m_moveTopNavOverflowItemOnFlyoutClose = true;
+            }
+            else if (overflowIndex != s_itemNotFound && !m_topDataProvider.IsItemInPrimaryList(overflowIndex))
             {
                 // Cancel any earlier deferred overflow-parent move before dismissing the flyout for this API selection.
                 m_moveTopNavOverflowItemOnFlyoutClose = false;
@@ -4220,7 +4250,11 @@ void NavigationView::OnSelectedItemPropertyChanged(winrt::DependencyPropertyChan
         {
             const auto postSyncGeneration = m_selectionChangeGeneration;
             int postSyncIndex = GetTopLevelIndexForItem(newItem);
-            if (m_selectionChangeGeneration == postSyncGeneration &&
+            if (IsInvokedInOpenOverflowMenu(postSyncIndex))
+            {
+                m_moveTopNavOverflowItemOnFlyoutClose = true;
+            }
+            else if (m_selectionChangeGeneration == postSyncGeneration &&
                 SelectedItem() == newItem &&
                 postSyncIndex != s_itemNotFound &&
                 !m_topDataProvider.IsItemInPrimaryList(postSyncIndex))
@@ -4334,6 +4368,21 @@ void NavigationView::CloseTopNavigationViewFlyout()
             flyout.Hide();
         }
     }
+}
+
+// Returns True while the handlers for an item in the overflow menu run that was invoked there and has children. The menu stays open to show
+// the children. So if a handler selects the item or one of the children, the item moves into the bar when the menu closes.
+bool NavigationView::IsInvokedInOpenOverflowMenu(int topLevelIndex)
+{
+    if (topLevelIndex != s_itemNotFound && topLevelIndex == m_invokedOverflowParentIndex)
+    {
+        if (auto const button = m_topNavOverflowButton.get())
+        {
+            auto const flyout = button.Flyout();
+            return flyout && flyout.IsOpen();
+        }
+    }
+    return false;
 }
 
 void NavigationView::UpdateVisualState(bool useTransitions)
@@ -4751,6 +4800,12 @@ void NavigationView::PromoteOverflowItemToPrimary(
             AnimateSelectionChanged(nullptr);
         }
     };
+
+    // The bar shows the children of an item in a flyout, which is closed. So collapse the item before it moves there.
+    if (auto const container = NavigationViewItemBaseOrSettingsContentFromData(itemBeingMoved).try_as<winrt::NavigationViewItem>())
+    {
+        container.IsExpanded(false);
+    }
 
     // Re-resolve the item before indexing m_attachedData in case a prior callback mutated MenuItemsSource.
     selectedOverflowItemIndex = m_topDataProvider.IndexOf(itemBeingMoved);
