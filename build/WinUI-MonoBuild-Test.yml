@@ -35,11 +35,10 @@ parameters: # parameters are shown up in ADO UI at build queue time
   type: string
   default: ''
 - name: upstreamArtifactBuildId
-  displayName: 'Source build id for upstream Component-*-Final artifacts (defaults to sourceBuildId)'
+  displayName: 'Fallback build for upstream component packages when the product has no recorded producer'
   type: string
   default: ''
-# WinUI-PR parity knobs (the trigger only POSTs sourcePipeline + sourceBuildId, so
-# triggered runs use these defaults - matching a default standalone WinUI-PR run).
+# WinUI-PR parity knobs.
 - name: MUXFinalRelease
   type: boolean
   default: false
@@ -82,7 +81,7 @@ resources:
       type: git
       name: OneBranch.Pipelines/GovernedTemplates
       ref: refs/heads/main
-    # Shared monobuild test-contract templates (tag-back) live in OS/WinAppSDK.
+    # Shared monobuild test-contract templates (artifact sources and tag-back) live in OS/WinAppSDK.
     # The trigger stage overrides this ref to the parent monobuild's branch at
     # queue time so trigger + tag-back templates stay in lockstep.
     - repository: WinAppSDK
@@ -154,7 +153,7 @@ extends:
         internalFeedVariableGroup: WinUI-InternalFeed
         # Pull the WinUI product from the parent mono-build instead of rebuilding it.
         consumeProductFromBuildId: ${{ parameters.sourceBuildId }}
-        consumeUpstreamFromBuildId: ${{ coalesce(parameters.upstreamArtifactBuildId, parameters.sourceBuildId) }}
+        consumeUpstreamFromBuildId: ${{ parameters.upstreamArtifactBuildId }}
         consumeProductFromPipeline: $(sourcePipelineId)
         # Non-Official mono-builds sign component .nupkgs with a test certificate (NU3018).
         allowTestSignedMonoBuildPackages: ${{ ne(parameters.sourcePipeline, 'Monobuild-Official') }}
