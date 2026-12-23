@@ -3927,6 +3927,16 @@ void NavigationView::OnTopNavDataSourceChanged(winrt::NotifyCollectionChangedEve
     }
 
     m_lastSelectedItemPendingAnimationInTopNav.set(nullptr);
+
+    // An app can select the new item in its own handler of this change, before the lists and the selection model know it. HasPendingChange
+    // cannot tell that for a replaced item, because the number of items is the same.
+    if (args.Action() == winrt::NotifyCollectionChangedAction::Replace)
+    {
+        if (auto const selectedItem = SelectedItem())
+        {
+            QueueDeferredOverflowPromotion(selectedItem);
+        }
+    }
 }
 
 int NavigationView::GetNavigationViewItemCountInPrimaryList()
@@ -4108,7 +4118,15 @@ void NavigationView::OnSelectedItemPropertyChanged(winrt::DependencyPropertyChan
             }
         }
 
-        if (newItem && m_topDataProvider.HasPendingChange())
+        const bool hasPendingChange = newItem && m_topDataProvider.HasPendingChange();
+        // The size comes from the source of the app, which can select another item when it is read.
+        if (selectionOwnershipLost())
+        {
+            UnselectPrevItem(oldItem, SelectedItem());
+            return;
+        }
+
+        if (hasPendingChange)
         {
             QueueDeferredOverflowPromotion(newItem);
         }
@@ -4542,32 +4560,41 @@ void NavigationView::SetOverflowButtonVisibility(winrt::Visibility const& visibi
     }
 }
 
-bool NavigationView::IsTopNavRepeaterLayoutInProgress() const
+// Returns True while the repeater, or one with children of its items, runs its layout or processes a change of its source. Recycling a
+// container takes the source away from the repeater with its children, which that repeater does not allow then.
+static bool IsRepeaterBusy(const winrt::ItemsRepeater& repeater)
 {
-    if (m_isTopNavMeasureInProgress)
+    if (!repeater)
+    {
+        return false;
+    }
+
+    auto const repeaterImpl = winrt::get_self<ItemsRepeater>(repeater);
+    if (repeaterImpl->IsLayoutInProgress() || repeaterImpl->IsProcessingCollectionChange())
     {
         return true;
     }
 
-    if (auto const primaryRepeater = m_topNavRepeater.get())
+    auto const itemsSourceView = repeater.ItemsSourceView();
+    const int count = itemsSourceView ? itemsSourceView.Count() : 0;
+    for (int i = 0; i < count; i++)
     {
-        auto const primaryImpl = winrt::get_self<ItemsRepeater>(primaryRepeater);
-        if (primaryImpl->IsLayoutInProgress() || primaryImpl->IsProcessingCollectionChange())
+        if (auto const container = repeater.TryGetElement(i))
         {
-            return true;
-        }
-    }
-
-    if (auto const overflowRepeater = m_topNavRepeaterOverflowView.get())
-    {
-        auto const overflowImpl = winrt::get_self<ItemsRepeater>(overflowRepeater);
-        if (overflowImpl->IsLayoutInProgress() || overflowImpl->IsProcessingCollectionChange())
-        {
-            return true;
+            auto const nvi = container.try_as<winrt::NavigationViewItem>();
+            if (nvi && IsRepeaterBusy(winrt::get_self<NavigationViewItem>(nvi)->GetRepeater()))
+            {
+                return true;
+            }
         }
     }
 
     return false;
+}
+
+bool NavigationView::IsTopNavRepeaterLayoutInProgress() const
+{
+    return m_isTopNavMeasureInProgress || IsRepeaterBusy(m_topNavRepeater.get()) || IsRepeaterBusy(m_topNavRepeaterOverflowView.get());
 }
 
 void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& expectedSelectedItem)
@@ -4606,10 +4633,17 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
 
                 const auto generation = navView->m_selectionChangeGeneration;
 
-                // If the item was selected while a source change was pending, the selection model did not know it yet.
+                // If the item was selected while a source change was pending, the selection model and the container did not know it yet.
                 if (navView->m_selectionModel && !winrt::get_self<SelectionModel>(navView->m_selectionModel)->IsSelectedItem(expectedSelectedItem))
                 {
-                    navView->ChangeSelectStatusForItem(expectedSelectedItem, true /*selected*/);
+                    navView->UpdateSelectionModelSelectionForSelectedItem(expectedSelectedItem);
+                }
+                if (navView->m_selectionChangeGeneration == generation && navView->SelectedItem() == expectedSelectedItem)
+                {
+                    if (auto const container = navView->NavigationViewItemOrSettingsContentFromData(expectedSelectedItem))
+                    {
+                        container.IsSelected(true);
+                    }
                 }
 
                 if (navView->m_selectionChangeGeneration != generation ||

@@ -2929,25 +2929,137 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyOverflowItemSelectedDuringLayoutOfOpenChildFlyoutIsPromoted()
+        {
+            // The promoted item pushes the last one out of the bar. The flyout with the children of that item is open, and their repeater does
+            // not allow that its source changes while it runs its layout.
+            NavigationView navView = null;
+            NavigationViewItem parentContainer = null;
+            Category parentItem = null;
+            bool isSelected = false;
+            bool hasLeftDuringLayout = false;
+            var items = new ObservableCollection<Category>(Enumerable.Range(0, 10).Select(i => NewCategory($"Menu item {i}", NewCategory($"Child of {i}"))));
+            navView = SetupDataBoundNavigationView(items, NavigationViewPaneDisplayMode.Top, 560);
+
+            // An item only moves at once if its width is known, so let the last one be in the bar once.
+            RunOnUIThread.Execute(() => navView.SelectedItem = items[9]);
+            DrainLowPriorityDispatcherQueue();
+            RunOnUIThread.Execute(() =>
+            {
+                navView.SelectedItem = items[0];
+                navView.Width = 460;
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(navView.ContainerFromMenuItem(items[9]), "Precondition: the last item is in overflow.");
+                parentItem = items.Last(item => navView.ContainerFromMenuItem(item) != null);
+                parentContainer = (NavigationViewItem)navView.ContainerFromMenuItem(parentItem);
+                parentContainer.IsExpanded = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var flyout = Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase.GetAttachedFlyout((FrameworkElement)VisualTreeUtils.FindVisualChildByName(parentContainer, "NVIRootGrid")) as Flyout;
+                Verify.IsTrue(flyout.IsOpen, "Precondition: the flyout with the children is open.");
+                var childRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(flyout.Content, "NavigationViewItemMenuItemsHost");
+                childRepeater.ElementPrepared += (_, _) =>
+                {
+                    if (!isSelected)
+                    {
+                        isSelected = true;
+                        navView.SelectedItem = items[9];
+                        hasLeftDuringLayout = navView.ContainerFromMenuItem(parentItem) == null;
+                    }
+                };
+                parentItem.Children.Add(NewCategory("New child"));
+                childRepeater.UpdateLayout();
+                Verify.IsTrue(isSelected, "Precondition: the new child was prepared.");
+                Verify.IsFalse(hasLeftDuringLayout, "No item may leave the bar while the repeater runs its layout.");
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                Verify.AreEqual(items[9], navView.SelectedItem);
+                Verify.AreEqual(true, (navView.ContainerFromMenuItem(items[9]) as NavigationViewItem)?.IsSelected, "The selected item must be in the bar.");
+                Verify.IsNull(navView.ContainerFromMenuItem(parentItem), "Precondition: the item with the open flyout had to leave the bar.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifySelectionRedirectedByItemsSourceCountWins()
+        {
+            NavigationView navView = null;
+            RedirectingItemsSource source = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                source = new RedirectingItemsSource(new object[] { "Item 1", "Item 2", "Item 3" });
+                navView = new NavigationView
+                {
+                    MenuItemsSource = source,
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    Width = 800,
+                    Height = 200
+                };
+                Content = navView;
+                Content.UpdateLayout();
+                navView.SelectedItem = "Item 1";
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                source.OnCount = () => navView.SelectedItem = "Item 3";
+                navView.SelectedItem = "Item 2";
+                Verify.IsNull(source.OnCount, "Precondition: the size of the source was read.");
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("Item 3", navView.SelectedItem);
+                foreach (var item in new[] { "Item 1", "Item 2", "Item 3" })
+                {
+                    Verify.AreEqual(item == "Item 3", (navView.ContainerFromMenuItem(item) as NavigationViewItem)?.IsSelected, $"IsSelected of {item}.");
+                }
+            });
+        }
+
+        [TestMethod]
         public void VerifyNewItemSelectedByEarlierCollectionChangedHandlerIsSelected()
         {
             foreach (bool isNavigationViewItem in new[] { false, true })
             {
                 // With 3 items, the new one fits into the bar. With 10, it has to move there from the overflow menu.
-                VerifyNewItemSelectedByEarlierCollectionChangedHandler(isNavigationViewItem, itemCount: 3, replace: false);
-                VerifyNewItemSelectedByEarlierCollectionChangedHandler(isNavigationViewItem, itemCount: 10, replace: false);
-                VerifyNewItemSelectedByEarlierCollectionChangedHandler(isNavigationViewItem, itemCount: 10, replace: true);
+                foreach (int itemCount in new[] { 3, 10 })
+                {
+                    foreach (bool replace in new[] { false, true })
+                    {
+                        foreach (bool selectBefore in new[] { false, true })
+                        {
+                            VerifyNewItemSelectedByEarlierCollectionChangedHandler(isNavigationViewItem, itemCount, replace, selectBefore);
+                        }
+                    }
+                }
             }
         }
 
         // The handler of the app is registered first, so it selects the new item before NavigationView and the selection model know it.
-        // A NavigationViewItem is its own container, so its IsSelected is true before the selection model has it.
-        private void VerifyNewItemSelectedByEarlierCollectionChangedHandler(bool isNavigationViewItem, int itemCount, bool replace)
+        // A NavigationViewItem is its own container, so its IsSelected is true before the selection model has it. If another item was selected
+        // before, the selection model already listens to the source, and removes the replaced item from the selection.
+        private void VerifyNewItemSelectedByEarlierCollectionChangedHandler(bool isNavigationViewItem, int itemCount, bool replace, bool selectBefore)
         {
-            Log.Comment($"isNavigationViewItem={isNavigationViewItem}, itemCount={itemCount}, replace={replace}");
+            Log.Comment($"isNavigationViewItem={isNavigationViewItem}, itemCount={itemCount}, replace={replace}, selectBefore={selectBefore}");
             NavigationView navView = null;
             object newItem = null;
             var items = new ObservableCollection<object>();
+            var selectedItems = new List<object>();
             var loaded = new ManualResetEvent(false);
 
             RunOnUIThread.Execute(() =>
@@ -2972,9 +3084,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
             Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
 
+            if (selectBefore)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    navView.SelectedItem = items[0];
+                    Content.UpdateLayout();
+                });
+                DrainLowPriorityDispatcherQueue();
+            }
+
             RunOnUIThread.Execute(() =>
             {
                 Verify.AreEqual(itemCount == 3, GetBarContainer(items[itemCount - 1]) != null, "Precondition: only 3 items fit into the bar.");
+                navView.SelectionChanged += (_, args) => selectedItems.Add(args.SelectedItem);
                 newItem = CreateItem("New item");
                 if (replace)
                 {
@@ -3000,6 +3123,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     {
                         Verify.AreEqual(item == newItem, container.IsSelected, $"IsSelected of {container.Content}.");
                     }
+                }
+                Verify.AreEqual(1, selectedItems.Count, "SelectionChanged must be raised once.");
+                Verify.AreEqual(newItem, selectedItems.LastOrDefault());
+                if (!isNavigationViewItem)
+                {
+                    var indicator = VisualTreeUtils.FindVisualChildByName(newContainer, "SelectionIndicator") as Rectangle;
+                    Verify.IsTrue(indicator?.Opacity > 0, "The new item must have the selection indicator.");
                 }
 
                 // This clears SelectedItem only if the selection model has the new item by now.
@@ -11551,11 +11681,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() => Verify.AreEqual(next, navView.SelectedItem));
         }
 
-        // A MenuItemsSource whose IndexOf can select another item once, the way an app's items source might.
+        // A MenuItemsSource whose IndexOf or Count can select another item once, the way an app's items source might.
         private sealed class RedirectingItemsSource : IList<object>
         {
             private readonly List<object> m_items;
             public Action OnIndexOf { get; set; }
+            public Action OnCount { get; set; }
 
             public RedirectingItemsSource(IEnumerable<object> items) { m_items = new List<object>(items); }
 
@@ -11567,8 +11698,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 return m_items.IndexOf(item);
             }
 
+            public int Count
+            {
+                get
+                {
+                    var onCount = OnCount;
+                    OnCount = null;
+                    onCount?.Invoke();
+                    return m_items.Count;
+                }
+            }
+
             public object this[int index] { get => m_items[index]; set => m_items[index] = value; }
-            public int Count => m_items.Count;
             public bool IsReadOnly => false;
             public void Add(object item) => m_items.Add(item);
             public void Clear() => m_items.Clear();
