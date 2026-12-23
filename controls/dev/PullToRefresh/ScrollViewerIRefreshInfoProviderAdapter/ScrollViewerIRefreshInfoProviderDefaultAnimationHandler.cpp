@@ -7,6 +7,7 @@
 #include "TreeViewNode.h"
 #include "VectorChangedEventArgs.h"
 #include "ScrollViewerIRefreshInfoProviderAdapter.h"
+#include "RefreshVisualizer.h"
 #include "PTRTracing.h"
 
 #define REFRESH_ANIMATION_DURATION 100ms
@@ -111,6 +112,18 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::InteractionTracker
         m_infoProviderVisual.Offset(winrt::float3(0.0f));
         m_refreshVisualizerVisual.Properties().InsertVector3(L"Translation", { 0.0f, 0.0f, 0.0f });
         m_infoProviderVisual.Properties().InsertVector3(L"Translation", { 0.0f, 0.0f, 0.0f });
+
+        // While a refresh is running, following the tracker (which is at rest) would hide the visualizer. The tracker is
+        // followed again when the refresh-completed animation has finished.
+        const auto visualizer = m_refreshVisualizer.get().try_as<winrt::RefreshVisualizer>();
+        if (visualizer && visualizer.State() == winrt::RefreshVisualizerState::Refreshing)
+        {
+            if (const auto visualizerInfoProvider = visualizer.as<winrt::IRefreshVisualizerPrivate>().InfoProvider())
+            {
+                HoldRefreshingPosition(visualizerInfoProvider.ExecutionRatio());
+                return;
+            }
+        }
 
         winrt::hstring animatedProperty = getAnimatedPropertyName();
 
@@ -268,6 +281,27 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::RefreshCompletedBa
     PTR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
     m_refreshCompletedScopedBatch.Completed(m_compositionScopedBatchCompletedEventToken);
     InteractionTrackerAnimation(m_refreshVisualizer.get(), m_infoProvider.get(), m_interactionTracker);
+}
+
+// Places the visualizer and the content where RefreshRequestedAnimation moves them. These are expressions because the visual
+// does not have its new size yet when the visualizer raises SizeChanged.
+void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::HoldRefreshingPosition(double executionRatio)
+{
+    const bool isFar = m_refreshPullDirection == winrt::RefreshPullDirection::BottomToTop || m_refreshPullDirection == winrt::RefreshPullDirection::RightToLeft;
+    const float sign = isFar ? -1.0f : 1.0f;
+    const winrt::hstring animatedProperty = getAnimatedPropertyName();
+
+    const auto holdAt = [&](const winrt::Visual& visual, float ratio)
+    {
+        const auto animation = m_compositor.CreateExpressionAnimation(
+            IsOrientationVertical() ? L"refreshVisualizerVisual.Size.Y * ratio" : L"refreshVisualizerVisual.Size.X * ratio");
+        animation.SetReferenceParameter(L"refreshVisualizerVisual", m_refreshVisualizerVisual);
+        animation.SetScalarParameter(L"ratio", ratio);
+        visual.StartAnimation(animatedProperty, animation);
+    };
+
+    holdAt(m_refreshVisualizerVisual, -sign * (1 - (float)executionRatio));
+    holdAt(m_infoProviderVisual, sign * (float)executionRatio);
 }
 
 bool ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::IsOrientationVertical()

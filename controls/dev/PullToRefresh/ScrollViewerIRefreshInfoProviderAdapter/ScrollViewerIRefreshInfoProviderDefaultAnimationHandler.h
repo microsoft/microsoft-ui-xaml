@@ -23,6 +23,7 @@ private:
     //PrivateHelpers
     void ValidateAndStoreParameters(const winrt::UIElement& refreshVisualizer, const winrt::UIElement& infoProvider, const winrt::InteractionTracker& interactionTracker);
     void RefreshCompletedBatchCompleted(const winrt::IInspectable& sender, const winrt::CompositionBatchCompletedEventArgs& args);
+    void HoldRefreshingPosition(double executionRatio);
     winrt::hstring getAnimatedPropertyName();
 
     bool IsOrientationVertical();
