@@ -18,6 +18,9 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
             TEST_METHOD_PROPERTY(L"TestPass:MaxOSVer", L"22621")
         END_TEST_METHOD()
 
+        TEST_METHOD(Test_WeakReferenceFailedResolveKeepsRefCount)
+        TEST_METHOD(Test_WeakReferenceFailedResolveReleasesLastReference)
+
         TEST_METHOD(Test_WeakReferenceParallelAddReference)
         TEST_METHOD(Test_WeakReferenceParallelRelease)
         TEST_METHOD(Test_WeakReferenceParallelReleaseWithFinalRelease)
