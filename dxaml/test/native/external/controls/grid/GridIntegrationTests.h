@@ -162,6 +162,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a RowDefinition/ColumnDefinition can be constructed by assigning Height/Width using content property syntax.")
         END_TEST_METHOD();
 
+        BEGIN_TEST_METHOD(VerifyShowGridLinesPropertyAndResources)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Grid.ShowGridLines defaults, XAML markup, StaticResource/ThemeResource, runtime toggling, and rendering.")
+        END_TEST_METHOD();
+
+        BEGIN_TEST_METHOD(VerifyDefinitionOffset)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates ColumnDefinition.Offset and RowDefinition.Offset before and after Grid layout.")
+        END_TEST_METHOD();
+
+        BEGIN_TEST_METHOD(VerifySharedSizeGroupValidation)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates SharedSizeGroup naming rules and error handling in code and XAML.")
+        END_TEST_METHOD();
+
+        BEGIN_TEST_METHOD(VerifySharedSizeGroupAcrossGridsInScope)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Grid.IsSharedSizeScope and SharedSizeGroup alignment across sibling Grids, dynamic updates, and scope toggling.")
+        END_TEST_METHOD();
+
+        BEGIN_TEST_METHOD(VerifySharedSizeGroupStarAndPixelRules)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates WPF parity rules for Star/Pixel shared definitions, nested scopes, and tree removal.")
+        END_TEST_METHOD();
+
+        BEGIN_TEST_METHOD(VerifySharedSizeGroupInItemsControlDataTemplate)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates SharedSizeGroup alignment across Grids instantiated by an ItemsControl DataTemplate (#7166).")
+        END_TEST_METHOD();
+
     private:
         static const double s_rectSize;
         static const double s_gridSize;

@@ -37,6 +37,12 @@ void CDefinitionCollectionBase::OnCollectionChanged()
 {
     IFC_RETURN(CDOCollection::OnAddToCollection(pDO));
 
+    auto gridOwner = do_pointer_cast<CGrid>(GetOwner());
+    if (gridOwner && pDO)
+    {
+        static_cast<CDefinitionBase*>(pDO)->SyncSharedSizeState(gridOwner->FindEnclosingSharedSizeScope());
+    }
+
     OnCollectionChanged();
 
     return S_OK;
@@ -51,6 +57,11 @@ void CDefinitionCollectionBase::OnCollectionChanged()
 //------------------------------------------------------------------------
  _Check_return_ HRESULT CDefinitionCollectionBase::OnRemoveFromCollection(_In_ CDependencyObject *pDO, _In_ INT32 previousIndex)
 {
+    if (pDO)
+    {
+        static_cast<CDefinitionBase*>(pDO)->DetachSharedSizeState();
+    }
+
     IFC_RETURN(CDOCollection::OnRemoveFromCollection(pDO, previousIndex));
     
     OnCollectionChanged();
@@ -68,6 +79,14 @@ void CDefinitionCollectionBase::OnCollectionChanged()
 
  _Check_return_ HRESULT CDefinitionCollectionBase::OnClear()
 {
+    for (auto* item : *this)
+    {
+        if (item)
+        {
+            static_cast<CDefinitionBase*>(item)->DetachSharedSizeState();
+        }
+    }
+
     IFC_RETURN(CDOCollection::OnClear());
     
     OnCollectionChanged();

@@ -3,6 +3,10 @@
 
 #pragma once
 
+#include "GridSharedSize.h"
+
+class CGrid;
+
 // Abstract base class for Grid Row/Column Definitions.
 class CDefinitionBase : public CDependencyObject
 {
@@ -14,6 +18,10 @@ protected:
     _Check_return_ HRESULT FromString(_In_ CREATEPARAMETERS* pCreate);
 
 public:
+    ~CDefinitionBase() override;
+
+    _Check_return_ HRESULT SetValue(_In_ const SetValueParams& args) override;
+
     float GetUserSizeValue() const
     {
         return m_pUserSize.value;
@@ -22,6 +30,28 @@ public:
     DirectUI::GridUnitType GetUserSizeType() const
     {
         return (DirectUI::GridUnitType)m_pUserSize.type;
+    }
+
+    const XGRIDLENGTH& GetUserSize() const
+    {
+        return m_pUserSize;
+    }
+
+    bool IsShared() const
+    {
+        return m_sharedState != nullptr;
+    }
+
+    float GetEffectiveUserSizeValue() const
+    {
+        return m_sharedState ? m_sharedState->GetUserSize().value : m_pUserSize.value;
+    }
+
+    DirectUI::GridUnitType GetEffectiveUserSizeType() const
+    {
+        return m_sharedState
+            ? static_cast<DirectUI::GridUnitType>(m_sharedState->GetUserSize().type)
+            : static_cast<DirectUI::GridUnitType>(m_pUserSize.type);
     }
 
     float GetUserMaxSize() const
@@ -34,15 +64,60 @@ public:
         return m_eUserMinSize;
     }
 
-    float GetEffectiveMinSize() const
+    float GetRawEffectiveMinSize() const
     {
         return m_effectiveMinSize;
+    }
+
+    float GetEffectiveMinSize() const
+    {
+        float minSize = m_effectiveMinSize;
+        if (m_useSharedMinimum && m_sharedState)
+        {
+            minSize = std::max(minSize, m_sharedState->GetMinSize());
+        }
+        return minSize;
+    }
+
+    float GetMinSizeForArrange() const
+    {
+        float minSize = m_effectiveMinSize;
+        if (m_sharedState && (m_useSharedMinimum || !m_layoutWasUpdated))
+        {
+            minSize = std::max(minSize, m_sharedState->GetMinSize());
+        }
+        return minSize;
     }
 
     void SetEffectiveMinSize(float value)
     {
         m_effectiveMinSize = value;
     }
+
+    bool GetUseSharedMinimum() const
+    {
+        return m_useSharedMinimum;
+    }
+
+    void SetUseSharedMinimum(bool value)
+    {
+        m_useSharedMinimum = value;
+    }
+
+    bool GetLayoutWasUpdated() const
+    {
+        return m_layoutWasUpdated;
+    }
+
+    void SetLayoutWasUpdated(bool value)
+    {
+        m_layoutWasUpdated = value;
+    }
+
+    void OnBeforeLayout(_In_ CGrid* grid);
+    void SyncSharedSizeState(_In_opt_ const std::shared_ptr<GridSharedSizeScope>& scope);
+    void DetachSharedSizeState();
+    xstring_ptr GetSharedSizeGroup() const;
 
     float GetMeasureArrangeSize() const
     {
@@ -86,11 +161,12 @@ public:
 
     float GetPreferredSize() const
     {
+        const float minSize = GetEffectiveMinSize();
         return
             (m_effectiveUnitType != DirectUI::GridUnitType::Auto
-                && m_effectiveMinSize < m_measureArrangeSize)
+                && minSize < m_measureArrangeSize)
                 ? m_measureArrangeSize
-                : m_effectiveMinSize;
+                : minSize;
     }
 
     void UpdateEffectiveMinSize(float newValue)
@@ -105,9 +181,17 @@ public:
         _In_opt_ IInspectable* pValueOuter,
         _Out_ CValue *pResult);
 
+    _Check_return_ static HRESULT Offset(
+        _In_ CDependencyObject *pObject,
+        _In_ XUINT32 cArgs,
+        _In_reads_(cArgs) CValue *pArgs,
+        _In_opt_ IInspectable* pValueOuter,
+        _Out_ CValue *pResult);
+
 private:
 
     float GetActualSize() const;
+    float GetOffset() const;
 
 public:
     // Backing fields for public properties.
@@ -121,6 +205,9 @@ private:
     float m_sizeCache                           = 0.0f;
     float m_finalOffset                         = 0.0f;
     DirectUI::GridUnitType m_effectiveUnitType  = DirectUI::GridUnitType::Auto;
+    bool m_useSharedMinimum                     = false;
+    bool m_layoutWasUpdated                     = false;
+    std::shared_ptr<GridSharedSizeState> m_sharedState;
 };
 
 class CRowDefinition final : public CDefinitionBase
