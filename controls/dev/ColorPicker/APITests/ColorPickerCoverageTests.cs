@@ -63,6 +63,57 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             VerifyTextBoxInput(picker, "AlphaTextBox", "foo%", "0%", () => picker.Color.A, 0);
         }
 
+        // Scenario: invalid text is already in the Red text box, as an IME composition can leave it there. The test gets it in
+        //     by overruling the filter once. Then the text is changed to other text that isn't a number.
+        // Expected: removing characters works, wherever they are. Shorter text that adds other characters is rejected.
+        // Failure means: the user can't clear invalid text one character at a time, or can paste new invalid text over it.
+        [TestMethod]
+        public void VerifyInvalidTextCanOnlyBeDeleted()
+        {
+            ColorPicker picker = null;
+            bool overruleFilter = false;
+
+            RunOnUIThread.Execute(() =>
+            {
+                picker = new ColorPicker() { Color = Color.FromArgb(255, 10, 20, 30) };
+                Content = picker;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var textBox = VisualTreeUtils.FindVisualChildByName(picker, "RedTextBox") as TextBox;
+                Verify.IsNotNull(textBox, "RedTextBox");
+                if (textBox != null)
+                {
+                    // This handler runs after the one of the ColorPicker.
+                    textBox.BeforeTextChanging += (sender, args) =>
+                    {
+                        if (overruleFilter)
+                        {
+                            args.Cancel = false;
+                        }
+                    };
+                }
+
+                overruleFilter = true;
+            });
+            VerifyTextBoxInput(picker, "RedTextBox", "1abc2", "1abc2", () => picker.Color.R, 10);
+            RunOnUIThread.Execute(() => overruleFilter = false);
+
+            VerifyTextBoxInput(picker, "RedTextBox", "xy", "1abc2", () => picker.Color.R, 10); // Shorter, but new text
+            VerifyTextBoxInput(picker, "RedTextBox", "1ax2", "1abc2", () => picker.Color.R, 10); // Shorter, but adds an x
+            VerifyTextBoxInput(picker, "RedTextBox", "1abcd", "1abc2", () => picker.Color.R, 10); // Same length
+            VerifyTextBoxInput(picker, "RedTextBox", "1ac2", "1ac2", () => picker.Color.R, 10); // Removed from the middle
+            VerifyTextBoxInput(picker, "RedTextBox", "1ac", "1ac", () => picker.Color.R, 10); // Removed from the end
+            VerifyTextBoxInput(picker, "RedTextBox", "ac", "ac", () => picker.Color.R, 10); // Removed from the start
+            VerifyTextBoxInput(picker, "RedTextBox", "a", "a", () => picker.Color.R, 10);
+            VerifyTextBoxInput(picker, "RedTextBox", "", "", () => picker.Color.R, 10);
+            VerifyTextBoxInput(picker, "RedTextBox", "b", "", () => picker.Color.R, 10);
+            VerifyTextBoxInput(picker, "RedTextBox", "64", "64", () => picker.Color.R, 64);
+        }
+
         private static void VerifyTextBoxInput(ColorPicker picker, string textBoxName, string input, string expectedText, Func<byte> getChannel, byte expectedChannel)
         {
             RunOnUIThread.Execute(() =>

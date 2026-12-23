@@ -846,6 +846,19 @@ namespace
         return it == text.end() || TryParseInt(std::wstring{ text }).has_value();
     }
 
+    // True if newText is currentText with one run of characters removed and nothing added.
+    bool IsDeletion(std::wstring_view currentText, std::wstring_view newText)
+    {
+        if (newText.size() >= currentText.size())
+        {
+            return false;
+        }
+
+        // Whatever follows the common beginning has to be the end of the current text.
+        const auto afterCommonStart = std::mismatch(newText.begin(), newText.end(), currentText.begin()).first;
+        return std::equal(afterCommonStart, newText.end(), currentText.end() - (newText.end() - afterCommonStart));
+    }
+
     void RejectInvalidNumber(winrt::TextBox const& textBox, winrt::TextBoxBeforeTextChangingEventArgs const& args, bool allowTrailingPercent)
     {
         const auto newText = args.NewText();
@@ -855,9 +868,9 @@ namespace
         }
 
         // An IME composition can leave invalid text behind, because it isn't validated while it's in progress.
-        // Let the user delete that text one character at a time.
+        // Let the user delete that text one character at a time, but not replace it with other invalid text.
         const auto currentText = textBox.Text();
-        if (newText.size() < currentText.size() && !IsWholeNumberOrPrefix(currentText, allowTrailingPercent))
+        if (!IsWholeNumberOrPrefix(currentText, allowTrailingPercent) && IsDeletion(currentText, newText))
         {
             return;
         }
