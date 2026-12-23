@@ -1,4 +1,4 @@
-// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using Common;
@@ -991,6 +991,288 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // The ruler button exposes the presenter's ruler and raises IsRulerButtonCheckedChanged; the toolbar hands out one
+        // ruler object per presenter, so it is the same object each time the ruler is shown. Setting IsRulerButtonChecked
+        // from code keeps the ruler button's IsChecked in sync.
+        [TestMethod]
+        public void InkToolbarRulerButtonExposesStableRulerAndRaisesCheckedChanged()
+        {
+            InkToolbarRulerButton rulerButton = null;
+            InkCanvas canvas = null;
+            var toolbar = LoadToolbar(t =>
+            {
+                rulerButton = new InkToolbarRulerButton();
+                t.Children.Add(rulerButton);
+            }, c => canvas = c);
+            if (toolbar == null) { return; }
+
+            InkToolbarStencilButton stencil = null;
+            InkPresenter presenter = null;
+            IToggleProvider rulerToggle = null;
+            int checkedChanges = 0;
+            TypedEventHandler<InkToolbar, object> onCheckedChanged = (s, e) =>
+            {
+                checkedChanges++;
+                Verify.IsNull(e, "IsRulerButtonCheckedChanged is raised with null args (UWP parity).");
+            };
+            RunOnUIThread.Execute(() =>
+            {
+                presenter = canvas.InkPresenter;
+                stencil = toolbar.GetMenuButton(InkToolbarMenuKind.Stencil) as InkToolbarStencilButton;
+                rulerToggle = GetToggle(rulerButton);
+                Verify.IsNull(rulerButton.Ruler, "No ruler is exposed before the ruler is shown.");
+                toolbar.IsRulerButtonCheckedChanged += onCheckedChanged;
+            });
+            if (stencil == null || rulerToggle == null) { return; }
+
+            try
+            {
+                InkPresenterRuler firstRuler = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    rulerToggle.Toggle();
+                    Verify.AreEqual(1, checkedChanges, "Checking the ruler button should raise IsRulerButtonCheckedChanged.");
+                    firstRuler = rulerButton.Ruler;
+                    Verify.IsNotNull(firstRuler, "Showing the ruler should expose it on the ruler button.");
+                    Verify.AreSame(firstRuler, stencil.Ruler, "The ruler and stencil buttons should expose the same ruler.");
+                    Verify.AreEqual(global::Windows.UI.Input.Inking.InkPresenterStencilKind.Ruler, firstRuler.Kind, "The ruler should report its kind.");
+                });
+                WaitForStencilVisibility(presenter, () => rulerButton.Ruler?.IsVisible, true, "Checking the ruler button should show the ruler.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    rulerToggle.Toggle();
+                    Verify.AreEqual(2, checkedChanges, "Unchecking the ruler button should raise IsRulerButtonCheckedChanged.");
+                });
+                WaitForStencilVisibility(presenter, () => firstRuler.IsVisible, false, "Unchecking the ruler button should hide the ruler.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    toolbar.IsRulerButtonChecked = true;
+                    Verify.AreEqual(true, rulerButton.IsChecked, "Setting IsRulerButtonChecked should check the ruler button.");
+                    Verify.AreEqual(3, checkedChanges, "Setting IsRulerButtonChecked should raise IsRulerButtonCheckedChanged.");
+                    Verify.AreSame(firstRuler, rulerButton.Ruler, "Showing the ruler again should expose the same ruler object.");
+                    Verify.AreSame(firstRuler, stencil.Ruler, "The stencil button should expose the same ruler object again.");
+                });
+                WaitForStencilVisibility(presenter, () => firstRuler.IsVisible, true, "Setting IsRulerButtonChecked should show the ruler.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    toolbar.IsRulerButtonChecked = false;
+                    Verify.AreEqual(false, rulerButton.IsChecked, "Clearing IsRulerButtonChecked should uncheck the ruler button.");
+                    Verify.AreEqual(4, checkedChanges, "Clearing IsRulerButtonChecked should raise IsRulerButtonCheckedChanged.");
+                });
+                WaitForStencilVisibility(presenter, () => firstRuler.IsVisible, false, "Clearing IsRulerButtonChecked should hide the ruler.");
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => toolbar.IsRulerButtonCheckedChanged -= onCheckedChanged);
+            }
+        }
+
+        // A ruler shown by the app (an InkPresenterRuler it constructs) is the presenter's one ruler: the toolbar's ruler
+        // fronts the same stencil, and the ruler button reflects it when the toolbar is retargeted to that presenter. A
+        // ruler toggle that is checked shows the ruler on the new target rather than staying checked with no ruler.
+        [TestMethod]
+        public void InkToolbarRulerButtonFollowsAppRulerAcrossRetarget()
+        {
+            InkToolbarRulerButton rulerButton = null;
+            InkCanvas canvasA = null;
+            var toolbar = LoadToolbar(t =>
+            {
+                rulerButton = new InkToolbarRulerButton();
+                t.Children.Add(rulerButton);
+            }, c => canvasA = c);
+            if (toolbar == null) { return; }
+
+            InkCanvas canvasB = null;
+            InkPresenter presenterA = null, presenterB = null;
+            InkPresenterRuler appRuler = null;
+            RunOnUIThread.Execute(() =>
+            {
+                canvasB = new InkCanvas { Width = 400, Height = 200 };
+                (canvasA.Parent as Panel)?.Children.Add(canvasB);
+                Content.UpdateLayout();
+                presenterA = canvasA.InkPresenter;
+                presenterB = canvasB.InkPresenter;
+            });
+            IdleSynchronizer.Wait();
+            if (presenterA == null || presenterB == null) { return; }
+
+            RunOnUIThread.Execute(() =>
+            {
+                // The app shows a ruler on canvas B itself.
+                appRuler = new InkPresenterRuler(presenterB);
+                appRuler.Length = 321;
+                appRuler.IsVisible = true;
+
+                toolbar.TargetInkCanvas = canvasB;
+                Verify.IsTrue(toolbar.IsRulerButtonChecked, "Retargeting to a presenter showing a ruler should check the ruler button.");
+                Verify.AreEqual(true, rulerButton.IsChecked, "The ruler button should be checked.");
+                Verify.IsNotNull(rulerButton.Ruler, "The ruler button should expose the presenter's ruler.");
+                Verify.AreEqual(321.0, rulerButton.Ruler.Length, "The toolbar's ruler and the app's ruler should front the same stencil.");
+            });
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Back to canvas A, which has no ruler: the checked ruler button shows one there.
+                toolbar.TargetInkCanvas = canvasA;
+                Verify.IsTrue(toolbar.IsRulerButtonChecked, "The ruler button should stay checked after retargeting.");
+                Verify.IsNotNull(rulerButton.Ruler, "A checked ruler button should expose the ruler on the new target.");
+            });
+            WaitForStencilVisibility(presenterA, () => rulerButton.Ruler?.IsVisible, true, "A checked ruler button should show the ruler on the new target.");
+
+            RunOnUIThread.Execute(() => toolbar.IsRulerButtonChecked = false);
+            WaitForStencilVisibility(presenterA, () => rulerButton.Ruler?.IsVisible, false, "Unchecking the ruler button should hide the ruler.");
+        }
+
+        // Retargeting from a canvas showing a stencil to another canvas showing one: the stencil button is already checked,
+        // so the toolbar has to show the new presenter's stencil itself and expose it rather than leave Ruler / Protractor
+        // null.
+        [TestMethod]
+        public void InkToolbarStencilButtonExposesStencilWhenRetargetingBetweenShownStencils()
+        {
+            InkCanvas canvasA = null;
+            var toolbar = LoadToolbar(null, c => canvasA = c);
+            if (toolbar == null) { return; }
+
+            var dropDown = GetStencilDropDown(toolbar);
+            if (dropDown == null) { return; }
+            var stencil = dropDown.Stencil;
+
+            InkCanvas canvasB = null;
+            InkPresenter presenterA = null, presenterB = null;
+            RunOnUIThread.Execute(() =>
+            {
+                canvasB = new InkCanvas { Width = 400, Height = 200 };
+                (canvasA.Parent as Panel)?.Children.Add(canvasB);
+                Content.UpdateLayout();
+                presenterA = canvasA.InkPresenter;
+                presenterB = canvasB.InkPresenter;
+            });
+            IdleSynchronizer.Wait();
+            if (presenterA == null || presenterB == null) { return; }
+
+            RunOnUIThread.Execute(() => toolbar.IsStencilButtonChecked = true);
+            WaitForStencilVisibility(presenterA, () => stencil.Ruler?.IsVisible, true, "The ruler should be shown on canvas A.");
+
+            RunOnUIThread.Execute(() =>
+            {
+                // The app shows a protractor on canvas B itself.
+                var appProtractor = new InkPresenterProtractor(presenterB);
+                appProtractor.Radius = 123;
+                appProtractor.IsVisible = true;
+
+                toolbar.TargetInkCanvas = canvasB;
+                Verify.IsTrue(toolbar.IsStencilButtonChecked, "The stencil button should stay on for the protractor on canvas B.");
+                Verify.AreEqual(true, stencil.IsChecked, "The stencil button should stay checked.");
+                Verify.AreEqual(InkToolbarStencilKind.Protractor, stencil.SelectedStencil, "The shown protractor should be the selected stencil.");
+                Verify.IsNotNull(stencil.Protractor, "The stencil button should expose canvas B's protractor.");
+                Verify.AreEqual(123.0, stencil.Protractor.Radius, "The exposed protractor should front canvas B's protractor.");
+                Verify.IsNull(stencil.Ruler, "Canvas A's ruler should no longer be exposed.");
+            });
+            WaitForStencilVisibility(presenterB, () => stencil.Protractor?.IsVisible, true, "Canvas B's protractor should stay shown.");
+        }
+
+        // App-constructed stencil mirrors (UWP: new InkPresenterRuler(inkCanvas.InkPresenter)) round-trip their properties,
+        // and every instance for a presenter fronts that presenter's one OS stencil.
+        [TestMethod]
+        public void AppConstructedStencilMirrorsShareThePresentersStencil()
+        {
+            InkCanvas canvas = null;
+            var toolbar = LoadToolbar(null, c => canvas = c);
+            if (toolbar == null) { return; }
+
+            InkPresenter presenter = null;
+            InkPresenterRuler rulerA = null;
+            InkPresenterProtractor protractorA = null;
+            RunOnUIThread.Execute(() =>
+            {
+                presenter = canvas.InkPresenter;
+                rulerA = new InkPresenterRuler(presenter);
+                var rulerB = new InkPresenterRuler(presenter);
+                Verify.AreEqual(global::Windows.UI.Input.Inking.InkPresenterStencilKind.Ruler, rulerA.Kind, "The ruler should report its kind.");
+                rulerA.Length = 500;
+                rulerA.Width = 120;
+                rulerA.AreTickMarksVisible = false;
+                Verify.AreEqual(500.0, rulerA.Length, "Length should round-trip.");
+                Verify.AreEqual(120.0, rulerA.Width, "Width should round-trip.");
+                Verify.AreEqual(500.0, rulerB.Length, "A second ruler for the presenter should see the same Length.");
+                Verify.AreEqual(120.0, rulerB.Width, "A second ruler for the presenter should see the same Width.");
+                Verify.IsFalse(rulerB.AreTickMarksVisible, "A second ruler for the presenter should see the same tick marks setting.");
+                rulerA.AreTickMarksVisible = true;
+                rulerB.IsVisible = true;
+
+                protractorA = new InkPresenterProtractor(presenter);
+                var protractorB = new InkPresenterProtractor(presenter);
+                Verify.AreEqual(global::Windows.UI.Input.Inking.InkPresenterStencilKind.Protractor, protractorA.Kind, "The protractor should report its kind.");
+                var accent = global::Windows.UI.Color.FromArgb(0xFF, 0x20, 0x60, 0xA0);
+                protractorA.Radius = 200;
+                protractorA.AreRaysVisible = !protractorA.AreRaysVisible;
+                protractorA.AccentColor = accent;
+                Verify.AreEqual(200.0, protractorA.Radius, "Radius should round-trip.");
+                Verify.AreEqual(200.0, protractorB.Radius, "A second protractor for the presenter should see the same Radius.");
+                Verify.AreEqual(protractorA.AreRaysVisible, protractorB.AreRaysVisible, "A second protractor for the presenter should see the same rays setting.");
+                Verify.AreEqual(accent, protractorB.AccentColor, "A second protractor for the presenter should see the same AccentColor.");
+            });
+            WaitForStencilVisibility(presenter, () => rulerA.IsVisible, true, "Showing the ruler through one instance should show it through every instance.");
+
+            RunOnUIThread.Execute(() => rulerA.IsVisible = false);
+            WaitForStencilVisibility(presenter, () => rulerA.IsVisible, false, "Hiding the ruler should hide it.");
+        }
+
+        // An InkToolbarCustomPenButton's drawing attributes come from its InkToolbarCustomPen's CreateInkDrawingAttributesCore
+        // override. If the override switches the active tool, the attributes of the new tool win.
+        [TestMethod]
+        public void InkToolbarCustomPenOverrideSuppliesDrawingAttributes()
+        {
+            InkToolbarCustomPenButton customButton = null;
+            OverridingCustomPen customPen = null;
+            var toolbar = LoadToolbar(t =>
+            {
+                customPen = new OverridingCustomPen();
+                customButton = new InkToolbarCustomPenButton { CustomPen = customPen };
+                t.Children.Add(customButton);
+            });
+            if (toolbar == null) { return; }
+
+            RunOnUIThread.Execute(() =>
+            {
+                toolbar.ActiveTool = customButton;
+                Verify.IsTrue(customPen.CallCount > 0, "Activating the custom pen should call CreateInkDrawingAttributesCore.");
+                Verify.AreEqual(OverridingCustomPen.InkColor, toolbar.InkDrawingAttributes.Color, "The override's color should be used.");
+                Verify.AreEqual(OverridingCustomPen.InkSize, toolbar.InkDrawingAttributes.Size.Width, "The override's size should be used.");
+
+                // The override switches to the ballpoint pen: the ballpoint pen's attributes must not be overwritten.
+                var ballpoint = toolbar.GetToolButton(InkToolbarTool.BallpointPen);
+                toolbar.ActiveTool = ballpoint;
+                customPen.SwitchTo = () => toolbar.ActiveTool = ballpoint;
+                toolbar.ActiveTool = customButton;
+                Verify.AreSame(ballpoint, toolbar.ActiveTool, "The override should have switched to the ballpoint pen.");
+                Verify.AreNotEqual(OverridingCustomPen.InkColor, toolbar.InkDrawingAttributes.Color,
+                    "Attributes built for a tool that is no longer active should be discarded.");
+            });
+        }
+
+        private sealed class OverridingCustomPen : InkToolbarCustomPen
+        {
+            public static readonly global::Windows.UI.Color InkColor = global::Windows.UI.Color.FromArgb(0xFF, 0x12, 0x34, 0x56);
+            public const double InkSize = 17;
+            public int CallCount;
+            public Action SwitchTo;
+
+            protected override global::Windows.UI.Input.Inking.InkDrawingAttributes CreateInkDrawingAttributesCore(Brush brush, double strokeWidth)
+            {
+                CallCount++;
+                var switchTo = SwitchTo;
+                SwitchTo = null;
+                switchTo?.Invoke();
+                var attributes = new global::Windows.UI.Input.Inking.InkDrawingAttributes { Color = InkColor };
+                attributes.Size = new Size(InkSize, InkSize);
+                return attributes;
+            }
+        }
+
         // Changing the active tool closes open dropdowns; checking an inactive tool button activates it; an app tool turns
         // inking off on the target canvas and a pen turns it on again.
         [TestMethod]
@@ -1505,6 +1787,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     if (!on) { return; }
                 }
                 IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() => MUXControlsTestApp.App.CurrentWindow.Activate());
+                IdleSynchronizer.Wait();
 
                 RunHighContrastPenDropDownChecks();
             }
@@ -1598,7 +1882,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static void VerifyHighContrastPenPalette(Flyout flyout, IExpandCollapseProvider dropDown, uint[] originals,
             InkHighContrastAdjustment adjustment, string step)
         {
-            RunAndWaitForFlyout(flyout, true, $"{step}: the pen dropdown", () => dropDown.Expand());
+            // Toggling Windows high contrast can briefly deactivate the test window, causing a newly opened flyout to
+            // light-dismiss immediately. Re-activate and retry opening before inspecting the palette.
+            bool opened = false;
+            for (int attempt = 0; attempt < 3 && !opened; attempt++)
+            {
+                RunOnUIThread.Execute(() => MUXControlsTestApp.App.CurrentWindow.Activate());
+                IdleSynchronizer.Wait();
+                opened = TryOpenFlyout(flyout, () => dropDown.Expand());
+            }
+            Verify.IsTrue(opened, $"{step}: the pen dropdown should open.");
+            if (!opened) { return; }
+
             RunOnUIThread.Execute(() =>
             {
                 var palette = FindNamed(flyout.Content, "PenColorPalette") as ItemsControl;
@@ -1636,7 +1931,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(expected[i], actual[i] ?? 0u, $"{step}: high-contrast palette color {i} (ARGB).");
                 }
             });
-            RunAndWaitForFlyout(flyout, false, $"{step}: the pen dropdown", () => dropDown.Collapse());
+            CloseFlyoutIfOpen(flyout, $"{step}: the pen dropdown", () => dropDown.Collapse());
         }
 
         private static uint ToArgb(WinColor c)
@@ -1829,7 +2124,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 IdleSynchronizer.Wait();
 
                 // Move to canvas B while only the protractor shows.
-                global::Windows.UI.Input.Inking.InkPresenterProtractor protractorA = null;
+                InkPresenterProtractor protractorA = null;
                 RunOnUIThread.Execute(() =>
                 {
                     protractorA = stencil.Protractor;
@@ -1851,7 +2146,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsNotNull(stencil.Ruler, "Turning the stencil on should create the ruler on canvas B.");
                 });
                 WaitForStencilVisibility(presenterB, () => stencil.Ruler?.IsVisible, true, "The ruler should be shown on canvas B.");
-                global::Windows.UI.Input.Inking.InkPresenterRuler rulerB = null;
+                InkPresenterRuler rulerB = null;
                 RunOnUIThread.Execute(() =>
                 {
                     rulerB = stencil.Ruler;
@@ -1915,6 +2210,72 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsTrue(loaded, "The InkToolbar should raise Loaded.");
             IdleSynchronizer.Wait();
             return loaded ? toolbar : null;
+        }
+
+        // Runs uiAction on the UI thread and returns whether the flyout raised Opened and remained open.
+        private static bool TryOpenFlyout(FlyoutBase flyout, Action uiAction)
+        {
+            bool opened = false;
+            using (var raised = new ManualResetEvent(false))
+            {
+                EventHandler<object> handler = (s, e) => raised.Set();
+                RunOnUIThread.Execute(() => flyout.Opened += handler);
+                try
+                {
+                    RunOnUIThread.Execute(uiAction);
+                    opened = raised.WaitOne(DefaultWaitTimeInMS);
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => flyout.Opened -= handler);
+                }
+            }
+            IdleSynchronizer.Wait();
+            if (opened)
+            {
+                RunOnUIThread.Execute(() => opened = flyout.IsOpen);
+            }
+            return opened;
+        }
+
+        // Closes flyout on the UI thread when still open and waits for Closed, eliminating the TOCTOU window between
+        // checking IsOpen and subscribing to Closed while still waiting for Flyout.Closed when the flyout was open.
+        private static void CloseFlyoutIfOpen(FlyoutBase flyout, string description, Action uiAction)
+        {
+            bool subscribed = false;
+            bool wasOpen = false;
+            using (var closed = new ManualResetEvent(false))
+            {
+                EventHandler<object> handler = (s, e) => closed.Set();
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (!flyout.IsOpen)
+                        {
+                            return;
+                        }
+                        wasOpen = true;
+                        flyout.Closed += handler;
+                        subscribed = true;
+                        uiAction();
+                    });
+                    if (wasOpen && !closed.WaitOne(DefaultWaitTimeInMS))
+                    {
+                        bool stillOpen = true;
+                        RunOnUIThread.Execute(() => stillOpen = flyout.IsOpen);
+                        Verify.IsFalse(stillOpen, $"{description} should close.");
+                    }
+                }
+                finally
+                {
+                    if (subscribed)
+                    {
+                        RunOnUIThread.Execute(() => flyout.Closed -= handler);
+                    }
+                }
+            }
+            IdleSynchronizer.Wait();
         }
 
         // Runs uiAction on the UI thread and waits (bounded) for the flyout to raise Opened or Closed.

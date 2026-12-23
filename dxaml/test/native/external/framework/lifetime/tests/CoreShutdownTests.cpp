@@ -9,6 +9,8 @@
 #include <SafeEventRegistration.h>
 #include <TestEvent.h>
 #include <wrl.h>
+#include <Microsoft.UI.Xaml.h>
+#include <HostingCoverageXamlTestHooks.h>
 #include "..\..\FrameworkTestHelpers.h"
 #if defined(MUX_TIP_REAL)
 #define wil_details_GetKernelBaseModuleHandle() GetModuleHandleW(L"kernelbase.dll")
@@ -375,6 +377,483 @@ void CoreShutdownTests::DisconnectedDependencyObjectHasNoDispatcher()
 
     // Release the element deliberately off the UI thread, after the core is gone.
     preservedElement = nullptr;
+}
+
+void CoreShutdownTests::EventSourceRevokeDuringPeerTeardown()
+{
+    struct TeardownRevokeCounts
+    {
+        bool revoked = false;
+        HRESULT removeHr = E_FAIL;
+        HRESULT reentrantAddHr = E_FAIL;
+        UINT32 addsBeforeRevoke = 0;
+        UINT32 removesBeforeRevoke = 0;
+        UINT32 addsAfterRemove = 0;
+        UINT32 removesAfterRemove = 0;
+        UINT32 addsAfterReentrantAdd = 0;
+        UINT32 removesAfterReentrantAdd = 0;
+    };
+
+    class TeardownEventRevoker final : public WRL::RuntimeClass<IInspectable>
+    {
+        InspectableClass(L"LifetimeTests.TeardownEventRevoker", BaseTrust);
+    public:
+        explicit TeardownEventRevoker(std::function<void()> onTeardown)
+            : m_onTeardown(std::move(onTeardown))
+        {
+        }
+
+        ~TeardownEventRevoker()
+        {
+            // Runs synchronously inside DependencyObject::DisconnectFrameworkPeerCore -> ClearPeerReferences
+            // after all event sources have already called Disconnect() and while m_pDO is still non-null.
+            if (m_onTeardown)
+            {
+                m_onTeardown();
+            }
+        }
+
+    private:
+        std::function<void()> m_onTeardown;
+    };
+
+    TestServices::WindowHelper->InitializeXaml();
+    auto shutdownGuard = wil::scope_exit([]
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+    });
+    auto themeResetGuard = wil::scope_exit([]
+    {
+        try
+        {
+            RunOnUIThread([]
+            {
+                TestServices::ThemingHelper->UnsetApplicationRequestedTheme();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+        catch (...)
+        {
+        }
+    });
+
+    auto verifySingleEventTeardown = [](
+        const wchar_t* label,
+        const std::function<std::function<void()>(
+            xaml_controls::Border^,
+            HostingCoverageXamlTestHooks::IXamlTestHooks*,
+            const std::shared_ptr<TeardownRevokeCounts>&)>& attachAndBuildRevokeAction)
+    {
+        auto state = std::make_shared<TeardownRevokeCounts>();
+
+        RunOnUIThread([&]
+        {
+            auto hooks = HostingCoverageXamlTestHooks::GetForCurrentThread();
+            VERIFY_IS_NOT_NULL(hooks.Get(), label);
+            auto resetCountingTarget = wil::scope_exit([hooks]
+            {
+                if (hooks)
+                {
+                    hooks->SetCoreEventListenerCountingTarget(nullptr);
+                }
+            });
+
+            auto element = ref new xaml_controls::Border();
+            {
+                WRL::ComPtr<::ABI::Microsoft::UI::Xaml::IDependencyObject> elementDO;
+                VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(element)->QueryInterface(IID_PPV_ARGS(&elementDO)), label);
+                hooks->SetCoreEventListenerCountingTarget(elementDO.Get());
+            }
+
+            UINT32 adds = 0;
+            UINT32 removes = 0;
+            hooks->GetCoreEventListenerCounts(&adds, &removes);
+            VERIFY_ARE_EQUAL(0u, adds, label);
+            VERIFY_ARE_EQUAL(0u, removes, label);
+
+            auto revokeAction = attachAndBuildRevokeAction(element, hooks.Get(), state);
+
+            hooks->GetCoreEventListenerCounts(&adds, &removes);
+            VERIFY_ARE_EQUAL(1u, adds, label);
+            VERIFY_ARE_EQUAL(0u, removes, label);
+
+            {
+                auto revoker = WRL::Make<TeardownEventRevoker>(std::move(revokeAction));
+                VERIFY_IS_NOT_NULL(revoker.Get(), label);
+                element->Tag = reinterpret_cast<Platform::Object^>(static_cast<IInspectable*>(revoker.Get()));
+            }
+
+            // Release the sole reference to element so OnFinalRelease -> DisconnectFrameworkPeerCore ->
+            // ClearPeerReferences destroys TeardownEventRevoker synchronously while m_pDO is still non-null.
+            element = nullptr;
+
+            UINT32 addsAfterTeardown = 0;
+            UINT32 removesAfterTeardown = 0;
+            hooks->GetCoreEventListenerCounts(&addsAfterTeardown, &removesAfterTeardown);
+            hooks->SetCoreEventListenerCountingTarget(nullptr);
+
+            VERIFY_IS_TRUE(state->revoked, label);
+            VERIFY_SUCCEEDED(state->removeHr, label);
+            VERIFY_SUCCEEDED(state->reentrantAddHr, label);
+            VERIFY_ARE_EQUAL(1u, state->addsBeforeRevoke, label);
+            VERIFY_ARE_EQUAL(1u, state->removesBeforeRevoke, label);
+            VERIFY_ARE_EQUAL(1u, state->addsAfterRemove, label);
+            VERIFY_ARE_EQUAL(1u, state->removesAfterRemove, label);
+            VERIFY_ARE_EQUAL(1u, state->addsAfterReentrantAdd, label);
+            VERIFY_ARE_EQUAL(1u, state->removesAfterReentrantAdd, label);
+            VERIFY_ARE_EQUAL(1u, addsAfterTeardown, label);
+            VERIFY_ARE_EQUAL(1u, removesAfterTeardown, label);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    };
+
+    RunOnUIThread([]
+    {
+        TestServices::ThemingHelper->UnsetApplicationRequestedTheme();
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    // 1. CEventSource (ActualThemeChanged): single core disconnect, no duplicate RemoveThemeChangedListener,
+    //    and no re-entrant AddEventListener during ClearPeerReferences.
+    verifySingleEventTeardown(
+        L"ActualThemeChanged",
+        [](xaml_controls::Border^ element,
+           HostingCoverageXamlTestHooks::IXamlTestHooks* rawHooks,
+           const std::shared_ptr<TeardownRevokeCounts>& state) -> std::function<void()>
+        {
+            auto themeToken = element->ActualThemeChanged +=
+                ref new TypedEventHandler<xaml::FrameworkElement^, Object^>([](xaml::FrameworkElement^, Object^) {});
+            auto reentrantHandler =
+                ref new TypedEventHandler<xaml::FrameworkElement^, Object^>([](xaml::FrameworkElement^, Object^) {});
+
+            auto elementAsFE = safe_cast<xaml::FrameworkElement^>(element);
+            auto* rawFE = reinterpret_cast<::ABI::Microsoft::UI::Xaml::IFrameworkElement*>(elementAsFE);
+
+            WRL::ComPtr<::ABI::Windows::Foundation::ITypedEventHandler<::ABI::Microsoft::UI::Xaml::FrameworkElement*, IInspectable*>> reentrantHandlerAbi;
+            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(reentrantHandler)->QueryInterface(IID_PPV_ARGS(&reentrantHandlerAbi)));
+
+            WRL::ComPtr<HostingCoverageXamlTestHooks::IXamlTestHooks> hooks(rawHooks);
+            ::EventRegistrationToken rawToken{ themeToken.Value };
+
+            return [state, hooks, rawFE, rawToken, reentrantHandlerAbi]()
+            {
+                state->revoked = true;
+                hooks->GetCoreEventListenerCounts(&state->addsBeforeRevoke, &state->removesBeforeRevoke);
+                state->removeHr = rawFE->remove_ActualThemeChanged(rawToken);
+                hooks->GetCoreEventListenerCounts(&state->addsAfterRemove, &state->removesAfterRemove);
+                ::EventRegistrationToken reentrantToken{};
+                state->reentrantAddHr = rawFE->add_ActualThemeChanged(reentrantHandlerAbi.Get(), &reentrantToken);
+                hooks->GetCoreEventListenerCounts(&state->addsAfterReentrantAdd, &state->removesAfterReentrantAdd);
+            };
+        });
+
+    // 2. CRoutedEventSource via += / -= (GotFocus): exact 1 core removal and 0 adds during revocation.
+    verifySingleEventTeardown(
+        L"GotFocus",
+        [](xaml_controls::Border^ element,
+           HostingCoverageXamlTestHooks::IXamlTestHooks* rawHooks,
+           const std::shared_ptr<TeardownRevokeCounts>& state) -> std::function<void()>
+        {
+            auto gotFocusToken = element->GotFocus +=
+                ref new xaml::RoutedEventHandler([](Object^, xaml::RoutedEventArgs^) {});
+            auto reentrantHandler =
+                ref new xaml::RoutedEventHandler([](Object^, xaml::RoutedEventArgs^) {});
+
+            auto elementAsUIE = safe_cast<xaml::UIElement^>(element);
+            auto* rawUIE = reinterpret_cast<::ABI::Microsoft::UI::Xaml::IUIElement*>(elementAsUIE);
+
+            WRL::ComPtr<::ABI::Microsoft::UI::Xaml::IRoutedEventHandler> reentrantHandlerAbi;
+            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(reentrantHandler)->QueryInterface(IID_PPV_ARGS(&reentrantHandlerAbi)));
+
+            WRL::ComPtr<HostingCoverageXamlTestHooks::IXamlTestHooks> hooks(rawHooks);
+            ::EventRegistrationToken rawToken{ gotFocusToken.Value };
+
+            return [state, hooks, rawUIE, rawToken, reentrantHandlerAbi]()
+            {
+                state->revoked = true;
+                hooks->GetCoreEventListenerCounts(&state->addsBeforeRevoke, &state->removesBeforeRevoke);
+                state->removeHr = rawUIE->remove_GotFocus(rawToken);
+                hooks->GetCoreEventListenerCounts(&state->addsAfterRemove, &state->removesAfterRemove);
+                ::EventRegistrationToken reentrantToken{};
+                state->reentrantAddHr = rawUIE->add_GotFocus(reentrantHandlerAbi.Get(), &reentrantToken);
+                hooks->GetCoreEventListenerCounts(&state->addsAfterReentrantAdd, &state->removesAfterReentrantAdd);
+            };
+        });
+
+    // 3. CRoutedEventSource via UIElement::AddHandler / RemoveHandler (BringIntoViewRequested):
+    //    exact 1 core removal and 0 adds during revocation.
+    verifySingleEventTeardown(
+        L"BringIntoViewRequested",
+        [](xaml_controls::Border^ element,
+           HostingCoverageXamlTestHooks::IXamlTestHooks* rawHooks,
+           const std::shared_ptr<TeardownRevokeCounts>& state) -> std::function<void()>
+        {
+            auto bringIntoViewHandler =
+                ref new TypedEventHandler<xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^>([](xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^) {});
+            Platform::Object^ boxedBringIntoViewHandler = bringIntoViewHandler;
+            element->AddHandler(xaml::UIElement::BringIntoViewRequestedEvent, boxedBringIntoViewHandler, false);
+
+            auto elementAsUIE = safe_cast<xaml::UIElement^>(element);
+            auto* rawUIE = reinterpret_cast<::ABI::Microsoft::UI::Xaml::IUIElement*>(elementAsUIE);
+
+            WRL::ComPtr<::ABI::Microsoft::UI::Xaml::IRoutedEvent> bringIntoViewEventAbi;
+            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(xaml::UIElement::BringIntoViewRequestedEvent)->QueryInterface(IID_PPV_ARGS(&bringIntoViewEventAbi)));
+
+            WRL::ComPtr<IInspectable> bringIntoViewHandlerAbi(reinterpret_cast<IInspectable*>(boxedBringIntoViewHandler));
+            WRL::ComPtr<HostingCoverageXamlTestHooks::IXamlTestHooks> hooks(rawHooks);
+
+            return [state, hooks, rawUIE, bringIntoViewEventAbi, bringIntoViewHandlerAbi]()
+            {
+                state->revoked = true;
+                hooks->GetCoreEventListenerCounts(&state->addsBeforeRevoke, &state->removesBeforeRevoke);
+                state->removeHr = rawUIE->RemoveHandler(bringIntoViewEventAbi.Get(), bringIntoViewHandlerAbi.Get());
+                hooks->GetCoreEventListenerCounts(&state->addsAfterRemove, &state->removesAfterRemove);
+                state->reentrantAddHr = rawUIE->AddHandler(bringIntoViewEventAbi.Get(), bringIntoViewHandlerAbi.Get(), FALSE);
+                hooks->GetCoreEventListenerCounts(&state->addsAfterReentrantAdd, &state->removesAfterReentrantAdd);
+            };
+        });
+
+    // Exercise CCoreServices::m_elementsWithThemeChangedListener after teardown to confirm
+    // re-entrant add_ActualThemeChanged during ClearPeerReferences did not leak a dangling listener.
+    RunOnUIThread([]
+    {
+        TestServices::ThemingHelper->SetApplicationRequestedTheme(xaml::ApplicationTheme::Dark);
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    RunOnUIThread([]
+    {
+        TestServices::ThemingHelper->SetApplicationRequestedTheme(xaml::ApplicationTheme::Light);
+    });
+    TestServices::WindowHelper->WaitForIdle();
+}
+
+void CoreShutdownTests::EventSourceResubscribeAfterRemovingLastHandlerDeliversEvents()
+{
+    struct ResubscribeCounts
+    {
+        int theme1 = 0;
+        int theme2 = 0;
+        int routed1 = 0;
+        int routed2 = 0;
+        int directRouted1 = 0;
+        int directRouted2 = 0;
+    };
+
+    TestServices::WindowHelper->InitializeXaml();
+    auto shutdownGuard = wil::scope_exit([]
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+    });
+
+    auto counts = std::make_shared<ResubscribeCounts>();
+    xaml_controls::Border^ border = nullptr;
+    TypedEventHandler<xaml::FrameworkElement^, Object^>^ themeHandler1 = nullptr;
+    TypedEventHandler<xaml::FrameworkElement^, Object^>^ themeHandler2 = nullptr;
+    TypedEventHandler<xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^>^ routedHandler1 = nullptr;
+    TypedEventHandler<xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^>^ routedHandler2 = nullptr;
+
+    auto cleanupGuard = wil::scope_exit([&]
+    {
+        try
+        {
+            RunOnUIThread([&]
+            {
+                themeHandler1 = nullptr;
+                themeHandler2 = nullptr;
+                routedHandler1 = nullptr;
+                routedHandler2 = nullptr;
+                border = nullptr;
+                TestServices::WindowHelper->WindowContent = nullptr;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+        catch (...)
+        {
+        }
+    });
+
+    RunOnUIThread([&]
+    {
+        border = ref new xaml_controls::Border();
+        border->Width = 100;
+        border->Height = 100;
+        border->RequestedTheme = xaml::ElementTheme::Light;
+        TestServices::WindowHelper->WindowContent = border;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    // 1. CEventSource (ActualThemeChanged): remove last handler, re-subscribe on the same live peer,
+    // and ensure removing an unattached token does not disconnect the active handler.
+    wf::EventRegistrationToken themeToken1{};
+    wf::EventRegistrationToken themeToken2{};
+
+    RunOnUIThread([&]
+    {
+        themeHandler1 = ref new TypedEventHandler<xaml::FrameworkElement^, Object^>([counts](xaml::FrameworkElement^, Object^)
+        {
+            ++counts->theme1;
+        });
+        themeToken1 = border->ActualThemeChanged += themeHandler1;
+        border->RequestedTheme = xaml::ElementTheme::Dark;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+    VERIFY_ARE_EQUAL(1, counts->theme1);
+
+    RunOnUIThread([&]
+    {
+        border->ActualThemeChanged -= themeToken1;
+        border->RequestedTheme = xaml::ElementTheme::Light;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+    VERIFY_ARE_EQUAL(1, counts->theme1);
+
+    RunOnUIThread([&]
+    {
+        // Keep themeHandler1 alive so themeHandler2 cannot reuse its address and collide tokens.
+        themeHandler2 = ref new TypedEventHandler<xaml::FrameworkElement^, Object^>([counts](xaml::FrameworkElement^, Object^)
+        {
+            ++counts->theme2;
+        });
+        themeToken2 = border->ActualThemeChanged += themeHandler2;
+        VERIFY_ARE_NOT_EQUAL(themeToken1.Value, themeToken2.Value);
+        border->RequestedTheme = xaml::ElementTheme::Dark;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+    VERIFY_ARE_EQUAL(1, counts->theme1);
+    VERIFY_ARE_EQUAL(1, counts->theme2);
+
+    RunOnUIThread([&]
+    {
+        // Removing a stale token while themeToken2 is the sole handler must not disconnect the event source.
+        border->ActualThemeChanged -= themeToken1;
+        border->RequestedTheme = xaml::ElementTheme::Light;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+    VERIFY_ARE_EQUAL(2, counts->theme2);
+
+    RunOnUIThread([&]
+    {
+        border->ActualThemeChanged -= themeToken2;
+        themeHandler1 = nullptr;
+        themeHandler2 = nullptr;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    // 2. CRoutedEventSource via UIElement::AddHandler/RemoveHandler (keeps the same CRoutedEventSource
+    // instance in m_pEventMap across last-handler removal and re-subscription).
+    auto routedEvent1 = std::make_shared<Event>();
+    auto routedEvent2 = std::make_shared<Event>();
+
+    RunOnUIThread([&]
+    {
+        routedHandler1 = ref new TypedEventHandler<xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^>(
+            [counts, routedEvent1](xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^)
+            {
+                ++counts->routed1;
+                routedEvent1->Set();
+            });
+        routedHandler2 = ref new TypedEventHandler<xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^>(
+            [counts, routedEvent2](xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^)
+            {
+                ++counts->routed2;
+                routedEvent2->Set();
+            });
+
+        border->AddHandler(xaml::UIElement::BringIntoViewRequestedEvent, routedHandler1, false);
+        border->StartBringIntoView();
+    });
+    routedEvent1->WaitForDefault();
+    TestServices::WindowHelper->WaitForIdle();
+    VERIFY_ARE_EQUAL(1, counts->routed1);
+
+    RunOnUIThread([&]
+    {
+        border->RemoveHandler(xaml::UIElement::BringIntoViewRequestedEvent, routedHandler1);
+        border->StartBringIntoView();
+    });
+    TestServices::WindowHelper->WaitForIdle();
+    VERIFY_ARE_EQUAL(1, counts->routed1);
+
+    RunOnUIThread([&]
+    {
+        border->AddHandler(xaml::UIElement::BringIntoViewRequestedEvent, routedHandler2, false);
+        border->StartBringIntoView();
+    });
+    routedEvent2->WaitForDefault();
+    TestServices::WindowHelper->WaitForIdle();
+    VERIFY_ARE_EQUAL(1, counts->routed1);
+    VERIFY_ARE_EQUAL(1, counts->routed2);
+
+    routedEvent2->Reset();
+    RunOnUIThread([&]
+    {
+        // Removing an unattached handler while routedHandler2 is the sole handler must not disconnect it.
+        border->RemoveHandler(xaml::UIElement::BringIntoViewRequestedEvent, routedHandler1);
+        border->StartBringIntoView();
+    });
+    routedEvent2->WaitForDefault();
+    TestServices::WindowHelper->WaitForIdle();
+    VERIFY_ARE_EQUAL(2, counts->routed2);
+
+    RunOnUIThread([&]
+    {
+        border->RemoveHandler(xaml::UIElement::BringIntoViewRequestedEvent, routedHandler2);
+        routedHandler1 = nullptr;
+        routedHandler2 = nullptr;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    // 3. CRoutedEventSource via += / -= on the same live peer.
+    auto directRoutedEvent1 = std::make_shared<Event>();
+    auto directRoutedEvent2 = std::make_shared<Event>();
+    wf::EventRegistrationToken routedToken1{};
+    wf::EventRegistrationToken routedToken2{};
+
+    RunOnUIThread([&]
+    {
+        routedToken1 = border->BringIntoViewRequested +=
+            ref new TypedEventHandler<xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^>(
+                [counts, directRoutedEvent1](xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^)
+                {
+                    ++counts->directRouted1;
+                    directRoutedEvent1->Set();
+                });
+        border->StartBringIntoView();
+    });
+    directRoutedEvent1->WaitForDefault();
+    TestServices::WindowHelper->WaitForIdle();
+    VERIFY_ARE_EQUAL(1, counts->directRouted1);
+
+    RunOnUIThread([&]
+    {
+        border->BringIntoViewRequested -= routedToken1;
+        border->StartBringIntoView();
+    });
+    TestServices::WindowHelper->WaitForIdle();
+    VERIFY_ARE_EQUAL(1, counts->directRouted1);
+
+    RunOnUIThread([&]
+    {
+        routedToken2 = border->BringIntoViewRequested +=
+            ref new TypedEventHandler<xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^>(
+                [counts, directRoutedEvent2](xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^)
+                {
+                    ++counts->directRouted2;
+                    directRoutedEvent2->Set();
+                });
+        border->StartBringIntoView();
+    });
+    directRoutedEvent2->WaitForDefault();
+    TestServices::WindowHelper->WaitForIdle();
+    VERIFY_ARE_EQUAL(1, counts->directRouted1);
+    VERIFY_ARE_EQUAL(1, counts->directRouted2);
+
+    RunOnUIThread([&]
+    {
+        border->BringIntoViewRequested -= routedToken2;
+    });
+    TestServices::WindowHelper->WaitForIdle();
 }
 
 } } } } } }

@@ -71,6 +71,10 @@ namespace Private { namespace Tests {
 
                 void ShouldCallBaseGoToStateCore(bool shoudCallBase);
 
+                // When a group with this name is reset to no state, go to StateToGoToOnGroupReset.
+                property String^ GroupToWatchForReset;
+                property String^ StateToGoToOnGroupReset;
+
           protected:
             virtual bool GoToStateCore(
                   Control^ control, 

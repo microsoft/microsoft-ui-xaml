@@ -239,15 +239,17 @@ namespace
     void VerifyUiaFocusedListItem(const wchar_t* expectedName, const wchar_t* listAutomationId, const std::function<void()>& verifyWhileHeld,
         const std::function<void()>& verifyBeforeAncestorWalk = nullptr)
     {
-        // GetFocusedElement is system-wide, so the test window must hold the foreground focus.
+        // GetFocusedElement is system-wide, so the test window must hold the foreground focus. IsFocusedWindow alone always
+        // reports true when hosted in WPF (XamlIslandRoot), so the foreground window is checked as well.
         if (!TestServices::Utilities->IsOneCore && !TestServices::Utilities->IsXBox)
         {
-            if (!TestServices::WindowHelper->IsFocusedWindow)
+            if (!TestServices::WindowHelper->IsForegroundWindow || !TestServices::WindowHelper->IsFocusedWindow)
             {
                 LOG_OUTPUT(L"Test app does not have window focus; bringing it to the foreground.");
                 TestServices::WindowHelper->RestoreForegroundWindow();
                 TestServices::WindowHelper->WaitForIdle();
             }
+            VERIFY_IS_TRUE(TestServices::WindowHelper->IsForegroundWindow);
             VERIFY_IS_TRUE(TestServices::WindowHelper->IsFocusedWindow);
         }
 

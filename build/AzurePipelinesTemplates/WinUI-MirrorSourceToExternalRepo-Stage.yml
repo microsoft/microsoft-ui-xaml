@@ -167,6 +167,7 @@ stages:
     dependsOn: Source
   jobs:
   - job: PublishPublicSymbols
+    timeoutInMinutes: 120
     pool:
       type: windows
     variables:

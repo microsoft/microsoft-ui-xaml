@@ -312,34 +312,53 @@ void ViewportManager::SetLayoutExtent(const winrt::Rect& layoutExtent)
     TraceFieldsDbg();
 #endif // DBG
 
-    // Count here, because a shift can be replaced by the next measure before a callback handles it.
-    CountOriginDirectionChange(winrt::Point{ layoutExtent.X - m_layoutExtent.X, layoutExtent.Y - m_layoutExtent.Y });
+    const bool extentChanged =
+        layoutExtent.X != m_layoutExtent.X || layoutExtent.Y != m_layoutExtent.Y ||
+        layoutExtent.Width != m_layoutExtent.Width || layoutExtent.Height != m_layoutExtent.Height;
 
-    const float expectedViewportShiftX = m_expectedViewportShift.X + m_layoutExtent.X - layoutExtent.X;
-    const float expectedViewportShiftY = m_expectedViewportShift.Y + m_layoutExtent.Y - layoutExtent.Y;
-
-    SetExpectedViewportShift(expectedViewportShiftX, expectedViewportShiftY);
-
-    // We tolerate viewport imprecisions up to 1 pixel to avoid invaliding layout too much.
-    if (std::abs(m_expectedViewportShift.X) > PendingViewportShiftTolerance || std::abs(m_expectedViewportShift.Y) > PendingViewportShiftTolerance)
+    const bool isDisconnectedAnchorRebase = m_makeAnchorElement && m_isAnchorOutsideRealizedRange;
+    if (isDisconnectedAnchorRebase)
     {
-        // There are cases where we might be expecting a shift but not get it. We will
-        // be waiting for the effective viewport event but if the scroller is not able
-        // to perform the shift (perhaps because it cannot scroll in negative offset),
-        // then we will end up not realizing elements in the visible window.
-        // To avoid this, we register to layout updated for this layout pass. If we 
-        // get an effective viewport, we know we have a new viewport and we unregister from
-        // layout updated. If we get the layout updated handler, then we know that the 
-        // scroller was unable to perform the shift and we invalidate measure and unregister
-        // from the layout updated event.
-        if (!m_layoutUpdatedRevoker)
+        // GetLayoutVisibleWindow() positioned the disconnected anchor at (0, 0) rather than relative
+        // to m_visibleWindow. The jump from the previous m_layoutExtent to layoutExtent is a
+        // coordinate-origin rebase for the disconnected anchor, so do not accumulate it into
+        // expected/pending/unshiftable viewport shift state.
+        ResetExpectedViewportShift();
+        ResetPendingViewportShift();
+        ResetUnshiftableShift();
+        ResetLastUnfulfilledViewportShift();
+        m_layoutUpdatedRevoker.revoke();
+    }
+    else
+    {
+        // Count here, because a shift can be replaced by the next measure before a callback handles it.
+        CountOriginDirectionChange(winrt::Point{ layoutExtent.X - m_layoutExtent.X, layoutExtent.Y - m_layoutExtent.Y });
+
+        const float expectedViewportShiftX = m_expectedViewportShift.X + m_layoutExtent.X - layoutExtent.X;
+        const float expectedViewportShiftY = m_expectedViewportShift.Y + m_layoutExtent.Y - layoutExtent.Y;
+
+        SetExpectedViewportShift(expectedViewportShiftX, expectedViewportShiftY);
+
+        // We tolerate viewport imprecisions up to 1 pixel to avoid invaliding layout too much.
+        if (std::abs(m_expectedViewportShift.X) > PendingViewportShiftTolerance || std::abs(m_expectedViewportShift.Y) > PendingViewportShiftTolerance)
         {
-            m_layoutUpdatedRevoker = m_owner->LayoutUpdated(winrt::auto_revoke, { this, &ViewportManager::OnLayoutUpdated });
+            // There are cases where we might be expecting a shift but not get it. We will
+            // be waiting for the effective viewport event but if the scroller is not able
+            // to perform the shift (perhaps because it cannot scroll in negative offset),
+            // then we will end up not realizing elements in the visible window.
+            // To avoid this, we register to layout updated for this layout pass. If we
+            // get an effective viewport, we know we have a new viewport and we unregister from
+            // layout updated. If we get the layout updated handler, then we know that the
+            // scroller was unable to perform the shift and we invalidate measure and unregister
+            // from the layout updated event.
+            if (!m_layoutUpdatedRevoker)
+            {
+                m_layoutUpdatedRevoker = m_owner->LayoutUpdated(winrt::auto_revoke, { this, &ViewportManager::OnLayoutUpdated });
+            }
         }
     }
 
-    if (layoutExtent.X != m_layoutExtent.X || layoutExtent.Y != m_layoutExtent.Y ||
-        layoutExtent.Width != m_layoutExtent.Width || layoutExtent.Height != m_layoutExtent.Height)
+    if (extentChanged)
     {
         ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
             GetLayoutId().data(), L"m_layoutExtent set:",
@@ -348,7 +367,10 @@ void ViewportManager::SetLayoutExtent(const winrt::Rect& layoutExtent)
         m_layoutExtent = layoutExtent;
     }
 
-    SetPendingViewportShift(m_expectedViewportShift);
+    if (!isDisconnectedAnchorRebase)
+    {
+        SetPendingViewportShift(m_expectedViewportShift);
+    }
 
     if (m_scroller)
     {

@@ -31,6 +31,11 @@
     On Stop the last decoded frame is discarded; decoding of the frame #0
     starts which is then presented instantly.
 
+    Once playback can't advance (stopped, suspended, finished or failed) the
+    IImageDecoder releases what it retains only to decode the next frame faster.
+    A decode in progress releases it when it completes. The next decode
+    recreates it.
+
     Background decoding thread and timer thread capture the shared state mutex.
     All AsyncImageDecoder public functions are called from the UI thread so
     they capture the shared state mutex too.
@@ -94,6 +99,17 @@ void AsyncImageDecoder::SharedState::CancelPresent()
     }
 }
 
+void AsyncImageDecoder::SharedState::ReleaseRetainedDecoderResources()
+{
+    ASSERT(!NeedMoreFrames());
+
+    // A decode in progress releases them when it completes, see OnDecodeCurrentFrame.
+    if (!m_decodeInProgress)
+    {
+        m_spImageDecoder->ReleaseRetainedResources();
+    }
+}
+
 // static
 _Check_return_ HRESULT AsyncImageDecoder::SetupDecodeCurrentFrame(std::shared_ptr<SharedState> sharedState)
 {
@@ -139,6 +155,12 @@ _Check_return_ HRESULT AsyncImageDecoder::OnDecodeCurrentFrame(std::shared_ptr<S
     sharedState->m_nextFrameDelay = std::max(duration_cast<Clock::duration>(nextFrameDelayMS), one60th);
 
     sharedState->m_decodeInProgress = false;
+
+    // Keep the decoder's retained resources only while playback can decode another frame.
+    if (FAILED(sharedState->m_nextDecodingResult) || !sharedState->NeedMoreFrames())
+    {
+        sharedState->m_spImageDecoder->ReleaseRetainedResources();
+    }
 
     if (sharedState->m_needsPresentAfterDecode)
     {
@@ -249,9 +271,19 @@ _Check_return_ HRESULT AsyncImageDecoder::PresentAndProceedToNextFrame(std::shar
             IFC_RETURN(SetupDecodeCurrentFrame(sharedState));
             IFC_RETURN(ScheduleNextPresent(sharedState));
         }
-        else if (sharedState->m_spEncodedImageData->IsAnimatedImage())
+        else
         {
-            TraceImageAnimationEndInfo();
+            // Playback ends here: after the last frame, or because this frame failed to decode or realize. WIC decodes a
+            // GIF frame lazily, so a damaged frame usually fails in RealizeBitmapSource after DecodeFrame succeeded.
+            if (!sharedState->m_decodeInProgress)
+            {
+                sharedState->m_spImageDecoder->ReleaseRetainedResources();
+            }
+
+            if (sharedState->m_spEncodedImageData->IsAnimatedImage())
+            {
+                TraceImageAnimationEndInfo();
+            }
         }
     }
     return S_OK;
@@ -360,6 +392,8 @@ HRESULT AsyncImageDecoder::StopAnimation()
         IFC_RETURN(SetupDecodeCurrentFrame(m_spSharedState));
     }
 
+    m_spSharedState->ReleaseRetainedDecoderResources();
+
     return S_OK;
 }
 
@@ -370,6 +404,7 @@ void AsyncImageDecoder::SuspendAnimation()
 
     m_spSharedState->CancelPresent();
     m_spSharedState->m_suspended = true;
+    m_spSharedState->ReleaseRetainedDecoderResources();
 }
 
 HRESULT AsyncImageDecoder::ResumeAnimation()
@@ -416,6 +451,8 @@ void AsyncImageDecoder::CleanupDeviceRelatedResources()
     {
         m_spSharedState->m_needsPresentAfterDecode = true;
     }
+
+    m_spSharedState->ReleaseRetainedDecoderResources();
 }
 
 bool AsyncImageDecoder::IsDecodeInProgress()

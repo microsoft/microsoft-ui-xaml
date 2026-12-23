@@ -496,9 +496,13 @@ ContentDialog::HideInternal(_In_ xaml_controls::ContentDialogResult result)
 
         IFC_RETURN(EnsureDeferralManagers());
 
+        // OnFinishedClosing can run from the completion callback and retire m_spClosingDeferralManager,
+        // so keep this generation's manager alive until we're done with it.
+        ctl::ComPtr<DeferralManager<ContentDialogClosingDeferral>> closingDeferralManager = m_spClosingDeferralManager;
+
         ULONG deferralGeneration = 0;
         boolean isAlreadyInUse = false;
-        IFC_RETURN(m_spClosingDeferralManager->Prepare(&deferralGeneration, &isAlreadyInUse));
+        IFC_RETURN(closingDeferralManager->Prepare(&deferralGeneration, &isAlreadyInUse));
 
         ASSERT(!isAlreadyInUse);
 
@@ -508,7 +512,7 @@ ContentDialog::HideInternal(_In_ xaml_controls::ContentDialogResult result)
         IFC_RETURN(ShouldFireClosing(&doFireClosing));
         if (doFireClosing)
         {
-            IFC_RETURN(ctl::make(m_spClosingDeferralManager.Get(), deferralGeneration, &args));
+            IFC_RETURN(ctl::make(closingDeferralManager.Get(), deferralGeneration, &args));
 
             IFC_RETURN(args->put_Result(result));
 
@@ -518,9 +522,19 @@ ContentDialog::HideInternal(_In_ xaml_controls::ContentDialogResult result)
             IFC_RETURN(pEventSource->Raise(this, args.Get()));
         }
 
+        // A Closing handler can cause the dialog to finish closing by another path (for example, an
+        // InPlace dialog reaching its hidden visual state), which retires this manager. Don't arm a
+        // continuation on a retired manager, or a late Complete() could act on a later close, but
+        // still release the count taken by Prepare() so this generation can end.
+        if (closingDeferralManager != m_spClosingDeferralManager)
+        {
+            IFC_RETURN(closingDeferralManager->ContinueWith(nullptr));
+            return S_OK;
+        }
+
         ctl::WeakRefPtr wrThis;
         IFC_RETURN(ctl::AsWeak(this, &wrThis));
-        IFC_RETURN(m_spClosingDeferralManager->ContinueWith([wrThis, args, result]() mutable
+        IFC_RETURN(closingDeferralManager->ContinueWith([wrThis, args, result]() mutable
         {
             auto contentDialog = wrThis.AsOrNull<IContentDialog>();
             if (contentDialog)
@@ -543,6 +557,14 @@ ContentDialog::HideInternal(_In_ xaml_controls::ContentDialogResult result)
 _Check_return_ HRESULT
 ContentDialog::HideAfterDeferralWorker(bool isCanceled, xaml_controls::ContentDialogResult result)
 {
+    // Defensive. OnFinishedClosing disconnects the closing deferral manager and HideInternal
+    // doesn't arm a continuation on a retired one, so a stale Closing deferral shouldn't reach
+    // here. If one does, the dialog has already finished closing and there is nothing to hide.
+    if (!m_hideInProgress || !m_tpCurrentAsyncOperation)
+    {
+        return S_OK;
+    }
+
     BOOLEAN isPopupOpen = FALSE;
     if (m_placementMode != PlacementMode::InPlace)
     {
@@ -1446,12 +1468,26 @@ _Check_return_ HRESULT ContentDialog::OnFinishedClosing()
 
     IFC_RETURN(RaiseClosedEvent(result));
 
-    // We use a new deferral manager each time the ContentDialog is shown because the
-    // dialog may be forcibly closed and then reshown while a button click deferral is pending.
+    // We use new deferral managers each time the ContentDialog is shown because the
+    // dialog may be forcibly closed and then reshown while a button click or closing deferral is pending.
     // In that case if the deferral is ever completed it no longer has anything to do, and until
-    // it is completed its manager will not be able to start any new deferrals.
-    m_spButtonClickDeferralManager->Disconnect();
-    m_spButtonClickDeferralManager.Reset();
+    // it is completed its manager will not be able to start any new deferrals (and completing it
+    // would otherwise count toward the next close). Every close goes through HideInternal,
+    // which calls EnsureDeferralManagers, so both managers exist here. The null checks keep
+    // release builds safe if that ever changes.
+    ASSERT(m_spButtonClickDeferralManager && m_spClosingDeferralManager);
+
+    if (m_spButtonClickDeferralManager)
+    {
+        m_spButtonClickDeferralManager->Disconnect();
+        m_spButtonClickDeferralManager.Reset();
+    }
+
+    if (m_spClosingDeferralManager)
+    {
+        m_spClosingDeferralManager->Disconnect();
+        m_spClosingDeferralManager.Reset();
+    }
 
     if (m_dialogShowingStateChangedEventHandler)
     {

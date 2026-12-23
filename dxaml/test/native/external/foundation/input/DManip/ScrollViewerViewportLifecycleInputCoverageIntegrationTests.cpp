@@ -905,19 +905,35 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             headers = CreateHeaders();
             return created;
         });
-        auto clipRemoved = std::make_shared<bool>(false);
-        auto detach = wil::scope_exit([observed, staticTarget, clipTarget, clipRemoved]()
+        // Written on the UI thread by the steps, which may not run if the animation misses their timing: cleanup only
+        // removes the relationships a step applied and no step removed (removing one that was never applied is not supported).
+        struct RelationshipStates
+        {
+            bool staticApplied = false;
+            bool clipApplied = false;
+            bool clipRemoved = false;
+        };
+        auto states = std::make_shared<RelationshipStates>();
+        auto detach = wil::scope_exit([observed, staticTarget, clipTarget, states]()
         {
             DetachViewChanged(observed);
-            RemoveRelationships({ staticTarget });
-            // Read on the UI thread, where the step that removes the clip relationship runs.
+            // Read on the UI thread, where the steps that apply and remove the relationships run.
+            bool removeStatic = false;
             bool removeClip = false;
             try
             {
-                RunOnUIThread([&]() { removeClip = !*clipRemoved; });
+                RunOnUIThread([&]()
+                {
+                    removeStatic = states->staticApplied;
+                    removeClip = states->clipApplied && !states->clipRemoved;
+                });
             }
             catch (...)
             {
+            }
+            if (removeStatic)
+            {
+                RemoveRelationships({ staticTarget });
             }
             if (removeClip)
             {
@@ -928,21 +944,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         LOG_OUTPUT(L"Animated ChangeView to 2500. While it runs: add the three headers and apply two relationships, then two view changes later remove the top header and the clip relationship.");
         RunStepsDuringAnimatedChangeView(observed, 2500.0,
         {
-            AnimationStep{ L"Add headers and apply relationships", 1, [](double offset) { return offset > 1.0; }, [observed, headers, staticTarget, clipTarget]()
+            AnimationStep{ L"Add headers and apply relationships", 1, [](double offset) { return offset > 1.0; }, [observed, headers, staticTarget, clipTarget, states]()
             {
                 auto sv = observed->scrollViewer;
                 SetHeaders(sv, headers);
                 staticTarget.relationship->Apply();
+                states->staticApplied = true;
                 clipTarget.relationship->Apply();
+                states->clipApplied = true;
                 // Parents the headers now, before the next frame.
                 sv->UpdateLayout();
             } },
-            AnimationStep{ L"Remove the top header and the clip relationship", 2, nullptr, [observed, clipTarget, clipRemoved]()
+            AnimationStep{ L"Remove the top header and the clip relationship", 2, nullptr, [observed, clipTarget, states]()
             {
                 auto sv = observed->scrollViewer;
                 sv->TopHeader = nullptr;
                 sv->UpdateLayout();
-                *clipRemoved = true;
+                states->clipRemoved = true;
                 clipTarget.relationship->Remove();
             } },
         });

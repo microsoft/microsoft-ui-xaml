@@ -11,6 +11,8 @@
 #include <collection.h>
 #include <vector>
 #include <string>
+#include <chrono>
+#include <thread>
 #include "UiaCoverageTestHelpers.h"
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
@@ -1655,6 +1657,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             return false;
         }
+
+        // UIA tells the provider about a new subscription asynchronously, so an idle dispatcher does not mean XAML knows
+        // about it yet: waits (bounded) until AutomationPeer::ListenerExists reports the event.
+        bool WaitForListener(xaml_automation_peers::AutomationEvents automationEvent)
+        {
+            bool listening = false;
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(5000);
+            while (true)
+            {
+                RunOnUIThread([&]()
+                {
+                    listening = xaml_automation_peers::AutomationPeer::ListenerExists(automationEvent);
+                });
+                if (listening || std::chrono::steady_clock::now() >= deadline)
+                {
+                    break;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            }
+            return listening;
+        }
     }
 
     void ProviderSideIntegrationTests::VerifyKeyboardFocusOfPeerWithoutElement()
@@ -1682,14 +1705,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
 
         FocusObservation observed;
+        bool listenerAlreadyExists = false;
         RunOnUIThread([&]()
         {
             first = ref new FocusableBaseOnlyPeer();
             second = ref new FocusableBaseOnlyPeer();
 
-            // No UIA client listens for focus changes yet: the focus request is ignored.
-            first->SetFocus();
-            observed.firstFocusedWithoutListener = first->HasKeyboardFocus();
+            // Another UIA client (such as Narrator) may already listen for focus changes, and then the focus request would
+            // correctly be accepted: the no-listener probe only runs while no client listens.
+            listenerAlreadyExists = xaml_automation_peers::AutomationPeer::ListenerExists(xaml_automation_peers::AutomationEvents::AutomationFocusChanged);
+            if (!listenerAlreadyExists)
+            {
+                // No UIA client listens for focus changes yet: the focus request is ignored.
+                first->SetFocus();
+                observed.firstFocusedWithoutListener = first->HasKeyboardFocus();
+            }
         });
 
         // Automation focus of a peer that has no element is only tracked while a UIA client listens for focus changes
@@ -1701,6 +1731,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             subscribed = automation->AddFocusChangedEventHandler(cacheRequest.Get(), handler);
         });
         VERIFY_SUCCEEDED(subscribed);
+        VERIFY_IS_TRUE(WaitForListener(xaml_automation_peers::AutomationEvents::AutomationFocusChanged));
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
@@ -1717,7 +1748,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             observed.secondAfterSecondFocus = second->HasKeyboardFocus();
         });
 
-        VERIFY_IS_FALSE(observed.firstFocusedWithoutListener);
+        if (listenerAlreadyExists)
+        {
+            LOG_OUTPUT(L"A UIA client already listened for focus changes, so the no-listener probe was skipped.");
+        }
+        else
+        {
+            VERIFY_IS_FALSE(observed.firstFocusedWithoutListener);
+        }
         VERIFY_IS_FALSE(observed.firstBefore);
         VERIFY_IS_FALSE(observed.secondBefore);
         VERIFY_IS_TRUE(observed.firstAfterFirstFocus);
@@ -1770,6 +1808,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         VERIFY_IS_TRUE(found);
         VERIFY_SUCCEEDED(subscribed);
+        VERIFY_IS_TRUE(WaitForListener(xaml_automation_peers::AutomationEvents::PropertyChanged));
         TestServices::WindowHelper->WaitForIdle();
 
         const std::chrono::milliseconds timeout(15000);
@@ -1858,6 +1897,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         VERIFY_IS_TRUE(found);
         VERIFY_SUCCEEDED(subscribed);
+        VERIFY_IS_TRUE(WaitForListener(xaml_automation_peers::AutomationEvents::PropertyChanged));
         TestServices::WindowHelper->WaitForIdle();
 
         // The automatic property changes are evaluated at the end of a layout pass, so every change also changes the Width.
