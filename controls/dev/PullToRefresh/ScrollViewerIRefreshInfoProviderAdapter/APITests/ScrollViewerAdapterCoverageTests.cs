@@ -776,6 +776,196 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             VerifyAnimated(Vector3.Zero, afterComplete.Content, "After the refresh the content is back in place.");
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Resizing a RefreshContainer or its Visualizer while a refresh is running keeps the Visualizer in view and the content out of its way until the refresh completes.")]
+        public void ResizingRefreshContainerDuringRefreshKeepsVisualizerVisible()
+        {
+            // The default adapter's execution ratio.
+            const float executionRatio = 0.8f;
+
+            foreach (var direction in c_allPullDirections)
+            {
+                string when = Inv($"pull direction {direction}");
+                bool far = direction == RefreshPullDirection.BottomToTop || direction == RefreshPullDirection.RightToLeft;
+                bool vertical = direction == RefreshPullDirection.TopToBottom || direction == RefreshPullDirection.BottomToTop;
+                float sign = far ? 1.0f : -1.0f;
+                Vector3 OnAxis(float value) => vertical ? new Vector3(0.0f, value, 0.0f) : new Vector3(value, 0.0f, 0.0f);
+
+                ScrollViewer scrollViewer = null;
+                RefreshContainer container = null;
+                var loaded = new ManualResetEvent(false);
+                RoutedEventHandler loadedHandler = (s, e) => loaded.Set();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    scrollViewer = CreateScrollViewer();
+                    container = new RefreshContainer
+                    {
+                        Width = 300,
+                        Height = 300,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top,
+                        PullDirection = direction,
+                        Content = scrollViewer,
+                    };
+                    container.Loaded += loadedHandler;
+                    Content = container;
+                    Content.UpdateLayout();
+                });
+                Verify.IsTrue(loaded.WaitOne(c_timeout), "Waiting for RefreshContainer.Loaded, " + when);
+                IdleSynchronizer.Wait();
+
+                RefreshVisualizer visualizer = null;
+                UIElement scrollContent = null;
+                Compositor compositor = null;
+                Deferral deferral = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    container.Loaded -= loadedHandler;
+                    visualizer = container.Visualizer;
+                    scrollContent = (UIElement)scrollViewer.Content;
+                    compositor = ElementCompositionPreview.GetElementVisual(container).Compositor;
+                    container.RefreshRequested += (s, e) => deferral = e.GetDeferral();
+                    container.RequestRefresh();
+                });
+                WaitForAnimationBatch(compositor);
+                var beforeResize = ReadAnimatedTranslations(visualizer, scrollContent);
+
+                // Several steps in both directions, as when the user drags the edge of the window.
+                double[] steps = { 340.0, 260.0, 220.0 };
+                var visualizerSizes = new List<Size>();
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (double step in steps)
+                    {
+                        if (vertical)
+                        {
+                            container.Width = step;
+                        }
+                        else
+                        {
+                            container.Height = step;
+                        }
+                        container.UpdateLayout();
+                        visualizerSizes.Add(new Size(visualizer.ActualWidth, visualizer.ActualHeight));
+                    }
+                });
+                WaitForAnimationBatch(compositor);
+                var afterResize = ReadAnimatedTranslations(visualizer, scrollContent);
+
+                // The positions depend on the size along the pull direction, so they have to follow it.
+                const float grownSize = 120.0f;
+                RunOnUIThread.Execute(() =>
+                {
+                    if (vertical)
+                    {
+                        visualizer.Height = grownSize;
+                    }
+                    else
+                    {
+                        visualizer.Width = grownSize;
+                    }
+                    container.UpdateLayout();
+                });
+                WaitForAnimationBatch(compositor);
+                var afterGrowth = ReadAnimatedTranslations(visualizer, scrollContent);
+
+                RefreshVisualizerState stateAfterResize = RefreshVisualizerState.Idle;
+                RunOnUIThread.Execute(() =>
+                {
+                    stateAfterResize = visualizer.State;
+                    deferral.Complete();
+                });
+                WaitForAnimationBatch(compositor);
+                var afterComplete = ReadAnimatedTranslations(visualizer, scrollContent);
+
+                float size = (float)(vertical ? visualizerSizes[0].Height : visualizerSizes[0].Width);
+                for (int i = 0; i < steps.Length; i++)
+                {
+                    Verify.AreEqual(steps[i], vertical ? visualizerSizes[i].Width : visualizerSizes[i].Height, "The Visualizer follows the size of the container, " + when);
+                }
+                Verify.AreEqual(RefreshVisualizerState.Refreshing, stateAfterResize, "The refresh is still running after the resize, " + when);
+
+                Vector3 visibleVisualizer = OnAxis(sign * size * (1.0f - executionRatio));
+                Vector3 movedContent = OnAxis(-sign * size * executionRatio);
+                VerifyAnimated(visibleVisualizer, beforeResize.Visualizer, "The refresh brings the Visualizer into view, " + when);
+                VerifyAnimated(movedContent, beforeResize.Content, "The refresh makes room for the Visualizer, " + when);
+                VerifyAnimated(visibleVisualizer, afterResize.Visualizer, "The Visualizer stays in view when the container is resized during the refresh, " + when);
+                VerifyAnimated(movedContent, afterResize.Content, "The content stays out of the Visualizer's way when the container is resized during the refresh, " + when);
+                VerifyAnimated(OnAxis(sign * grownSize * (1.0f - executionRatio)), afterGrowth.Visualizer, "The Visualizer stays in view when it grows during the refresh, " + when);
+                VerifyAnimated(OnAxis(-sign * grownSize * executionRatio), afterGrowth.Content, "The content makes room for the larger Visualizer, " + when);
+                VerifyAnimated(OnAxis(sign * grownSize), afterComplete.Visualizer, "The Visualizer is hidden after the refresh, " + when);
+                VerifyAnimated(Vector3.Zero, afterComplete.Content, "The content is back in place after the refresh, " + when);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A refresh that starts while the previous refresh is still animating out keeps the Visualizer in view.")]
+        public void RefreshRequestedWhilePreviousRefreshAnimatesOutKeepsVisualizerVisible()
+        {
+            ScrollViewer scrollViewer = null;
+            RefreshContainer container = null;
+            var loaded = new ManualResetEvent(false);
+            RoutedEventHandler loadedHandler = (s, e) => loaded.Set();
+
+            RunOnUIThread.Execute(() =>
+            {
+                scrollViewer = CreateScrollViewer();
+                container = new RefreshContainer
+                {
+                    Width = 200,
+                    Height = 300,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Content = scrollViewer,
+                };
+                container.Loaded += loadedHandler;
+                Content = container;
+                Content.UpdateLayout();
+            });
+            Verify.IsTrue(loaded.WaitOne(c_timeout), "Waiting for RefreshContainer.Loaded.");
+            IdleSynchronizer.Wait();
+
+            RefreshVisualizer visualizer = null;
+            UIElement scrollContent = null;
+            Compositor compositor = null;
+            Deferral deferral = null;
+            RunOnUIThread.Execute(() =>
+            {
+                container.Loaded -= loadedHandler;
+                visualizer = container.Visualizer;
+                scrollContent = (UIElement)scrollViewer.Content;
+                compositor = ElementCompositionPreview.GetElementVisual(container).Compositor;
+                container.RefreshRequested += (s, e) => deferral = e.GetDeferral();
+                container.RequestRefresh();
+            });
+            WaitForAnimationBatch(compositor);
+
+            RunOnUIThread.Execute(() =>
+            {
+                deferral.Complete();
+                container.RequestRefresh();
+            });
+            WaitForAnimationBatch(compositor);
+            var duringSecondRefresh = ReadAnimatedTranslations(visualizer, scrollContent);
+
+            RefreshVisualizerState stateDuringSecondRefresh = RefreshVisualizerState.Idle;
+            RunOnUIThread.Execute(() =>
+            {
+                stateDuringSecondRefresh = visualizer.State;
+                deferral.Complete();
+            });
+            WaitForAnimationBatch(compositor);
+            var afterSecondRefresh = ReadAnimatedTranslations(visualizer, scrollContent);
+
+            // The Visualizer is 100 high and the default adapter's execution ratio is 0.8.
+            Verify.AreEqual(RefreshVisualizerState.Refreshing, stateDuringSecondRefresh, "The second refresh is running.");
+            VerifyAnimated(new Vector3(0.0f, -20.0f, 0.0f), duringSecondRefresh.Visualizer, "The Visualizer is in view during the second refresh.");
+            VerifyAnimated(new Vector3(0.0f, 80.0f, 0.0f), duringSecondRefresh.Content, "The content makes room for the Visualizer during the second refresh.");
+            VerifyAnimated(new Vector3(0.0f, -100.0f, 0.0f), afterSecondRefresh.Visualizer, "The Visualizer is hidden after the second refresh.");
+            VerifyAnimated(Vector3.Zero, afterSecondRefresh.Content, "The content is back in place after the second refresh.");
+        }
+
         private static ScrollViewer CreateScrollViewer()
         {
             return new ScrollViewer { Width = 200, Height = 100, Content = new Border { Height = 1000 } };
