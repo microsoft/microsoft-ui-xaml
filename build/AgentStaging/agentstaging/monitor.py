@@ -2,10 +2,13 @@
 
 `record` is the monitor's per-PR memory, updated by the caller from the returned actions:
 `reruns` {buildId: count}, `classified` ["buildId:attempt:result"], `reminded`, `escalated`, `promotion`
-(the promotion.on_promotion_failure record) and optional `mainStatus`. Nothing is ever pushed.
+(the promotion.on_promotion_failure record), optional `mainStatus`, and `amendments`/`amendedAt` from
+`/promotion amend` (promotion.amend). `pr["approvals"]` holds logins or {login, submittedAt}; after an amendment only
+approvals submitted after it count. Nothing is ever pushed.
 """
 
 from datetime import timedelta
+import re
 
 from . import promotion
 from .models import parse_iso
@@ -52,29 +55,65 @@ def _validation_request(number, candidate, record, now, notes):
             {"type": "record-validation-escalation", "pr": number, "candidate": candidate}]
 
 
+def _time(text):
+    """parse_iso for GitHub/ADO timestamps, which may carry fractional seconds."""
+    return parse_iso(re.sub(r"\.\d+(?=Z$)", "", str(text)))
+
+
+def _approvals(pr, amended_at):
+    """Distinct approving logins; after an amendment only approvals submitted after it count."""
+    out = set()
+    for approval in pr.get("approvals") or []:
+        login, at = ((approval.get("login"), approval.get("submittedAt")) if isinstance(approval, dict)
+                     else (approval, None))
+        if amended_at and (not at or _time(at) <= _time(amended_at)):
+            continue
+        out.add(str(login).lower())
+    return out
+
+
+def _before_amendment(run, amended_at):
+    """A completed run that finished before the latest amendment did not validate the accepted commits."""
+    if not amended_at or str(run.get("status", "completed")).lower() != "completed":
+        return False
+    return not run.get("finishTime") or _time(run["finishTime"]) <= _time(amended_at)
+
+
 def monitor_step(pr, runs, record, now):
     number = pr.get("number")
     actions = []
     notes = []
-    approvals = {str(a).lower() for a in pr.get("approvals") or []}
+    amendments = record.get("amendments") or []
+    amended_at = record.get("amendedAt") or ""
+    approvals = _approvals(pr, amended_at)
     required = int(pr.get("requiredApprovals") or 2)
     expected = pr.get("expectedHeadSha")
 
     def finish():
-        actions.append({"type": "update-status-comment", "pr": number, "summary": " ".join(notes)})
+        summary = " ".join(notes)
+        if amendments:
+            summary += "\n\n" + promotion.render_amendments(amendments)
+        actions.append({"type": "update-status-comment", "pr": number, "summary": summary})
         return actions
 
     if expected and pr.get("headSha") != expected:
-        notes.append(f"Head {pr.get('headSha')} does not match expected {expected}; monitoring stopped.")
+        notes.append(f"Head {pr.get('headSha')} does not match expected {expected}; monitoring stopped. If the new "
+                     "commits are intentional review fixes, a pipeline owner accepts them with "
+                     "`/promotion amend <reason>` on this PR.")
         actions.append({"type": "notify", "pr": number, "recipients": ["pipeline-owner"], "severity": "high",
-                        "reason": "unexpected-head", "headSha": pr.get("headSha"), "expectedHeadSha": expected})
+                        "reason": "unexpected-head", "headSha": pr.get("headSha"), "expectedHeadSha": expected,
+                        "body": f"Promotion PR #{number} head moved from {expected} to {pr.get('headSha')}; "
+                                "monitoring stopped. If the commits are intentional review fixes, accept them with "
+                                "`/promotion amend <reason>` on the PR; otherwise investigate the push."})
         actions.append({"type": "stop-monitoring", "pr": number, "reason": "unexpected-head"})
         return finish()
 
     candidate = pr.get("mergeCommitSha")
     # Only runs of the live merge candidate count; after main moves, older runs are stale. Until GitHub reports a
-    # candidate no run is attributable, so nothing run-based happens.
-    current = [r for r in runs if candidate and r.get("sourceVersion") == candidate]
+    # candidate no run is attributable, so nothing run-based happens. After an amendment, a run must also complete
+    # after it.
+    current = [r for r in runs if candidate and r.get("sourceVersion") == candidate
+               and not _before_amendment(r, amended_at)]
     run = max(current, key=lambda r: r.get("id", 0)) if current else None
     # A retry keeps the build id and leaves the previous result until it completes, so only a completed attempt counts.
     run_failed = (run is not None and str(run.get("result", "")).lower() in promotion.FAILED_RESULTS
@@ -83,7 +122,9 @@ def monitor_step(pr, runs, record, now):
     if not candidate:
         notes.append("GitHub has not computed a merge candidate yet; waiting.")
     elif run is None:
-        notes.append(f"No pipeline run for merge candidate {candidate} yet.")
+        notes.append(f"No pipeline run for merge candidate {candidate} yet"
+                     + (f" (runs that finished before amendment {len(amendments)} do not count)." if any(
+                         r.get("sourceVersion") == candidate for r in runs) and amended_at else "."))
         actions.extend(_validation_request(number, candidate, record, now, notes))
     elif not run_failed:
         notes.append(f"Build {run.get('id')} attempt {run.get('attempt', 1)}: {run.get('result')}.")
@@ -116,15 +157,21 @@ def monitor_step(pr, runs, record, now):
         for action in actions[run_actions:]:
             action.setdefault("candidate", candidate)
 
-    if len(approvals) < required and pr.get("openedAt"):
-        age = now - parse_iso(pr["openedAt"])
+    # The review clock restarts at the latest amendment, whose earlier approvals no longer count.
+    since = amended_at or pr.get("openedAt")
+    if len(approvals) < required and since:
+        age = now - _time(since)
         if age >= ESCALATE_AFTER and not record.get("escalated"):
             actions.append({"type": "escalate", "pr": number, "recipients": ["pipeline-owner"],
                             "reason": f"{len(approvals)}/{required} approvals after 24h"})
         elif age >= REMIND_AFTER and not record.get("reminded") and age < ESCALATE_AFTER:
             actions.append({"type": "remind-reviewers", "pr": number,
                             "reason": f"{len(approvals)}/{required} approvals after 8h"})
-    notes.append(f"Approvals {len(approvals)}/{required}.")
+    if amendments:
+        notes.append(f"Approvals after amendment {len(amendments)}: {len(approvals)}/{required} (approvals submitted "
+                     "before it no longer count).")
+    else:
+        notes.append(f"Approvals {len(approvals)}/{required}.")
 
     # A skipped check did not apply to this PR (e.g. staging-merge-gate, whose job only runs for staging PRs but is
     # also triggered by reviews on main PRs). Any other non-success conclusion, including pending, still blocks.

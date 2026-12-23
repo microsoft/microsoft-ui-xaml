@@ -42,7 +42,8 @@ use `/agent-review resolve confirm|refute <reason>`.
 
 ## Promotion PR
 
-The promotion PR is cut on weekdays at 08:00 IST from the newest promotable LKG (skipped while frozen or without a new LKG) and is never pushed to. The Promotion
+The promotion PR is cut on weekdays at 08:00 IST from the newest promotable LKG (skipped while frozen or without a new
+LKG); only review fixes accepted with `/promotion amend` ([below](#amend-a-promotion-pr)) are pushed to it. The Promotion
 Monitor comments `/azp run` to start `WinUI-GitHub-PR` for each new merge candidate (again after `main` moves,
 retrying every 30 min up to 3 times before notifying the pipeline owner), takes no run-based action until GitHub
 reports a merge candidate, and drops a merge, rerun or failure action if the candidate changed before it executes. It
@@ -59,6 +60,29 @@ identity may do (pull-request-only bypass); everyone else's PRs into `main` stay
 - `/eject <pr> <reason>` drops a PR of the open batch: it closes the promotion PR, marks every LKG containing the
   PR not promotable and re-cuts; no later cut includes the PR until it is reverted on staging. `/reject <reason>`
   closes the promotion PR without blaming a PR.
+- Any other push to the `promote/*` branch stops monitoring (high-severity `unexpected-head` notification) until a
+  pipeline owner accepts it with `/promotion amend <reason>` or closes the PR with `/reject <reason>`.
+
+## Amend a promotion PR
+
+**When:** a reviewer asks for a fix on the promotion PR itself. Fixing it there lands the fix in `main` with the batch;
+`WinUI-Staging-SyncMain` then brings it back to staging.
+
+1. A pipeline owner pushes the fix commits to the PR's `promote/*` branch, on top of its current head (no rebase or
+   force push: the cut LKG must stay an ancestor of the head).
+2. Comment `/promotion amend <reason>` on the promotion PR. Within about 10 minutes `process-requests` accepts the new
+   head only if the PR is open, targets `main` from its `promote/*` branch and the cut LKG is an ancestor of the head
+   (GitHub compare: ahead or identical, 0 behind); otherwise the request fails with the reason. Accepting it records the
+   amendment (commits, authors, reason, actor) on the promotion, lists it in the monitor's status comment and in an
+   *Amendments* section of the PR description, writes the audit log and resumes monitoring if the push had stopped it.
+3. Re-run `WinUI-GitHub-PR` with `/azp run` (the monitor also requests it for the new merge candidate). Only a run that
+   completes after the amendment counts.
+4. Get 2 fresh approvals: approvals submitted before the amendment no longer count (the status comment shows
+   "Approvals after amendment N: x/2"), and the reminder and escalation clocks restart.
+
+After the merge, the daily sync merges `main` into staging with the amendment. Expect a sync conflict PR (`sync/main-*`)
+if staging changed the same lines since the cut. An amendment that breaks staging arrives in a sync merge, which is
+never confirmed as a culprit: fix forward with a `staging-fix` PR or `/staging rollback <reason>`.
 
 ## Kill switch
 

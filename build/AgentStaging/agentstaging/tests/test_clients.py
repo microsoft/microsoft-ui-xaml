@@ -39,6 +39,15 @@ BASE = "https://api.github.com/repos/microsoft/microsoft-ui-xaml"
 
 
 class GitHubTests(unittest.TestCase):
+    def test_approval_reviews_carry_the_latest_approval_time(self):
+        reviews = [{"user": {"login": "a"}, "state": "APPROVED", "submitted_at": "2026-12-11T01:00:00Z"},
+                   {"user": {"login": "b"}, "state": "APPROVED", "submitted_at": "2026-12-11T01:00:00Z"},
+                   {"user": {"login": "a"}, "state": "COMMENTED", "submitted_at": "2026-12-11T02:00:00Z"},
+                   {"user": {"login": "a"}, "state": "APPROVED", "submitted_at": "2026-12-11T03:00:00Z"},
+                   {"user": {"login": "b"}, "state": "DISMISSED", "submitted_at": "2026-12-11T01:00:00Z"}]
+        client, _ = gh([reviews])
+        self.assertEqual(client.list_approval_reviews(9), [{"login": "a", "submittedAt": "2026-12-11T03:00:00Z"}])
+
     def test_get_pr_and_headers(self):
         client, opener = gh([{"number": 5}])
         self.assertEqual(client.get_pr(5), {"number": 5})

@@ -26,7 +26,7 @@ OPERATOR_COMMANDS = {
     "agent-review.override", "agent-review.resolve", "approve-revert", "eject", "reject",
     "staging.resume", "staging.pause", "staging.freeze", "staging.unfreeze", "staging.sync",
     "staging.run-now", "staging.interval", "staging.rollback", "lkg.invalidate",
-    "promotion.resume", "promotion.promote",
+    "promotion.resume", "promotion.promote", "promotion.amend",
 }
 
 
@@ -100,6 +100,8 @@ def _parse_line(line: str):
         head, reason = _split(rest, 1)
         if head and head[0].lower() in ("resume", "promote"):
             return Command(f"promotion.{head[0].lower()}", [], reason)
+        if head and head[0].lower() == "amend":
+            return Command("promotion.amend", [], reason) if reason else None
         return None
     return None
 
@@ -174,6 +176,9 @@ def _mutation(cmd: Command):
 def _target(cmd: Command) -> str:
     if cmd.name in ("approve-revert", "eject", "lkg.invalidate"):
         return cmd.args[0]
+    if cmd.name == "promotion.amend":
+        # The PR is attached to the queued request; process-requests audits the accepted amendment.
+        return ""
     if cmd.name.startswith("staging.") or cmd.name.startswith("promotion."):
         return STATE_KEY
     return ""
