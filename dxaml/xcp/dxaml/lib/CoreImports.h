@@ -592,6 +592,7 @@ namespace CoreImports
 
     _Check_return_ HRESULT ScrollContentControl_SetFocusOnFlyoutLightDismissPopupByPointer(
         _In_ CScrollContentControl* pScrollContentControl,
+        _In_ bool moveFocus,
         _Out_ bool* pfIsFocusedOnLightDismissPopupOfFlyout);
 
     _Check_return_ HRESULT ContentControl_SetContentIsTemplateBoundManaged(

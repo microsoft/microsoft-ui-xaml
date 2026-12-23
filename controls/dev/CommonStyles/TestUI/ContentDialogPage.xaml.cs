@@ -53,6 +53,16 @@ namespace MUXControlsTestApp
             InnerScrollViewerReleaseStatus.Text = "ReachedParent";
         }
 
+        private void FocusFlyoutPanel_PointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            // This runs after the ScrollViewer in the panel processed PointerPressed.
+            if (MoveFocusToSiblingCheckBox.IsChecked == true)
+            {
+                var secondButton = (Button)((StackPanel)sender).Children[1];
+                secondButton.Focus(FocusState.Programmatic);
+            }
+        }
+
         private void RightTapFocusScrollViewer_Holding(object sender, HoldingRoutedEventArgs e)
         {
             if (e.HoldingState == Microsoft.UI.Input.HoldingState.Started && MoveFocusToSiblingCheckBox.IsChecked == true)

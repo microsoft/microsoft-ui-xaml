@@ -144,6 +144,48 @@
                     x:Name="SiblingButton"
                     AutomationProperties.AutomationId="SiblingButton"
                     Content="Sibling"/>
+                <Button
+                    x:Name="FocusFlyoutButton"
+                    AutomationProperties.AutomationId="FocusFlyoutButton"
+                    Content="Open flyout">
+                    <Button.Flyout>
+                        <Flyout>
+                            <Flyout.FlyoutPresenterStyle>
+                                <Style TargetType="FlyoutPresenter">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <!-- The ScrollViewer cannot get focus, neither itself nor its content. The buttons are outside of it. -->
+                                            <ControlTemplate TargetType="FlyoutPresenter">
+                                                <StackPanel
+                                                    Background="{TemplateBinding Background}"
+                                                    Padding="12"
+                                                    Spacing="4"
+                                                    PointerPressed="FocusFlyoutPanel_PointerPressed"
+                                                    PointerReleased="InnerScrollViewerParent_PointerReleased">
+                                                    <Button AutomationProperties.AutomationId="FocusFlyoutFirstButton" Content="First"/>
+                                                    <Button AutomationProperties.AutomationId="FocusFlyoutSecondButton" Content="Second"/>
+                                                    <ScrollViewer x:Name="ScrollViewer" IsTabStop="False">
+                                                        <ContentPresenter/>
+                                                    </ScrollViewer>
+                                                </StackPanel>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </Flyout.FlyoutPresenterStyle>
+                            <Border
+                                AutomationProperties.AutomationId="FocusFlyoutPressTarget"
+                                AutomationProperties.Name="FocusFlyoutPressTarget"
+                                Width="180"
+                                Height="40"
+                                Background="Transparent"
+                                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                BorderThickness="1">
+                                <TextBlock Text="Press target" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
+                            </Border>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
                 <TextBlock x:Name="InnerScrollViewerReleaseStatus" AutomationProperties.AutomationId="InnerScrollViewerReleaseStatus" Text="None"/>
             </StackPanel>
         </StackPanel>

@@ -2143,6 +2143,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // Scenario: click the content of a flyout. Its ScrollViewer cannot get focus, neither itself nor its content. In the second round
+        // the app moves focus from one button of the flyout to another one during PointerPressed.
+        // Expected: the popup of the flyout takes focus only if focus did not move. The release is handled both times.
+        [TestMethod]
+        public void FlyoutHandlesReleaseAndTakesFocusUnlessFocusMovedDuringPointerPressed()
+        {
+            using (var setup = new TestSetupHelper("ContentDialog Tests"))
+            {
+                var releaseStatus = new TextBlock(FindElement.ById("InnerScrollViewerReleaseStatus"));
+
+                foreach (bool moveFocus in new[] { false, true })
+                {
+                    SetCheckBox("MoveFocusToSiblingCheckBox", moveFocus);
+                    InputHelper.LeftClick(FindElement.ById("FocusFlyoutButton"));
+                    ElementCache.Clear();
+
+                    var firstButton = FindElement.ById("FocusFlyoutFirstButton");
+                    InputHelper.LeftClick(firstButton);
+                    Verify.IsTrue(firstButton.HasKeyboardFocus, "Expected initial focus on the first button of the flyout.");
+
+                    InputHelper.LeftClick(FindElement.ById("FocusFlyoutPressTarget"));
+                    Verify.IsFalse(firstButton.HasKeyboardFocus, "The first button should have lost focus.");
+                    Verify.AreEqual(moveFocus, FindElement.ById("FocusFlyoutSecondButton").HasKeyboardFocus,
+                        $"The second button should have focus only if it got it during PointerPressed (moveFocus={moveFocus}).");
+                    Verify.AreEqual("None", releaseStatus.GetText(),
+                        $"The parents of the ScrollViewer should not get PointerReleased (moveFocus={moveFocus}).");
+
+                    KeyboardHelper.PressKey(Key.Escape);
+                    ElementCache.Clear();
+                }
+            }
+        }
+
         // Scenario: touch and hold inside a ScrollViewer, once with focus unchanged and once with a Holding handler that moves focus.
         // Expected: the unhandled right tap gives focus to the ScrollViewer only if focus did not move while the finger was down.
         [TestMethod]

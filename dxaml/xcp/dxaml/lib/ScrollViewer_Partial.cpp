@@ -38,7 +38,6 @@
 #include "GeneralTransform.g.h"
 #include "RootScale.h"
 #include <XamlOneCoreTransforms.h>
-#include <FocusSelection.h>
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -2551,15 +2550,7 @@ _Check_return_ HRESULT ScrollViewer::FocusUnlessFocusMoved(
     {
         // Leave focus where it is, but handle the event if Focus would have succeeded. An ancestor ScrollViewer may have recorded
         // the new element during PointerPressed, so it would see no change and take focus from it.
-        // Focus goes to the ScrollViewer or else to its first focusable descendant, and that element decides whether to take it.
-        CFocusManager* focusManagerNoRef = VisualTree::GetFocusManagerForElement(GetHandle());
-        CDependencyObject* focusTargetNoRef = GetHandle();
-
-        if (!focusManagerNoRef->IsFocusable(focusTargetNoRef, true /*ignoreOffScreenPosition*/))
-        {
-            focusTargetNoRef = focusManagerNoRef->GetFirstFocusableElement(focusTargetNoRef);
-        }
-        *pHandled = focusTargetNoRef && Focus::FocusSelection::GetAllowFocusOnInteraction(focusTargetNoRef);
+        *pHandled = VisualTree::GetFocusManagerForElement(GetHandle())->CanSetFocusByPointer(GetHandle());
     }
     else
     {
@@ -2602,9 +2593,11 @@ IFACEMETHODIMP ScrollViewer::OnPointerReleased(
         else
         {
             // Set focus on the Flyout inner ScrollViewer to dismiss IHM.
-            if (m_isFocusableOnFlyoutScrollViewer && !HasFocusMovedSince(focusedElementAtPointerPressed))
+            if (m_isFocusableOnFlyoutScrollViewer)
             {
-                IFC_RETURN(CoreImports::ScrollContentControl_SetFocusOnFlyoutLightDismissPopupByPointer(static_cast<CScrollContentControl*>(GetHandle()), &isFocusedOnLightDismissPopupOfFlyout));
+                // If focus moved since the pointer was pressed, leave it there, but still handle the event.
+                const bool moveFocus = !HasFocusMovedSince(focusedElementAtPointerPressed);
+                IFC_RETURN(CoreImports::ScrollContentControl_SetFocusOnFlyoutLightDismissPopupByPointer(static_cast<CScrollContentControl*>(GetHandle()), moveFocus, &isFocusedOnLightDismissPopupOfFlyout));
             }
             if (isFocusedOnLightDismissPopupOfFlyout)
             {
