@@ -4575,17 +4575,12 @@ static bool IsRepeaterBusy(const winrt::ItemsRepeater& repeater)
         return true;
     }
 
-    auto const itemsSourceView = repeater.ItemsSourceView();
-    const int count = itemsSourceView ? itemsSourceView.Count() : 0;
-    for (int i = 0; i < count; i++)
+    for (auto const& child : repeaterImpl->Children())
     {
-        if (auto const container = repeater.TryGetElement(i))
+        auto const nvi = child.try_as<winrt::NavigationViewItem>();
+        if (nvi && IsRepeaterBusy(winrt::get_self<NavigationViewItem>(nvi)->GetRepeater()))
         {
-            auto const nvi = container.try_as<winrt::NavigationViewItem>();
-            if (nvi && IsRepeaterBusy(winrt::get_self<NavigationViewItem>(nvi)->GetRepeater()))
-            {
-                return true;
-            }
+            return true;
         }
     }
 
@@ -4638,12 +4633,12 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                 {
                     navView->UpdateSelectionModelSelectionForSelectedItem(expectedSelectedItem);
                 }
-                if (navView->m_selectionChangeGeneration == generation && navView->SelectedItem() == expectedSelectedItem)
+                auto const container = navView->NavigationViewItemOrSettingsContentFromData(expectedSelectedItem);
+
+                // Both calls can use the app's items source, and the app can select another item there.
+                if (container && navView->m_selectionChangeGeneration == generation && navView->SelectedItem() == expectedSelectedItem)
                 {
-                    if (auto const container = navView->NavigationViewItemOrSettingsContentFromData(expectedSelectedItem))
-                    {
-                        container.IsSelected(true);
-                    }
+                    container.IsSelected(true);
                 }
 
                 if (navView->m_selectionChangeGeneration != generation ||
@@ -6435,9 +6430,6 @@ winrt::IndexPath NavigationView::SearchEntireTreeForIndexPath(const winrt::Items
 // ones in the path, and they do not depend on where an item is at the moment.
 winrt::IndexPath NavigationView::SearchTopNavMenuItemsForIndexPath(const winrt::IInspectable& data)
 {
-    auto const primaryRepeater = m_topNavRepeater.get();
-    const bool isPrimaryListChanging = primaryRepeater && winrt::get_self<ItemsRepeater>(primaryRepeater)->IsProcessingCollectionChange();
-
     for (int i = 0; i < m_topDataProvider.KnownItemCount(); i++)
     {
         winrt::IndexPath foundPath{ nullptr };
@@ -6453,9 +6445,9 @@ winrt::IndexPath NavigationView::SearchTopNavMenuItemsForIndexPath(const winrt::
                 search(nvi);
             }
         }
-        else if (!m_topDataProvider.HasPendingChange() && (!m_topDataProvider.IsItemInPrimaryList(i) || isPrimaryListChanging))
+        else if (!m_topDataProvider.HasPendingChange())
         {
-            // The overflow menu is closed, or the item is just leaving the bar.
+            // The overflow menu is closed, or the item is entering or leaving the bar.
             const auto generation = m_topDataProviderChangeGeneration;
             auto const item = m_topDataProvider.GetAt(i);
             UseTemporaryContainer(item, i, search);

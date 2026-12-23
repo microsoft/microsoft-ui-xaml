@@ -3681,6 +3681,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void VerifyProgrammaticOverflowDataBoundChildWithUnrealizedParentPromotes()
         {
+            VerifyChildWithUnrealizedParentPromotes(addParent: false, selectParentFirst: false);
+        }
+
+        [TestMethod]
+        public void VerifyChildSelectedRightAfterItsParentWasPromotedOrAdded()
+        {
+            // The parent has no container before the next layout.
+            VerifyChildWithUnrealizedParentPromotes(addParent: false, selectParentFirst: true);
+            VerifyChildWithUnrealizedParentPromotes(addParent: true, selectParentFirst: false);
+        }
+
+        private void VerifyChildWithUnrealizedParentPromotes(bool addParent, bool selectParentFirst)
+        {
+            Log.Comment($"addParent={addParent}, selectParentFirst={selectParentFirst}");
             NavigationView navView = null;
             ItemsRepeater primaryRepeater = null;
             Category targetParent = null;
@@ -3696,7 +3710,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     categories.Add(new Category($"Top Item {i}", $"TI{i}", "Icon", new ObservableCollection<Category> { new Category($"Child of {i}", $"CO{i}", "Icon", null, true) }, true));
                 }
-                categories.Add(targetParent);
+                if (!addParent)
+                {
+                    categories.Add(targetParent);
+                }
 
                 navView = new NavigationView
                 {
@@ -3720,6 +3737,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
+                if (addParent)
+                {
+                    ((ObservableCollection<Category>)navView.MenuItemsSource).Add(targetParent);
+                }
+                if (selectParentFirst)
+                {
+                    navView.SelectedItem = targetParent;
+                }
                 Verify.IsNull(navView.ContainerFromMenuItem(targetParent), "Precondition: data-bound overflow parent starts unrealized with flyout closed.");
                 navView.SelectedItem = targetChild;
                 Content.UpdateLayout();
