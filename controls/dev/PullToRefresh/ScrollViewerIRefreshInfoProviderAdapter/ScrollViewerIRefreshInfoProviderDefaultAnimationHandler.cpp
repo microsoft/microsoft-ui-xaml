@@ -52,6 +52,12 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::InteractionTracker
 
     if (!interactionTracker)
     {
+        // There is no tracker to follow (any more): both elements go back to where they are without a refresh.
+        ReleaseInfoProvider();
+        if (m_refreshVisualizerVisual && m_infoProviderVisual)
+        {
+            HoldPosition(m_refreshVisualizerVisual, -1.0f);
+        }
         m_interactionTracker = nullptr;
         return;
     }
@@ -120,7 +126,9 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::InteractionTracker
         {
             if (const auto visualizerInfoProvider = visualizer.as<winrt::IRefreshVisualizerPrivate>().InfoProvider())
             {
-                HoldRefreshingPosition(visualizerInfoProvider.ExecutionRatio());
+                const float executionRatio = static_cast<float>(visualizerInfoProvider.ExecutionRatio());
+                HoldPosition(m_refreshVisualizerVisual, executionRatio - 1.0f);
+                HoldPosition(m_infoProviderVisual, executionRatio);
                 return;
             }
         }
@@ -252,6 +260,7 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::ValidateAndStorePa
 
     if (infoProvider && m_infoProvider.get() != infoProvider)
     {
+        ReleaseInfoProvider();
         m_infoProviderVisual = winrt::ElementCompositionPreview::GetElementVisual(infoProvider);
         m_infoProvider.set(infoProvider);
         m_interactionAnimationNeedsUpdating = true;
@@ -283,25 +292,26 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::RefreshCompletedBa
     InteractionTrackerAnimation(m_refreshVisualizer.get(), m_infoProvider.get(), m_interactionTracker);
 }
 
-// Places the visualizer and the content where RefreshRequestedAnimation moves them. These are expressions because the visual
-// does not have its new size yet when the visualizer raises SizeChanged.
-void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::HoldRefreshingPosition(double executionRatio)
+// Keeps the visual away from its place by a part of the visualizer's size, positive in the pull direction. This is an expression
+// because the visualizer's visual does not have its new size yet when the visualizer raises SizeChanged.
+void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::HoldPosition(const winrt::Visual& visual, float sizeRatio)
 {
     const bool isFar = m_refreshPullDirection == winrt::RefreshPullDirection::BottomToTop || m_refreshPullDirection == winrt::RefreshPullDirection::RightToLeft;
-    const float sign = isFar ? -1.0f : 1.0f;
-    const winrt::hstring animatedProperty = getAnimatedPropertyName();
+    const auto animation = m_compositor.CreateExpressionAnimation(
+        IsOrientationVertical() ? L"refreshVisualizerVisual.Size.Y * ratio" : L"refreshVisualizerVisual.Size.X * ratio");
+    animation.SetReferenceParameter(L"refreshVisualizerVisual", m_refreshVisualizerVisual);
+    animation.SetScalarParameter(L"ratio", isFar ? -sizeRatio : sizeRatio);
+    visual.StartAnimation(getAnimatedPropertyName(), animation);
+}
 
-    const auto holdAt = [&](const winrt::Visual& visual, float ratio)
+// Puts the content back in place, so that it is not left shifted when it is no longer animated by this handler.
+void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::ReleaseInfoProvider()
+{
+    if (m_infoProviderVisual)
     {
-        const auto animation = m_compositor.CreateExpressionAnimation(
-            IsOrientationVertical() ? L"refreshVisualizerVisual.Size.Y * ratio" : L"refreshVisualizerVisual.Size.X * ratio");
-        animation.SetReferenceParameter(L"refreshVisualizerVisual", m_refreshVisualizerVisual);
-        animation.SetScalarParameter(L"ratio", ratio);
-        visual.StartAnimation(animatedProperty, animation);
-    };
-
-    holdAt(m_refreshVisualizerVisual, -sign * (1 - (float)executionRatio));
-    holdAt(m_infoProviderVisual, sign * (float)executionRatio);
+        m_infoProviderVisual.StopAnimation(getAnimatedPropertyName());
+        m_infoProviderVisual.Properties().InsertVector3(L"Translation", { 0.0f, 0.0f, 0.0f });
+    }
 }
 
 bool ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::IsOrientationVertical()
