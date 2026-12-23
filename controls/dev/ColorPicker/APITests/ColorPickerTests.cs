@@ -1505,25 +1505,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // This takes a FrameworkElement parameter so you can pass in either a ColorPicker or a ColorSpectrum.
         private void SetAsRootAndWaitForColorSpectrumFill(FrameworkElement element)
         {
+            ManualResetEvent loadedEvent = new ManualResetEvent(false);
             ManualResetEvent spectrumLoadedEvent = new ManualResetEvent(false);
 
             RunOnUIThread.Execute(() =>
             {
-                element.Loaded += (sender, args) =>
-                {
-                    var spectrumRectangle = VisualTreeUtils.FindVisualChildByName(element, "SpectrumRectangle") as Rectangle;
-                    Verify.IsNotNull(spectrumRectangle);
-
-                    spectrumRectangle.RegisterPropertyChangedCallback(Shape.FillProperty, (o, dp) =>
-                    {
-                        spectrumLoadedEvent.Set();
-                    });
-                };
+                element.Loaded += (sender, args) => loadedEvent.Set();
 
                 Content = element;
                 Content.UpdateLayout();
+
+                // The layout pass above starts building the bitmaps on a worker thread, which then queues the Fill change to
+                // this thread. That can run before Loaded is raised, so watch Fill now, while the change can't have run yet.
+                var spectrumRectangle = VisualTreeUtils.FindVisualChildByName(element, "SpectrumRectangle") as Rectangle;
+                Verify.IsNotNull(spectrumRectangle);
+
+                spectrumRectangle.RegisterPropertyChangedCallback(Shape.FillProperty, (o, dp) =>
+                {
+                    spectrumLoadedEvent.Set();
+                });
             });
 
+            Verify.IsTrue(loadedEvent.WaitOne(TimeSpan.FromSeconds(30)), "The element should be loaded.");
             Verify.IsTrue(spectrumLoadedEvent.WaitOne(TimeSpan.FromSeconds(30)), "The color spectrum should get its Fill after loading.");
         }
 

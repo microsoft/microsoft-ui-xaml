@@ -1122,28 +1122,30 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // timeout) for its spectrum rectangle's Fill to be assigned.
         private void SetAsRootAndWaitForColorSpectrumFill(FrameworkElement element, Subscriptions subscriptions)
         {
+            var loadedEvent = new ManualResetEvent(false);
             var spectrumLoadedEvent = new ManualResetEvent(false);
 
             RunOnUIThread.Execute(() =>
             {
-                RoutedEventHandler onLoaded = (sender, args) =>
-                {
-                    var spectrumRectangle = VisualTreeUtils.FindVisualChildByName(element, "SpectrumRectangle") as Rectangle;
-                    Verify.IsNotNull(spectrumRectangle);
-                    if (spectrumRectangle == null)
-                    {
-                        return;
-                    }
-
-                    subscriptions.Watch(spectrumRectangle, Shape.FillProperty, (o, dp) => spectrumLoadedEvent.Set());
-                };
+                RoutedEventHandler onLoaded = (sender, args) => loadedEvent.Set();
                 element.Loaded += onLoaded;
                 subscriptions.Add(() => element.Loaded -= onLoaded);
 
                 Content = element;
                 Content.UpdateLayout();
+
+                // Fill can change before Loaded is raised, so watch it before this callback returns to the dispatcher.
+                var spectrumRectangle = VisualTreeUtils.FindVisualChildByName(element, "SpectrumRectangle") as Rectangle;
+                Verify.IsNotNull(spectrumRectangle);
+                if (spectrumRectangle == null)
+                {
+                    return;
+                }
+
+                subscriptions.Watch(spectrumRectangle, Shape.FillProperty, (o, dp) => spectrumLoadedEvent.Set());
             });
 
+            Verify.IsTrue(loadedEvent.WaitOne(AsyncTimeoutMs), "The element should be loaded.");
             Verify.IsTrue(spectrumLoadedEvent.WaitOne(AsyncTimeoutMs), "The color spectrum should get its Fill after loading.");
         }
     }
