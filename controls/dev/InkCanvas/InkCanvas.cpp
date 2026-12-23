@@ -414,6 +414,28 @@ void InkCanvas::UpdateInkPresenterSize()
         });
 }
 
+#ifdef DBG
+HRESULT InkCanvas::BypassXamlDevice() noexcept
+{
+    if (m_hostHwnd)
+    {
+        return E_ILLEGAL_METHOD_CALL;
+    }
+    m_bypassXamlDevice = true;
+    return S_OK;
+}
+
+HRESULT InkCanvas::IsSharedVisualAttached(_Out_ BOOL* attached) noexcept
+{
+    if (!attached)
+    {
+        return E_POINTER;
+    }
+    *attached = m_sharedVisualBridge.handle && m_sharedVisualBridge.target && m_sharedVisualBridge.visual && m_inkRootVisual;
+    return S_OK;
+}
+#endif
+
 void InkCanvas::AttachToVisualLink()
 {
     // Verify that we are still attached to the same hwnd.  If the application moves an ink canvas from one
@@ -459,7 +481,11 @@ void InkCanvas::AttachToVisualLink()
         ? InkTelemetry::CompositorEngine::System
         : InkTelemetry::CompositorEngine::Lifted;
 
-    if (isSystemCompositor && TryAttach(&InkCanvas::AttachToSystemCompositorOnXamlDevice))
+    bool tryXamlDevice = isSystemCompositor;
+#ifdef DBG
+    tryXamlDevice = tryXamlDevice && !m_bypassXamlDevice;
+#endif
+    if (tryXamlDevice && TryAttach(&InkCanvas::AttachToSystemCompositorOnXamlDevice))
     {
         return;
     }
