@@ -238,17 +238,22 @@ steps:
             throw "Failed to read artifact provenance for build $env:PRODUCT_BUILD_ID after $maxAttempts attempts ($($lastError.Exception.Message)); refusing to fall back to reference build."
           }
 
-          $pVal = $null
           $valueProp = if ($null -ne $resp) { $resp.PSObject.Properties['value'] } else { $null }
-          $provProp = if ($null -ne $valueProp -and $null -ne $valueProp.Value) { $valueProp.Value.PSObject.Properties['WasdkArtifactProvenance'] } else { $null }
-          if ($null -ne $provProp -and $null -ne $provProp.Value) {
-            $pVal = $provProp.Value
-            $innerValProp = $pVal.PSObject.Properties['$value']
-            if ($null -ne $innerValProp) { $pVal = $innerValProp.Value }
+          if ($null -eq $valueProp -or $null -eq $valueProp.Value) {
+            throw "Unexpected build properties response for build $env:PRODUCT_BUILD_ID (missing 'value' object); refusing to fall back to reference build."
           }
 
-          if ($pVal) {
-            $doc = $pVal | ConvertFrom-Json
+          $provProp = $valueProp.Value.PSObject.Properties['WasdkArtifactProvenance']
+          if ($null -ne $provProp) {
+            $pVal = $provProp.Value
+            if ($null -ne $pVal) {
+              $innerValProp = $pVal.PSObject.Properties['$value']
+              if ($null -ne $innerValProp) { $pVal = $innerValProp.Value }
+            }
+            if ($null -eq $pVal -or [string]::IsNullOrWhiteSpace([string]$pVal)) {
+              throw "Build $env:PRODUCT_BUILD_ID has an empty WasdkArtifactProvenance property; refusing to fall back to reference build."
+            }
+            $doc = ([string]$pVal) | ConvertFrom-Json
             $artifactsProp = if ($null -ne $doc) { $doc.PSObject.Properties['artifacts'] } else { $null }
             if ($null -eq $artifactsProp -or $null -eq $artifactsProp.Value) {
               throw "Build $env:PRODUCT_BUILD_ID has WasdkArtifactProvenance without an 'artifacts' map; refusing to fall back to reference build."
