@@ -156,12 +156,14 @@ extends:
 
         - task: PowerShell@2
           displayName: Merge leg results
+          env:
+            SYSTEM_ACCESSTOKEN: $(System.AccessToken)  # -CheckJobOutcomes reads the build timeline
           inputs:
             targetType: inline
             pwsh: false
             script: |
-              & "$(Build.SourcesDirectory)\build\AgentStaging\scripts\Write-LegResult.ps1" -Kind merge -InputDir "$(stagingArtifactsDir)" -OutDir "$(stagingResultsDir)" -Archs 'x64fre,arm64fre' -TestArchs '$(stagingTestArchs)'
-              $plan = [ordered]@{ run = $true; shadow = $true; reason = 'shadow BVT on main'; head = '$(Build.SourceVersion)'; lkgSha = ''; selectors = @(); window = @() }
+              & "$(Build.SourcesDirectory)\build\AgentStaging\scripts\Write-LegResult.ps1" -Kind merge -InputDir "$(stagingArtifactsDir)" -OutDir "$(stagingResultsDir)" -Archs 'x64fre,arm64fre' -TestArchs '$(stagingTestArchs)' -CheckJobOutcomes
+              $plan = [ordered]@{ run = $true; shadow = $true; reason = 'shadow BVT on main'; headSha = '$(Build.SourceVersion)'; lkgSha = ''; selectors = @(); window = @() }
               ConvertTo-Json $plan | Set-Content -Path "$(stagingResultsDir)\plan.json" -Encoding UTF8
               Write-Host "##vso[artifact.upload containerfolder=shadow-results;artifactname=shadow-results]$(stagingResultsDir)"
 

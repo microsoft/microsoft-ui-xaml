@@ -14,7 +14,9 @@ Job mode (-Kind build|bvt|changeTests|payload|check) writes a per-job fragment t
 (kind, job id, attempt, tests run and, for changeTests, their reported names) and optionally uploads it as a build
 artifact. Merge mode (-Kind merge) reads all fragments under -InputDir, keeps the latest attempt of each job and writes
 <OutDir>\<arch>\leg.json plus <OutDir>\summary.json (with `changeTestsRun`, the reported names of the change tests that
-ran). Any failure, missing expected result or infra problem makes the summary result 'fail'.
+ran). Any failure, missing expected result or infra problem makes the summary result 'fail'. Test results are expected
+only when the whole Build stage succeeded. With -CheckJobOutcomes an otherwise passing run also fails when the build
+timeline shows a job that failed, was canceled or was abandoned (a lost agent or shard publishes no fragment).
 Windows PowerShell 5.1 compatible.
 #>
 [CmdletBinding()]
@@ -45,6 +47,9 @@ param(
     [switch]$ExpectChangeTests,
     # Probes run only the failing tests: no BVT result is expected or required.
     [switch]$SkipBvt,
+    # Read the job outcomes from the build timeline (needs SYSTEM_ACCESSTOKEN): a job that failed, was canceled or
+    # was abandoned keeps the run from passing even when it published no leg.json (lost agent, lost shard).
+    [switch]$CheckJobOutcomes,
     [switch]$FailOnFailure
 )
 
@@ -156,6 +161,20 @@ function Read-TestResults([string]$arch)
     $result
 }
 
+function Get-Property($object, [string]$name)
+{
+    # Timeline JSON omits empty properties; strict mode throws on reading a missing one.
+    if ($null -eq $object) { return $null }
+    $property = $object.PSObject.Properties[$name]
+    if ($property) { $property.Value } else { $null }
+}
+
+function Get-BuildTimeline
+{
+    $uri = "$($env:SYSTEM_COLLECTIONURI)$($env:SYSTEM_TEAMPROJECTID)/_apis/build/builds/$($env:BUILD_BUILDID)/timeline?api-version=7.1"
+    Invoke-RestMethod -Uri $uri -Headers @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
+}
+
 function Get-JobErrors([string]$arch)
 {
     # Error issues logged by this job's tasks, from the build timeline (needs SYSTEM_ACCESSTOKEN).
@@ -166,20 +185,21 @@ function Get-JobErrors([string]$arch)
     }
     try
     {
-        $uri = "$($env:SYSTEM_COLLECTIONURI)$($env:SYSTEM_TEAMPROJECTID)/_apis/build/builds/$($env:BUILD_BUILDID)/timeline?api-version=7.1"
-        $timeline = Invoke-RestMethod -Uri $uri -Headers @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
-        foreach ($record in @($timeline.records | Where-Object { $_.parentId -eq $env:SYSTEM_JOBID -and $_.issues }))
+        $timeline = Get-BuildTimeline
+        foreach ($record in @(Get-Property $timeline 'records' | Where-Object { (Get-Property $_ 'parentId') -eq $env:SYSTEM_JOBID }))
         {
-            foreach ($issue in @($record.issues | Where-Object { $_.type -eq 'error' }))
+            foreach ($issue in @(Get-Property $record 'issues' | Where-Object { (Get-Property $_ 'type') -eq 'error' }))
             {
                 $file = ''
                 $line = 0
-                if ($issue.data)
+                $data = Get-Property $issue 'data'
+                if ($data)
                 {
-                    if ($issue.data.PSObject.Properties['sourcepath']) { $file = [string]$issue.data.sourcepath }
-                    if ($issue.data.PSObject.Properties['linenumber']) { [void][int]::TryParse([string]$issue.data.linenumber, [ref]$line) }
+                    $sourcePath = Get-Property $data 'sourcepath'
+                    if ($sourcePath) { $file = [string]$sourcePath }
+                    [void][int]::TryParse([string](Get-Property $data 'linenumber'), [ref]$line)
                 }
-                $errors += [ordered]@{ arch = $arch; file = $file; line = $line; message = Limit-Text $issue.message 1000 }
+                $errors += [ordered]@{ arch = $arch; file = $file; line = $line; message = Limit-Text (Get-Property $issue 'message') 1000 }
                 if ($errors.Count -ge 50) { return $errors }
             }
         }
@@ -312,10 +332,27 @@ function Merge-Status([string[]]$values, [string]$empty)
     $empty
 }
 
+function Get-JobOutcomeReason
+{
+    # Returns an infra reason naming the jobs that failed, were canceled or were abandoned, or '' when all ended well.
+    # Fails closed: a timeline that cannot be read is itself a reason.
+    if (-not $env:SYSTEM_ACCESSTOKEN -or -not $env:SYSTEM_COLLECTIONURI -or -not $env:BUILD_BUILDID)
+    {
+        return 'could not check the job outcomes (no SYSTEM_ACCESSTOKEN for the build timeline)'
+    }
+    try { $timeline = Get-BuildTimeline }
+    catch { return "could not read the job outcomes from the build timeline: $($_.Exception.Message)" }
+    $bad = @(Get-Property $timeline 'records' | Where-Object {
+            (Get-Property $_ 'type') -eq 'Job' -and (Get-Property $_ 'result') -in 'failed', 'canceled', 'abandoned' } |
+        ForEach-Object { "'$(Get-Property $_ 'name')' ($(Get-Property $_ 'result'))" } | Sort-Object -Unique)
+    if ($bad.Count -eq 0) { return '' }
+    "job(s) ended without passing: $($bad -join ', ')"
+}
+
 function Invoke-MergeMode
 {
     if (-not $InputDir -or -not $OutDir) { throw '-InputDir and -OutDir are required for merge' }
-    $allArchs = Split-List $Archs
+    $allArchs = @(Split-List $Archs)
     $testArchs = Split-List $TestArchs
     $fragments = @()
     if (Test-Path -LiteralPath $InputDir)
@@ -339,6 +376,18 @@ function Invoke-MergeMode
     }
     $fragments = @($latest.Values)
 
+    # The test stages run only when the whole Build stage succeeded (every architecture and every check): after any
+    # build failure no test result is expected, so a missing one must not add an infra reason that hides the failure.
+    $buildStageFailed = @($fragments | Where-Object {
+            $_._meta.kind -eq 'check' -and ($_.build -eq 'fail' -or $_.bvt -eq 'fail' -or $_.changeTests -eq 'fail') }).Count -gt 0
+    foreach ($arch in $allArchs)
+    {
+        if ((Merge-Status @($fragments | Where-Object { $_.arch -eq $arch } | ForEach-Object { $_.build }) 'skipped') -ne 'pass')
+        {
+            $buildStageFailed = $true
+        }
+    }
+
     $summary = [ordered]@{ result = 'pass'; legs = [ordered]@{} }
     foreach ($arch in $allArchs)
     {
@@ -354,7 +403,7 @@ function Invoke-MergeMode
 
         $kinds = @($mine | ForEach-Object { $_._meta.kind })
         if ($kinds -notcontains 'build') { $reasons += "no build result for $arch" }
-        if ($leg.build -eq 'pass' -and $testArchs -contains $arch)
+        if (-not $buildStageFailed -and $testArchs -contains $arch)
         {
             $expected = @()
             if (-not $SkipBvt) { $expected += 'bvt' }
@@ -371,11 +420,29 @@ function Invoke-MergeMode
         }
         $leg.infraReason = (@($reasons | Select-Object -Unique) -join '; ')
 
-        Write-Json $leg (Join-Path $OutDir "$arch\leg.json")
         $summary.legs[$arch] = $leg
         $archFailed = $leg.build -ne 'pass' -or $leg.infraReason -or $leg.failures.Count -gt 0 -or $leg.buildErrors.Count -gt 0 -or
             $leg.changeTests -eq 'fail' -or (-not $SkipBvt -and $testArchs -contains $arch -and $leg.bvt -ne 'pass')
         if ($archFailed) { $summary.result = 'fail' }
+    }
+
+    # Surviving fragments do not prove every job ran: a lost agent or shard publishes nothing. Only an otherwise
+    # passing run gets this reason, so it never hides a recorded build or test failure.
+    if ($CheckJobOutcomes -and $summary.result -eq 'pass' -and $allArchs.Count -gt 0)
+    {
+        $reason = Get-JobOutcomeReason
+        if ($reason)
+        {
+            $leg = $summary.legs[$allArchs[0]]
+            $leg.infraReason = (@(@($leg.infraReason, $reason) | Where-Object { $_ }) -join '; ')
+            $summary.result = 'fail'
+        }
+    }
+
+    foreach ($arch in $allArchs)
+    {
+        $leg = $summary.legs[$arch]
+        Write-Json $leg (Join-Path $OutDir "$arch\leg.json")
         Write-Host "$arch : build=$($leg.build) bvt=$($leg.bvt) changeTests=$($leg.changeTests) failures=$($leg.failures.Count) infra='$($leg.infraReason)'"
     }
     # Tests the change-test jobs ran, as reported (a WPF or Win32Explicit host prefixes the name): a probe pass only
