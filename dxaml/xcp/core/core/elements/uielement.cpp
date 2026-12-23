@@ -14106,6 +14106,35 @@ _Check_return_ HRESULT CUIElement::GetGlobalBoundsIn3DDescendants(
     return S_OK;
 }
 
+_Check_return_ HRESULT CUIElement::GetInnerBoundsWith3DDescendants(_Out_ XRECTF_RB* pBounds)
+{
+    IFC_RETURN(GetInnerBounds(pBounds));
+
+    if (Has3DDepthInSubtree() && IsVisible() && m_pChildren != nullptr)
+    {
+        for (CDependencyObject* childDO : *m_pChildren)
+        {
+            CUIElement* child = static_cast<CUIElement*>(childDO);
+
+            // Skip the same children as GenerateChildOuterBounds.
+            if (child->Has3DDepthOnSelfOrSubtree()
+                && !child->OfTypeByIndex<KnownTypeIndex::Popup>()
+                && !child->IsHiddenForLayoutTransition())
+            {
+                XRECTF_RB childBounds = { };
+                IFC_RETURN(child->GetInnerBoundsWith3DDescendants(&childBounds));
+
+                if (child->TransformToOuter2D(nullptr /* hitTestParams */, childBounds))
+                {
+                    UnionRectF(pBounds, &childBounds);
+                }
+            }
+        }
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT
 CUIElement::GetGlobalBoundsLogical(
     _Out_ XRECTF_RB* pBounds,

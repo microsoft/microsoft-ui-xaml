@@ -263,7 +263,7 @@ CRenderTargetElementData::UpdateMetrics()
 
     if (!CUIElement::IsInTransform3DSubtree(m_pRenderElement, NULL))
     {
-        IFC_RETURN(m_pRenderElement->GetInnerBounds(&elementBounds));
+        IFC_RETURN(m_pRenderElement->GetInnerBoundsWith3DDescendants(&elementBounds));
 
         elementWidth = elementBounds.right - elementBounds.left;
         elementHeight = elementBounds.bottom - elementBounds.top;
