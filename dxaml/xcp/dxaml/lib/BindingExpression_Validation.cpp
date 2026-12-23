@@ -120,8 +120,15 @@ _Check_return_ HRESULT BindingValidationState::Connect(
 
         if (handler)
         {
-            IFC_RETURN(errorInfo->add_ErrorsChanged(handler, &source.token));
-            source.handler = handler;
+            // A model that cannot be listened to must not break the binding. Its errors are still read with each new value.
+            if (SUCCEEDED(errorInfo->add_ErrorsChanged(handler, &source.token)))
+            {
+                source.handler = handler;
+            }
+            else
+            {
+                IFC_RETURN(ErrorHelper::ClearError());
+            }
         }
     }
 
@@ -381,6 +388,22 @@ _Check_return_ HRESULT BindingExpression::OnTargetUpdated()
     return S_OK;
 }
 
+// Called once the source has the target's value, for example the item that the user selected.
+_Check_return_ HRESULT BindingExpression::OnSourceUpdated(_In_opt_ IInspectable* value)
+{
+    if (m_validatesOnNotifyDataErrors && GetIsAssociated())
+    {
+        auto errorInfo = value ? ctl::query_interface_cast<xaml_data::INotifyDataErrorInfo>(value) : nullptr;
+        if (errorInfo || (m_tpValidation && m_tpValidation->m_value.Get()))
+        {
+            IFC_RETURN(UpdateDataErrorSources(errorInfo.Get()));
+            IFC_RETURN(UpdateDataErrors());
+        }
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT BindingExpression::UpdateDataErrorSources(_In_opt_ xaml_data::INotifyDataErrorInfo* value)
 {
     xaml_data::BindingMode mode = xaml_data::BindingMode_OneTime;
@@ -508,6 +531,8 @@ _Check_return_ HRESULT BindingExpression::SetDataErrors(_In_ const std::vector<c
         }
     }
 
+    // If an event handler fails, finish the update before reporting that.
+    HRESULT result = S_OK;
     const bool notify = m_tpBinding->NotifyOnValidationError();
     ctl::ComPtr<DependencyObject> target(GetTargetNoRef());
 
@@ -516,21 +541,24 @@ _Check_return_ HRESULT BindingExpression::SetDataErrors(_In_ const std::vector<c
         ctl::ComPtr<ValidationError> error;
         IFC_RETURN(ValidationError::Create(content.Get(), ctl::iinspectable_cast(this), S_OK, &error));
         m_tpValidation->m_dataErrors.Append(error.Get());
-        IFC_RETURN(Validation::AddError(target.Get(), error.Get(), notify));
+        const HRESULT hr = Validation::AddError(target.Get(), error.Get(), notify);
+        result = FAILED(result) ? result : hr;
 
         // An event handler can have removed this binding, and all of its errors with it.
         if (!GetIsAssociated())
         {
-            return S_OK;
+            break;
         }
     }
 
     for (const auto& error : toRemove)
     {
         IGNOREHR(m_tpValidation->m_dataErrors.Remove(error.Get()));
-        IFC_RETURN(Validation::RemoveError(target.Get(), error.Get(), notify));
+        const HRESULT hr = Validation::RemoveError(target.Get(), error.Get(), notify);
+        result = FAILED(result) ? result : hr;
     }
 
+    IFC_RETURN(result);
     return S_OK;
 }
 
@@ -549,15 +577,11 @@ _Check_return_ HRESULT BindingExpression::SetUpdateError(_In_opt_ ValidationErro
     ctl::ComPtr<ValidationError> oldError(m_tpValidation->m_tpUpdateError.Get());
     m_tpValidation->SetUpdateError(error);
 
-    if (error)
-    {
-        IFC_RETURN(Validation::AddError(target.Get(), error, notify));
-    }
-    if (oldError)
-    {
-        IFC_RETURN(Validation::RemoveError(target.Get(), oldError.Get(), notify));
-    }
-
+    // If an event handler fails, finish the update before reporting that.
+    const HRESULT addResult = error ? Validation::AddError(target.Get(), error, notify) : S_OK;
+    const HRESULT removeResult = oldError ? Validation::RemoveError(target.Get(), oldError.Get(), notify) : S_OK;
+    IFC_RETURN(addResult);
+    IFC_RETURN(removeResult);
     return S_OK;
 }
 
@@ -581,7 +605,7 @@ _Check_return_ HRESULT BindingExpression::ReportConversionError(HRESULT exceptio
     return S_OK;
 }
 
-// Called with the result of the source property's setter or of the app's converter, before the error is cleared.
+// Called with the result of the source property's setter, before the error is cleared.
 _Check_return_ HRESULT BindingExpression::ReportUpdateResult(HRESULT result)
 {
     if (!m_isValidationEnabled || !GetIsAssociated())
@@ -614,9 +638,34 @@ void BindingExpression::DisconnectDataErrorSources()
     m_leafSourceVersion = 0;
 }
 
-_Check_return_ HRESULT BindingExpression::RemoveAllErrors()
+// The binding is gone, and so are its errors. OnDetach cannot do this, because removing errors can run app code.
+_Check_return_ HRESULT BindingExpression::OnDetached(_In_ DependencyObject* target)
 {
-    IFC_RETURN(SetUpdateError(nullptr));
-    IFC_RETURN(SetDataErrors({}));
+    if (!m_tpValidation)
+    {
+        return S_OK;
+    }
+
+    std::vector<ctl::ComPtr<ValidationError>> errors;
+    if (m_tpValidation->m_tpUpdateError)
+    {
+        errors.push_back(m_tpValidation->m_tpUpdateError.Get());
+    }
+    for (auto it = m_tpValidation->m_dataErrors.Begin(); it != m_tpValidation->m_dataErrors.End(); ++it)
+    {
+        errors.push_back((*it).Get());
+    }
+    m_tpValidation->SetUpdateError(nullptr);
+    m_tpValidation->m_dataErrors.Clear();
+
+    HRESULT result = S_OK;
+    const bool notify = m_tpBinding->NotifyOnValidationError();
+    for (const auto& error : errors)
+    {
+        const HRESULT hr = Validation::RemoveError(target, error.Get(), notify);
+        result = FAILED(result) ? result : hr;
+    }
+
+    IFC_RETURN(result);
     return S_OK;
 }

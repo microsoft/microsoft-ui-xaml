@@ -32,34 +32,36 @@ namespace
 
     CUIElement* FindAncestorThatDraws(_In_ CUIElement* target)
     {
-        CUIElement* candidate = target;
+        CUIElement* ancestor = target->CanHaveChildren() ? target : nullptr;
         for (CDependencyObject* current = target; current; current = current->GetParent())
         {
-            if (auto element = do_pointer_cast<CUIElement>(current))
+            auto element = do_pointer_cast<CUIElement>(current);
+            if (element && element->IsHiddenForLayoutTransition())
             {
-                if (element->IsHiddenForLayoutTransition())
-                {
-                    // This part of the tree is itself being drawn from somewhere else.
-                    return target;
-                }
-                candidate = element;
+                // This part of the tree is itself being drawn from somewhere else.
+                break;
+            }
+            if (element && element->CanHaveChildren())
+            {
+                ancestor = element;
             }
 
-            const CDependencyObject* parent = current->GetParent();
-            if (!parent
-                || parent->OfTypeByIndex<KnownTypeIndex::ScrollContentPresenter>()
-                || parent->OfTypeByIndex<KnownTypeIndex::PopupRoot>()
-                || parent->OfTypeByIndex<KnownTypeIndex::XamlIslandRoot>()
-                || parent->OfTypeByIndex<KnownTypeIndex::RootScrollViewer>())
+            auto parent = do_pointer_cast<CUIElement>(current->GetParent());
+            if (parent
+                && (parent->IsScroller()
+                    || parent->OfTypeByIndex<KnownTypeIndex::ScrollContentPresenter>()
+                    || parent->OfTypeByIndex<KnownTypeIndex::RootScrollViewer>()
+                    || parent->OfTypeByIndex<KnownTypeIndex::PopupRoot>()
+                    || parent->OfTypeByIndex<KnownTypeIndex::XamlIslandRoot>()))
             {
-                break;
+                // The content of a viewport can be an element that cannot have children, such as an Image.
+                return ancestor || !parent->CanHaveChildren() ? ancestor : parent;
             }
         }
 
-        return candidate;
+        return ancestor;
     }
 }
-
 void CUIElement::SetHasValidationErrorVisual(bool value)
 {
     if (!value && HasValidationErrorVisual())
@@ -111,6 +113,10 @@ _Check_return_ HRESULT CUIElement::ArrangeValidationErrorVisual()
     if (!visual->IsHiddenForLayoutTransition())
     {
         CUIElement* const ancestor = FindAncestorThatDraws(this);
+        if (!ancestor)
+        {
+            return S_OK;
+        }
         IFC_RETURN(ancestor->EnsureChildrenCollection());
         CTransitionRoot* const transitionRoot = ancestor->GetLocalTransitionRoot(true /*ensureTransitionRoot*/);
 

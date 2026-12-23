@@ -203,6 +203,7 @@ BindingExpression::OnDetach()
     HRESULT hr = S_OK;
 
     DisconnectDataErrorSources();
+    m_spDataErrorValue = nullptr;
 
     if (!m_spTargetRef || !TryPegTargetReference())
     {
@@ -226,8 +227,6 @@ BindingExpression::OnDetach()
 
     // Detach from the source
     IFC(DisconnectFromEffectiveSource());
-
-    IFC(RemoveAllErrors());
 
 Cleanup:
 
@@ -1350,6 +1349,8 @@ _Check_return_
 HRESULT
 BindingExpression::UpdateTarget()
 {
+    auto dataErrorValueGuard = wil::scope_exit([&] { m_spDataErrorValue = nullptr; });
+
     {
         if (EventEnabledUpdateTargetBindingBegin())
         {
@@ -1396,6 +1397,15 @@ BindingExpression::UpdateSourceInternal()
     wxaml_interop::TypeName sTargetType = {0};
     wrl_wrappers::HString strConverterLanguage;
     ctl::ComPtr<IInspectable> spTargetNullValue;
+    bool isResultReported = false;
+
+    // Reporting the result can run app code. If that changes the target or the source, the change must not be ignored.
+    auto prepareToReport = [&]
+    {
+        m_state = BEState::Normal;
+        m_targetPropertyState = TargetPropertyState::Clean;
+        isResultReported = true;
+    };
 
     if (EventEnabledUpdateSourceBindingBegin())
     {
@@ -1435,30 +1445,11 @@ BindingExpression::UpdateSourceInternal()
 
         IFC(MetadataAPI::GetTypeNameByClassInfo(pSourceType, &sTargetType));
 
-        xr = spValueConverter->ConvertBack(spValue.Get(),
+        IFC(spValueConverter->ConvertBack(spValue.Get(),
             sTargetType,
             spValueConverterParameter.Get(),
             strConverterLanguage.Get(),
-            &spValueConverterResult);
-        if (FAILED(xr))
-        {
-            if (!m_isValidationEnabled)
-            {
-                IFC(xr);
-            }
-
-            // An error of the binding, not of the app.
-            if (m_tpBinding->ValidatesOnExceptions())
-            {
-                IFC(ReportUpdateResult(xr));
-            }
-            else
-            {
-                IFC(ReportConversionError(xr, spValue.Get()));
-            }
-            IFC(ErrorHelper::ClearError());
-            goto Cleanup;
-        }
+            &spValueConverterResult));
 
         // If the converter returned UnsetValue, meaning no conversion could happen
         // we stop the transfer process here silently.
@@ -1501,6 +1492,7 @@ BindingExpression::UpdateSourceInternal()
                 // this means that we have determine with certainty that the value is not
                 // a valid value for the source
                 TraceConvertFailed(spValue.Get(), pSourceType);
+                prepareToReport();
                 IFC(ReportConversionError(xr, spValue.Get()));
 
                 // Converter errors are swallowed here
@@ -1523,13 +1515,19 @@ BindingExpression::UpdateSourceInternal()
     m_state = BEState::SettingSource;
     xr = m_tpListener->SetValue(spValueConverted.Get());
 
-    // Events that report the result can run app code, and changes it makes to the source must not be ignored.
-    m_state = BEState::Normal;
-    IFC(ReportUpdateResult(xr));
     if (FAILED(xr))
     {
         TraceSetterFailed();
+    }
+    prepareToReport();
+    IFC(ReportUpdateResult(xr));
+    if (FAILED(xr))
+    {
         IFC(ErrorHelper::ClearError());
+    }
+    else
+    {
+        IFC(OnSourceUpdated(spValueConverted.Get()));
     }
 
 Cleanup:
@@ -1537,8 +1535,11 @@ Cleanup:
     {
         TraceUpdateBindingEnd(false/*updateTarget*/);
     }
-    m_state = BEState::Normal;
-    m_targetPropertyState = TargetPropertyState::Clean;
+    if (!isResultReported)
+    {
+        m_state = BEState::Normal;
+        m_targetPropertyState = TargetPropertyState::Clean;
+    }
     DELETE_STRING(sTargetType.Name);
     RRETURN(hr);
 }
@@ -1606,6 +1607,9 @@ BindingExpression::TargetChanged()
 {
     HRESULT hr = S_OK;
 
+    // Updating the source can run app code that removes this binding, for example a handler of the validation error event.
+    ctl::ComPtr<BindingExpression> spSelfRef(this);
+
     // Ignore the target change if we can't peg the target
     if (!TryPegTargetReference())
     {
@@ -1659,6 +1663,9 @@ _Check_return_
 HRESULT
 BindingExpression::TargetLostFocus()
 {
+    // See TargetChanged.
+    ctl::ComPtr<BindingExpression> spSelfRef(this);
+
     // Ignore the target event change if we can't peg the target
     if (!TryPegTargetReference())
     {

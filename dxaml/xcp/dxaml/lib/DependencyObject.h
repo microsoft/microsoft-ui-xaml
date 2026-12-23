@@ -431,7 +431,7 @@ namespace DirectUI
 
         _Check_return_ HRESULT GetDefaultValueInternal(_In_ const CDependencyProperty* pDP, _Out_ IInspectable** ppValue);
 
-        _Check_return_ HRESULT ClearCorePropertyExpression(_In_ KnownPropertyIndex nPropertyIndex);
+        _Check_return_ HRESULT ClearCorePropertyExpression(_In_ KnownPropertyIndex nPropertyIndex, _Outptr_result_maybenull_ BindingExpressionBase** ppDetachedExpression);
         _Check_return_ HRESULT ClearCorePropertyThemeResourceExpression(_In_ const CDependencyProperty* pDP);
         _Check_return_ HRESULT DetachExpression(_In_ const CDependencyProperty* pDP, _In_ BindingExpressionBase* pExpression);
         _Check_return_ HRESULT RefreshExpression(_In_ const CDependencyProperty* pDP);
@@ -683,6 +683,11 @@ namespace DirectUI
 
     protected:
         _Check_return_ HRESULT SetValueExpression(_In_ const CDependencyProperty* dp, _In_ BindingExpressionBase* expression, _In_ ::BaseValueSource baseValueSource = ::BaseValueSourceUnknown);
+        _Check_return_ HRESULT ReplaceValueExpression(
+            _In_ const CDependencyProperty* dp,
+            _In_ BindingExpressionBase* expression,
+            _In_ ::BaseValueSource baseValueSource,
+            _Inout_ ctl::ComPtr<BindingExpressionBase>& detachedExpression);
 
         // This is the new property changed method.
         virtual _Check_return_ HRESULT OnPropertyChanged2(_In_ const PropertyChangedParams& args);

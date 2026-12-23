@@ -102,6 +102,7 @@ namespace DirectUI
 
         _Check_return_ HRESULT OnAttach(_In_ DependencyObject *pTarget, _In_ const CDependencyProperty* pDP) override;
         _Check_return_ HRESULT OnDetach() override;
+        _Check_return_ HRESULT OnDetached(_In_ DependencyObject* target) override;
 
         _Check_return_ HRESULT GetCanSetValue(_Out_ bool *pValue) override;
 
@@ -288,8 +289,8 @@ namespace DirectUI
         _Check_return_ HRESULT SetUpdateError(_In_opt_ ValidationError* error);
         _Check_return_ HRESULT ReportConversionError(HRESULT exception, _In_opt_ IInspectable* value);
         _Check_return_ HRESULT ReportUpdateResult(HRESULT result);
+        _Check_return_ HRESULT OnSourceUpdated(_In_opt_ IInspectable* value);
         void DisconnectDataErrorSources();
-        _Check_return_ HRESULT RemoveAllErrors();
 
     private:
 

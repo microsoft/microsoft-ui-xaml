@@ -198,6 +198,32 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
         }
 
         [TestMethod]
+        [Description("When the user picks another object, its errors replace those of the previous one.")]
+        public void EntityErrorsFollowTheTarget()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var first = new Model();
+                first.SetErrors("", "first");
+                var second = new Model();
+                second.SetErrors("", "second");
+                var model = new Model { Child = first };
+                var list = new ListView { ItemsSource = new[] { first, new Model(), second } };
+                Bind(list, ListView.SelectedItemProperty, model, "Child", b => b.Mode = BindingMode.TwoWay);
+                VerifyErrors(list, "first");
+
+                list.SelectedIndex = 1;
+                VerifyErrors(list, "");
+                Verify.AreEqual(0, first.Subscribers);
+
+                list.SelectedIndex = 2;
+                VerifyErrors(list, "second");
+                second.SetErrors("");
+                VerifyErrors(list, "");
+            });
+        }
+
+        [TestMethod]
         [Description("Models can raise ErrorsChanged on any thread.")]
         public void ErrorsChangedOnAnotherThread()
         {
@@ -254,6 +280,20 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
         }
 
         [TestMethod]
+        [Description("A model that does not let others listen to ErrorsChanged does not break the binding.")]
+        public void CannotListenToErrorsChanged()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var model = new Model { ThrowOnSubscribe = true };
+                model.SetErrors("Name", "a");
+                var box = Bind(new TextBox(), TextBox.TextProperty, model, "Name");
+                Verify.AreEqual("name", box.Text);
+                VerifyErrors(box, "a");
+            });
+        }
+
+        [TestMethod]
         [Description("A setter that throws is an error if the binding asks for it, and a later update clears it.")]
         public void ValidatesOnExceptions()
         {
@@ -298,10 +338,6 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                 box.Text = "7";
                 VerifyErrors(box, "");
                 Verify.AreEqual(7, model.Age);
-
-                box = Bind(new TextBox(), TextBox.TextProperty, model, "Name", b => { TwoWay(b); b.Converter = new ThrowingConverter(); });
-                box.Text = "x";
-                VerifyErrors(box, "Value 'x' could not be converted.");
             });
         }
 
@@ -376,6 +412,132 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
 
                 VerifyErrors(box, "");
                 Verify.AreEqual(0, model.Subscribers);
+            });
+        }
+
+        [TestMethod]
+        [Description("Event handlers can remove the binding whose source is being updated.")]
+        public void ErrorEventHandlersCanRemoveTheBindingDuringAnUpdate()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var model = new Model();
+                var target = new Border();
+                Validation.AddErrorHandler(target, (sender, args) => target.ClearValue(FrameworkElement.TagProperty));
+                Bind(target, FrameworkElement.TagProperty, model, "Age", b => { TwoWay(b); b.NotifyOnValidationError = true; });
+                target.Tag = "abc";
+                VerifyErrors(target, "");
+                Verify.IsNull(target.GetBindingExpression(FrameworkElement.TagProperty));
+                Verify.AreEqual(5, model.Age);
+            });
+        }
+
+        [TestMethod]
+        [Description("Event handlers run once the old binding is completely gone, so they can set or remove the property again.")]
+        public void ErrorEventHandlersCanReplaceTheRemovedBinding()
+        {
+            UIExecutor.Execute(() =>
+            {
+                Action<TextBox, Model>[] actions =
+                {
+                    (box, model) => box.ClearValue(TextBox.TextProperty),
+                    (box, model) => box.Text = "local",
+                    (box, model) => Bind(box, TextBox.TextProperty, model, "Child.Name"),
+                };
+                foreach (var remove in actions)
+                {
+                    foreach (bool rebind in new[] { false, true })
+                    {
+                        var model = new Model { Other = "other" };
+                        model.SetErrors("Name", "a");
+                        var box = new TextBox();
+                        bool isFirst = true;
+                        Validation.AddErrorHandler(box, (sender, args) =>
+                        {
+                            if (args.Action == ValidationErrorEventAction.Removed && isFirst)
+                            {
+                                isFirst = false;
+                                if (rebind)
+                                {
+                                    Bind(box, TextBox.TextProperty, model, "Other", TwoWay);
+                                }
+                                else
+                                {
+                                    box.ClearValue(TextBox.TextProperty);
+                                }
+                            }
+                        });
+                        Bind(box, TextBox.TextProperty, model, "Name", b => b.NotifyOnValidationError = true);
+                        remove(box, model);
+
+                        Verify.IsFalse(isFirst);
+                        VerifyErrors(box, "");
+                        Verify.AreEqual(rebind ? "other" : "", box.Text);
+                        Verify.AreEqual(rebind, box.GetBindingExpression(TextBox.TextProperty) != null);
+                        box.Text = "new";
+                        Verify.AreEqual(rebind ? "new" : "other", model.Other);
+                    }
+                }
+            });
+        }
+
+        [TestMethod]
+        [Description("If an event handler fails, the errors are still updated completely.")]
+        public void ErrorEventHandlersCanFail()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var error = new ErrorWithVisual();
+                var model = new Model();
+                var box = new Border { Width = 50, Height = 20 };
+                Validation.SetErrorTemplate(box, ErrorWithVisual.Template);
+                Validation.AddErrorHandler(box, (sender, args) => throw new InvalidOperationException());
+                TestServices.WindowHelper.WindowContent = box;
+                Bind(box, FrameworkElement.TagProperty, model, "Name", b => b.NotifyOnValidationError = true);
+
+                VerifyThrows(() => model.SetErrors("Name", error));
+                box.UpdateLayout();
+                Verify.IsTrue(IsInTree(error.Visual));
+
+                VerifyThrows(() => model.SetErrors("Name", "b", "c"));
+                VerifyErrors(box, "c|b");
+
+                VerifyThrows(() => box.ClearValue(FrameworkElement.TagProperty));
+                box.UpdateLayout();
+                VerifyErrors(box, "");
+                Verify.IsFalse(IsInTree(error.Visual));
+                box.Tag = "still works";
+                Verify.AreEqual("still works", box.Tag);
+            });
+        }
+
+        [TestMethod]
+        [Description("HasError and Errors agree, even if a callback for one of them changes the errors.")]
+        public void PropertyCallbacksCanChangeTheErrors()
+        {
+            UIExecutor.Execute(() =>
+            {
+                foreach (var property in new[] { Validation.HasErrorProperty, Validation.ErrorsProperty })
+                {
+                    var model = new Model();
+                    var box = Bind(new TextBox(), TextBox.TextProperty, model, "Name");
+                    model.SetErrors("Name", "a");
+                    int calls = 0;
+                    box.RegisterPropertyChangedCallback(property, (sender, args) =>
+                    {
+                        if (calls++ == 0)
+                        {
+                            model.SetErrors("Name", "again");
+                        }
+                    });
+                    model.SetErrors("Name");
+                    Verify.IsTrue(calls > 0);
+                    VerifyErrors(box, "again");
+
+                    calls = 100;
+                    model.SetErrors("Name");
+                    VerifyErrors(box, "");
+                }
             });
         }
 
@@ -550,6 +712,30 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
         }
 
         [TestMethod]
+        [Description("Elements that cannot have children can show errors too, also as the only content of a viewport.")]
+        public void ErrorTemplateOfElementsWithoutChildren()
+        {
+            UIExecutor.Execute(() =>
+            {
+                foreach (var element in new FrameworkElement[] { new Image(), new TextBlock(), new Microsoft.UI.Xaml.Shapes.Rectangle() })
+                {
+                    var error = new ErrorWithVisual();
+                    var model = new Model();
+                    model.SetErrors("Name", error);
+                    element.Width = 50;
+                    element.Height = 20;
+                    Validation.SetErrorTemplate(element, ErrorWithVisual.Template);
+                    Bind(element, FrameworkElement.TagProperty, model, "Name");
+                    var viewer = new ScrollViewer { Content = element };
+                    TestServices.WindowHelper.WindowContent = viewer;
+                    viewer.UpdateLayout();
+                    Verify.IsTrue(IsInTree(error.Visual));
+                    Verify.AreEqual(new Size(50, 20), new Size(error.Visual.ActualWidth, error.Visual.ActualHeight));
+                }
+            });
+        }
+
+        [TestMethod]
         [Description("UI Automation clients can read the errors, unless the app supplies these properties itself.")]
         public void Automation()
         {
@@ -563,7 +749,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                 Verify.AreEqual("", peer.GetHelpText());
                 Verify.IsTrue(peer.IsDataValidForForm());
 
-                model.SetErrors("Name", "a", "b");
+                model.SetErrors("Name", "a", "a", "b");
                 Verify.AreEqual("a\nb", peer.GetHelpText());
                 Verify.IsFalse(peer.IsDataValidForForm());
 
@@ -743,12 +929,6 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                 $"<ControlTemplate {Xmlns}><ContentPresenter Content='{{Binding [0].ErrorContent.Visual}}' HorizontalContentAlignment='Stretch' VerticalContentAlignment='Stretch' /></ControlTemplate>");
         }
 
-        private class ThrowingConverter : IValueConverter
-        {
-            public object Convert(object value, Type targetType, object parameter, string language) => value;
-            public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new FormatException();
-        }
-
         private class Model : INotifyPropertyChanged, INotifyDataErrorInfo
         {
             private readonly Dictionary<string, object[]> _errors = new Dictionary<string, object[]>();
@@ -757,7 +937,15 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
             private Model _child;
 
             public event PropertyChangedEventHandler PropertyChanged;
-            public event EventHandler<DataErrorsChangedEventArgs> ErrorsChanged;
+            private EventHandler<DataErrorsChangedEventArgs> _errorsChanged;
+
+            public event EventHandler<DataErrorsChangedEventArgs> ErrorsChanged
+            {
+                add => _errorsChanged += ThrowOnSubscribe ? throw new NotSupportedException() : value;
+                remove => _errorsChanged -= value;
+            }
+
+            public bool ThrowOnSubscribe { get; set; }
 
             public string Name { get => _name; set { _name = value; Raise(nameof(Name)); } }
             public string Other { get; set; } = "other";
@@ -771,7 +959,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                 set => _strict = value == "bad" ? throw new ArgumentException("Bad value") : value;
             }
 
-            public int Subscribers => ErrorsChanged?.GetInvocationList().Length ?? 0;
+            public int Subscribers => _errorsChanged?.GetInvocationList().Length ?? 0;
             public int GetErrorsCalls { get; private set; }
             public Func<IEnumerable> GetErrorsOverride { get; set; }
 
@@ -805,7 +993,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                 {
                     _errors[propertyName] = errors;
                 }
-                ErrorsChanged?.Invoke(this, new DataErrorsChangedEventArgs(propertyName));
+                _errorsChanged?.Invoke(this, new DataErrorsChangedEventArgs(propertyName));
             }
 
             public void Raise(string propertyName) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));

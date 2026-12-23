@@ -12,6 +12,7 @@
 #include "FrameworkElement.g.h"
 #include "FrameworkElementAutomationPeer.g.h"
 #include "UIElement.g.h"
+#include <set>
 
 using namespace DirectUI;
 
@@ -135,6 +136,23 @@ _Check_return_ HRESULT Validation::TryGetErrors(_In_ DependencyObject* target, _
     return S_OK;
 }
 
+// Call this after Errors has changed. Changing a property can run app code that adds or removes other errors, so the
+// value always comes from the current state.
+_Check_return_ HRESULT Validation::UpdateHasError(_In_ DependencyObject* target)
+{
+    if (HasError(target))
+    {
+        IFC_RETURN(target->SetValueByKnownIndex(KnownPropertyIndex::Validation_HasError, static_cast<BOOLEAN>(TRUE)));
+    }
+    else
+    {
+        // The core object does this, because the property is read-only for apps.
+        IFC_RETURN(target->GetHandle()->ClearValueByIndex(KnownPropertyIndex::Validation_HasError));
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT Validation::AddError(_In_ DependencyObject* target, _In_ ValidationError* error, bool raiseEvent)
 {
     AutomationChangeNotifier automation(target);
@@ -142,31 +160,23 @@ _Check_return_ HRESULT Validation::AddError(_In_ DependencyObject* target, _In_ 
     ctl::ComPtr<ValidationErrorCollection> errors;
     IFC_RETURN(TryGetErrors(target, &errors));
 
-    const bool wasValid = !errors;
-    if (wasValid)
+    if (!errors)
     {
         IFC_RETURN(ctl::make(&errors));
         IFC_RETURN(errors->InternalAppend(ctl::iinspectable_cast(error)));
         IFC_RETURN(target->SetValueByKnownIndex(KnownPropertyIndex::Validation_Errors, ctl::iinspectable_cast(errors.Get())));
-        IFC_RETURN(target->SetValueByKnownIndex(KnownPropertyIndex::Validation_HasError, static_cast<BOOLEAN>(TRUE)));
+        IFC_RETURN(UpdateHasError(target));
     }
     else
     {
         IFC_RETURN(errors->InternalAppend(ctl::iinspectable_cast(error)));
     }
 
-    if (raiseEvent)
-    {
-        IFC_RETURN(RaiseErrorEvent(target, error, xaml_controls::ValidationErrorEventAction_Added));
-    }
-
-    // An event handler can have removed the error again.
-    if (wasValid && HasError(target))
-    {
-        IFC_RETURN(ShowErrorVisual(target));
-    }
-
+    // If an event handler fails, finish the update before reporting that.
+    const HRESULT eventResult = raiseEvent ? RaiseErrorEvent(target, error, xaml_controls::ValidationErrorEventAction_Added) : S_OK;
+    IFC_RETURN(UpdateErrorVisual(target));
     IFC_RETURN(automation.Raise());
+    IFC_RETURN(eventResult);
     return S_OK;
 }
 
@@ -193,27 +203,18 @@ _Check_return_ HRESULT Validation::RemoveError(_In_ DependencyObject* target, _I
     if (size == 1)
     {
         // Drop the collection instead of emptying it, so that bindings to an error see one change, not two.
-        // The core object does the clearing, because these properties are read-only for apps.
-        IFC_RETURN(target->GetHandle()->ClearValueByIndex(KnownPropertyIndex::Validation_HasError));
         IFC_RETURN(target->GetHandle()->ClearValueByIndex(KnownPropertyIndex::Validation_Errors));
+        IFC_RETURN(UpdateHasError(target));
     }
     else
     {
         IFC_RETURN(errors->InternalRemoveAt(index));
     }
 
-    if (raiseEvent)
-    {
-        IFC_RETURN(RaiseErrorEvent(target, error, xaml_controls::ValidationErrorEventAction_Removed));
-    }
-
-    // An event handler can have caused another error.
-    if (!HasError(target))
-    {
-        IFC_RETURN(HideErrorVisual(target));
-    }
-
+    const HRESULT eventResult = raiseEvent ? RaiseErrorEvent(target, error, xaml_controls::ValidationErrorEventAction_Removed) : S_OK;
+    IFC_RETURN(UpdateErrorVisual(target));
     IFC_RETURN(automation.Raise());
+    IFC_RETURN(eventResult);
     return S_OK;
 }
 
@@ -268,11 +269,24 @@ _Check_return_ HRESULT Validation::RaiseErrorEvent(
     return S_OK;
 }
 
-_Check_return_ HRESULT Validation::ShowErrorVisual(_In_ DependencyObject* target)
+_Check_return_ HRESULT Validation::UpdateErrorVisual(_In_ DependencyObject* target)
 {
     auto element = ctl::query_interface_cast<xaml::IUIElement>(target);
     if (!element)
     {
+        return S_OK;
+    }
+
+    auto core = static_cast<CUIElement*>(target->GetHandle());
+    if (core->HasValidationErrorVisual() == HasError(target))
+    {
+        return S_OK;
+    }
+
+    if (core->HasValidationErrorVisual())
+    {
+        core->SetHasValidationErrorVisual(false);
+        IFC_RETURN(core->ClearValueByIndex(KnownPropertyIndex::Validation_ErrorVisual));
         return S_OK;
     }
 
@@ -295,31 +309,18 @@ _Check_return_ HRESULT Validation::ShowErrorVisual(_In_ DependencyObject* target
     IFC_RETURN(visual->put_Template(errorTemplate.Get()));
     IFC_RETURN(ValidationFactory::SetErrorVisualStatic(element.Get(), visual.Get()));
 
-    static_cast<CUIElement*>(target->GetHandle())->SetHasValidationErrorVisual(true);
-    return S_OK;
-}
-
-_Check_return_ HRESULT Validation::HideErrorVisual(_In_ DependencyObject* target)
-{
-    if (ctl::is<xaml::IUIElement>(target))
-    {
-        auto core = static_cast<CUIElement*>(target->GetHandle());
-        if (core->HasValidationErrorVisual())
-        {
-            core->SetHasValidationErrorVisual(false);
-            IFC_RETURN(target->ClearValueByKnownIndex(KnownPropertyIndex::Validation_ErrorVisual));
-        }
-    }
-
+    core->SetHasValidationErrorVisual(true);
     return S_OK;
 }
 
 _Check_return_ HRESULT Validation::OnErrorTemplateChanged(_In_ DependencyObject* target)
 {
-    if (HasError(target))
+    if (HasError(target) && ctl::is<xaml::IUIElement>(target))
     {
-        IFC_RETURN(HideErrorVisual(target));
-        IFC_RETURN(ShowErrorVisual(target));
+        auto core = static_cast<CUIElement*>(target->GetHandle());
+        core->SetHasValidationErrorVisual(false);
+        IFC_RETURN(core->ClearValueByIndex(KnownPropertyIndex::Validation_ErrorVisual));
+        IFC_RETURN(UpdateErrorVisual(target));
     }
 
     return S_OK;
@@ -337,6 +338,7 @@ _Check_return_ HRESULT Validation::GetErrorText(_In_ DependencyObject* target, _
     }
 
     std::wstring result;
+    std::set<std::wstring> messages;
     UINT size = 0;
     IFC_RETURN(errors->get_Size(&size));
     for (UINT i = 0; i < size; ++i)
@@ -351,9 +353,10 @@ _Check_return_ HRESULT Validation::GetErrorText(_In_ DependencyObject* target, _
             IFC_RETURN(FrameworkElement::GetStringFromObject(content.Get(), contentText.GetAddressOf()));
         }
 
+        // An object that is both the source and the value of a binding reports its errors twice. Say them once.
         UINT32 length = 0;
         const WCHAR* buffer = contentText.GetRawBuffer(&length);
-        if (length > 0)
+        if (length > 0 && messages.insert(std::wstring(buffer, length)).second)
         {
             if (!result.empty())
             {

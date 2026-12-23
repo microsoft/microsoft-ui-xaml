@@ -28,13 +28,13 @@ namespace DirectUI
 
         static _Check_return_ HRESULT OnErrorTemplateChanged(_In_ DependencyObject* target);
 
-        // The error messages, one per line, or null when there are none.
+        // The error messages, one per line, or null when there are none. Repeated messages are left out.
         static _Check_return_ HRESULT GetErrorText(_In_ DependencyObject* target, _Out_ HSTRING* text);
 
     private:
         static _Check_return_ HRESULT TryGetErrors(_In_ DependencyObject* target, _Outptr_result_maybenull_ ValidationErrorCollection** errors);
         static _Check_return_ HRESULT RaiseErrorEvent(_In_ DependencyObject* target, _In_ ValidationError* error, xaml_controls::ValidationErrorEventAction action);
-        static _Check_return_ HRESULT ShowErrorVisual(_In_ DependencyObject* target);
-        static _Check_return_ HRESULT HideErrorVisual(_In_ DependencyObject* target);
+        static _Check_return_ HRESULT UpdateHasError(_In_ DependencyObject* target);
+        static _Check_return_ HRESULT UpdateErrorVisual(_In_ DependencyObject* target);
     };
 }

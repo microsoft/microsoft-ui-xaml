@@ -1117,6 +1117,7 @@ _Check_return_ HRESULT DependencyObject::SetValueByKnownIndex(_In_ KnownProperty
 _Check_return_ HRESULT DependencyObject::SetValueCore(_In_ const SetValueParams& args, _In_ bool fSetEffectiveValueOnly)
 {
     HRESULT hr = S_OK;
+    ctl::ComPtr<BindingExpressionBase> spDetachedExpression;
 
     if (!fSetEffectiveValueOnly)
     {
@@ -1130,7 +1131,7 @@ _Check_return_ HRESULT DependencyObject::SetValueCore(_In_ const SetValueParams&
             IFCEXPECT(false);
         }
 
-        IFC(ClearCorePropertyExpression(args.m_pDP->GetIndex()));
+        IFC(ClearCorePropertyExpression(args.m_pDP->GetIndex(), &spDetachedExpression));
     }
 
     // If a framework property is being set, the peer has state.
@@ -1145,6 +1146,11 @@ _Check_return_ HRESULT DependencyObject::SetValueCore(_In_ const SetValueParams&
         args));
 
 Cleanup:
+    if (spDetachedExpression)
+    {
+        const HRESULT detachedResult = spDetachedExpression->OnDetached(this);
+        hr = FAILED(hr) ? hr : detachedResult;
+    }
     RRETURN(hr);
 }
 
@@ -1338,6 +1344,7 @@ DependencyObject::SetBindingCore(_In_ const CDependencyProperty* pProperty, _In_
     HRESULT hr = S_OK;
     BindingExpression *pExpression = NULL;
     BOOL fBindingDone = FALSE;
+    ctl::ComPtr<BindingExpressionBase> spDetachedExpression;
 
     // We should always be called with a DP.
     ASSERT(!pProperty->Is<CCustomProperty>());
@@ -1345,17 +1352,25 @@ DependencyObject::SetBindingCore(_In_ const CDependencyProperty* pProperty, _In_
     IFC(BindingExpression::CreateObject(pBinding, &pExpression));
 
     pExpression->BeginSetBinding();
-    IFC(SetValueExpression(pProperty, pExpression, ::BaseValueSourceUnknown));
+    IFC(ReplaceValueExpression(pProperty, pExpression, ::BaseValueSourceUnknown, spDetachedExpression));
     pExpression->EndSetBinding();
 
     fBindingDone = TRUE;
-
-    IFC(pExpression->OnBindingSet());
 
 Cleanup:
     if (!fBindingDone && pExpression)
     {
         pExpression->EndSetBinding();
+    }
+    if (spDetachedExpression)
+    {
+        const HRESULT detachedResult = spDetachedExpression->OnDetached(this);
+        hr = FAILED(hr) ? hr : detachedResult;
+    }
+    if (fBindingDone)
+    {
+        const HRESULT bindingSetResult = pExpression->OnBindingSet();
+        hr = FAILED(hr) ? hr : bindingSetResult;
     }
     ctl::release_interface(pExpression);
     RRETURN(hr);
@@ -1451,9 +1466,13 @@ DependencyObject::SetValueCore(_In_ const CDependencyProperty* dp, _In_opt_ IIns
 // This is called by SetValueCore so that if an expression
 // is being overwritten it can be cleared before calling
 // into ::SetValue
-_Check_return_ HRESULT DependencyObject::ClearCorePropertyExpression(_In_ KnownPropertyIndex nPropertyIndex)
+_Check_return_ HRESULT DependencyObject::ClearCorePropertyExpression(
+    _In_ KnownPropertyIndex nPropertyIndex,
+    _Outptr_result_maybenull_ BindingExpressionBase** ppDetachedExpression)
 {
     EffectiveValueEntry* pValueEntry = TryGetEffectiveValueEntry(nPropertyIndex);
+
+    *ppDetachedExpression = nullptr;
 
     if (pValueEntry && pValueEntry->IsExpression())
     {
@@ -1469,6 +1488,8 @@ _Check_return_ HRESULT DependencyObject::ClearCorePropertyExpression(_In_ KnownP
         {
             IFC_RETURN(spIExpressionBase.Cast<BindingExpressionBase>()->OnDetach());
             RemoveEffectiveValueEntryIfExists(nPropertyIndex);
+            *ppDetachedExpression = spIExpressionBase.Cast<BindingExpressionBase>();
+            ctl::addref_interface(*ppDetachedExpression);
         }
     }
 
@@ -1553,6 +1574,7 @@ DependencyObject::SetValueInternal(_In_ const CDependencyProperty* pDP, _In_ IIn
     EffectiveValueEntry* pValueEntry = NULL;
     IExpressionBase* pTestAssociationExpressionBase = NULL;
     BOOLEAN fIsUnsetValue = FALSE;
+    ctl::ComPtr<BindingExpressionBase> spDetachedExpression;
 
     IFC(CheckThread());
 
@@ -1623,6 +1645,8 @@ DependencyObject::SetValueInternal(_In_ const CDependencyProperty* pDP, _In_ IIn
             // detach expression since it is no longer required
             IFC(DetachExpression(pDP, spIExpressionBase.Cast<BindingExpressionBase>()));
 
+            spDetachedExpression = spIExpressionBase.Cast<BindingExpressionBase>();
+
             // Set pValueEntry and NULL by calling DetachExpression() above.
             pValueEntry = NULL;
         }
@@ -1639,6 +1663,11 @@ DependencyObject::SetValueInternal(_In_ const CDependencyProperty* pDP, _In_ IIn
 
 Cleanup:
     ReleaseInterface(pTestAssociationExpressionBase);
+    if (spDetachedExpression)
+    {
+        const HRESULT detachedResult = spDetachedExpression->OnDetached(this);
+        hr = FAILED(hr) ? hr : detachedResult;
+    }
     RRETURN(hr);
 }
 
@@ -1687,7 +1716,7 @@ DependencyObject::RefreshExpression_Helper(_In_ const CDependencyProperty* pDP, 
     return S_OK;
 }
 
-// detach unused expression
+// Detach unused expression. The caller calls the expression's OnDetached once the property has its new value.
 _Check_return_ HRESULT
 DependencyObject::DetachExpression(_In_ const CDependencyProperty* pDP, _In_ BindingExpressionBase *pExpression)
 {
@@ -1703,6 +1732,22 @@ DependencyObject::SetValueExpression(
     _In_ const CDependencyProperty* dp,
     _In_ BindingExpressionBase* expression,
     _In_::BaseValueSource baseValueSource)
+{
+    ctl::ComPtr<BindingExpressionBase> detachedExpression;
+    const HRESULT hr = ReplaceValueExpression(dp, expression, baseValueSource, detachedExpression);
+    const HRESULT detachedResult = detachedExpression ? detachedExpression->OnDetached(this) : S_OK;
+    IFC_RETURN(hr);
+    IFC_RETURN(detachedResult);
+    return S_OK;
+}
+
+// Does the work of SetValueExpression. The caller calls OnDetached on the previous expression, if there is one.
+_Check_return_ HRESULT
+DependencyObject::ReplaceValueExpression(
+    _In_ const CDependencyProperty* dp,
+    _In_ BindingExpressionBase* expression,
+    _In_::BaseValueSource baseValueSource,
+    _Inout_ ctl::ComPtr<BindingExpressionBase>& detachedExpression)
 {
     auto mapValueTableCleanupGuard = wil::scope_exit([&]()
     {
@@ -1725,6 +1770,7 @@ DependencyObject::SetValueExpression(
         IFC_RETURN(spOldExpressionInsp.As(&spOldExpressionIEB));
 
         IFC_RETURN(DetachExpression(dp, spOldExpressionIEB.Cast<BindingExpressionBase>()));
+        detachedExpression = spOldExpressionIEB.Cast<BindingExpressionBase>();
 
         valueEntry = TryGetEffectiveValueEntry(dp->GetIndex());
     }
@@ -2124,6 +2170,8 @@ DependencyObject::ClearValueByKnownIndex(_In_ KnownPropertyIndex nPropertyIndex)
 _Check_return_ HRESULT
 DependencyObject::ClearValue(_In_ const CDependencyProperty* pDP)
 {
+    ctl::ComPtr<BindingExpressionBase> spExpressionBase;
+
     IFC_RETURN(CheckThread());
 
     // If this object is shutting down, assume the property value is cleared already.
@@ -2135,14 +2183,18 @@ DependencyObject::ClearValue(_In_ const CDependencyProperty* pDP)
         {
             ctl::ComPtr<IInspectable> spExpressionInspectable = pValueEntry->GetBaseValue();
 
-            ctl::ComPtr<BindingExpressionBase> spExpressionBase;
             IFC_RETURN(spExpressionInspectable.As(&spExpressionBase));
 
             IFC_RETURN(DetachExpression(pDP, spExpressionBase.Get()));
         }
     }
 
-    IFC_RETURN(CoreImports::DependencyObject_ClearValue(GetHandle(), pDP));
+    {
+        const HRESULT hr = CoreImports::DependencyObject_ClearValue(GetHandle(), pDP);
+        const HRESULT detachedResult = spExpressionBase ? spExpressionBase->OnDetached(this) : S_OK;
+        IFC_RETURN(hr);
+        IFC_RETURN(detachedResult);
+    }
 
     return S_OK;
 }
