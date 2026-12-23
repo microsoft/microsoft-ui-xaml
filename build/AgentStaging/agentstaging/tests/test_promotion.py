@@ -9,6 +9,7 @@ from agentstaging.models import LkgRecord, PipelineState, StagingCommit  # noqa:
 from agentstaging.promotion import (  # noqa: E402
     build_manifest,
     classify_promotion_failure,
+    ejected_in_window,
     on_promotion_failure,
     render_pr_body,
     should_cut,
@@ -67,6 +68,22 @@ class ShouldCutTests(unittest.TestCase):
         ok, reason = should_cut(PipelineState(), LKG, None, friday, OWNERS, cut_shas={"abc123"})
         self.assertEqual((ok, "already cut" in reason), (False, True))
         self.assertTrue(should_cut(PipelineState(), LKG, None, friday, OWNERS, cut_shas={"abc123"}, recut=True)[0])
+
+    def test_kill_switch_stops_every_cut_including_a_recut(self):
+        ok, reason = should_cut(PipelineState(killSwitch=True, killSwitchReason="incident"), LKG, None,
+                                utc("2026-12-11T03:00"), OWNERS, recut=True)
+        self.assertEqual((ok, reason), (False, "kill switch on: incident"))
+
+    def test_ejected_pr_blocks_until_reverted_in_the_window(self):
+        def c(pr, title, kind="agent"):
+            return StagingCommit(sha=f"s{pr}", pr=pr, title=title, kind=kind)
+
+        window = [c(10, "Fix (#10)"), c(12, "Other (#12)")]
+        self.assertEqual(ejected_in_window(window, {10, 99}), [10])
+        self.assertEqual(ejected_in_window(window + [c(20, "Revert #100, #10 (staging-break) (#20)", "revert")],
+                                           {10}), [])
+        self.assertEqual(ejected_in_window(window + [c(21, 'Revert "Other (#12)" (#21)', "revert")], {10}), [10])
+        self.assertEqual(ejected_in_window(window + [c(22, "Revert #101 (staging-break) (#22)", "revert")], {10}), [10])
 
 
 class StaleTests(unittest.TestCase):

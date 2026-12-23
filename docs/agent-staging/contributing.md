@@ -79,5 +79,5 @@ rollback, eject, invalidate and overrides). Only pipeline owners and operators c
 | `/approve-revert <incident>` | Approve the proposed revert for an incident |
 | `/eject #<pr> <reason>` | Remove a PR from the promotion batch |
 | `/lkg invalidate <tag> <reason>` | Mark an LKG as not promotable |
-| `/promotion resume` · `/promotion promote` | Resume promotion · cut a promotion now |
+| `/promotion resume` · `/promotion promote` | Resume promotion · run the promotion cut now (normal eligibility) |
 | `/agent-review override [primary\|verifier] <reason>` | Override an agent review verdict |
