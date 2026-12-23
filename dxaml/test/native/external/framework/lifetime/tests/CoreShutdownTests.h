@@ -52,6 +52,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(PageOffThreadReleaseAfterCoreShutdown)
+            TEST_METHOD_PROPERTY(L"Description", L"Releasing a Page off-thread after XAML core shutdown must not dereference a null DXamlCore in Page::~Page.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(CleanupTipCompletesAcrossTicks)
             TEST_METHOD_PROPERTY(L"Description", L"A cleanup that spans ticks and gains a later arrival runs one cleanup TiP sample until the queue drains.")
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
