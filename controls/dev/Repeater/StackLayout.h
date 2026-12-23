@@ -119,8 +119,6 @@ public:
     void OnPropertyChanged(
         const winrt::DependencyPropertyChangedEventArgs& args);
 
-    bool IsDerived() { return outer() != nullptr; }
-
 private:
     double GetAverageElementSize(
         const winrt::Size& availableSize,

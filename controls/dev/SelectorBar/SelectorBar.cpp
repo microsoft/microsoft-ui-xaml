@@ -64,25 +64,14 @@ void SelectorBar::OnApplyTemplate()
             // ScrollView ContentOrientation is Vertical for vertical scrolling which is not useful for the SelectorBar).
             scrollView.ContentOrientation(winrt::ScrollingContentOrientation::Horizontal);
         }
+    }
 
-        // The SelectorBar is as wide as its realized items, so a virtualizing layout that starts with a collapsed first item
-        // gets an empty viewport and never realizes the others. Other lists may share the layout, so virtualization is turned
-        // off in a copy that follows the original. A bound layout is kept because setting the copy would break or write back
-        // the binding, and a derived one because the copy would lose its behavior.
-        const auto stackLayout = itemsView.Layout().try_as<winrt::StackLayout>();
-        const auto localLayout = itemsView.ReadLocalValue(winrt::ItemsView::LayoutProperty());
-        const bool isBound = localLayout != stackLayout && localLayout != winrt::DependencyProperty::UnsetValue();
-
-        if (stackLayout && !isBound && !winrt::get_self<StackLayout>(stackLayout)->IsDerived())
-        {
-            const winrt::StackLayout ownLayout;
-
-            SharedHelpers::SetBinding(stackLayout, L"Orientation", ownLayout, winrt::StackLayout::OrientationProperty());
-            SharedHelpers::SetBinding(stackLayout, L"Spacing", ownLayout, winrt::StackLayout::SpacingProperty());
-            // API is currently in preview, so setting this via code.
-            winrt::get_self<StackLayout>(ownLayout)->IsVirtualizationEnabled(false);
-            itemsView.Layout(ownLayout);
-        }
+    // The SelectorBar is as wide as its realized items, so a virtualizing layout that starts with a collapsed first item
+    // gets an empty viewport and never realizes the others. Only the layout named in the default template is changed, since
+    // any other one can be shared with other lists. API is currently in preview, so setting this via code.
+    if (const auto stackLayout = GetTemplateChildT<winrt::StackLayout>(s_stackLayoutPartName, controlProtected))
+    {
+        winrt::get_self<StackLayout>(stackLayout)->IsVirtualizationEnabled(false);
     }
 
     if (SelectedItem() != nullptr)

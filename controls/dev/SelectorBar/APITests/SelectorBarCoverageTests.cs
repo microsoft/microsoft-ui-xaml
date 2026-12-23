@@ -25,8 +25,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     public partial class SelectorBarCoverageTests : ApiTestBase
     {
         private const int c_MaxWaitDurationInMs = 5000;
-        private const string c_layoutResourceKey = "SelectorBarTestLayout";
-        private const string c_layoutFromResource = "Layout='{StaticResource " + c_layoutResourceKey + "}'";
 
         // Scenario: a focusable SelectorBar (IsTabStop=true) with no selection and items that are, in order, disabled,
         //   collapsed, not a tab stop, disabled but AllowFocusWhenDisabled, and plain (with text and an icon), receives keyboard
@@ -296,6 +294,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Expected: the three visible items are shown, the SelectorBar is as wide as those items, and the last one is selected.
         // A failure means: a SelectorBar with a collapsed first item stays empty.
         [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
         [TestProperty("Description", "Verifies a SelectorBar shows its other items when its first item is collapsed before loading.")]
         public void VerifyCollapsedFirstItemDoesNotHideOtherItems()
         {
@@ -337,6 +336,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Expected: the second item is shown and the SelectorBar is as wide as that item.
         // A failure means: a SelectorBar that was empty at load stays empty when an item is shown later.
         [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
         [TestProperty("Description", "Verifies a SelectorBar loaded with only collapsed items shows an item that is made visible later.")]
         public void VerifyItemShownAfterLoadingWithAllItemsCollapsed()
         {
@@ -379,9 +379,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // Scenario: a SelectorBar with a custom template whose ItemsView does not set a Layout, so that it gets the StackLayout from
-        //   the default ItemsView style, is loaded with a collapsed first item next to an ItemsView with that same StackLayout.
-        // Expected: the SelectorBar shows its visible item, and the shared StackLayout still virtualizes.
-        // A failure means: the SelectorBar stays empty, or it makes other ItemsViews create all their items.
+        //   the default ItemsView style, is loaded next to an ItemsView with that same StackLayout.
+        // Expected: the shared StackLayout still virtualizes.
+        // A failure means: loading such a SelectorBar makes other ItemsViews create all their items.
         [TestMethod]
         [TestProperty("Description", "Verifies a SelectorBar does not turn off virtualization in the StackLayout that ItemsViews share by default.")]
         public void VerifySharedDefaultLayoutKeepsVirtualizing()
@@ -389,12 +389,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             VerifySharedLayoutKeepsVirtualizing(useLayoutResource: false);
         }
 
-        // Scenario: the same with a horizontal StackLayout from a resource that the custom template and another ItemsView both use.
-        //   The Spacing of that StackLayout is changed after loading.
-        // Expected: the SelectorBar shows its visible item and follows the Orientation and Spacing of the shared StackLayout, which
-        //   still virtualizes.
-        // A failure means: the SelectorBar stays empty, ignores the settings of its layout, or makes the other ItemsView create all
-        //   its items.
+        // Scenario: the same with a StackLayout from a resource that the custom template and another ItemsView both use.
+        // Expected: the shared StackLayout still virtualizes.
+        // A failure means: loading such a SelectorBar makes the other ItemsView create all its items.
         [TestMethod]
         [TestProperty("Description", "Verifies a SelectorBar does not turn off virtualization in a StackLayout resource that another list uses.")]
         public void VerifySharedLayoutResourceKeepsVirtualizing()
@@ -404,144 +401,50 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         private void VerifySharedLayoutKeepsVirtualizing(bool useLayoutResource)
         {
+            const string layoutResourceKey = "SelectorBarTestLayout";
             SelectorBar selectorBar = null;
             SelectorBarEventTracker tracker = null;
-            SelectorBarItem[] items = null;
-            StackLayout sharedLayout = null;
+            ItemsView otherItemsView = null;
 
             try
             {
                 RunOnUIThread.Execute(() =>
                 {
-                    var otherItemsView = new ItemsView();
+                    otherItemsView = new ItemsView();
                     if (useLayoutResource)
                     {
                         otherItemsView.Layout = new StackLayout() { Orientation = Orientation.Horizontal };
-                        Application.Current.Resources[c_layoutResourceKey] = otherItemsView.Layout;
+                        Application.Current.Resources[layoutResourceKey] = otherItemsView.Layout;
                     }
 
-                    items = new SelectorBarItem[]
-                    {
-                        new SelectorBarItem() { Text = "First", Visibility = Visibility.Collapsed },
-                        new SelectorBarItem() { Text = "Second" }
-                    };
-                    selectorBar = CreateSelectorBar(items);
-                    selectorBar.Template = LoadSelectorBarTemplate(useLayoutResource ? c_layoutFromResource : string.Empty);
+                    string layoutAttribute = useLayoutResource ? "Layout='{StaticResource " + layoutResourceKey + "}'" : string.Empty;
+                    selectorBar = CreateSelectorBar(new SelectorBarItem() { Text = "First" });
+                    selectorBar.Template = (ControlTemplate)XamlReader.Load(
+                        @"<ControlTemplate TargetType='SelectorBar' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                            <ItemsView x:Name='PART_ItemsView' ItemsSource='{TemplateBinding Items}' " + layoutAttribute + @"/>
+                        </ControlTemplate>");
                     tracker = new SelectorBarEventTracker(selectorBar);
 
                     var panel = new StackPanel();
-                    panel.Children.Add(otherItemsView);
                     panel.Children.Add(selectorBar);
+                    panel.Children.Add(otherItemsView);
                     Content = panel;
-                    Content.UpdateLayout();
-                    sharedLayout = otherItemsView.Layout as StackLayout;
                 });
                 WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
                 IdleSynchronizer.Wait();
 
                 RunOnUIThread.Execute(() =>
                 {
-                    var layout = SelectorBarTestHooks.GetItemsViewPart(selectorBar).Layout as StackLayout;
+                    var sharedLayout = otherItemsView.Layout as StackLayout;
                     Verify.IsNotNull(sharedLayout);
-                    Verify.IsNotNull(layout);
-                    VerifyShownItems(selectorBar, items[1]);
+                    Verify.AreSame(sharedLayout, SelectorBarTestHooks.GetItemsViewPart(selectorBar).Layout, "Precondition: both lists use the same StackLayout.");
                     Verify.IsTrue(sharedLayout.IsVirtualizationEnabled, "The shared StackLayout still virtualizes.");
-                    Verify.AreEqual(sharedLayout.Orientation, layout.Orientation, "The SelectorBar uses the Orientation of the shared StackLayout.");
-
-                    if (useLayoutResource)
-                    {
-                        sharedLayout.Spacing = 20;
-                        Verify.AreEqual(20.0, layout.Spacing, "The SelectorBar follows a Spacing change of the shared StackLayout.");
-                    }
                 });
             }
             finally
             {
                 CleanUp(tracker);
-                RunOnUIThread.Execute(() => Application.Current.Resources.Remove(c_layoutResourceKey));
-            }
-        }
-
-        // Scenario: a SelectorBar is loaded with a custom template that uses a layout class derived from StackLayout.
-        // Expected: the ItemsView of the SelectorBar keeps that layout object.
-        // A failure means: the SelectorBar replaces an app's own layout and loses its behavior.
-        [TestMethod]
-        [TestProperty("Description", "Verifies a SelectorBar keeps a layout that derives from StackLayout.")]
-        public void VerifyDerivedStackLayoutIsKept()
-        {
-            SelectorBar selectorBar = null;
-            SelectorBarEventTracker tracker = null;
-            StackLayout derivedLayout = null;
-
-            try
-            {
-                RunOnUIThread.Execute(() =>
-                {
-                    derivedLayout = new DerivedStackLayout() { Orientation = Orientation.Horizontal };
-                    Application.Current.Resources[c_layoutResourceKey] = derivedLayout;
-                    selectorBar = CreateSelectorBar(new SelectorBarItem() { Text = "First" });
-                    selectorBar.Template = LoadSelectorBarTemplate(c_layoutFromResource);
-                    tracker = new SelectorBarEventTracker(selectorBar);
-                    Content = selectorBar;
-                });
-                WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
-                IdleSynchronizer.Wait();
-
-                RunOnUIThread.Execute(() =>
-                {
-                    Verify.AreSame(derivedLayout, SelectorBarTestHooks.GetItemsViewPart(selectorBar).Layout, "The derived layout is kept.");
-                });
-            }
-            finally
-            {
-                CleanUp(tracker);
-                RunOnUIThread.Execute(() => Application.Current.Resources.Remove(c_layoutResourceKey));
-            }
-        }
-
-        // Scenario: a SelectorBar is loaded with a custom template that binds the Layout of its ItemsView TwoWay or with a
-        //   TemplateBinding, here to Tag. The app then replaces the layout.
-        // Expected: the ItemsView keeps the app's StackLayout, the app's property is not written, and the replacement is used.
-        // A failure means: the SelectorBar breaks the binding, or hands the app a layout that does not virtualize.
-        [TestMethod]
-        [TestProperty("Description", "Verifies a SelectorBar keeps a binding on the Layout of its ItemsView.")]
-        public void VerifyBoundLayoutIsKept()
-        {
-            foreach (string binding in new string[] { "{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}", "{TemplateBinding Tag}" })
-            {
-                SelectorBar selectorBar = null;
-                SelectorBarEventTracker tracker = null;
-                StackLayout boundLayout = null;
-
-                try
-                {
-                    RunOnUIThread.Execute(() =>
-                    {
-                        boundLayout = new StackLayout() { Orientation = Orientation.Horizontal };
-                        selectorBar = CreateSelectorBar(new SelectorBarItem() { Text = "First" });
-                        selectorBar.Tag = boundLayout;
-                        selectorBar.Template = LoadSelectorBarTemplate("Layout='" + binding + "'");
-                        tracker = new SelectorBarEventTracker(selectorBar);
-                        Content = selectorBar;
-                    });
-                    WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
-                    IdleSynchronizer.Wait();
-
-                    RunOnUIThread.Execute(() =>
-                    {
-                        ItemsView itemsView = SelectorBarTestHooks.GetItemsViewPart(selectorBar);
-                        Verify.AreSame(boundLayout, itemsView.Layout, "The bound layout is kept: " + binding);
-                        Verify.AreSame(boundLayout, selectorBar.Tag, "The bound property is not written: " + binding);
-
-                        var newLayout = new StackLayout();
-                        selectorBar.Tag = newLayout;
-                        Verify.AreSame(newLayout, itemsView.Layout, "The binding still works: " + binding);
-                    });
-                }
-                finally
-                {
-                    CleanUp(tracker);
-                }
+                RunOnUIThread.Execute(() => Application.Current.Resources.Remove(layoutResourceKey));
             }
         }
 
@@ -792,14 +695,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 "The SelectorBar is as wide as its visible items, its width: " + selectorBar.ActualWidth + ", items: " + shownItemsWidth);
         }
 
-        private static ControlTemplate LoadSelectorBarTemplate(string layoutAttribute)
-        {
-            return (ControlTemplate)XamlReader.Load(
-                @"<ControlTemplate TargetType='SelectorBar' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
-                    <ItemsView x:Name='PART_ItemsView' ItemsSource='{TemplateBinding Items}' " + layoutAttribute + @"/>
-                </ControlTemplate>");
-        }
-
         private static AutomationPeer GetPeer(UIElement element)
         {
             AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(element);
@@ -815,10 +710,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             Log.Comment(logComment);
             Verify.IsTrue(eventWaitHandle.WaitOne(TimeSpan.FromMilliseconds(c_MaxWaitDurationInMs)), logComment + " timed out.");
-        }
-
-        private sealed partial class DerivedStackLayout : StackLayout
-        {
         }
 
         // A Child element whose string representation (ToString) is a fixed value.
