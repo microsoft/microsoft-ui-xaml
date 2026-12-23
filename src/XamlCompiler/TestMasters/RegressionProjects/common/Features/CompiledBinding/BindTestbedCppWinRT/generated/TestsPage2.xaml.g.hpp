@@ -468,11 +468,11 @@ namespace winrt::BindTestbed::implementation
                                     // Update Two Way binding
                                     if (GetDataRoot() != nullptr)
                                     {
-                                        if (GetDataRoot().tbWithAttachedEmployee() != nullptr)
+                                        if (::winrt::get_self<::winrt::BindTestbed::implementation::TestsPage2>(GetDataRoot())->tbWithAttachedEmployee() != nullptr)
                                         {
-                                            if (::winrt::BindTestbedModel::AttachedProperties::GetAttachedEmployee(GetDataRoot().tbWithAttachedEmployee()) != nullptr)
+                                            if (::winrt::BindTestbedModel::AttachedProperties::GetAttachedEmployee(::winrt::get_self<::winrt::BindTestbed::implementation::TestsPage2>(GetDataRoot())->tbWithAttachedEmployee()) != nullptr)
                                             {
-                                                ::winrt::BindTestbedModel::AttachedProperties::GetAttachedEmployee(GetDataRoot().tbWithAttachedEmployee()).FirstName(obj25.Text());
+                                                ::winrt::BindTestbedModel::AttachedProperties::GetAttachedEmployee(::winrt::get_self<::winrt::BindTestbed::implementation::TestsPage2>(GetDataRoot())->tbWithAttachedEmployee()).FirstName(obj25.Text());
                                             }
                                         }
                                     }
