@@ -1835,16 +1835,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             const double farAway = -1000000.0;
             const double end = -400.0;
             const string tenSteps = "in ten steps to the end";
-            const string farAwayWithoutEnd = "far away and back without an end";
+            const string withoutEnd = "without an end";
+            const string farAwayWithoutEnd = "far away and back " + withoutEnd;
+            const string nineDirectionChanges = "nine direction changes";
             var threePositions = new[] { -40.0, 40.0, 0.0 };
             var fourPositions = new[] { -20.0, 40.0, -40.0, 0.0 };
             var samePositionTwice = new[] { -60.0, -60.0, 60.0, 20.0, 0.0 };
+            var tenPositions = new[] { -90.0, 80.0, -70.0, 60.0, -50.0, 40.0, -30.0, 20.0, -10.0, 40.0 };
             var getOrigin = new Dictionary<string, Func<int, double, double>>
             {
                 ["back to 0 after two measures"] = (measure, windowTop) => measure <= 2 ? -40.0 : 0.0,
-                ["three positions without an end"] = (measure, windowTop) => threePositions[(measure - 1) % threePositions.Length],
-                ["four positions without an end"] = (measure, windowTop) => fourPositions[(measure - 1) % fourPositions.Length],
-                ["the same position twice without an end"] = (measure, windowTop) => samePositionTwice[(measure - 1) % samePositionTwice.Length],
+                ["three positions " + withoutEnd] = (measure, windowTop) => threePositions[(measure - 1) % threePositions.Length],
+                ["four positions " + withoutEnd] = (measure, windowTop) => fourPositions[(measure - 1) % fourPositions.Length],
+                ["the same position twice " + withoutEnd] = (measure, windowTop) => samePositionTwice[(measure - 1) % samePositionTwice.Length],
+                [nineDirectionChanges] = (measure, windowTop) => tenPositions[Math.Min(measure, tenPositions.Length) - 1],
                 ["depends on the first realized item"] = (measure, windowTop) => windowTop >= -10.0 ? -40.0 : 0.0,
                 [tenSteps] = (measure, windowTop) => Math.Max(measure * end / 10.0, end),
                 ["far away and back to 0 after two measures"] = (measure, windowTop) => measure <= 2 ? farAway : 0.0,
@@ -1858,6 +1862,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     int measures = 0;
                     int viewportEvents = 0;
                     double origin = 0.0;
+                    double originBefore = 0.0;
                     double largestWindowHeight = 0.0;
 
                     RunOnUIThread.Execute(() =>
@@ -1883,6 +1888,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                                         }
                                     }
                                     // The origin stays where it is after some measures, so that a cycle fails this test instead of ending the test process.
+                                    originBefore = origin;
                                     origin = measures < maximumMeasures ? getOrigin[origins](measures, window.Top + inset) : origin;
                                     context.LayoutOrigin = new Point(0, origin);
                                 }
@@ -1926,12 +1932,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         }
 
                         // An inset repeater pretends to its layout that the scroller made the shift, so the layout uses another window there.
-                        if (inset == 0.0 && origins != farAwayWithoutEnd)
+                        // Only the end of a cycle drops that, not a layout that returns the same origin twice.
+                        bool isCycle = origins == nineDirectionChanges || (origins.EndsWith(withoutEnd) && origin != originBefore);
+                        if ((inset == 0.0 || isCycle) && origins != farAwayWithoutEnd)
                         {
+                            double visibleTop = origin - inset;
                             var missingItems = Enumerable.Range(0, itemCount).Where(i =>
-                                GetTop(i) < origin + 300.0 && GetTop(i) + itemHeight > origin && repeater.TryGetElement(i) == null).ToList();
+                                GetTop(i) < visibleTop + 300.0 && GetTop(i) + itemHeight > visibleTop && repeater.TryGetElement(i) == null).ToList();
                             Verify.AreEqual(0, missingItems.Count,
-                                $"All items from {origin} to {origin + 300.0} must be realized, but {string.Join(", ", missingItems)} are missing ({variant}).");
+                                $"All items from {visibleTop} to {visibleTop + 300.0} must be realized, but {string.Join(", ", missingItems)} are missing ({variant}).");
                         }
                     });
                 }

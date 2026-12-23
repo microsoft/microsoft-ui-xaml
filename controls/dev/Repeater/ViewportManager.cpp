@@ -1347,8 +1347,11 @@ bool ViewportManager::NeedsMeasureAfterShift(bool isNewShift)
     // may have used another window than the one that is visible now. So measure again only if visible items are
     // missing, and keep the items of both windows, because the origin can move back once more. If the windows are
     // too far apart for that, the direction changes end the sequence.
+    // A repeater that does not start at the scroll offset normally keeps m_unshiftableShift, as if the scroller had made the
+    // shift. Its layout gets the same window again then, so visible items could be missing at the end of a cycle.
+    const bool isCycle = m_originDirectionChangeCount > MaximumOriginDirectionChangeCount;
     const auto [dropX, dropY] = CanDropUnshiftableShift();
-    DropUnshiftableShift(dropX, dropY);
+    DropUnshiftableShift(dropX || isCycle, dropY || isCycle);
 
     if (IsVisibleWindowRealized() || m_originDirectionChangeCount > MaximumOriginDirectionChangeCount * 2)
     {
