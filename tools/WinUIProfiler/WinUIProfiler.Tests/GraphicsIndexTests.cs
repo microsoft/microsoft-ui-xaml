@@ -1399,10 +1399,10 @@ internal static class GraphicsIndexTests
         var owners = new XamlEventSubscription.GpuAllocationOwners();
         var stored = new List<ProfilerEvent>();
         var skipped = 0;
-        long time = 0;
+        double time = 0;
         void Write(int writer, int id, ulong handle, ulong global)
         {
-            if (!Deliver(owners, stored, writer, id, handle, global, ++time * 1_000)) skipped++;
+            if (!Deliver(owners, stored, writer, id, handle, global, time += 100)) skipped++;
         }
 
         Write(Target, 36, 2, 3);        // Seq 1: DeviceAllocation (2, Device).
@@ -1414,15 +1414,15 @@ internal static class GraphicsIndexTests
         Write(Other, 33, 2, 3);         // Another process reuses the freed handle...
         Write(SystemProcess, 34, 2, 3); // ...and System frees its allocation.
         Write(Target, 35, 4, 5);        // Seq 5: the target's allocation (5, Adapter) in rundown.
-        Write(Other, 35, 4, 5);         // Another process's rundown of it keeps the target's ownership.
+        Write(Other, 35, 4, 5);         // Another process's rundown of it doesn't take it.
         Write(SystemProcess, 34, 4, 5); // Seq 6.
         Write(Target, 36, 6, 7);        // Seq 7: (6, Device), whose Stop is lost...
         Write(Other, 36, 6, 7);         // ...so another process's Start of it bounds the target's allocation...
         Write(SystemProcess, 37, 6, 7); // ...and a later free is the other process's.
         Write(Target, 36, 8, 9);        // Seq 8.
         Write(Target, 37, 8, 9);        // Seq 9: the target's own Stop.
-        Expect(stored.Count == 9 && skipped == 7 && owners.Count == 1,
-            "Only Stops of allocations the target owns may be taken from System or DWM; only the allocation whose Stop was lost stays.");
+        Expect(stored.Count == 9 && skipped == 7,
+            "Only Stops of allocations the target held may be taken from System or DWM.");
 
         WithRecording(stored, connection =>
         {
@@ -1443,8 +1443,8 @@ internal static class GraphicsIndexTests
         Console.WriteLine("Passed: GPU allocation frees written by System or DWM close the target's lifetimes; foreign and reused frees don't.");
     }
 
-    // A live session gets the kernel's buffers out of time order, so a free can be read after the next allocation of its
-    // handle has started, and a Start before an earlier one. Each free must still go to the allocation live at its time.
+    // A live session gets the kernel's buffers out of time order, so events of one handle can be read in any order within
+    // the reorder window. Each free must still go to the allocation the handle held just before it.
     private static void OutOfOrderForeignStops()
     {
         const int Target = 10, SystemProcess = 4, Other = 600;
@@ -1453,46 +1453,69 @@ internal static class GraphicsIndexTests
         bool Write(int writer, int id, ulong global, double milliseconds) =>
             Deliver(owners, stored, writer, id, 1, global, milliseconds);
 
-        // The target's allocation of handle 3 is freed at 2000 and the target reuses the handle at 3000.
-        Expect(Write(Target, 33, 3, 1_000) && Write(Target, 33, 3, 3_000) &&
-            Write(SystemProcess, 34, 3, 2_000) && Write(SystemProcess, 34, 3, 4_000),
+        // The target's allocation of handle 3 is freed at 200 and the target reuses the handle at 300.
+        Expect(Write(Target, 33, 3, 100) && Write(Target, 33, 3, 300) &&
+            Write(SystemProcess, 34, 3, 200) && Write(SystemProcess, 34, 3, 400),
             "A late free must not take the target's newer allocation of the same handle, whose own free must still count.");
-        // The target's allocation of handle 5 is freed at 6000 and another process reuses the handle at 7000.
-        Expect(Write(Target, 33, 5, 5_000) && !Write(Other, 33, 5, 7_000) &&
-            Write(SystemProcess, 34, 5, 6_000) && !Write(SystemProcess, 34, 5, 8_000) && owners.Count == 0,
+        // The target's allocation of handle 5 is freed at 600 and another process reuses the handle at 700.
+        Expect(Write(Target, 33, 5, 500) && !Write(Other, 33, 5, 700) &&
+            Write(SystemProcess, 34, 5, 600) && !Write(SystemProcess, 34, 5, 800),
             "A late free of the target's allocation must count after another process reused its handle; that process's free must not.");
-        // As before, but the other process's Start is read before the target's, and its free before the target's.
-        Expect(!Write(Other, 33, 11, 13_000) && Write(Target, 33, 11, 11_000) &&
-            !Write(SystemProcess, 34, 11, 14_000) && Write(SystemProcess, 34, 11, 12_000) &&
-            owners.Count == 0 && owners.PendingForeignStarts == 0,
+        // As before, but the other process's Start is read before the target's earlier one, and its free first.
+        Expect(!Write(Other, 33, 11, 1_300) && Write(Target, 33, 11, 1_100) &&
+            !Write(SystemProcess, 34, 11, 1_400) && Write(SystemProcess, 34, 11, 1_200),
             "Another process's Start read before the target's earlier one must still bound the target's allocation.");
+        // The target's allocation A of handle 13 (1600-1800) is read, then its free; then another process's Start at
+        // 1900, then the target's older allocation B (1500-1550) and the other process's free at 2000.
+        Expect(Write(Target, 33, 13, 1_600) && !Write(Other, 33, 13, 1_900) && Write(SystemProcess, 34, 13, 1_800) &&
+            Write(Target, 33, 13, 1_500) && !Write(SystemProcess, 34, 13, 2_000) && Write(SystemProcess, 34, 13, 1_550),
+            "A freed allocation and another process's Start must still bound an older allocation read after them.");
+        // A free and the reuse of its handle at one timestamp: the free ends the earlier allocation, read in either order.
+        Expect(Write(Target, 33, 15, 3_000) && !Write(SystemProcess, 34, 15, 3_000) && Write(SystemProcess, 34, 15, 3_100),
+            "At one timestamp a free must end the earlier allocation, not the one that reuses its handle.");
         WithRecording(stored, connection =>
         {
-            Expect(Count(connection, "GraphicsObjects", "Kind = 'AdapterAllocation'") == 4 &&
-                Count(connection, "GraphicsObjects", $"Handle = '{Hex(3)}' AND StartQpc = 1000 AND StopQpc = 2000") == 1 &&
-                Count(connection, "GraphicsObjects", $"Handle = '{Hex(3)}' AND StartQpc = 3000 AND StopQpc = 4000") == 1 &&
-                Count(connection, "GraphicsObjects", $"Handle = '{Hex(5)}' AND StartQpc = 5000 AND StopQpc = 6000") == 1 &&
-                Count(connection, "GraphicsObjects", $"Handle = '{Hex(11)}' AND StartQpc = 11000 AND StopQpc = 12000") == 1,
-                "Out-of-order frees must close the allocation that was live at their timestamps.");
+            Expect(Count(connection, "GraphicsObjects", "Kind = 'AdapterAllocation'") == 7 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(3)}' AND StartQpc = 100 AND StopQpc = 200") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(3)}' AND StartQpc = 300 AND StopQpc = 400") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(5)}' AND StartQpc = 500 AND StopQpc = 600") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(11)}' AND StartQpc = 1100 AND StopQpc = 1200") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(13)}' AND StartQpc = 1600 AND StopQpc = 1800") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(13)}' AND StartQpc = 1500 AND StopQpc = 1550") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(15)}' AND StartQpc = 3000 AND StopQpc = 3100") == 1,
+                "Out-of-order frees must close the allocation the handle held at their timestamps.");
         });
 
-        // Other processes' Starts wait for an earlier target Start only as long as events can be out of order.
+        // Events are forgotten by their own time, not the order they were read in: an older Start read after a newer one
+        // goes once it's older than the window, while the newer one stays.
         var window = XamlEventSubscription.GpuAllocationOwners.ReorderWindowMilliseconds;
-        var expiring = new XamlEventSubscription.GpuAllocationOwners();
-        Expect(!Deliver(expiring, [], Other, 33, 1, 20, 1_000) && expiring.PendingForeignStarts == 1 &&
-            !Deliver(expiring, [], SystemProcess, 34, 1, 21, 1_000 + window + 1) && expiring.PendingForeignStarts == 0,
-            "Other processes' Starts must be kept only for the reorder window.");
+        var aging = new XamlEventSubscription.GpuAllocationOwners();
+        Deliver(aging, [], Other, 33, 1, 20, 5_000);
+        Deliver(aging, [], Other, 33, 1, 21, 5_000 - window / 2);
+        Expect(aging.Identities == 2, "Other processes' Starts must be kept for the reorder window.");
+        Deliver(aging, [], SystemProcess, 34, 1, 22, 5_000 + window * 3 / 4);
+        Expect(aging.Identities == 2 && aging.Observations == 2,
+            "An older Start read behind a newer one must be forgotten by its own time.");
 
-        // Frees that are never seen leave allocations behind: a handle keeps at most MaxGenerations, the oldest dropped.
-        var capped = new XamlEventSubscription.GpuAllocationOwners();
-        var generations = XamlEventSubscription.GpuAllocationOwners.MaxGenerations;
-        for (var generation = 1; generation <= generations + 1; generation++)
+        // A target's allocation that lives far longer than the window keeps its Start, and its free still counts; an
+        // allocation whose free was lost is forgotten once a later Start of the handle is older than the window, and so
+        // is a free at the same timestamp as a reuse of its handle.
+        var lasting = new XamlEventSubscription.GpuAllocationOwners();
+        Deliver(lasting, [], Target, 33, 1, 30, 100);
+        for (var generation = 0; generation < 5; generation++)
         {
-            Deliver(capped, [], Target, 33, 1, 7, generation * 1_000);
+            Deliver(lasting, [], Target, 33, 1, 31, 100 + generation * window);
         }
-        Expect(!Deliver(capped, [], SystemProcess, 34, 1, 7, 1_500) &&
-            Deliver(capped, [], SystemProcess, 34, 1, 7, (generations + 1) * 1_000 + 500) && capped.Count == 1,
-            "Allocations of a handle whose frees were lost must be bounded, keeping the newest.");
+        Expect(Deliver(lasting, [], Target, 33, 1, 33, 100 + 4 * window) &&
+            !Deliver(lasting, [], SystemProcess, 34, 1, 33, 100 + 4 * window),
+            "At one timestamp a free must end the earlier allocation, not the one that reuses its handle.");
+        Deliver(lasting, [], SystemProcess, 34, 1, 32, 100 + 20 * window);
+        Expect(lasting.Identities == 4 && lasting.Observations == 4,
+            "Only the open allocations' last Starts may outlive the window, beside the event just read.");
+        Expect(Deliver(lasting, [], SystemProcess, 34, 1, 30, 100 + 20 * window) &&
+            Deliver(lasting, [], SystemProcess, 34, 1, 31, 100 + 20 * window) &&
+            Deliver(lasting, [], SystemProcess, 34, 1, 33, 100 + 20 * window),
+            "Frees of allocations that outlive the window must still count.");
         Console.WriteLine("Passed: late GPU allocation frees close the allocation live at their timestamps across handle reuse.");
     }
 
@@ -1503,18 +1526,31 @@ internal static class GraphicsIndexTests
         const int Target = 10, SystemProcess = 4, Other = 600;
         int[] group = [Target, Other];
         var owners = new XamlEventSubscription.GpuAllocationOwners();
-        Expect(Route(owners, Target, 33, 3, 1_000, group).SequenceEqual([Target]) &&
-            Route(owners, Other, 35, 3, 2_000, group).SequenceEqual([Other]) &&
-            Route(owners, SystemProcess, 34, 3, 3_000, group).SequenceEqual([Target, Other]),
+        Expect(Route(owners, Target, 33, 3, 100, group).SequenceEqual([Target]) &&
+            Route(owners, Other, 35, 3, 200, group).SequenceEqual([Other]) &&
+            Route(owners, SystemProcess, 34, 3, 300, group).SequenceEqual([Target, Other]),
             "A free of a shared allocation must reach the owner's recording and the recordings of the processes sharing it.");
-        Expect(Route(owners, Other, 35, 5, 4_000, group).SequenceEqual([Other]) &&
-            Route(owners, SystemProcess, 34, 5, 5_000, group).SequenceEqual([Other]) && owners.Count == 0,
-            "Rundown of an allocation no selected process owns must make it the reporter's own.");
+        Expect(Route(owners, Other, 35, 5, 400, group).SequenceEqual([Other]) &&
+            Route(owners, SystemProcess, 34, 5, 500, group).SequenceEqual([Other]),
+            "Rundown of an allocation no selected process created must make it the reporter's.");
+        // Process 10's allocation of handle 7 is freed at 750 and process 600 reuses it at 800; 600's rundown at 900 is
+        // read before the free and 600's Start.
+        Expect(Route(owners, Target, 33, 7, 700, group).SequenceEqual([Target]) &&
+            Route(owners, Other, 35, 7, 900, group).SequenceEqual([Other]) &&
+            Route(owners, SystemProcess, 34, 7, 750, group).SequenceEqual([Target]) &&
+            Route(owners, Other, 33, 7, 800, group).SequenceEqual([Other]) &&
+            Route(owners, SystemProcess, 34, 7, 1_000, group).SequenceEqual([Other]),
+            "A rundown must not share an allocation freed before it.");
+        // A rundown at the same timestamp as the Start it reports, read first.
+        Expect(Route(owners, Other, 35, 9, 1_100, group).SequenceEqual([Other]) &&
+            Route(owners, Target, 33, 9, 1_100, group).SequenceEqual([Target]) &&
+            Route(owners, SystemProcess, 34, 9, 1_200, group).SequenceEqual([Target, Other]),
+            "A rundown at the timestamp of the Start it reports must still share the allocation.");
 
         var single = new XamlEventSubscription.GpuAllocationOwners();
-        Expect(Route(single, Target, 33, 3, 1_000, [Target]).SequenceEqual([Target]) &&
-            Route(single, Other, 35, 3, 2_000, [Target]).Count == 0 &&
-            Route(single, SystemProcess, 34, 3, 3_000, [Target]).SequenceEqual([Target]),
+        Expect(Route(single, Target, 33, 3, 100, [Target]).SequenceEqual([Target]) &&
+            Route(single, Other, 35, 3, 200, [Target]).Count == 0 &&
+            Route(single, SystemProcess, 34, 3, 300, [Target]).SequenceEqual([Target]),
             "Selecting only the owner, the same events must give it the free.");
         Console.WriteLine("Passed: frees of GPU allocations shared through rundown reach every selected process sharing them.");
     }
@@ -1543,10 +1579,9 @@ internal static class GraphicsIndexTests
         var id = allocation.EventId!.Value;
         var writer = (int)Field("hProcessId");
         var (handleField, qualifierField) = XamlEventSubscription.AllocationIdentityFields(id);
-        var sharers = new List<int>();
-        var owner = owners.Owner(id, writer, targets.Contains(writer), Field(handleField), Field(qualifierField),
-            milliseconds, sharers);
-        return [.. (owner is { } process ? sharers.Prepend(process) : sharers).Where(process => targets.Contains(process))];
+        var delivered = new List<int>();
+        owners.Owners(id, writer, targets.Contains(writer), Field(handleField), Field(qualifierField), milliseconds, delivered);
+        return [.. delivered.Where(process => targets.Contains(process))];
     }
 
     private static void DelayedObservations()

@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using Microsoft.Diagnostics.Tracing;
@@ -50,199 +50,215 @@ internal static class XamlEventSubscription
     internal static (string Handle, string Qualifier) AllocationIdentityFields(int eventId) =>
         eventId >= 36 ? ("hVidMmAlloc", "hDevice") : ("hVidMmGlobalAlloc", "pDxgAdapter");
 
-    // Gives each DxgKrnl allocation Stop to the target processes whose allocation it frees. Windows writes the Stop in the
-    // process that frees the allocation, which is seldom the one that created it: when a process releases an allocation
-    // the GPU may still be using, the kernel frees it later on a System thread, and DWM frees an allocation shared with
-    // it when it lets go of it. Such a Stop names System (4) or DWM in hProcessId, as its event header does. So this
-    // keeps, for each identity, the generations of it a target created (Start) or reported in rundown (DCStart), with
-    // their start times, and gives a Stop to the generation live at the Stop's timestamp: the latest that started at or
-    // before it. A target's generation gets the Stop whichever process wrote it; otherwise the Stop keeps the process it
-    // names. Another target's DCStart of a target's live generation reports the same, shared allocation, so its Stop
-    // goes to both. Handles are reused once freed, so another process's Start of the identity starts a generation of its
-    // own, which bounds the target's; its DCStart doesn't, as it may report the same allocation. A live session gets
-    // the kernel's buffers out of time order, so matching is by time: a Stop read after the Start of the next generation
-    // of its handle still goes to its own, and another process's Start read before a target's earlier Start of the
-    // identity is kept for ReorderWindowMilliseconds to bound it. A Stop read before its own generation's Start isn't
-    // matched. Each identity keeps at most MaxGenerations, so lost Stops can't grow it without bound.
+    // Gives each DxgKrnl allocation Stop to the target processes whose allocation it frees. Windows writes the Stop in
+    // the process that frees the allocation, which is seldom the one that created it: when a process releases an
+    // allocation the GPU may still be using, the kernel frees it later on a System thread, and DWM frees an allocation
+    // shared with it when it lets go of it. Such a Stop names System (4) or DWM in hProcessId, as its event header
+    // does.
+    // So this keeps a timeline of each allocation identity's events: every process's Starts and Stops, and the targets'
+    // DCStarts (rundown). Another process's DCStart isn't kept, as it may report a target's allocation that it shares.
+    // A Stop frees the allocation the identity held just before it, which the latest Start or Stop before it tells: a
+    // Start began it, and the Stop goes to the Start's process if that's a target, and to the targets whose DCStarts
+    // since reported it, whichever process wrote the Stop; after a Stop, or with no earlier event, only those DCStarts
+    // tell who held it. A Stop that goes to no target keeps the process it names. Handles are reused once freed, so
+    // another process's Start bounds the target's allocation before it. At one timestamp, a Stop comes before a Start
+    // (a handle is freed before it's reused), and a DCStart after both.
+    // A live session gets the kernel's buffers out of time order, by up to ReorderWindowMilliseconds (as
+    // KernelSampleSession allows), so nothing is decided until a Stop is read, and each event is kept until it's older
+    // than the window: a Stop is matched with every earlier event of its identity read before it. One read after it,
+    // such as its allocation's Start or another process's Start that bounds the allocation, can't change the match, so
+    // the Stop may be missed or go to an earlier holder of the identity. Every half window, the events older than the
+    // window are forgotten unless they can still decide a later Stop: of those, an identity keeps the last Start or
+    // Stop only if it's a target's Start, and one DCStart per target after it.
     // Not thread-safe: TraceEvent calls it on the thread that reads the events.
     internal sealed class GpuAllocationOwners
     {
-        internal const int MaxGenerations = 8;
-
-        // How far out of time order a live session can read the kernel's events, as KernelSampleSession allows: the
-        // kernel delivers each processor's buffer on its own.
         internal const double ReorderWindowMilliseconds = 2_000;
+
+        private enum Phase { Start, Stop, Rundown }
 
         private readonly record struct Identity(bool Device, ulong Handle, ulong Qualifier);
 
-        // Owner is null for another process's generation; Sharers are the other targets that reported it in rundown.
-        // The first generation of an identity is always a target's that hasn't stopped: a stopped one, or another
-        // process's, bounds nothing earlier, and no Stop can go to it.
-        private record struct Generation(double Start, int? Owner, bool Stopped, int[]? Sharers = null);
+        // Process is the process a Start or DCStart names, and Target whether it's a target.
+        private readonly record struct Observation(double Time, Phase Phase, int? Process, bool Target);
 
-        private readonly Dictionary<Identity, List<Generation>> generations = [];
+        private readonly Dictionary<Identity, List<Observation>> timelines = [];
 
-        // Other processes' Starts read before any target's generation of their identity, and the order they were read in.
-        private readonly Dictionary<Identity, List<double>> foreignStarts = [];
-        private readonly Queue<(Identity Identity, double Start)> foreignOrder = new();
+        // The identities with events not yet older than the window, which the next sweep looks at.
+        private readonly HashSet<Identity> recent = [];
+        private readonly List<Identity> swept = [];
         private double latest = double.MinValue;
+        private double nextSweep = double.MinValue;
 
-        // The identities with a target's generation that hasn't stopped.
-        internal int Count => generations.Count;
+        internal int Identities => timelines.Count;
 
-        internal int PendingForeignStarts => foreignStarts.Values.Sum(starts => starts.Count);
+        internal int Observations => timelines.Values.Sum(timeline => timeline.Count);
 
-        // The process an allocation event (33-38) at milliseconds belongs to, or null when it names none; for a Stop of a
-        // shared generation, sharers, if given, gets the other targets it belongs to too. processId is the process the
-        // event names (hProcessId), and target whether that process's allocations are kept. handle and qualifier are the
-        // values of AllocationIdentityFields; an event without a handle is not matched, as GraphicsIndex doesn't key it.
-        internal int? Owner(int eventId, int? processId, bool target, ulong handle, ulong qualifier, double milliseconds,
-            List<int>? sharers = null)
+        // Fills owners with the processes an allocation event (33-38) at milliseconds belongs to: for a Stop, the
+        // targets that held the allocation it frees, if any; otherwise the process the event names (processId, its
+        // hProcessId), if valid. target is whether that process is a target. handle and qualifier are the values of
+        // AllocationIdentityFields; an event without a handle is not matched, as GraphicsIndex doesn't key it.
+        internal void Owners(int eventId, int? processId, bool target, ulong handle, ulong qualifier,
+            double milliseconds, List<int> owners)
         {
-            sharers?.Clear();
-            if (handle == 0)
+            owners.Clear();
+            if (handle != 0)
             {
-                return processId;
+                latest = Math.Max(latest, milliseconds);
+                if (latest >= nextSweep)
+                {
+                    Sweep();
+                    nextSweep = latest + ReorderWindowMilliseconds / 2;
+                }
+
+                var identity = new Identity(eventId >= 36, handle, qualifier);
+                var phase = (Phase)((eventId - 33) % 3);
+                if (phase == Phase.Stop)
+                {
+                    Holders(identity, milliseconds, owners);
+                }
+
+                if (phase != Phase.Rundown || target && processId is not null)
+                {
+                    Record(identity, new(milliseconds, phase, processId, target && processId is not null));
+                }
             }
 
-            latest = Math.Max(latest, milliseconds);
-            ExpireForeignStarts();
-            var identity = new Identity(eventId >= 36, handle, qualifier);
-            generations.TryGetValue(identity, out var known);
-            var live = known is null ? -1 : Live(known, milliseconds);
-            switch (eventId)
+            if (owners.Count == 0 && processId is { } named)
             {
-                case 34 or 37:
-                    if (live < 0 || known![live].Stopped)
-                    {
-                        return processId;
-                    }
-
-                    var stopped = known[live];
-                    known[live] = stopped with { Stopped = true };
-                    Trim(identity, known);
-                    if (stopped.Owner is null)
-                    {
-                        return processId;
-                    }
-
-                    if (stopped.Sharers is { } others)
-                    {
-                        sharers?.AddRange(others);
-                    }
-
-                    return stopped.Owner;
-                case 33 or 36 when target && processId is { } creator:
-                    AddTarget(identity, known, milliseconds, creator);
-                    break;
-                case 35 or 38 when target && processId is { } reporter:
-                    if (live >= 0 && known![live] is { Stopped: false, Owner: { } holder } current)
-                    {
-                        if (holder != reporter && current.Sharers?.Contains(reporter) != true)
-                        {
-                            known[live] = current with { Sharers = [.. current.Sharers ?? [], reporter] };
-                        }
-                    }
-                    else
-                    {
-                        AddTarget(identity, known, milliseconds, reporter);
-                    }
-
-                    break;
-                case 33 or 36 when live >= 0:
-                    Insert(known!, new(milliseconds, null, false));
-                    Trim(identity, known!);
-                    break;
-                case 33 or 36:
-                    // A target's earlier Start of the identity can still be read.
-                    if (!foreignStarts.TryGetValue(identity, out var pending))
-                    {
-                        foreignStarts[identity] = pending = [];
-                    }
-
-                    pending.Add(milliseconds);
-                    foreignOrder.Enqueue((identity, milliseconds));
-                    break;
+                owners.Add(named);
             }
-
-            return processId;
         }
 
-        // The index of the latest generation that started at or before milliseconds, or -1.
-        private static int Live(List<Generation> known, double milliseconds)
+        // The targets that held the identity's allocation just before stop.
+        private void Holders(Identity identity, double stop, List<int> holders)
         {
-            var index = known.Count - 1;
-            while (index >= 0 && known[index].Start > milliseconds)
+            if (!timelines.TryGetValue(identity, out var timeline))
+            {
+                return;
+            }
+
+            var index = timeline.Count - 1;
+            while (index >= 0 && timeline[index].Time >= stop)
             {
                 index--;
             }
 
-            return index;
-        }
-
-        private static void Insert(List<Generation> known, Generation generation) =>
-            known.Insert(Live(known, generation.Start) + 1, generation);
-
-        // Adds a target's generation, bounded by other processes' later Starts of the identity read before it.
-        private void AddTarget(Identity identity, List<Generation>? known, double start, int owner)
-        {
-            if (known is null)
+            for (; index >= 0; index--)
             {
-                generations[identity] = known = [];
-            }
-
-            Insert(known, new(start, owner, false));
-            if (foreignStarts.TryGetValue(identity, out var pending))
-            {
-                for (var index = pending.Count - 1; index >= 0; index--)
+                var observation = timeline[index];
+                if (observation.Phase == Phase.Rundown)
                 {
-                    if (pending[index] > start)
+                    if (!holders.Contains(observation.Process!.Value))
                     {
-                        Insert(known, new(pending[index], null, false));
-                        pending.RemoveAt(index);
+                        holders.Add(observation.Process.Value);
                     }
+
+                    continue;
                 }
 
-                if (pending.Count == 0)
+                if (observation is { Phase: Phase.Start, Target: true, Process: { } creator })
                 {
-                    foreignStarts.Remove(identity);
+                    holders.Remove(creator);
+                    holders.Insert(0, creator);
                 }
-            }
 
-            Trim(identity, known);
-        }
-
-        private void Trim(Identity identity, List<Generation> known)
-        {
-            if (known.Count > MaxGenerations)
-            {
-                known.RemoveRange(0, known.Count - MaxGenerations);
-            }
-
-            var leading = 0;
-            while (leading < known.Count && (known[leading].Stopped || known[leading].Owner is null))
-            {
-                leading++;
-            }
-
-            known.RemoveRange(0, leading);
-            if (known.Count == 0)
-            {
-                generations.Remove(identity);
+                return;
             }
         }
 
-        private void ExpireForeignStarts()
+        // At one timestamp, a Stop comes before a Start, and a DCStart after both.
+        private static int Rank(Phase phase) => phase switch
         {
-            while (foreignOrder.TryPeek(out var oldest) && oldest.Start < latest - ReorderWindowMilliseconds)
+            Phase.Stop => 0,
+            Phase.Start => 1,
+            _ => 2
+        };
+
+        private void Record(Identity identity, Observation observation)
+        {
+            if (!timelines.TryGetValue(identity, out var timeline))
             {
-                foreignOrder.Dequeue();
-                if (foreignStarts.TryGetValue(oldest.Identity, out var pending) && pending.Remove(oldest.Start) &&
-                    pending.Count == 0)
+                timelines[identity] = timeline = [];
+            }
+
+            var index = timeline.Count;
+            while (index > 0 && (timeline[index - 1].Time > observation.Time ||
+                timeline[index - 1].Time == observation.Time &&
+                Rank(timeline[index - 1].Phase) > Rank(observation.Phase)))
+            {
+                index--;
+            }
+
+            timeline.Insert(index, observation);
+            recent.Add(identity);
+        }
+
+        // Every event that can still be read is at or after cutoff, so the last Start or Stop before it ends what an
+        // earlier event can decide.
+        private void Sweep()
+        {
+            var cutoff = latest - ReorderWindowMilliseconds;
+            swept.Clear();
+            swept.AddRange(recent);
+            foreach (var identity in swept)
+            {
+                if (!timelines.TryGetValue(identity, out var timeline))
                 {
-                    foreignStarts.Remove(oldest.Identity);
+                    recent.Remove(identity);
+                    continue;
+                }
+
+                var old = 0;
+                while (old < timeline.Count && timeline[old].Time < cutoff)
+                {
+                    old++;
+                }
+
+                var last = old - 1;
+                while (last >= 0 && timeline[last].Phase == Phase.Rundown)
+                {
+                    last--;
+                }
+
+                // Keeps the last Start or Stop if it's a target's Start, and one DCStart per target after it.
+                var kept = 0;
+                for (var index = last >= 0 && timeline[last] is { Phase: Phase.Start, Target: true } ? last : last + 1;
+                    index < old; index++)
+                {
+                    var observation = timeline[index];
+                    if (observation.Phase == Phase.Rundown && Reported(timeline, kept, observation.Process))
+                    {
+                        continue;
+                    }
+
+                    timeline[kept++] = observation;
+                }
+
+                timeline.RemoveRange(kept, old - kept);
+                if (timeline.Count == 0)
+                {
+                    timelines.Remove(identity);
+                }
+
+                if (timeline.Count == kept)
+                {
+                    recent.Remove(identity);
                 }
             }
+        }
+
+        private static bool Reported(List<Observation> timeline, int count, int? process)
+        {
+            for (var index = 0; index < count; index++)
+            {
+                if (timeline[index] is { Phase: Phase.Rundown } reported && reported.Process == process)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 
@@ -291,9 +307,8 @@ internal static class XamlEventSubscription
     // the process it belongs to, without copying it. TraceEvent reuses the event object after the call. A marker provider
     // that is a built-in provider is not read again. For one process, otherProcess, if given, gets the
     // events of the launcher providers (MarkerProviderSettings.Launcher) from every other process. A GPU allocation's
-    // Stop goes to the process that owns the allocation, and to the others that share it, whichever process wrote it
-    // (GpuAllocationOwners). The owners kept are processId, or when reading every process, those targets accepts at the
-    // allocation's Start or DCStart (every process, without targets).
+    // Stop goes to the targets that held the allocation, whichever process wrote it (GpuAllocationOwners). The targets
+    // are processId, or when reading every process, those targets accepts (every process, without targets).
     internal static void Match(TraceEventDispatcher source, int? processId, IReadOnlyCollection<MarkerProviderSettings> markers,
         Action<TraceEvent, XamlProvider, MarkerProvider?, int> match, Action<TraceEvent, MarkerProvider>? otherProcess = null,
         Func<int, TraceEvent, bool>? targets = null)
@@ -303,7 +318,7 @@ internal static class XamlEventSubscription
         ArgumentNullException.ThrowIfNull(match);
 
         var allocations = new GpuAllocationOwners();
-        var sharers = new List<int>();
+        var owners = new List<int>();
         bool IsTarget(int process, TraceEvent data) =>
             processId is { } target ? process == target : targets?.Invoke(process, data) ?? true;
 
@@ -340,7 +355,7 @@ internal static class XamlEventSubscription
             {
                 // The System process writes some of a process's rows, such as those written when it exits, so the
                 // payload names the process, not the event header; a missing or invalid one doesn't fall back to the
-                // writer's PID. An allocation's Stop goes to the target that owns the allocation, whichever process
+                // writer's PID. An allocation's Stop goes to the targets that held the allocation, whichever process
                 // wrote it; the stored event keeps its hProcessId, the writer.
                 var eventId = (int)data.ID;
                 if (DxgKrnlProcessField(eventId) is not { } field)
@@ -348,26 +363,24 @@ internal static class XamlEventSubscription
                     return;
                 }
 
-                var owner = PayloadProcessId(data, field);
-                sharers.Clear();
+                var named = PayloadProcessId(data, field);
+                owners.Clear();
                 if (IsAllocationEvent(eventId))
                 {
                     var (handle, qualifier) = AllocationIdentityFields(eventId);
-                    owner = allocations.Owner(eventId, owner, owner is { } named && IsTarget(named, data),
-                        PayloadHandle(data, handle), PayloadHandle(data, qualifier), data.TimeStampRelativeMSec, sharers);
+                    allocations.Owners(eventId, named, named is { } writer && IsTarget(writer, data),
+                        PayloadHandle(data, handle), PayloadHandle(data, qualifier), data.TimeStampRelativeMSec, owners);
+                }
+                else if (named is { } process)
+                {
+                    owners.Add(process);
                 }
 
-                if (owner is { } process && (processId is null || process == processId))
+                foreach (var owner in owners)
                 {
-                    match(data, XamlProvider.DxgKrnl, null, process);
-                }
-
-                // The other targets that reported the freed allocation in rundown share it.
-                foreach (var sharer in sharers)
-                {
-                    if (processId is null || sharer == processId)
+                    if (processId is null || owner == processId)
                     {
-                        match(data, XamlProvider.DxgKrnl, null, sharer);
+                        match(data, XamlProvider.DxgKrnl, null, owner);
                     }
                 }
 

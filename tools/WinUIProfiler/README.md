@@ -825,29 +825,36 @@ it in the process that frees the allocation, which is seldom the one that
 created it. When an app releases an allocation the GPU may still be using, the
 kernel frees it later on a System thread, and DWM frees an allocation it shares
 with the app, so the Stop's `hProcessId` and header name System (4) or DWM. So
-the profiler keeps each allocation the target creates or reports in rundown,
-by its identity (`hVidMmGlobalAlloc` and `pDxgAdapter` for an
-`AdapterAllocation`, `hVidMmAlloc` and `hDevice` for a `DeviceAllocation`, as
-`GraphicsObjects` keys them) and start time, and records its Stop as the
-target's, whichever process wrote it, which closes the allocation's lifetime.
+the profiler keeps a timeline of each allocation identity's events
+(`hVidMmGlobalAlloc` and `pDxgAdapter` for an `AdapterAllocation`,
+`hVidMmAlloc` and `hDevice` for a `DeviceAllocation`, as `GraphicsObjects`
+keys them): every process's Starts and Stops, and the target's rundown. A Stop
+frees the allocation the identity held just before it, which the latest Start
+or Stop before the Stop tells: the target's Start, or the target's rundown
+since the last Start or Stop, makes it the target's, and the Stop is recorded
+as the target's, whichever process wrote it, which closes the allocation's
+lifetime. At one timestamp, a Stop comes before a Start, as a handle is freed
+before it's reused.
 The stored event keeps its `hProcessId` and thread ID, which name the process
-and thread that freed it. Handles are reused once freed, so a Stop goes to the
-allocation of its identity that was live at the Stop's timestamp: the latest
-that started at or before it, the target's or, when another process reused the
-handle, that process's. A Stop another process writes for an allocation the
-target never had, already freed, or whose handle another process reused, is
-not recorded; the target's own Stops are, as before. When a startup group
-records several processes, another selected process's rundown of a selected
-process's allocation reports the same, shared allocation, so its Stop goes to
-both recordings. This applies to live sessions, `record` from an `.etl` and
+and thread that freed it. Handles are reused once freed, so a Stop another
+process writes for an allocation the target never had, already freed, or
+whose handle another process reused since, is not recorded; the target's own
+Stops are, as before. Another process's rundown is ignored, as it may report
+an allocation it shares with the target. When a startup group records several
+processes, another selected process's rundown of a selected process's
+allocation reports the same, shared allocation, so its Stop goes to both
+recordings. This applies to live sessions, `record` from an `.etl` and
 Recorded trace mode. A live session gets the kernel's buffers out of time
-order: a Stop it reads after the next allocation of its handle started still
-goes to its own allocation, and another process's Start it reads before the
-target's earlier Start of the same handle is kept for 2 seconds to bound the
-target's allocation. A Stop it reads before its allocation's Start is not
-matched, and that lifetime keeps `StopKnown` false in `GraphicsLifetimes`. At
-most 8 allocations of one identity whose Stops weren't seen are kept; older
-ones are dropped.
+order, by up to 2 seconds, so nothing is decided until a Stop is read, and
+each event is kept for at least 2 seconds of trace time: a Stop is matched
+with every earlier event of its allocation identity read before it, in
+whatever order. An earlier event read after the Stop, such as its
+allocation's Start or another process's Start that bounds the allocation,
+can't change the match, so the Stop may be missed (that lifetime keeps
+`StopKnown` false in `GraphicsLifetimes`) or go to an earlier holder of the
+identity. Older events are forgotten once they can't decide a later Stop: an
+identity keeps the last Start or Stop before the window only if it's the
+target's Start, and the target's rundown after it.
 
 The focus events also come from Windows, for every process with windows. They
 are matched to the process by the event header, and only start the Frames
