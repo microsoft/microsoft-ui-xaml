@@ -37,13 +37,16 @@ adds and removes its own errors. The code is in `BindingExpression_Validation.cp
   unless it is a `OneTime` binding. For the first object the event's property name must be exactly the bound name (`Item[]`
   for an indexer). For the second, any event counts.
 * **The update error** is from the last attempt to update the source: a value that could not be converted, or an exception from
-  the setter. It is gone after the next successful update, or when the target is updated from the source.
+  the setter. It is gone after the next successful update, or when the target is updated from the source. An exception from the
+  app's own `IValueConverter` is not a validation error. The app gets it, as before.
 
 When the data errors change, new ones are added before old ones are removed, so that replacing an error does not pass through
 a state without errors. Errors that stay keep their `ValidationError` object.
 
-The errors are reported once the target has the new value, not during the transfer. Reporting can run app code, and at that
-point the app can change the source or the binding again.
+Reporting an error can run app code, which can change the source or the binding again. So the errors are reported once the
+target or the source has the new value, not during the transfer. When a binding is removed, `OnDetach` only disconnects it. Its
+errors are removed by `OnDetached`, after the property has its new value. If an event handler fails, the update is finished
+first.
 
 A binding creates its `BindingValidationState` only when a source implements `INotifyDataErrorInfo` or an update fails. For all
 other bindings the cost is a query for that interface when the source or value changes.
@@ -68,16 +71,17 @@ rectangle does:
 * It is arranged with the size of the element, and measured again when only the template changes. It does not affect the
   element's own layout.
 * It is drawn by the content of the nearest scroll viewport, popup or island. So siblings do not cover it, it scrolls and is
-  clipped with the element, and it stays below popups. WPF has its adorner layers in the same places.
+  clipped with the element, and it stays below popups. WPF has its adorner layers in the same places. As in WPF, the outline does
+  not get the opacity of the element's ancestors.
 
 The template's `DataContext` is `Validation.Errors`, so `{Binding [0].ErrorContent}` is the first message.
 
-The default template is `DefaultValidationErrorTemplate` in generic.xaml. In high contrast it uses the text color and a thicker
-line.
+The default template is `DefaultValidationErrorTemplate` in generic.xaml. Its brush, thickness and margin are theme resources
+that start with `ValidationErrorBorder`.
 
 ### UI Automation
 
-While an element has errors, `IsDataValidForForm` is false and `HelpText` has the messages, one per line. If the app sets one of
+While an element has errors, `IsDataValidForForm` is false and `HelpText` has the messages, one per line and without repetitions. If the app sets one of
 these properties, clients get the app's value.
 
 ### Relation to IInputValidationControl
@@ -96,4 +100,8 @@ private because the XAML compiler generates different code for `{x:Bind}` as soo
 | `ErrorContent` can be null | .NET sources: the projection of `INotifyDataErrorInfo` leaves out null errors. |
 | If `GetErrors` throws, the errors stay | The same, except for `NullReferenceException` and `ArgumentNullException`, which count as no errors. The projection throws the latter when `GetErrors` returns null. |
 | An element that is removed from the tree and added again loses the outline | The outline comes back. |
+| The default outline is always red | In high contrast it is two pixels wide and has the system text color, because red may not stand out from the colors that the user chose. |
+| A handler of the error event that sets a binding on a property while its old binding is being removed loses the new one, and one that removes the binding during a source update causes an internal error | Both work. |
+| If a handler of the error event throws, the exception is lost and the errors can be incomplete | The errors are updated completely, and then the code that caused the change gets the exception. |
+| If a model's `ErrorsChanged` event cannot be subscribed to, setting the binding fails | The binding works. Its errors are read with each new value. |
 | UI Automation clients do not get the errors | See above. |
