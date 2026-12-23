@@ -518,6 +518,213 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
         }
 
         [TestMethod]
+        [Description("A model can change the value, or remove the binding, while the binding subscribes to its errors.")]
+        public void ErrorsChangedAccessorsCanChangeTheBinding()
+        {
+            UIExecutor.Execute(() =>
+            {
+                foreach (bool isValueSubscribed in new[] { true, false })
+                {
+                    Log.Comment(isValueSubscribed ? "The value changes the value" : "The object that has the bound property changes the value");
+                    var first = new Model();
+                    first.SetErrors("", "first");
+                    var second = new Model();
+                    second.SetErrors("", "second");
+                    var model = new Model { Child = first };
+                    (isValueSubscribed ? first : model).Subscribing = () => model.Child = second;
+                    var target = Bind(new Border(), FrameworkElement.TagProperty, model, "Child");
+                    Verify.AreSame(second, target.Tag);
+                    VerifyErrors(target, "second");
+                    Verify.AreEqual(0, first.Subscribers);
+                    Verify.AreEqual(1, second.Subscribers);
+                    Verify.AreEqual(1, model.Subscribers);
+
+                    second.SetErrors("", "changed");
+                    VerifyErrors(target, "changed");
+
+                    target.ClearValue(FrameworkElement.TagProperty);
+                    VerifyErrors(target, "");
+                    Verify.AreEqual(0, first.Subscribers + second.Subscribers + model.Subscribers);
+                }
+
+                Log.Comment("The model removes the binding");
+                var other = new Model();
+                other.SetErrors("Name", "a");
+                var box = new TextBox();
+                other.Subscribing = () => box.ClearValue(TextBox.TextProperty);
+                Bind(box, TextBox.TextProperty, other, "Name");
+                VerifyErrors(box, "");
+                Verify.AreEqual(0, other.Subscribers);
+            });
+        }
+
+        [TestMethod]
+        [Description("A model can change the value, or remove the binding, while the binding unsubscribes from its errors.")]
+        public void ErrorsChangedRemoveAccessorsCanChangeTheBinding()
+        {
+            UIExecutor.Execute(() =>
+            {
+                Log.Comment("The old value changes the value");
+                var first = CreateModel("", "first");
+                var middle = CreateModel("", "middle");
+                var second = CreateModel("", "second");
+                var model = new Model { Child = first };
+                var target = Bind(new Border(), FrameworkElement.TagProperty, model, "Child");
+                first.Unsubscribing = () => model.Child = second;
+                model.Child = middle;
+                Verify.AreEqual(0, first.Subscribers);
+                VerifyHasOnlyErrorsOf(second, middle, target);
+
+                Log.Comment("The model removes a binding that is being removed");
+                model = CreateModel("Name", "a");
+                var box = Bind(new TextBox(), TextBox.TextProperty, model, "Name");
+                model.Unsubscribing = () => box.ClearValue(TextBox.TextProperty);
+                box.ClearValue(TextBox.TextProperty);
+                VerifyErrors(box, "");
+                Verify.AreEqual(0, model.Subscribers);
+                Verify.IsNull(box.GetBindingExpression(TextBox.TextProperty));
+
+                Log.Comment("The model replaces a binding that is being removed");
+                var other = CreateModel("Other", "b");
+                Bind(box, TextBox.TextProperty, model, "Name");
+                model.Unsubscribing = () => BindingOperations.SetBinding(box, TextBox.TextProperty, new Binding { Path = new PropertyPath("Other"), Source = other });
+                box.ClearValue(TextBox.TextProperty);
+                Verify.IsNotNull(box.GetBindingExpression(TextBox.TextProperty));
+                VerifyErrors(box, "b");
+                Verify.AreEqual(0, model.Subscribers);
+            });
+        }
+
+        [TestMethod]
+        [Description("If an event handler sets the target while the source changes, the errors are those of the new source.")]
+        public void ErrorEventHandlersCanSetTheTargetWhileTheSourceChanges()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var first = CreateModel("Age", "first");
+                var second = CreateModel("Age", "second");
+                var box = new TextBox();
+                Validation.AddErrorHandler(box, (sender, args) =>
+                {
+                    if (args.Action == ValidationErrorEventAction.Removed && box.DataContext == second && second.Age == 5)
+                    {
+                        box.Text = "7";
+                    }
+                });
+                Bind(box, TextBox.TextProperty, first, "Age", b => { TwoWay(b); b.NotifyOnValidationError = true; });
+                box.Text = "abc";
+                Verify.AreEqual(2, Validation.GetErrors(box).Count);
+
+                box.DataContext = second;
+                Verify.AreEqual(7, second.Age);
+                VerifyErrors(box, "second");
+                Verify.AreEqual(0, first.Subscribers);
+                Verify.AreEqual(1, second.Subscribers);
+            });
+        }
+
+        [TestMethod]
+        [Description("If a callback for the target property changes the source, the errors are those of the latest value.")]
+        public void TargetCallbacksCanChangeTheSource()
+        {
+            UIExecutor.Execute(() =>
+            {
+                foreach (bool isBinding in new[] { true, false })
+                {
+                    Log.Comment(isBinding ? "While the binding is set" : "While the target is updated");
+                    var first = CreateModel("", "first");
+                    var second = CreateModel("", "second");
+                    var model = new Model { Child = isBinding ? first : null };
+                    var target = new Border();
+                    target.RegisterPropertyChangedCallback(FrameworkElement.TagProperty, (sender, args) =>
+                    {
+                        if (target.Tag == first)
+                        {
+                            target.DataContext = new Model { Child = second };
+                        }
+                    });
+                    Bind(target, FrameworkElement.TagProperty, model, "Child");
+                    if (!isBinding)
+                    {
+                        model.Child = first;
+                    }
+                    VerifyHasOnlyErrorsOf(second, first, target);
+                }
+            });
+        }
+
+        [TestMethod]
+        [Description("If the property's setter changes the source, for example to show another page, the errors are those of the new source.")]
+        public void SettersCanChangeTheSource()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var first = CreateModel("", "first");
+                var second = CreateModel("", "second");
+                var model = new Model();
+                var target = Bind(new Border(), FrameworkElement.TagProperty, model, "Child", TwoWay);
+                model.ChildSet = () => target.DataContext = new Model { Child = second };
+                target.Tag = first;
+                Verify.AreEqual(0, model.Subscribers);
+                VerifyHasOnlyErrorsOf(second, first, target);
+            });
+        }
+
+        [TestMethod]
+        [Description("If the property's setter reports an error, an event handler can correct the value in the source or the target.")]
+        public void ErrorEventHandlersCanCorrectTheValueThatTheSetterRejects()
+        {
+            UIExecutor.Execute(() =>
+            {
+                foreach (bool setsTarget in new[] { true, false })
+                {
+                    var model = new Model();
+                    model.NameSet = () => model.SetErrors("Name", model.Name == "bad" ? new object[] { "a" } : Array.Empty<object>());
+                    var target = new Border();
+                    int added = 0;
+                    Validation.AddErrorHandler(target, (sender, args) =>
+                    {
+                        if (args.Action == ValidationErrorEventAction.Added)
+                        {
+                            added++;
+                            if (setsTarget)
+                            {
+                                target.Tag = "good";
+                            }
+                            else
+                            {
+                                model.Name = "good";
+                            }
+                        }
+                    });
+                    Bind(target, FrameworkElement.TagProperty, model, "Name", b => { TwoWay(b); b.NotifyOnValidationError = true; });
+                    target.Tag = "bad";
+                    Verify.AreEqual(1, added);
+                    Verify.AreEqual("good", target.Tag);
+                    Verify.AreEqual("good", model.Name);
+                    VerifyErrors(target, "");
+                }
+            });
+        }
+
+        private static Model CreateModel(string propertyName, string error)
+        {
+            var model = new Model();
+            model.SetErrors(propertyName, error);
+            return model;
+        }
+
+        private static void VerifyHasOnlyErrorsOf(Model second, Model first, Border target)
+        {
+            Verify.AreSame(second, target.Tag);
+            VerifyErrors(target, "second");
+            Verify.AreEqual(0, first.Subscribers);
+            Verify.AreEqual(1, second.Subscribers);
+            second.SetErrors("");
+            VerifyErrors(target, "");
+        }
+
+        [TestMethod]
         [Description("Event handlers can remove the binding whose source is being updated.")]
         public void ErrorEventHandlersCanRemoveTheBindingDuringAnUpdate()
         {
@@ -1161,16 +1368,49 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
 
             public event EventHandler<DataErrorsChangedEventArgs> ErrorsChanged
             {
-                add => _errorsChanged += ThrowOnSubscribe ? throw new NotSupportedException() : value;
-                remove => _errorsChanged -= value;
+                add
+                {
+                    var subscribing = Subscribing;
+                    Subscribing = null;
+                    subscribing?.Invoke();
+                    _errorsChanged += ThrowOnSubscribe ? throw new NotSupportedException() : value;
+                }
+                remove
+                {
+                    var unsubscribing = Unsubscribing;
+                    Unsubscribing = null;
+                    unsubscribing?.Invoke();
+                    _errorsChanged -= value;
+                }
             }
 
             public bool ThrowOnSubscribe { get; set; }
 
-            public string Name { get => _name; set { _name = value; Raise(nameof(Name)); } }
+            // Run once, the next time that ErrorsChanged gets or loses a handler, or that Child is set.
+            public Action Subscribing { get; set; }
+            public Action Unsubscribing { get; set; }
+            public Action ChildSet { get; set; }
+
+            // Runs each time that Name is set.
+            public Action NameSet { get; set; }
+
+            public string Name { get => _name; set { _name = value; Raise(nameof(Name)); NameSet?.Invoke(); } }
             public string Other { get; set; } = "other";
             public int Age { get; set; } = 5;
-            public Model Child { get => _child; set { _child = value; Raise(nameof(Child)); } }
+            public Model Child
+            {
+                get => _child;
+                set
+                {
+                    _child = value;
+                    var childSet = ChildSet;
+                    ChildSet = null;
+                    childSet?.Invoke();
+                    Raise(nameof(Child));
+                }
+            }
+
+
             public string this[string key] => key;
 
             public string Strict

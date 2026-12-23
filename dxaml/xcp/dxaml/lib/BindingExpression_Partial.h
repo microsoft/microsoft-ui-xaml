@@ -281,15 +281,15 @@ namespace DirectUI
         _Check_return_ HRESULT EnsureValidationState();
         void CaptureDataErrorValue(_In_opt_ IInspectable* value);
         _Check_return_ HRESULT OnBindingSet();
-        _Check_return_ HRESULT OnTargetUpdated();
+        _Check_return_ HRESULT OnTargetUpdated(UINT32 revision);
         _Check_return_ HRESULT OnDataErrorsChanged();
-        _Check_return_ HRESULT UpdateDataErrorSources(_In_opt_ xaml_data::INotifyDataErrorInfo* value);
+        _Check_return_ HRESULT UpdateDataErrorSources(_In_opt_ xaml_data::INotifyDataErrorInfo* value, UINT32 revision);
         _Check_return_ HRESULT UpdateDataErrors();
         _Check_return_ HRESULT SetDataErrors(_In_ const std::vector<ctl::ComPtr<IInspectable>>& errors);
         _Check_return_ HRESULT SetUpdateError(_In_opt_ ValidationError* error);
         _Check_return_ HRESULT ReportConversionError(HRESULT exception, _In_opt_ IInspectable* value);
         _Check_return_ HRESULT ReportUpdateResult(HRESULT result);
-        _Check_return_ HRESULT OnSourceUpdated(_In_opt_ IInspectable* value);
+        _Check_return_ HRESULT OnSourceUpdated(_In_opt_ IInspectable* value, UINT32 revision);
         void DisconnectDataErrorSources();
 
     private:
@@ -304,9 +304,10 @@ namespace DirectUI
         TrackerPtr<BindingValidationState> m_tpValidation;
         ctl::ComPtr<xaml_data::INotifyDataErrorInfo> m_spDataErrorValue; // Only set during a transfer to the target
         UINT32 m_leafSourceVersion = 0;
-        UINT32 m_transferRevision = 0; // Changes with each value that reaches the target or the source
+        UINT32 m_valueRevision = 0; // Changes with each update of the target, and each value that reaches the source
         bool m_isValidationEnabled = false;
         bool m_validatesOnNotifyDataErrors = false;
+        bool m_haveDataErrorsChanged = false; // Only set while the source is being updated
 
         bool m_fListeningToLostFocus = false;
         TrackerPtr<BindingExpressionDPChangedHandler> m_tpSyncHandler;

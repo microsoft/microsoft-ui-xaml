@@ -1349,6 +1349,7 @@ _Check_return_
 HRESULT
 BindingExpression::UpdateTarget()
 {
+    const UINT32 revision = ++m_valueRevision;
     auto dataErrorValueGuard = wil::scope_exit([&] { m_spDataErrorValue = nullptr; });
 
     {
@@ -1376,7 +1377,7 @@ BindingExpression::UpdateTarget()
     }
 
     // Outside of the block above, because this can call the app, and changes it makes to the source must not be ignored.
-    IFC_RETURN(OnTargetUpdated());
+    IFC_RETURN(OnTargetUpdated(revision));
 
     return S_OK;
 }
@@ -1398,6 +1399,7 @@ BindingExpression::UpdateSourceInternal()
     wrl_wrappers::HString strConverterLanguage;
     ctl::ComPtr<IInspectable> spTargetNullValue;
     bool isResultReported = false;
+    UINT32 previousRevision = 0;
 
     // Reporting the result can run app code. If that changes the target or the source, the change must not be ignored.
     auto prepareToReport = [&]
@@ -1512,6 +1514,7 @@ BindingExpression::UpdateSourceInternal()
         spValueConverted = spValue;
     }
 
+    previousRevision = m_valueRevision;
     m_state = BEState::SettingSource;
     xr = m_tpListener->SetValue(spValueConverted.Get());
 
@@ -1522,19 +1525,26 @@ BindingExpression::UpdateSourceInternal()
     prepareToReport();
     {
         // If an event handler fails, finish the update before reporting that.
-        const UINT32 revision = SUCCEEDED(xr) ? ++m_transferRevision : m_transferRevision;
-        const HRESULT reportResult = ReportUpdateResult(xr);
-        if (SUCCEEDED(xr))
+        HRESULT reportResult = S_OK;
+
+        // The setter can have changed the source, for example the DataContext. Then the target already has a newer value,
+        // and the result of this update does not matter anymore.
+        if (m_valueRevision == previousRevision)
         {
-            // An event handler can have changed the value. Then this binding is already connected to the new one.
-            if (m_transferRevision == revision)
+            const UINT32 revision = SUCCEEDED(xr) ? ++m_valueRevision : m_valueRevision;
+            reportResult = ReportUpdateResult(xr);
+            if (SUCCEEDED(xr))
             {
-                IFC(OnSourceUpdated(spValueConverted.Get()));
+                IFC(OnSourceUpdated(spValueConverted.Get(), revision));
             }
         }
-        else if (SUCCEEDED(reportResult))
+        if (FAILED(xr) && SUCCEEDED(reportResult))
         {
             IFC(ErrorHelper::ClearError());
+        }
+        if (m_haveDataErrorsChanged)
+        {
+            IFC(OnDataErrorsChanged());
         }
         IFC(reportResult);
     }

@@ -47,6 +47,7 @@ namespace DirectUI
             ctl::WeakRefPtr weakRef;
             ctl::ComPtr<DataErrorsChangedHandler> handler;
             EventRegistrationToken token = {};
+            UINT32 revision = 0; // Changes with each call to Connect
 
             ctl::ComPtr<xaml_data::INotifyDataErrorInfo> Get();
         };

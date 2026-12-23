@@ -92,16 +92,14 @@ _Check_return_ HRESULT BindingValidationState::Connect(
     _In_opt_ xaml_data::INotifyDataErrorInfo* errorInfo,
     _In_opt_ DataErrorsChangedHandler* handler)
 {
-    // The model's event accessors are app code, so forget the old subscription before calling them.
+    // The model's event accessors are app code, which can connect to a newer object. So update the source before calling
+    // them, and do not touch it afterwards if that happened.
+    const UINT32 revision = ++source.revision;
     auto previous = source.handler ? source.Get() : nullptr;
     const EventRegistrationToken previousToken = source.token;
     source.handler = nullptr;
     source.strongRef.Clear();
     source.weakRef = nullptr;
-    if (previous)
-    {
-        IGNOREHR(previous->remove_ErrorsChanged(previousToken));
-    }
 
     if (errorInfo)
     {
@@ -115,18 +113,29 @@ _Check_return_ HRESULT BindingValidationState::Connect(
         {
             SetPtrValue(source.strongRef, errorInfo);
         }
+    }
 
-        if (handler)
+    if (previous)
+    {
+        IGNOREHR(previous->remove_ErrorsChanged(previousToken));
+    }
+
+    if (errorInfo && handler && source.revision == revision)
+    {
+        // A model that cannot be listened to must not break the binding. Its errors are still read with each new value.
+        EventRegistrationToken token = {};
+        if (FAILED(errorInfo->add_ErrorsChanged(handler, &token)))
         {
-            // A model that cannot be listened to must not break the binding. Its errors are still read with each new value.
-            if (SUCCEEDED(errorInfo->add_ErrorsChanged(handler, &source.token)))
-            {
-                source.handler = handler;
-            }
-            else
-            {
-                IFC_RETURN(ErrorHelper::ClearError());
-            }
+            IFC_RETURN(ErrorHelper::ClearError());
+        }
+        else if (source.revision == revision)
+        {
+            source.token = token;
+            source.handler = handler;
+        }
+        else
+        {
+            IGNOREHR(errorInfo->remove_ErrorsChanged(token));
         }
     }
 
@@ -356,12 +365,15 @@ _Check_return_ HRESULT BindingExpression::OnBindingSet()
     }
     auto pegGuard = wil::scope_exit([&] { UnpegTargetReference(); });
 
-    IFC_RETURN(OnTargetUpdated());
+    // If the revision is not 0 anymore, then app code has already updated the target again.
+    IFC_RETURN(OnTargetUpdated(0));
     return S_OK;
 }
 
-// Called once the target has the source's value.
-_Check_return_ HRESULT BindingExpression::OnTargetUpdated()
+// Called once the target has the source's value. Almost everything here and in the functions below can run app code, which
+// can update this binding again. So each value has a revision, and an update that is no longer the latest one leaves the
+// value alone. Everything else is read when it is needed.
+_Check_return_ HRESULT BindingExpression::OnTargetUpdated(UINT32 revision)
 {
     ctl::ComPtr<xaml_data::INotifyDataErrorInfo> value = std::move(m_spDataErrorValue);
 
@@ -373,13 +385,11 @@ _Check_return_ HRESULT BindingExpression::OnTargetUpdated()
 
     // The target now shows the source's value, not the one that failed. If an event handler fails, connect to the new
     // source before reporting that.
-    const UINT32 revision = ++m_transferRevision;
-    const HRESULT updateErrorResult = SetUpdateError(nullptr);
+    const HRESULT updateErrorResult = m_valueRevision == revision ? SetUpdateError(nullptr) : S_OK;
 
-    // An event handler can have changed the value. Then this binding is already connected to the new one.
-    if (m_validatesOnNotifyDataErrors && GetIsAssociated() && m_transferRevision == revision)
+    if (m_validatesOnNotifyDataErrors && GetIsAssociated())
     {
-        IFC_RETURN(UpdateDataErrorSources(value.Get()));
+        IFC_RETURN(UpdateDataErrorSources(value.Get(), revision));
         if (m_tpValidation)
         {
             IFC_RETURN(UpdateDataErrors());
@@ -391,14 +401,14 @@ _Check_return_ HRESULT BindingExpression::OnTargetUpdated()
 }
 
 // Called once the source has the target's value, for example the item that the user selected.
-_Check_return_ HRESULT BindingExpression::OnSourceUpdated(_In_opt_ IInspectable* value)
+_Check_return_ HRESULT BindingExpression::OnSourceUpdated(_In_opt_ IInspectable* value, UINT32 revision)
 {
     if (m_validatesOnNotifyDataErrors && GetIsAssociated())
     {
         auto errorInfo = value ? ctl::query_interface_cast<xaml_data::INotifyDataErrorInfo>(value) : nullptr;
         if (errorInfo || (m_tpValidation && m_tpValidation->m_value.Get()))
         {
-            IFC_RETURN(UpdateDataErrorSources(errorInfo.Get()));
+            IFC_RETURN(UpdateDataErrorSources(errorInfo.Get(), revision));
             IFC_RETURN(UpdateDataErrors());
         }
     }
@@ -406,7 +416,7 @@ _Check_return_ HRESULT BindingExpression::OnSourceUpdated(_In_opt_ IInspectable*
     return S_OK;
 }
 
-_Check_return_ HRESULT BindingExpression::UpdateDataErrorSources(_In_opt_ xaml_data::INotifyDataErrorInfo* value)
+_Check_return_ HRESULT BindingExpression::UpdateDataErrorSources(_In_opt_ xaml_data::INotifyDataErrorInfo* value, UINT32 revision)
 {
     auto createHandler = [&](_In_opt_ const std::wstring* propertyName, _Outptr_result_maybenull_ DataErrorsChangedHandler** handler) -> HRESULT
     {
@@ -442,7 +452,7 @@ _Check_return_ HRESULT BindingExpression::UpdateDataErrorSources(_In_opt_ xaml_d
         }
     }
 
-    if (value || m_tpValidation)
+    if (m_valueRevision == revision && (value || m_tpValidation))
     {
         IFC_RETURN(EnsureValidationState());
 
@@ -470,6 +480,14 @@ _Check_return_ HRESULT BindingExpression::OnDataErrorsChanged()
 {
     ctl::ComPtr<BindingExpression> self(this);
 
+    // Models often raise ErrorsChanged from the property's setter. Until the setter returns, this binding ignores changes
+    // to the source and the target, and an event handler could not correct the value. So wait, see UpdateSourceInternal.
+    if (m_state == BEState::SettingSource)
+    {
+        m_haveDataErrorsChanged = true;
+        return S_OK;
+    }
+
     if (!TryPegTargetReference())
     {
         return S_OK;
@@ -487,6 +505,7 @@ _Check_return_ HRESULT BindingExpression::OnDataErrorsChanged()
 // Reads the errors of the source property and of its value.
 _Check_return_ HRESULT BindingExpression::UpdateDataErrors()
 {
+    m_haveDataErrorsChanged = false;
     const UINT32 revision = ++m_tpValidation->m_dataErrorsRevision;
     std::vector<ctl::ComPtr<IInspectable>> errors;
     HRESULT hr = GetDataErrors(m_tpValidation->m_source.Get().Get(), m_tpValidation->m_propertyName, errors);

@@ -1487,7 +1487,7 @@ _Check_return_ HRESULT DependencyObject::ClearCorePropertyExpression(
         if (!fCanSetValue)
         {
             IFC_RETURN(spIExpressionBase.Cast<BindingExpressionBase>()->OnDetach());
-            RemoveEffectiveValueEntryIfExists(nPropertyIndex);
+            RemoveEffectiveValueEntryIfExists(nPropertyIndex, spIExpressionBase.Cast<BindingExpressionBase>());
             *ppDetachedExpression = spIExpressionBase.Cast<BindingExpressionBase>();
             ctl::addref_interface(*ppDetachedExpression);
         }
@@ -1540,13 +1540,21 @@ _Ret_notnull_ EffectiveValueEntry* DependencyObject::CreateEffectiveValueEntry(
     return result;
 }
 
-// Remove Effective Value Entry from Map Table.
+// Remove Effective Value Entry from Map Table. If pExpression is not null, only remove its entry: detaching an expression
+// can run app code that has already removed or replaced it.
 void DependencyObject::RemoveEffectiveValueEntryIfExists(
-    _In_ KnownPropertyIndex nPropertyIndex)
+    _In_ KnownPropertyIndex nPropertyIndex,
+    _In_opt_ BindingExpressionBase* pExpression)
 {
     if (m_pMapValueTable != nullptr)
     {
         EffectiveValueStore::iterator cur = m_pMapValueTable->find(nPropertyIndex);
+
+        if (cur == m_pMapValueTable->end()
+            || (pExpression && !ctl::are_equal(cur->second->GetBaseValue().Get(), ctl::iinspectable_cast(pExpression))))
+        {
+            return;
+        }
 
         // Unique pointer will delete entry after leaving the lock, otherwise we could call up to CLR during destruction while
         // still holding the lock.
@@ -1556,7 +1564,6 @@ void DependencyObject::RemoveEffectiveValueEntryIfExists(
         {
             AutoReentrantReferenceLock lock(DXamlCore::GetCurrent());
 
-            ASSERT(cur != m_pMapValueTable->end());
             entry = std::move(cur->second);
 
             m_pMapValueTable->erase(cur);
@@ -1721,7 +1728,7 @@ _Check_return_ HRESULT
 DependencyObject::DetachExpression(_In_ const CDependencyProperty* pDP, _In_ BindingExpressionBase *pExpression)
 {
     IFC_RETURN(pExpression->OnDetach());
-    RemoveEffectiveValueEntryIfExists(pDP->GetIndex());
+    RemoveEffectiveValueEntryIfExists(pDP->GetIndex(), pExpression);
 
     return S_OK;
 }
