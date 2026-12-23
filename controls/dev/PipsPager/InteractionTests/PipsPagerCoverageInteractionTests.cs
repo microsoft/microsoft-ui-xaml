@@ -2,6 +2,8 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using System;
+using System.Collections.Generic;
+using System.Threading;
 using Common;
 using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra;
 using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common;
@@ -18,7 +20,7 @@ using MUXTestInfra.Shared.Infra;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 {
-    // Arrow keys on the PipsPager navigation buttons and the UIA selection-invalidated event, on the existing
+    // Arrow keys on the PipsPager navigation buttons and the UIA events for a page change, on the existing
     // "PipsPager" test page (TestPipsPager).
     [TestClass]
     public class PipsPagerCoverageInteractionTests : PipsPagerTestBase
@@ -108,6 +110,96 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("Description", "A screen reader is told which page is shown each time the user changes the page with a navigation button or a pip, and not when code changes it.")]
+        public void PageChangedByUserIsAnnounced()
+        {
+            using (var setup = new TestSetupHelper("PipsPager Tests"))
+            {
+                elements = new PipsPagerElements();
+                SetPreviousPageButtonVisibilityMode(ButtonVisibilityMode.Visible);
+                SetNextPageButtonVisibilityMode(ButtonVisibilityMode.Visible);
+                ChangeNumberOfPages(NumberOfPagesOptions.Five);
+                VerifyNumberOfPages("5");
+
+                VerifyAnnouncements(() =>
+                {
+                    ClickAndVerifySelectedPageIndex(elements.GetNextPageButton(), 1);
+                    ClickAndVerifySelectedPageIndex(elements.GetNextPageButton(), 2);
+                    ClickAndVerifySelectedPageIndex(elements.GetPreviousPageButton(), 1);
+
+                    Log.Comment("The selected pip changes nothing, another pip does.");
+                    ClickAndVerifySelectedPageIndex(FindPipInPager("Page 2"), 1);
+                    ClickAndVerifySelectedPageIndex(FindPipInPager("Page 4"), 3);
+
+                    Log.Comment("Going to the last page disables the button that was pressed.");
+                    ClickAndVerifySelectedPageIndex(elements.GetNextPageButton(), 4);
+                    Verify.IsFalse(elements.GetNextPageButton().IsEnabled, "The next page button is disabled on the last page.");
+                    ClickAndVerifySelectedPageIndex(elements.GetPreviousPageButton(), 3);
+
+                    Log.Comment("This button sets SelectedPageIndex from code, so page 5 is not announced here.");
+                    ClickAndVerifySelectedPageIndex(FindElement.ByName("Skip To Last Page"), 4);
+                    ClickAndVerifySelectedPageIndex(elements.GetPreviousPageButton(), 3);
+                },
+                "Page 2 of 5 selected",
+                "Page 3 of 5 selected",
+                "Page 2 of 5 selected",
+                "Page 4 of 5 selected",
+                "Page 5 of 5 selected",
+                "Page 4 of 5 selected",
+                "Page 4 of 5 selected");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "With an infinite number of pages, a page change by the user is announced without a page count.")]
+        public void PageChangedByUserIsAnnouncedWithInfinitePages()
+        {
+            using (var setup = new TestSetupHelper("PipsPager Tests"))
+            {
+                elements = new PipsPagerElements();
+                SetNextPageButtonVisibilityMode(ButtonVisibilityMode.Visible);
+                VerifyNumberOfPages("Infinite");
+
+                VerifyAnnouncements(() =>
+                {
+                    ClickAndVerifySelectedPageIndex(elements.GetNextPageButton(), 1);
+                    ClickAndVerifySelectedPageIndex(elements.GetNextPageButton(), 2);
+                },
+                "Page 2 selected",
+                "Page 3 selected");
+            }
+        }
+
+        private void ClickAndVerifySelectedPageIndex(UIObject element, int expectedIndex)
+        {
+            InputHelper.LeftClick(element);
+            VerifySelectedPageIndex(expectedIndex);
+        }
+
+        // Runs the actions with a UIA client that listens to the pager like a screen reader does.
+        private void VerifyAnnouncements(Action userActions, params string[] expected)
+        {
+            var automation = (UIAutomationClient.IUIAutomation5)new UIAutomationClient.CUIAutomation8Class();
+            // 30011 is UIA_AutomationIdPropertyId.
+            var pager = automation.GetRootElement().FindFirst(UIAutomationClient.TreeScope.TreeScope_Descendants,
+                automation.CreatePropertyCondition(30011, "TestPipsPager"));
+            Verify.IsNotNull(pager, "The pager should be reachable from a UIA client.");
+
+            var recorder = new NotificationRecorder();
+            automation.AddNotificationEventHandler(pager, UIAutomationClient.TreeScope.TreeScope_Subtree, null, recorder);
+            try
+            {
+                userActions();
+                Verify.AreEqual(string.Join(" | ", expected), string.Join(" | ", recorder.WaitForTexts(expected.Length)),
+                    "Each page change by the user should be announced once.");
+            }
+            finally
+            {
+                automation.RemoveAllEventHandlers();
+            }
+        }
+
         private void PressOnButtonAndVerifySelectedPipFocused(UIObject button, Key key, string description)
         {
             button.SetFocus();
@@ -135,6 +227,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         {
             UIObject pip;
             return elements.GetPipsPager().Descendants.TryFind(UICondition.CreateFromName(pipName), out pip) ? pip : null;
+        }
+
+        private sealed class NotificationRecorder : UIAutomationClient.IUIAutomationNotificationEventHandler
+        {
+            private readonly object _gate = new object();
+            private readonly List<string> _texts = new List<string>();
+
+            public void HandleNotificationEvent(UIAutomationClient.IUIAutomationElement sender, UIAutomationClient.NotificationKind kind,
+                UIAutomationClient.NotificationProcessing processing, string displayString, string activityId)
+            {
+                lock (_gate)
+                {
+                    _texts.Add(displayString);
+                    Monitor.Pulse(_gate);
+                }
+            }
+
+            // UIA delivers events on its own thread. Returns what has arrived after 5 seconds without a new one.
+            public List<string> WaitForTexts(int count)
+            {
+                lock (_gate)
+                {
+                    while (_texts.Count < count && Monitor.Wait(_gate, TimeSpan.FromSeconds(5)))
+                    {
+                    }
+                    return new List<string>(_texts);
+                }
+            }
         }
     }
 }
