@@ -3058,7 +3058,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
                 IdleSynchronizer.Wait();
 
-                RunOnUIThread.Execute(() => ((IInvokeProvider)new NavigationViewItemAutomationPeer(parent).GetPattern(PatternInterface.Invoke)).Invoke());
+                RunOnUIThread.Execute(() => ((IInvokeProvider)FrameworkElementAutomationPeer.CreatePeerForElement(parent)).Invoke());
                 DrainLowPriorityDispatcherQueue();
                 IdleSynchronizer.Wait();
 
