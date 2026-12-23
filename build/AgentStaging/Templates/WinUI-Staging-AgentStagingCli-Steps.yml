@@ -57,7 +57,6 @@ steps:
     env:
       GATEKEEPER_APP_ID: $(GATEKEEPER_APP_ID)
       GATEKEEPER_PRIVATE_KEY: $(GATEKEEPER_PRIVATE_KEY)
-      STAGING_GITHUB_PAT: $(STAGING_GITHUB_PAT)
 
 - ${{ if ne(parameters.toolsRef, '') }}:
   - pwsh: |

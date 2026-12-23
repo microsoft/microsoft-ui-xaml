@@ -30,6 +30,13 @@ How to land a change in `staging/agentic_signoff` and what happens after it merg
 Not accepted: edits that disable or skip tests, changes to existing pipelines or templates (new files under
 `build/AgentStaging/` only), and banned words in the title or description.
 
+Infrastructure PRs are infrastructure-only: a PR that touches any infrastructure path (`infrastructureOnly.infraGlobs`
+in `.github/agent-staging/agent-review-policy.json`: `build/**`, `Helix/**`, `eng/**`, `.github/workflows/**`,
+`.github/scripts/**`, `.github/policies/**`, `.github/agent-staging/**`, `docs/agent-staging/**` and root `*.yml`,
+`*.cmd`, `*.ps1`) may contain only approved files (`approvedGlobs`: `build/AgentStaging/**`,
+`.github/workflows/staging-*.yml`, `.github/agent-staging/**`, `docs/agent-staging/**`). If GitHub cannot return the
+PR's complete changed-file list, `staging-intake-policy` fails rather than judge a partial list.
+
 ## Checks and sign-off
 
 A PR merges only when all of these are green on its **latest commit**:
@@ -38,7 +45,7 @@ A PR merges only when all of these are green on its **latest commit**:
 | --- | --- |
 | `license/cla` | The CLA is signed |
 | `Validate area owners` | `.github/area-owners.yml` coverage is intact |
-| `staging-intake-policy` | Size, author, branch, freeze and content rules above |
+| `staging-intake-policy` | Size, author, branch, freeze, infrastructure-only and content rules above |
 | `winui-agent-review/primary`, `winui-agent-review/verifier` | Agent reviewers (currently a placeholder that approves immediately) |
 | `staging-human-signoff` | Every required human reviewer approved the latest commit (a required reviewer who authored the PR counts as signed off) |
 

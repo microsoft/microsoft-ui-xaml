@@ -230,7 +230,14 @@ def cmd_intake(args):
     event = _read_json(args.event)
     pr_event = event["pull_request"]
     github = clients.GitHub(os.environ.get("GITHUB_TOKEN", ""), args.repo)
-    files = github.list_pr_files(pr_event["number"])
+    # Fail closed: a read error or a malformed page becomes an intake failure, never a partial file list.
+    files, files_error = [], ""
+    try:
+        files = github.list_pr_files(pr_event["number"])
+        if not isinstance(files, list) or not all(isinstance(f, dict) and f.get("filename") for f in files):
+            files, files_error = [], "unexpected response from the PR files API"
+    except (clients.ClientError, OSError, ValueError) as exc:
+        files_error = str(exc)
     allowlist = {a.strip().lower() for a in os.environ.get("STAGING_AUTHOR_ALLOWLIST", "").split(",") if a.strip()}
     author = pr_event["user"]["login"]
     pr = {
@@ -239,7 +246,10 @@ def cmd_intake(args):
         "baseRef": pr_event["base"]["ref"], "headRef": pr_event["head"]["ref"],
         "headRepo": (pr_event["head"].get("repo") or {}).get("full_name", ""),
         "files": [{"path": f["filename"], "status": f.get("status", ""), "additions": f.get("additions", 0),
-                   "deletions": f.get("deletions", 0), "patch": f.get("patch", "")} for f in files],
+                   "deletions": f.get("deletions", 0), "patch": f.get("patch", ""),
+                   "previousPath": f.get("previous_filename", "")} for f in files],
+        "changedFiles": pr_event.get("changed_files"),
+        "filesError": files_error,
         "authorAllowlisted": author.lower() in allowlist,
         "headSha": pr_event["head"]["sha"],
         "authorAssociation": pr_event.get("author_association", ""),

@@ -97,6 +97,35 @@ def _scan_patches(files):
     return disabling, bvt, sorted(set(x86))
 
 
+def _file_list_failure(pr: dict, files):
+    """Fail closed unless the changed-file list was read completely: every path-based rule depends on it."""
+    if pr.get("filesError"):
+        return f"Could not read the PR's changed files ({pr['filesError']}); the intake check fails closed."
+    expected = pr.get("changedFiles")
+    if not isinstance(expected, int) or isinstance(expected, bool) or expected != len(files):
+        return (f"The PR's changed-file list is incomplete (read {len(files)} of {expected!r} files, for example "
+                "because the API truncates large PRs); the intake check fails closed. Split the PR.")
+    return ""
+
+
+def _infrastructure_only_failure(paths, policy: dict):
+    """A PR that touches any infrastructure path may contain only approved infrastructure files."""
+    rule = policy.get("infrastructureOnly") or {}
+    infra_globs, approved_globs = rule.get("infraGlobs"), rule.get("approvedGlobs")
+    if not infra_globs or not approved_globs:
+        return "Policy has no infrastructureOnly.infraGlobs/approvedGlobs; the intake check fails closed."
+    infra = [p for p in paths if matches_any(p, infra_globs)]
+    if not infra:
+        return ""
+    other = [p for p in paths if not matches_any(p, approved_globs)]
+    if not other:
+        return ""
+    return ("Infrastructure PRs may contain only approved infrastructure files (" + ", ".join(approved_globs)
+            + "). This PR touches infrastructure (" + ", ".join(infra) + ") and also non-approved files ("
+            + ", ".join(other) + "); split product and infrastructure changes, and do not change existing "
+            "pipelines.")
+
+
 def _banned_hits(text: str, banned_words):
     hits = []
     for word in banned_words or []:
@@ -132,6 +161,13 @@ def evaluate_intake(pr: dict, policy: dict, state: PipelineState, banned_words: 
         failures.append(f"Kill switch is on{reason}. Staging intake is stopped.")
     if state.frozen and not labels & BYPASS_FREEZE_LABELS:
         failures.append(f"Staging intake is frozen; only '{FIX_LABEL}' or '{REVERT_LABEL}' PRs are accepted.")
+
+    file_list = _file_list_failure(pr, files)
+    if file_list:
+        failures.append(file_list)
+    infra_only = _infrastructure_only_failure(paths, policy)
+    if infra_only:
+        failures.append(infra_only)
 
     limits = policy.get("sizeLimits") or {}
     changed = sum(int(f.get("additions") or 0) + int(f.get("deletions") or 0) for f in files)
