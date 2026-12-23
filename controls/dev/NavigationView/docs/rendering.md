@@ -71,6 +71,8 @@ In DisplayMode left, the SplitView is used to show/hide the pane based on the di
 
 In PaneDisplayMode `Auto`, the pane gets hidden based on its width.
 
+A top-level item's child repeater moves into a flyout when the compact pane is closed and back into the item when the pane opens. Reloaded children keep their property subscriptions while their templates and `RootSplitView` are unchanged. They still refresh their presentation: an item can change hosts or become disabled while unloaded.
+
 ## DisplayMode Top
 
 For displaymode Top the following parts are used:

@@ -3095,6 +3095,63 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        public void VerifyReloadedItemObservesReplacementSplitViewInSameNavigationView()
+        {
+            NavigationView navView = null;
+            NavigationViewItem item = null;
+            SplitView oldSplitView = null;
+            DependencyObject itemTemplateRoot = null;
+            Border ItemHost() => (Border)navView.FindVisualChildByName("ItemHost");
+            RunOnUIThread.Execute(() =>
+            {
+                item = new NavigationViewItem { Content = "Item" };
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.LeftCompact,
+                    Content = "Host",
+                    ContentTemplate = (DataTemplate)XamlReader.Load(
+                        "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                        "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'><Border x:Name='ItemHost'/></DataTemplate>")
+                };
+                Content = navView;
+                Content.UpdateLayout();
+                ItemHost().Child = item;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                oldSplitView = (SplitView)navView.FindVisualChildByName("RootSplitView");
+                oldSplitView.CompactPaneLength = 54;
+                Verify.AreEqual(54.0, item.CompactPaneLength, "The original SplitView has a live subscription.");
+                itemTemplateRoot = VisualTreeHelper.GetChild(item, 0);
+                ItemHost().Child = null;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(item.IsLoaded);
+                navView.Template = null;
+                navView.ClearValue(Control.TemplateProperty);
+                navView.ApplyTemplate();
+                Content.UpdateLayout();
+                Verify.AreNotEqual(oldSplitView, navView.FindVisualChildByName("RootSplitView"));
+                ItemHost().Child = item;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(item.IsLoaded);
+                Verify.AreEqual(itemTemplateRoot, VisualTreeHelper.GetChild(item, 0), "The item's own template was retained.");
+                ((SplitView)navView.FindVisualChildByName("RootSplitView")).CompactPaneLength = 64;
+                Verify.AreEqual(64.0, item.CompactPaneLength, "The same NavigationView now has a different SplitView.");
+            });
+        }
+
         private static FrameworkElement GetInfoBadgePresenter(NavigationViewItem item)
         {
             var presenter = VisualTreeUtils.FindVisualChildByName(item, "NavigationViewItemPresenter");
@@ -3159,8 +3216,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             NavigationViewItem item = null;
             RunOnUIThread.Execute(() =>
             {
-                navViewA = new NavigationView() { IsSettingsVisible = false, PaneDisplayMode = NavigationViewPaneDisplayMode.LeftCompact, IsPaneOpen = false, Width = 400.0, Height = 600.0 };
-                navViewB = new NavigationView() { IsSettingsVisible = false, PaneDisplayMode = NavigationViewPaneDisplayMode.LeftCompact, IsPaneOpen = true, Width = 400.0, Height = 600.0 };
+                navViewA = new NavigationView() { IsSettingsVisible = false, PaneDisplayMode = NavigationViewPaneDisplayMode.LeftCompact, IsPaneOpen = false, CompactPaneLength = 48, Width = 400.0, Height = 600.0 };
+                navViewB = new NavigationView() { IsSettingsVisible = false, PaneDisplayMode = NavigationViewPaneDisplayMode.LeftCompact, IsPaneOpen = true, CompactPaneLength = 56, Width = 400.0, Height = 600.0 };
                 navViewA.MenuItems.Add(new NavigationViewItem() { Content = "A menu", Icon = new SymbolIcon(Symbol.Home) });
                 navViewB.MenuItems.Add(new NavigationViewItem() { Content = "B menu", Icon = new SymbolIcon(Symbol.Home) });
                 item = new NavigationViewItem() { Content = "Moved", Icon = new SymbolIcon(Symbol.Home) };
@@ -3176,6 +3233,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 Verify.AreEqual("ClosedCompactAndTopLevelItem", GetPaneAndTopLevelItemState(item), "A PaneFooter, A closed");
+                Verify.AreEqual(48.0, item.CompactPaneLength);
 
                 navViewB.IsPaneOpen = true;
                 navViewA.PaneFooter = null;
@@ -3190,7 +3248,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(navViewB.IsPaneOpen, "B pane is open");
                 Verify.IsFalse(navViewA.IsPaneOpen, "A pane is closed");
                 Verify.AreEqual("NotClosedCompactAndTopLevelItem", GetPaneAndTopLevelItemState(item), "B PaneFooter, B open");
+                Verify.AreEqual(56.0, item.CompactPaneLength, "Moving to B initializes its current length.");
 
+                navViewB.CompactPaneLength = 64;
                 navViewB.IsPaneOpen = false;
                 Content.UpdateLayout();
             });
@@ -3199,6 +3259,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 Verify.AreEqual("ClosedCompactAndTopLevelItem", GetPaneAndTopLevelItemState(item), "B PaneFooter, B closed");
+                Verify.AreEqual(64.0, item.CompactPaneLength, "The item still observes B after the move.");
 
                 // The item now follows B's pane state: its NavigationView reference switched to B, so A's pane doesn't change it.
                 // (This doesn't prove A's callbacks were revoked, since a leaked callback would also re-read B's SplitView. The revoker
@@ -3803,6 +3864,108 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 VerifyHierarchicalFlyoutReloadPresentation(
                     mode, reapplyTemplate: false, itemCount: 8, reloadCount: 3, changeEnabledState: false);
             }
+        }
+
+        [TestMethod]
+        public void VerifyRetemplatedParentMovesItsNewRepeaterBetweenFlyoutAndPane()
+        {
+            VerifyRetemplatedRepeaterPlacement(initiallyInFlyout: false);
+        }
+
+        [TestMethod]
+        public void VerifyRetemplatedParentPreservesRepeaterSiblingsInBothHosts()
+        {
+            VerifyRetemplatedRepeaterPlacement(initiallyInFlyout: true);
+        }
+
+        private void VerifyRetemplatedRepeaterPlacement(bool initiallyInFlyout)
+        {
+            NavigationView navView = null;
+            NavigationViewItem parent = null;
+            ItemsRepeater replacement = null;
+            Border inlineSibling = null;
+            RunOnUIThread.Execute(() =>
+            {
+                parent = new NavigationViewItem { Content = "Parent" };
+                parent.MenuItems.Add(new NavigationViewItem { Content = "Child" });
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.LeftCompact,
+                    IsPaneOpen = false,
+                    IsSettingsVisible = false
+                };
+                navView.MenuItems.Add(parent);
+                Content = navView;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            UIElement GetFlyoutContent()
+            {
+                var root = (Grid)VisualTreeHelper.GetChild(parent, 0);
+                var flyout = (Flyout)Controls.Primitives.FlyoutBase.GetAttachedFlyout(root);
+                return flyout.Content;
+            }
+            ItemsRepeater GetFlyoutRepeater() => GetFlyoutContent().FindVisualChildByName("NavigationViewItemMenuItemsHost") as ItemsRepeater;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var original = GetFlyoutRepeater();
+                Verify.IsNotNull(original, "The closed compact pane hosts the children in its flyout.");
+                if (initiallyInFlyout)
+                {
+                    parent.Template = (ControlTemplate)XamlReader.Load(@"
+                        <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                            xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                            xmlns:c='using:Microsoft.UI.Xaml.Controls' TargetType='c:NavigationViewItem'>
+                            <Grid x:Name='NVIRootGrid'>
+                                <FlyoutBase.AttachedFlyout>
+                                    <Flyout>
+                                        <Grid x:Name='FlyoutContentGrid'>
+                                            <c:ItemsRepeater x:Name='NavigationViewItemMenuItemsHost'/>
+                                            <Border x:Name='FlyoutDecoration'/>
+                                        </Grid>
+                                    </Flyout>
+                                </FlyoutBase.AttachedFlyout>
+                                <Border x:Name='RootDecoration'/>
+                            </Grid>
+                        </ControlTemplate>");
+                }
+                else
+                {
+                    parent.Template = null;
+                    parent.ClearValue(Control.TemplateProperty);
+                }
+                parent.ApplyTemplate();
+                replacement = GetFlyoutRepeater();
+                Verify.IsNotNull(replacement, "The new template needs to host its own repeater in the flyout.");
+                Verify.AreNotEqual(original, replacement);
+                if (initiallyInFlyout)
+                {
+                    Verify.IsNotNull(parent.FindVisualChildByName("RootDecoration"));
+                }
+                navView.IsPaneOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(replacement, parent.FindVisualChildByName("NavigationViewItemMenuItemsHost"));
+                if (initiallyInFlyout)
+                {
+                    Verify.IsNotNull(GetFlyoutContent().FindVisualChildByName("FlyoutDecoration"), "The sibling after the repeater stays in the flyout.");
+                }
+                inlineSibling = new Border();
+                ((Grid)VisualTreeHelper.GetChild(parent, 0)).Children.Add(inlineSibling);
+                navView.IsPaneOpen = false;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(replacement, GetFlyoutRepeater());
+                Verify.AreEqual(VisualTreeHelper.GetChild(parent, 0), VisualTreeHelper.GetParent(inlineSibling), "The sibling after the repeater stays inline.");
+            });
         }
 
         private void VerifyHierarchicalFlyoutReloadPresentation(
