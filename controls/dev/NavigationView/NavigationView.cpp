@@ -1367,20 +1367,44 @@ void NavigationView::OnRepeaterElementPrepared(const winrt::ItemsRepeater& ir, c
 
             SetNavigationViewItemRevokers(nvi);
 
-            // A new or recycled container (e.g. after a PaneDisplayMode switch re-sources the repeaters) doesn't know
-            // whether its item is an ancestor of the selected item, so recompute IsChildSelected from the selection model.
+            // A new or recycled container does not inherit selection state from the item it now represents.
             UpdateIsChildSelectedForPreparedContainer(nvi);
 
             auto item = MenuItemFromContainer(nvi);
 
-            if (SelectedItem() == item && IsVisible(nvi))
+            if (SelectedItem() == item)
             {
+                if (!nvi.IsSelected())
+                {
+                    nvi.IsSelected(true);
+                }
+
                 if (m_isSelectionChangedPending && m_pendingSelectionChangedItem)
                 {
                     MUX_ASSERT(m_pendingSelectionChangedItem == item);
                 }
 
                 m_selectedItemLayoutUpdatedRevoker = nvi.LayoutUpdated(winrt::auto_revoke, { this, &NavigationView::OnSelectedItemLayoutUpdated });
+
+                // The low-priority fallback may run before this container's indicator is ready.
+                const auto selectionGeneration = m_selectionChangeGeneration;
+                auto weakThis{ winrt::make_weak(static_cast<winrt::NavigationView>(*this)) };
+                DispatcherQueue().TryEnqueue(
+                    winrt::DispatcherQueuePriority::Normal,
+                    winrt::DispatcherQueueHandler([weakThis, weakItem = winrt::weak_ref<winrt::NavigationViewItem>(nvi), selectionGeneration]()
+                    {
+                        if (auto const strongThis = weakThis.get())
+                        {
+                            auto const item = weakItem.get();
+                            auto rawThis = winrt::get_self<NavigationView>(strongThis);
+                            if (item &&
+                                rawThis->m_selectionChangeGeneration == selectionGeneration &&
+                                rawThis->SelectedItem() == rawThis->MenuItemFromContainer(item))
+                            {
+                                rawThis->OnSelectedItemLayoutUpdated(item, nullptr);
+                            }
+                        }
+                    }));
             }
         }
     }
@@ -6490,5 +6514,13 @@ void NavigationView::OnSelectedItemLayoutUpdated(const winrt::IInspectable& send
         }
 
         RaiseSelectionChangedEvent(item, IsSettingsItem(item), direction);
+    }
+    else if (auto const nvi = sender.try_as<winrt::NavigationViewItem>())
+    {
+        m_selectedItemLayoutUpdatedRevoker.revoke();
+        if (SelectedItem() == MenuItemFromContainer(nvi))
+        {
+            AnimateSelectionChanged(nvi);
+        }
     }
 }
