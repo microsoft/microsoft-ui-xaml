@@ -865,7 +865,12 @@ void ItemsRepeater::InvalidateMeasureForLayout(winrt::Layout const&, winrt::IIns
         m_layoutRoundFactor = 0.0;
     }
 
-    m_viewportManager.ResetLastUnfulfilledViewportShift();
+    // Several repeaters can share a layout, and all without a Layout share the default one. So this can also be a nested repeater that gets
+    // other items while this one is measured. That belongs to the current layout sequence, so keep the state of the cycle detection then.
+    if (!m_isLayoutInProgress)
+    {
+        m_viewportManager.ResetLastUnfulfilledViewportShift();
+    }
     InvalidateMeasure();
 }
 

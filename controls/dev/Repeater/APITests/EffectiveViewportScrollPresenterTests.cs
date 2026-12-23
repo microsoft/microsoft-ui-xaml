@@ -739,6 +739,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             public double Height { get; set; }
             public double DesiredWidth { get; set; }
             public string Label { get; set; }
+            public List<string> Details => new List<string> { Label };
         }
 
         private static List<VariableHeightStackItem> CreateVariableHeightStackItems()
@@ -2086,6 +2087,82 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 for (int i = 0; i < 12; i++)
                 {
                     IdleSynchronizer.Wait();
+                }
+            }
+        }
+
+        // Scenario: a list without scroll anchoring, as in a ScrollViewer by default, stays at an offset where the edge of its complete cache is
+        //           at an item above the viewport. The estimated layout origin depends on whether that item is realized. In the second round,
+        //           each item also has a nested repeater. It shares the default layout with the list, and gets no items when its item is recycled.
+        // Expected: the list gets idle.
+        // A failure means: the pass that registers scroll anchors begins the same cycle again and again. With nested repeaters, it can also mean
+        //           that their changes make the list forget the cycle, which ends with a layout cycle error.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a repeater with a complete cache gets idle after it has ended a layout cycle.")]
+        public void RepeaterWithCompleteCacheIsIdleAfterLayoutCycle()
+        {
+            foreach (bool hasNestedRepeaters in new[] { false, true })
+            {
+                int layoutPasses = 0;
+                int clearsOfFirstItem = 0;
+                ScrollPresenter scrollPresenter = null;
+                var scrollCompleted = new AutoResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var repeater = new ItemsRepeater
+                    {
+                        ItemTemplate = (DataTemplate)XamlReader.Load(
+                            "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
+                                "<Border Height='{Binding Height}' MinWidth='{Binding DesiredWidth}'>" +
+                                    (hasNestedRepeaters ? "<ItemsRepeater ItemsSource='{Binding Details}'/>" : "") +
+                                "</Border>" +
+                            "</DataTemplate>"),
+                        ItemsSource = CreateVariableHeightStackItems(),
+                    };
+                    repeater.LayoutUpdated += (_, _) => layoutPasses++;
+                    repeater.ElementClearing += (_, args) => clearsOfFirstItem += repeater.GetElementIndex(args.Element) == 0 ? 1 : 0;
+
+                    scrollPresenter = new ScrollPresenter
+                    {
+                        Width = 1183,
+                        Height = 566,
+                        VerticalAnchorRatio = double.NaN,
+                        Content = repeater,
+                    };
+                    scrollPresenter.ScrollCompleted += (_, _) => scrollCompleted.Set();
+                    Content = scrollPresenter;
+                    Content.UpdateLayout();
+                });
+                Verify.IsTrue(WaitUntilIdle(), $"The list should get idle at the top (hasNestedRepeaters={hasNestedRepeaters}).");
+
+                foreach (double offset in new[] { 716.0, 724.0, 732.0, 740.0 })
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        clearsOfFirstItem = 0;
+                        scrollPresenter.ScrollTo(0, offset, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+                    });
+                    Verify.IsTrue(scrollCompleted.WaitOne(DefaultWaitTimeInMS), "The jump should complete.");
+
+                    bool isIdle = WaitUntilIdle();
+                    Verify.IsGreaterThan(clearsOfFirstItem, 0, $"Precondition: the cycle begins with the first item (offset={offset}).");
+                    Verify.IsTrue(isIdle, $"The list should get idle (offset={offset}, hasNestedRepeaters={hasNestedRepeaters}, first item cleared {clearsOfFirstItem} times).");
+                }
+
+                // The cache needs up to 15 passes to grow.
+                bool WaitUntilIdle()
+                {
+                    for (int round = 0; round < 40; round++)
+                    {
+                        int layoutPassesBefore = layoutPasses;
+                        IdleSynchronizer.Wait();
+                        if (layoutPasses == layoutPassesBefore)
+                        {
+                            return true;
+                        }
+                    }
+                    return false;
                 }
             }
         }

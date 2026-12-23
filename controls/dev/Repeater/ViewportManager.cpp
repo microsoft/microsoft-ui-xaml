@@ -1393,7 +1393,11 @@ bool ViewportManager::NeedsMeasureAfterShift(bool isNewShift)
     DropUnshiftableShift(dropX || isCycle, dropY || isCycle);
 
     const bool needsMeasure = !IsVisibleWindowRealized() && m_originDirectionChangeCount <= MaximumOriginDirectionChangeCount * 2;
-    m_isEndingLayoutCycle = isCycle || needsMeasure;
+
+    // Once the cache is complete, a pass that only registers scroll anchors measures the same window again, which would begin the cycle
+    // again. While the cache grows, each pass uses a larger window, so that ends by itself.
+    const bool isOnlyRegisteringAnchors = m_anchorRegistrationPasses > 0;
+    m_isEndingLayoutCycle = isCycle || needsMeasure || isOnlyRegisteringAnchors;
     return needsMeasure;
 }
 
