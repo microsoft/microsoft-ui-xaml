@@ -358,6 +358,7 @@ void BindingExpression::CaptureDataErrorValue(_In_opt_ IInspectable* value)
 // app code, and until now the target's value table was only partly updated.
 _Check_return_ HRESULT BindingExpression::OnBindingSet()
 {
+    --m_transferDepth;
     if (!m_isValidationEnabled || !TryPegTargetReference())
     {
         m_spDataErrorValue = nullptr;
@@ -365,16 +366,49 @@ _Check_return_ HRESULT BindingExpression::OnBindingSet()
     }
     auto pegGuard = wil::scope_exit([&] { UnpegTargetReference(); });
 
-    // If the revision is not 0 anymore, then app code has already updated the target again.
-    IFC_RETURN(OnTargetUpdated(0));
+    if (m_isValuePending)
+    {
+        // App code has already updated the target again.
+        IFC_RETURN(FinishTransfer());
+    }
+    else
+    {
+        // If this binding has an update error, it is newer than the value.
+        ctl::ComPtr<xaml_data::INotifyDataErrorInfo> value = std::move(m_spDataErrorValue);
+        IFC_RETURN(RefreshDataErrors(value.Get(), m_valueRevision));
+    }
+    return S_OK;
+}
+
+// While a binding is attached, updated or detached, its state and that of the target are incomplete, and changes that the
+// app makes can be ignored. App code that runs then, such as getters, converters and property callbacks, can change the
+// errors or start another update. So nothing is reported until the outermost of these operations ends.
+_Check_return_ HRESULT BindingExpression::FinishTransfer()
+{
+    if (m_transferDepth > 0)
+    {
+        return S_OK;
+    }
+
+    if (m_isValuePending)
+    {
+        m_isValuePending = false;
+        IFC_RETURN(OnTargetUpdated());
+    }
+    else if (m_haveDataErrorsChanged && GetIsAssociated())
+    {
+        IFC_RETURN(OnDataErrorsChanged());
+    }
+
     return S_OK;
 }
 
 // Called once the target has the source's value. Almost everything here and in the functions below can run app code, which
 // can update this binding again. So each value has a revision, and an update that is no longer the latest one leaves the
 // value alone. Everything else is read when it is needed.
-_Check_return_ HRESULT BindingExpression::OnTargetUpdated(UINT32 revision)
+_Check_return_ HRESULT BindingExpression::OnTargetUpdated()
 {
+    const UINT32 revision = m_valueRevision;
     ctl::ComPtr<xaml_data::INotifyDataErrorInfo> value = std::move(m_spDataErrorValue);
 
     // Setting the target can have run app code that removed this binding.
@@ -385,31 +419,45 @@ _Check_return_ HRESULT BindingExpression::OnTargetUpdated(UINT32 revision)
 
     // The target now shows the source's value, not the one that failed. If an event handler fails, connect to the new
     // source before reporting that.
-    const HRESULT updateErrorResult = m_valueRevision == revision ? SetUpdateError(nullptr) : S_OK;
+    const HRESULT updateErrorResult = SetUpdateError(nullptr);
+    IFC_RETURN(RefreshDataErrors(value.Get(), revision));
+    IFC_RETURN(updateErrorResult);
+    return S_OK;
+}
 
+// Connects to the current source, and to the value if it is still the latest, and reads their errors.
+_Check_return_ HRESULT BindingExpression::RefreshDataErrors(_In_opt_ xaml_data::INotifyDataErrorInfo* value, UINT32 revision)
+{
     if (m_validatesOnNotifyDataErrors && GetIsAssociated())
     {
-        IFC_RETURN(UpdateDataErrorSources(value.Get(), revision));
+        IFC_RETURN(UpdateDataErrorSources(value, revision));
         if (m_tpValidation)
         {
             IFC_RETURN(UpdateDataErrors());
         }
     }
 
-    IFC_RETURN(updateErrorResult);
     return S_OK;
 }
 
-// Called once the source has the target's value, for example the item that the user selected.
+// Called once the source has the target's value, for example the item that the user selected. As in WPF, this also reads
+// the errors of the source again, because not all models raise ErrorsChanged.
 _Check_return_ HRESULT BindingExpression::OnSourceUpdated(_In_opt_ IInspectable* value, UINT32 revision)
 {
     if (m_validatesOnNotifyDataErrors && GetIsAssociated())
     {
         auto errorInfo = value ? ctl::query_interface_cast<xaml_data::INotifyDataErrorInfo>(value) : nullptr;
-        if (errorInfo || (m_tpValidation && m_tpValidation->m_value.Get()))
+        if (m_transferDepth > 0 || m_isValuePending)
         {
-            IFC_RETURN(UpdateDataErrorSources(errorInfo.Get(), revision));
-            IFC_RETURN(UpdateDataErrors());
+            if (m_valueRevision == revision)
+            {
+                m_spDataErrorValue = std::move(errorInfo);
+                m_isValuePending = true;
+            }
+        }
+        else
+        {
+            IFC_RETURN(RefreshDataErrors(errorInfo.Get(), revision));
         }
     }
 
@@ -480,9 +528,8 @@ _Check_return_ HRESULT BindingExpression::OnDataErrorsChanged()
 {
     ctl::ComPtr<BindingExpression> self(this);
 
-    // Models often raise ErrorsChanged from the property's setter. Until the setter returns, this binding ignores changes
-    // to the source and the target, and an event handler could not correct the value. So wait, see UpdateSourceInternal.
-    if (m_state == BEState::SettingSource)
+    // For example, models often raise ErrorsChanged from the property's setter.
+    if (m_transferDepth > 0)
     {
         m_haveDataErrorsChanged = true;
         return S_OK;
@@ -611,7 +658,8 @@ _Check_return_ HRESULT BindingExpression::SetDataErrors(_In_ const std::vector<c
 // Replaces the error from updating the source. The new error is added first, as above.
 _Check_return_ HRESULT BindingExpression::SetUpdateError(_In_opt_ ValidationError* error)
 {
-    if (!error && !m_tpValidation)
+    // Creating the error can have run app code that removed this binding.
+    if (!GetIsAssociated() || (!error && !m_tpValidation))
     {
         return S_OK;
     }

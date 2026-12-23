@@ -180,6 +180,9 @@ _Check_return_ HRESULT Validation::AddError(_In_ DependencyObject* target, _In_ 
 
 _Check_return_ HRESULT Validation::RemoveError(_In_ DependencyObject* target, _In_ ValidationError* error, bool raiseEvent)
 {
+    // This reads the text of the errors, which can run app code. So do it before looking for the error.
+    AutomationChangeNotifier automation(target);
+
     ctl::ComPtr<ValidationErrorCollection> errors;
     IFC_RETURN(TryGetErrors(target, &errors));
 
@@ -193,8 +196,6 @@ _Check_return_ HRESULT Validation::RemoveError(_In_ DependencyObject* target, _I
     {
         return S_OK;
     }
-
-    AutomationChangeNotifier automation(target);
 
     UINT size = 0;
     IFC_RETURN(errors->get_Size(&size));
@@ -348,10 +349,16 @@ _Check_return_ HRESULT Validation::GetErrorText(_In_ DependencyObject* target, _
 
     std::wstring result;
     std::set<std::wstring> messages;
-    UINT size = 0;
-    IFC_RETURN(errors->get_Size(&size));
-    for (UINT i = 0; i < size; ++i)
+    for (UINT i = 0; ; ++i)
     {
+        // Reading the text can run app code that removes errors.
+        UINT size = 0;
+        IFC_RETURN(errors->get_Size(&size));
+        if (i >= size)
+        {
+            break;
+        }
+
         ctl::ComPtr<xaml_controls::IValidationError> error;
         ctl::ComPtr<IInspectable> content;
         wrl_wrappers::HString contentText;

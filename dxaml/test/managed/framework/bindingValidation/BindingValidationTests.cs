@@ -669,6 +669,165 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
         }
 
         [TestMethod]
+        [Description("A getter, converter or callback can report an error. Its handler can then change the value or remove the binding.")]
+        public void ErrorsCanBeReportedWhileTheTargetIsUpdated()
+        {
+            UIExecutor.Execute(() =>
+            {
+                foreach (string reporter in new[] { "getter", "converter", "callback" })
+                {
+                    foreach (string handler in new[] { "removes", "corrects source", "corrects target" })
+                    {
+                        Log.Comment($"The {reporter} reports an error, the handler {handler}");
+                        var model = new Model();
+                        var target = new Border();
+                        Action report = () =>
+                        {
+                            if (model.StoredName == "bad")
+                            {
+                                model.SetErrors("Name", "a");
+                            }
+                        };
+                        if (reporter == "getter")
+                        {
+                            model.NameGet = report;
+                        }
+                        else if (reporter == "callback")
+                        {
+                            target.RegisterPropertyChangedCallback(FrameworkElement.TagProperty, (sender, args) => report());
+                        }
+                        int added = 0;
+                        Validation.AddErrorHandler(target, (sender, args) =>
+                        {
+                            if (args.Action == ValidationErrorEventAction.Added && added++ == 0)
+                            {
+                                switch (handler)
+                                {
+                                    case "removes": target.ClearValue(FrameworkElement.TagProperty); break;
+                                    case "corrects source": model.Name = "good"; break;
+                                    case "corrects target": target.Tag = "good"; break;
+                                }
+                            }
+                        });
+                        Bind(target, FrameworkElement.TagProperty, model, "Name", b =>
+                        {
+                            TwoWay(b);
+                            b.NotifyOnValidationError = true;
+                            b.Converter = reporter == "converter" ? new CallbackConverter(report) : null;
+                        });
+                        model.Name = "bad";
+                        Verify.AreEqual(1, added);
+                        if (handler == "removes")
+                        {
+                            Verify.IsNull(target.Tag);
+                            VerifyErrors(target, "");
+                            Verify.AreEqual(0, model.Subscribers);
+                        }
+                        else
+                        {
+                            Verify.AreEqual("good", target.Tag);
+                            Verify.AreEqual("good", model.StoredName);
+                            VerifyErrors(target, "a");
+                            model.SetErrors("Name");
+                            VerifyErrors(target, "");
+                        }
+                    }
+                }
+            });
+        }
+
+        [TestMethod]
+        [Description("Errors that a getter reports while the binding is set, or before a converter fails, are not lost.")]
+        public void ErrorsReportedWhileBindingOrBeforeAFailureAreKept()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var model = new Model();
+                model.NameGet = () => model.SetErrors("Name", "from the getter");
+                var target = Bind(new Border(), FrameworkElement.TagProperty, model, "Name");
+                VerifyErrors(target, "from the getter");
+                Verify.AreEqual(1, model.Subscribers);
+
+                model = new Model();
+                target = Bind(new Border(), FrameworkElement.TagProperty, model, "Name", b =>
+                {
+                    TwoWay(b);
+                    b.Converter = new CallbackConverter(null, () =>
+                    {
+                        model.SetErrors("Name", "from the converter");
+                        throw new FormatException("rejected");
+                    });
+                });
+                VerifyThrows(() => target.Tag = "x");
+                VerifyErrors(target, "from the converter");
+            });
+        }
+
+        [TestMethod]
+        [Description("A successful edit reads the errors again, for models that do not raise ErrorsChanged.")]
+        public void EditsReadTheErrorsAgain()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var model = new Model { ThrowOnSubscribe = true };
+                var target = Bind(new Border(), FrameworkElement.TagProperty, model, "Name", TwoWay);
+                VerifyErrors(target, "");
+                model.SetErrors("Name", "a");
+                target.Tag = "bad";
+                VerifyErrors(target, "a");
+                model.SetErrors("Name");
+                int calls = model.GetErrorsCalls;
+                target.Tag = "good";
+                VerifyErrors(target, "");
+                Verify.AreEqual(calls, model.GetErrorsCalls);
+            });
+        }
+
+        [TestMethod]
+        [Description("When a binding is replaced, removing the old errors can change the new source.")]
+        public void ErrorEventHandlersCanChangeTheSourceOfTheNewBinding()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var first = CreateModel("", "first");
+                var second = CreateModel("", "second");
+                var model = new Model { Child = first };
+                var target = Bind(new Border(), FrameworkElement.TagProperty, CreateModel("Name", "old"), "Name", b => b.NotifyOnValidationError = true);
+                Validation.AddErrorHandler(target, (sender, args) =>
+                {
+                    if (args.Action == ValidationErrorEventAction.Removed && model.Child == first)
+                    {
+                        model.Child = second;
+                    }
+                });
+                BindingOperations.SetBinding(target, FrameworkElement.TagProperty, new Binding { Path = new PropertyPath("Child"), Source = model, Mode = BindingMode.OneWay });
+                VerifyHasOnlyErrorsOf(second, first, target);
+            });
+        }
+
+        [TestMethod]
+        [Description("Reading the text of a value or an error can remove the binding or the errors.")]
+        public void ToStringCanChangeTheErrors()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var model = new Model();
+                var target = Bind(new Border(), FrameworkElement.TagProperty, model, "Age", TwoWay);
+                target.Tag = new CallbackText(() => target.ClearValue(FrameworkElement.TagProperty));
+                VerifyErrors(target, "");
+
+                var box = Bind(new TextBox(), TextBox.TextProperty, model, "Name");
+                TestServices.WindowHelper.WindowContent = box;
+                box.UpdateLayout();
+                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(box);
+                model.SetErrors("Name", new CallbackText(() => model.SetErrors("Name")), "b", "c");
+                peer.GetHelpText();
+                VerifyErrors(box, "");
+                Verify.AreEqual("", peer.GetHelpText());
+            });
+        }
+
+        [TestMethod]
         [Description("If the property's setter selects another object in the path, the errors are those of the new object.")]
         public void SettersCanChangeThePath()
         {
@@ -1405,6 +1564,46 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                 $"<ControlTemplate {Xmlns}><ContentPresenter Content='{{Binding [0].ErrorContent.Visual}}' HorizontalContentAlignment='Stretch' VerticalContentAlignment='Stretch' /></ControlTemplate>");
         }
 
+        private class CallbackConverter : IValueConverter
+        {
+            private readonly Action _convert;
+            private readonly Action _convertBack;
+
+            public CallbackConverter(Action convert, Action convertBack = null)
+            {
+                _convert = convert;
+                _convertBack = convertBack;
+            }
+
+            public object Convert(object value, Type targetType, object parameter, string language)
+            {
+                _convert?.Invoke();
+                return value;
+            }
+
+            public object ConvertBack(object value, Type targetType, object parameter, string language)
+            {
+                _convertBack?.Invoke();
+                return value;
+            }
+        }
+
+        private class CallbackText
+        {
+            private Action _callback;
+
+            public CallbackText(Action callback) => _callback = callback;
+
+            public override string ToString()
+            {
+                // Once, so that an error that is read again does not start over.
+                var callback = _callback;
+                _callback = null;
+                callback?.Invoke();
+                return "text";
+            }
+        }
+
         private class CallbackPanel : Panel
         {
             private readonly Action _callback;
@@ -1456,7 +1655,13 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
             // Runs each time that Name is set.
             public Action NameSet { get; set; }
 
-            public string Name { get => _name; set { _name = value; Raise(nameof(Name)); NameSet?.Invoke(); } }
+            // Runs each time that Name is read.
+            public Action NameGet { get; set; }
+
+            // Name, without running NameGet.
+            public string StoredName => _name;
+
+            public string Name { get { NameGet?.Invoke(); return _name; } set { _name = value; Raise(nameof(Name)); NameSet?.Invoke(); } }
             public string Other { get; set; } = "other";
             public int Age { get; set; } = 5;
             public Model Child

@@ -54,11 +54,15 @@ errors are removed by `OnDetached`, after the property has its new value. If an 
 first.
 
 Most steps of an update can run app code: event handlers, setters, property callbacks, `GetErrors` and the accessors of
-`ErrorsChanged`. That code can start a newer update of the same binding. So each update of the value has a revision, and an
-update that is not the latest one anymore leaves the value alone. The other state is read again after each call.
+`ErrorsChanged`. That code can start a newer update of the same binding. Two rules cover this:
 
-While the source's setter runs, the binding ignores changes to the target and the source. If `ErrorsChanged` is raised in the
-setter, the errors are read once it returns, so that a handler of the error event can still correct the value.
+* While a binding is attached, updated or detached, nothing is reported. Changes are only recorded, and `FinishTransfer` handles
+  them when the outermost of these operations ends. By then a handler of the error event can remove the binding or correct the
+  value.
+* Each update of the value has a revision, and an update that is not the latest one anymore leaves the value alone. The other
+  state is read again after each call.
+
+A successful edit also reads the errors again, as in WPF, for models that do not raise `ErrorsChanged`.
 
 A binding creates its `BindingValidationState` only when a source implements `INotifyDataErrorInfo` or an update fails. For all
 other bindings the cost is a query for that interface when the source or value changes.

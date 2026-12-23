@@ -186,6 +186,7 @@ namespace DirectUI
         void BeginSetBinding()
         {
             m_state = BEState::SettingBinding;
+            ++m_transferDepth; // OnBindingSet ends this
         }
 
         void EndSetBinding()
@@ -281,7 +282,9 @@ namespace DirectUI
         _Check_return_ HRESULT EnsureValidationState();
         void CaptureDataErrorValue(_In_opt_ IInspectable* value);
         _Check_return_ HRESULT OnBindingSet();
-        _Check_return_ HRESULT OnTargetUpdated(UINT32 revision);
+        _Check_return_ HRESULT FinishTransfer();
+        _Check_return_ HRESULT OnTargetUpdated();
+        _Check_return_ HRESULT RefreshDataErrors(_In_opt_ xaml_data::INotifyDataErrorInfo* value, UINT32 revision);
         _Check_return_ HRESULT OnDataErrorsChanged();
         _Check_return_ HRESULT UpdateDataErrorSources(_In_opt_ xaml_data::INotifyDataErrorInfo* value, UINT32 revision);
         _Check_return_ HRESULT UpdateDataErrors();
@@ -302,12 +305,14 @@ namespace DirectUI
 
         // Validation. The state is null until there is something to validate.
         TrackerPtr<BindingValidationState> m_tpValidation;
-        ctl::ComPtr<xaml_data::INotifyDataErrorInfo> m_spDataErrorValue; // Only set during a transfer to the target
+        ctl::ComPtr<xaml_data::INotifyDataErrorInfo> m_spDataErrorValue; // The latest value. Only set during a transfer
         UINT32 m_leafSourceVersion = 0;
         UINT32 m_valueRevision = 0; // Changes with each update of the target, and each value that reaches the source
         bool m_isValidationEnabled = false;
         bool m_validatesOnNotifyDataErrors = false;
-        bool m_haveDataErrorsChanged = false; // Only set while the source is being updated
+        UINT32 m_transferDepth = 0; // See FinishTransfer
+        bool m_isValuePending = false;
+        bool m_haveDataErrorsChanged = false;
 
         bool m_fListeningToLostFocus = false;
         TrackerPtr<BindingExpressionDPChangedHandler> m_tpSyncHandler;

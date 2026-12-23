@@ -202,8 +202,9 @@ BindingExpression::OnDetach()
 {
     HRESULT hr = S_OK;
 
+    // Nothing finishes this transfer: OnDetached removes the errors.
+    ++m_transferDepth;
     DisconnectDataErrorSources();
-    m_spDataErrorValue = nullptr;
 
     if (!m_spTargetRef || !TryPegTargetReference())
     {
@@ -234,6 +235,8 @@ Cleanup:
 
     // Forget the reference to the target
     m_spTargetRef = nullptr;
+    m_spDataErrorValue = nullptr;
+    --m_transferDepth;
 
     RRETURN(hr);
 }
@@ -1333,13 +1336,18 @@ HRESULT
 BindingExpression::RefreshBindingValue()
 {
     HRESULT hr = S_OK;
+    HRESULT finishResult = S_OK;
 
+    ++m_transferDepth;
     IFC(ConnectToEffectiveSource());
 
     // Update the target with the new value
     IFC(UpdateTarget());
 
 Cleanup:
+    --m_transferDepth;
+    finishResult = FinishTransfer();
+    hr = FAILED(hr) ? hr : finishResult;
 
     RRETURN(hr);
 }
@@ -1349,9 +1357,10 @@ _Check_return_
 HRESULT
 BindingExpression::UpdateTarget()
 {
-    const UINT32 revision = ++m_valueRevision;
-    auto dataErrorValueGuard = wil::scope_exit([&] { m_spDataErrorValue = nullptr; });
+    ctl::ComPtr<xaml_data::INotifyDataErrorInfo> previousValue = std::move(m_spDataErrorValue);
+    ++m_transferDepth;
 
+    const HRESULT hr = [&]() -> HRESULT
     {
         if (EventEnabledUpdateTargetBindingBegin())
         {
@@ -1374,11 +1383,24 @@ BindingExpression::UpdateTarget()
         // Update the target with the new value
         m_state = BEState::SettingTarget;
         IFC_RETURN(GetTargetNoRef()->RefreshExpression(m_pDP));
+        return S_OK;
+    }();
+
+    --m_transferDepth;
+    if (SUCCEEDED(hr))
+    {
+        ++m_valueRevision;
+        m_isValuePending = true;
+    }
+    else
+    {
+        m_spDataErrorValue = std::move(previousValue);
     }
 
     // Outside of the block above, because this can call the app, and changes it makes to the source must not be ignored.
-    IFC_RETURN(OnTargetUpdated(revision));
-
+    const HRESULT finishResult = FinishTransfer();
+    IFC_RETURN(hr);
+    IFC_RETURN(finishResult);
     return S_OK;
 }
 
@@ -1400,6 +1422,7 @@ BindingExpression::UpdateSourceInternal()
     ctl::ComPtr<IInspectable> spTargetNullValue;
     bool isResultReported = false;
     UINT32 previousRevision = 0;
+    HRESULT finishResult = S_OK;
     ctl::ComPtr<IInspectable> spPreviousSource;
 
     // Reporting the result can run app code. If that changes the target or the source, the change must not be ignored.
@@ -1408,7 +1431,9 @@ BindingExpression::UpdateSourceInternal()
         m_state = BEState::Normal;
         m_targetPropertyState = TargetPropertyState::Clean;
         isResultReported = true;
+        --m_transferDepth;
     };
+    ++m_transferDepth;
 
     if (EventEnabledUpdateSourceBindingBegin())
     {
@@ -1548,8 +1573,9 @@ BindingExpression::UpdateSourceInternal()
             // That was ignored until now. As in WPF, the target gets the new value unless the setter failed.
             if (FAILED(xr))
             {
-                IFC(ErrorHelper::ClearError());
-                reportResult = OnTargetUpdated(++m_valueRevision);
+                m_spDataErrorValue = nullptr;
+                m_isValuePending = true;
+                ++m_valueRevision;
             }
             else
             {
@@ -1569,10 +1595,6 @@ BindingExpression::UpdateSourceInternal()
         {
             IFC(ErrorHelper::ClearError());
         }
-        if (m_haveDataErrorsChanged && GetIsAssociated())
-        {
-            IFC(OnDataErrorsChanged());
-        }
         IFC(reportResult);
     }
 
@@ -1583,9 +1605,10 @@ Cleanup:
     }
     if (!isResultReported)
     {
-        m_state = BEState::Normal;
-        m_targetPropertyState = TargetPropertyState::Clean;
+        prepareToReport();
     }
+    finishResult = FinishTransfer();
+    hr = FAILED(hr) ? hr : finishResult;
     DELETE_STRING(sTargetType.Name);
     RRETURN(hr);
 }
