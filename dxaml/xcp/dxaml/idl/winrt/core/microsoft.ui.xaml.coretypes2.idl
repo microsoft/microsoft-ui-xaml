@@ -552,6 +552,8 @@ namespace Microsoft.UI.Xaml.Settings
         CollectionMoveNotifications = 1503,
         [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
         SymbolIconNoGridOptimization = 66119899,
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        ReuseItemContainersOnItemsSourceChange = 66361370,
     };
 }
 

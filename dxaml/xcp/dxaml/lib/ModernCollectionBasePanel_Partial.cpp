@@ -56,6 +56,8 @@ ModernCollectionBasePanel::ModernCollectionBasePanel()
     , m_inCollectionChange(false)
     , m_layoutInProgress(false)
     , m_refreshPendingLayout(true)
+    , m_isInRefresh(false)
+    , m_wasRefreshReentered(false)
 {
     #ifdef DBG
     m_debugIsInTemporaryInvalidState = FALSE;
@@ -600,6 +602,12 @@ _Check_return_ HRESULT ModernCollectionBasePanel::RunVirtualization()
         // If ItemsUpdatingScrollMode is set to KeepLastItemInView and the viewport is at the very end
         // of the list, we need to shift the viewport to the last element which might have been recently inserted.
         IFC(TrackLastElement());
+
+        // Once the new items are realized, the containers kept for them by Refresh are no longer needed.
+        if (!m_containersKeptAcrossRefresh.empty() && m_windowState.cachePotentialReached)
+        {
+            IFC(ReleaseUnusedContainersKeptAcrossRefresh());
+        }
 
         // Measure elements in garbage section to avoid measuring during arrange pass, which can cause a layout cycle.
         IFC(MeasureElementsInGarbageSection());

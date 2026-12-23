@@ -251,6 +251,7 @@ descriptions evolve.
 | `Perf2026` | 60952725 | Breaking perf changes shipped in 2026. | Disabled |
 | `CollectionMoveNotifications` | 1503 | Adapt collection Move notifications without resetting the entire list. | Disabled |
 | `SymbolIconNoGridOptimization` | 66119899 | `SymbolIcon` adds its glyph directly instead of inside a transparent `Grid`. | Disabled |
+| `ReuseItemContainersOnItemsSourceChange` | 66361370 | `ListView` and `GridView` reuse their item containers when `ItemsSource` is replaced. | Disabled |
 
 _Spec note: The team will add new values here as future optional changes
 are introduced.  When a value is promoted to default-on it will be marked
@@ -363,6 +364,51 @@ own `Grid`.
 
 `IconNoGridOptimization` makes the same change for `FontIcon` and `BitmapIcon`
 only. It does not affect `SymbolIcon`.
+
+### ReuseItemContainersOnItemsSourceChange
+
+This value is available starting with WinUIContract 12 (WinAppSDK 3.0).
+Enable it before XAML initialization:
+
+```csharp
+XamlOptionalChanges.EnableChange(XamlChangeId.ReuseItemContainersOnItemsSourceChange);
+```
+
+By default, when the `ItemsSource` of a `ListView` or `GridView` that uses
+`ItemsStackPanel` or `ItemsWrapGrid` is replaced, every item container is
+cleared and removed, and the items of the new source get new containers with
+new item template content. With this change enabled, when `ItemsSource` is
+replaced by another non-null source, the cleared containers are kept and the
+new items reuse them, the same way containers are reused while scrolling. Each
+reused container is prepared for its new item: its content, data context,
+selection state and `ContainerContentChanging` are the same as for a new
+container. Containers the new items don't use are removed once the new items
+are realized.
+
+Apps can observe these differences when the change is enabled:
+
+* Reused containers, and the elements of their item templates, are not
+  unloaded and loaded again: they don't raise `Unloaded` or `Loaded`, and the
+  item template is not instantiated again for them. Per-item state that an app
+  sets up in `Loaded` or in a template element's constructor should come from
+  data binding, `DataContextChanged` or `ContainerContentChanging` instead, as
+  it already must for containers recycled while scrolling.
+* A container object can show an item of the new source. `ContainerFromItem`,
+  `ItemFromContainer` and `IndexFromContainer` return the new mapping.
+* `ChoosingItemContainer` is raised with a recycled container in
+  `ItemContainer` instead of `null`.
+* Reused containers aren't removed from the panel, so they don't run unload
+  theme transitions. Like new containers, they enter the panel with the load
+  transition.
+
+Containers are still removed as before, and the new items get new
+containers, when `ItemsSource` is set to `null`; for items that are their own
+container; for group headers; for the container that has focus or owns an
+open popup (for example a flyout, menu or drop-down opened from the item); for
+containers with implicit show or hide animations; and for the container being
+dragged. Other changes that clear the containers, such as a new
+`ItemTemplate`, `ItemTemplateSelector`, `ItemContainerStyle` or group style,
+are not affected.
 
 ## XamlOptionalChanges class
 

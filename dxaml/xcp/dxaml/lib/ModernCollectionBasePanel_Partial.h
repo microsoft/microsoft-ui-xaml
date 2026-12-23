@@ -1287,6 +1287,31 @@ namespace DirectUI
         // layout is in progress
         bool m_layoutInProgress : 1;
         bool m_refreshPendingLayout : 1;
+        // RefreshImpl is running, and whether it was entered again (from an app callback) while it was running.
+        bool m_isInRefresh : 1;
+        bool m_wasRefreshReentered : 1;
+
+        // Whether this Refresh only replaces ItemsSource, so that recycled item containers can show the new items.
+        _Check_return_ HRESULT CanKeepContainersAcrossRefresh(_Out_ bool* canKeep);
+
+        // Returns the recycled item containers that can be kept for the new items.
+        _Check_return_ HRESULT GetContainersToKeepAcrossRefresh(_Out_ std::vector<ctl::ComPtr<xaml::IUIElement>>* containers);
+
+        // Returns the child of this panel that contains the element. Open popups count as part of the element that owns them.
+        _Check_return_ HRESULT GetChildContainingElement(
+            _In_opt_ CDependencyObject* element,
+            _Outptr_result_maybenull_ CUIElement** child);
+
+        // Removes every child except the kept containers, which are queued for recycling again.
+        _Check_return_ HRESULT RemoveChildrenExceptContainersToKeep(
+            _In_ const ctl::ComPtr<wfc::IVector<xaml::UIElement*>>& spChildren,
+            _In_ const std::vector<ctl::ComPtr<xaml::IUIElement>>& containersToKeep);
+
+        // Removes the containers kept across a Refresh that the new items did not use.
+        _Check_return_ HRESULT ReleaseUnusedContainersKeptAcrossRefresh();
+
+        // Containers kept in the recycle queue across the last Refresh, until the new items are realized.
+        std::vector<ctl::WeakRefPtr> m_containersKeptAcrossRefresh;
 
     // Interactions
     public:
