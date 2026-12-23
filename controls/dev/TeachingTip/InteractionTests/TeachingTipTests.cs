@@ -1256,8 +1256,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 closeButton = elements.GetTeachingTipCloseButton();
                 Verify.IsTrue(closeButton.HasKeyboardFocus);
                 KeyboardHelper.PressKey(Key.Escape);
-                // Focus only returns when the tip's popup closes, at the end of the contract animation. Wait.ForIdle
-                // doesn't wait for that composition animation, but the tip reports idle after it has closed the popup.
+                // Focus only returns when the tip closes its popup, in a callback after the contract animation. Wait.ForIdle
+                // can return before that: before the app gets the key, or between the end of the animation and the callback.
+                // The tip reports idle after it has closed the popup.
                 WaitForUnchecked(elements.GetIsOpenCheckBox());
                 WaitForChecked(elements.GetIsIdleCheckBox());
                 Wait.ForIdle();
