@@ -284,6 +284,64 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
         }
 
+        // Setting Content before Initialize mirrors the source as the content's parent before the source
+        // signals Add. A source dropped before it's ever connected must still be destroyed.
+        void Win32InteropTests::VerifyUnconnectedDesktopWindowXamlSourceIsReleased()
+        {
+            auto xamlText = ref new Platform::String(
+                L"<Grid x:Name='root' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Background='Red' Height='45' Width='45'>"
+                L"</Grid>");
+            wrl::ComPtr<VisualTreeServiceCallback> callback;
+            auto cleanup = m_connectionHelper->Advise(xamlText, callback);
+            m_connectionHelper->SetLogAllHandles(true);
+
+            auto initialRoots = callback->GetRoots();
+            std::sort(initialRoots.begin(), initialRoots.end());
+
+            xaml_hosting::DesktopWindowXamlSource^ source;
+            wrl::ComPtr<IWeakReference> weakSource;
+            TestCleanupWrapper hostCleanup([&]() {
+                RunOnUIThread([&]() {
+                    // Also close a retained source when the assertion fails on an unfixed runtime.
+                    if (weakSource)
+                    {
+                        wrl::ComPtr<IInspectable> retained;
+                        VERIFY_SUCCEEDED(weakSource->Resolve(__uuidof(IInspectable), &retained));
+                        if (retained)
+                        {
+                            wrl::ComPtr<ABI::Windows::Foundation::IClosable> closable;
+                            VERIFY_SUCCEEDED(retained.As(&closable));
+                            VERIFY_SUCCEEDED(closable->Close());
+                        }
+                    }
+                    source = nullptr;
+                    weakSource.Reset();
+                });
+            });
+
+            LOG_OUTPUT(L"Creating a DesktopWindowXamlSource and setting Content without connecting it.");
+            RunOnUIThread([&]() {
+                source = ref new xaml_hosting::DesktopWindowXamlSource();
+                source->Content = ref new xaml_shapes::Rectangle();
+                weakSource = GetWeakReferenceTo(source);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"Dropping the app's reference without calling Close().");
+            RunOnUIThread([&]() {
+                source = nullptr;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"The source should be gone, and no roots it added should remain.");
+            RunOnUIThread([&]() {
+                VERIFY_IS_FALSE(IsStillAlive(weakSource));
+            });
+            auto finalRoots = callback->GetRoots();
+            std::sort(finalRoots.begin(), finalRoots.end());
+            VERIFY_IS_TRUE(finalRoots == initialRoots);
+        }
+
         // Gets and sets the SystemBackdrop brush property for a connected DesktopWindowXamlSource using null and non-null composition brushes.
         void Win32InteropTests::UseDesktopWindowXamlSourceSystemBackdrop()
         {

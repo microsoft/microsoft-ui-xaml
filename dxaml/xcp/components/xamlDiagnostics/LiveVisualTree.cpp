@@ -84,6 +84,14 @@ XamlDiagnostics::SignalMutation(
             if (parent)
             {
                 runtimeParent = GetRuntimeElement(parent.Get());
+
+                // The parent can be a root that hasn't signaled Add yet, e.g. a DesktopWindowXamlSource whose
+                // Content is set before it's connected to a window. Observe it weakly here too, or a source
+                // dropped before it connects is never destroyed and its Remove is never raised.
+                if (runtimeParent && (runtimeParent->IsWindow() || runtimeParent->IsDesktopWindowXamlSource() || runtimeParent->IsXamlIsland()))
+                {
+                    runtimeParent->TryMakeBackingReferenceWeak();
+                }
             }
             auto runtimeElement = GetRuntimeElement(pReference, runtimeParent);
             AddElementToLVT(runtimeElement, runtimeParent);
