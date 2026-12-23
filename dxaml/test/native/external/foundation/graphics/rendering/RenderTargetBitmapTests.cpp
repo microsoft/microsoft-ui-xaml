@@ -769,10 +769,10 @@ void RenderTargetBitmapTests::ScaledRenderInternal()
     int expectedWidth = (Width * scale) / 100;
     int expectedHeight = (Height * scale) / 100;
 
-    // A state change of the window's content puts the real scale back, and in a new window one can still arrive while the
-    // bitmap renders. If that happened, set the scale and render again.
-    int scaleAfterRender = 0;
-    for (int attempt = 0; attempt < 5 && scaleAfterRender != scale; ++attempt)
+    // A state change of the window's content puts the real scale back, and in a new window one can still arrive before the
+    // bitmap is captured. If the bitmap has the wrong size because of that, set the scale and render again.
+    bool renderAgain = true;
+    for (int attempt = 0; attempt < 5 && renderAgain; ++attempt)
     {
         RunOnUIThread([&]()
         {
@@ -798,8 +798,13 @@ void RenderTargetBitmapTests::ScaledRenderInternal()
         });
 
         renderedEvent->WaitForDefault();
-        scaleAfterRender = static_cast<int>(.5f + TestServices::WindowHelper->GetCurrentWindowScale() * 100.0f);
-        LOG_OUTPUT(L"Scale after the render: %d", scaleAfterRender);
+
+        RunOnUIThread([&]()
+        {
+            const int scaleAfterRender = static_cast<int>(.5 + rootBorder->XamlRoot->RasterizationScale * 100.0);
+            LOG_OUTPUT(L"The bitmap is %d x %d. Scale after the render: %d", rtb->PixelWidth, rtb->PixelHeight, scaleAfterRender);
+            renderAgain = scaleAfterRender != scale && (rtb->PixelWidth != expectedWidth || rtb->PixelHeight != expectedHeight);
+        });
     }
 
     RunOnUIThread([&]()
