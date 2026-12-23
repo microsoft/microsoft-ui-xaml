@@ -137,6 +137,32 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         view = sh::ReadView(scrollViewer);
         sh::VerifyNear(initial.scrollableHeight, view.verticalOffset, L"PageDown clamped at ScrollableHeight", 0.5);
         sh::VerifyNear(initial.scrollableWidth, view.horizontalOffset, L"PageRight clamped at ScrollableWidth", 0.5);
+
+        // Same-tick chained calls accumulate instead of overwriting pending offset (matching WPF command queue).
+        InvokeAndWait([&]() { scrollViewer->ScrollToHome(); });
+        InvokeAndWait([&]()
+        {
+            scrollViewer->PageDown();
+            scrollViewer->LineDown();
+            scrollViewer->LineDown();
+            scrollViewer->PageRight();
+            scrollViewer->LineRight();
+        });
+        view = sh::ReadView(scrollViewer);
+        sh::VerifyNear(viewportHeight + 32.0, view.verticalOffset, L"Chained PageDown + 2x LineDown", 0.5);
+        sh::VerifyNear(viewportWidth + 16.0, view.horizontalOffset, L"Chained PageRight + LineRight", 0.5);
+
+        // Same-tick boundary scroll cancels a pending relative scroll.
+        InvokeAndWait([&]() { scrollViewer->ScrollToHome(); });
+        InvokeAndWait([&]()
+        {
+            scrollViewer->LineDown();
+            scrollViewer->LineRight();
+            scrollViewer->ScrollToHome();
+        });
+        view = sh::ReadView(scrollViewer);
+        sh::VerifyNear(0.0, view.verticalOffset, L"Same-tick ScrollToHome cancels pending LineDown", 0.5);
+        sh::VerifyNear(0.0, view.horizontalOffset, L"Same-tick ScrollToHome cancels pending LineRight", 0.5);
     }
 
     void ScrollViewerWpfParityIntegrationTests::ValidateScrollToBoundaryMethods()

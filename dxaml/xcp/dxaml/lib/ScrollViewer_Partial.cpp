@@ -3273,8 +3273,11 @@ _Check_return_ HRESULT ScrollViewer::HandleVerticalScroll(
         newOffset = DoubleUtil::Min(scrollable, newOffset);
     }
 
-    // If newOffset does not match oldOffset, apply it
-    if (!DoubleUtil::AreClose(oldOffset, newOffset))
+    // If newOffset does not match oldOffset, or for explicit First/Last boundary scrolls
+    // (which may cancel a pending same-tick scroll), apply it.
+    if (!DoubleUtil::AreClose(oldOffset, newOffset) ||
+        scrollEventType == xaml_primitives::ScrollEventType_First ||
+        scrollEventType == xaml_primitives::ScrollEventType_Last)
     {
         // potentially block updating the scrollinfo while thumb dragging is occurring
         BOOLEAN isDeferring = FALSE;
@@ -3372,8 +3375,11 @@ _Check_return_ HRESULT ScrollViewer::HandleHorizontalScroll(
     IFC(get_ScrollableWidth(&scrollable));
     newOffset = DoubleUtil::Min(scrollable, newOffset);
 
-    // If newOffset does not match oldOffset, apply it
-    if (!DoubleUtil::AreClose(oldOffset, newOffset))
+    // If newOffset does not match oldOffset, or for explicit First/Last boundary scrolls
+    // (which may cancel a pending same-tick scroll), apply it.
+    if (!DoubleUtil::AreClose(oldOffset, newOffset) ||
+        scrollEventType == xaml_primitives::ScrollEventType_First ||
+        scrollEventType == xaml_primitives::ScrollEventType_Last)
     {
         // potentially block updating the scrollinfo while thumb dragging is occurring
         BOOLEAN isDeferring = FALSE;
