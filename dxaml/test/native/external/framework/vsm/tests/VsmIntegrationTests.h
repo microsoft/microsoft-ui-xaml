@@ -121,6 +121,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     L"that repeats forever is not skipped: its first and last frame apply and its Storyboard completes.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(AnimationsDisabledBoundDurationTransitionAppliesFirstAndLastFrame)
+                TEST_METHOD_PROPERTY(L"Description", L"When system animations are disabled, a VisualTransition whose Storyboard ends an animation "
+                    L"that repeats forever with a bound Duration is not skipped: its first and last frame apply.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(AnimationsDisabledBoundRepeatBehaviorTransitionReachesDestinationState)
+                TEST_METHOD_PROPERTY(L"Description", L"When system animations are disabled, a VisualTransition whose animation repeats forever "
+                    L"because of a bound RepeatBehavior is skipped: GoToState succeeds and the destination state applies.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(VerifyGeneratedTransitionBetweenEmptyAndSetter)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies that VisualTransition animations are generated for properties interpolating "
                     L"back and forth between an empty VisualState and a VisualState that uses Setters to set those properties.")

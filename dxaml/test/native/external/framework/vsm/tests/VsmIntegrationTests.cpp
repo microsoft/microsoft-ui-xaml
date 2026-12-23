@@ -1132,6 +1132,67 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
         }
 
+        void VsmIntegrationTests::AnimationsDisabledBoundDurationTransitionAppliesFirstAndLastFrame()
+        {
+            TestCleanupWrapper cleanup;
+            RuntimeEnabledFeatureOverride featureDisableGlobalAnimations(
+                RuntimeFeatureBehavior::RuntimeEnabledFeature::DisableGlobalAnimations, true);
+
+            // The animation is endless, but the Storyboard's bound Duration ends it after 1.5 seconds, in the middle of an iteration.
+            ContentControl^ control = LoadControlInNormalState(
+                L"<Storyboard Duration='{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Tag}'>"
+                L"  <DoubleAnimation Storyboard.TargetName='AnimatedContent' Storyboard.TargetProperty='Opacity' Duration='0:0:1'"
+                L"      From='0.25' To='0.75' RepeatBehavior='Forever' />"
+                L"</Storyboard>");
+
+            RunOnUIThread([&]() {
+                control->Tag = xaml::DurationHelper::FromTimeSpan(wf::TimeSpan{ 15000000 });
+
+                // The visual states are still deferred here, so the binding has no value until GoToState adds the transition to the tree.
+                UIElement^ content = GetAnimatedContent(control);
+                std::vector<double> values;
+                auto token = content->RegisterPropertyChangedCallback(UIElement::OpacityProperty,
+                    ref new DependencyPropertyChangedCallback([&](DependencyObject^, DependencyProperty^) { values.push_back(content->Opacity); }));
+                VERIFY_IS_TRUE(VisualStateManager::GoToState(control, L"Animate", true /* useTransitions */));
+                content->UnregisterPropertyChangedCallback(UIElement::OpacityProperty, token);
+
+                const std::vector<double> firstAndLastFrame = { 0.25, 0.5 };
+                VERIFY_IS_TRUE(values == firstAndLastFrame);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]() {
+                VERIFY_ARE_EQUAL(1.0, GetAnimatedContent(control)->Opacity);
+                VERIFY_IS_TRUE(GetCommonStates(control)->CurrentState->Name == L"Animate");
+            });
+        }
+
+        void VsmIntegrationTests::AnimationsDisabledBoundRepeatBehaviorTransitionReachesDestinationState()
+        {
+            TestCleanupWrapper cleanup;
+            RuntimeEnabledFeatureOverride featureDisableGlobalAnimations(
+                RuntimeFeatureBehavior::RuntimeEnabledFeature::DisableGlobalAnimations, true);
+
+            ContentControl^ control = LoadControlInNormalState(
+                L"<Storyboard>"
+                L"  <DoubleAnimation Storyboard.TargetName='AnimatedContent' Storyboard.TargetProperty='Opacity' Duration='0:0:1'"
+                L"      From='0' To='1' RepeatBehavior='{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Tag}' />"
+                L"</Storyboard>");
+
+            RunOnUIThread([&]() {
+                control->Tag = xaml_animation::RepeatBehaviorHelper::Forever;
+
+                // The visual states are still deferred here, so the binding has no value until GoToState adds the transition to the tree.
+                VERIFY_IS_TRUE(VisualStateManager::GoToState(control, L"Animate", true /* useTransitions */));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]() {
+                VERIFY_ARE_EQUAL(1.0, GetAnimatedContent(control)->Opacity);
+                VERIFY_IS_TRUE(GetCommonStates(control)->CurrentState->Name == L"Animate");
+            });
+        }
+
         Platform::String^ VsmIntegrationTests::GetPathToFiles() const
         {
             // Get the deployment directory, and then append our test's directory to the end
