@@ -123,9 +123,11 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                 box.ClearValue(AutomationProperties.NameProperty);
                 VerifyErrors(box, "n2");
 
+                var expression = box.GetBindingExpression(TextBox.TextProperty);
                 box.ClearValue(TextBox.TextProperty);
                 VerifyErrors(box, "");
                 Verify.AreEqual(0, model.Subscribers);
+                GC.KeepAlive(expression);
             });
         }
 
