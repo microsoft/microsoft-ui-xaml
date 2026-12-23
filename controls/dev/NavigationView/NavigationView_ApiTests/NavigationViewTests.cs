@@ -7,6 +7,7 @@ using Common;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Numerics;
 using Windows.Foundation.Metadata;
 using Windows.UI.ViewManagement;
@@ -2858,14 +2859,160 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        public void VerifyItemSelectedAgainWhileOverflowPromotionRemovesItStaysInPrimary()
+        public void VerifyChildOfItemLeavingTheBarIsFoundWhenSelectedDuringOverflowPromotion()
         {
-            // Item 8 is selected, so it is the last item in the bar. Selecting item 5 removes it from there, and a handler selects it
-            // again at this moment, when its container is still in the repeater but the item is no longer in the bar's list.
+            // Selecting the last item moves another one out of the bar. A handler selects a child of the item that leaves, when its container
+            // is still in the repeater, but at the position where the promoted item is by now.
+            NavigationView navView = null;
+            CompiledTemplateItem leavingItem = null;
+            var items = new ObservableCollection<CompiledTemplateItem>();
+            var loaded = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                for (int i = 0; i < 9; i++)
+                {
+                    items.Add(new CompiledTemplateItem($"Item {i}", new CompiledTemplateItem($"Child of {i}")));
+                }
+
+                var page = new MUXControlsTestApp.NavigationViewCompiledTemplatesPage();
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 500,
+                    Height = 200,
+                    MenuItemsSource = items,
+                    MenuItemTemplate = (DataTemplate)page.Resources["UnboundIsSelectedTemplate"]
+                };
+                navView.Loaded += (_, _) => loaded.Set();
+                page.Content = navView;
+                Content = page;
+                Content.UpdateLayout();
+            });
+            Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
+
+            RunOnUIThread.Execute(() =>
+            {
+                var itemOfContainer = items.Where(item => navView.ContainerFromMenuItem(item) != null).ToDictionary(item => (object)navView.ContainerFromMenuItem(item));
+                Verify.IsFalse(itemOfContainer.ContainsValue(items[8]), "Precondition: the last item is in overflow.");
+
+                var primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
+                primaryRepeater.ElementClearing += (_, args) =>
+                {
+                    if (leavingItem == null && itemOfContainer.TryGetValue(args.Element, out leavingItem))
+                    {
+                        navView.SelectedItem = leavingItem.Children[0];
+                    }
+                };
+                navView.SelectedItem = items[8];
+                Content.UpdateLayout();
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                Verify.IsNotNull(leavingItem, "Precondition: an item leaves the bar.");
+                Verify.AreEqual(leavingItem?.Children[0], navView.SelectedItem, "The child selected by the handler must stay selected.");
+                Verify.IsNotNull(navView.ContainerFromMenuItem(leavingItem), "The parent of the selected child must be in the bar.");
+                foreach (var item in items)
+                {
+                    if (navView.ContainerFromMenuItem(item) is NavigationViewItem container)
+                    {
+                        Verify.AreEqual(item == leavingItem, container.IsChildSelected, $"IsChildSelected of {item.Name}.");
+                        Verify.AreEqual(false, container.IsSelected, $"IsSelected of {item.Name}.");
+                    }
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifyAddedItemSelectedByEarlierCollectionChangedHandlerIsSelected()
+        {
+            // The handler of the app is registered first, so it selects the new item before NavigationView and the selection model know it.
+            const string newItem = "New item";
+            const string otherItem = "Menu item 0";
+            NavigationView navView = null;
+            var items = new ObservableCollection<string>(Enumerable.Range(0, 10).Select(i => $"Menu item {i}"));
+            var loaded = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 560,
+                    Height = 200
+                };
+                items.CollectionChanged += (_, args) => navView.SelectedItem = args.NewItems[0];
+                navView.MenuItemsSource = items;
+                navView.Loaded += (_, _) => loaded.Set();
+                Content = navView;
+                Content.UpdateLayout();
+            });
+            Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(navView.ContainerFromMenuItem(items[9]), "Precondition: the last item is in overflow.");
+                items.Add(newItem);
+                Content.UpdateLayout();
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                Verify.AreEqual(newItem, navView.SelectedItem);
+                foreach (var item in items)
+                {
+                    if (navView.ContainerFromMenuItem(item) is NavigationViewItem container)
+                    {
+                        Verify.AreEqual(item == newItem, container.IsSelected, $"IsSelected of {item}.");
+                    }
+                    else
+                    {
+                        Verify.AreNotEqual(newItem, item, "The new item must be in the bar.");
+                    }
+                }
+
+                // This moves the selection only if the selection model has the new item by now.
+                if (navView.ContainerFromMenuItem(otherItem) is NavigationViewItem otherContainer)
+                {
+                    otherContainer.IsSelected = true;
+                }
+                Verify.AreEqual(otherItem, navView.SelectedItem);
+                Verify.AreEqual(false, (navView.ContainerFromMenuItem(newItem) as NavigationViewItem)?.IsSelected, "IsSelected of the new item after another one was selected.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyItemSelectedWhileOverflowPromotionRemovesItStaysInPrimary()
+        {
+            // An item from overflow is selected, and the last item in the bar has to leave. A handler selects that item at this moment, when its
+            // container is still in the repeater but the item is no longer in the bar's list.
+            foreach (bool useMenuItemsSource in new[] { false, true })
+            {
+                // If item 8 is selected first, it is the last one in the bar, and item 5 comes in front of it. Otherwise item 8 comes last.
+                foreach (int firstItem in new[] { 8, -1 })
+                {
+                    Log.Comment($"useMenuItemsSource={useMenuItemsSource}, firstItem={firstItem}");
+                    VerifyItemSelectedWhileOverflowPromotionRemovesItStaysInPrimary(useMenuItemsSource, firstItem, promotedItem: firstItem == 8 ? 5 : 8);
+                }
+            }
+        }
+
+        private void VerifyItemSelectedWhileOverflowPromotionRemovesItStaysInPrimary(bool useMenuItemsSource, int firstItem, int promotedItem)
+        {
             NavigationView navView = null;
             ItemsRepeater primaryRepeater = null;
-            var items = new List<NavigationViewItem>();
-            bool selectedAgain = false;
+            NavigationViewItem leavingItem = null;
+            var items = new ObservableCollection<NavigationViewItem>();
+            bool selectedByHandler = false;
             var loaded = new ManualResetEvent(false);
 
             RunOnUIThread.Execute(() =>
@@ -2881,7 +3028,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 for (int i = 0; i < 10; i++)
                 {
                     items.Add(new NavigationViewItem { Content = $"Item {i}", Width = 80 });
-                    navView.MenuItems.Add(items[i]);
+                    if (!useMenuItemsSource)
+                    {
+                        navView.MenuItems.Add(items[i]);
+                    }
+                }
+                if (useMenuItemsSource)
+                {
+                    navView.MenuItemsSource = items;
                 }
                 navView.Loaded += (_, _) => loaded.Set();
                 Content = navView;
@@ -2889,29 +3043,33 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
             Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
 
-            RunOnUIThread.Execute(() =>
+            if (firstItem >= 0)
             {
-                navView.SelectedItem = items[8];
-                Content.UpdateLayout();
-            });
-            DrainLowPriorityDispatcherQueue();
+                RunOnUIThread.Execute(() =>
+                {
+                    navView.SelectedItem = items[firstItem];
+                    Content.UpdateLayout();
+                });
+                DrainLowPriorityDispatcherQueue();
+            }
 
             RunOnUIThread.Execute(() =>
             {
                 Content.UpdateLayout();
                 primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
-                Verify.AreEqual(items[8], primaryRepeater.ItemsSourceView.GetAt(primaryRepeater.ItemsSourceView.Count - 1), "Precondition: item 8 is the last one in the bar.");
-                Verify.IsNull(VisualTreeHelper.GetParent(items[5]), "Precondition: item 5 is in overflow.");
+                leavingItem = (NavigationViewItem)primaryRepeater.ItemsSourceView.GetAt(primaryRepeater.ItemsSourceView.Count - 1);
+                Verify.AreEqual(firstItem == 8, leavingItem == items[8], "Precondition: the last item in the bar.");
+                Verify.IsNull(VisualTreeHelper.GetParent(items[promotedItem]), "Precondition: the promoted item is in overflow.");
 
                 primaryRepeater.ElementClearing += (_, args) =>
                 {
-                    if (!selectedAgain && args.Element == items[8])
+                    if (!selectedByHandler && args.Element == leavingItem)
                     {
-                        selectedAgain = true;
-                        navView.SelectedItem = items[8];
+                        selectedByHandler = true;
+                        navView.SelectedItem = leavingItem;
                     }
                 };
-                navView.SelectedItem = items[5];
+                navView.SelectedItem = items[promotedItem];
                 Content.UpdateLayout();
             });
             DrainLowPriorityDispatcherQueue();
@@ -2919,13 +3077,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 Content.UpdateLayout();
-                Verify.IsTrue(selectedAgain, "Precondition: selecting item 5 removes item 8 from the bar.");
-                Verify.AreEqual(items[8], navView.SelectedItem, "The item selected by the handler must stay selected.");
-                Verify.AreEqual(primaryRepeater, VisualTreeHelper.GetParent(items[8]), "The selected item must stay in the bar.");
+                Verify.IsTrue(selectedByHandler, "Precondition: the promotion removes the last item from the bar.");
+                Verify.AreEqual(leavingItem, navView.SelectedItem, "The item selected by the handler must stay selected.");
+                Verify.AreEqual(primaryRepeater, VisualTreeHelper.GetParent(leavingItem), "The selected item must stay in the bar.");
                 foreach (var item in items)
                 {
-                    Verify.AreEqual(item == items[8], item.IsSelected, $"IsSelected of {item.Content}.");
+                    Verify.AreEqual(item == leavingItem, item.IsSelected, $"IsSelected of {item.Content}.");
                 }
+
+                // This clears SelectedItem only if the selection model has the right item too.
+                leavingItem.IsSelected = false;
+                Verify.IsNull(navView.SelectedItem, "SelectedItem after the selected item was deselected.");
             });
         }
 
@@ -3320,11 +3482,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 targetChild = new Category("Overflow Child", "OC", "Icon", null, true);
-                targetParent = new Category("Overflow Parent 7", "OP7", "Icon", new ObservableCollection<Category> { targetChild }, true);
+                targetParent = new Category("Overflow Parent 7", "OP7", "Icon", new ObservableCollection<Category> { new Category("Other Child", "OTC", "Icon", null, true), targetChild }, true);
                 var categories = new ObservableCollection<Category>();
                 for (int i = 0; i < 7; i++)
                 {
-                    categories.Add(new Category($"Top Item {i}", $"TI{i}", "Icon", null, true));
+                    categories.Add(new Category($"Top Item {i}", $"TI{i}", "Icon", new ObservableCollection<Category> { new Category($"Child of {i}", $"CO{i}", "Icon", null, true) }, true));
                 }
                 categories.Add(targetParent);
 
@@ -3367,6 +3529,87 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // Reusing the pooled temporary container in m_topNavRepeater must not fail with a false owner.
                 ((ObservableCollection<Category>)navView.MenuItemsSource).Insert(0, new Category("New Top Item", "NTI", "Icon", null, true));
                 Content.UpdateLayout();
+            });
+        }
+
+        [TestMethod]
+        public void VerifyOverflowChildWithCompiledTemplatePromotesItsParent()
+        {
+            VerifyOverflowChildWithCompiledTemplatePromotesItsParent("UnboundIsSelectedTemplate");
+        }
+
+        [TestMethod]
+        public void VerifyOverflowChildWithPhasedCompiledTemplatePromotesItsParent()
+        {
+            VerifyOverflowChildWithCompiledTemplatePromotesItsParent("PhasedUnboundIsSelectedTemplate");
+        }
+
+        private void VerifyOverflowChildWithCompiledTemplatePromotesItsParent(string templateName)
+        {
+            // The parent is in the closed overflow flyout and has no container. Its children come from an {x:Bind} in the template, so the
+            // child is only found if the bindings of a temporary container are processed, including those of a later x:Phase.
+            NavigationView navView = null;
+            var targetChild = new CompiledTemplateItem("Target Child");
+            var targetParent = new CompiledTemplateItem("Target Parent", new CompiledTemplateItem("Other Child"), targetChild);
+            var items = new ObservableCollection<CompiledTemplateItem>();
+            var loaded = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                for (int i = 0; i < 7; i++)
+                {
+                    items.Add(new CompiledTemplateItem($"Top Item {i}", new CompiledTemplateItem($"Child of {i}")));
+                }
+                items.Add(targetParent);
+
+                var page = new MUXControlsTestApp.NavigationViewCompiledTemplatesPage();
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 340,
+                    Height = 200,
+                    MenuItemsSource = items,
+                    MenuItemTemplate = (DataTemplate)page.Resources[templateName]
+                };
+                navView.Loaded += (_, _) => loaded.Set();
+                page.Content = navView;
+                Content = page;
+                Content.UpdateLayout();
+            });
+            Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                Verify.IsNull(navView.ContainerFromMenuItem(targetParent), "Precondition: the parent has no container.");
+                navView.SelectedItem = targetChild;
+                Content.UpdateLayout();
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                var primaryRepeater = VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost") as ItemsRepeater;
+                Verify.AreEqual(targetChild, navView.SelectedItem, "The child must stay selected.");
+                foreach (var item in items)
+                {
+                    var container = navView.ContainerFromMenuItem(item) as NavigationViewItem;
+                    if (item == targetParent)
+                    {
+                        Verify.IsNotNull(container, "The parent must be in the bar.");
+                        Verify.AreEqual(primaryRepeater, container == null ? null : VisualTreeHelper.GetParent(container), "The parent must be in the bar.");
+                        Verify.AreEqual(item.Name, container?.Content, "The container of the parent must show the parent.");
+                    }
+                    if (container != null)
+                    {
+                        Verify.AreEqual(item == targetParent, container.IsChildSelected, $"IsChildSelected of {item.Name}.");
+                        Verify.AreEqual(false, container.IsSelected, $"IsSelected of {item.Name}.");
+                    }
+                }
             });
         }
 

@@ -1325,9 +1325,9 @@ winrt::IndexPath NavigationView::GetIndexPathForContainer(const winrt::Navigatio
 // Returns the index in the menu items of a container in the primary or overflow repeater, or s_itemNotFound.
 int NavigationView::GetTopLevelIndexForContainer(const winrt::UIElement& container, const winrt::ItemsRepeater& repeater)
 {
-    // Items in MenuItems are their own containers, so look for the item itself. The position of the container is outdated while the
-    // repeater removes the item, because its list has already changed.
-    if (!MenuItemsSource())
+    // While the repeater removes an item, the position of its container is outdated, because the list has already changed. An item that is
+    // a NavigationViewItem is its own container, so look for the item itself then.
+    if (winrt::get_self<ItemsRepeater>(repeater)->IsProcessingCollectionChange())
     {
         const int index = m_topDataProvider.IndexOf(container);
         if (index != s_itemNotFound)
@@ -4108,7 +4108,11 @@ void NavigationView::OnSelectedItemPropertyChanged(winrt::DependencyPropertyChan
             }
         }
 
-        if (newItem && !isDeferredOverflowParent && HasTopNavigationViewItemNotInPrimaryList())
+        if (newItem && m_topDataProvider.HasPendingChange())
+        {
+            QueueDeferredOverflowPromotion(newItem);
+        }
+        else if (newItem && !isDeferredOverflowParent && HasTopNavigationViewItemNotInPrimaryList())
         {
             int overflowIndex = GetTopLevelIndexForItem(newItem);
             if (selectionOwnershipLost())
@@ -4192,6 +4196,7 @@ void NavigationView::OnSelectedItemPropertyChanged(winrt::DependencyPropertyChan
         if (!promotedFromOverflow &&
             newItem &&
             !isDeferredOverflowParent &&
+            !m_topDataProvider.HasPendingChange() &&
             SelectedItem() == newItem &&
             HasTopNavigationViewItemNotInPrimaryList())
         {
@@ -4588,8 +4593,7 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                 if (!navView->m_appliedTemplate ||
                     !navView->IsTopNavigationView() ||
                     !expectedSelectedItem ||
-                    navView->SelectedItem() != expectedSelectedItem ||
-                    !navView->HasTopNavigationViewItemNotInPrimaryList())
+                    navView->SelectedItem() != expectedSelectedItem)
                 {
                     return;
                 }
@@ -4601,6 +4605,19 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                 }
 
                 const auto generation = navView->m_selectionChangeGeneration;
+
+                // If the item was selected while a source change was pending, the selection model did not know it yet.
+                if (navView->m_selectionModel && !winrt::get_self<SelectionModel>(navView->m_selectionModel)->IsSelectedItem(expectedSelectedItem))
+                {
+                    navView->ChangeSelectStatusForItem(expectedSelectedItem, true /*selected*/);
+                }
+
+                if (navView->m_selectionChangeGeneration != generation ||
+                    navView->SelectedItem() != expectedSelectedItem ||
+                    !navView->HasTopNavigationViewItemNotInPrimaryList())
+                {
+                    return;
+                }
 
                 // Verify the target is still in overflow before dismissing the flyout or clearing
                 // any deferred move state (layout may have already moved it into primary on resize).
@@ -6295,136 +6312,135 @@ winrt::UIElement NavigationView::SearchEntireTreeForContainer(const winrt::Items
     return nullptr;
 }
 
-winrt::IndexPath NavigationView::SearchEntireTreeForIndexPath(const winrt::ItemsRepeater& rootRepeater, const winrt::IInspectable& data, bool isFooterRepeater)
+// Binds a container that is not in a repeater to its item, if its template has compiled bindings. Returns false if it has none.
+// A repeater runs later phases when there is time. Here all of them run now: without the phase that binds the children, a reused
+// container still has the children of its previous item.
+static bool ProcessCompiledBindings(const winrt::NavigationViewItem& container, const winrt::IInspectable& item, int index)
 {
-    const bool isTopMainMenuRepeater = !isFooterRepeater && IsTopNavigationView();
-    const bool isOverflowRepeater = isTopMainMenuRepeater && rootRepeater == m_topNavRepeaterOverflowView.get();
-
-    for (int i = 0; i < GetContainerCountInRepeater(rootRepeater); i++)
+    auto const component = CachedVisualTreeHelpers::GetDataTemplateComponent(container);
+    if (!component)
     {
-        int topLevelIndex = i;
-        if (isTopMainMenuRepeater)
+        return false;
+    }
+
+    component.Recycle();
+    int phase = VirtualizationInfo::PhaseReachedEnd;
+    int nextPhase = 0;
+    while (nextPhase > phase)
+    {
+        phase = nextPhase;
+        component.ProcessBindings(item, index, phase, nextPhase);
+    }
+    return true;
+}
+
+// Calls action with a container for an item that has none in a repeater, for example because the overflow menu is closed.
+void NavigationView::UseTemporaryContainer(const winrt::IInspectable& item, int index, const std::function<void(const winrt::NavigationViewItem&)>& action)
+{
+    if (!item)
+    {
+        return;
+    }
+
+    if (item.try_as<winrt::NavigationViewItemBase>())
+    {
+        // The item is its own container.
+        if (auto const nvi = item.try_as<winrt::NavigationViewItem>())
         {
-            const auto vectorID = isOverflowRepeater ? NavigationViewSplitVectorID::OverflowList : NavigationViewSplitVectorID::PrimaryList;
-            const int originalIndex = m_topDataProvider.ConvertIndexToOriginalIndex(i, vectorID);
-            if (originalIndex == s_itemNotFound)
-            {
-                continue;
-            }
-            topLevelIndex = originalIndex;
+            action(nvi);
+        }
+        return;
+    }
+
+    auto const container = ResolveContainerForItem(item);
+    if (!container)
+    {
+        return;
+    }
+
+    // The container was requested without a parent, so it is also recycled without one. Otherwise the recycle pool records an owner
+    // that does not contain it.
+    auto recycleContainer = gsl::finally([this, &container]() { RecycleContainer(container); });
+
+    if (auto const nvi = container.try_as<winrt::NavigationViewItem>())
+    {
+        if (ProcessCompiledBindings(nvi, item, index))
+        {
+            action(nvi);
+            return;
         }
 
-        auto const ip = winrt::make<IndexPath>(std::vector<int>({ isFooterRepeater ? c_footerMenuBlockIndex : c_mainMenuBlockIndex, topLevelIndex }));
+        auto const itemAsFE = item.try_as<winrt::FrameworkElement>();
+        auto const itemDataContext = itemAsFE ? itemAsFE.DataContext() : nullptr;
+        nvi.DataContext(itemDataContext ? itemDataContext : item);
+        auto clearDataContext = gsl::finally([&nvi]() { nvi.DataContext(nullptr); });
+        action(nvi);
+    }
+}
 
+winrt::IndexPath NavigationView::SearchEntireTreeForIndexPath(const winrt::ItemsRepeater& rootRepeater, const winrt::IInspectable& data, bool isFooterRepeater)
+{
+    for (int i = 0; i < GetContainerCountInRepeater(rootRepeater); i++)
+    {
         if (auto const container = rootRepeater.TryGetElement(i))
         {
             if (auto const nvi = container.try_as<winrt::NavigationViewItem>())
             {
+                auto const ip = winrt::make<IndexPath>(std::vector<int>({ isFooterRepeater ? c_footerMenuBlockIndex : c_mainMenuBlockIndex, i }));
                 if (auto const indexPath = SearchEntireTreeForIndexPath(nvi, data, ip))
                 {
                     return indexPath;
                 }
             }
         }
-        else if (isOverflowRepeater)
+    }
+    return nullptr;
+}
+
+// Searches the children of the items in the top bar and its overflow menu. This goes through the source, because its indices are the
+// ones in the path, and they do not depend on where an item is at the moment.
+winrt::IndexPath NavigationView::SearchTopNavMenuItemsForIndexPath(const winrt::IInspectable& data)
+{
+    auto const primaryRepeater = m_topNavRepeater.get();
+    const bool isPrimaryListChanging = primaryRepeater && winrt::get_self<ItemsRepeater>(primaryRepeater)->IsProcessingCollectionChange();
+
+    for (int i = 0; i < m_topDataProvider.KnownItemCount(); i++)
+    {
+        winrt::IndexPath foundPath{ nullptr };
+        auto const search = [this, i, &data, &foundPath](const winrt::NavigationViewItem& nvi)
         {
-            auto const itemData = GetItemFromIndex(rootRepeater, i);
-            if (!itemData)
+            foundPath = SearchEntireTreeForIndexPath(nvi, data, winrt::make<IndexPath>(std::vector<int>({ c_mainMenuBlockIndex, i })));
+        };
+
+        if (auto const container = GetContainerForIndex(i, false /*inFooter*/))
+        {
+            if (auto const nvi = container.try_as<winrt::NavigationViewItem>())
             {
-                continue;
+                search(nvi);
             }
+        }
+        else if (!m_topDataProvider.HasPendingChange() && (!m_topDataProvider.IsItemInPrimaryList(i) || isPrimaryListChanging))
+        {
+            // The overflow menu is closed, or the item is just leaving the bar.
+            const auto generation = m_topDataProviderChangeGeneration;
+            auto const item = m_topDataProvider.GetAt(i);
+            UseTemporaryContainer(item, i, search);
 
-            // Top overflow items are unrealized until the flyout opens; resolve temporary containers
-            // so selecting a child of an unrealized overflow parent still locates its index path.
-            if (auto const nviItem = itemData.try_as<winrt::NavigationViewItem>())
+            if (foundPath && m_topDataProviderChangeGeneration != generation)
             {
-                if (auto const indexPath = SearchEntireTreeForIndexPath(nviItem, data, ip))
+                // The bindings of the container can run app code that changes the menu items, so the item can have another index now.
+                std::vector<int> indices{ c_mainMenuBlockIndex, m_topDataProvider.IndexOf(item) };
+                for (int depth = 2; depth < foundPath.GetSize(); depth++)
                 {
-                    return indexPath;
+                    indices.push_back(foundPath.GetAt(depth));
                 }
+                return indices[1] == s_itemNotFound ? nullptr : winrt::make<IndexPath>(indices);
             }
-            else
-            {
-                // Request and recycle the temporary container with Parent == nullptr consistently so
-                // RecyclePool never records a false owner panel that does not contain this element.
-                const auto dataGenBefore = m_topDataProviderChangeGeneration;
-                winrt::IndexPath foundPath{ nullptr };
-                if (auto const temporaryContainer = ResolveContainerForItem(itemData))
-                {
-                    bool assignedDataContext = false;
-                    auto recycleTemp = gsl::finally([this, temporaryContainer, &assignedDataContext]()
-                    {
-                        if (assignedDataContext)
-                        {
-                            if (auto const fe = temporaryContainer.try_as<winrt::FrameworkElement>())
-                            {
-                                fe.DataContext(nullptr);
-                            }
-                        }
-                        RecycleContainer(temporaryContainer);
-                    });
+        }
 
-                    if (auto const nvi = temporaryContainer.try_as<winrt::NavigationViewItem>())
-                    {
-                        if (auto extension = CachedVisualTreeHelpers::GetDataTemplateComponent(nvi))
-                        {
-                            extension.Recycle();
-                            int nextPhase = 0;
-                            while (nextPhase != VirtualizationInfo::PhaseReachedEnd && nextPhase >= 0)
-                            {
-                                int phaseOut = VirtualizationInfo::PhaseReachedEnd;
-                                extension.ProcessBindings(itemData, i, nextPhase, phaseOut);
-                                if (phaseOut <= nextPhase)
-                                {
-                                    break;
-                                }
-                                nextPhase = phaseOut;
-                            }
-                        }
-                        else if (temporaryContainer != itemData)
-                        {
-                            auto dataContext = itemData;
-                            if (auto const itemAsFE = itemData.try_as<winrt::FrameworkElement>())
-                            {
-                                if (auto const itemDC = itemAsFE.DataContext())
-                                {
-                                    dataContext = itemDC;
-                                }
-                            }
-                            nvi.DataContext(dataContext);
-                            assignedDataContext = true;
-                        }
-
-                        foundPath = SearchEntireTreeForIndexPath(nvi, data, ip);
-                    }
-                }
-
-                if (foundPath)
-                {
-                    // Binding or clearing DataContext can run app callbacks that mutate MenuItemsSource;
-                    // refresh the top-level index before returning so the path matches the live source.
-                    if (m_topDataProviderChangeGeneration != dataGenBefore)
-                    {
-                        const int refreshedTopIndex = m_topDataProvider.IndexOf(itemData);
-                        if (refreshedTopIndex == s_itemNotFound)
-                        {
-                            continue;
-                        }
-                        if (refreshedTopIndex != topLevelIndex)
-                        {
-                            std::vector<int> indices;
-                            const int size = foundPath.GetSize();
-                            indices.reserve(size);
-                            for (int idx = 0; idx < size; ++idx)
-                            {
-                                indices.push_back(idx == 1 ? refreshedTopIndex : foundPath.GetAt(idx));
-                            }
-                            return winrt::make<IndexPath>(indices);
-                        }
-                    }
-                    return foundPath;
-                }
-            }
+        if (foundPath)
+        {
+            return foundPath;
         }
     }
     return nullptr;
@@ -6497,17 +6513,7 @@ winrt::IndexPath NavigationView::SearchEntireTreeForIndexPath(const winrt::Navig
                     {
                         if (auto const nvi = nvib.try_as<winrt::NavigationViewItem>())
                         {
-                            // Process x:bind
-                            if (auto extension = CachedVisualTreeHelpers::GetDataTemplateComponent(nvi))
-                            {
-                                // Clear out old data.
-                                extension.Recycle();
-                                int nextPhase = VirtualizationInfo::PhaseReachedEnd;
-                                // Run Phase 0
-                                extension.ProcessBindings(childData, i, 0 /* currentPhase */, nextPhase);
-
-                                // TODO: If nextPhase is not -1, ProcessBinding for all the phases
-                            }
+                            ProcessCompiledBindings(nvi, childData, i);
 
                             if (auto const foundIndexPath = SearchEntireTreeForIndexPath(nvi, data, newIndexPath))
                             {
@@ -6635,19 +6641,16 @@ winrt::IndexPath NavigationView::GetIndexPathOfItem(const winrt::IInspectable& d
     // realizing it if necessary.
     if (IsTopNavigationView())
     {
-        if (const int topIndex = m_topDataProvider.IndexOf(data); topIndex != s_itemNotFound)
+        if (!m_topDataProvider.HasPendingChange())
         {
-            return winrt::make<IndexPath>(std::vector<int>({ c_mainMenuBlockIndex, topIndex }));
+            if (const int topIndex = m_topDataProvider.IndexOf(data); topIndex != s_itemNotFound)
+            {
+                return winrt::make<IndexPath>(std::vector<int>({ c_mainMenuBlockIndex, topIndex }));
+            }
         }
 
-        // First search through primary list
-        if (auto const ip = SearchEntireTreeForIndexPath(m_topNavRepeater.get(), data, false /*isFooterRepeater*/))
-        {
-            return ip;
-        }
-
-        // If item was not located in primary list, search through overflow
-        if (auto const ip = SearchEntireTreeForIndexPath(m_topNavRepeaterOverflowView.get(), data, false /*isFooterRepeater*/))
+        // First search through primary list and overflow
+        if (auto const ip = SearchTopNavMenuItemsForIndexPath(data))
         {
             return ip;
         }
@@ -6680,7 +6683,7 @@ winrt::UIElement NavigationView::GetContainerForIndex(int index, bool inFooter)
     if (IsTopNavigationView())
     {
         // A stale index path can outlive an item removed during a selection callback.
-        if (!inFooter && (index < 0 || index >= m_topDataProvider.Size()))
+        if (!inFooter && (index < 0 || index >= m_topDataProvider.KnownItemCount()))
         {
             return nullptr;
         }
@@ -6948,65 +6951,12 @@ winrt::IInspectable NavigationView::GetChildrenForItemInIndexPath(const winrt::I
         if (forceRealize && !inFooter && IsTopNavigationView() &&
             topIndex >= 0 && topIndex < m_topDataProvider.Size())
         {
-            if (auto const itemData = m_topDataProvider.GetAt(topIndex))
+            winrt::IInspectable children{ nullptr };
+            UseTemporaryContainer(m_topDataProvider.GetAt(topIndex), topIndex, [this, &ip, forceRealize, &children](const winrt::NavigationViewItem& nvi)
             {
-                if (auto const nviItem = itemData.try_as<winrt::NavigationViewItem>())
-                {
-                    return GetChildrenForItemInIndexPath(nviItem, ip, forceRealize);
-                }
-
-                // Request and recycle the temporary container with Parent == nullptr consistently so
-                // RecyclePool never records a false owner panel that does not contain this element.
-                if (auto const container = ResolveContainerForItem(itemData))
-                {
-                    bool assignedDataContext = false;
-                    auto recycleTemp = gsl::finally([this, container, &assignedDataContext]()
-                    {
-                        if (assignedDataContext)
-                        {
-                            if (auto const fe = container.try_as<winrt::FrameworkElement>())
-                            {
-                                fe.DataContext(nullptr);
-                            }
-                        }
-                        RecycleContainer(container);
-                    });
-
-                    if (auto const nvi = container.try_as<winrt::NavigationViewItem>())
-                    {
-                        if (auto extension = CachedVisualTreeHelpers::GetDataTemplateComponent(nvi))
-                        {
-                            extension.Recycle();
-                            int nextPhase = 0;
-                            while (nextPhase != VirtualizationInfo::PhaseReachedEnd && nextPhase >= 0)
-                            {
-                                int phaseOut = VirtualizationInfo::PhaseReachedEnd;
-                                extension.ProcessBindings(itemData, topIndex, nextPhase, phaseOut);
-                                if (phaseOut <= nextPhase)
-                                {
-                                    break;
-                                }
-                                nextPhase = phaseOut;
-                            }
-                        }
-                        else if (container != itemData)
-                        {
-                            auto dataContext = itemData;
-                            if (auto const itemAsFE = itemData.try_as<winrt::FrameworkElement>())
-                            {
-                                if (auto const itemDC = itemAsFE.DataContext())
-                                {
-                                    dataContext = itemDC;
-                                }
-                            }
-                            nvi.DataContext(dataContext);
-                            assignedDataContext = true;
-                        }
-
-                        return GetChildrenForItemInIndexPath(nvi, ip, forceRealize);
-                    }
-                }
-            }
+                children = GetChildrenForItemInIndexPath(nvi, ip, forceRealize);
+            });
+            return children;
         }
     }
     return nullptr;
@@ -7057,17 +7007,7 @@ winrt::IInspectable NavigationView::GetChildrenForItemInIndexPath(const winrt::U
                             {
                                 if (auto const nextContainer = nvib.try_as<winrt::NavigationViewItem>())
                                 {
-                                    // Process x:bind
-                                    if (auto extension = CachedVisualTreeHelpers::GetDataTemplateComponent(nextContainer))
-                                    {
-                                        // Clear out old data.
-                                        extension.Recycle();
-                                        int nextPhase = VirtualizationInfo::PhaseReachedEnd;
-                                        // Run Phase 0
-                                        extension.ProcessBindings(data, nextContainerIndex, 0 /* currentPhase */, nextPhase);
-
-                                        // TODO: If nextPhase is not -1, ProcessBinding for all the phases
-                                    }
+                                    ProcessCompiledBindings(nextContainer, data, nextContainerIndex);
 
                                     container = nextContainer;
                                     shouldRecycleContainer = true;

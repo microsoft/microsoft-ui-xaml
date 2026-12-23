@@ -31,6 +31,11 @@ public:
 
     void OnRawDataChanged(std::function<void(winrt::NotifyCollectionChangedEventArgs const& args)> const& dataChangeCallback);
 
+    // An app can be notified of a source change before NavigationView, and can select an item right there. Until NavigationView is notified
+    // too, the primary and overflow lists and the selection model only know the old items and their old indices.
+    bool HasPendingChange();
+    int KnownItemCount();
+
     // override SplitDataSourceBase
     int IndexOf(const winrt::IInspectable& value) override;
     winrt::IInspectable GetAt(int index) override;
@@ -40,7 +45,6 @@ public:
 
     void MoveAllItemsToPrimaryList();
     std::vector<int> ConvertPrimaryIndexToIndex(std::vector<int> const& indexesInPrimary);
-    int ConvertIndexToOriginalIndex(int index, NavigationViewSplitVectorID vectorID);
     int ConvertOriginalIndexToIndex(int originalIndex);
     void MoveItemsOutOfPrimaryList(std::vector<int> const& indexes);
     void MoveItemsToPrimaryList(std::vector<int> const& indexes);
