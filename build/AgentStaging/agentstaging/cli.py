@@ -1424,7 +1424,8 @@ def cmd_merge_queue(args):
     for item in github.list_open_prs(STAGING_BRANCH):
         detail = github.get_pr(item["number"])
         prs.append({"number": item["number"], "labels": [l["name"] for l in item.get("labels", [])],
-                    "body": item.get("body") or "", "headSha": item["head"]["sha"], "draft": item.get("draft", False),
+                    "body": item.get("body") or "", "headSha": item["head"]["sha"],
+                    "headRef": item["head"].get("ref", ""), "draft": item.get("draft", False),
                     "baseRef": item["base"]["ref"], "mergeableState": detail.get("mergeable_state", ""),
                     "checks": github.list_check_conclusions(item["head"]["sha"])})
     for dep in sorted({d for p in prs for d in merge_queue.depends_on(p["body"])}):

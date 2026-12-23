@@ -95,4 +95,7 @@ agent PR per pass (all of `review.requiredChecks` in
 `winui-agent-review/primary`, `winui-agent-review/verifier`, `staging-human-signoff`), in `Depends-On: #N` order, bound to the reviewed head
 SHA. PRs that are behind staging get their branch updated. While intake is frozen only `staging-fix`/`revert` PRs
 merge; the kill switch stops all merges; `intake.maxMergesPerDay` caps the day. Agent and human PRs are treated
-the same: no human review at staging.
+the same: no human review at staging. Main sync conflict PRs (`sync/main-*`) are never merged by the queue: a
+pipeline owner merges them with a merge commit. Generated revert PRs (`revert/<incident>`) also need a
+`staging-verify-branch` success on their current head; if the queue updates a behind revert branch, queue
+WinUI-Staging-Validation with `mode=verify-branch` on it again.

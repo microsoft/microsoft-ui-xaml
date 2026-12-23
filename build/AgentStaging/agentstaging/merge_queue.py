@@ -14,6 +14,11 @@ FIX_LABELS = {"staging-fix", "revert"}
 DEFAULT_REQUIRED_CHECKS = ["license/cla", "Validate area owners", "staging-intake-policy",
                            "winui-agent-review/primary", "winui-agent-review/verifier"]
 DEPENDS_RE = re.compile(r"^Depends-On:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
+# sync-main conflict PRs must land with a merge commit to keep main's ancestry; a pipeline owner merges them.
+SYNC_BRANCH_PREFIX = "sync/main-"
+# Generated revert PRs (revert/<incident>) merge only once WinUI-Staging-Validation mode=verify-branch passed on the head.
+REVERT_BRANCH_PREFIX = "revert/"
+VERIFY_BRANCH_CHECK = "staging-verify-branch"
 
 
 def depends_on(body: str) -> list:
@@ -47,7 +52,7 @@ def _order(prs):
 
 def plan_merges(prs, state, policy, merged_numbers, closed_unmerged, merged_today):
     """Return (actions, decisions). `prs` are open PRs into staging:
-    {number, labels, body, headSha, draft, baseRef, mergeableState, checks: {name: conclusion}}.
+    {number, labels, body, headSha, headRef, draft, baseRef, mergeableState, checks: {name: conclusion}}.
     `merged_numbers`/`closed_unmerged` hold PR numbers known to be merged / closed without merging."""
     decisions, actions = [], []
     if state.killSwitch:
@@ -64,6 +69,10 @@ def plan_merges(prs, state, policy, merged_numbers, closed_unmerged, merged_toda
         if pr.get("draft") or pr.get("baseRef") != STAGING_BRANCH:
             decisions.append((number, "draft or not targeting staging"))
             continue
+        head_ref = pr.get("headRef") or ""
+        if head_ref.startswith(SYNC_BRANCH_PREFIX):
+            decisions.append((number, "main sync PR: a pipeline owner merges it with a merge commit (never squash)"))
+            continue
         if state.frozen and not labels & FIX_LABELS:
             decisions.append((number, "intake frozen: only staging-fix/revert PRs merge"))
             continue
@@ -78,7 +87,8 @@ def plan_merges(prs, state, policy, merged_numbers, closed_unmerged, merged_toda
             decisions.append((number, f"waiting for {where} dependency " + ", ".join(f"#{d}" for d in waiting)))
             continue
         checks = pr.get("checks") or {}
-        not_green = [c for c in required if checks.get(c) != "success"]
+        needed = list(required) + ([VERIFY_BRANCH_CHECK] if head_ref.startswith(REVERT_BRANCH_PREFIX) else [])
+        not_green = [c for c in needed if checks.get(c) != "success"]
         if not_green:
             decisions.append((number, "checks not green: " + ", ".join(not_green)))
             continue
