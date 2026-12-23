@@ -93,6 +93,30 @@
                     <CheckBox x:Name="CloseButtonStyleCheckBox" AutomationProperties.Name="CloseButtonStyleCheckBox" Content="Custom Close Button Style" Checked="CloseStyleChanged" Unchecked="CloseStyleChanged"/>
 
                     <CheckBox x:Name="RemoveActionButtonOnInvokeCheckBox" AutomationProperties.Name="RemoveActionButtonOnInvokeCheckBox" Content="Remove ActionButton on invoke"/>
+
+                    <!-- A click here opens or closes AnnouncementInfoBar first and moves focus afterwards. -->
+                    <controls:NavigationView PaneDisplayMode="Left" OpenPaneLength="200" Width="240" Height="130" HorizontalAlignment="Left"
+                        IsSettingsVisible="False" IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False"
+                        SelectionChanged="AnnouncementNavigationView_SelectionChanged">
+                        <controls:NavigationView.MenuItems>
+                            <controls:NavigationViewItem Content="Page without message"/>
+                            <controls:NavigationViewItem Content="Page with message"/>
+                            <controls:NavigationViewItem Content="Page with warning"/>
+                        </controls:NavigationView.MenuItems>
+                        <Frame x:Name="AnnouncementFrame" Navigated="AnnouncementFrame_Navigated"/>
+                    </controls:NavigationView>
+
+                    <Button Content="Message menu">
+                        <Button.Flyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem Text="Show message" Click="ShowMessageMenuItem_Click"/>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+
+                    <controls:InfoBar x:Name="AnnouncementInfoBar" AutomationProperties.Name="AnnouncementInfoBar" Title="Sync paused" Message="You are offline" Closed="AnnouncementInfoBar_Closed"/>
+
+                    <CheckBox x:Name="RemoveInfoBarWhenClosedCheckBox" AutomationProperties.Name="RemoveInfoBarWhenClosedCheckBox" Content="Remove InfoBar when closed"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Left" Margin="20,0,0,0">

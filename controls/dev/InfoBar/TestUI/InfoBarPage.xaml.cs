@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Navigation;
 
 using IconSource = Microsoft.UI.Xaml.Controls.IconSource;
 using SymbolIconSource = Microsoft.UI.Xaml.Controls.SymbolIconSource;
@@ -219,6 +220,31 @@ namespace MUXControlsTestApp
         public void OnClosed(object sender, InfoBarClosedEventArgs args)
         {
             EventListBox.Items.Add("Closed: " + args.Reason);
+        }
+
+        private void AnnouncementNavigationView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+        {
+            AnnouncementFrame.Navigate(typeof(Page), args.SelectedItemContainer.Content);
+        }
+
+        private void AnnouncementFrame_Navigated(object sender, NavigationEventArgs e)
+        {
+            AnnouncementInfoBar.IsOpen = false;
+            AnnouncementInfoBar.Severity = (string)e.Parameter == "Page with warning" ? InfoBarSeverity.Warning : InfoBarSeverity.Informational;
+            AnnouncementInfoBar.IsOpen = (string)e.Parameter != "Page without message";
+        }
+
+        private void ShowMessageMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            AnnouncementInfoBar.IsOpen = true;
+        }
+
+        private void AnnouncementInfoBar_Closed(InfoBar sender, InfoBarClosedEventArgs args)
+        {
+            if (RemoveInfoBarWhenClosedCheckBox.IsChecked.Value)
+            {
+                ((Panel)sender.Parent).Children.Remove(sender);
+            }
         }
 
         public void ClearButtonClick(object sender, object args)

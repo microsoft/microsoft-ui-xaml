@@ -176,6 +176,225 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // A screen reader stops speaking an Informational announcement when focus moves. The clicked item takes focus only
+        // after the page has opened or closed the InfoBar in Frame.Navigated, so the announcement has to wait for it.
+        [TestMethod]
+        public void AnnouncementComesAfterFocusWhenNavigationOpensInfoBar()
+        {
+            using (var setup = new TestSetupHelper("InfoBar Tests"))
+            using (var recorder = new AnnouncementAndFocusRecorder())
+            {
+                InputHelper.LeftClick(FindElement.ByName("Page with message"));
+                VerifyAnnouncedAfterFocus(recorder, OpenedAnnouncement, "Page with message");
+            }
+        }
+
+        [TestMethod]
+        public void AnnouncementComesAfterFocusWhenNavigationClosesInfoBar()
+        {
+            using (var setup = new TestSetupHelper("InfoBar Tests"))
+            using (var recorder = new AnnouncementAndFocusRecorder())
+            {
+                OpenInfoBarByNavigation(recorder);
+
+                InputHelper.LeftClick(FindElement.ByName("Page without message"));
+                VerifyAnnouncedAfterFocus(recorder, ClosedAnnouncement, "Page without message");
+            }
+        }
+
+        // Closing the menu gives focus back to its button, after the Click handler that opens the InfoBar.
+        [TestMethod]
+        public void AnnouncementComesAfterFocusWhenMenuItemOpensInfoBar()
+        {
+            using (var setup = new TestSetupHelper("InfoBar Tests"))
+            using (var recorder = new AnnouncementAndFocusRecorder())
+            {
+                InputHelper.LeftClick(FindElement.ByName("Message menu"));
+                UIObject menuItem = FindElement.ByName("Show message");
+                recorder.WaitForQuiet();
+                recorder.Clear();
+
+                InputHelper.LeftClick(menuItem);
+                VerifyAnnouncedAfterFocus(recorder, OpenedAnnouncement, "Message menu");
+            }
+        }
+
+        // The close button is hidden together with the InfoBar, so focus moves on to the next control.
+        [TestMethod]
+        public void AnnouncementComesAfterFocusWhenCloseButtonClosesInfoBar()
+        {
+            using (var setup = new TestSetupHelper("InfoBar Tests"))
+            using (var recorder = new AnnouncementAndFocusRecorder())
+            {
+                OpenInfoBarByNavigation(recorder);
+
+                InputHelper.LeftClick(FindCloseButton(FindElement.ByName<StatusBar>("AnnouncementInfoBar")));
+                VerifyAnnouncedAfterFocus(recorder, ClosedAnnouncement, "RemoveInfoBarWhenClosedCheckBox");
+            }
+        }
+
+        // The page closes the InfoBar and opens it again as a Warning in the same handler.
+        [TestMethod]
+        public void ReplacedMessageRaisesItsNotificationsInOrder()
+        {
+            using (var setup = new TestSetupHelper("InfoBar Tests"))
+            using (var recorder = new AnnouncementAndFocusRecorder())
+            {
+                OpenInfoBarByNavigation(recorder);
+
+                InputHelper.LeftClick(FindElement.ByName("Page with warning"));
+                recorder.WaitForBoth(ClosedAnnouncement, "Page with warning");
+                List<string> events = recorder.WaitForBoth(WarningAnnouncement, "Page with warning");
+                Verify.IsLessThan(events.IndexOf(ClosedAnnouncement), events.IndexOf(WarningAnnouncement),
+                    "The notifications have to keep the order of the changes: first closed, then opened. Events: " + string.Join(" | ", events));
+            }
+        }
+
+        // An InfoBar that the app removes in its Closed handler has left the window before a delayed announcement is raised.
+        [TestMethod]
+        public void ClosedAnnouncementIsRaisedWhenAppRemovesInfoBar()
+        {
+            using (var setup = new TestSetupHelper("InfoBar Tests"))
+            {
+                Check("RemoveInfoBarWhenClosedCheckBox");
+                using (var recorder = new AnnouncementAndFocusRecorder())
+                {
+                    OpenInfoBarByNavigation(recorder);
+
+                    InputHelper.LeftClick(FindElement.ByName("Page without message"));
+                    recorder.WaitForBoth(ClosedAnnouncement, "Page without message");
+                }
+            }
+        }
+
+        // The same, but the closing is the first event of this InfoBar that a client listens to.
+        [TestMethod]
+        public void ClosedAnnouncementIsRaisedWhenAppRemovesInfoBarThatWasOpenBefore()
+        {
+            using (var setup = new TestSetupHelper("InfoBar Tests"))
+            {
+                Check("RemoveInfoBarWhenClosedCheckBox");
+                InputHelper.LeftClick(FindElement.ByName("Page with message"));
+                using (var recorder = new AnnouncementAndFocusRecorder())
+                {
+                    InputHelper.LeftClick(FindElement.ByName("Page without message"));
+                    recorder.WaitForBoth(ClosedAnnouncement, "Page without message");
+                }
+            }
+        }
+
+        private const string OpenedAnnouncement = "announcement: Informational icon Sync paused You are offline";
+        private const string WarningAnnouncement = "announcement: Warning icon Sync paused You are offline";
+        private const string ClosedAnnouncement = "announcement: InfoBar dismissed";
+
+        private static void OpenInfoBarByNavigation(AnnouncementAndFocusRecorder recorder)
+        {
+            InputHelper.LeftClick(FindElement.ByName("Page with message"));
+            recorder.WaitForBoth(OpenedAnnouncement, "Page with message");
+            recorder.WaitForQuiet();
+            recorder.Clear();
+        }
+
+        private static void VerifyAnnouncedAfterFocus(AnnouncementAndFocusRecorder recorder, string announcement, string focusedName)
+        {
+            List<string> events = recorder.WaitForBoth(announcement, focusedName);
+            Verify.IsGreaterThan(events.IndexOf(announcement), events.IndexOf("focus: " + focusedName),
+                "Focus moved after the announcement, so a screen reader stops speaking it. Events: " + string.Join(" | ", events));
+        }
+
+        // Records InfoBar announcements and focus changes in the order in which a UIA client receives them.
+        private sealed class AnnouncementAndFocusRecorder :
+            UIAutomationClient.IUIAutomationNotificationEventHandler,
+            UIAutomationClient.IUIAutomationFocusChangedEventHandler,
+            IDisposable
+        {
+            private const int UIA_ProcessIdPropertyId = 30002;
+            private const int UIA_NamePropertyId = 30005;
+            private readonly int _appProcessId = TestEnvironment.Application.Process.Id;
+            private readonly UIAutomationClient.IUIAutomation5 _automation = (UIAutomationClient.IUIAutomation5)new UIAutomationClient.CUIAutomation8Class();
+            private readonly object _gate = new object();
+            private readonly List<string> _events = new List<string>();
+
+            public AnnouncementAndFocusRecorder()
+            {
+                var cacheRequest = _automation.CreateCacheRequest();
+                cacheRequest.AddProperty(UIA_ProcessIdPropertyId);
+                cacheRequest.AddProperty(UIA_NamePropertyId);
+                _automation.AddFocusChangedEventHandler(cacheRequest, this);
+                _automation.AddNotificationEventHandler(_automation.GetRootElement(), UIAutomationClient.TreeScope.TreeScope_Subtree, null, this);
+            }
+
+            public void Dispose()
+            {
+                _automation.RemoveAllEventHandlers();
+            }
+
+            public void HandleNotificationEvent(UIAutomationClient.IUIAutomationElement sender, UIAutomationClient.NotificationKind kind,
+                UIAutomationClient.NotificationProcessing processing, string displayString, string activityId)
+            {
+                if (activityId == "InfoBarOpenedActivityId" || activityId == "InfoBarClosedActivityId")
+                {
+                    lock (_gate) { _events.Add("announcement: " + displayString); }
+                }
+
+                // Do not keep the InfoBar's UIA provider alive from here. The tests that remove the InfoBar depend on that.
+                global::System.Runtime.InteropServices.Marshal.ReleaseComObject(sender);
+            }
+
+            public void HandleFocusChangedEvent(UIAutomationClient.IUIAutomationElement sender)
+            {
+                // Focus events come from the whole desktop.
+                if (sender.CachedProcessId == _appProcessId)
+                {
+                    lock (_gate) { _events.Add("focus: " + sender.CachedName); }
+                }
+            }
+
+            public void Clear()
+            {
+                lock (_gate) { _events.Clear(); }
+            }
+
+            public List<string> Events()
+            {
+                lock (_gate) { return new List<string>(_events); }
+            }
+
+            // UIA events arrive on another thread after the action.
+            public List<string> WaitForBoth(string announcement, string focusedName, int timeoutMs = 5000)
+            {
+                var stopwatch = global::System.Diagnostics.Stopwatch.StartNew();
+                List<string> events;
+                while (!(events = Events()).Contains(announcement) || !events.Contains("focus: " + focusedName))
+                {
+                    if (stopwatch.ElapsedMilliseconds >= timeoutMs)
+                    {
+                        Verify.Fail($"Expected '{announcement}' and a focus change to '{focusedName}'. Events: {string.Join(" | ", events)}");
+                    }
+                    global::System.Threading.Thread.Sleep(50);
+                }
+                return events;
+            }
+
+            // Returns once no event has arrived for quietMs, or after timeoutMs.
+            public void WaitForQuiet(int quietMs = 300, int timeoutMs = 3000)
+            {
+                var stopwatch = global::System.Diagnostics.Stopwatch.StartNew();
+                int count = Events().Count;
+                long changedAt = 0;
+                while (stopwatch.ElapsedMilliseconds - changedAt < quietMs && stopwatch.ElapsedMilliseconds < timeoutMs)
+                {
+                    global::System.Threading.Thread.Sleep(50);
+                    int current = Events().Count;
+                    if (current != count)
+                    {
+                        count = current;
+                        changedAt = stopwatch.ElapsedMilliseconds;
+                    }
+                }
+            }
+        }
+
         void VerifyIsPrettyClose(int a, int b, string message)
         {
             // Due to rounding between float and int, just make sure the values are pretty close
