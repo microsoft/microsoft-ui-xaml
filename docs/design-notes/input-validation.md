@@ -1,0 +1,99 @@
+# Input validation for {Binding}
+
+`Validation` shows on an element that the data it is bound to is not valid. It has the API and the behavior of WPF's
+`System.Windows.Controls.Validation`. The API is experimental.
+
+```xml
+<TextBox Text="{Binding Name, Mode=TwoWay}" />
+```
+
+If the source implements `INotifyDataErrorInfo` and has errors for `Name`, then `Validation.HasError` is true for the
+`TextBox`, `Validation.Errors` has the errors, and the `TextBox` gets a red outline.
+
+## API
+
+| Member | Description |
+|---|---|
+| `Validation.HasError`, `Validation.Errors` | Read-only attached properties. `Errors` is empty, never null, when there are no errors. |
+| `Validation.ErrorTemplate` | The `ControlTemplate` to show over an element with errors. Null shows nothing. |
+| `Validation.AddErrorHandler`, `RemoveErrorHandler` | Handlers for the error event, which bubbles. |
+| `Binding.ValidatesOnNotifyDataErrors` | Report `INotifyDataErrorInfo` errors. True by default. |
+| `Binding.ValidatesOnExceptions` | Report exceptions from the source property's setter. False by default. |
+| `Binding.NotifyOnValidationError` | Raise the error event. False by default. |
+| `ValidationError` | `ErrorContent`, `BindingInError` and `Exception`. |
+
+Apps can turn the feature off with `XamlChangeId.BindingValidation`. See
+[XamlOptionalChanges](../api-specs/XamlOptionalChanges/XamlOptionalChanges-Spec.md#bindingvalidation).
+
+## How it works
+
+### Which errors a binding has
+
+Each `BindingExpression` owns its errors, and `Validation.Errors` has those of all bindings of the element. A binding only
+adds and removes its own errors. The code is in `BindingExpression_Validation.cpp`. A binding has two kinds of errors:
+
+* **Data errors** come from two objects. One has the bound property, and is asked for that property's errors. The other is the
+  property's value, and is asked for errors about itself, with an empty name. The binding listens to `ErrorsChanged` of both,
+  unless it is a `OneTime` binding. For the first object the event's property name must be exactly the bound name (`Item[]`
+  for an indexer). For the second, any event counts.
+* **The update error** is from the last attempt to update the source: a value that could not be converted, or an exception from
+  the setter. It is gone after the next successful update, or when the target is updated from the source.
+
+When the data errors change, new ones are added before old ones are removed, so that replacing an error does not pass through
+a state without errors. Errors that stay keep their `ValidationError` object.
+
+The errors are reported once the target has the new value, not during the transfer. Reporting can run app code, and at that
+point the app can change the source or the binding again.
+
+A binding creates its `BindingValidationState` only when a source implements `INotifyDataErrorInfo` or an update fails. For all
+other bindings the cost is a query for that interface when the source or value changes.
+
+### Threads
+
+`ErrorsChanged` can be raised on any thread. The handler checks the property name there, and then continues on the
+binding's thread. Several events that arrive before that are handled once.
+
+### The error event
+
+It is raised synchronously, by the framework: handlers expect `Validation.Errors` to match the event, and core routed events are
+queued. The route is the element and its parents. `Handled` stops it.
+
+### The error template
+
+WPF has adorner layers. Here, `ValidationErrorVisual.cpp` uses a `LayoutTransitionElement`, as the high-visibility focus
+rectangle does:
+
+* The template is hosted by a `ContentControl` in the internal attached property `Validation.ErrorVisual`. It enters and leaves the
+  tree with the element, but apps do not see it among the element's children.
+* It is arranged with the size of the element, and measured again when only the template changes. It does not affect the
+  element's own layout.
+* It is drawn by the content of the nearest scroll viewport, popup or island. So siblings do not cover it, it scrolls and is
+  clipped with the element, and it stays below popups. WPF has its adorner layers in the same places.
+
+The template's `DataContext` is `Validation.Errors`, so `{Binding [0].ErrorContent}` is the first message.
+
+The default template is `DefaultValidationErrorTemplate` in generic.xaml. In high contrast it uses the text color and a thicker
+line.
+
+### UI Automation
+
+While an element has errors, `IsDataValidForForm` is false and `HelpText` has the messages, one per line. If the app sets one of
+these properties, clients get the app's value.
+
+### Relation to IInputValidationControl
+
+`TextBox` and a few other controls have an older, private validation feature for `{x:Bind}`. It is unchanged and independent. It stays
+private because the XAML compiler generates different code for `{x:Bind}` as soon as it can see that interface.
+
+## Differences from WPF
+
+| WPF | WinUI |
+|---|---|
+| `Validation.ErrorEvent`, `Validation.Error="..."` in markup, and `handledEventsToo` | Use `AddErrorHandler`. `RemoveErrorHandler` needs the same delegate. |
+| `AdornedElementPlaceholder` | The template gets the element's size. Use a negative margin to draw outside of it, and leave out `TargetType`. |
+| `ValidationRules`, `RuleInError`, `BindingGroup`, `IDataErrorInfo` | Not available. |
+| The message of a conversion error depends on `ValidatesOnExceptions` | It is always "Value '...' could not be converted." |
+| `ErrorContent` can be null | .NET sources: the projection of `INotifyDataErrorInfo` leaves out null errors. |
+| If `GetErrors` throws, the errors stay | The same, except for `NullReferenceException` and `ArgumentNullException`, which count as no errors. The projection throws the latter when `GetErrors` returns null. |
+| An element that is removed from the tree and added again loses the outline | The outline comes back. |
+| UI Automation clients do not get the errors | See above. |

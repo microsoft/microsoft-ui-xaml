@@ -251,6 +251,7 @@ descriptions evolve.
 | `Perf2026` | 60952725 | Breaking perf changes shipped in 2026. | Disabled |
 | `CollectionMoveNotifications` | 1503 | Adapt collection Move notifications without resetting the entire list. | Disabled |
 | `SymbolIconNoGridOptimization` | 66119899 | `SymbolIcon` adds its glyph directly instead of inside a transparent `Grid`. | Disabled |
+| `BindingValidation` | 13497 | `{Binding}` reports validation errors on the target element, as in WPF. | **Enabled** |
 
 _Spec note: The team will add new values here as future optional changes
 are introduced.  When a value is promoted to default-on it will be marked
@@ -363,6 +364,40 @@ own `Grid`.
 
 `IconNoGridOptimization` makes the same change for `FontIcon` and `BitmapIcon`
 only. It does not affect `SymbolIcon`.
+
+### BindingValidation
+
+This change is experimental and, unlike the others, **enabled by default**, because
+that is the default in WPF. To turn it off, call this before XAML initialization:
+
+```csharp
+XamlOptionalChanges.DisableChange(XamlChangeId.BindingValidation);
+```
+
+With the change enabled, a `{Binding}` reports these errors through the attached
+properties `Validation.HasError` and `Validation.Errors`, and shows
+`Validation.ErrorTemplate`, by default a red outline, over the target element:
+
+* errors from a source that implements `INotifyDataErrorInfo`, unless the binding
+  sets `ValidatesOnNotifyDataErrors` to false;
+* input that cannot be converted to the type of the source property;
+* exceptions from the setter of the source property, if the binding sets
+  `ValidatesOnExceptions` to true.
+
+UI Automation clients can also read the errors. Existing apps can notice the
+change when a source already implements `INotifyDataErrorInfo`, or when users can
+enter text that cannot be converted.
+
+With the change disabled, none of this happens, not even for bindings that set
+the properties above explicitly. The properties keep the values that the app sets.
+`Validation.HasError` is always false and `Validation.Errors` is always empty.
+
+`{x:Bind}` is not affected. The name `BindingValidation` is only in the metadata of
+experimental releases. In other releases the change can be disabled with its value:
+
+```csharp
+XamlOptionalChanges.DisableChange((XamlChangeId)13497);
+```
 
 ## XamlOptionalChanges class
 
