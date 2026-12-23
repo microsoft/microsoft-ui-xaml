@@ -30,6 +30,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"With an ItemTemplateSelector every realized container shows the template the selector chose for its item, including app-supplied containers and containers recycled across templates.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ListViewTemplateRootContainersStayWithTheirTemplate)
+            TEST_METHOD_PROPERTY(L"Description", L"ListView: when the selected templates are rooted in a ListViewItem, jumping between items of different templates never shows an item in a container built from another template (GitHub #2121).")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GridViewTemplateRootContainersStayWithTheirTemplate)
+            TEST_METHOD_PROPERTY(L"Description", L"GridView: when the selected templates are rooted in a GridViewItem, jumping between items of different templates never shows an item in a container built from another template (GitHub #2121).")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TemplateRootContainersStayWithTheirTemplateAfterReset)
+            TEST_METHOD_PROPERTY(L"Description", L"Replacing a long list of A items with a short list of B items (template roots are ListViewItems) gives every B item a B container (GitHub #2121).")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MixedTemplateRootAndPlainTemplatesKeepTheirContainers)
+            TEST_METHOD_PROPERTY(L"Description", L"With one ListViewItem-rooted and one plain template, items of each template keep the right container and content while recycling (GitHub #2121).")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TemplateRootContainersForManyTemplatesStayBounded)
+            TEST_METHOD_PROPERTY(L"Description", L"A selector that returns a new ListViewItem-rooted template on every call does not make the panel keep an unbounded number of recycled containers.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(HorizontalItemsStackPanelWithoutScrollViewerArrangesAllItems)
             TEST_METHOD_PROPERTY(L"Description", L"A horizontal ItemsStackPanel in an ItemsControl without a ScrollViewer realizes and arranges every item left to right; in a Popup (no ScrollViewer ancestor) its containers fill the panel's height.")
         END_TEST_METHOD()
