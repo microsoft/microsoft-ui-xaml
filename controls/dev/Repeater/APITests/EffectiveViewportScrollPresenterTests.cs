@@ -1972,6 +1972,124 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             }
         }
 
+        // Scenario: a layout cycle has ended and nothing moves anymore. Then the app changes the cache length, the layout, or the item
+        //           template, or the layout origin moves for another reason.
+        // Expected: the repeater builds its cache after a change of the app, and items that get visible become scroll anchor candidates.
+        // A failure means: the repeater does not leave the state in which it ended the cycle.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that the repeater reacts to changes after it has ended a layout cycle.")]
+        public void RepeaterReactsToChangesAfterLayoutCycle()
+        {
+            const int itemCount = 200;
+            const double itemHeight = 20.0;
+            const double firstItemTop = -500.0;
+
+            foreach (string change in new[] { "cache length", "layout", "item template", "layout origin" })
+            {
+                // Like an estimated item size: the origin that one item causes moves this item out of the window.
+                Func<double, double> getOrigin = windowTop => windowTop >= -10.0 ? -40.0 : 0.0;
+                double origin = 0.0;
+                double windowHeight = 0.0;
+                ItemsRepeater repeater = null;
+                MockVirtualizingLayout layout = null;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var realizedItems = new List<int>();
+                    layout = new MockVirtualizingLayout
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            realizedItems.Clear();
+                            Rect window = context.RealizationRect;
+                            if (window.Height > 0)
+                            {
+                                windowHeight = window.Height;
+                                for (int i = 0; i < context.ItemCount; i++)
+                                {
+                                    double top = firstItemTop + i * itemHeight;
+                                    if (top < window.Bottom && top + itemHeight > window.Top)
+                                    {
+                                        context.GetOrCreateElementAt(i).Measure(new Size(200, itemHeight));
+                                        realizedItems.Add(i);
+                                    }
+                                }
+                                origin = getOrigin(window.Top);
+                                context.LayoutOrigin = new Point(0, origin);
+                            }
+                            return new Size(200, 900);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) =>
+                        {
+                            foreach (int i in realizedItems)
+                            {
+                                context.GetOrCreateElementAt(i).Arrange(new Rect(0, firstItemTop + i * itemHeight - origin, 200, itemHeight));
+                            }
+                            return finalSize;
+                        },
+                    };
+                    repeater = new ItemsRepeater
+                    {
+                        HorizontalCacheLength = 0,
+                        VerticalCacheLength = change == "cache length" ? 0 : 2,
+                        Layout = layout,
+                        ItemsSource = Enumerable.Range(0, itemCount).Select(i => $"Item {i}").ToList(),
+                    };
+                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = repeater };
+                    Content.UpdateLayout();
+                });
+                WaitForQueuedMeasures();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsLessThan(windowHeight, 400.0, $"Precondition: the repeater has ended a cycle and waits with its cache ({change}).");
+                    getOrigin = _ => change == "layout origin" ? -100.0 : 0.0;
+                    switch (change)
+                    {
+                        case "cache length":
+                            repeater.VerticalCacheLength = 2;
+                            break;
+                        case "layout":
+                            layout.InvalidateMeasure();
+                            break;
+                        case "item template":
+                            repeater.ItemTemplate = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock/></DataTemplate>");
+                            break;
+                        default:
+                            repeater.InvalidateMeasure();
+                            break;
+                    }
+                });
+                WaitForQueuedMeasures();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    if (change == "layout origin")
+                    {
+                        var otherItems = Enumerable.Range(0, itemCount).Where(i =>
+                        {
+                            double top = firstItemTop + i * itemHeight;
+                            return top < origin + 300.0 && top + itemHeight > origin && repeater.TryGetElement(i)?.CanBeScrollAnchor != true;
+                        });
+                        Verify.AreEqual("", string.Join(", ", otherItems), "All visible items should be scroll anchor candidates.");
+                    }
+                    else
+                    {
+                        Verify.AreEqual(900.0, windowHeight, $"The repeater should build its cache again ({change}).");
+                    }
+                });
+            }
+
+            // The cache grows by 40 on each side per measure.
+            void WaitForQueuedMeasures()
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    IdleSynchronizer.Wait();
+                }
+            }
+        }
+
         [TestMethod]
         [TestProperty("Description", "Verifies removing the first item at VerticalOffset 0 still triggers the follow-up measure pass to fill the viewport.")]
         public void RemovingFirstItemAtTopOfScrollPresenterStillFillsViewport()

@@ -701,6 +701,7 @@ void ItemsRepeater::OnItemTemplateChanged(const winrt::IElementFactory& oldValue
         throw winrt::hresult_invalid_argument(L"ItemTemplate");
     }
 
+    m_viewportManager.ResetLastUnfulfilledViewportShift();
     InvalidateMeasure();
 }
 
@@ -864,6 +865,7 @@ void ItemsRepeater::InvalidateMeasureForLayout(winrt::Layout const&, winrt::IIns
         m_layoutRoundFactor = 0.0;
     }
 
+    m_viewportManager.ResetLastUnfulfilledViewportShift();
     InvalidateMeasure();
 }
 

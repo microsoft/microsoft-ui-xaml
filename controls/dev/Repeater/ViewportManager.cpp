@@ -132,6 +132,7 @@ void ViewportManager::HorizontalCacheLength(double value)
     {
         ValidateCacheLength(value);
         m_maximumHorizontalCacheLength = value;
+        ResetLastUnfulfilledViewportShift();
         ResetCacheBuffer();
     }
 }
@@ -142,6 +143,7 @@ void ViewportManager::VerticalCacheLength(double value)
     {
         ValidateCacheLength(value);
         m_maximumVerticalCacheLength = value;
+        ResetLastUnfulfilledViewportShift();
         ResetCacheBuffer();
     }
 }
@@ -711,8 +713,7 @@ void ViewportManager::OnOwnerArranged()
         // Bug 17411076: EffectiveViewport: registering for effective viewport in arrange should invalidate viewport
         // EnsureScroller();
 
-        // After a layout cycle, wait until the viewport moves. Background work would only measure the same layout again.
-        if (HasScroller() && !m_isEndingLayoutCycle)
+        if (HasScroller())
         {
             // A side of the cache buffer that reaches past the layout extent realizes nothing more, for example
             // sideways in a vertical list as wide as its viewport, or below a list that fits in it. Grow each side only
@@ -730,9 +731,10 @@ void ViewportManager::OnOwnerArranged()
             const double usefulHorizontalCacheBufferPerSide = std::max(0.0, std::min(maximumHorizontalCacheBufferPerSide, horizontalExtentReach));
             const double usefulVerticalCacheBufferPerSide = std::max(0.0, std::min(maximumVerticalCacheBufferPerSide, verticalExtentReach));
 
-            const bool continueBuildingCache =
-                m_horizontalCacheBufferPerSide < usefulHorizontalCacheBufferPerSide ||
-                m_verticalCacheBufferPerSide < usefulVerticalCacheBufferPerSide;
+            // After a layout cycle, wait with the cache until something changes. A measure with another window could begin the cycle again.
+            const bool continueBuildingCache = !m_isEndingLayoutCycle &&
+                (m_horizontalCacheBufferPerSide < usefulHorizontalCacheBufferPerSide ||
+                 m_verticalCacheBufferPerSide < usefulVerticalCacheBufferPerSide);
 
             if (continueBuildingCache)
             {
@@ -759,7 +761,7 @@ void ViewportManager::OnOwnerArranged()
                     RegisterCacheBuildWork();
                 }
             }
-            else
+            else if (!m_isEndingLayoutCycle)
             {
                 m_anchorRegistrationPasses = 0;
             }
