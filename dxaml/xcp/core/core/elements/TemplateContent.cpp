@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cwctype>
+#include <iterator>
 #include <string_view>
 
 #undef max
@@ -107,13 +108,42 @@ bool CTemplateContent::IsFromWinUIThemeFile() const
         return false;
     }
 
+    // Compare the whole address. An app or a library can have a folder with the same name, but not at the root of the resources.
     // XamlControlsResources uses ms-appx:///, and the default styles can also be loaded through ms-resource:///Files/.
-    constexpr std::wstring_view themeFolder = L"/Microsoft.UI.Xaml/Themes/";
+    static constexpr std::wstring_view themeFolders[] =
+    {
+        L"ms-appx:///Microsoft.UI.Xaml/Themes/",
+        L"ms-resource:///Files/Microsoft.UI.Xaml/Themes/",
+    };
+    static constexpr std::wstring_view themeFiles[] =
+    {
+        L"themeresources.xaml",
+        L"themeresources_perf2026.xaml",
+        L"generic.xaml",
+        L"generic_perf2026.xaml",
+    };
+
+    const auto equalsIgnoringCase = [](std::wstring_view left, std::wstring_view right)
+    {
+        return std::equal(
+            left.begin(), left.end(),
+            right.begin(), right.end(),
+            [](wchar_t leftChar, wchar_t rightChar) { return std::towlower(leftChar) == std::towlower(rightChar); });
+    };
+
     const std::wstring_view sourceView(source.GetBuffer(), source.GetCount());
-    return std::search(
-        sourceView.begin(), sourceView.end(),
-        themeFolder.begin(), themeFolder.end(),
-        [](wchar_t left, wchar_t right) { return std::towlower(left) == std::towlower(right); }) != sourceView.end();
+    for (const auto& folder : themeFolders)
+    {
+        if (equalsIgnoringCase(sourceView.substr(0, folder.size()), folder))
+        {
+            const auto fileName = sourceView.substr(folder.size());
+            return std::any_of(
+                std::begin(themeFiles), std::end(themeFiles),
+                [&](std::wstring_view themeFile) { return equalsIgnoringCase(fileName, themeFile); });
+        }
+    }
+
+    return false;
 }
 
 _Check_return_ HRESULT

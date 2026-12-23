@@ -623,6 +623,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         const long long customCloseTime = measureShortestClose();
         LOG_OUTPUT(L"Custom template with theme fades: closed in %lld ms.", customCloseTime);
         VERIFY_IS_LESS_THAN(stockCloseTime + 50, customCloseTime);
+
+        LOG_OUTPUT(L"App dictionary in a folder and file named like WinUI's own: its template is custom too, so it still fades.");
+        RunOnUIThread([&]()
+        {
+            auto appDictionary = ref new xaml::ResourceDictionary();
+            appDictionary->Source = ref new ::Windows::Foundation::Uri(
+                L"ms-appx:///resources/native/controls/tooltip/Microsoft.UI.Xaml/Themes/themeresources.xaml");
+            scene.toolTip->ClearValue(xaml_controls::Control::TemplateProperty);
+            scene.toolTip->Style = safe_cast<xaml::Style^>(appDictionary->Lookup(L"AppToolTipStyle"));
+        });
+        const long long appDictionaryCloseTime = measureShortestClose();
+        LOG_OUTPUT(L"App dictionary in a matching folder: closed in %lld ms.", appDictionaryCloseTime);
+        VERIFY_IS_LESS_THAN(stockCloseTime + 50, appDictionaryCloseTime);
     }
 
     void ToolTipServiceCoverageIntegrationTests::VerifyToolTipRegistrationFollowsOwnerReentryAndReplacement()
