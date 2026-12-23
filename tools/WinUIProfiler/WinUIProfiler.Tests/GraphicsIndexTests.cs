@@ -1473,16 +1473,23 @@ internal static class GraphicsIndexTests
         // A free and the reuse of its handle at one timestamp: the free ends the earlier allocation, read in either order.
         Expect(Write(Target, 33, 15, 3_000) && !Write(SystemProcess, 34, 15, 3_000) && Write(SystemProcess, 34, 15, 3_100),
             "At one timestamp a free must end the earlier allocation, not the one that reuses its handle.");
+        // The target's allocations of handle 17 live 3200-3300 and 3350-3375, another process's 3400-3500; its Start and
+        // free are read before the target's later allocation and free.
+        Expect(Write(Target, 33, 17, 3_200) && !Write(Other, 33, 17, 3_400) && Write(SystemProcess, 34, 17, 3_300) &&
+            Write(Target, 33, 17, 3_350) && !Write(SystemProcess, 34, 17, 3_500) && Write(SystemProcess, 34, 17, 3_375),
+            "Another process's Start must bound a target allocation read after it, once the allocation before was freed.");
         WithRecording(stored, connection =>
         {
-            Expect(Count(connection, "GraphicsObjects", "Kind = 'AdapterAllocation'") == 7 &&
+            Expect(Count(connection, "GraphicsObjects", "Kind = 'AdapterAllocation'") == 9 &&
                 Count(connection, "GraphicsObjects", $"Handle = '{Hex(3)}' AND StartQpc = 100 AND StopQpc = 200") == 1 &&
                 Count(connection, "GraphicsObjects", $"Handle = '{Hex(3)}' AND StartQpc = 300 AND StopQpc = 400") == 1 &&
                 Count(connection, "GraphicsObjects", $"Handle = '{Hex(5)}' AND StartQpc = 500 AND StopQpc = 600") == 1 &&
                 Count(connection, "GraphicsObjects", $"Handle = '{Hex(11)}' AND StartQpc = 1100 AND StopQpc = 1200") == 1 &&
                 Count(connection, "GraphicsObjects", $"Handle = '{Hex(13)}' AND StartQpc = 1600 AND StopQpc = 1800") == 1 &&
                 Count(connection, "GraphicsObjects", $"Handle = '{Hex(13)}' AND StartQpc = 1500 AND StopQpc = 1550") == 1 &&
-                Count(connection, "GraphicsObjects", $"Handle = '{Hex(15)}' AND StartQpc = 3000 AND StopQpc = 3100") == 1,
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(15)}' AND StartQpc = 3000 AND StopQpc = 3100") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(17)}' AND StartQpc = 3200 AND StopQpc = 3300") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(17)}' AND StartQpc = 3350 AND StopQpc = 3375") == 1,
                 "Out-of-order frees must close the allocation the handle held at their timestamps.");
         });
 
@@ -1546,6 +1553,11 @@ internal static class GraphicsIndexTests
             Route(owners, Target, 33, 9, 1_100, group).SequenceEqual([Target]) &&
             Route(owners, SystemProcess, 34, 9, 1_200, group).SequenceEqual([Target, Other]),
             "A rundown at the timestamp of the Start it reports must still share the allocation.");
+        // A rundown read before the earlier Start of the allocation it reports.
+        Expect(Route(owners, Other, 35, 11, 1_400, group).SequenceEqual([Other]) &&
+            Route(owners, Target, 33, 11, 1_300, group).SequenceEqual([Target]) &&
+            Route(owners, SystemProcess, 34, 11, 1_500, group).SequenceEqual([Target, Other]),
+            "A rundown read before the Start of the allocation it reports must still share it.");
 
         var single = new XamlEventSubscription.GpuAllocationOwners();
         Expect(Route(single, Target, 33, 3, 100, [Target]).SequenceEqual([Target]) &&
