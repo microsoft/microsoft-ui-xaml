@@ -280,6 +280,7 @@
     <ClInclude Include="scrollviewer\ScrollViewerSnapPointsCoverageIntegrationTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerTemplatePartsIntegrationTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerViewChangeContractIntegrationTests.h" />
+    <ClInclude Include="scrollviewer\ScrollViewerWpfParityIntegrationTests.h" />
     <ClInclude Include="semanticzoom\SemanticZoomIntegrationTests.h" />
     <ClInclude Include="semanticzoom\SemanticZoomViewChangeIntegrationTests.h" />
     <ClInclude Include="slider\SliderAutomationIntegrationTests.h" />
@@ -509,6 +510,7 @@
     <ClCompile Include="scrollviewer\ScrollViewerSnapPointsCoverageIntegrationTests.cpp" />
     <ClCompile Include="scrollviewer\ScrollViewerTemplatePartsIntegrationTests.cpp" />
     <ClCompile Include="scrollviewer\ScrollViewerViewChangeContractIntegrationTests.cpp" />
+    <ClCompile Include="scrollviewer\ScrollViewerWpfParityIntegrationTests.cpp" />
     <ClCompile Include="semanticzoom\SemanticZoomIntegrationTests.cpp" />
     <ClCompile Include="semanticzoom\SemanticZoomViewChangeIntegrationTests.cpp" />
     <ClCompile Include="slider\SliderIntegrationTests.cpp" />

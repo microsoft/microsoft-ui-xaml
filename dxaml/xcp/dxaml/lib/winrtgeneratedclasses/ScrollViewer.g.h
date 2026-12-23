@@ -12,8 +12,39 @@
 #pragma once
 
 #include "ScrollContentControl.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __ScrollViewer_GUID "71d529d6-3a4e-4a1f-8b40-6f1e6cdce52c"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IScrollViewerFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IScrollViewerFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(LineDown)() override { return This()->LineDown(); }
+        IFACEMETHOD(LineLeft)() override { return This()->LineLeft(); }
+        IFACEMETHOD(LineRight)() override { return This()->LineRight(); }
+        IFACEMETHOD(LineUp)() override { return This()->LineUp(); }
+        IFACEMETHOD(PageDown)() override { return This()->PageDown(); }
+        IFACEMETHOD(PageLeft)() override { return This()->PageLeft(); }
+        IFACEMETHOD(PageRight)() override { return This()->PageRight(); }
+        IFACEMETHOD(PageUp)() override { return This()->PageUp(); }
+        IFACEMETHOD(ScrollToBottom)() override { return This()->ScrollToBottom(); }
+        IFACEMETHOD(ScrollToEnd)() override { return This()->ScrollToEnd(); }
+        IFACEMETHOD(ScrollToHome)() override { return This()->ScrollToHome(); }
+        IFACEMETHOD(ScrollToLeftEnd)() override { return This()->ScrollToLeftEnd(); }
+        IFACEMETHOD(ScrollToRightEnd)() override { return This()->ScrollToRightEnd(); }
+        IFACEMETHOD(ScrollToTop)() override { return This()->ScrollToTop(); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -25,6 +56,9 @@ namespace DirectUI
         , public ABI::Microsoft::UI::Xaml::Controls::IScrollViewer
         , public ABI::Microsoft::UI::Xaml::Controls::IScrollAnchorProvider
         , public ABI::Microsoft::UI::Xaml::Controls::IScrollViewerPrivate
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IScrollViewerFeature_ExperimentalApi, ScrollViewerGenerated >
+#endif
     {
         friend class DirectUI::ScrollViewer;
 
@@ -34,6 +68,9 @@ namespace DirectUI
             INTERFACE_ENTRY(ScrollViewerGenerated, ABI::Microsoft::UI::Xaml::Controls::IScrollViewer)
             INTERFACE_ENTRY(ScrollViewerGenerated, ABI::Microsoft::UI::Xaml::Controls::IScrollAnchorProvider)
             INTERFACE_ENTRY(ScrollViewerGenerated, ABI::Microsoft::UI::Xaml::Controls::IScrollViewerPrivate)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(ScrollViewerGenerated, ABI::Microsoft::UI::Xaml::Controls::IScrollViewerFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(ScrollViewerGenerated, DirectUI::ScrollContentControl)
 
     public:
@@ -168,8 +205,50 @@ namespace DirectUI
         IFACEMETHOD(DisableOverpan)() override;
         IFACEMETHOD(EnableOverpan)() override;
         IFACEMETHOD(InvalidateScrollInfo)() override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE LineDown();
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE LineLeft();
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE LineRight();
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE LineUp();
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE PageDown();
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE PageLeft();
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE PageRight();
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE PageUp();
+#endif
         IFACEMETHOD(RegisterAnchorCandidate)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement) override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE ScrollToBottom();
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE ScrollToEnd();
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE ScrollToHome();
+#endif
         IFACEMETHOD(ScrollToHorizontalOffset)(DOUBLE offset) override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE ScrollToLeftEnd();
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE ScrollToRightEnd();
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE ScrollToTop();
+#endif
         IFACEMETHOD(ScrollToVerticalOffset)(DOUBLE offset) override;
         IFACEMETHOD(SetIsNearVerticalAlignmentForced)(BOOLEAN enabled) override;
         IFACEMETHOD(UnregisterAnchorCandidate)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement) override;
