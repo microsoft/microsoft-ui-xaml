@@ -54,22 +54,32 @@ internal static class XamlEventSubscription
     // process that frees the allocation, which is seldom the one that created it: when a process releases an allocation
     // the GPU may still be using, the kernel frees it later on a System thread, and DWM frees an allocation shared with
     // it when it lets go of it. Such a Stop names System (4) or DWM in hProcessId, as its event header does. So this
-    // keeps the identity of each allocation a target created (Start) or reported in rundown (DCStart) until its Stop,
-    // and gives that Stop to the target, whichever process wrote it. A Stop of an allocation no target owns keeps the
-    // process it names. Handles are reused once freed, so another process's Start of an identity a target still owns
-    // ends the target's ownership, as GraphicsIndex ends the lifetime; its DCStart doesn't, as it may report the same
-    // allocation. A Stop delivered before its allocation's Start, as a live session can deliver the kernel's buffers
-    // out of time order, isn't matched. Not thread-safe: TraceEvent calls it on the thread that reads the events.
+    // keeps, for each identity, the generations of it a target created (Start) or reported in rundown (DCStart), with
+    // their start times, and gives a Stop to the generation live at the Stop's timestamp: the latest that started at or
+    // before it. A target's generation gets the Stop whichever process wrote it; otherwise the Stop keeps the process it
+    // names. Handles are reused once freed, so another process's Start of the identity after a target's generation
+    // starts a generation of its own, which bounds the target's; its DCStart doesn't, as it may report the same
+    // allocation. Matching by time keeps working when a live session, which gets the kernel's buffers out of time order,
+    // reads a Stop after the Start of the next generation of its handle. A Stop read before its own generation's Start
+    // isn't matched. Each identity keeps at most MaxGenerations, so lost Stops can't grow it without bound.
+    // Not thread-safe: TraceEvent calls it on the thread that reads the events.
     internal sealed class GpuAllocationOwners
     {
-        private readonly Dictionary<(bool Device, ulong Handle, ulong Qualifier), int> owners = [];
+        internal const int MaxGenerations = 8;
 
-        internal int Count => owners.Count;
+        // Owner is null for another process's generation. The first generation of an identity is always a target's
+        // that hasn't stopped: a stopped one, or another process's, bounds nothing earlier, and no Stop can go to it.
+        private record struct Generation(long StartQpc, int? Owner, bool Stopped);
 
-        // The process an allocation event (33-38) belongs to, or null when it names none. processId is the process it
-        // names (hProcessId), and target whether that process's allocations are kept. handle and qualifier are the
+        private readonly Dictionary<(bool Device, ulong Handle, ulong Qualifier), List<Generation>> generations = [];
+
+        // The identities with a target's generation that hasn't stopped.
+        internal int Count => generations.Count;
+
+        // The process an allocation event (33-38) at qpc belongs to, or null when it names none. processId is the process
+        // it names (hProcessId), and target whether that process's allocations are kept. handle and qualifier are the
         // values of AllocationIdentityFields; an event without a handle is not matched, as GraphicsIndex doesn't key it.
-        internal int? Owner(int eventId, int? processId, bool target, ulong handle, ulong qualifier)
+        internal int? Owner(int eventId, int? processId, bool target, ulong handle, ulong qualifier, long qpc)
         {
             if (handle == 0)
             {
@@ -77,21 +87,81 @@ internal static class XamlEventSubscription
             }
 
             var identity = (eventId >= 36, handle, qualifier);
-            if (eventId is 34 or 37)
+            generations.TryGetValue(identity, out var known);
+            var live = known is null ? -1 : Live(known, qpc);
+            switch (eventId)
             {
-                return owners.Remove(identity, out var owner) ? owner : processId;
-            }
+                case 34 or 37:
+                    if (live < 0 || known![live].Stopped)
+                    {
+                        return processId;
+                    }
 
-            if (target && processId is { } creator)
-            {
-                owners[identity] = creator;
-            }
-            else if (eventId is 33 or 36)
-            {
-                owners.Remove(identity);
+                    var owner = known[live].Owner;
+                    known[live] = known[live] with { Stopped = true };
+                    Prune(identity, known);
+                    return owner ?? processId;
+                case 33 or 36 when target && processId is { } creator:
+                    Add(identity, known, new(qpc, creator, false), live);
+                    break;
+                case 35 or 38 when target && processId is { } reporter:
+                    // Rundown reports an allocation that already exists: the generation the target owns then, if any.
+                    if (live < 0 || known![live] is not { Stopped: false } current || current.Owner != reporter)
+                    {
+                        Add(identity, known, new(qpc, reporter, false), live);
+                    }
+
+                    break;
+                case 33 or 36 when live >= 0:
+                    Add(identity, known, new(qpc, null, false), live);
+                    break;
             }
 
             return processId;
+        }
+
+        // The index of the latest generation that started at or before qpc, or -1.
+        private static int Live(List<Generation> known, long qpc)
+        {
+            var index = known.Count - 1;
+            while (index >= 0 && known[index].StartQpc > qpc)
+            {
+                index--;
+            }
+
+            return index;
+        }
+
+        private void Add((bool, ulong, ulong) identity, List<Generation>? known, Generation generation, int live)
+        {
+            if (known is null)
+            {
+                generations[identity] = [generation];
+                return;
+            }
+
+            known.Insert(live + 1, generation);
+            if (known.Count > MaxGenerations)
+            {
+                known.RemoveAt(0);
+            }
+
+            Prune(identity, known);
+        }
+
+        private void Prune((bool, ulong, ulong) identity, List<Generation> known)
+        {
+            var leading = 0;
+            while (leading < known.Count && (known[leading].Stopped || known[leading].Owner is null))
+            {
+                leading++;
+            }
+
+            known.RemoveRange(0, leading);
+            if (known.Count == 0)
+            {
+                generations.Remove(identity);
+            }
         }
     }
 
@@ -201,7 +271,7 @@ internal static class XamlEventSubscription
                 {
                     var (handle, qualifier) = AllocationIdentityFields(eventId);
                     owner = allocations.Owner(eventId, owner, owner is { } named && IsTarget(named, data),
-                        PayloadHandle(data, handle), PayloadHandle(data, qualifier));
+                        PayloadHandle(data, handle), PayloadHandle(data, qualifier), TimestampQpc(data));
                 }
 
                 if (owner is { } process && (processId is null || process == processId))
@@ -363,11 +433,14 @@ internal static class XamlEventSubscription
         }
     }
 
+    // The raw QPC timestamp is the clock shared by live sessions and .etl files.
+#pragma warning disable CS0618
+    private static long TimestampQpc(TraceEvent data) => data.TimeStampQPC;
+#pragma warning restore CS0618
+
     internal static ProfilerEvent Capture(TraceEvent data, XamlProvider provider, MarkerProvider? marker, int processId)
     {
-#pragma warning disable CS0618 // The raw QPC timestamp is the clock shared by live sessions and .etl files.
-        var timestampQpc = data.TimeStampQPC;
-#pragma warning restore CS0618
+        var timestampQpc = TimestampQpc(data);
         return new(timestampQpc, data.TimeStampRelativeMSec, processId, data.ThreadID, provider,
             (int)data.Channel == TraceLoggingChannel, data.EventName, (int)data.Opcode, CopyFields(data, provider), marker,
             (int)data.ID, data.Version);

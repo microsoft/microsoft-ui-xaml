@@ -301,8 +301,8 @@ named graphics resources, untracked versus observed lifetimes, four-group
 classification, missing captures and full-range 64-bit graphics comparisons.
 They also run the Copilot plugin server's checks (see Copilot plugin below).
 DirectX checks cover device/resource event selection, allocation ownership
-(including frees written by System or DWM), process isolation, original ETW
-IDs/versions, and lossless 64-bit handles in
+(including frees written by System or DWM, and late frees after handle reuse),
+process isolation, original ETW IDs/versions, and lossless 64-bit handles in
 stored payloads and readable JSON. Processed-index checks cover lifetimes,
 rundown and missing endpoints, correlations in either observation order,
 multiple allocations, handle reuse, delayed observations, ambiguous/changed
@@ -824,20 +824,24 @@ it in the process that frees the allocation, which is seldom the one that
 created it. When an app releases an allocation the GPU may still be using, the
 kernel frees it later on a System thread, and DWM frees an allocation it shares
 with the app, so the Stop's `hProcessId` and header name System (4) or DWM. So
-the profiler keeps the identity of each allocation the target creates or
-reports in rundown (`hVidMmGlobalAlloc` and `pDxgAdapter` for an
+the profiler keeps each allocation the target creates or reports in rundown,
+by its identity (`hVidMmGlobalAlloc` and `pDxgAdapter` for an
 `AdapterAllocation`, `hVidMmAlloc` and `hDevice` for a `DeviceAllocation`, as
-`GraphicsObjects` keys them) until its Stop, and records that Stop as the
+`GraphicsObjects` keys them) and start time, and records its Stop as the
 target's, whichever process wrote it, which closes the allocation's lifetime.
 The stored event keeps its `hProcessId` and thread ID, which name the process
-and thread that freed it. A Stop another process writes for an allocation the
-target doesn't own (never created, or already freed) is not recorded; the
-target's own Stops are, as before. Another process's Start of an identity the
-target still owns ends the target's ownership, as handles are
-reused. This applies to live sessions, `record` from an `.etl` and Recorded
-trace mode. A live session gets the kernel's buffers out of time order: a Stop
+and thread that freed it. Handles are reused once freed, so a Stop goes to the
+allocation of its identity that was live at the Stop's timestamp: the latest
+that started at or before it, the target's or, when another process reused the
+handle, that process's. A Stop another process writes for an allocation the
+target never had, already freed, or whose handle another process reused, is
+not recorded; the target's own Stops are, as before. This applies to live
+sessions, `record` from an `.etl` and Recorded trace mode. A live session gets
+the kernel's buffers out of time order: a Stop it reads after the next
+allocation of its handle started still goes to its own allocation, but a Stop
 it reads before its allocation's Start is not matched, and that lifetime keeps
-`StopKnown` false in `GraphicsLifetimes`.
+`StopKnown` false in `GraphicsLifetimes`. At most 8 allocations of one identity
+whose Stops weren't seen are kept; older ones are dropped.
 
 The focus events also come from Windows, for every process with windows. They
 are matched to the process by the event header, and only start the Frames
