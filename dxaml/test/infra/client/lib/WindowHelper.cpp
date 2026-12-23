@@ -759,20 +759,6 @@ HRESULT WindowHelper::ResetWindowContentAndScaleWaitForIdle(float scale)
             RpcClientEnsureConnected();
             LogThrow_IfFailed(RpcResetInputInjection());
         }
-
-        // Run a second GC + release-queue drain after teardown completes:
-        //  - Dispatcher callbacks (e.g. UIExecutor.Execute's AgileDispatcherQueueHandler) consume one
-        //    GC/finalization pass before unrooting captured XAML RCWs, which themselves can need two
-        //    GC passes for CsWinRT ReferenceTracker cleanup.
-        //  - Native peers destroyed in the first CleanupReleaseQueue() (or connected animations
-        //    canceled above) can release managed CCWs that unroot additional XAML peers.
-        // Without draining these here, a subsequent PerFrameCallback() GC (such as
-        // TriggerCollectionForOrphanedObjects) can queue them right before VerifyTestCleanup().
-        LogThrow_IfFailed( GCCollect() );
-
-        RunOnUIThread([] () {
-            GetTestHooks()->CleanupReleaseQueue();
-        });
     }
     COM_END
 }
