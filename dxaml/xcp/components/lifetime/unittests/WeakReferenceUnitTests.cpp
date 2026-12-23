@@ -232,6 +232,27 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
         VERIFY_IS_TRUE(destroyed, L"The source is destroyed when a failed Resolve gives back its last reference.");
     }
 
+    void WeakReferenceUnitTests::Test_WeakReferenceFailedResolveKeepsRefCountsWhenAggregated()
+    {
+        auto outer = Make<RCWithWeakReference>();
+        ComPtr<RCWithWeakReference> secondOwner = outer;
+
+        RCWithWeakReference* inner = nullptr;
+        THROW_IF_FAILED(ctl::ComObject<RCWithWeakReference>::CreateInstance(outer.Get(), &inner));
+
+        ComPtr<IWeakReference> weakReference;
+        VERIFY_SUCCEEDED(inner->GetWeakReference(&weakReference));
+
+        ComPtr<IInspectable> resolved;
+        VERIFY_ARE_EQUAL(E_NOINTERFACE, weakReference->Resolve(__uuidof(IStream), &resolved));
+
+        VERIFY_ARE_EQUAL(1UL, static_cast<ctl::ComBase*>(inner)->GetRefCount(), L"A failed Resolve must not keep a reference to the inner object.");
+        VERIFY_ARE_EQUAL(2UL, static_cast<ctl::ComBase*>(outer.Get())->GetRefCount(), L"A failed Resolve must not release the outer object.");
+
+        // Release would go to the outer object.
+        inner->ReleaseDirect();
+    }
+
     void WeakReferenceUnitTests::Test_WeakReferenceParallelAddReference()
     {
         const int totalThreadCount = 25;
