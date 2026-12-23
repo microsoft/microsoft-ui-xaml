@@ -217,6 +217,59 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+#if MUX_PRERELEASE
+        // Scenario: connect an acrylic brush, toggle noise off and on, and rebuild the effect with noise disabled.
+        // Expected: the noise opacity changes in place, and a rebuilt effect retains the disabled state.
+        [TestMethod]
+        public void IsNoiseEnabledUpdatesConnectedAcrylicBrush()
+        {
+            using var acrylicEnvironment = EnsureAcrylicEnvironment();
+            AcrylicBrush brush = null;
+            MaterialSetupHelper materialSetup = null;
+            RunOnUIThread.Execute(() =>
+            {
+                materialSetup = new MaterialSetupHelper(ignoreAreEffectsFast: true, simulateDisabledByPolicy: false);
+                brush = new AcrylicBrush { TintColor = OpaqueTint, TintOpacity = 0.6, FallbackColor = InitialFallback };
+            });
+
+            try
+            {
+                var api = ConnectAcrylicBrush(brush);
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(api.IsUsingAcrylicBrush, "Precondition: the acrylic material is in use");
+                    var effectBrush = VerifyAcrylicEffect(api, expectOpaque: false, expectedTint: null, what: "Translucent acrylic").Brush;
+                    VerifyNoiseOpacity(effectBrush, 0.02f);
+
+                    CallProduct("Disable noise", () => brush.IsNoiseEnabled = false);
+                    Verify.IsTrue(ReferenceEquals(effectBrush, api.CompositionBrush), "Disabling noise keeps the existing brush");
+                    VerifyNoiseOpacity(effectBrush, 0.0f);
+
+                    CallProduct("Enable noise", () => brush.IsNoiseEnabled = true);
+                    Verify.IsTrue(ReferenceEquals(effectBrush, api.CompositionBrush), "Enabling noise keeps the existing brush");
+                    VerifyNoiseOpacity(effectBrush, 0.02f);
+
+                    CallProduct("Disable noise before rebuilding", () => brush.IsNoiseEnabled = false);
+                    brush.TintOpacity = 1.0;
+                    brush.TintLuminosityOpacity = 1.0;
+                    var opaqueBrush = VerifyAcrylicEffect(api, expectOpaque: true, expectedTint: OpaqueTint, what: "Opaque acrylic").Brush;
+                    Verify.IsFalse(ReferenceEquals(effectBrush, opaqueBrush), "The opaque tint rebuilds the effect");
+                    VerifyNoiseOpacity(opaqueBrush, 0.0f);
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => materialSetup.Dispose());
+            }
+        }
+
+        private static void VerifyNoiseOpacity(CompositionEffectBrush brush, float expected)
+        {
+            Verify.AreEqual(CompositionGetValueStatus.Succeeded, brush.Properties.TryGetScalar("NoiseOpacity.Opacity", out float actual), "NoiseOpacity.Opacity exists");
+            Verify.AreEqual(expected, actual, "NoiseOpacity.Opacity");
+        }
+#endif
+
         // Scenario: connect a translucent acrylic brush (not cross-fading), change FallbackColor to a semi-transparent color,
         //           then make the tint opaque and change FallbackColor again.
         // Expected: the change is applied to the existing brush: the opaque copy of the fallback color under the backdrop
