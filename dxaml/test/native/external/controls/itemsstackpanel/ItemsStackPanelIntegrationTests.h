@@ -65,6 +65,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the content of an element with an explicit Width inside a horizontally scrollable ListView still does not get a desired size beyond that Width when only the content is measured again.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ContentIsMeasuredAgainWhenMaxWidthStopsOrStartsLimitingIt)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that content which keeps getting the same available size is measured again when the MaxWidth of an ancestor stops or starts being what limits it.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ContentOfFixedWidthElementKeepsItsHeightInHorizontalList)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that an element with an explicit Width inside a horizontal ListView does not limit the height of its content to the viewport.")
         END_TEST_METHOD()

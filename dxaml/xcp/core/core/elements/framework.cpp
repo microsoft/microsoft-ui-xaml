@@ -1717,9 +1717,28 @@ CFrameworkElement::MeasureCore(XSIZEF availableSize, XSIZEF& desiredSize)
     if (!bInLayoutTransition && pLayoutManager != nullptr)
     {
         clipDescendantWidth = IsFiniteF(maxWidth) && frameworkAvailableSize.width >= maxWidth;
-        SetClipsDescendantWidthInNonClippingTree(clipDescendantWidth);
-
         wasWidthClippedInNonClippingTree = pLayoutManager->GetIsWidthClippedInNonClippingTree();
+
+        if (clipDescendantWidth != GetClipsDescendantWidthInNonClippingTree())
+        {
+            SetClipsDescendantWidthInNonClippingTree(clipDescendantWidth);
+
+            // The decision changed since the descendants were last measured. A descendant that is not dirty and gets
+            // the same available size again would not be measured and would keep a desired size from the old
+            // decision, so invalidate them. This is not needed when the decision makes no difference to them:
+            // outside a non-clipping tree, or when an ancestor makes them clip their width already.
+            if (pLayoutManager->GetIsInNonClippingTree() && !wasWidthClippedInNonClippingTree)
+            {
+                auto children = GetUnsortedChildren();
+                const UINT32 childrenCount = children.GetCount();
+
+                for (UINT32 childIndex = 0; childIndex < childrenCount; childIndex++)
+                {
+                    children[childIndex]->RecursiveInvalidateMeasure();
+                }
+            }
+        }
+
         if (clipDescendantWidth)
         {
             pLayoutManager->SetIsWidthClippedInNonClippingTree(true);

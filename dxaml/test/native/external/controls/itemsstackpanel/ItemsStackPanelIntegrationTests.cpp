@@ -238,6 +238,57 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ItemsStackPanelIntegrationTests::ContentIsMeasuredAgainWhenMaxWidthStopsOrStartsLimitingIt()
+    {
+        TestCleanupWrapper cleanup;
+
+        // The fixed column gives the content the same available width, whatever the MaxWidth of the Border is. So the
+        // content is only measured again when the Border invalidates it.
+        auto rootPanel = AddHorizontallyScrollableListView(
+            L"<Border x:Name='bounded' MaxWidth='200' HorizontalAlignment='Left'>"
+            L"    <Grid>"
+            L"        <Grid.ColumnDefinitions>"
+            L"            <ColumnDefinition Width='100' />"
+            L"        </Grid.ColumnDefinitions>"
+            L"        <Rectangle x:Name='content' Width='500' Height='40' />"
+            L"    </Grid>"
+            L"</Border>");
+
+        // The MaxWidth is smaller than the viewport, so it limits the content.
+        RunOnUIThread([&]()
+        {
+            auto bounded = safe_cast<FrameworkElement^>(rootPanel->FindName(L"bounded"));
+            auto content = safe_cast<FrameworkElement^>(rootPanel->FindName(L"content"));
+
+            LOG_OUTPUT(L"MaxWidth=200: content DesiredSize.Width=%f", content->DesiredSize.Width);
+            VERIFY_ARE_EQUAL(content->DesiredSize.Width, 100.0f);
+
+            bounded->MaxWidth = 1000;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The MaxWidth is now larger than the viewport, so the content can go beyond its available width again.
+        RunOnUIThread([&]()
+        {
+            auto bounded = safe_cast<FrameworkElement^>(rootPanel->FindName(L"bounded"));
+            auto content = safe_cast<FrameworkElement^>(rootPanel->FindName(L"content"));
+
+            LOG_OUTPUT(L"MaxWidth=1000: content DesiredSize.Width=%f", content->DesiredSize.Width);
+            VERIFY_ARE_EQUAL(content->DesiredSize.Width, 500.0f);
+
+            bounded->MaxWidth = 200;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto content = safe_cast<FrameworkElement^>(rootPanel->FindName(L"content"));
+
+            LOG_OUTPUT(L"MaxWidth=200 again: content DesiredSize.Width=%f", content->DesiredSize.Width);
+            VERIFY_ARE_EQUAL(content->DesiredSize.Width, 100.0f);
+        });
+    }
+
     void ItemsStackPanelIntegrationTests::ContentOfFixedWidthElementKeepsItsHeightInHorizontalList()
     {
         TestCleanupWrapper cleanup;
