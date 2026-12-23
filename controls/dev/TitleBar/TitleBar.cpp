@@ -507,6 +507,16 @@ void TitleBar::UpdatePadding()
         // TODO 50724421: Bind to appTitleBar Left and Right inset changed event.
         if (const auto appTitleBar = appWindow.TitleBar())
         {
+            const auto leftInset = appTitleBar.LeftInset();
+            const auto rightInset = appTitleBar.RightInset();
+
+            // The insets can be negative while the window is minimized, and a column can't have a negative width.
+            // Keep the current padding: XamlRoot.Changed is raised again when the window is restored.
+            if (leftInset < 0 || rightInset < 0)
+            {
+                return;
+            }
+
             // AppWindowTitleBar's LeftInset and RightInset are in physical pixels, but column widths
             // are in DIPs. Convert them, or the padding is too wide on displays scaled above 100%.
             double scale = 1.0;
@@ -522,9 +532,7 @@ void TitleBar::UpdatePadding()
             if (const auto leftColumn = m_leftPaddingColumn.get())
             {
                 const auto leftColumnInset =
-                    (FlowDirection() == winrt::FlowDirection::LeftToRight ?
-                    appTitleBar.LeftInset() :
-                    appTitleBar.RightInset()) / scale;
+                    (FlowDirection() == winrt::FlowDirection::LeftToRight ? leftInset : rightInset) / scale;
 
                 TITLEBAR_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_DBL, METH_NAME, this,
                     L"LeftColumn width:",
@@ -536,9 +544,7 @@ void TitleBar::UpdatePadding()
             if (const auto rightColumn = m_rightPaddingColumn.get())
             {
                 const auto rightColumnInset =
-                    (FlowDirection() == winrt::FlowDirection::LeftToRight ?
-                    appTitleBar.RightInset() :
-                    appTitleBar.LeftInset()) / scale;
+                    (FlowDirection() == winrt::FlowDirection::LeftToRight ? rightInset : leftInset) / scale;
 
                 TITLEBAR_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_DBL, METH_NAME, this,
                     L"RightColumn width:",

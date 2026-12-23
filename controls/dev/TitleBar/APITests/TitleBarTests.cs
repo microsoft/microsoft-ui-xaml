@@ -675,6 +675,79 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: go to full screen and back, then minimize the window, change Title and restore the window.
+        // Expected: after each change the padding columns match the caption insets and the region of the right header
+        //           matches its bounds. The insets aren't usable while the window is minimized, so that must not fail.
+        // A failure means: the right header can end up under the caption buttons or can't be clicked after the window
+        //                  has been full screen or minimized.
+        [TestMethod]
+        public void VerifyPaddingAndRegionAfterFullScreenAndMinimize()
+        {
+            Func<TitleBar> createTitleBar = () => new TitleBar()
+            {
+                Title = "First title",
+                RightHeader = new Button() { Content = "Right" },
+            };
+
+            using (var host = new TitleBarWindowHost(createTitleBar))
+            {
+                var xamlRootChanged = new AutoResetEvent(false);
+                Microsoft.UI.Windowing.OverlappedPresenter overlappedPresenter = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    overlappedPresenter = (Microsoft.UI.Windowing.OverlappedPresenter)host.Window.AppWindow.Presenter;
+                    host.TitleBar.XamlRoot.Changed += (sender, args) => xamlRootChanged.Set();
+                });
+
+                Action<string, Action> change = (description, action) =>
+                {
+                    Log.Comment(description);
+                    xamlRootChanged.Reset();
+                    RunOnUIThread.Execute(action);
+                    Verify.IsTrue(xamlRootChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for XamlRoot.Changed");
+                    IdleSynchronizer.Wait();
+                };
+
+                Action verifyPaddingAndRegion = () =>
+                {
+                    // The window can take a few more steps to get to its final size.
+                    bool regionMatches = false;
+                    for (int i = 0; i < 50 && !regionMatches; i++)
+                    {
+                        Thread.Sleep(100);
+                        RunOnUIThread.Execute(() =>
+                        {
+                            var rects = host.GetRegionRects(NonClientRegionKind.Passthrough);
+                            var expected = GetExpectedRegion(GetTemplatePart(host.TitleBar, "PART_RightHeaderPresenter"));
+                            regionMatches = rects.Length == 1 && RegionMatches(rects[0], expected);
+                        });
+                    }
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var layoutRoot = GetTemplatePart(host.TitleBar, "PART_LayoutRoot");
+                        var appTitleBar = host.Window.AppWindow.TitleBar;
+                        double scale = host.TitleBar.XamlRoot.RasterizationScale;
+                        VerifyColumnWidth(appTitleBar.LeftInset / scale, (ColumnDefinition)layoutRoot.FindName("LeftPaddingColumn"));
+                        VerifyColumnWidth(appTitleBar.RightInset / scale, (ColumnDefinition)layoutRoot.FindName("RightPaddingColumn"));
+                        VerifyRegionRects(host.GetRegionRects(NonClientRegionKind.Passthrough), GetTemplatePart(host.TitleBar, "PART_RightHeaderPresenter"));
+                    });
+                };
+
+                change("Maximize", () => overlappedPresenter.Maximize());
+                verifyPaddingAndRegion();
+                change("Full screen", () => host.Window.AppWindow.SetPresenter(Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen));
+                verifyPaddingAndRegion();
+                change("Back from full screen", () => host.Window.AppWindow.SetPresenter(overlappedPresenter));
+                verifyPaddingAndRegion();
+
+                change("Minimize", () => overlappedPresenter.Minimize());
+                RunOnUIThread.Execute(() => host.TitleBar.Title = "Second title");
+                change("Restore", () => overlappedPresenter.Restore());
+                verifyPaddingAndRegion();
+            }
+        }
+
         private static void VerifyColumnWidth(double expectedWidth, ColumnDefinition column)
         {
             Verify.IsTrue(Math.Abs(expectedWidth - column.Width.Value) < 0.5,
