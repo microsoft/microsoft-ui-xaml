@@ -53,13 +53,19 @@ CMediaPlayerPresenter::UpdateMediaPlayer()
     IFC_RETURN(DirectUI::CValueBoxer::UnboxObjectValue(&value, pDP->GetPropertyType(), &spValue));
     IFC_RETURN(spValue.As(&m_spMediaPlayer));
 
-    // Only reset the tracked source rect when switching MediaPlayer instances. Keeping the default
-    // full-frame rect prevents the first Uniform/Fill/None presentation from overwriting a caller's
-    // NormalizedSourceRect, while preserving a prior UniformToFill crop across Source changes on the
-    // same player ensures a subsequent uncropped video resets NormalizedSourceRect back to (0,0,1,1).
     if (!ctl::are_equal(spPreviousMediaPlayer.Get(), m_spMediaPlayer.Get()))
     {
-        m_previousNormalizedRect = c_defaultNormalizedSourceRect;
+        // Restore any UniformToFill crop this presenter still owns on the detached player so
+        // moving a loaded player to a Uniform/Fill/None presenter does not leave it cropped,
+        // while preserving any caller-configured NormalizedSourceRect.
+        RestoreOwnedNormalizedSourceRects();
+    }
+    else
+    {
+        // Same MediaPlayer with a new Source: keep tracking crops we applied so an uncropped
+        // replacement source still resets them, but revalidate the active playback session on
+        // the next presentation (for example, when the new source starts a preroll break).
+        MarkAppliedNormalizedRectsForRevalidation();
     }
 
     if (m_spMediaPlayer.Get())
@@ -192,18 +198,22 @@ _Check_return_ HRESULT CMediaPlayerPresenter::UpdateVideoStream(_In_ const XRECT
                     std::min(normalizedSourceRect.bottom - normalizedSourceRect.top, 1.0f),
                 };
 
-                if (sourceRect.X != m_previousNormalizedRect.X ||
-                    sourceRect.Y != m_previousNormalizedRect.Y ||
-                    sourceRect.Width != m_previousNormalizedRect.Width ||
-                    sourceRect.Height != m_previousNormalizedRect.Height)
+                const bool isDefaultSourceRect = RectsEqual(sourceRect, c_defaultNormalizedSourceRect);
+                if (!isDefaultSourceRect || HasOwnedNormalizedSourceRect())
                 {
-                    ctl::ComPtr<wmp::IMediaPlaybackSession> spPlaybackSession;
-                    IFC_RETURN(MediaPlayer_GetCurrentPlaybackSession(m_spMediaPlayer.Get(), &spPlaybackSession));
-
-                    if (spPlaybackSession.Get())
+                    if (isDefaultSourceRect && m_Stretch != DirectUI::Stretch::UniformToFill)
                     {
-                        IFC_RETURN(spPlaybackSession->put_NormalizedSourceRect(sourceRect));
-                        m_previousNormalizedRect = sourceRect;
+                        RestoreOwnedNormalizedSourceRects();
+                    }
+                    else
+                    {
+                        ctl::ComPtr<wmp::IMediaPlaybackSession> spPlaybackSession;
+                        IFC_RETURN(MediaPlayer_GetCurrentPlaybackSession(m_spMediaPlayer.Get(), &spPlaybackSession));
+
+                        if (spPlaybackSession.Get())
+                        {
+                            IFC_RETURN(ApplyNormalizedSourceRect(spPlaybackSession.Get(), sourceRect));
+                        }
                     }
                 }
             }
@@ -223,6 +233,138 @@ _Check_return_ HRESULT CMediaPlayerPresenter::UpdateVideoStream(_In_ const XRECT
     }
 
     return S_OK;
+}
+
+bool CMediaPlayerPresenter::HasOwnedNormalizedSourceRect() const
+{
+    for (const auto& entry : m_appliedNormalizedRects)
+    {
+        if (entry.hasAppliedCrop)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+CMediaPlayerPresenter::AppliedNormalizedRect*
+CMediaPlayerPresenter::FindNormalizedRectEntry(_In_ wmp::IMediaPlaybackSession* pPlaybackSession)
+{
+    for (auto& entry : m_appliedNormalizedRects)
+    {
+        if (entry.spSession && ctl::are_equal(entry.spSession.Get(), pPlaybackSession))
+        {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
+CMediaPlayerPresenter::AppliedNormalizedRect&
+CMediaPlayerPresenter::GetOrCreateNormalizedRectEntry(_In_ wmp::IMediaPlaybackSession* pPlaybackSession)
+{
+    if (auto* existing = FindNormalizedRectEntry(pPlaybackSession))
+    {
+        return *existing;
+    }
+
+    for (auto& entry : m_appliedNormalizedRects)
+    {
+        if (!entry.spSession || !entry.hasAppliedCrop)
+        {
+            entry = {};
+            return entry;
+        }
+    }
+
+    // MediaPlayer exposes at most two playback sessions (main and BreakManager); reset slot 0 defensively.
+    m_appliedNormalizedRects[0] = {};
+    return m_appliedNormalizedRects[0];
+}
+
+_Check_return_ HRESULT
+CMediaPlayerPresenter::ApplyNormalizedSourceRect(
+    _In_ wmp::IMediaPlaybackSession* pPlaybackSession,
+    _In_ const wf::Rect& sourceRect)
+{
+    const bool sessionChanged = !ctl::are_equal(m_spLastActivePlaybackSession.Get(), pPlaybackSession);
+    if (sessionChanged)
+    {
+        m_spLastActivePlaybackSession = pPlaybackSession;
+    }
+
+    if (RectsEqual(sourceRect, c_defaultNormalizedSourceRect))
+    {
+        if (auto* entry = FindNormalizedRectEntry(pPlaybackSession))
+        {
+            RestoreOwnedNormalizedSourceRect(*entry);
+        }
+        return S_OK;
+    }
+
+    AppliedNormalizedRect& entry = GetOrCreateNormalizedRectEntry(pPlaybackSession);
+
+    bool shouldApply = !entry.hasAppliedCrop || !RectsEqual(sourceRect, entry.requestedRect);
+    if (!shouldApply && (entry.needsRevalidation || sessionChanged))
+    {
+        wf::Rect currentRect = {};
+        IFC_RETURN(pPlaybackSession->get_NormalizedSourceRect(&currentRect));
+        shouldApply = !RectsEqual(currentRect, entry.appliedRect);
+    }
+
+    if (shouldApply)
+    {
+        IFC_RETURN(pPlaybackSession->put_NormalizedSourceRect(sourceRect));
+
+        // Read back the canonical rect stored by MediaPlaybackSession (MFVideoNormalizedRect round-trips
+        // width/height via right - left, which can differ by 1 ULP from sourceRect).
+        wf::Rect appliedRect = sourceRect;
+        IGNOREHR(pPlaybackSession->get_NormalizedSourceRect(&appliedRect));
+
+        entry.spSession = pPlaybackSession;
+        entry.requestedRect = sourceRect;
+        entry.appliedRect = appliedRect;
+        entry.hasAppliedCrop = true;
+    }
+
+    entry.needsRevalidation = false;
+
+    return S_OK;
+}
+
+void CMediaPlayerPresenter::RestoreOwnedNormalizedSourceRect(_Inout_ AppliedNormalizedRect& entry)
+{
+    if (entry.hasAppliedCrop && entry.spSession)
+    {
+        wf::Rect currentRect = {};
+        if (SUCCEEDED(entry.spSession->get_NormalizedSourceRect(&currentRect)) &&
+            RectsEqual(currentRect, entry.appliedRect))
+        {
+            IGNOREHR(entry.spSession->put_NormalizedSourceRect(c_defaultNormalizedSourceRect));
+        }
+    }
+    entry = {};
+}
+
+void CMediaPlayerPresenter::RestoreOwnedNormalizedSourceRects()
+{
+    for (auto& entry : m_appliedNormalizedRects)
+    {
+        RestoreOwnedNormalizedSourceRect(entry);
+    }
+    m_spLastActivePlaybackSession.Reset();
+}
+
+void CMediaPlayerPresenter::MarkAppliedNormalizedRectsForRevalidation()
+{
+    for (auto& entry : m_appliedNormalizedRects)
+    {
+        if (entry.hasAppliedCrop)
+        {
+            entry.needsRevalidation = true;
+        }
+    }
+    m_spLastActivePlaybackSession.Reset();
 }
 
 _Check_return_ HRESULT
