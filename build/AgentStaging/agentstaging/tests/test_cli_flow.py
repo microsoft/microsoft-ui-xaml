@@ -100,6 +100,12 @@ class ValidationFlowTests(unittest.TestCase):
     def state(self):
         return PipelineState.from_dict(self.store.get("state", "pipeline").value)
 
+    def probe_record(self, incident_id, sha, result, ran=("T::x",)):
+        summary = Path(self.tmp.name) / f"summary-{sha[:7]}-{result}.json"
+        summary.write_text(json.dumps({"result": result, "changeTestsRun": list(ran)}))
+        return self.cli("probe-record", "--incident", incident_id, "--sha", sha, "--result", result,
+                        "--tests-run", str(summary))
+
     def test_first_run_without_lkg_starts_at_fork_from_main_and_reads_utf8(self):
         git(self.repo, "branch", "main", self.lkg)
         self.store.update("state", "pipeline", lambda v: dict(v, lkgSha=""))
@@ -549,7 +555,7 @@ class ValidationFlowTests(unittest.TestCase):
         self.store.update("incidents", incident_id, lambda v: dict(v, state="revert-pending"))
 
         def record(sha, result):
-            code, _ = self.cli("probe-record", "--incident", incident_id, "--sha", sha, "--result", result)
+            code, _ = self.probe_record(incident_id, sha, result)
             self.assertEqual(code, 0)
             return self.store.get("incidents", incident_id).value
 
@@ -578,7 +584,7 @@ class ValidationFlowTests(unittest.TestCase):
         incident_id = self.store.list("incidents")[0][0]
 
         def record(sha, result):
-            code, _ = self.cli("probe-record", "--incident", incident_id, "--sha", sha, "--result", result)
+            code, _ = self.probe_record(incident_id, sha, result)
             self.assertEqual(code, 0)
             value = self.store.get("incidents", incident_id).value
             return value["state"], value["culprits"]
@@ -630,6 +636,80 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertIn("culprits changed", out)
         branch.assert_not_called()
 
+    def test_probe_runs_bare_taef_names_and_a_pass_needs_every_failing_test_in_its_host(self):
+        parent = commit(self.repo, "src/a.cpp", "Change (#761)")
+        head = commit(self.repo, "src/b.cpp", "Change (#762)")
+        plan_path, _ = self.plan(head)
+        failures = [{"test": "WPF.N::Tests::A", "arch": "x64fre"}, {"test": "M.Tests.B", "arch": "x64fre"}]
+        self.finish(plan_path, 660, x64={"bvt": "fail", "failures": failures})
+        incident_id = self.store.list("incidents")[0][0]
+        out = Path(self.tmp.name) / "probe.json"
+        self.cli("probe-plan", "--incident", incident_id, "--out", str(out))
+        self.assertEqual(json.loads(out.read_text())["probes"][0]["tests"], ["M.Tests.B", "N::Tests::A"])
+        # The native test ran only in the default host: the passing managed test must not stand in for it.
+        code, text = self.probe_record(incident_id, parent, "pass", ran=("M.Tests.B", "N::Tests::A"))
+        self.assertEqual(code, 1)
+        self.assertIn("WPF.N::Tests::A", text)
+        self.assertIsNone(self.store.get("probes", incident_id))
+        code, _ = self.probe_record(incident_id, parent, "pass", ran=("M.Tests.B", "WPF.N::Tests::A"))
+        self.assertEqual(code, 0)
+        self.assertEqual(self.store.get("incidents", incident_id).value["culprits"], [762])
+
+    def test_probe_record_decides_on_the_window_of_the_run_the_incident_tracks_now(self):
+        parent = commit(self.repo, "src/a.cpp", "Change (#771)")
+        head_a = commit(self.repo, "src/b.cpp", "Change (#772)")
+        failing = {"x64": {"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]}}
+        self.finish(self.plan(head_a)[0], 670, **failing)
+        incident_id = self.store.list("incidents")[0][0]
+        commit(self.repo, "src/c.cpp", "Change (#773)")
+        self.finish(self.plan(git(self.repo, "rev-parse", "HEAD"))[0], 671, **failing)
+        self.assertEqual(self.store.get("incidents", incident_id).value["runId"], "671")
+        self.store.update("incidents", incident_id, lambda v: dict(v, runId="670"))
+        original = FileStore.update
+
+        def run_671_attaches_first(store, table, key, mutate, *args, **kwargs):
+            if table == "incidents" and key == incident_id:
+                original(store, table, key, lambda v: dict(v, runId="671"))
+            return original(store, table, key, mutate, *args, **kwargs)
+
+        with mock.patch.object(FileStore, "update", run_671_attaches_first):
+            code, _ = self.probe_record(incident_id, parent, "pass")
+        self.assertEqual(code, 0)
+        # Run 670's window would confirm #772; in run 671's window the later #773 is still unprobed.
+        self.assertEqual(self.store.get("incidents", incident_id).value["culprits"], [])
+
+    def test_finish_keeps_a_kill_switch_accepted_after_it_read_the_state(self):
+        head = commit(self.repo, "src/a.cpp", "Change (#781)")
+        plan_path, _ = self.plan(head)
+        real_load = cli.load_state
+
+        def load_then_kill_switch(store):
+            state = real_load(store)
+            store.update("state", "pipeline", lambda v: dict(v, killSwitch=True, killSwitchReason="stop"))
+            return state
+
+        with mock.patch.object(cli, "load_state", side_effect=load_then_kill_switch):
+            code, _ = self.finish(plan_path, 680)
+        self.assertEqual(code, 0)
+        state = self.state()
+        self.assertEqual((state.killSwitch, state.killSwitchReason, state.lastRunId, state.lastValidatedSha),
+                         (True, "stop", "680", head))
+
+    def test_retry_after_a_failed_state_save_still_sends_the_incident_notifications(self):
+        head = commit(self.repo, "src/a.cpp", "Change (#791)")
+        plan_path, _ = self.plan(head)
+        failing = {"x64": {"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]}}
+        with mock.patch.object(cli, "save_state", side_effect=RuntimeError("store 503")):
+            with self.assertRaises(RuntimeError):
+                self.finish(plan_path, 690, **failing)
+        self.assertEqual(self.store.list("incidents")[0][1].value.get("notifications", []), [])
+        code, _ = self.finish(plan_path, 690, **failing)
+        self.assertEqual(code, 1)
+        cards = [json.dumps(c[1]) for c in self.teams.calls if c[0] == "post_card"]
+        self.assertTrue(any("Staging break" in card for card in cards), cards)
+        self.assertTrue(self.store.list("incidents")[0][1].value["notifications"])
+        self.assertEqual(self.store.get("runs", "690").value["pendingActions"], [])
+
     def test_sync_is_skipped_while_frozen(self):
         self.store.update("state", "pipeline", lambda v: dict(v, frozen=True))
         with mock.patch.object(cli, "_git") as run_git:
@@ -637,6 +717,56 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("frozen", out)
         run_git.assert_not_called()
+
+    def test_kill_switch_stops_sync_and_promotion_monitor(self):
+        self.store.update("state", "pipeline", lambda v: dict(v, killSwitch=True, killSwitchReason="incident"))
+        self.store.create("promotions", "promote/a", {"pr": 55, "state": "open", "lkgSha": self.lkg})
+        with mock.patch.object(cli, "_git") as run_git:
+            code, out = self.cli("sync-main")
+        self.assertEqual(code, 0)
+        self.assertIn("kill switch on", out)
+        run_git.assert_not_called()
+        code, out = self.cli("promotion-monitor")
+        self.assertEqual(code, 0)
+        self.assertIn("kill switch on", out)
+        self.assertEqual(self.github.calls, [])
+        self.assertNotIn("lastCheckedAt", self.store.get("promotions", "promote/a").value)
+
+    def request(self, command, *args):
+        self.store.append("requests", {"at": "2026-12-11T00:00:00Z", "command": command, "args": list(args),
+                                       "reason": "r", "actor": "op", "status": "pending"}, "2026-12-11T00:00:00Z")
+
+    def requests(self):
+        return {s.value["command"]: s.value["status"] for _, s in self.store.list("requests")}
+
+    def test_promote_and_sync_requests_send_no_undeclared_force_parameter(self):
+        self.request("promotion.promote")
+        self.request("staging.run-now")
+        with mock.patch.dict(os.environ, {"STAGING_PROMOTION_PIPELINE_ID": "11", "STAGING_VALIDATION_PIPELINE_ID": "12"}):
+            self.assertEqual(self.cli("process-requests")[0], 0)
+        queued = {c[1][0]: c[1][2] for c in self.ado.calls if c[0] == "queue_build"}
+        self.assertEqual(queued, {11: {}, 12: {"force": "true"}})
+
+    def test_eject_uses_the_requested_pr(self):
+        from agentstaging.models import LkgRecord
+
+        for i, (sha, prs) in enumerate((("l0", [5]), ("l1", [10, 11]), ("l2", [12]), ("l3", [13]))):
+            self.store.create("lkg", f"staging-lkg/2026121{i}-0000", LkgRecord(
+                sha=sha, tag=f"staging-lkg/2026121{i}-0000", runId=str(i), createdAt=f"2026-12-1{i}T00:00:00Z",
+                prs=prs).to_dict())
+        manifest = {"prs": [{"pr": 10}, {"pr": 11}, {"pr": 12}]}
+        self.store.create("promotions", "promote/a", {"pr": 55, "state": "open", "lkgSha": "l2", "manifest": manifest})
+        self.request("eject", "99")
+        self.cli("process-requests")
+        self.assertTrue(self.requests()["eject"].startswith("failed: #99 is not in promotion PR #55"))
+        self.assertEqual(self.store.get("promotions", "promote/a").value["state"], "open")
+        self.request("eject", "#10")
+        self.cli("process-requests")
+        flags = {s.value["sha"]: s.value["promotable"] for _, s in self.store.list("lkg")}
+        # l1 is older than the promoted LKG (l2) but already contains #10.
+        self.assertEqual(flags, {"l0": True, "l1": False, "l2": False, "l3": False})
+        promo = self.store.get("promotions", "promote/a").value
+        self.assertEqual((promo["state"], promo["ejectedPrs"], promo["recutRequested"]), ("closed", [10], True))
 
     def test_stale_promotion_alerts_once_per_day(self):
         self.store.update("state", "pipeline", lambda v: dict(v, frozen=True))

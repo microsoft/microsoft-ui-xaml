@@ -91,8 +91,12 @@ def load_state(store) -> PipelineState:
     return PipelineState.from_dict(stored.value) if stored else PipelineState()
 
 
-def save_state(store, state: PipelineState):
-    store.update(STATE_TABLE, STATE_KEY, lambda _: state.to_dict(), default=PipelineState().to_dict())
+def save_state(store, state: PipelineState, base: PipelineState):
+    """Write the fields `state` changed from `base` (the state it was derived from) over the current row, so a command
+    accepted since `base` was read (kill switch, pause, interval) is kept."""
+    before = base.to_dict()
+    changes = {k: v for k, v in state.to_dict().items() if before.get(k) != v}
+    store.update(STATE_TABLE, STATE_KEY, lambda v: dict(v, **changes), default=PipelineState().to_dict())
 
 
 # ---------------------------------------------------------------- git window
@@ -470,6 +474,8 @@ def cmd_validation_finish(args):
             print(f"run {run.runId} is already recorded with these results; resuming its remaining actions")
             run.result, run.failureType = saved.value.get("result", run.result), saved.value.get("failureType")
             new_state, actions = state, _replayable(list(saved.value.get("pendingActions") or []), state)
+            # The earlier Finish may have failed between saving the state and counting its notifications as sent.
+            _mark_notified(store, actions)
         else:
             if run.result == RESULT_FAIL:
                 run.failureType = classifier.classify_run(run, classifier.DEFAULT_INFRA_SIGNATURES)
@@ -560,15 +566,28 @@ def _record_validation_run(store, run, state, owners, now):
                 actions.append({"type": "notify", "channel": note.channel, "title": note.title, "body": note.body,
                                 "pr": note.target, "card": notify.teams_card(note) if note.channel == "teams" else None,
                                 "incident": incident.id})
-            store.update("incidents", incident.id,
-                         lambda v, k=note.dedupeKey: dict(v, notifications=sorted(set(v.get("notifications", []) + [k]))))
+            actions[-1]["dedupeKey"] = note.dedupeKey
     actions.append({"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if new_state.frozen else "false"})
     # Durable identity per action (run id and index) and the time it was recorded, so queueing is idempotent.
     actions = [dict(a, actionKey=f"{run.runId}:{i}", actionAt=utc_iso(now)) for i, a in enumerate(actions)]
     # The run record keeps the actions until they all ran, so a retried Finish can resume them without recording again.
     store.update("runs", run.runId, lambda _: dict(run.to_dict(), pendingActions=actions), default={})
-    save_state(store, new_state)
+    save_state(store, new_state, state)
+    # Only now are the notifications counted as sent: a retry that has to record again (a failed save above) prepares
+    # them again instead of suppressing them and replacing the prepared actions.
+    _mark_notified(store, actions)
     return new_state, actions
+
+
+def _mark_notified(store, actions):
+    """Add the dedupe keys of prepared incident notifications to their incidents."""
+    keys = {}
+    for action in actions:
+        if action.get("incident") and action.get("dedupeKey"):
+            keys.setdefault(action["incident"], set()).add(action["dedupeKey"])
+    for incident_id, new in keys.items():
+        store.update("incidents", incident_id,
+                     lambda v, k=new: dict(v, notifications=sorted(set(v.get("notifications", [])) | k)))
 
 
 def cmd_lkg(args):
@@ -591,7 +610,11 @@ def cmd_lkg(args):
 def cmd_sync_main(args):
     from . import notify
 
-    if load_state(_store(args)).frozen:
+    state = load_state(_store(args))
+    if state.killSwitch:
+        print(f"kill switch on; skipping the sync from {MAIN_BRANCH}: {state.killSwitchReason}")
+        return 0
+    if state.frozen:
         # A sync adds commits to a red window and makes recovery and culprit search harder; resume after a green run.
         print(f"{STAGING_BRANCH} is frozen; skipping the sync from {MAIN_BRANCH}")
         return 0
@@ -721,6 +744,13 @@ def cmd_promotion_cut(args):
     _git("fetch", "--quiet", "origin", MAIN_BRANCH, STAGING_BRANCH)
     base = _git("merge-base", f"origin/{MAIN_BRANCH}", latest.sha).strip()
     commits = [c for c in window(base, latest.sha) if c.kind != "sync"]
+    still_ejected = promotion.ejected_in_window(commits, {p for _, v in promotions for p in v.get("ejectedPrs") or []})
+    if still_ejected:
+        reason = (f"LKG {latest.tag} still contains ejected PR(s) " + ", ".join(f"#{p}" for p in still_ejected)
+                  + f"; revert them on {STAGING_BRANCH} first")
+        print(f"promotion cut: False ({reason})")
+        _alert_if_promotion_stale(args, store, state, merged, records, now, reason)
+        return 0
     manifest = promotion.build_manifest(latest, commits, [])
     body = promotion.render_pr_body(manifest)
     record = {"branch": manifest["branch"], "lkgTag": latest.tag, "lkgSha": latest.sha, "state": "open",
@@ -748,6 +778,11 @@ def cmd_promotion_monitor(args):
 
     store = _store(args)
     now = now_utc()
+    state = load_state(store)
+    if state.killSwitch:
+        # No merges, reruns, comments or notifications; operator commands (process-requests) still run.
+        print(f"kill switch on; promotion monitoring skipped: {state.killSwitchReason}")
+        return 0
     executor = _executor(args, store, now=now)
     github, ado = executor.github, executor.ado
     main_status = _main_status(ado)
@@ -1029,6 +1064,28 @@ def cmd_rank_suspects(args):
     return 0
 
 
+# Test reports name a test run in the WPF or Win32Explicit host `<host>.<TAEF name>`; TAEF selects it by the bare name.
+HOST_TEST_PREFIXES = ("WPF.", "Win32Explicit.")
+
+
+def taef_test_name(reported):
+    for prefix in HOST_TEST_PREFIXES:
+        if reported.startswith(prefix):
+            return reported[len(prefix):]
+    return reported
+
+
+def _tests_not_run(run_value, tests_run_file):
+    """Failing tests of the run that a probe did not run in the same host (reported names must match), from the
+    `changeTestsRun` list in the probe's summary.json; all of them when that list is missing."""
+    expected = sorted({f["test"] for f in (run_value or {}).get("failures", [])})
+    try:
+        ran = set(_read_json(tests_run_file).get("changeTestsRun") or []) if tests_run_file else set()
+    except (OSError, ValueError, AttributeError):
+        ran = set()
+    return [t for t in expected if t not in ran]
+
+
 def cmd_probe_plan(args):
     from . import culprit
     from .models import Incident
@@ -1086,7 +1143,7 @@ def cmd_probe_plan(args):
     if next_sha and next_sha not in targets and next_sha not in results:
         targets.append(next_sha)
     plan = {"incident": incident.id, "probeFirst": first, "nextBisect": next_sha, "results": results,
-            "probes": [{"sha": sha, "tests": failing, "archs": archs,
+            "probes": [{"sha": sha, "tests": sorted({taef_test_name(t) for t in failing}), "archs": archs,
                         "includeScenarioTests": any("InteractionTests" in t or "AppTests" in t for t in failing)}
                        for sha in targets]}
     _write_json(args.out, plan)
@@ -1101,10 +1158,17 @@ def cmd_probe_record(args):
 
     store = _store(args)
     now = now_utc()
-    store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
     incident = Incident.from_dict(store.get("incidents", args.incident).value)
-    run = store.get("runs", incident.runId)
-    commits = [StagingCommit.from_dict(c) for c in (run.value.get("window", []) if run else [])]
+    if args.result == "pass":
+        run = store.get("runs", incident.runId)
+        missing = _tests_not_run(run.value if run else None, args.tests_run)
+        if missing:
+            # A pass only counts when every failing test ran in the host it failed in: a selector that matched
+            # nothing (or ran only in another host) next to a passing test would otherwise blame the wrong commit.
+            print(f"##vso[task.logissue type=error]the probe of {args.sha} passed without running "
+                  f"{', '.join(missing)} in the host that failed; nothing recorded")
+            return 1
+    store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
     outcome = {}
 
     def decide(value):
@@ -1116,6 +1180,9 @@ def cmd_probe_record(args):
             return value
         latest = store.get("probes", args.incident)
         results = latest.value if latest else {}
+        # The window of the run the incident tracks now: a newer failing run may have attached since it was read.
+        run = store.get("runs", value.get("runId"))
+        commits = [StagingCommit.from_dict(c) for c in (run.value.get("window", []) if run else [])]
         next_sha = culprit.next_bisect(commits, results)
         # Every result re-evaluates the verdict until a revert starts: a later result can move the latest
         # pass -> fail transition, and an open search clears a verdict that is no longer supported.
@@ -1125,6 +1192,8 @@ def cmd_probe_record(args):
             confirmed = verdict["status"] == "confirmed"
             state = INCIDENT_CULPRIT_CONFIRMED if confirmed else INCIDENT_UNCONFIRMED
             reason = "confirmed by probe" if confirmed else verdict["status"]
+            if verdict.get("syncCulprit"):
+                reason = f"sync merge {verdict['syncCulprit']} breaks; not revertible, needs a fix on main or staging"
         else:
             verdict = {"status": "searching", "culprits": [], "nextBisect": next_sha}
             state, reason = INCIDENT_CULPRIT_SEARCH, f"probing {next_sha}"
@@ -1349,7 +1418,9 @@ def cmd_process_requests(args):
                 var = {"staging.run-now": "STAGING_VALIDATION_PIPELINE_ID", "staging.sync": "STAGING_SYNC_PIPELINE_ID",
                        "promotion.promote": "STAGING_PROMOTION_PIPELINE_ID"}[name]
                 definition = os.environ.get(var, "")
-                params = {"force": "true"} if name != "staging.sync" else {}
+                # Only WinUI-Staging-Validation declares `force`; Azure rejects undeclared template parameters, and
+                # promotion-cut applies its own eligibility (a re-cut requested by /eject or /reject is allowed).
+                params = {"force": "true"} if name == "staging.run-now" else {}
                 if definition.isdigit() and executor.ado and not args.dry_run:
                     executor.ado.queue_build(int(definition), STAGING_BRANCH if name != "staging.sync" else MAIN_BRANCH, params)
                 else:
@@ -1369,15 +1440,27 @@ def cmd_process_requests(args):
                     if latest and executor.github and not args.dry_run:
                         executor.github.update_ref(f"tags/{LKG_POINTER_TAG}", latest.sha, force=True)
             elif name in ("eject", "reject"):
-                promo = next((s.value for _, s in store.list("promotions") if s.value.get("state") == "open"), None)
+                promo_key, promo = next(((k, s.value) for k, s in store.list("promotions")
+                                         if s.value.get("state") == "open"), (None, None))
+                ejected = int(str(rargs[0]).lstrip("#")) if name == "eject" else None
+                batch = {p.get("pr") for p in ((promo or {}).get("manifest") or {}).get("prs", [])}
                 if promo is None:
                     result = "failed: no open promotion PR"
+                elif name == "eject" and ejected not in batch:
+                    result = f"failed: #{ejected} is not in promotion PR #{promo['pr']}"
                 else:
                     actions = [{"type": "close-pr", "pr": promo["pr"], "reason": f"{name}: {request.get('reason', '')}"},
                                {"type": "recut-promotion", "manifestDeltaFrom": promo["pr"]}]
                     if name == "eject":
+                        # Every LKG from the first one containing the PR also contains it, including LKGs older
+                        # than the promoted one; the re-cut must start below them.
+                        first = next((r for r in sorted((LkgRecord.from_dict(s.value) for _, s in store.list("lkg")),
+                                                        key=lambda r: r.createdAt) if ejected in r.prs), None)
                         actions.insert(1, {"type": "mark-lkgs-not-promotable", "pr": promo["pr"],
-                                           "fromLkgSha": promo.get("lkgSha")})
+                                           "fromLkgSha": first.sha if first else promo.get("lkgSha"),
+                                           "reason": f"contains #{ejected}, ejected from promotion PR #{promo['pr']}"})
+                        store.update("promotions", promo_key,
+                                     lambda v: dict(v, ejectedPrs=sorted(set(v.get("ejectedPrs", [])) | {ejected})))
                     executor.run(actions)
             elif name in ("agent-review.override", "agent-review.resolve"):
                 pr_number = request.get("pr")
@@ -1424,7 +1507,8 @@ def cmd_merge_queue(args):
     for item in github.list_open_prs(STAGING_BRANCH):
         detail = github.get_pr(item["number"])
         prs.append({"number": item["number"], "labels": [l["name"] for l in item.get("labels", [])],
-                    "body": item.get("body") or "", "headSha": item["head"]["sha"], "draft": item.get("draft", False),
+                    "body": item.get("body") or "", "headSha": item["head"]["sha"],
+                    "headRef": item["head"].get("ref", ""), "draft": item.get("draft", False),
                     "baseRef": item["base"]["ref"], "mergeableState": detail.get("mergeable_state", ""),
                     "checks": github.list_check_conclusions(item["head"]["sha"])})
     for dep in sorted({d for p in prs for d in merge_queue.depends_on(p["body"])}):
@@ -1509,7 +1593,9 @@ def build_parser():
     p.add_argument("--ranked", help="rank-suspects output (ranked.json)")
     p.set_defaults(func=cmd_probe_plan)
     p = sub.add_parser("probe-record"); p.add_argument("--incident", required=True); p.add_argument("--sha", required=True)
-    p.add_argument("--result", required=True, choices=["pass", "fail", "unbuildable"]); p.set_defaults(func=cmd_probe_record)
+    p.add_argument("--result", required=True, choices=["pass", "fail", "unbuildable"])
+    p.add_argument("--tests-run", default="", help="the probe's summary.json (changeTestsRun); required for a pass")
+    p.set_defaults(func=cmd_probe_record)
     p = sub.add_parser("review-decide"); p.add_argument("--primary", required=True); p.add_argument("--verifier")
     p.add_argument("--head", required=True); p.add_argument("--base", required=True); p.add_argument("--started-at")
     p.set_defaults(func=cmd_review_decide)

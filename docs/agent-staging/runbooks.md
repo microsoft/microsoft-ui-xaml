@@ -29,8 +29,10 @@ parent passes, and every later commit up to head has a probe result (an unprobed
 the transition). A failure that a later commit in the window already reverted or fixed is listed as
 `earlierFailures`, not blamed. No culprit is confirmed when no single commit reproduces (for example, the parent is
 unbuildable); `probe-record` prints the next commit to probe while the search continues (queue
-`WinUI-Staging-Culprit` again). Either name a culprit on the incident and use `/approve-revert`, or roll back the
-whole unvalidated tail with `/staging rollback <reason>`.
+`WinUI-Staging-Culprit` again). A sync merge from main is never confirmed as the culprit (`syncCulprit` in the
+verdict) and `revert-execute` refuses to revert one: reverting it keeps main's ancestry, so the next sync would not
+bring the content back. Fix the break on main or with a staging fix PR. Either name a culprit on the incident and use
+`/approve-revert`, or roll back the whole unvalidated tail with `/staging rollback <reason>`.
 
 ## Override an agent review
 
@@ -49,17 +51,20 @@ escalates at 24 h, and merges it once checks, a completed successful `WinUI-GitH
 candidate (`refs/pull/N/merge` at the PR's merge commit) and 2 area-expert approvals are in: a true merge of the approved head SHA, which only the pipeline
 identity may do (pull-request-only bypass); everyone else's PRs into `main` stay squash-only.
 
-- Batch-caused failure: the PR is closed, the LKGs from it on are marked not promotable, the culprit search runs
-  and a re-cut happens the same day after the fix or revert lands in staging.
+- Batch-caused failure: the PR is closed, the LKGs from it on are marked not promotable and a re-cut happens the
+  same day after the fix or revert lands in staging. The ADO task and notifications drive the investigation (the
+  culprit pipeline only searches staging incidents).
 - Pre-existing on main: labeled `blocked-by-main`, re-queued when main is green.
 - 3 failed attempts pause promotion until `/promotion resume <reason>`.
-- `/eject <pr> <reason>` drops a PR from the batch (closes the promotion PR and re-cuts); `/reject <reason>`
+- `/eject <pr> <reason>` drops a PR of the open batch: it closes the promotion PR, marks every LKG containing the
+  PR not promotable and re-cuts; no later cut includes the PR until it is reverted on staging. `/reject <reason>`
   closes the promotion PR without blaming a PR.
 
 ## Kill switch
 
 `/staging kill-switch on <reason>` (any `@microsoft/tm-winui` member) stops intake (the intake check fails every
-PR) and staging automation. Only the accountable owner can turn it off with `/staging kill-switch off <reason>`.
+PR) and staging automation, including the promotion cut, the Promotion Monitor and the main sync (operator commands
+still run). Only the accountable owner can turn it off with `/staging kill-switch off <reason>`.
 
 ## LKG
 
@@ -95,4 +100,7 @@ agent PR per pass (all of `review.requiredChecks` in
 `winui-agent-review/primary`, `winui-agent-review/verifier`, `staging-human-signoff`), in `Depends-On: #N` order, bound to the reviewed head
 SHA. PRs that are behind staging get their branch updated. While intake is frozen only `staging-fix`/`revert` PRs
 merge; the kill switch stops all merges; `intake.maxMergesPerDay` caps the day. Agent and human PRs are treated
-the same: no human review at staging.
+the same: no human review at staging. Main sync conflict PRs (`sync/main-*`) are never merged by the queue: a
+pipeline owner merges them with a merge commit. Generated revert PRs (`revert/<incident>`) also need a
+`staging-verify-branch` success on their current head; if the queue updates a behind revert branch, queue
+WinUI-Staging-Validation with `mode=verify-branch` on it again.

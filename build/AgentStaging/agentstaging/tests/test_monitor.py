@@ -69,9 +69,30 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(update["record"]["attempts"], 1)
 
     def test_already_classified_build_is_not_handled_twice(self):
-        record = {"reruns": {"77": 2}, "classified": [77]}
+        record = {"reruns": {"77": 2}, "classified": ["77:3:failed"]}
         actions = monitor_step(pr(), [failed_run(attempt=3)], record, OPENED)
         self.assertNotIn("update-promotion-record", types(actions))
+
+    def test_failure_of_a_later_attempt_of_a_classified_build_is_handled(self):
+        # An infra failure was classified, then an in-place retry (same build id) failed on product code.
+        record = {"reruns": {"77": 2}, "classified": ["77:3:failed"],
+                  "mainStatus": {"failingTests": [], "green": True}}
+        build_break = [{"name": "Build x86", "kind": "build", "result": "failed"}]
+        actions = monitor_step(pr(), [failed_run(attempt=4, jobs=build_break)], record, OPENED)
+        update = next(a for a in actions if a["type"] == "update-promotion-record")
+        self.assertEqual((update["failureKey"], update["classification"]), ("77:4:failed", "batch-caused"))
+        self.assertIn("culprit-search", types(actions))
+        retrying = dict(failed_run(attempt=4, jobs=build_break), status="inProgress")
+        self.assertNotIn("update-promotion-record", types(monitor_step(pr(), [retrying], record, OPENED)))
+
+    def test_skipped_checks_do_not_block_merge(self):
+        good = [{"id": 77, "result": "succeeded", "status": "completed", "sourceVersion": "m1", "jobs": []}]
+        checks = {"WinUI-GitHub-PR": "success", "staging-merge-gate": "skipped"}
+        self.assertIn("merge", types(monitor_step(pr(approvals=["a", "b"], checks=checks), good, {}, OPENED)))
+        only_skipped = pr(approvals=["a", "b"], checks={"staging-merge-gate": "skipped"})
+        self.assertNotIn("merge", types(monitor_step(only_skipped, good, {}, OPENED)))
+        failing = pr(approvals=["a", "b"], checks=dict(checks, other="failure"))
+        self.assertNotIn("merge", types(monitor_step(failing, good, {}, OPENED)))
 
     def test_reviewer_reminder_and_escalation(self):
         self.assertNotIn("remind-reviewers", types(monitor_step(pr(), [], {}, OPENED + timedelta(hours=7))))

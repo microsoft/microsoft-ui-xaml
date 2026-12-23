@@ -134,6 +134,20 @@ class ExecutorTests(unittest.TestCase):
         self.assertEqual(self.ado.calls[-1][0], "queue_build")
         self.assertEqual(self.ado.calls[-1][1][0], 7)
 
+    def test_batch_caused_promotion_cleanup_does_not_depend_on_culprit_queueing(self):
+        class Ado(Recorder):
+            def queue_build(self, *args):
+                raise RuntimeError("400: required template parameters missing")
+
+        self.executor.ado = Ado()
+        self.store.create("lkg", "staging-lkg/20261211-0000", LkgRecord(
+            sha="s2", tag="staging-lkg/20261211-0000", runId="2", createdAt=utc_iso(NOW)).to_dict())
+        _, actions = promotion.on_promotion_failure({"pr": 55, "attempts": 0, "lkgSha": "s2"}, "batch-caused", NOW)
+        self.executor.run(actions)
+        self.assertIn("close_pr", self.github.names())
+        self.assertEqual(self.store.get("promotions", "promote/20261211-0230").value["state"], "closed")
+        self.assertFalse(self.store.get("lkg", "staging-lkg/20261211-0000").value["promotable"])
+
     def test_dry_run_sends_nothing_but_updates_scratch_state(self):
         dry = Executor(True, self.github, self.ado, self.teams, self.store, {}, NOW, log=lambda *_: None)
         dry.run([{"type": "merge", "pr": 55, "sha": "abc"}, {"type": "freeze"}])
@@ -180,7 +194,7 @@ class ExecutorTests(unittest.TestCase):
             record = self.store.get("promotions", "promote/20261211-0230").value
             self.executor.run(monitor.monitor_step(pr, [run], record, NOW))
         record = self.store.get("promotions", "promote/20261211-0230").value
-        self.assertEqual(record["classified"], [101])
+        self.assertEqual(record["classified"], ["101:1:failed"])
 
     def test_culprit_search_moves_incident_and_revert_can_follow(self):
         from agentstaging.models import Incident

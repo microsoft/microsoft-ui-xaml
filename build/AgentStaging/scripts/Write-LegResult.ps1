@@ -11,12 +11,12 @@ leg.json schema (consumed by `python -m agentstaging validation-finish`):
     buildErrors: [{arch, file, line, message}], infraReason: "", flaky: [{test, arch, attempts, passes}] }
 
 Job mode (-Kind build|bvt|changeTests|payload|check) writes a per-job fragment that also carries a `_meta` object
-(kind, job id, attempt, tests run) and optionally uploads it as a build artifact. Merge mode (-Kind merge) reads all
-fragments under -InputDir, keeps the latest attempt of each job and writes <OutDir>\<arch>\leg.json plus
-<OutDir>\summary.json. Any failure, missing expected result or infra problem makes the summary result 'fail'. Test
-results are expected only when the whole Build stage succeeded. With -CheckJobOutcomes an otherwise passing run also
-fails when the build timeline shows a job that failed, was canceled or was abandoned (a lost agent or shard publishes
-no fragment).
+(kind, job id, attempt, tests run and, for changeTests, their reported names) and optionally uploads it as a build
+artifact. Merge mode (-Kind merge) reads all fragments under -InputDir, keeps the latest attempt of each job and writes
+<OutDir>\<arch>\leg.json plus <OutDir>\summary.json (with `changeTestsRun`, the reported names of the change tests that
+ran). Any failure, missing expected result or infra problem makes the summary result 'fail'. Test results are expected
+only when the whole Build stage succeeded. With -CheckJobOutcomes an otherwise passing run also fails when the build
+timeline shows a job that failed, was canceled or was abandoned (a lost agent or shard publishes no fragment).
 Windows PowerShell 5.1 compatible.
 #>
 [CmdletBinding()]
@@ -106,7 +106,7 @@ function Get-SubResults([string]$fileName)
 
 function Read-TestResults([string]$arch)
 {
-    $result = @{ failures = @(); flaky = @(); testsRun = 0 }
+    $result = @{ failures = @(); flaky = @(); testsRun = 0; names = New-Object System.Collections.Generic.List[string] }
     if (-not $ResultsDir -or -not (Test-Path -LiteralPath $ResultsDir)) { return $result }
     foreach ($file in @(Get-ChildItem -LiteralPath $ResultsDir -Recurse -Filter 'testResults*.xml' -File -ErrorAction SilentlyContinue))
     {
@@ -115,6 +115,7 @@ function Read-TestResults([string]$arch)
         {
             $result.testsRun++
             $name = $test.GetAttribute('name')
+            $result.names.Add($name)
             $outcome = $test.GetAttribute('result')
             $failureNode = $test.SelectSingleNode('failure/message')
             $reasonNode = $test.SelectSingleNode('reason')
@@ -226,6 +227,7 @@ function Invoke-JobMode
     $failed = $JobStatus -eq 'Failed'
     $canceled = $JobStatus -eq 'Canceled'
     $testsRun = 0
+    $testNames = @()
 
     switch ($Kind)
     {
@@ -248,6 +250,8 @@ function Invoke-JobMode
         {
             $tests = Read-TestResults $Arch
             $testsRun = $tests.testsRun
+            # Probes check that every failing test ran in its host (reported names carry the host prefix).
+            if ($Kind -eq 'changeTests') { $testNames = @($tests.names | Select-Object -Unique) }
             $leg.failures = @($tests.failures)
             $leg.flaky = @($tests.flaky)
             if ($leg.failures.Count -gt 0) { $leg[$Kind] = 'fail' }
@@ -300,6 +304,7 @@ function Invoke-JobMode
         jobId    = $(if ($env:SYSTEM_JOBID) { $env:SYSTEM_JOBID } else { $JobName })
         attempt  = $(if ($env:SYSTEM_JOBATTEMPT) { [int]$env:SYSTEM_JOBATTEMPT } else { 1 })
         testsRun = $testsRun
+        tests    = $testNames
         status   = $JobStatus
     }
     Write-Json $leg $OutFile
@@ -440,6 +445,10 @@ function Invoke-MergeMode
         Write-Json $leg (Join-Path $OutDir "$arch\leg.json")
         Write-Host "$arch : build=$($leg.build) bvt=$($leg.bvt) changeTests=$($leg.changeTests) failures=$($leg.failures.Count) infra='$($leg.infraReason)'"
     }
+    # Tests the change-test jobs ran, as reported (a WPF or Win32Explicit host prefixes the name): a probe pass only
+    # counts when every failing test is among them (`agentstaging probe-record --tests-run`).
+    $summary.changeTestsRun = @($fragments | Where-Object { $_._meta.kind -eq 'changeTests' -and $_._meta.PSObject.Properties['tests'] } |
+        ForEach-Object { @($_._meta.tests) } | Where-Object { $_ } | Select-Object -Unique)
     Write-Json $summary (Join-Path $OutDir 'summary.json')
     Write-Host "Staging run result: $($summary.result)"
     if ($FailOnFailure -and $summary.result -ne 'pass') { exit 1 }
