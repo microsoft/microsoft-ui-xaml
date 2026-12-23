@@ -3490,7 +3490,26 @@ void XamlWinRTCompInteropUnrestrictedTests::HandOffVisualRoundedCornerClipNotLea
 
     Grid^ grid = nullptr;
     Visual^ handOffVisual = nullptr;
+    SpriteVisual^ appVisual = nullptr;
     unsigned int initialCount = 0;
+
+    std::function<bool(Visual^)> containsAppVisual = [&](Visual^ visual) -> bool
+    {
+        ContainerVisual^ container = dynamic_cast<ContainerVisual^>(visual);
+        if (container != nullptr)
+        {
+            auto iterator = container->Children->First();
+            while (iterator->HasCurrent)
+            {
+                if (iterator->Current == appVisual || containsAppVisual(iterator->Current))
+                {
+                    return true;
+                }
+                iterator->MoveNext();
+            }
+        }
+        return false;
+    };
 
     RunOnUIThread([&]()
     {
@@ -3510,6 +3529,11 @@ void XamlWinRTCompInteropUnrestrictedTests::HandOffVisualRoundedCornerClipNotLea
 
         handOffVisual = ElementCompositionPreview::GetElementVisual(grid);
         VERIFY_IS_NOT_NULL(handOffVisual);
+
+        // The app can add its own visual to the hand off visual. It must stay in the tree across comp node recreation.
+        appVisual = handOffVisual->Compositor->CreateSpriteVisual();
+        appVisual->Size = wfn_::float2{ 10.0f, 10.0f };
+        safe_cast<ContainerVisual^>(handOffVisual)->Children->InsertAtTop(appVisual);
     });
     wh->WaitForIdle();
 
@@ -3518,6 +3542,7 @@ void XamlWinRTCompInteropUnrestrictedTests::HandOffVisualRoundedCornerClipNotLea
         initialCount = countDescendants(handOffVisual);
         LOG_OUTPUT(L"Hand off visual has %u descendant visuals.", initialCount);
         VERIFY_IS_GREATER_THAN(initialCount, 0u);
+        VERIFY_IS_TRUE(containsAppVisual(handOffVisual));
     });
 
     for (int i = 0; i < 5; i++)
@@ -3533,7 +3558,9 @@ void XamlWinRTCompInteropUnrestrictedTests::HandOffVisualRoundedCornerClipNotLea
         const unsigned int finalCount = countDescendants(handOffVisual);
         LOG_OUTPUT(L"Hand off visual has %u descendant visuals after toggling Visibility.", finalCount);
         VERIFY_ARE_EQUAL(initialCount, finalCount);
+        VERIFY_IS_TRUE(containsAppVisual(handOffVisual));
 
+        appVisual = nullptr;
         handOffVisual = nullptr;
         grid = nullptr;
         wh->WindowContent = nullptr;

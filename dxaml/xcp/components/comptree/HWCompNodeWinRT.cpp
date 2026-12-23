@@ -201,25 +201,34 @@ HWCompTreeNodeWinRT::~HWCompTreeNodeWinRT()
         CleanupChildLinks();
         CleanupContentVisual();
 
-        // A hand off primary visual outlives this comp node. Detach the clip visual chain from it, otherwise the
-        // next comp node will reparent the stale chain under its own clip visuals. Skip it if the chain is no longer
-        // under the primary visual (e.g. another comp node sharing the hand off visual already took it).
-        for (int i = 0; i < BOTTOMCLIP_Capacity; i++)
+        // A hand off primary visual outlives this comp node. Unwind the clip visual chain from it, otherwise the
+        // next comp node will reparent the stale chain under its own clip visuals. Unwinding moves any remaining
+        // children (e.g. visuals the app added to the hand off visual) back to the primary visual. Skip it if the
+        // chain is no longer under the primary visual (e.g. another comp node sharing the hand off visual already
+        // took it) or the tree is being torn down.
+        auto pUIElementPeer = m_pUIElementPeerWeakRef.lock();
+        if (pUIElementPeer && IsUsingHandOffVisual(*pUIElementPeer) && !GetContext()->IsTearingDownTree())
         {
-            if (m_bottomClipVisuals[i] != nullptr)
+            for (int i = 0; i < BOTTOMCLIP_Capacity; i++)
             {
-                Microsoft::WRL::ComPtr<ixp::IContainerVisual> clipParent;
-                Microsoft::WRL::ComPtr<IUnknown> clipParentIdentity;
-                Microsoft::WRL::ComPtr<IUnknown> primaryIdentity;
-                if (SUCCEEDED(m_bottomClipVisuals[i]->get_Parent(&clipParent)) &&
-                    clipParent != nullptr &&
-                    SUCCEEDED(clipParent.As(&clipParentIdentity)) &&
-                    SUCCEEDED(m_primaryVisual.As(&primaryIdentity)) &&
-                    clipParentIdentity == primaryIdentity)
+                if (m_bottomClipVisuals[i] != nullptr)
                 {
-                    RemoveWUCSpineVisual(m_primaryVisual.Get(), m_bottomClipVisuals[i].Get());
+                    Microsoft::WRL::ComPtr<ixp::IContainerVisual> clipParent;
+                    Microsoft::WRL::ComPtr<IUnknown> clipParentIdentity;
+                    Microsoft::WRL::ComPtr<IUnknown> primaryIdentity;
+                    if (SUCCEEDED(m_bottomClipVisuals[i]->get_Parent(&clipParent)) &&
+                        clipParent != nullptr &&
+                        SUCCEEDED(clipParent.As(&clipParentIdentity)) &&
+                        SUCCEEDED(m_primaryVisual.As(&primaryIdentity)) &&
+                        clipParentIdentity == primaryIdentity)
+                    {
+                        for (int j = BOTTOMCLIP_Capacity - 1; j >= 0; j--)
+                        {
+                            CleanupBottomClipVisual(j);
+                        }
+                    }
+                    break;
                 }
-                break;
             }
         }
     }
