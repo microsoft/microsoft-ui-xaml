@@ -1888,11 +1888,11 @@ _Check_return_ HRESULT DesktopWindowImpl::OnActivate(WPARAM wParam, LPARAM lPara
         SetFocusToContentIsland();
 
         m_bInitialWindowActivation = false;
-        if (!m_bWindowVisible)
-        {
-            m_bWindowVisible = true;
-            IFC_RETURN(RaiseWindowVisibilityChangedEvent(TRUE));
-        }
+
+        // Raise the initial transition from the HWND's current effective state.
+        // An Activated handler can synchronously hide or close the AppWindow;
+        // do not publish a stale true value after that handler has returned.
+        IFC_RETURN(UpdateWindowVisibility());
     }
 
     return S_OK;
@@ -2010,9 +2010,10 @@ _Check_return_ HRESULT DesktopWindowImpl::UpdateWindowVisibility()
 
     // Applying a saved PlacementId can briefly show and hide the HWND while
     // Win32 restores its placement. Those are intermediate native states, not
-    // application-visible transitions. Suppress them until initial placement
-    // has settled; the final show/activate path publishes the effective state.
-    if (m_placementState == PlacementState::ApplyingInitialPlacement)
+    // application-visible transitions. Suppress them until the first activation
+    // has settled; that activation publishes the final effective state.
+    if (m_placementState == PlacementState::ApplyingInitialPlacement &&
+        m_bInitialWindowActivation)
     {
         return S_OK;
     }
