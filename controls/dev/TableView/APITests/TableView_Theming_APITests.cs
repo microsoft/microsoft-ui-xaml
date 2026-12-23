@@ -2024,6 +2024,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             TableView tableView = null;
             bool highContrast = false;
+            var enabledChanged = new AutoResetEvent(false);
             RunOnUIThread.Execute(() =>
             {
                 highContrast = new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast;
@@ -2041,8 +2042,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     GetCurrentVisualState(row, "CommonStates"), "Real selection must choose the correct theme's state.");
                 var outline = (Border)row.FindVisualChildByName("PART_SelectionIndicator");
                 Verify.AreEqual(1.0, outline.Opacity);
+                // IsEnabledChanged is raised asynchronously; the row's own handler was attached first.
+                row.IsEnabledChanged += (s, e) => enabledChanged.Set();
                 row.IsEnabled = false;
             });
+            Verify.IsTrue(enabledChanged.WaitOne(TimeSpan.FromSeconds(5)), "IsEnabledChanged must be raised.");
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
@@ -2050,6 +2054,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual("SelectedDisabled", GetCurrentVisualState(row, "CommonStates"));
                 row.IsEnabled = true;
             });
+            Verify.IsTrue(enabledChanged.WaitOne(TimeSpan.FromSeconds(5)), "IsEnabledChanged must be raised.");
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
@@ -6545,6 +6550,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var disabled = Color.FromArgb(0xFF, 0x20, 0x40, 0x60);
             TableView tableView = null;
             TableViewColumnHeader header = null;
+            var enabledChanged = new AutoResetEvent(false);
 
             RunOnUIThread.Execute(() =>
             {
@@ -6567,8 +6573,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     // The hovered High Contrast states, entered directly: a test cannot switch the system theme.
                     Verify.IsTrue(VisualStateManager.GoToState(header, "PointerOver", false), "PointerOver must exist.");
                     Verify.IsTrue(VisualStateManager.GoToState(header, "HighContrastPointerOver", false), "HighContrastPointerOver must exist.");
+                    // IsEnabledChanged is raised asynchronously; the header's own handler was attached first.
+                    header.IsEnabledChanged += (s, e) => enabledChanged.Set();
                     header.IsEnabled = false;
                 });
+                Verify.IsTrue(enabledChanged.WaitOne(TimeSpan.FromSeconds(5)), "IsEnabledChanged must be raised.");
                 IdleSynchronizer.Wait();
 
                 RunOnUIThread.Execute(() =>
@@ -6583,6 +6592,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         "Leaving the High Contrast hover state must not drop the disabled glyph brush.");
                     header.IsEnabled = true;
                 });
+                Verify.IsTrue(enabledChanged.WaitOne(TimeSpan.FromSeconds(5)), "IsEnabledChanged must be raised.");
                 IdleSynchronizer.Wait();
 
                 RunOnUIThread.Execute(() =>

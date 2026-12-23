@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using Windows.Foundation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -359,6 +360,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void VerifyDropDownItemDisabledVisualState()
         {
             BreadcrumbBar breadcrumb = null;
+            var enabledChanged = new AutoResetEvent(false);
 
             RunOnUI(() =>
             {
@@ -412,10 +414,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     VerifyEnabledDropDownState(other, "Another enabled drop-down item");
 
                     // Drop-down items update their state from IsEnabledChanged, which XAML raises asynchronously, so the
-                    // result is checked in a later step after the UI thread is idle.
+                    // result is checked in a later step after that event. The item's own handler was attached first.
+                    target.IsEnabledChanged += (sender, args) => enabledChanged.Set();
                     target.IsEnabled = false;
                 });
 
+                Verify.IsTrue(enabledChanged.WaitOne(DefaultWaitTimeInMS), "IsEnabledChanged must be raised.");
                 IdleSynchronizer.Wait();
 
                 RunOnUI(() =>
@@ -432,6 +436,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     target.IsEnabled = true;
                 });
 
+                Verify.IsTrue(enabledChanged.WaitOne(DefaultWaitTimeInMS), "IsEnabledChanged must be raised.");
                 IdleSynchronizer.Wait();
 
                 RunOnUI(() =>

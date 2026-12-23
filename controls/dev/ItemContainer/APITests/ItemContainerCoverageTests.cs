@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using MUXControlsTestApp.Utilities;
+using System.Threading;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -30,6 +31,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void VerifyIsEnabledChangesUpdateDisabledAndCombinedStates()
         {
             ItemContainer itemContainer = null;
+            var enabledChanged = new AutoResetEvent(false);
 
             RunOnUIThread.Execute(() =>
             {
@@ -52,8 +54,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 VerifyIsUnpressedCombinedState(itemContainer, isSelected: false);
 
                 Log.Comment("Disabling the unselected ItemContainer.");
+                // IsEnabledChanged is raised asynchronously; the container's own handler was attached first.
+                itemContainer.IsEnabledChanged += (sender, args) => enabledChanged.Set();
                 itemContainer.IsEnabled = false;
             });
+            Verify.IsTrue(enabledChanged.WaitOne(DefaultWaitTimeInMS), "IsEnabledChanged must be raised.");
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
@@ -77,6 +82,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Log.Comment("Re-enabling the selected ItemContainer.");
                 itemContainer.IsEnabled = true;
             });
+            Verify.IsTrue(enabledChanged.WaitOne(DefaultWaitTimeInMS), "IsEnabledChanged must be raised.");
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
@@ -89,6 +95,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Log.Comment("Disabling the selected ItemContainer.");
                 itemContainer.IsEnabled = false;
             });
+            Verify.IsTrue(enabledChanged.WaitOne(DefaultWaitTimeInMS), "IsEnabledChanged must be raised.");
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
