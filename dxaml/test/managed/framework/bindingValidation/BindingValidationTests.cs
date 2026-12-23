@@ -472,6 +472,52 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
         }
 
         [TestMethod]
+        [Description("If an event handler changes the value while the target is updated, the errors are those of the latest value.")]
+        public void ErrorEventHandlersCanChangeTheValueDuringATargetUpdate()
+        {
+            VerifyValueChangedByErrorEventHandler((target, model, value) => model.Child = value);
+        }
+
+        [TestMethod]
+        [Description("If an event handler changes the value while the source is updated, the errors are those of the latest value.")]
+        public void ErrorEventHandlersCanChangeTheValueDuringASourceUpdate()
+        {
+            VerifyValueChangedByErrorEventHandler((target, model, value) => target.Tag = value);
+        }
+
+        private static void VerifyValueChangedByErrorEventHandler(Action<Border, Model, Model> update)
+        {
+            UIExecutor.Execute(() =>
+            {
+                var first = new Model();
+                first.SetErrors("", "first");
+                var second = new Model();
+                second.SetErrors("", "second");
+                var model = new Model();
+                var target = new Border();
+                Validation.AddErrorHandler(target, (sender, args) =>
+                {
+                    if (args.Action == ValidationErrorEventAction.Removed && model.Child == first)
+                    {
+                        model.Child = second;
+                    }
+                });
+                Bind(target, FrameworkElement.TagProperty, model, "Child", b => { TwoWay(b); b.ValidatesOnExceptions = true; b.NotifyOnValidationError = true; });
+                target.Tag = "not a model";
+                Verify.AreEqual(1, Validation.GetErrors(target).Count);
+
+                update(target, model, first);
+                Verify.AreSame(second, model.Child);
+                Verify.AreSame(second, target.Tag);
+                VerifyErrors(target, "second");
+                Verify.AreEqual(0, first.Subscribers);
+
+                second.SetErrors("");
+                VerifyErrors(target, "");
+            });
+        }
+
+        [TestMethod]
         [Description("Event handlers can remove the binding whose source is being updated.")]
         public void ErrorEventHandlersCanRemoveTheBindingDuringAnUpdate()
         {

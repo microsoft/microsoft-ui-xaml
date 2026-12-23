@@ -1522,10 +1522,15 @@ BindingExpression::UpdateSourceInternal()
     prepareToReport();
     {
         // If an event handler fails, finish the update before reporting that.
+        const UINT32 revision = SUCCEEDED(xr) ? ++m_transferRevision : m_transferRevision;
         const HRESULT reportResult = ReportUpdateResult(xr);
         if (SUCCEEDED(xr))
         {
-            IFC(OnSourceUpdated(spValueConverted.Get()));
+            // An event handler can have changed the value. Then this binding is already connected to the new one.
+            if (m_transferRevision == revision)
+            {
+                IFC(OnSourceUpdated(spValueConverted.Get()));
+            }
         }
         else if (SUCCEEDED(reportResult))
         {

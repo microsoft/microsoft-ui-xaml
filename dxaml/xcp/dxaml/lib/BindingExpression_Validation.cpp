@@ -373,9 +373,11 @@ _Check_return_ HRESULT BindingExpression::OnTargetUpdated()
 
     // The target now shows the source's value, not the one that failed. If an event handler fails, connect to the new
     // source before reporting that.
+    const UINT32 revision = ++m_transferRevision;
     const HRESULT updateErrorResult = SetUpdateError(nullptr);
 
-    if (m_validatesOnNotifyDataErrors && GetIsAssociated())
+    // An event handler can have changed the value. Then this binding is already connected to the new one.
+    if (m_validatesOnNotifyDataErrors && GetIsAssociated() && m_transferRevision == revision)
     {
         IFC_RETURN(UpdateDataErrorSources(value.Get()));
         if (m_tpValidation)

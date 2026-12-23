@@ -304,6 +304,7 @@ namespace DirectUI
         TrackerPtr<BindingValidationState> m_tpValidation;
         ctl::ComPtr<xaml_data::INotifyDataErrorInfo> m_spDataErrorValue; // Only set during a transfer to the target
         UINT32 m_leafSourceVersion = 0;
+        UINT32 m_transferRevision = 0; // Changes with each value that reaches the target or the source
         bool m_isValidationEnabled = false;
         bool m_validatesOnNotifyDataErrors = false;
 
