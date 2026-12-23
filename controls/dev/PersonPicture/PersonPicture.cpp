@@ -222,9 +222,24 @@ void PersonPicture::OnImageUriSourceChanged(const winrt::DependencyObject& sende
 {
     if (sender == GetImageSource())
     {
-        m_isImageCleared = !sender.GetValue(args);
         m_isImageLoaded = false;
         UpdateInitialsVisibility();
+
+        m_isImageCleared = !sender.GetValue(args);
+        if (m_isImageCleared)
+        {
+            // The event that the cleared image was opened can only be on its way already. A later one is for a new image. That can come
+            // from a stream, which does not change UriSource.
+            DispatcherQueue().TryEnqueue(
+                winrt::DispatcherQueuePriority::Low,
+                winrt::DispatcherQueueHandler([weakThis = winrt::make_weak(static_cast<winrt::PersonPicture>(*this))]()
+                {
+                    if (auto const strongThis = weakThis.get())
+                    {
+                        winrt::get_self<PersonPicture>(strongThis)->m_isImageCleared = false;
+                    }
+                }));
+        }
     }
 }
 

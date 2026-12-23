@@ -605,6 +605,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: an SVG is cleared before it has loaded. Then it is loaded from a stream, which does not change UriSource.
+        // Expected: the initials are hidden, because the event is for the new image.
+        [TestMethod]
+        public void VerifyInitialsAreHiddenForSvgFromStreamAfterUriWasCleared()
+        {
+            var imageOpened = new AutoResetEvent(false);
+            var svgUri = GetTestAssetUri("libre-camera-panorama.svg");
+            var svgBytes = File.ReadAllBytes(svgUri.LocalPath);
+            SvgImageSource svg = null;
+            TextBlock initialsTextBlock = null;
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    svg = new SvgImageSource();
+                    svg.Opened += (_, _) => imageOpened.Set();
+                    initialsTextBlock = ShowPersonPicture(svg, out _);
+                    svg.UriSource = svgUri;
+                    svg.UriSource = null;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() => _ = svg.SetSourceAsync(new MemoryStream(svgBytes).AsRandomAccessStream()));
+                Verify.IsTrue(imageOpened.WaitOne(TimeSpan.FromSeconds(10)), "The SVG should load.");
+
+                RunOnUIThread.Execute(() => Verify.AreEqual(Visibility.Collapsed, initialsTextBlock.Visibility, "The initials should be hidden once the SVG is loaded."));
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
         // Scenario: a bitmap that showed a picture gets a source that cannot be loaded. Then it is set again, as in a recycled list item.
         // Expected: the initials are visible. The bitmap does not report the size of its earlier picture, which would make it look loaded.
         [TestMethod]
