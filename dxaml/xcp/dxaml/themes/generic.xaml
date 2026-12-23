@@ -9246,19 +9246,15 @@
                             Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}"
                             AutomationProperties.AccessibilityView="Raw"/>
                         <Popup x:Name="Popup" ShouldConstrainToRootBounds="False">
-                            <!-- XamlControlsResources makes ComboBoxDropDownBackground transparent for its template's backdrop.
-                                 This template has no backdrop, so PopupBorder draws a solid base and the
-                                 ScrollViewer draws ComboBoxDropDownBackground over it. -->
                             <Border x:Name="PopupBorder"
-                                Background="{ThemeResource SystemControlBackgroundChromeMediumLowBrush}"
+                                Background="{ThemeResource ComboBoxDropDownBackground}"
                                 BackgroundSizing="OuterBorderEdge"
                                 BorderBrush="{ThemeResource ComboBoxDropDownBorderBrush}"
                                 BorderThickness="{ThemeResource ComboBoxDropdownBorderThickness}"
                                 Margin="0,-1,0,-1"
+                                Padding="{ThemeResource ComboBoxDropdownBorderPadding}"
                                 HorizontalAlignment="Stretch">
                                 <ScrollViewer x:Name="ScrollViewer"
-                                    Background="{ThemeResource ComboBoxDropDownBackground}"
-                                    Padding="{ThemeResource ComboBoxDropdownBorderPadding}"
                                     Foreground="{ThemeResource ComboBoxDropDownForeground}"
                                     MinWidth="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.DropDownContentMinWidth}"
                                     VerticalSnapPointsType="OptionalSingle"
