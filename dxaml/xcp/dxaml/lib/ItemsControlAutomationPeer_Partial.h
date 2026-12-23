@@ -85,7 +85,7 @@ namespace DirectUI
                 _In_ wfc::IObservableVector<IInspectable*>* pSender,
                 _In_ wfc::IVectorChangedEventArgs* e);
 
-            _Check_return_ HRESULT GetItemsControlChildrenChildren(_In_ wfc::IVector<xaml_automation_peers::AutomationPeer*>* pAPChildren) noexcept;
+            _Check_return_ HRESULT GetItemsControlChildrenChildren(_In_ TrackerCollection<xaml_automation_peers::AutomationPeer*>* pAPChildren) noexcept;
 
             // IItemContainerProvider
             _Check_return_ HRESULT FindItemByPropertyImpl(_In_opt_ xaml_automation::Provider::IIRawElementProviderSimple* pStartAfterAsRaw, _In_opt_ xaml_automation::IAutomationProperty* pProperty, _In_opt_ IInspectable* pValue, _Outptr_ xaml_automation::Provider::IIRawElementProviderSimple** returnValue) noexcept;
@@ -125,7 +125,7 @@ namespace DirectUI
                 _Inout_ ItemPeerLookup& itemPeerLookup);
 
             _Check_return_ HRESULT GetModernItemsControlChildrenChildrenHelper(
-                _In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* pNewChildrenCollection,
+                _In_ TrackerCollection<xaml_automation_peers::ItemAutomationPeer*>* pNewChildrenCollection,
                 _Inout_ PeerIdentitySet& peerIdentities,
                 _Inout_ ItemPeerLookup& itemPeerLookup);
 
