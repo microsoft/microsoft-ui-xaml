@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Xaml;
 
 namespace Microsoft.UI.Xaml.Markup.Compiler
@@ -54,7 +55,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 LineNumberInfo.StartLinePosition);
         }
 
-        public virtual LanguageSpecificString ObjectDeferredAssignmentCodeName => new LanguageSpecificString(() => string.Format("{0}{1}DeferredValue", ConnectionIdElement.ObjectCodeName, MemberName));
+        public virtual LanguageSpecificString ObjectDeferredAssignmentCodeName => new LanguageSpecificString(() =>
+            // An attached property can share its short name with another property bound on the same element.
+            IsAttachable && ConnectionIdElement.BindAssignments.Any(other => !ReferenceEquals(other, this) && other.MemberName == MemberName)
+                ? string.Format("{0}{1}{2}DeferredValue", ConnectionIdElement.ObjectCodeName, MemberDeclaringType.UnderlyingType.Name, MemberName)
+                : string.Format("{0}{1}DeferredValue", ConnectionIdElement.ObjectCodeName, MemberName));
 
         public string MemberName => bindMember.Member.Name;
 
@@ -78,6 +83,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public virtual bool HasSetValueHelper => true;
 
         public virtual bool HasDeferredValueProxy => true;
+
+        // Visual state content can be created (or recreated on control re-entry) after the bindings' updates,
+        // with no disconnect that saves the target value, so the bindings keep the value and whether one was
+        // produced (a null path leaves it unset), and TwoWay target edits refresh it.
+        public bool HasVisualStateKeptValue =>
+            HasDeferredValueProxy && ConnectionIdElement.CanBeInstantiatedLater && !ConnectionIdElement.IsLoadDeferred;
 
         public virtual int LineNumber => bindMember.StartLineNumber;
 

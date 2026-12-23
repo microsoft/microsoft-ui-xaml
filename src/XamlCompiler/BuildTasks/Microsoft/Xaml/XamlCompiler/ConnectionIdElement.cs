@@ -100,7 +100,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 fileCodeInfo.BindStatus |= bindAssignment.BindStatus;
             }
 
-            this.CanBeInstantiatedLater = DomHelper.CanBeInstantiatedLater(domObject);
+            this.IsLoadDeferred = DomHelper.CanBeInstantiatedLater(domObject);
+            this.CanBeInstantiatedLater = this.IsLoadDeferred || DomHelper.IsCreatedByVisualStateManager(domObject);
             this.IsUnloadableRoot = DomHelper.HasLoadOrDeferLoadStrategyMember(domObject);
         }
 
@@ -176,7 +177,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public bool HasRootNamedElementStep { get { return this.RootNamedElementStep != null; } }
         public BindUniverse BindUniverse { get; set; }
         public bool HasEventAssignments { get { return this.eventAssignments != null && this.eventAssignments.Count > 0; } }
-        public bool CanBeInstantiatedLater { get; private set; } // Does this node or any ancestors have x:DeferLoadStrategy or x:Load?
+        public bool CanBeInstantiatedLater { get; private set; } // Is this node created after the page connects, or maybe never? (x:Load, x:DeferLoadStrategy or visual state content)
+        public bool IsLoadDeferred { get; private set; } // Does this node or any ancestors have x:DeferLoadStrategy or x:Load?
         public bool IsUnloadableRoot { get; private set; } // Does this node have the x:DeferLoadStrategy or x:Load?
         public string DefaultBindMode { get; private set; } //The default bind mode for this element - could be inherited from an ancestor.
         public IList<ConnectionIdElement> Children { get; }
