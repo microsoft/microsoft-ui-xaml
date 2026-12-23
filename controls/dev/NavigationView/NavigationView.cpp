@@ -4635,77 +4635,32 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                     return;
                 }
 
-                auto const overflowRepeater = navView->m_topNavRepeaterOverflowView.get();
-                winrt::NavigationViewItem realizedOverflow{ nullptr };
-                winrt::IDataTemplateComponent extension{ nullptr };
-                auto const ignoreIsSelectedChanges = [navView](winrt::NavigationViewItem const& container)
-                {
-                    auto restore = gsl::finally([navView, prevContainer = navView->m_recyclingOverflowContainer.get()]()
-                    {
-                        navView->m_recyclingOverflowContainer.set(prevContainer);
-                    });
-                    navView->m_recyclingOverflowContainer.set(container);
-                    return restore;
-                };
-
-                // Connects the compiled bindings that are disconnected below again, if the container stays in overflow. They can set
-                // IsSelected to an outdated value. That must not change the selection, so the container then gets the right value.
-                auto const restoreExtensionBindings = [&]()
-                {
-                    if (extension)
-                    {
-                        const int currentOriginalIndex = navView->m_topDataProvider.IndexOf(itemBeingMoved);
-                        if (currentOriginalIndex != s_itemNotFound && !navView->m_topDataProvider.IsItemInPrimaryList(currentOriginalIndex))
-                        {
-                            const int currentOverflowListIndex = navView->m_topDataProvider.ConvertOriginalIndexToIndex(currentOriginalIndex);
-                            if (overflowRepeater.TryGetElement(currentOverflowListIndex) == realizedOverflow &&
-                                CachedVisualTreeHelpers::GetDataTemplateComponent(realizedOverflow) == extension)
-                            {
-                                auto const ignoredChanges = ignoreIsSelectedChanges(realizedOverflow);
-                                int nextPhase = 0;
-                                while (nextPhase != VirtualizationInfo::PhaseReachedEnd && nextPhase >= 0)
-                                {
-                                    int phaseOut = VirtualizationInfo::PhaseReachedEnd;
-                                    extension.ProcessBindings(itemBeingMoved, currentOverflowListIndex, nextPhase, phaseOut);
-                                    if (phaseOut <= nextPhase)
-                                    {
-                                        break;
-                                    }
-                                    nextPhase = phaseOut;
-                                }
-                                realizedOverflow.IsSelected(navView->IsContainerTheSelectedItemInTheSelectionModel(realizedOverflow));
-                            }
-                        }
-                    }
-                };
-
                 // If deferred promotion is moving a data-bound item whose overflow container is already
-                // realized and marked IsSelected, disconnect compiled bindings and clear IsSelected
-                // before recycling while suppressing container-to-model deselection ONLY for this
-                // recycling container (so an app callback selecting another realized item still runs).
-                if (overflowRepeater)
+                // realized and marked IsSelected, clear IsSelected before recycling while suppressing
+                // container-to-model deselection ONLY for this recycling container (so an app callback
+                // selecting another realized item still runs). Leave containers of compiled templates alone:
+                // a two-way {x:Bind} would write the value to the item, which is still selected.
+                if (auto const overflowRepeater = navView->m_topNavRepeaterOverflowView.get())
                 {
                     const int overflowListIndex = navView->m_topDataProvider.ConvertOriginalIndexToIndex(overflowIndex);
-                    realizedOverflow = overflowRepeater.TryGetElement(overflowListIndex).try_as<winrt::NavigationViewItem>();
+                    auto const realizedOverflow = overflowRepeater.TryGetElement(overflowListIndex).try_as<winrt::NavigationViewItem>();
                     if (realizedOverflow &&
                         realizedOverflow != itemBeingMoved &&
                         realizedOverflow.IsSelected() &&
-                        !realizedOverflow.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()))
+                        !realizedOverflow.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()) &&
+                        !CachedVisualTreeHelpers::GetDataTemplateComponent(realizedOverflow))
                     {
-                        extension = CachedVisualTreeHelpers::GetDataTemplateComponent(realizedOverflow);
-                        if (extension)
+                        auto restoreRecycling = gsl::finally([navView, prevContainer = navView->m_recyclingOverflowContainer.get()]()
                         {
-                            extension.Recycle();
-                        }
-
-                        auto const ignoredChanges = ignoreIsSelectedChanges(realizedOverflow);
+                            navView->m_recyclingOverflowContainer.set(prevContainer);
+                        });
+                        navView->m_recyclingOverflowContainer.set(realizedOverflow);
                         realizedOverflow.IsSelected(false);
 
                         // An app IsSelected property-changed callback may have redirected or cleared SelectedItem,
                         // or mutated the source collection so overflowIndex is stale.
                         if (navView->m_selectionChangeGeneration != generation || navView->SelectedItem() != expectedSelectedItem)
                         {
-                            restoreExtensionBindings();
                             return;
                         }
                         overflowIndex = navView->m_topDataProvider.IndexOf(itemBeingMoved);
@@ -4714,15 +4669,12 @@ void NavigationView::QueueDeferredOverflowPromotion(winrt::IInspectable const& e
                             overflowIndex == s_itemNotFound ||
                             navView->m_topDataProvider.IsItemInPrimaryList(overflowIndex))
                         {
-                            restoreExtensionBindings();
                             return;
                         }
                     }
                 }
 
                 navView->PromoteOverflowItemToPrimary(itemBeingMoved, overflowIndex, nullptr);
-                // The promotion can end without moving the item, for example if a callback selects another one while it measures.
-                restoreExtensionBindings();
                 navView->InvalidateTopNavPrimaryLayout();
             }
         }))

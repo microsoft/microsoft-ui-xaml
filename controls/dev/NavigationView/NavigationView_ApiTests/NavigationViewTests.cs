@@ -28,6 +28,7 @@ using System.Threading;
 using System.Security.Cryptography.X509Certificates;
 using MUXControlsTestApp.Samples;
 using Windows.UI.ViewManagement;
+using CompiledTemplateItem = MUXControlsTestApp.NavigationViewCompiledTemplateItem;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
@@ -2928,138 +2929,89 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
-        private sealed class RecordingTemplateComponent : IDataTemplateComponent
-        {
-            public Action OnRecycle { get; set; }
-            public Action OnProcessBindings { get; set; }
-            public object BoundItem { get; private set; }
-            public int RecycleCount { get; private set; }
-
-            public RecordingTemplateComponent(object boundItem) => BoundItem = boundItem;
-
-            public void Recycle()
-            {
-                RecycleCount++;
-                BoundItem = null;
-                OnRecycle?.Invoke();
-            }
-
-            public void ProcessBindings(object item, int itemIndex, int phase, out int nextPhase)
-            {
-                BoundItem = item;
-                nextPhase = -1;
-                OnProcessBindings?.Invoke();
-            }
-        }
-
         [TestMethod]
-        public void VerifyStoppedDeferredOverflowPromotionReconnectsCompiledBindings()
+        public void VerifyDeferredOverflowPromotionDoesNotDeselectTwoWayBoundItem()
         {
-            // A deferred promotion disconnects the {x:Bind} bindings of a realized overflow container before it moves the item. If a
-            // callback selects another item while the promotion measures, the container stays in overflow and needs its bindings again.
-            // A binding of IsSelected can still have the value true then. That must not select the old item again.
+            // The template has a two-way {x:Bind} for IsSelected, and the overflow flyout is open. An item in it is selected during layout,
+            // which defers its promotion. Its overflow container is recycled then, but false must not be written to the selected item.
             NavigationView navView = null;
             MeasureCallbackPanel hook = null;
-            RecordingTemplateComponent bindings = null;
-            NavigationViewItem targetContainer = null;
-            ItemsRepeater primaryRepeater = null;
-            ItemsRepeater overflowRepeater = null;
-            const string primaryOther = "Bound Item 1";
-            const string target = "Bound Item 7";
-            bool triggered = false;
-            bool redirected = false;
-            bool wasInOverflow = false;
-            var items = new ObservableCollection<object>();
+            CompiledTemplateItem target = null;
+            var items = new ObservableCollection<CompiledTemplateItem>();
+            var isSelectedValues = new List<bool>();
+            bool selectedDuringLayout = false;
             var loaded = new ManualResetEvent(false);
 
             RunOnUIThread.Execute(() =>
             {
-                hook = new MeasureCallbackPanel();
-                hook.Children.Add(new TextBlock { Text = "H0" });
-                items.Add(hook);
-                for (int i = 1; i < 8; i++)
+                for (int i = 0; i < 9; i++)
                 {
-                    items.Add($"Bound Item {i}");
+                    items.Add(new CompiledTemplateItem($"Top Item {i}"));
                 }
+                target = items[8];
+                target.PropertyChanged += (_, _) => isSelectedValues.Add(target.IsSelected);
 
+                hook = new MeasureCallbackPanel();
+                hook.Children.Add(new TextBlock { Text = "Footer" });
+                var page = new MUXControlsTestApp.NavigationViewCompiledTemplatesPage();
                 navView = new NavigationView
                 {
                     PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
                     IsSettingsVisible = false,
                     IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
-                    Width = 340,
+                    Width = 500,
                     Height = 200,
-                    MenuItemsSource = items
+                    PaneFooter = hook,
+                    MenuItemsSource = items,
+                    MenuItemTemplate = (DataTemplate)page.Resources["TwoWayIsSelectedTemplate"]
                 };
                 navView.Loaded += (_, _) => loaded.Set();
-                Content = navView;
+                page.Content = navView;
+                Content = page;
                 Content.UpdateLayout();
             });
             Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
 
             RunOnUIThread.Execute(() =>
             {
-                primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
                 var overflowButton = (Button)VisualTreeUtils.FindVisualChildByName(navView, "TopNavOverflowButton");
                 overflowButton.Flyout.ShowAt(overflowButton);
                 Content.UpdateLayout();
 
-                overflowRepeater = VisualTreeUtils.FindVisualChildByName(
+                var overflowRepeater = VisualTreeUtils.FindVisualChildByName(
                     (overflowButton.Flyout as Flyout)?.Content as DependencyObject, "TopNavMenuItemsOverflowHost") as ItemsRepeater;
                 Verify.IsNotNull(overflowRepeater);
-                for (int i = 0; i < items.Count && targetContainer == null; i++)
-                {
-                    if (overflowRepeater.TryGetElement(i) is NavigationViewItem candidate && Equals(candidate.Content, target))
-                    {
-                        targetContainer = candidate;
-                    }
-                }
-                Verify.IsNotNull(targetContainer, "Precondition: the target is realized in the open overflow flyout.");
-                Verify.IsNotNull(navView.ContainerFromMenuItem(primaryOther), "Precondition: the other item is in the bar.");
-
-                bindings = new RecordingTemplateComponent(target)
-                {
-                    OnRecycle = () => hook.InvalidateMeasure(),
-                    OnProcessBindings = () => targetContainer.IsSelected = true
-                };
-                XamlBindingHelper.SetDataTemplateComponent(targetContainer, bindings);
+                var overflowContainer = overflowRepeater?.TryGetElement(overflowRepeater.ItemsSourceView.IndexOf(target)) as NavigationViewItem;
+                Verify.IsNotNull(overflowContainer, "Precondition: the item is realized in the open overflow flyout.");
 
                 hook.OnMeasure = () =>
                 {
-                    if (!triggered)
+                    if (!selectedDuringLayout)
                     {
-                        // Selecting the item during layout defers its promotion.
-                        triggered = true;
-                        targetContainer.IsSelected = true;
-                    }
-                    else if (!redirected && bindings.RecycleCount > 0)
-                    {
-                        redirected = true;
-                        for (int i = 0; i < overflowRepeater.ItemsSourceView.Count; i++)
-                        {
-                            wasInOverflow |= overflowRepeater.TryGetElement(i) == targetContainer;
-                        }
-                        navView.SelectedItem = primaryOther;
+                        selectedDuringLayout = true;
+                        target.IsSelected = true;
+                        Verify.AreEqual(true, overflowContainer?.IsSelected, "Precondition: the binding selects the overflow container.");
                     }
                 };
                 hook.InvalidateMeasure();
-                primaryRepeater.InvalidateMeasure();
                 navView.InvalidateMeasure();
                 Content.UpdateLayout();
+                Verify.IsTrue(selectedDuringLayout, "Precondition: the item is selected during layout.");
             });
             DrainLowPriorityDispatcherQueue();
 
             RunOnUIThread.Execute(() =>
             {
                 Content.UpdateLayout();
-                Verify.IsTrue(redirected, "Precondition: another item is selected while the deferred promotion measures.");
-                Verify.AreEqual(primaryOther, navView.SelectedItem, "The item selected last must stay selected.");
-                Verify.IsTrue(wasInOverflow, "Precondition: the target is still in overflow then.");
-                Verify.AreEqual(target, bindings.BoundItem, "The container that stays in overflow must have its bindings connected.");
-                Verify.AreEqual(false, targetContainer.IsSelected, "The container of the old item must not stay selected.");
+                var primaryRepeater = VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost") as ItemsRepeater;
+                var container = navView.ContainerFromMenuItem(target) as NavigationViewItem;
+                Verify.AreEqual(target, navView.SelectedItem, "The item must stay selected.");
+                Verify.IsNotNull(container, "The selected item must be in the bar.");
+                Verify.AreEqual(primaryRepeater, container == null ? null : VisualTreeHelper.GetParent(container), "The selected item must be in the bar.");
+                Verify.AreEqual(true, container?.IsSelected, "The container in the bar must be selected.");
+                Verify.AreEqual("True", string.Join(", ", isSelectedValues), "IsSelected of the item must change to true once, and not back.");
             });
         }
-
         [TestMethod]
         public void VerifyProgrammaticBoxedOverflowItemSyncsIsSelected()
         {
