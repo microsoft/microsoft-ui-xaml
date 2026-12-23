@@ -120,6 +120,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 comboBox = new ComboBox();
                 comboBox.Resources["ComboBoxDropDownBackground"] = new SolidColorBrush(Microsoft.UI.Colors.Red);
                 comboBox.Resources["ComboBoxDropDownSystemBackdrop"] = new MicaBackdrop();
+                comboBox.Resources["ComboBoxDropdownBorderPadding"] = new Thickness(6);
                 comboBox.Items.Add("Item 1");
                 comboBox.Items.Add("Item 2");
                 Content = comboBox;
@@ -131,6 +132,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(comboBox.XamlRoot).Last();
+                var popupBorder = TestUtilities.FindDescendents<Border>(popup).Where(e => e.Name == "PopupBorder").Single();
                 var scrollViewer = TestUtilities.FindDescendents<ScrollViewer>(popup).Where(e => e.Name == "ScrollViewer").Single();
                 var backdropElement = TestUtilities.FindDescendents<SystemBackdropElement>(popup).Single();
                 var panel = (Panel)VisualTreeHelper.GetParent(scrollViewer);
@@ -138,6 +140,37 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsLessThan(panel.Children.IndexOf(backdropElement), panel.Children.IndexOf(scrollViewer), "The backdrop should be drawn under the ScrollViewer.");
                 Verify.IsTrue(scrollViewer.Background is SolidColorBrush brush && brush.Color == Microsoft.UI.Colors.Red, "The app's dropdown background should be drawn over the backdrop.");
                 Verify.IsTrue(backdropElement.SystemBackdrop is MicaBackdrop, "The app's dropdown backdrop should be used.");
+                // PopupBorder is transparent, so the backdrop and the app's background must fill it inside the border, padding included.
+                Verify.AreEqual(new Thickness(6), scrollViewer.Padding, "The app's dropdown padding should still apply.");
+                var innerWidth = popupBorder.ActualWidth - popupBorder.BorderThickness.Left - popupBorder.BorderThickness.Right;
+                Verify.IsLessThan(global::System.Math.Abs(innerWidth - backdropElement.ActualWidth), 1.0, "The backdrop should fill the dropdown's padding.");
+                Verify.IsLessThan(global::System.Math.Abs(innerWidth - scrollViewer.ActualWidth), 1.0, "The app's dropdown background should fill the dropdown's padding.");
+                comboBox.IsDropDownOpen = false;
+            });
+        }
+
+        [TestMethod]
+        public void VerifyComboBoxDropDownWithoutBasedOnStyleIsNotTransparent()
+        {
+            ComboBox comboBox = null;
+            RunOnUIThread.Execute(() =>
+            {
+                // A Style without BasedOn gives the ComboBox the framework's template, which has no backdrop.
+                comboBox = new ComboBox { Style = new Style(typeof(ComboBox)) };
+                comboBox.Items.Add("Item 1");
+                comboBox.Items.Add("Item 2");
+                Content = comboBox;
+                Content.UpdateLayout();
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(comboBox.XamlRoot).Last();
+                var popupBorder = TestUtilities.FindDescendents<Border>(popup).Where(e => e.Name == "PopupBorder").Single();
+                Verify.AreEqual(0, TestUtilities.FindDescendents<SystemBackdropElement>(popup).Count, "The framework template should have no backdrop.");
+                Verify.IsFalse(popupBorder.Background == null || popupBorder.Background is SolidColorBrush brush && brush.Color.A == 0, "Without a backdrop the dropdown shouldn't be transparent.");
                 comboBox.IsDropDownOpen = false;
             });
         }

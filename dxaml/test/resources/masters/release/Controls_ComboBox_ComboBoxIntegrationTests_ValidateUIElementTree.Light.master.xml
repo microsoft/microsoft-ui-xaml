@@ -1685,7 +1685,6 @@
           <Property Name="MinHeight" Value="32" />
           <Property Name="MinWidth" Value="70" />
           <Property Name="Name" Value="PopupBorder" />
-          <Property Name="Padding" Value="0,0,0,0" />
           <Property Name="RenderSize" Value="285x380" />
           <Property Name="Shadow" Value="[Microsoft.UI.Xaml.Media.ThemeShadow]" />
           <Property Name="VerticalAlignment" Value="0" />
