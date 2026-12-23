@@ -84,9 +84,6 @@ private:
 
     winrt::FrameworkElement::Loaded_revoker m_proofingButtonLoadedRevoker{};
 
-    std::vector<winrt::MenuFlyoutItem::Click_revoker> m_proofingMenuItemClickRevokers;
-    std::vector<winrt::ToggleMenuFlyoutItem::Click_revoker> m_proofingMenuToggleItemClickRevokers;
-
     bool m_isSettingToggleButtonState = false;
 };
 

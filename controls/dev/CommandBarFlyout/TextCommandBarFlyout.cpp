@@ -247,44 +247,6 @@ void TextCommandBarFlyout::UpdateButtons()
                 }
             });
 
-        // We want interactions with any proofing menu element to close the entire flyout,
-        // same as interactions with secondary commands, so we'll attach click event handlers
-        // to the proofing menu items (if they exist) to handle that.
-        if (proofingMenuFlyout)
-        {
-            m_proofingMenuItemClickRevokers.clear();
-            m_proofingMenuToggleItemClickRevokers.clear();
-
-            const auto closeFlyoutFunc = [this](auto const& sender, auto const& args) { Hide(); };
-
-            // We might encounter MenuFlyoutSubItems, so we'll add them to this list
-            // in order to ensure that we hook up handlers to their entries as well.
-            std::list<winrt::IVector<winrt::MenuFlyoutItemBase>> itemsList;
-            itemsList.push_back(proofingMenuFlyout.Items());
-
-            while (!itemsList.empty())
-            {
-                auto currentItems = itemsList.front();
-                itemsList.pop_front();
-
-                for (uint32_t i = 0; i < currentItems.Size(); i++)
-                {
-                    if (auto menuFlyoutItem = currentItems.GetAt(i).try_as<winrt::MenuFlyoutItem>())
-                    {
-                        m_proofingMenuItemClickRevokers.push_back(menuFlyoutItem.Click(winrt::auto_revoke, closeFlyoutFunc));
-                    }
-                    else if (auto toggleMenuFlyoutItem = currentItems.GetAt(i).try_as<winrt::ToggleMenuFlyoutItem>())
-                    {
-                        m_proofingMenuToggleItemClickRevokers.push_back(toggleMenuFlyoutItem.Click(winrt::auto_revoke, closeFlyoutFunc));
-                    }
-                    else if (auto menuFlyoutSubItem = currentItems.GetAt(i).try_as<winrt::MenuFlyoutSubItem>())
-                    {
-                        itemsList.push_back(menuFlyoutSubItem.Items());
-                    }
-                }
-            }
-        }
-
         SecondaryCommands().Append(m_proofingButton);
     }
     else
