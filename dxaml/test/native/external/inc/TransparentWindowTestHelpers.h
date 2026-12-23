@@ -9,6 +9,7 @@
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <functional>
+#include <utility>
 #include <vector>
 #include <microsoft.ui.xaml.window.h> // for IWindowNative
 #include <wrl.h>
@@ -171,8 +172,15 @@ inline void VerifyShowsWindowBehind(CheckSystemBackdrop checkSystemBackdrop)
             {
                 TestServices::WindowHelper->WaitForIdle();
 
+                RECT clientRect{};
+                VERIFY_IS_TRUE(!!::GetClientRect(hwnd, &clientRect));
+                ::MapWindowPoints(hwnd, HWND_DESKTOP, reinterpret_cast<POINT*>(&clientRect), 2);
+                BOOL isRenderingFrame = FALSE;
+                VERIFY_SUCCEEDED(::DwmGetWindowAttribute(hwnd, DWMWA_NCRENDERING_ENABLED, &isRenderingFrame, sizeof(isRenderingFrame)));
+
                 // Without a border nothing but the content may be visible, so include the frame and the area around
-                // the window where a shadow would be. DWM draws a thin outline over the edge of a window with a border.
+                // the window where a shadow would be. When DWM draws the frame, it covers the edge of the client area with a
+                // thin outline and may round the corners. Otherwise check right up to the edge.
                 RECT rect{};
                 if (expectTransparent && !hasBorder)
                 {
@@ -181,9 +189,11 @@ inline void VerifyShowsWindowBehind(CheckSystemBackdrop checkSystemBackdrop)
                 }
                 else
                 {
-                    VERIFY_IS_TRUE(!!::GetClientRect(hwnd, &rect));
-                    ::MapWindowPoints(hwnd, HWND_DESKTOP, reinterpret_cast<POINT*>(&rect), 2);
-                    ::InflateRect(&rect, -4, -4);
+                    rect = clientRect;
+                    if (isRenderingFrame)
+                    {
+                        ::InflateRect(&rect, -4, -4);
+                    }
                 }
 
                 const int markerSize = ::MulDiv(40, ::GetDpiForWindow(hwnd), USER_DEFAULT_SCREEN_DPI);
@@ -191,10 +201,18 @@ inline void VerifyShowsWindowBehind(CheckSystemBackdrop checkSystemBackdrop)
                 size_t markerCount = 0;
                 size_t otherCount = 0;
                 size_t wrongCount = 0;
+                RECT markerBounds{};
+                RECT wrongBounds{};
+                std::vector<std::pair<POINT, COLORREF>> wrongSamples;
                 const bool matched = waitForScreen(rect, [&](const auto& colors)
                 {
                     RECT marker{ LONG_MAX, LONG_MAX, LONG_MIN, LONG_MIN };
                     markerCount = 0;
+                    markerBounds = {};
+                    otherCount = 0;
+                    wrongCount = 0;
+                    wrongBounds = { LONG_MAX, LONG_MAX, LONG_MIN, LONG_MIN };
+                    wrongSamples.clear();
                     for (int i = 0; i < static_cast<int>(colors.size()); i++)
                     {
                         if (AreColorsClose(colors[i], markerColor))
@@ -207,6 +225,12 @@ inline void VerifyShowsWindowBehind(CheckSystemBackdrop checkSystemBackdrop)
                         }
                     }
 
+                    if (markerCount > 0)
+                    {
+                        markerBounds = marker;
+                        ::OffsetRect(&markerBounds, rect.left, rect.top);
+                    }
+
                     // The marker has to be one solid square of the right size. Its edges can be antialiased.
                     const int minimumSize = markerSize - 2;
                     if (markerCount < static_cast<size_t>(minimumSize) * minimumSize ||
@@ -214,22 +238,65 @@ inline void VerifyShowsWindowBehind(CheckSystemBackdrop checkSystemBackdrop)
                     {
                         return false;
                     }
+
+                    // It's centered in the window, so the content must not be drawn at an offset either.
+                    if (std::abs((markerBounds.left + markerBounds.right) - (clientRect.left + clientRect.right)) > 4 ||
+                        std::abs((markerBounds.top + markerBounds.bottom) - (clientRect.top + clientRect.bottom)) > 4)
+                    {
+                        return false;
+                    }
                     ::InflateRect(&marker, 1, 1);
 
                     // Every other pixel has to match.
-                    otherCount = 0;
-                    wrongCount = 0;
                     for (int i = 0; i < static_cast<int>(colors.size()); i++)
                     {
-                        if (!::PtInRect(&marker, { i % width, i / width }))
+                        const POINT point{ i % width, i / width };
+                        if (!::PtInRect(&marker, point))
                         {
                             otherCount++;
-                            wrongCount += AreColorsClose(colors[i], behindColor) != expectTransparent;
+                            if (AreColorsClose(colors[i], behindColor) != expectTransparent)
+                            {
+                                // Keep a few evenly spread samples. Together with the bounds they show the shape of the area.
+                                if (wrongCount % 400 == 0 && wrongSamples.size() < 12)
+                                {
+                                    wrongSamples.push_back({ { rect.left + point.x, rect.top + point.y }, colors[i] });
+                                }
+                                wrongCount++;
+                                wrongBounds.left = (std::min)(wrongBounds.left, rect.left + point.x);
+                                wrongBounds.right = (std::max)(wrongBounds.right, rect.left + point.x + 1);
+                                wrongBounds.top = (std::min)(wrongBounds.top, rect.top + point.y);
+                                wrongBounds.bottom = (std::max)(wrongBounds.bottom, rect.top + point.y + 1);
+                            }
                         }
                     }
                     return wrongCount == 0;
                 });
                 LOG_OUTPUT(L"%s: %Iu content pixels, %Iu of %Iu other pixels are wrong", step, markerCount, wrongCount, otherCount);
+                if (!matched)
+                {
+                    const auto logRect = [](const wchar_t* name, const RECT& r)
+                    {
+                        LOG_OUTPUT(L"  %s: (%d,%d)-(%d,%d), %dx%d", name, r.left, r.top, r.right, r.bottom, r.right - r.left, r.bottom - r.top);
+                    };
+                    RECT windowRect{};
+                    RECT frameBounds{};
+                    ::GetWindowRect(hwnd, &windowRect);
+                    ::DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &frameBounds, sizeof(frameBounds));
+                    LOG_OUTPUT(L"  All in screen coordinates. DWM draws the frame: %d", isRenderingFrame);
+                    logRect(L"Window", windowRect);
+                    logRect(L"Client area", clientRect);
+                    logRect(L"DWM frame bounds", frameBounds);
+                    logRect(L"Checked area", rect);
+                    logRect(L"Marker", markerBounds);
+                    if (wrongCount > 0)
+                    {
+                        logRect(L"Wrong pixels", wrongBounds);
+                        for (const auto& [point, color] : wrongSamples)
+                        {
+                            LOG_OUTPUT(L"  Wrong pixel at (%d,%d): #%02X%02X%02X", point.x, point.y, GetRValue(color), GetGValue(color), GetBValue(color));
+                        }
+                    }
+                }
                 if (captureFailed)
                 {
                     WEX::Logging::Log::Result(WEX::Logging::TestResults::Blocked, L"The desktop stopped being capturable during the test.");
