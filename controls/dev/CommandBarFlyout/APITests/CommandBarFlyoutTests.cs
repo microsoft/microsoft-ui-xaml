@@ -392,6 +392,99 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             IdleSynchronizer.Wait();
         }
 
+        [TestMethod]
+        public void LifecycleRegression_HideBeforeOpenedAndReopen()
+        {
+            SetupCommandBarFlyoutTest(out CommandBarFlyout flyout, out Button target);
+            IdleSynchronizer.Wait();
+            int openedCount = 0;
+            int closedCount = 0;
+
+            using (var closedEvent = new AutoResetEvent(false))
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    flyout.Opened += (sender, args) => ++openedCount;
+                    flyout.Closed += (sender, args) =>
+                    {
+                        ++closedCount;
+                        closedEvent.Set();
+                    };
+                    Verify.IsTrue(target.Focus(FocusState.Keyboard));
+                    flyout.ShowAt(target, new FlyoutShowOptions { ShowMode = FlyoutShowMode.Standard });
+                    Verify.AreEqual(1, VisualTreeHelper.GetOpenPopupsForXamlRoot(target.XamlRoot).Count);
+                    flyout.Hide();
+                });
+
+                TestUtilities.WaitForEvent(closedEvent);
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(0, openedCount);
+                    Verify.AreEqual(1, closedCount);
+                    Verify.AreEqual(0, VisualTreeHelper.GetOpenPopupsForXamlRoot(target.XamlRoot).Count);
+                    Verify.AreEqual(target, FocusManager.GetFocusedElement(target.XamlRoot));
+                });
+
+                OpenFlyout(flyout, target);
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(1, openedCount);
+                    Verify.AreEqual(1, closedCount);
+                    Verify.IsTrue(((FrameworkElement)flyout.PrimaryCommands[0]).IsLoaded);
+                });
+                CloseFlyout(flyout);
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(1, openedCount);
+                    Verify.AreEqual(2, closedCount);
+                    Verify.AreEqual(0, VisualTreeHelper.GetOpenPopupsForXamlRoot(target.XamlRoot).Count);
+                });
+            }
+        }
+
+        [TestMethod]
+        public void LifecycleRegression_ReplacementCommandReceivesFocusAndInvokesAfterReopen()
+        {
+            SetupCommandBarFlyoutTest(out CommandBarFlyout flyout, out Button target);
+            OpenFlyout(flyout, target);
+            CloseFlyout(flyout);
+
+            AppBarButton replacement = null;
+            using (var opened = new AutoResetEvent(false))
+            using (var invoked = new AutoResetEvent(false))
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    replacement = new AppBarButton { Label = "Replacement command", Icon = new SymbolIcon(Symbol.Accept) };
+                    replacement.Click += (sender, args) =>
+                    {
+                        target.Content = "Replacement executed";
+                        invoked.Set();
+                    };
+                    flyout.PrimaryCommands.Clear();
+                    flyout.PrimaryCommands.Add(replacement);
+                    flyout.Opened += (sender, args) => opened.Set();
+                    flyout.ShowAt(target, new FlyoutShowOptions { ShowMode = FlyoutShowMode.Standard });
+                });
+                Verify.IsTrue(opened.WaitOne(TimeSpan.FromSeconds(5)), "The flyout should reopen with the replacement command.");
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(replacement, FocusManager.GetFocusedElement(target.XamlRoot),
+                        "Standard-mode re-entry should focus the current first command, not a detached command.");
+                    var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(replacement);
+                    var invoke = peer.GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Invoke)
+                        as Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider;
+                    Verify.IsNotNull(invoke);
+                    invoke.Invoke();
+                });
+                Verify.IsTrue(invoked.WaitOne(TimeSpan.FromSeconds(5)), "The replacement command should remain invokable.");
+                RunOnUIThread.Execute(() => Verify.AreEqual("Replacement executed", target.Content));
+                CloseFlyout(flyout);
+            }
+        }
+
         private void SetupCommandBarFlyoutTest(out CommandBarFlyout flyout, out Button flyoutTarget)
         {
             CommandBarFlyout commandBarFlyout = null;

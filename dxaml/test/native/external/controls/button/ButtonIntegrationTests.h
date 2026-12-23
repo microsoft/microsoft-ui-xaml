@@ -34,6 +34,10 @@ public:
         TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(LifecycleRegression_StateAndInvocationAfterReentry)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies disabled visuals and exactly-once keyboard invocation after button re-entry.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(CanFireRightTappedEventUsingHold)
         TEST_METHOD_PROPERTY(L"Description", L"Validates that the RightTapped event is fired when the button is held.")
         TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")

@@ -62,6 +62,68 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         Generic::FrameworkElementTests<xaml_controls::SplitView>::CanEnterAndLeaveLiveTree();
     }
 
+    void SplitViewIntegrationTests::LifecycleRegression_LightDismissAfterReentry()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::SplitView^ splitView = nullptr;
+        xaml_controls::Button^ outside = nullptr;
+        xaml_controls::Grid^ host = nullptr;
+        int closedCount = 0;
+        Event closed;
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::SplitView, PaneClosed);
+        RunOnUIThread([&]()
+        {
+            splitView = ref new xaml_controls::SplitView();
+            splitView->DisplayMode = xaml_controls::SplitViewDisplayMode::Overlay;
+            splitView->OpenPaneLength = 100;
+            auto pane = ref new xaml_controls::Button();
+            pane->Content = L"Pane";
+            splitView->Pane = pane;
+            outside = ref new xaml_controls::Button();
+            outside->Content = L"Outside";
+            outside->Width = 80;
+            outside->Height = 40;
+            outside->HorizontalAlignment = xaml::HorizontalAlignment::Right;
+            splitView->Content = outside;
+            closedRegistration.Attach(splitView, [&]() { ++closedCount; closed.Set(); });
+            host = ref new xaml_controls::Grid();
+            host->Children->Append(splitView);
+            TestServices::WindowHelper->WindowContent = host;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        int expectedCloses = 0;
+        for (bool waitWhileDetached : { false, true })
+        {
+            RunOnUIThread([&]() { splitView->IsPaneOpen = true; });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                host->Children->Clear();
+                if (!waitWhileDetached)
+                {
+                    host->Children->Append(splitView);
+                }
+            });
+            if (waitWhileDetached)
+            {
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]() { host->Children->Append(splitView); });
+            }
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { VERIFY_IS_TRUE(splitView->IsPaneOpen); });
+            TestServices::InputHelper->LeftMouseClick(outside);
+            closed.WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            ++expectedCloses;
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_FALSE(splitView->IsPaneOpen);
+                VERIFY_ARE_EQUAL(expectedCloses, closedCount);
+            });
+        }
+    }
+
     void SplitViewIntegrationTests::CanDragFromPane()
     {
         auto verificationFunction = [](Platform::String^ targetListViewName)

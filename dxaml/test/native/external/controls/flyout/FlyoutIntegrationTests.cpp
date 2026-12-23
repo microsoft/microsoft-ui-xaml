@@ -53,6 +53,140 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         Generic::DependencyObjectTests<xaml_controls::Flyout>::CanInstantiate();
     }
 
+    void FlyoutIntegrationTests::LifecycleRegression_HideBeforeOpenedAndReopen()
+    {
+        RuntimeEnabledFeatureOverride disableAnimations(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, false);
+
+        for (bool useMenuFlyout : { false, true })
+        {
+            TestCleanupWrapper cleanup;
+            xaml_controls::Flyout^ contentFlyout = nullptr;
+            xaml_controls::Button^ target = nullptr;
+            SetupBasicFlyoutTest(contentFlyout, target);
+
+            xaml_primitives::FlyoutBase^ flyout = nullptr;
+            int openedCount = 0;
+            int closedCount = 0;
+            Event closedEvent;
+            auto openedRegistration = CreateSafeEventRegistration(xaml_primitives::FlyoutBase, Opened);
+            auto closedRegistration = CreateSafeEventRegistration(xaml_primitives::FlyoutBase, Closed);
+
+            RunOnUIThread([&]()
+            {
+                if (useMenuFlyout)
+                {
+                    auto menu = ref new xaml_controls::MenuFlyout();
+                    auto item = ref new xaml_controls::MenuFlyoutItem();
+                    item->Text = L"Command";
+                    menu->Items->Append(item);
+                    flyout = menu;
+                }
+                else
+                {
+                    flyout = contentFlyout;
+                }
+
+                openedRegistration.Attach(flyout, [&]() { ++openedCount; });
+                closedRegistration.Attach(flyout, [&]()
+                {
+                    ++closedCount;
+                    closedEvent.Set();
+                });
+
+                VERIFY_IS_TRUE(target->Focus(xaml::FocusState::Keyboard));
+                VERIFY_IS_TRUE(target->Equals(xaml_input::FocusManager::GetFocusedElement(target->XamlRoot)));
+                flyout->ShowAt(target);
+                VERIFY_ARE_EQUAL(1u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(target->XamlRoot)->Size);
+                flyout->Hide();
+            });
+
+            closedEvent.WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(0, openedCount);
+                VERIFY_ARE_EQUAL(1, closedCount);
+                VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(target->XamlRoot)->Size);
+                VERIFY_IS_TRUE(target->Equals(xaml_input::FocusManager::GetFocusedElement(target->XamlRoot)));
+            });
+
+            FlyoutHelper::OpenFlyout(flyout, target, FlyoutOpenMethod::Programmatic_ShowAt);
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(1, openedCount);
+                VERIFY_ARE_EQUAL(1, closedCount);
+                VERIFY_ARE_EQUAL(1u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(target->XamlRoot)->Size);
+            });
+
+            FlyoutHelper::HideFlyout(flyout);
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(1, openedCount);
+                VERIFY_ARE_EQUAL(2, closedCount);
+                VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(target->XamlRoot)->Size);
+            });
+        }
+    }
+
+    void FlyoutIntegrationTests::LifecycleRegression_StagedFlyoutHandoff()
+    {
+        for (bool enableAnimations : { false, true })
+        {
+            RuntimeEnabledFeatureOverride animations(
+                RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, enableAnimations);
+            TestCleanupWrapper cleanup;
+            xaml_controls::Flyout^ firstFlyout = nullptr;
+            xaml_controls::Button^ target = nullptr;
+            SetupBasicFlyoutTest(firstFlyout, target);
+
+            xaml_controls::Flyout^ secondFlyout = nullptr;
+            std::wstring events;
+            Event secondOpenedEvent;
+            auto firstClosedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
+            auto secondOpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+            auto secondClosedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
+
+            RunOnUIThread([&]()
+            {
+                secondFlyout = ref new xaml_controls::Flyout();
+                auto content = ref new xaml_controls::Button();
+                content->Content = L"Second flyout";
+                secondFlyout->Content = content;
+                firstClosedRegistration.Attach(firstFlyout, [&]() { events += L"FirstClosed;"; });
+                secondOpenedRegistration.Attach(secondFlyout, [&]()
+                {
+                    events += L"SecondOpened;";
+                    secondOpenedEvent.Set();
+                });
+                secondClosedRegistration.Attach(secondFlyout, [&]() { events += L"SecondClosed;"; });
+            });
+
+            FlyoutHelper::OpenFlyout(firstFlyout, target, FlyoutOpenMethod::Programmatic_ShowAt);
+            RunOnUIThread([&]() { secondFlyout->ShowAt(target); });
+            secondOpenedEvent.WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(std::wstring(L"FirstClosed;SecondOpened;"), events);
+                auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(target->XamlRoot);
+                VERIFY_ARE_EQUAL(1u, popups->Size);
+                VERIFY_ARE_EQUAL(FlyoutHelper::GetFlyoutPresenter(secondFlyout), popups->GetAt(0)->Child);
+            });
+
+            FlyoutHelper::HideFlyout(secondFlyout);
+            FlyoutHelper::OpenFlyout(firstFlyout, target, FlyoutOpenMethod::Programmatic_ShowAt);
+            FlyoutHelper::HideFlyout(firstFlyout);
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(std::wstring(L"FirstClosed;SecondOpened;SecondClosed;FirstClosed;"), events);
+                VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(target->XamlRoot)->Size);
+            });
+        }
+    }
+
     void FlyoutIntegrationTests::CanFlyoutOpenCloseProjectedShadow()
     {
         RuntimeEnabledFeatureOverride featureUseDropShadows(RuntimeFeatureBehavior::RuntimeEnabledFeature::ForceProjectedShadowsOnByDefault, true);

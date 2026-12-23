@@ -29,6 +29,74 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     {
 
         [TestMethod]
+        public void LifecycleRegression_ReplacementItemsRemainInvokableAfterReentry()
+        {
+            BreadcrumbBar breadcrumb = null;
+            Grid host = null;
+            object clickedItem = null;
+            int clickedIndex = -1;
+            using (var clicked = new global::System.Threading.AutoResetEvent(false))
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    breadcrumb = new BreadcrumbBar { Width = 600, ItemsSource = new[] { "Old root", "Old current" } };
+                    breadcrumb.ItemClicked += (sender, args) =>
+                    {
+                        clickedItem = args.Item;
+                        clickedIndex = args.Index;
+                        clicked.Set();
+                    };
+                    host = new Grid();
+                    host.Children.Add(breadcrumb);
+                    Content = host;
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                foreach (bool waitWhileDetached in new[] { false, true })
+                {
+                    string rootItem = waitWhileDetached ? "Settled root" : "Immediate root";
+                    RunOnUIThread.Execute(() =>
+                    {
+                        host.Children.Remove(breadcrumb);
+                        breadcrumb.ItemsSource = new[] { rootItem, "Replacement ancestor", "Replacement current" };
+                        if (!waitWhileDetached)
+                        {
+                            host.Children.Add(breadcrumb);
+                        }
+                    });
+                    if (waitWhileDetached)
+                    {
+                        IdleSynchronizer.Wait();
+                        RunOnUIThread.Execute(() => host.Children.Add(breadcrumb));
+                    }
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var repeater = (ItemsRepeater)breadcrumb.FindVisualChildByName("PART_ItemsRepeater");
+                        var item = (BreadcrumbBarItem)repeater.TryGetElement(1);
+                        Verify.IsNotNull(item);
+                        Verify.AreEqual(rootItem, item.Content);
+                        var button = (Button)item.FindVisualChildByName("PART_ItemButton");
+                        Verify.IsNotNull(button);
+                        var peer = new ButtonAutomationPeer(button);
+                        var invoke = peer.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+                        Verify.IsNotNull(invoke);
+                        clicked.Reset();
+                        invoke.Invoke();
+                    });
+                    Verify.IsTrue(clicked.WaitOne(TimeSpan.FromSeconds(5)), "The re-entered breadcrumb should invoke its current item.");
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreEqual(rootItem, clickedItem);
+                        Verify.AreEqual(0, clickedIndex);
+                    });
+                }
+            }
+        }
+
+        [TestMethod]
         public void VerifyBreadcrumbDefaultAPIValues()
         {
             RunOnUIThread.Execute(() =>

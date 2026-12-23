@@ -267,6 +267,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(LifecycleRegression_QueryOnceAfterRepeatedReparenting)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies query-button submission works exactly once after repeated same-turn reparenting.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateSuggestionListFitsInWindow)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that SuggestionList is properly arranged inside the available space when using IsSuggestionListOpen property to open it.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"Desktop") // Windowed popups make this test moot.

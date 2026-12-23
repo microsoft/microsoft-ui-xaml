@@ -46,6 +46,284 @@ The [implementation backlog](#primary-feature-todos) separates contract work alr
 handwritten proposal from additional work it has not described. All six primary-feature TODOs and six
 experiments remain pending. No product implementation is recorded here.
 
+## Control functional regression baseline (2026-12-22)
+
+Establish one implementation-independent suite against the existing control implementations first. Do not enable
+`ControlsUseLoaded2` in these tests and do not add an off/on test matrix. After the baseline passes, migrate the
+controls behind that `XamlOptionalChange` key, enable it for the migration run before XAML initialization, and run
+the same tests unchanged. Assert public control behavior, not which lifecycle event an internal handler uses.
+The framework's direct Loaded2/Unloaded2 contract tests remain separate.
+
+### New functional tests
+
+All new methods use the `LifecycleRegression_` prefix so they can be selected together on the test VM.
+
+| Suite / source | New test | Observable behavior protected |
+| --- | --- | --- |
+| [FlyoutIntegrationTests](../../dxaml/test/native/external/controls/flyout/FlyoutIntegrationTests.cpp) | `LifecycleRegression_HideBeforeOpenedAndReopen` | For both Flyout and MenuFlyout, ShowAt followed by Hide in one UI turn closes exactly once without a phantom Opened or focus theft. The same instance can subsequently open and close normally, leaving no open popup. |
+| [FlyoutIntegrationTests](../../dxaml/test/native/external/controls/flyout/FlyoutIntegrationTests.cpp) | `LifecycleRegression_StagedFlyoutHandoff` | With animations disabled and enabled, replacing an open flyout raises the old Closed before the new Opened, leaves exactly the replacement presenter open, and permits reuse of the original flyout without duplicate close notifications. |
+| [PopupIntegrationTests](../../dxaml/test/native/external/controls/primitives/popup/PopupIntegrationTests.cpp) | `LifecycleRegression_ReplaceChildBeforeFirstRender` | Replacing the child in the same UI turn as opening detaches the old child and positions/sizes the current child against its placement target. Changing the old child and closing/reopening must not corrupt placement or popup bookkeeping. |
+| [ContentDialogIntegrationTests](../../dxaml/test/native/external/controls/contentdialog/ContentDialogIntegrationTests.cpp) | `LifecycleRegression_ReopenFromAsyncCompletion` | Closing clears the popup child before ShowAsync completion, raises Closed once, and permits showing the same dialog from the completion callback. The second operation also completes once and leaves no popup behind. |
+| [ContentDialogIntegrationTests](../../dxaml/test/native/external/controls/contentdialog/ContentDialogIntegrationTests.cpp) | `LifecycleRegression_CancelBeforeOpenedAndShowAnotherDialog` | Canceling the first ShowAsync before Opened completes with Canceled exactly once. A second dialog can show immediately, close once, and complete its operation without leaving a popup. |
+| [CommandBarFlyoutTests](../../controls/dev/CommandBarFlyout/APITests/CommandBarFlyoutTests.cs) | `LifecycleRegression_HideBeforeOpenedAndReopen` | Dismissing before the first Opened does not steal focus or strand popup state. Reopening realizes commands and a subsequent close completes once. |
+| [RepeaterTests](../../controls/dev/Repeater/APITests/RepeaterTests.cs) | `LifecycleRegression_ReparentBetweenScrollers` | Same-host re-entry and moves between two ScrollViewers preserve scrolling, element/index mapping, realization of the new viewport, and collection updates to a visible item. |
+| [AnimatedVisualPlayerTests](../../controls/dev/AnimatedVisualPlayer/APITests/AnimatedVisualPlayerTests.cs) | `LifecycleRegression_RestorePlaybackAfterReentry` | Both same-turn detach/re-entry and a settled unload followed by re-entry restore valid content and permit PlayAsync to finish after the source is replaced while detached. |
+| [ComboBoxIntegrationTests](../../dxaml/test/native/external/controls/combobox/ComboBoxIntegrationTests.cpp) | `LifecycleRegression_ReopenAndSelectAfterUnloading` | Removing an open ComboBox closes its dropdown once. Reattaching preserves selection, reopening realizes items, and clicking a different item commits selection and closes without leaving a popup. |
+| [AutoSuggestBoxIntegrationTests](../../dxaml/test/native/external/controls/autosuggestbox/AutoSuggestBoxIntegrationTests.cpp) | `LifecycleRegression_QueryOnceAfterRepeatedReparenting` | Same-host re-entry and moves between two hosts keep the query button working: each click submits exactly one event with the current query text, without losing text. |
+| [ScrollPresenterTests](../../controls/dev/ScrollPresenter/APITests/ScrollPresenterViewChangeTests.cs) | `LifecycleRegression_ScrollAfterReparentingWithPendingViewChange` | A pending scroll completes exactly once across same-turn reparenting. The new viewport/content dimensions take effect and a subsequent scroll completes at its requested offsets. The old request may complete or be interrupted, but cannot remain stranded or complete twice. |
+| [TableViewTests](../../controls/dev/TableView/APITests/TableViewTests.cs) | `LifecycleRegression_RowsAndSelectionAfterSameTurnReentry` | Repeated same-turn same-host/cross-host moves preserve source identity and selection, render replacements made while detached, and continue realizing collection additions and accepting selection changes after re-entry. |
+| [ButtonIntegrationTests](../../dxaml/test/native/external/controls/button/ButtonIntegrationTests.cpp) | `LifecycleRegression_StateAndInvocationAfterReentry` | Disabled visuals recover after same-turn and settled re-entry; enabling, focusing, and pressing Space invokes exactly once. |
+| [CommandBarIntegrationTests](../../dxaml/test/native/external/controls/commandbar/CommandBarIntegrationTests.cpp) | `LifecycleRegression_OverflowCommandAfterReentry` | Both re-entry timings preserve usable overflow; a real secondary-command click invokes once, closes overflow, and restores compact mode. |
+| [SplitViewIntegrationTests](../../dxaml/test/native/external/controls/splitview/SplitViewIntegrationTests.cpp) | `LifecycleRegression_LightDismissAfterReentry` | An outside click light-dismisses an open Overlay pane exactly once after either re-entry timing. |
+| [MoCoIntegrationTests](../../dxaml/test/native/external/controls/moco/MoCoIntegrationTests.cpp) | `LifecycleRegression_DeferredScrollAfterReentry` | Both ListView and GridView honor ScrollIntoView issued while detached, realize the target inside the viewport, preserve selection/focus, and scroll back after same-turn and settled re-entry. |
+| [ListBoxIntegrationTests](../../dxaml/test/native/external/controls/listbox/ListBoxIntegrationTests.cpp) | `LifecycleRegression_SelectionAndStateAfterReentry` | Selected containers and disabled item visuals survive both re-entry timings; reenabling and keyboard navigation select the next item exactly once. |
+| [AnimatedIconTests](../../controls/dev/AnimatedIcon/APITests/AnimatedIconTests.cs) | `LifecycleRegression_FallbackRemainsCurrentAfterReentry` | Replacing fallback glyph/type while detached produces the current fallback after immediate and settled re-entry. |
+| [AutoSuggestBoxTests](../../controls/dev/AutoSuggestBox/APITests/AutoSuggestBoxTests.cs) | `LifecycleRegression_SuggestionCornersUpdateAfterReentry` | Opening and closing suggestions after both re-entry timings updates the text-box corners and restores them on close. |
+| [BreadcrumbTests](../../controls/dev/Breadcrumb/APITests/BreadcrumbTests.cs) | `LifecycleRegression_ReplacementItemsRemainInvokableAfterReentry` | Replacing ItemsSource while detached realizes the current items; invoking an inline breadcrumb reports the current item and index. |
+| [ColorPickerTests](../../controls/dev/ColorPicker/APITests/ColorPickerTests.cs) | `LifecycleRegression_CheckerboardsResizeAfterPendingRemoval` | Re-entry after potentially pending generation produces preview and alpha checkerboard bitmaps with the newly requested dimensions. |
+| [ColorPickerTests](../../controls/dev/ColorPicker/APITests/ColorPickerTests.cs) | `LifecycleRegression_SpectrumUpdatesAfterPendingRemoval` | Re-entry and replacement spectrum ranges/dimensions produce current rendered pixels rather than stale or permanently canceled image work. |
+| [CommandBarFlyoutTests](../../controls/dev/CommandBarFlyout/APITests/CommandBarFlyoutTests.cs) | `LifecycleRegression_ReplacementCommandReceivesFocusAndInvokesAfterReopen` | Reopening after replacing commands focuses the new first command and permits a real command invocation. |
+| [ItemsViewTests](../../controls/dev/ItemsView/APITests/ItemsViewTests.cs) | `LifecycleRegression_ReplacementScrollControllerWorksAfterReentry` | Controllers provided before load or replaced while detached receive scrollable ranges; selection, scrollbar visibility, and bring-into-view remain functional. |
+| [NavigationViewTests](../../controls/dev/NavigationView/NavigationView_ApiTests/NavigationViewTests.cs) | `LifecycleRegression_PaneAndSelectionAfterRootReentry` | Whole-control same-turn and settled re-entry preserve the selected container and restore actual compact pane-toggle geometry. |
+| [NumberBoxTests](../../controls/dev/NumberBox/APITests/NumberBoxTests.cs) | `LifecycleRegression_SpinPlacementAfterReentry` | The templated input uses the current spin-placement visual state after both re-entry timings. |
+| [ParallaxViewTests](../../controls/dev/ParallaxView/APITests/ParallaxViewTests.cs) | `LifecycleRegression_ParallaxAfterSourceAndTargetReentry` | A source supplied before load still drives actual parallax translations after immediate and settled re-entry. |
+| [ProgressRingTests](../../controls/dev/ProgressRing/APITests/ProgressRingTests.cs) | `LifecycleRegression_ActiveAnimationRestartsAfterReentry` | An active ring's animation player resumes playback after both re-entry timings and source replacement while detached. |
+| [RadioButtonsTests](../../controls/dev/RadioButtons/APITests/RadioButtonsTests.cs) | `LifecycleRegression_SelectionAfterReentryAndSourceReplacement` | Source replacement clears selection and realizes current unchecked content; explicitly selecting after realization agrees with every checked state and survives settled re-entry. Pre-realization selection replay is a separately recorded baseline inconsistency below. |
+| [ScrollViewTests](../../controls/dev/ScrollView/APITests/ScrollViewTests.cs) | `LifecycleRegression_BringIntoViewAfterReentry` | BringIntoView produces real scrolling to the first and last items after same-turn and settled re-entry. |
+| [SelectorBarTests](../../controls/dev/SelectorBar/APITests/SelectorBarTests.cs) | `LifecycleRegression_SelectionAfterReentry` | Outer and inner selection agree through re-entry, detached selected-item replacement, and subsequent clearing. |
+| [SystemBackdropElementTests](../../controls/dev/SystemBackdropElement/APITests/SystemBackdropElementTests.cs) | `LifecycleRegression_BackdropVisualRestoredAfterReentry` | Placement visual size and clip bounds/radii recover after both re-entry timings and replacement of Acrylic with Mica while detached. This does not claim pixel validation of the material effect. |
+| [TabViewLifecycleTests](../../controls/dev/TabView/APITests/TabViewTests.cs) | `LifecycleRegression_SelectedContentAfterReentry` | An active sibling of the ignored legacy API class verifies the current selected-content presenter and nonzero layout after both re-entry timings. |
+| [TwoPaneViewTests](../../controls/dev/TwoPaneView/APITests/TwoPaneViewTests.cs) | `LifecycleRegression_PaneLayoutAfterReentry` | Actual wide-pane dimensions and reversed positions match the current pane configuration after immediate and settled re-entry. |
+
+### Validation results
+
+The current-branch full amd64chk build succeeded with `.\initrun.ps1 .\build.cmd /q` (5 minutes 44 seconds
+for the complete expanded test batch). Subsequent fixture corrections were rebuilt successfully with the native
+controls project (39 seconds) and managed MUXControlsTestApp project (1 minute 41 seconds). Builds reported
+non-failing packaging/projection warnings; these are successful builds, not a warning-free-build claim.
+
+Earlier batches passed 8/8, 12/12 and 16/16. The first complete expanded run passed 31/34 and exposed three
+managed fixture issues: suggestion-corner verification needed to await the actual popup Closed event rather
+than idle alone; SelectorBar replacement needed to respect removal clearing selection; RadioButtons selection
+before replacement-container realization exposed the separately documented baseline inconsistency. The
+native ListBox fixture was also corrected before that run to own an explicit parent, inspect the item's
+Disabled state (ListBox itself has no such template state), and settle focus before keyboard input. The first
+batch's flyout C++/CX identity assertion uses `Equals`, matching existing focus tests, without weakening focus
+verification.
+
+The final fresh-payload run on `ge-directwinpd-261220-Desktop`, using WPF hosting and a one-minute per-test
+timeout, and the separately verified existing ResizeGripper regression produced:
+
+| Selection | Total | Passed | Failed / blocked / not run / skipped |
+| --- | --- | --- | --- |
+| `*LifecycleRegression*` (all 34 new methods; final combined run) | 34 | 34 | 0 / 0 / 0 / 0 |
+| `*VerifyReparentingGripperMidDragKeepsDrag*` (earlier separate run; existing regression unchanged) | 1 | 1 | 0 / 0 / 0 / 0 |
+
+Reproduce the combined new-test run from a PowerShell 7 (`pwsh`) prompt in the enlistment:
+
+```powershell
+.\initrun.ps1 .\build.cmd /q
+.\initrun.ps1 .\tools\run-tests-on-vm.ps1 -VMName ge-directwinpd-261220-Desktop '*LifecycleRegression*' -HostingMode WPF '/testtimeout:0:1:0'
+.\initrun.ps1 .\tools\run-tests-on-vm.ps1 -VMName ge-directwinpd-261220-Desktop '*VerifyReparentingGripperMidDragKeepsDrag*' -HostingMode WPF '/testtimeout:0:1:0'
+```
+
+The final combined run and the separate gripper verification returned exit code zero with nonempty passing
+TAEF summaries. TAEF also reported test-host
+shutdown RPC warnings (`0x800706BE` / `0x800706BA`); the unchanged ResizeGripper run reported a shutdown warning
+too. These results establish passing test methods, not warning-free host teardown. No VM restart was needed.
+Existing binaries from the earlier main-branch build are not baseline evidence. No control implementation or
+optional-change state is changed by this test-only work. The 34 tests cover selected gaps across MUX,
+MUXC, and MUXTabular. The available-source inventory below is complete; functional coverage is not exhaustive,
+and source-audited existing tests are not implicitly claimed VM-validated by this run.
+
+### Complete-inventory audit (2026-12-22)
+
+The audit now starts from the repository inventory, not just the earlier handwritten subscriber list.
+For MUX, both `XamlOM/Model` and `Modules` under `dxaml/xcp/tools/XCPTypesAutoGen` were inspected: the latter
+contains controls such as AutoSuggestBox, ComboBox, Hub, Page, and the phone/picker controls that a scan of
+`Microsoft.UI.Xaml.Controls.cs` alone would miss. Following the declared base types yields 134 control/popup
+declarations, including abstract bases and internal presenters/panels. Native registrations and callback aliases
+were checked across `dxaml/xcp/dxaml/lib` and `dxaml/phone/lib`, including subscriptions on template parts and
+shared helpers. This is a source inventory, not a promise that every historical/feature-gated type is present in
+every shipped configuration.
+
+Of those 134 declarations, 29 have a direct or associated-helper consumer, 23 inherit a consumer, and 82 have
+no such registration in the scanned native implementation/base chain. "No direct consumer" does not mean no
+tree-dependent behavior: Enter/Leave, template application, property callbacks, and shared framework services
+still apply. It means no separate control-owned Loaded/Unloaded subscription was found to migrate. Framework
+event dispatch, ElementName binding retries, EventTrigger's explicit legacy contract, and automatic-tooltip
+cleanup remain separate framework work; they must not be mechanically converted with the controls.
+
+#### MUX consumer families and inherited coverage
+
+Source paths below are relative to `dxaml/xcp/dxaml/lib` unless prefixed with `dxaml/phone/lib`.
+Existing tests are source-audited evidence unless a VM result is explicitly recorded; an ignored test is not
+passing coverage. The type lists include every declaration with its own or inherited registered consumer.
+
+| Controls / associated helper | Handler evidence and responsibility | Coverage / disposition |
+| --- | --- | --- |
+| ButtonBase; Button, HyperlinkButton, RepeatButton, ToggleButton, CheckBox, RadioButton, AppBarButton, AppBarToggleButton | `ButtonBase_Partial.cpp:373`: refresh visual state without transitions. | New `LifecycleRegression_StateAndInvocationAfterReentry` covers disabled appearance and exactly-once keyboard invocation after same-turn and settled re-entry. Existing button visual-tree snapshot test is ignored. Derived-specific toggle/repeat semantics remain their own functional suites. |
+| ListBox, ListBoxItem | `ListBox_Partial.cpp:890`, `ListBoxItem_Partial.cpp:55`: reset visual state. | New `LifecycleRegression_SelectionAndStateAfterReentry` checks disabled visuals, selected containers, and exactly-once keyboard selection after both re-entry timings. Existing ListBox visual-tree snapshot test is ignored. |
+| ComboBox, ComboBoxItem | `ComboBox_Partial.cpp:730,2145`, `ComboBoxItem_Partial.cpp:117`: popup-part setup, dropdown closure, container visual state. | New reopen/select test exercises real item clicks after unloading an open dropdown; retain the existing unload-closes-dropdown test. |
+| ListViewBase, ListView, GridView; ListViewBaseItem, ListViewItem, GridViewItem | `ListViewBase_Partial.cpp:2757`, `ListViewBaseItem_Partial.cpp:252`: resume phased work/deferred scrolling and refresh container states. | New `LifecycleRegression_DeferredScrollAfterReentry` exercises both ListView and GridView, deferred requests issued while detached, visible target realization, selection, and focus. Existing startup scrolling and phasing tests remain useful; re-entry during a partially completed phase is an additional stress gap. |
+| ModernCollectionBasePanel, ItemsStackPanel, ItemsWrapGrid, CalendarPanel | `ModernCollectionBasePanel_Partial.cpp:2625`: detach panel components and invalidate measure for re-entry. | The new ListView/GridView test covers their default stack/wrap panel reconnection. CalendarPanel remains covered by its calendar-specific suite rather than assumed equivalent to ListView. |
+| ItemsPresenter | `ItemsPresenter_Partial.cpp:194,247`: replace ScrollViewer subscriptions and load a deferred footer. | Existing `ValidateLargeFooterDoesNotRecycleElements` covers footer behavior; the new ListView/GridView test exercises host/presenter re-entry. Exact deferred-footer realization after changing hosts is still a separate gap. |
+| ScrollViewer, ScrollContentPresenter | `ScrollViewer_Partial.cpp:15095,15110`, `ScrollContentPresenter_Partial.cpp:3477`: synchronize transforms, reset input/indicator flags, unparent headers. | Repeater reparenting tests exercise new ScrollViewer hosts; ListView/GridView tests exercise internal scrollers/presenters. Direct-manipulation and touch cancellation are not inferred from programmatic scrolling. |
+| AppBar; CommandBar | `AppBar_Partial.cpp:106,161`, `CommandBar_Partial.cpp:1818`: host registration/overlay teardown, overflow closure and compact-mode restoration. | New `LifecycleRegression_OverflowCommandAfterReentry` verifies overflow presentation, real command invocation, close, and compact restoration. Existing AppBar focus tests and `CanReopenInClosedHandler` remain relevant. Floating/page AppBar service shutdown with pending unload remains a dedicated host-lifetime gap. |
+| AutoSuggestBox | `AutoSuggestBox_Partial.cpp:139,265,269,342`: reconnect query-button and suggestion-part state. | New repeated-reparenting query test checks current text and exactly-once submission; existing Loaded-callback reparent regression retained. Retemplating and delayed suggestion responses need distinct coverage. |
+| Popup | `Popup_Partial.cpp:179,307`: position the current child after load. | New replace-child-before-first-render test checks placement, old-child detachment, and reuse; existing animated Unloaded2/reopen framework test remains separate. |
+| FlyoutBase; Flyout, MenuFlyout, PickerFlyoutBase, PickerFlyout, DatePickerFlyout, TimePickerFlyout, ListPickerFlyout | `FlyoutBase_partial.cpp:1952,1956,3024`: presenter focus/open/close, staging, placement-target removal. | New early-dismiss/reopen and handoff tests; retain existing retargeting, presenter reinsertion, and staged-theme cases. Picker-specific value/accept/cancel tests remain necessary; common FlyoutBase coverage is not a claim that every picker was VM-run. |
+| MenuFlyoutPresenter | `MenuFlyoutPresenter_Partial.cpp:990`: repair initial focus. | Existing `ValidateSingleItemGetsInitialKeyboardFocus` and submenu keyboard tests; new MenuFlyout reopening adds lifetime coverage. |
+| MenuFlyoutItem, ToggleMenuFlyoutItem; MenuFlyoutSubItem, SplitMenuFlyoutItem and CascadingMenuHelper | `MenuFlyoutItem_Partial.cpp:38`, `CascadingMenuHelper.cpp:67`: clear stale press/navigation flags. | Existing `ValidateCollapsingResetsVisualState` includes ordinary, submenu, and split-menu items. Re-entry with a delayed submenu-open timer remains distinct from collapse. |
+| ContentDialog | `ContentDialog_Partial.cpp:220,604`: presentation setup and popup-child close completion. | New async-completion reopen and cancel-before-open/show-another tests; retain existing reentrant Hide and legacy-event timing cases. |
+| Page | `Page_Partial.cpp:481,541`: initial focus/UIA notification and layout-bounds callback removal. | Existing Page entry and frame/navigation suites; no claim that generic entry tests prove narrator notifications or shutdown callback balance. |
+| SplitView | `SplitView_Partial.cpp:201,224`: reconnect and remove the outer dismiss layer. | New `LifecycleRegression_LightDismissAfterReentry` covers real outside clicks after both re-entry timings. The old broad `ValidateLightDismissBehavior` is ignored, so it was not treated as passing coverage. |
+| TimePicker | `TimePicker_Partial.cpp:110`: reconnect host-window activation for locale/time setup refresh. | Existing time selection and clock-identifier tests; repeated activation across host/window changes is a host-dependent gap, not proven by value-property tests. |
+| Hub, HubSection | `Hub_Partial.cpp:429,546`, `HubSection_Partial.cpp:33,51,111`: panel/section loaded state, deferred/default section scrolling, header focus/style. | Existing `CanAddRemoveSections` validates sections, headers, panel children, and viewport changes; `HubSectionHeaderClick` checks interaction. Rapid whole-Hub re-entry with a queued default-section request remains a gap. |
+| Pivot, PivotItem and PivotSlideInManager | `dxaml/phone/lib/Pivot_Partial.cpp:2737,3108`, `dxaml/phone/lib/Pivot_SlideInEffect_Partial.cpp:266,270`: parallax synchronization, animation completion, slide-in registration. | Existing `CanSelectItemDuringUnloading` actually removes, changes selection while detached, reattaches, and changes selection again; do not duplicate it as if it only asserted survival. Pending slide-in registration across a different parent Pivot remains a separate gap. |
+| MediaTransportControls | `MediaTransportControls_partial.cpp:1924,6055`: download progress and CommandBar part visibility/measurement. | Requires media/session-specific functional validation; no claim that CommandBar-only tests validate playback/casting/progress reconnection. |
+| ApplicationBarService, WindowChrome (framework/host support outside the 134 control declarations) | `ApplicationBarService_Partial.cpp:1157`, `WindowChrome_Partial.cpp:43`: finish appbar popup lifetime and establish native-window focus. | Review with AppBar and window-host tests. These services were not silently dropped because they are not public Control subclasses. |
+
+#### MUX types with no separate registered consumer found
+
+The following 82 declarations were included in the base-chain/registration inventory, not skipped. Their
+functional suites still matter, but there is no control-specific event subscription to switch solely because
+the type derives from FrameworkElement:
+
+AppBarElementContainer, AppBarLightDismiss, AppBarSeparator, BitmapIcon, Border, CalendarDatePicker,
+CalendarView, CalendarViewBaseItem, CalendarViewDayItem, CalendarViewItem, Canvas, CarouselPanel,
+ComboBoxLightDismiss, CommandBarOverflowPresenter, CommandingContainer, ContentControl, ContentPresenter,
+Control, DatePicker, DatePickerFlyoutPresenter, FlipView, FlipViewItem, FlyoutPresenter, FontIcon, Frame,
+Grid, GridViewHeaderItem, GridViewItemPresenter, GroupItem, IconElement, IconSourceElement, Image,
+ItemsControl, ListPickerFlyoutPresenter, ListViewBaseHeaderItem, ListViewBaseItemPresenter,
+ListViewBaseItemSecondaryChrome, ListViewHeaderItem, ListViewItemPresenter, LoopingSelector,
+LoopingSelectorItem, LoopingSelectorPanel, MediaPlayerElement, MediaPlayerPresenter, MenuFlyoutItemBase,
+MenuFlyoutSeparator, OrientedVirtualizingPanel, Panel, PasswordBox, PathIcon, PickerFlyoutPresenter,
+PivotHeaderItem, PivotHeaderPanel, PivotPanel, RangeBase, RelativePanel, RichEditBox, RichTextBlock,
+RichTextBlockOverflow, ScrollBar, ScrollContentControl, Selector, SelectorItem, SemanticZoom, Slider,
+StackPanel, SwapChainBackgroundPanel, SwapChainPanel, SymbolIcon, TextBlock, TextBox, Thumb, TickBar,
+TimePickerFlyoutPresenter, ToggleSwitch, ToolTip, UserControl, VariableSizedWrapGrid, Viewbox,
+VirtualizingPanel, VirtualizingStackPanel, WrapGrid.
+
+#### MUXC complete component inventory
+
+All 77 component directories under `controls/dev` were included, including components without a direct consumer,
+template parts, helper subscriptions, nonvisual data/layout/composition types, and generated/build infrastructure.
+The tables below join implementation responsibilities with existing functional test bodies and the new tests
+listed above. "Existing" means inspected in source, not rerun on the VM unless explicitly recorded in validation.
+An inherited framework handler is covered by the MUX inventory, not incorrectly classified as absent because
+its implementation is outside `controls/dev`.
+
+| Component / visual types | Handler evidence and responsibility | Coverage / remaining gap |
+| --- | --- | --- |
+| AnimatedIcon | `AnimatedIcon/AnimatedIcon.cpp:72`: discover ancestor State, reconnect observation, restore current fallback. | Existing `ChangingVisualTrees` verifies real state propagation from the new ancestor and disconnection from the old. New fallback replacement/re-entry test; settled ancestor rebinding remains separate. |
+| AnimatedVisualPlayer | `AnimatedVisualPlayer/AnimatedVisualPlayer.cpp:374,439`: composition child, visibility listener, source reload/disposal on genuine detach. | New completed-playback re-entry test; existing source invalidation and visibility tests. Cross-XamlRoot visibility reconnection remains. |
+| AnnotatedScrollBar | `AnnotatedScrollBar/AnnotatedScrollBar.cpp:145`: DBG-only Loaded handler only traces. | No functional event consumer to migrate. Its real scroll-controller behavior is exercised by the new ItemsView case. |
+| AutoSuggestBox styles/helper | `AutoSuggestBox/AutoSuggestBoxHelper.cpp:71,103`: install popup Opened/Closed handlers and update adjoining corners. | Original corner test is ignored. New active corner/re-entry test complements the native query test; not every popup screen placement is covered. |
+| BreadcrumbBar, BreadcrumbBarItem | `Breadcrumb/BreadcrumbBar.cpp:86`, `BreadcrumbBarItem.cpp:115`: source/last-item refresh and inner Button readiness/click setup. | New source replacement and real inline invocation; existing initial template/source tests. Ellipsis invocation and last-item visuals specifically after re-entry remain. |
+| ColorPicker, ColorSpectrum, ColorPickerSlider | `ColorPicker/ColorPicker.cpp:666`, `ColorSpectrum.cpp:432`: cancel checkerboard/spectrum work; Spectrum ignores stale detach. Slider has no own registration. | New current-dimension checkerboards and rendered-spectrum result tests after pending removal. They do not force a deterministic worker cancellation boundary. |
+| CommandBarFlyout, CommandBarFlyoutCommandBar, TextCommandBarFlyout | `CommandBarFlyout/CommandBarFlyoutCommandBar.cpp:20,55,390,412`, `TextCommandBarFlyout.cpp:208`: first-command focus, backdrop, item visuals/layout, delayed proofing-menu invocation. | Two new flyout tests; existing `VerifyPrimaryCommandLabelsAffectLayout` reopens and checks measured labels/layout. Secondary visuals after re-entry and proofing-service delayed dismissal remain; ignored proofing/keyboard tests are not passing evidence. |
+| InkCanvas | `InkCanvas/InkCanvas.cpp:126,318`: presenter/composition/XamlRoot/size connections; genuine-unload cleanup. | Active destruction-before-pending-callback test is crash-only; load/unload and visual-tree cases are ignored. Restored ink rendering/input/size behavior still needs actual ink/compositor validation. |
+| InkToolbar and toolbar controls | `InkToolbar/InkToolbar.cpp:59`: only registered Unloaded work flushes telemetry inside a catch-all. Header-only OnLoaded declaration is not a consumer. | Tool/button types inherit their native bases; existing stencil tests verify actual ruler/protractor effects, not retained-instance re-entry. No separate functional subscription to migrate. |
+| ItemsView | `ItemsView/ItemsView.cpp:1585,1606`: cache/install scroll controller, revoke rendering and clear pending navigation on real detach. | New replacement-controller, range, selection and scrolling test. Pending keyboard navigation/focus cancellation across re-entry remains. |
+| NavigationView, NavigationViewItemBase, NavigationViewItem, NavigationViewItemHeader, NavigationViewItemSeparator, NavigationViewItemPresenter | `NavigationView/NavigationView.cpp:4666,4685,4691`, `NavigationViewItem.cpp:184`, `NavigationViewItemBase.cpp:20`: selection, title-bar listeners, pane geometry and ancestor/child-repeater connections. Header/Separator inherit ItemBase; Presenter has no own handler. | New root re-entry selection/pane geometry case plus active item-host moves. Core title-bar metrics/visibility reconnection is not yet functionally established. |
+| NumberBox | `NumberBox/NumberBox.cpp:237`: apply spin-placement state after InputBox states exist. | New re-entry visual-state test. Existing disabled-state test is ignored, not reused as passing coverage. |
+| ParallaxView / ScrollInputHelper | `ParallaxView/ParallaxView.cpp:247`, `ScrollInputHelper.cpp:1058,1064`: geometry expressions and deferred source/target scroller discovery. | New actual composition-translation re-entry case and existing scroll tests. Deferred wrapper-source replacement remains; disposal tests are ignored. |
+| PersonPicture | `PersonPicture/PersonPicture.cpp:619`: cancel pending contact-thumbnail read. | Active `ImageLoading` checks actual image-filled state. No controllably pending Contact-thumbnail fixture; ordinary ProfilePicture assignment would not prove cancellation recovery. |
+| ProgressRing | `ProgressRing/ProgressRing.cpp:69`: restore animation source/state/playback/accessibility. | New active-player recovery through both timings and source replacement. Determinate progress-position recovery remains separate. |
+| RefreshContainer, RefreshVisualizer / ScrollViewerIRefreshInfoProviderAdapter | `PullToRefresh/ScrollViewerIRefreshInfoProviderAdapter/ScrollViewerIRefreshInfoProviderAdapter.cpp:241`: resolve loaded content and create interaction source. Controls have no own handler. | Existing adapter smoke, removal leak case and refresh-provider effects do not establish deferred replacement or actual pull gesture after retained-container re-entry. |
+| RadioButtons | `RadioButtons/RadioButtons.cpp:112`: unblock selection and synchronize realized radios. | New source replacement/re-entry verifies clearing, current content and realized checked-state preservation. Pre-realization replacement-selection replay exposed a baseline inconsistency described below; it is not claimed covered by the passing case. Its layout class is nonvisual. |
+| RadioMenuFlyoutItem / MenuFlyoutSubItem helper | `RadioMenuFlyoutItem/RadioMenuFlyoutItem.cpp:30,35,120`: checked-group map and submenu checked visuals. | Active `BasicTest` repeatedly reopens and checks real groups. `SubMenuTest` is ignored; pending group-map replacement and submenu re-entry visuals remain. |
+| ItemsRepeater, ItemsRepeaterScrollHost | `Repeater/ItemsRepeater.cpp:492,506`: recover out-of-order legacy delivery, reset scroller/cache/measure state. ScrollHost has no direct registration. | New same-turn host moves/realization case. Ignored unbounded `ValidateLoadUnload` is not reused; settled detach and deterministic subscription leak checks remain. Layouts/factories/selection/transition objects are nonvisual. |
+| ScrollPresenter | `ScrollPresenter/ScrollPresenter.cpp:4314,4365`: reconnect interaction/controller sources and expressions; interrupt operations on genuine unload. | New pending-scroll completion/recovery case and existing `InterruptViewChangeWithUnloading`. Zoom/controller-panning reconnection still needs focused coverage. |
+| ScrollView | `ScrollView/ScrollView.cpp:553`: clear indicators/pending bring-into-view tracking, rendering subscription and hide timer. | New real scrolling after re-entry. Existing visual-state suite is ignored; pointer indicators and stale focus work are not inferred from offset assertions. |
+| SelectorBar, SelectorBarItem | `SelectorBar/SelectorBar.cpp:129`: synchronize selection from ItemsView when outer selection is null. Item inherits ItemContainer. | New outer/inner selection agreement, detached replacement and clearing test. |
+| SwipeControl | `SwipeControl/SwipeControl.cpp:540`: initial tracker/visual setup and close-without-animation on recycled entry. | Existing actual swipe/invoke tests do not cover open-control removal/re-entry. Need rendered closed state and another successful real swipe command, not a tracker-property substitute. |
+| SystemBackdropElement | `SystemBackdropElement/SystemBackdropElement.cpp:13,19`: placement resources/target connection and genuine-detach teardown. | New restored visual/clip geometry with backdrop replacement. Actual material pixels and target connection balance remain separate. |
+| TabView, TabViewItem, TabViewListView | `TabView/TabView.cpp:533,541,546,638`, `TabViewItem.cpp:125`: selected content, tear-out/move-size-loop registry, scroll parts, nonclient regions and separators. ListView inherits native ListView. | New active sibling API class verifies selected-content layout; original API class is ignored. Existing tear-out case is OS-limited; re-entry registry/nonclient/scroll-button behavior remains. |
+| TeachingTip | `TeachingTip/TeachingTip.cpp:1389,1630`: self/target removal closes popup; target Loaded positions it. | Existing active target/control removal and previous-target revocation tests reused. Pending retarget placement and retained-tip reopen remain. |
+| TwoPaneView | `TwoPaneView/TwoPaneView.cpp:78`: initialize pane ScrollContentPresenter sizing. | New actual wide/reversed pane geometry after both timings. Physical spanning/multiple-display behavior is not validated. |
+| WebView2 | `WebView2/WebView2.cpp:1946,1965`: host/root/rendering/visibility setup and guarded teardown. | Active `ReparentElementTest` uses real rendering verification. Pending CoreWebView2 creation, detached rendering and cross-XamlRoot moves remain; Source-before-load test itself has a rendering TODO. |
+| Charts: Chart, axes and series | Closed implementation consumed through WinUIDetails: `eng/productmetadata.props:50-57,108-109`; experimental test gating at `controls/FeatureAreas.props:292-295`. | This checkout has tests/integration, not the implementation bodies. Existing chart reload test asserts legacy events/series count; source-swap tests do not prove restored rendering. Closed-source lifecycle audit and rendered re-entry coverage remain explicitly unverified. |
+
+Paths in the table are relative to `controls/dev` except the explicit Charts metadata references. The remainder
+of the component inventory has no separate functional Loaded/Unloaded registration to migrate:
+
+| Component / types | Source-audited disposition and useful existing coverage |
+| --- | --- |
+| ComboBox; SplitView | These directories own resources/tests, not the native implementations. Their actual native consumers and new tests are in the MUX table. |
+| DropDownButton; Expander; ImageIcon; InfoBadge; InfoBar, InfoBarPanel; ItemContainer; LayoutPanel | Use native bases, OnApplyTemplate/property/input/measure callbacks, or explicit layout initialization. No direct or part/helper subscription found. Icon/image/child controls retain their own audited lifecycle. |
+| MapControl; MenuBar, MenuBarItem, MenuBarItemFlyout; MonochromaticOverlayPresenter | WebView navigation/template listeners, menu template/input/flyout callbacks, or deferred composition rendering respectively. No direct subscriber. Retained-instance map rendering (external service), menu functionality and effect output are not claimed covered by source absence. |
+| PagerControl; PipsPager; ProgressBar; RatingControl | Active page-list updates, real next/previous interaction, and indicator-width/state tests remain useful. ProgressBar visibility recovery is not tree re-entry; RatingControl recycling test is crash-only. No own event consumer found. |
+| SplitButton, ToggleSplitButton; TitleBar; TreeView, TreeViewList, TreeViewItem; WrapPanel | Native button/list/container inheritance, template/input callbacks, TitleBar LayoutUpdated, or panel layout. Active command effects, window-detach title/icon state, recycled-item UIA expansion and orientation geometry exist. No own subscriber; retained-instance second-window/input scenarios remain distinct. |
+| InkToolbar visual type inventory | InkToolbarPenConfigurationControl, InkToolbarFlyoutItem, InkToolbarMenuButton, InkToolbarStencilButton, InkToolbarToggleButton, InkToolbarToolButton, InkToolbarCustomToggleButton, InkToolbarRulerButton, InkToolbarCustomToolButton, InkToolbarEraserButton, InkToolbarPenButton, InkToolbarBallpointPenButton, InkToolbarCustomPenButton, InkToolbarHighlighterButton, InkToolbarPencilButton, InkToolbarStrokeWidthSlider; all audited with the telemetry-only toolbar owner above. |
+| Materials; Lights; RadialGradientBrush; IconSource | Brush/backdrop/light/source objects are not FrameworkElement lifecycle owners. They use composition/target OnConnected/OnDisconnected or factory/property propagation. E.g. `RadialGradientBrush/RadialGradientBrush.cpp:24,37` owns brush/vector revocation that way. RevealListViewItemPresenter inherits native ListViewItemPresenter. Ignored reveal/light tests do not establish reconnection coverage. |
+| Collections; GroupedSourceAdapter; HierarchicalSourceAdapter; ShapedItemsSource; TabularShaping | Nonvisual collections/projections/shaping pipelines with explicit ownership and collection/property subscriptions. Not controls; their consuming controls own functional lifecycle coverage. |
+| Common; CommonManaged; CommonStyles; Effects; Interactions; ResourceHelper; Telemetry; TestHooks | Shared utilities/resources, composition effects, InteractionBase/DependencyObject input helpers or static hooks. No new visual consumer. CommonStyles templates contain no additional Loaded/Unloaded attributes. |
+| Lightup; DllHost; Generated; dll; dll-tabular; inc; design/PRI projects | Build/generated/activation/design infrastructure and shared headers, not additional handwritten controls. The 450 indexed C++/header/IDL files in the remaining generated/DLL/include/brush scopes were checked for registrations; no extra owner was found. Generic DeriveFromPanel/BitmapIcon/PathIcon/RangeBase helpers are base infrastructure, not independent runtime controls. |
+
+This completes the available-source inventory, not every possible functional scenario. Before claiming a fully
+covered migration, retain the explicit pending-work, accessibility, host/OS/service and closed-Charts gaps;
+do not replace those with IsLoaded/property-only or internal event-count assertions.
+
+##### RadioButtons baseline inconsistency found during validation
+
+The original draft selected C/index 2, detached and settled, replaced the source with D/E, assigned
+`SelectedIndex = 1` before replacement containers realized, and reattached. On the existing implementation,
+`SelectedIndex` was 1 and `SelectedItem` was E, but both realized RadioButtons were unchecked. This is a
+confirmed baseline inconsistency, not an established unsupported-usage contract or an automatic-selection
+assumption. The source clears selection on source changes (`RadioButtons.cpp:503`), skips Select when the
+index is unchanged (`:332`), checks only already-realized containers (`:372`), does not replay selection in
+OnRepeaterElementPrepared (`:251`), and retries the same index on repeater load (`:112`).
+
+The baseline test now separately verifies source-change selection clearing and current realized content, then
+explicitly selects after realization and verifies checked-state preservation across settled re-entry. That
+case does not establish pre-realization replay correctness. Keep the sequence above as a separate product
+bug/future regression scenario, not passing coverage; no product fix or optional-change adjustment was made.
+SelectorBar's separate replacement case was a fixture expectation:
+removing the selected item legitimately clears both selection owners, so its test verifies clearing before
+explicitly selecting the newly inserted item and checking later re-entry.
+
+#### MUXTabular complete visual/column inventory
+
+All seven visual declarations were checked: TableView, TableViewRow, TableViewColumnHeader,
+TableViewGroupHeader, TableViewCellsPanel, ResizeGripper, and SortIndicator. TableViewColumn,
+TableViewTextColumn, TableViewTemplateColumn, TableViewRowTemplateSelector, TableViewGroupInfo, and the
+cell automation-peer callback were included as associated nonvisual/helper consumers too.
+
+| Type / responsibility | Evidence | Coverage / disposition |
+| --- | --- | --- |
+| TableView: source ownership, repeater/header readiness, host/theme connections, edit/interaction teardown | `controls/dev/TableView/TableView.cpp:728,738,748,1029,1087,4073` | New same-turn row/selection test; existing `ValidateLoadUnload`, `VerifyRepeatedLoadUnloadDoesNotLeakSubscriptions`, `VerifyNewTableAdoptsSourceAfterOwnerUnloads`, and `VerifyReclaimedTableReflectsSortChangedWhileUnloaded`. |
+| TableViewRow: geometry/state refresh and restoration of suppressed content tab stops | `controls/dev/TableView/TableViewRow.cpp:224,236` | Existing row/cell keyboard/focus suites and newly exercised row realization after re-entry. Exact unload-before-the-queued-tab-stop-restore-turn is not claimed covered by a row-count test. |
+| TableViewColumnHeader: padding and visual state after template binding readiness | `controls/dev/TableView/TableViewColumnHeader.cpp:40` | Existing header geometry, high-contrast, local IsTabStop, and theming tests; no new parallel owner or lifecycle assertion. |
+| TableViewTextColumn: discover editor internals and refresh editing metrics | `controls/dev/TableView/TableViewTextColumn.cpp:215` | Existing `VerifyUnloadWhileEditingClosesEditSafely` verifies actual edit cancellation and a successful post-reload edit; preserve editor metric/font/theme tests too. |
+| TableViewCellAutomationPeer: release a pinned pre-edit accessibility name when its cell unloads | `controls/dev/TableView/TableViewCellAutomationPeer.cpp:355` | Existing automation edit-name tests; rapid unload before the queued final-name publication remains a precise accessibility gap rather than assumed covered by normal edit completion. |
+| ResizeGripper: cancel a real departing drag, but retain an ongoing reparented drag | `controls/dev/ResizeGripper/ResizeGripper.cpp:39,44` | Existing `VerifyReparentingGripperMidDragKeepsDrag` passed on the VM. `VerifyUnloadMidDragRevertsWidthAndAllowsANewDrag` covers resize cancellation/recovery. The reparenting contract must not be weakened during migration. |
+| SortIndicator, TableViewGroupHeader, TableViewCellsPanel | No direct Loaded/Unloaded registration found; e.g. SortIndicator refreshes from OnApplyTemplate/property changes (`controls/dev/SortIndicator/SortIndicator.cpp:20,32`). | Existing indicator/theme/geometry, grouping, and layout tests; no separate event migration identified. |
+| TableViewColumn, TableViewTemplateColumn, TableViewRowTemplateSelector, TableViewGroupInfo | Nonvisual declarations with no direct registration found; TextColumn's editor callback is recorded separately above. | Existing column/template/selection/grouping/source suites; do not fabricate one lifecycle test per nonvisual type. |
+
+### Other-control coverage audit and remaining gaps
+
+This earlier targeted list is retained as a scenario backlog after the complete component inventory above.
+Every available control family has now been inspected, but not every scenario/configuration has been exercised.
+Existing legacy-event assertions can stay: the new event pair is additive.
+
+| Control family | Existing evidence | Remaining functional coverage to add or strengthen |
+| --- | --- | --- |
+| ItemsRepeater | `ViewportTests.ValidateLoadUnload` covers subscription balance, but is ignored and loops until it observes legacy event disorder. | The new bounded functional test covers reparenting without depending on that disorder. A deterministic host-subscription leak test remains useful; do not simply re-enable the old unbounded stress loop. |
+| AnimatedVisualPlayer | Existing tests cover source replacement/invalidation, fallback, playback, and host visibility, but not tree re-entry followed by playback. | The new re-entry test covers this gap. A separate cross-XamlRoot move would exercise compositor/host replacement. |
+| ScrollPresenter | `InterruptViewChangeWithUnloading` checks interruption and reset after an actual unload; there are also scroll/zoom-before-load tests. The new test adds pending-scroll completion, changed viewport dimensions, and scrolling after same-turn reparenting. | Add corresponding recovery with pending zoom/interaction work. Do not infer restored viewport state from a non-crashing detach. |
+| ItemsView / ScrollView | Existing ItemsView tests collapse or detach a pending bring-into-view target and test recovery after target recycling. | Detach/re-enter the control itself while keyboard navigation or bring-into-view work is queued; verify no stale navigation/focus jump and that a new request works. |
+| TableView / ResizeGripper | `ValidateLoadUnload`, `VerifyRepeatedLoadUnloadDoesNotLeakSubscriptions`, source-ownership tests, editing-unload tests, and mid-drag tests already provide substantial coverage. The new test adds same-turn re-entry with source updates and selection preservation. | Add re-entry with edit work queued and a shared-source ownership handoff. Preserve and run `VerifyReparentingGripperMidDragKeepsDrag`: it explicitly requires a drag to survive reparenting. Blindly canceling every historical departure during migration conflicts with this existing observable-behavior regression. |
+| SystemBackdropElement | `CanRemoveFromVisualTree` only checks removal from the parent's collection. The new re-entry test adds actual composition visual/clip geometry and backdrop replacement. | Material pixels, cross-host behavior and provider-connection balance still need focused validation. |
+| InkCanvas | `InkCanvasDestroyedBeforePendingCallbacksDoesNotCrash` is active. `InkCanvasLoadUnloadDoesNotCrash` is ignored. | Verify useful input/composition and host/size updates after re-entry, not only survival of pending callbacks during destruction. |
+| WebView2 | `ReparentElementTest` checks the moved WebView remains visible; it explicitly leaves visibility while detached as a TODO. | Verify detached rendering/input stops and host subscriptions reconnect after rapid same-host and cross-host moves, without duplicate host callbacks. |
+| AutoSuggestBox / ComboBox | `ValidateUnloadAndReloadReregistersQuerySubmittedEvent` reparents AutoSuggestBox from a Loaded callback and checks query submission. `DropDownClosesOnComboBoxUnloaded` checks closing on removal. The new tests add exactly-once query submission after repeated re-entry, and dropdown reattachment/reopening/selection. | Retain the original regressions and add AutoSuggestBox query-button invocation after retemplating and pending suggestion updates across re-entry. |
+| TeachingTip | `TargetUnloadingClosesTeachingTip`, `PreviousTargetUnloadingLeavesTeachingTipOpen`, and `TeachingTipRemovalClosesPopup` already cover target/control removal and stale target subscriptions. | Add same-turn retarget/removal before the pending target-load checkpoint; verify final placement and that a historical target cannot close or move the current tip. |
+| ColorPicker / ColorSpectrum / PersonPicture | New picker/spectrum regressions request current-size bitmaps and verify actual output after removal with work potentially pending. | A deterministic worker cancellation boundary and pending PersonPicture contact-thumbnail replacement remain; do not infer those from ordinary property assignment. |
+| TextCommandBarFlyout | `ValidateProofingMenu` verifies normal spelling-menu invocation; CommandBarFlyout also has animated/nonanimated Hide-from-Closed coverage. | Dismiss before the proofing button's pending load/delayed callback; verify no delayed menu reopening or focus theft. The new CommandBarFlyout test is not a substitute for this proofing-specific case. |
+| Popup / FlyoutBase / ContentDialog | Existing tests cover legacy event counts, immediate retargeting, presenter reinsertion, staged theme propagation, and same-tick dialog cancellation. The framework already has animated popup U2/reopen coverage. | Retain those tests alongside the new cases. Still add unexpected popup removal/host shutdown while a handoff or dialog close is pending; verify no reopen into a destroyed host and no stranded completion. The new dialog completion test does not claim to cover closure before any load notification. |
+
 ## Supporting evidence and earlier design exploration
 
 The following sections preserve the detailed investigation. Statements about changing the legacy

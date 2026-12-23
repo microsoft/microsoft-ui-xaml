@@ -24,6 +24,54 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     public class NumberBoxTests : ApiTestBase
     {
         [TestMethod]
+        public void LifecycleRegression_SpinPlacementAfterReentry()
+        {
+            NumberBox numberBox = null;
+            Grid firstHost = null;
+            Grid secondHost = null;
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = new NumberBox { Value = 12, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline };
+                firstHost = new Grid();
+                secondHost = new Grid();
+                firstHost.Children.Add(numberBox);
+                Content = new StackPanel { Children = { firstHost, secondHost } };
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySpinState("SpinButtonsVisible");
+                firstHost.Children.Remove(numberBox);
+                secondHost.Children.Add(numberBox);
+                numberBox.SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySpinState("SpinButtonsPopup");
+                secondHost.Children.Remove(numberBox);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox.SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline;
+                firstHost.Children.Add(numberBox);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => VerifySpinState("SpinButtonsVisible"));
+
+            void VerifySpinState(string expected)
+            {
+                var input = TestUtilities.FindDescendents<TextBox>(numberBox).Single(e => e.Name == "InputBox");
+                var inputRoot = (FrameworkElement)VisualTreeHelper.GetChild(input, 0);
+                var spinStates = VisualStateManager.GetVisualStateGroups(inputRoot).Single(group => group.Name == "SpinButtonStates");
+                Verify.AreEqual(expected, spinStates.CurrentState.Name, "The input template must honor spin placement after re-entry.");
+                Verify.AreEqual(12.0, numberBox.Value);
+            }
+        }
+
+        [TestMethod]
         public void VerifyTextAlignmentPropogates()
         {
             var numberBox = SetupNumberBox();

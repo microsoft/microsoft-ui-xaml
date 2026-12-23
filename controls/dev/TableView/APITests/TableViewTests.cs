@@ -638,6 +638,69 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Timeout", "0:0:30")]
+        [TestProperty("Description", "Verifies same-turn re-entry preserves selection and reconnects row updates made while detached and after re-entry.")]
+        public void LifecycleRegression_RowsAndSelectionAfterSameTurnReentry()
+        {
+            TableView tableView = null;
+            Grid firstHost = null;
+            Grid secondHost = null;
+            ObservableCollection<Person> items = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                items = new ObservableCollection<Person>
+                {
+                    new Person { Name = "Asha", Role = "Designer" },
+                    new Person { Name = "Diego", Role = "Engineer" },
+                };
+                tableView = CreateTableView(items, headers: new[] { "Name", "Role" });
+                firstHost = new Grid();
+                secondHost = new Grid();
+                firstHost.Children.Add(tableView);
+                var root = new Grid();
+                root.Children.Add(firstHost);
+                root.Children.Add(secondHost);
+                LoadContent(root);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => tableView.Select(1));
+
+            foreach (bool useSecondHost in new[] { false, true, false })
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    ((Panel)tableView.Parent).Children.Remove(tableView);
+                    items[0] = new Person { Name = "Updated while detached", Role = "Architect" };
+                    (useSecondHost ? secondHost : firstHost).Children.Add(tableView);
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreSame(items, tableView.ItemsSource);
+                    Verify.AreEqual(1, tableView.SelectedIndex);
+                    Verify.AreSame(items[1], tableView.SelectedItem);
+                    Verify.AreEqual(items.Count, GetProjectedCount(tableView));
+                    Verify.AreSame(items[0], GetProjectedRow(tableView, 0).DataContext);
+                    items.Add(new Person { Name = "Added after re-entry", Role = "Engineer" });
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(items.Count, GetProjectedCount(tableView));
+                    Verify.AreSame(items[items.Count - 1], GetProjectedRow(tableView, items.Count - 1).DataContext);
+                    tableView.Select(items.Count - 1);
+                    Verify.AreSame(items[items.Count - 1], tableView.SelectedItem);
+                    tableView.Select(1);
+                });
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies repeated load/unload cycles do not accumulate subscriptions on the items source.")]
         public void VerifyRepeatedLoadUnloadDoesNotLeakSubscriptions()
         {

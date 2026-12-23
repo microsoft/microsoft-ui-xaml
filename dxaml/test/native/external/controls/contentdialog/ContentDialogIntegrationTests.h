@@ -443,6 +443,16 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(LifecycleRegression_ReopenFromAsyncCompletion)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies exactly-once close completion, popup-child cleanup, and reuse from the ShowAsync completion callback.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(LifecycleRegression_CancelBeforeOpenedAndShowAnotherDialog)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies cancellation before the first Opened completes and does not strand a subsequent dialog operation.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(ValidateLayoutRootIsNotPutBackInTreeOnClose)
         TEST_METHOD_PROPERTY(L"Description", L"Validates that the LayoutRoot part is not put back into the ContentDialog's tree after it closes (for dialogs specified in markup).")
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

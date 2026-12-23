@@ -1332,6 +1332,60 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_FALSE(::Tests::External::Controls::CustomTypes::CustomListViewItemPresenter::Get_PlaceholderStateReached());
     }
 
+    void MoCoIntegrationTests::LifecycleRegression_DeferredScrollAfterReentry()
+    {
+        for (auto type : { MocoHelper::ListControlType::ListView, MocoHelper::ListControlType::GridView })
+        {
+            TestCleanupWrapper cleanup;
+            auto list = MocoHelper::SetUpBasicEnvironment(type, 100, 240, 240);
+            xaml_controls::Panel^ host = nullptr;
+            Platform::Object^ target = nullptr;
+            RunOnUIThread([&]()
+            {
+                host = safe_cast<xaml_controls::Panel^>(list->Parent);
+                target = list->Items->GetAt(90);
+            });
+
+            for (bool waitWhileDetached : { false, true })
+            {
+                auto reattach = [&]()
+                {
+                    list->ScrollIntoView(target, xaml_controls::ScrollIntoViewAlignment::Leading);
+                    host->Children->Append(list);
+                };
+                RunOnUIThread([&]()
+                {
+                    host->Children->Clear();
+                    if (!waitWhileDetached)
+                    {
+                        reattach();
+                    }
+                });
+                if (waitWhileDetached)
+                {
+                    TestServices::WindowHelper->WaitForIdle();
+                    RunOnUIThread(reattach);
+                }
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    auto container = safe_cast<xaml_controls::Control^>(list->ContainerFromItem(target));
+                    VERIFY_IS_NOT_NULL(container);
+                    auto bounds = container->TransformToVisual(list)->TransformBounds(
+                        wf::Rect(0, 0, static_cast<float>(container->ActualWidth), static_cast<float>(container->ActualHeight)));
+                    VERIFY_IS_TRUE(bounds.X + bounds.Width > 0 && bounds.X < list->ActualWidth);
+                    VERIFY_IS_TRUE(bounds.Y + bounds.Height > 0 && bounds.Y < list->ActualHeight);
+                    list->SelectedItem = target;
+                    VERIFY_ARE_EQUAL(90, list->SelectedIndex);
+                    VERIFY_IS_TRUE(container->Focus(xaml::FocusState::Keyboard));
+                    list->ScrollIntoView(list->Items->GetAt(0), xaml_controls::ScrollIntoViewAlignment::Leading);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+            }
+        }
+    }
+
     void MoCoIntegrationTests::CanScrollIntoViewDuringStartup()
     {
         TestCleanupWrapper cleanup;

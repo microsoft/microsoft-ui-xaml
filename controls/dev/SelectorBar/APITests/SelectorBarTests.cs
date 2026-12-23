@@ -19,6 +19,83 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public class SelectorBarTests : ApiTestBase
     {
+        [TestMethod]
+        public void LifecycleRegression_SelectionAfterReentry()
+        {
+            SelectorBar bar = null;
+            SelectorBarItem first = null;
+            SelectorBarItem second = null;
+            SelectorBarItem replacement = null;
+            Grid host = null;
+            RunOnUIThread.Execute(() =>
+            {
+                first = new SelectorBarItem { Text = "First" };
+                second = new SelectorBarItem { Text = "Second", IsSelected = true };
+                bar = new SelectorBar();
+                bar.Items.Add(first);
+                bar.Items.Add(second);
+                host = new Grid { Children = { bar } };
+                Content = host;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySelection(second);
+                host.Children.Remove(bar);
+                host.Children.Add(bar);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySelection(second);
+                host.Children.Remove(bar);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                bar.Items.Remove(second);
+                replacement = new SelectorBarItem { Text = "Replacement" };
+                bar.Items.Add(replacement);
+                host.Children.Add(bar);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(bar.SelectedItem, "Removing the selected item clears selection; insertion does not select a replacement.");
+                Verify.IsNull(SelectorBarTestHooks.GetItemsViewPart(bar).SelectedItem);
+                Verify.IsFalse(replacement.IsSelected);
+                bar.SelectedItem = replacement;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySelection(replacement);
+                host.Children.Remove(bar);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => host.Children.Add(bar));
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySelection(replacement);
+                bar.SelectedItem = first;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySelection(first);
+                bar.SelectedItem = null;
+                Verify.IsNull(SelectorBarTestHooks.GetItemsViewPart(bar).SelectedItem);
+            });
+
+            void VerifySelection(SelectorBarItem expected)
+            {
+                Verify.AreSame(expected, bar.SelectedItem);
+                Verify.AreSame(expected, SelectorBarTestHooks.GetItemsViewPart(bar).SelectedItem);
+                Verify.IsTrue(expected.IsSelected);
+            }
+        }
+
         private const int c_MaxWaitDuration = 5000;
 
         private const double c_defaultUISelectorBarParentWidth = 400.0;

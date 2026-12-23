@@ -21,6 +21,74 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public partial class RadioButtonsTests : ApiTestBase
     {
+        [TestMethod]
+        public void LifecycleRegression_SelectionAfterReentryAndSourceReplacement()
+        {
+            RadioButtons radioButtons = null;
+            Grid firstHost = null;
+            Grid secondHost = null;
+            RunOnUIThread.Execute(() =>
+            {
+                radioButtons = new RadioButtons { ItemsSource = new List<string> { "A", "B", "C" }, SelectedIndex = 1 };
+                firstHost = new Grid();
+                secondHost = new Grid();
+                firstHost.Children.Add(radioButtons);
+                Content = new StackPanel { Children = { firstHost, secondHost } };
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySelection(1, "B");
+                firstHost.Children.Remove(radioButtons);
+                secondHost.Children.Add(radioButtons);
+                radioButtons.SelectedIndex = 2;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySelection(2, "C");
+                secondHost.Children.Remove(radioButtons);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                radioButtons.ItemsSource = new List<string> { "D", "E" };
+                Verify.AreEqual(-1, radioButtons.SelectedIndex, "Replacing ItemsSource clears the old selection.");
+                Verify.IsNull(radioButtons.SelectedItem);
+                firstHost.Children.Add(radioButtons);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySelection(-1, null);
+                // Select after replacement containers are realized, rather than assuming deferred selection replay.
+                radioButtons.SelectedIndex = 1;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySelection(1, "E");
+                firstHost.Children.Remove(radioButtons);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => secondHost.Children.Add(radioButtons));
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => VerifySelection(1, "E"));
+
+            void VerifySelection(int index, string item)
+            {
+                Verify.AreEqual(index, radioButtons.SelectedIndex);
+                Verify.AreEqual(item, radioButtons.SelectedItem);
+                for (int i = 0; i < ((List<string>)radioButtons.ItemsSource).Count; i++)
+                {
+                    var container = (RadioButton)radioButtons.ContainerFromIndex(i);
+                    Verify.IsNotNull(container);
+                    Verify.AreEqual(((List<string>)radioButtons.ItemsSource)[i], container.Content);
+                    Verify.AreEqual(i == index, container.IsChecked == true);
+                }
+            }
+        }
+
         // Scenario: two RadioButtons bound to {"Option 1", "Option 2"}; one ItemTemplate is a plain TextBlock, the other's
         //     template root is already a RadioButton with Foreground=Blue.
         // Expected: ContainerFromIndex(0) is a RadioButton in both; the TextBlock one is wrapped in a default (non-blue)
