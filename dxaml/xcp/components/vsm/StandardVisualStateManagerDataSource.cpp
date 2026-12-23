@@ -129,7 +129,8 @@ namespace {
         _In_ CVisualStateGroupCollection* groupCollection,
         _In_z_ const WCHAR* stateName,
         _Out_ int* stateIndex,
-        _Out_ int* groupIndex)
+        _Out_ int* groupIndex,
+        _Outptr_opt_result_maybenull_ CVisualState** materializedState)
     {
         *stateIndex = -1;
         *groupIndex = -1;
@@ -155,6 +156,10 @@ namespace {
                     {
                         *stateIndex = returnStateIndex;
                         *groupIndex = returngroupIndex;
+                        if (materializedState)
+                        {
+                            *materializedState = static_cast<CVisualState*>(state);
+                        }
                         return true;
                     }
                     returnStateIndex++;
@@ -182,9 +187,9 @@ StandardVisualStateManagerDataSource::StandardVisualStateManagerDataSource(CVisu
 
 _Success_(return) _Must_inspect_result_
 bool StandardVisualStateManagerDataSource::TryGetVisualStateImpl(_In_z_ const WCHAR* stateName,
-    _Out_ int* stateIndex, _Out_ int* groupIndex)
+    _Out_ int* stateIndex, _Out_ int* groupIndex, _Outptr_opt_result_maybenull_ CVisualState** materializedState)
 {
-    return TryFindVisualState(m_pGroupCollection, stateName, stateIndex, groupIndex);
+    return TryFindVisualState(m_pGroupCollection, stateName, stateIndex, groupIndex, materializedState);
 }
 
 _Success_(return) _Must_inspect_result_

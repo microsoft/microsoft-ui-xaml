@@ -22,6 +22,7 @@
 #include <VisualTransitionCollection.h>
 #include <VisualStateGroup.h>
 #include <VisualState.h>
+#include <SetterBaseCollection.h>
 #include <StateTriggerCollection.h>
 #include <AdaptiveTrigger.h>
 #include <StateTriggerBase.h>
@@ -36,6 +37,31 @@
 
 //#define VSMLOG(...) LOG(__VA_ARGS__)
 #define VSMLOG(...)
+
+static bool CanSkipSameStateRefresh(
+    CVisualStateGroupCollection& groups, VisualStateGroupContext& context, int groupIndex, int stateIndex, const CVisualState* materializedState)
+{
+    if (context.CurrentState() != VisualStateGroupContext::State::StateApplied ||
+        !context.ActiveTransitions().empty() || !context.ActiveStoryboards().empty() ||
+        !context.ActivePropertySetters().empty() || context.GetStateTriggerVariantMap())
+    {
+        return false;
+    }
+
+    if (groups.IsOptimizedGroupCollection())
+    {
+        // Inspect XBF metadata without faulting in the group.
+        const auto data = groups.GetCustomRuntimeData();
+        return !data->HasPropertySetters(stateIndex) && !data->HasStoryboard(stateIndex);
+    }
+
+    // A materialized template can be edited. Inspect the object found by this request,
+    // never a cached state or the original template metadata.
+    const auto group = static_cast<CVisualStateGroup*>(groups[groupIndex]);
+    return materializedState && !materializedState->m_pDeferredStoryboard && !materializedState->m_pStoryboard &&
+        !materializedState->m_pDeferredSetters && (!materializedState->m_setters || materializedState->m_setters->empty()) &&
+        (!group->m_pStateTriggerVariantMap || group->m_pStateTriggerVariantMap->GetVariantMapItems().empty());
+}
 
 _Check_return_ HRESULT CVisualStateManager2::GoToStateOptimized(
     _In_ CControl *pControl,
@@ -84,11 +110,12 @@ _Check_return_ HRESULT CVisualStateManager2::GoToStateOptimizedImpl(
         auto dataSource = CreateVisualStateManagerDataSource(groupCollection.get());
         int stateIndex = -1;
         int groupIndex = -1;
+        CVisualState* materializedState = nullptr;
 
         bool foundVisualState = false;
         if(pStateName)
         {
-            foundVisualState = dataSource->TryGetVisualState(pStateName, &stateIndex, &groupIndex);
+            foundVisualState = dataSource->TryGetVisualState(pStateName, &stateIndex, &groupIndex, &materializedState);
         }
         else
         {
@@ -124,17 +151,11 @@ _Check_return_ HRESULT CVisualStateManager2::GoToStateOptimizedImpl(
                 static_cast<CFrameworkElement*>(pControl->GetFirstChildNoAddRef()), dataSource.get());
             auto& groupContext = dataSource->GetGroupContext(groupIndex);
 
-            // If we're already in the correct state then we don't actually need to do any work.
-            // If we're in the middle of transitioning to the correct state and this GoToState call
-            // was requested with no transitions we complete the storyboards and snap the state to
-            // the end.
             if (stateIndex == groupContext.CurrentVisualStateIndex())
             {
-                // This is really sublte- we don't check to see if we're still in the transitioning
-                // state before completing. This allows GoToState(useAnimations:false) to reapply
-                // Binding expressions because animations will always recompute their final value
-                // when we call Complete on them.
-                if (!useTransitions)
+                // Even an applied state may need to complete animations to recompute their
+                // bound values, or reassert a setter cleared by another visual state group.
+                if (!useTransitions && !CanSkipSameStateRefresh(*groupCollection, groupContext, groupIndex, stateIndex, materializedState))
                 {
                     VSMLOG(L"[VSM]: Snapping to end.");
                     IFC_RETURN(actuator.SnapToEnd(groupIndex, false));
