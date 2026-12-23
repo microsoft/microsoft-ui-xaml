@@ -1512,18 +1512,25 @@ void PopupTests::EffectiveViewportWalkWhileReopeningPopup()
 
     LOG_OUTPUT(L"Reopen the popup and run layout from GettingFocus, before Open clears the unloading flag.");
     LOG_OUTPUT(L"The popup root walks to the child, and the lookup for it finds no open popup.");
+    auto viewportChangesDuringOpen = std::make_shared<int>(0);
     RunOnUIThread([&]()
     {
         auto runs = layoutRunsDuringOpen;
+        auto viewportCount = viewportChangedCount;
+        auto viewportDuringOpen = viewportChangesDuringOpen;
         auto panelNoRef = panel;
         // A light-dismiss popup is focusable itself, so Open moves focus to the popup, not into its child.
         gettingFocus.Attach(popup, ref new wf::TypedEventHandler<UIElement^, Input::GettingFocusEventArgs^>(
-            [runs, panelNoRef](UIElement^, Input::GettingFocusEventArgs^)
+            [runs, viewportCount, viewportDuringOpen, panelNoRef](UIElement^, Input::GettingFocusEventArgs^)
             {
                 ++(*runs);
                 panelNoRef->UpdateLayout();
+                *viewportDuringOpen = *viewportCount;
             }));
 
+        // EffectiveViewportChanged is raised only when the viewport changes, so move the popup before reopening it.
+        popup->HorizontalOffset = 50;
+        popup->VerticalOffset = 50;
         *viewportChangedCount = 0;
         popup->IsOpen = true;
     });
@@ -1531,8 +1538,10 @@ void PopupTests::EffectiveViewportWalkWhileReopeningPopup()
 
     RunOnUIThread([&]()
     {
-        LOG_OUTPUT(L"Layout ran %d time(s) from GettingFocus during Open.", *layoutRunsDuringOpen);
+        LOG_OUTPUT(L"Layout ran %d time(s) from GettingFocus during Open; EffectiveViewportChanged was raised %d time(s) by it and %d time(s) in total.",
+            *layoutRunsDuringOpen, *viewportChangesDuringOpen, *viewportChangedCount);
         VERIFY_IS_GREATER_THAN(*layoutRunsDuringOpen, 0);
+        // The popup root skips arranging an unloading popup, so the child moves to the new offset only after Open completes.
         VERIFY_IS_GREATER_THAN(*viewportChangedCount, 0);
         VERIFY_IS_TRUE(popup->IsOpen);
         VERIFY_IS_NOT_NULL(VisualTreeHelper::GetParent(panel));
