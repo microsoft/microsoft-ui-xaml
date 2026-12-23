@@ -112,7 +112,8 @@ private because the XAML compiler generates different code for `{x:Bind}` as soo
 | `ValidationError.Exception` is the exception that was thrown | It is an `HRESULT`. .NET apps see a new exception of the matching type, without the original message, which is in `ErrorContent`. |
 | If a handler of the error event changes the model's errors during an update, the element can get duplicated or outdated errors | It has the model's latest errors. |
 | If a handler of the error event sets a new value while the binding is being updated, WPF can overwrite it, or not pass it on to the source | The handler's value stays, in both the target and the source. |
-| If the setter of the bound property changes the binding's source, the target and the errors stay those of the old source | They are those of the new source. |
+| If the setter of the bound property changes the `DataContext`, the target and the errors stay those of the old source | They are those of the new source. |
+| If the setter selects another object in the binding's path and then fails, the binding stays with the old object until the next update | It is already bound to the new object and has its errors. The target keeps the text. |
 | A handler of the error event can set `TextBox.Text` while `Text` is changing | `TextBox` ignores that, with or without a binding. Other properties work, and so does setting `Text` later. |
 | `AdornedElementPlaceholder` | The template gets the element's size. Use a negative margin to draw outside of it, and leave out `TargetType`. |
 | `ValidationRules`, `RuleInError`, `BindingGroup`, `IDataErrorInfo` | Not available. |

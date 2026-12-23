@@ -1400,6 +1400,7 @@ BindingExpression::UpdateSourceInternal()
     ctl::ComPtr<IInspectable> spTargetNullValue;
     bool isResultReported = false;
     UINT32 previousRevision = 0;
+    ctl::ComPtr<IInspectable> spPreviousSource;
 
     // Reporting the result can run app code. If that changes the target or the source, the change must not be ignored.
     auto prepareToReport = [&]
@@ -1515,6 +1516,10 @@ BindingExpression::UpdateSourceInternal()
     }
 
     previousRevision = m_valueRevision;
+    if (m_isValidationEnabled)
+    {
+        IFC(m_tpListener->GetLeafSource(&spPreviousSource));
+    }
     m_state = BEState::SettingSource;
     xr = m_tpListener->SetValue(spValueConverted.Get());
 
@@ -1526,10 +1531,32 @@ BindingExpression::UpdateSourceInternal()
     {
         // If an event handler fails, finish the update before reporting that.
         HRESULT reportResult = S_OK;
+        ctl::ComPtr<IInspectable> spSource;
+        if (m_isValidationEnabled && m_tpListener)
+        {
+            IFC(m_tpListener->GetLeafSource(&spSource));
+        }
 
-        // The setter can have changed the source, for example the DataContext. Then the target already has a newer value,
-        // and the result of this update does not matter anymore.
-        if (m_valueRevision == previousRevision)
+        // The setter can have changed the source. Then the result of this update does not matter anymore.
+        if (m_valueRevision != previousRevision || !m_tpListener)
+        {
+            // It was the DataContext, for example, and the target already has the new value. Or the binding is gone.
+        }
+        else if (!ctl::are_equal(spSource.Get(), spPreviousSource.Get()))
+        {
+            // It was another object in the path, for example because the setter saves an item and selects the next one.
+            // That was ignored until now. As in WPF, the target gets the new value unless the setter failed.
+            if (FAILED(xr))
+            {
+                IFC(ErrorHelper::ClearError());
+                reportResult = OnTargetUpdated(++m_valueRevision);
+            }
+            else
+            {
+                reportResult = UpdateTarget();
+            }
+        }
+        else
         {
             const UINT32 revision = SUCCEEDED(xr) ? ++m_valueRevision : m_valueRevision;
             reportResult = ReportUpdateResult(xr);
@@ -1542,7 +1569,7 @@ BindingExpression::UpdateSourceInternal()
         {
             IFC(ErrorHelper::ClearError());
         }
-        if (m_haveDataErrorsChanged)
+        if (m_haveDataErrorsChanged && GetIsAssociated())
         {
             IFC(OnDataErrorsChanged());
         }

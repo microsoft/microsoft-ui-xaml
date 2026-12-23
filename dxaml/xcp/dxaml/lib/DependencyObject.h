@@ -523,7 +523,7 @@ namespace DirectUI
         void ClearPeerReferences();
 
         _Ret_notnull_ EffectiveValueEntry* CreateEffectiveValueEntry(_In_ KnownPropertyIndex propertyIndex);
-        void RemoveEffectiveValueEntryIfExists(_In_ KnownPropertyIndex nPropertyIndex, _In_opt_ BindingExpressionBase* pExpression = nullptr);
+        void RemoveEffectiveValueEntryIfExists(_In_ KnownPropertyIndex nPropertyIndex);
 
         _Check_return_ HRESULT ClearEffectiveValueEntryExpression(_In_ EffectiveValueEntry* pValueEntry);
 

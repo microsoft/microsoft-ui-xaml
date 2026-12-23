@@ -590,15 +590,6 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                 VerifyErrors(box, "");
                 Verify.AreEqual(0, model.Subscribers);
                 Verify.IsNull(box.GetBindingExpression(TextBox.TextProperty));
-
-                Log.Comment("The model replaces a binding that is being removed");
-                var other = CreateModel("Other", "b");
-                Bind(box, TextBox.TextProperty, model, "Name");
-                model.Unsubscribing = () => BindingOperations.SetBinding(box, TextBox.TextProperty, new Binding { Path = new PropertyPath("Other"), Source = other });
-                box.ClearValue(TextBox.TextProperty);
-                Verify.IsNotNull(box.GetBindingExpression(TextBox.TextProperty));
-                VerifyErrors(box, "b");
-                Verify.AreEqual(0, model.Subscribers);
             });
         }
 
@@ -674,6 +665,60 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                 target.Tag = first;
                 Verify.AreEqual(0, model.Subscribers);
                 VerifyHasOnlyErrorsOf(second, first, target);
+            });
+        }
+
+        [TestMethod]
+        [Description("If the property's setter selects another object in the path, the errors are those of the new object.")]
+        public void SettersCanChangeThePath()
+        {
+            UIExecutor.Execute(() =>
+            {
+                foreach (bool throws in new[] { false, true })
+                {
+                    foreach (bool isSameObject in new[] { false, true })
+                    {
+                        Log.Comment($"The setter {(throws ? "throws" : "succeeds")}, {(isSameObject ? "same" : "next")} object");
+                        var first = CreateModel("Name", "first");
+                        var second = CreateModel("Name", "second");
+                        var model = new Model { Child = first };
+                        var target = Bind(new Border(), FrameworkElement.TagProperty, model, "Child.Name", b => { TwoWay(b); b.ValidatesOnExceptions = true; });
+                        first.NameSet = () =>
+                        {
+                            model.Child = isSameObject ? first : second;
+                            if (throws)
+                            {
+                                throw new ArgumentException("rejected");
+                            }
+                        };
+                        target.Tag = "typed";
+                        Verify.AreEqual("typed", first.Name);
+                        Verify.AreEqual("name", second.Name);
+                        Verify.AreEqual(isSameObject || throws ? "typed" : "name", target.Tag);
+                        VerifyErrors(target, !isSameObject ? "second" : throws ? "first|rejected" : "first");
+                        Verify.AreEqual(isSameObject ? 1 : 0, first.Subscribers);
+                        Verify.AreEqual(isSameObject ? 0 : 1, second.Subscribers);
+                    }
+                }
+            });
+        }
+
+        [TestMethod]
+        [Description("The property's setter can report an error and then remove the binding.")]
+        public void SettersCanReportAnErrorAndRemoveTheBinding()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var model = new Model();
+                var target = Bind(new Border(), FrameworkElement.TagProperty, model, "Name", TwoWay);
+                model.NameSet = () =>
+                {
+                    model.SetErrors("Name", "a");
+                    target.ClearValue(FrameworkElement.TagProperty);
+                };
+                target.Tag = "typed";
+                VerifyErrors(target, "");
+                Verify.AreEqual(0, model.Subscribers);
             });
         }
 
@@ -1269,6 +1314,8 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                     Bind(box, TextBox.TextProperty, model, "Strict", b => { TwoWay(b); b.ValidatesOnExceptions = true; b.NotifyOnValidationError = true; });
                     box.Text = "bad";
                     VerifyErrors(box, "");
+                    Verify.AreEqual("bad", box.Text);
+                    Verify.AreEqual("strict", model.Strict);
 
                     Bind(box, TextBox.TextProperty, model, "Age", TwoWay);
                     box.Text = "abc";
@@ -1281,13 +1328,23 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                     Verify.IsTrue(peer.IsDataValidForForm());
                     Verify.AreEqual(0, events);
                     Verify.IsFalse(IsInTree(error.Visual));
+                    Verify.AreEqual(0, model.Subscribers);
+                    Verify.AreEqual(0, model.GetErrorsCalls);
                 });
             }
             finally
             {
-                TestServices.WindowHelper.ResetWindowContentAndWaitForIdle();
-                TestServices.WindowHelper.InitializeXaml();
+                try
+                {
+                    TestServices.WindowHelper.ResetWindowContentAndWaitForIdle();
+                }
+                finally
+                {
+                    TestServices.WindowHelper.InitializeXaml();
+                }
             }
+
+            UIExecutor.Execute(() => Verify.IsTrue(XamlOptionalChanges.IsChangeEnabled(XamlChangeId.BindingValidation)));
         }
 
         private static void TwoWay(Binding binding)

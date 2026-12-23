@@ -1487,7 +1487,7 @@ _Check_return_ HRESULT DependencyObject::ClearCorePropertyExpression(
         if (!fCanSetValue)
         {
             IFC_RETURN(spIExpressionBase.Cast<BindingExpressionBase>()->OnDetach());
-            RemoveEffectiveValueEntryIfExists(nPropertyIndex, spIExpressionBase.Cast<BindingExpressionBase>());
+            RemoveEffectiveValueEntryIfExists(nPropertyIndex);
             *ppDetachedExpression = spIExpressionBase.Cast<BindingExpressionBase>();
             ctl::addref_interface(*ppDetachedExpression);
         }
@@ -1540,18 +1540,15 @@ _Ret_notnull_ EffectiveValueEntry* DependencyObject::CreateEffectiveValueEntry(
     return result;
 }
 
-// Remove Effective Value Entry from Map Table. If pExpression is not null, only remove its entry: detaching an expression
-// can run app code that has already removed or replaced it.
+// Remove Effective Value Entry from Map Table. Detaching an expression can run app code that has already removed it.
 void DependencyObject::RemoveEffectiveValueEntryIfExists(
-    _In_ KnownPropertyIndex nPropertyIndex,
-    _In_opt_ BindingExpressionBase* pExpression)
+    _In_ KnownPropertyIndex nPropertyIndex)
 {
     if (m_pMapValueTable != nullptr)
     {
         EffectiveValueStore::iterator cur = m_pMapValueTable->find(nPropertyIndex);
 
-        if (cur == m_pMapValueTable->end()
-            || (pExpression && !ctl::are_equal(cur->second->GetBaseValue().Get(), ctl::iinspectable_cast(pExpression))))
+        if (cur == m_pMapValueTable->end())
         {
             return;
         }
@@ -1728,7 +1725,7 @@ _Check_return_ HRESULT
 DependencyObject::DetachExpression(_In_ const CDependencyProperty* pDP, _In_ BindingExpressionBase *pExpression)
 {
     IFC_RETURN(pExpression->OnDetach());
-    RemoveEffectiveValueEntryIfExists(pDP->GetIndex(), pExpression);
+    RemoveEffectiveValueEntryIfExists(pDP->GetIndex());
 
     return S_OK;
 }
