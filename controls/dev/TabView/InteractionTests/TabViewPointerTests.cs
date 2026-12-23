@@ -27,6 +27,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     // drops. The page records SourceTabs' TabDragStarting (item;tab;Cancel), TabDragCompleted (DropResult;item;tab) and
     // TabDroppedOutside (item;tab). CancelDragCheckBox makes the TabDragStarting handler cancel the drag.
     // CloseTabs has two closable tabs (CloseTab0, CloseTab1); its TabCloseRequested handler only records the tab's name.
+    // ReorderTabs (ReorderTab0, ReorderTab1, ReorderTab2) keeps the default CanDragTabs and CanReorderTabs, so its tabs can only
+    // be reordered. The page records when a drag of ReorderTab1 is over and, on request, whether its drag visual is shown.
     //
     // Not covered here: dropping a tab on another TabView (TabStripDrop, DragEnter/DragLeave and the room a
     // SizeToContent/Compact TabView reserves while a tab is dragged over it). With injected mouse input on the test VMs the
@@ -94,6 +96,30 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual("none", GetText("DragCompletedTextBlock"), "A canceled drag does not raise TabDragCompleted.");
                 Verify.AreEqual("none", GetText("DroppedOutsideTextBlock"), "A canceled drag does not raise TabDroppedOutside.");
                 VerifySourceTabs("The tabs are unchanged.");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "In a TabView with the default CanDragTabs and CanReorderTabs, a dragged tab no longer shows its drag visual after the drag, also when another tab is selected.")]
+        public void DragVisualIsHiddenAfterDraggingTabThatCanOnlyBeReordered()
+        {
+            using (var setup = new TestSetupHelper("TabView Pointer Tests"))
+            {
+                UIObject reorderTab1 = FindElement.ByName("ReorderTab1");
+                UIObject noDropArea = FindElement.ByName("NoDropAreaText");
+                Verify.IsNotNull(reorderTab1, "ReorderTab1");
+                Verify.IsNotNull(noDropArea, "NoDropAreaText");
+
+                DragTo(reorderTab1, noDropArea);
+                Verify.AreEqual("completed", GetText("ReorderDragTextBlock"), "ReorderTab1 was dragged and the drag is over.");
+
+                Log.Comment("Select another tab without moving the mouse over ReorderTab1.");
+                FindElement.ByName<TabItem>("ReorderTab0").Select();
+                Wait.ForIdle();
+
+                FindElement.ByName<Button>("GetReorderTab1DragVisualButton").InvokeAndWait();
+                Verify.AreEqual("Collapsed", GetText("ReorderTab1DragVisualTextBlock"),
+                    "The drag visual (a box in the color of a selected tab) is hidden after the drag.");
             }
         }
 
