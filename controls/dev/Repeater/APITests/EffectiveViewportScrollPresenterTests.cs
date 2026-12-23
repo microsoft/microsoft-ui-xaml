@@ -1822,8 +1822,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         //           EffectiveViewportChanged.
         // Expected: the layout settles, all items in the viewport exist, and the realization rectangle stays small. The origin
         //           that moves in one direction gets to its end. Only if the origin never stops moving far away and back, the
-        //           last measure can be one with the other window.
-        // A failure means: a layout cycle error, blank space where items should be, or far too many realized items.
+        //           last measure can be one with the other window. The work that the repeater queues does not begin a cycle again.
+        // A failure means: a layout cycle error, blank space where items should be, far too many realized items, or an app that is
+        //                  never idle.
         [TestMethod]
         [TestProperty("Description", "Verifies that all visible items are realized after the layout origin has moved back and forth.")]
         public void AllVisibleItemsAreRealizedAfterLayoutOriginMovesBackAndForth()
@@ -1841,6 +1842,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             var threePositions = new[] { -40.0, 40.0, 0.0 };
             var fourPositions = new[] { -20.0, 40.0, -40.0, 0.0 };
             var samePositionTwice = new[] { -60.0, -60.0, 60.0, 20.0, 0.0 };
+            var smallSteps = new[] { -3.0, -2.0, -1.0, 0.0 };
             var tenPositions = new[] { -90.0, 80.0, -70.0, 60.0, -50.0, 40.0, -30.0, 20.0, -10.0, 40.0 };
             var getOrigin = new Dictionary<string, Func<int, double, double>>
             {
@@ -1848,6 +1850,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 ["three positions " + withoutEnd] = (measure, windowTop) => threePositions[(measure - 1) % threePositions.Length],
                 ["four positions " + withoutEnd] = (measure, windowTop) => fourPositions[(measure - 1) % fourPositions.Length],
                 ["the same position twice " + withoutEnd] = (measure, windowTop) => samePositionTwice[(measure - 1) % samePositionTwice.Length],
+                ["small steps back and forth"] = (measure, windowTop) => smallSteps[(measure - 1) % smallSteps.Length],
                 [nineDirectionChanges] = (measure, windowTop) => tenPositions[Math.Min(measure, tenPositions.Length) - 1],
                 ["depends on the first realized item"] = (measure, windowTop) => windowTop >= -10.0 ? -40.0 : 0.0,
                 [tenSteps] = (measure, windowTop) => Math.Max(measure * end / 10.0, end),
@@ -1860,15 +1863,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 foreach (var (raiseViewportEvents, inset) in new[] { (false, 0.0), (false, 20.0), (true, 0.0), (true, 20.0) })
                 {
                     int measures = 0;
+                    int lastMovingMeasure = maximumMeasures;
                     int viewportEvents = 0;
                     double origin = 0.0;
                     double originBefore = 0.0;
                     double largestWindowHeight = 0.0;
+                    ItemsRepeater repeater = null;
+
+                    double GetTop(int index) => firstItemTop + index * itemHeight;
+
+                    void VerifyVisibleItemsAreRealized(string when)
+                    {
+                        // An inset repeater pretends to its layout that the scroller made the shift, so the layout uses another window there.
+                        // Only the end of a cycle drops that, not a layout that returns the same origin twice.
+                        bool isCycle = origins == nineDirectionChanges || (origins.EndsWith(withoutEnd) && origin != originBefore);
+                        if ((inset == 0.0 || isCycle) && origins != farAwayWithoutEnd)
+                        {
+                            double visibleTop = origin - inset;
+                            var missingItems = Enumerable.Range(0, itemCount).Where(i =>
+                                GetTop(i) < visibleTop + 300.0 && GetTop(i) + itemHeight > visibleTop && repeater.TryGetElement(i) == null).ToList();
+                            Verify.AreEqual(0, missingItems.Count,
+                                $"All items from {visibleTop} to {visibleTop + 300.0} must be realized {when}, but {string.Join(", ", missingItems)} are missing " +
+                                $"({origins}, raiseViewportEvents={raiseViewportEvents}, inset={inset}, {measures} measures).");
+                        }
+                    }
 
                     RunOnUIThread.Execute(() =>
                     {
                         var realizedItems = new List<int>();
-                        double GetTop(int index) => firstItemTop + index * itemHeight;
                         var layout = new MockVirtualizingLayout
                         {
                             MeasureLayoutFunc = (availableSize, context) =>
@@ -1889,7 +1911,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                                     }
                                     // The origin stays where it is after some measures, so that a cycle fails this test instead of ending the test process.
                                     originBefore = origin;
-                                    origin = measures < maximumMeasures ? getOrigin[origins](measures, window.Top + inset) : origin;
+                                    origin = measures < lastMovingMeasure ? getOrigin[origins](measures, window.Top + inset) : origin;
                                     context.LayoutOrigin = new Point(0, origin);
                                 }
                                 // Growing past the right viewport edge and back raises EffectiveViewportChanged after each measure although the viewport does not move.
@@ -1904,7 +1926,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                                 return finalSize;
                             },
                         };
-                        var repeater = new ItemsRepeater
+                        repeater = new ItemsRepeater
                         {
                             HorizontalCacheLength = 0,
                             VerticalCacheLength = 0,
@@ -1930,19 +1952,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         {
                             Verify.AreEqual(end, origin, $"An origin that moves in one direction must get to its end ({variant}).");
                         }
-
-                        // An inset repeater pretends to its layout that the scroller made the shift, so the layout uses another window there.
-                        // Only the end of a cycle drops that, not a layout that returns the same origin twice.
-                        bool isCycle = origins == nineDirectionChanges || (origins.EndsWith(withoutEnd) && origin != originBefore);
-                        if ((inset == 0.0 || isCycle) && origins != farAwayWithoutEnd)
-                        {
-                            double visibleTop = origin - inset;
-                            var missingItems = Enumerable.Range(0, itemCount).Where(i =>
-                                GetTop(i) < visibleTop + 300.0 && GetTop(i) + itemHeight > visibleTop && repeater.TryGetElement(i) == null).ToList();
-                            Verify.AreEqual(0, missingItems.Count,
-                                $"All items from {visibleTop} to {visibleTop + 300.0} must be realized, but {string.Join(", ", missingItems)} are missing ({variant}).");
-                        }
+                        VerifyVisibleItemsAreRealized("after the layout pass");
+                        lastMovingMeasure = int.MaxValue;
                     });
+
+                    // The repeater queues work that measures again, for example to register scroll anchors. That happens at the same viewport.
+                    bool isIdle = false;
+                    int measuresAfterLayout = measures;
+                    for (int round = 0; round < 5 && !isIdle; round++)
+                    {
+                        int measuresBefore = measures;
+                        IdleSynchronizer.Wait();
+                        isIdle = measures == measuresBefore;
+                    }
+                    Verify.IsTrue(isIdle, $"The repeater must get idle ({origins}, raiseViewportEvents={raiseViewportEvents}, inset={inset}, " +
+                        $"{measures - measuresAfterLayout} more measures after the layout pass).");
+                    RunOnUIThread.Execute(() => VerifyVisibleItemsAreRealized("when the repeater is idle"));
                 }
             }
         }

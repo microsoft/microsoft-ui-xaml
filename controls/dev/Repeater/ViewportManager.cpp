@@ -481,6 +481,14 @@ void ViewportManager::ResetLayoutCycleDetection()
     m_isEndingLayoutCycle = false;
 }
 
+// Forgets the shifts of the layout sequence, so that a later change at the same viewport is handled on its own.
+void ViewportManager::OnLayoutSequenceEnded()
+{
+    const bool isEndingLayoutCycle = m_isEndingLayoutCycle;
+    ResetLastUnfulfilledViewportShift();
+    m_isEndingLayoutCycle = isEndingLayoutCycle;
+}
+
 void ViewportManager::ResetLastScrollPresenterViewChangeCorrelationId()
 {
     if (m_lastScrollPresenterViewChangeCorrelationId != -1)
@@ -682,11 +690,17 @@ void ViewportManager::OnOwnerArranged()
         // A viewport event in this layout pass drops m_unshiftableShift and asks for another measure, which belongs to the same layout
         // sequence. So keep the number of direction changes until LayoutUpdated then. Otherwise a cycle in which the origin stays at one
         // position for two measures never ends.
-        const bool isLayoutSequenceOver = m_unshiftableShift == winrt::Point{};
-        ResetLastUnfulfilledViewportShift(isLayoutSequenceOver);
-        if (!isLayoutSequenceOver && !m_layoutUpdatedRevoker)
+        if (m_unshiftableShift == winrt::Point{})
         {
-            m_layoutUpdatedRevoker = m_owner->LayoutUpdated(winrt::auto_revoke, { this, &ViewportManager::OnLayoutUpdated });
+            OnLayoutSequenceEnded();
+        }
+        else
+        {
+            ResetLastUnfulfilledViewportShift(false /*isLayoutSequenceOver*/);
+            if (!m_layoutUpdatedRevoker)
+            {
+                m_layoutUpdatedRevoker = m_owner->LayoutUpdated(winrt::auto_revoke, { this, &ViewportManager::OnLayoutUpdated });
+            }
         }
     }
 
@@ -697,7 +711,8 @@ void ViewportManager::OnOwnerArranged()
         // Bug 17411076: EffectiveViewport: registering for effective viewport in arrange should invalidate viewport
         // EnsureScroller();
 
-        if (HasScroller())
+        // After a layout cycle, wait until the viewport moves. Background work would only measure the same layout again.
+        if (HasScroller() && !m_isEndingLayoutCycle)
         {
             // A side of the cache buffer that reaches past the layout extent realizes nothing more, for example
             // sideways in a vertical list as wide as its viewport, or below a list that fits in it. Grow each side only
@@ -818,15 +833,14 @@ void ViewportManager::OnLayoutUpdated(winrt::IInspectable const& sender, winrt::
         }
         else
         {
-            // No axis requested another pass, so this layout sequence has ended; expire shift
-            // history so a later independent origin change at the same viewport is not suppressed.
-            ResetLastUnfulfilledViewportShift();
+            // No axis requested another pass.
+            OnLayoutSequenceEnded();
         }
     }
     else
     {
         // OnOwnerArranged only waited for the end of the layout pass.
-        ResetLastUnfulfilledViewportShift();
+        OnLayoutSequenceEnded();
     }
 }
 
@@ -1188,7 +1202,9 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
         }
 
         ResetPendingViewportShift();
-        if (NeedsMeasureAfterShift(xNeedsMeasure || yNeedsMeasure))
+
+        // A viewport that moved has already asked for a measure, and it begins a new layout sequence.
+        if (!invalidatedMeasure && NeedsMeasureAfterShift(xNeedsMeasure || yNeedsMeasure))
         {
             invalidateMeasure = true;
         }
@@ -1225,9 +1241,8 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
 
     if (!invalidateMeasure && !invalidatedMeasure)
     {
-        // No axis requested another pass, so this layout sequence has ended; expire shift
-        // history so a later independent origin change at the same viewport is not suppressed.
-        ResetLastUnfulfilledViewportShift();
+        // No axis requested another pass.
+        OnLayoutSequenceEnded();
     }
 
     if (m_visibleWindow == emptyRect && m_layoutExtent != emptyRect)
@@ -1340,7 +1355,7 @@ void ViewportManager::CountOriginDirectionChange(const winrt::Point& originMove)
 {
     const auto changesDirection = [](float move, float& lastMove)
     {
-        if (std::abs(move) <= PendingViewportShiftTolerance)
+        if (move == 0.0f)
         {
             return false;
         }
@@ -1360,7 +1375,8 @@ void ViewportManager::CountOriginDirectionChange(const winrt::Point& originMove)
 // isNewShift is False when the shift only undoes the one before it.
 bool ViewportManager::NeedsMeasureAfterShift(bool isNewShift)
 {
-    if (isNewShift && !m_isEndingLayoutCycle && m_originDirectionChangeCount <= MaximumOriginDirectionChangeCount)
+    const bool isCycle = m_isEndingLayoutCycle || m_originDirectionChangeCount > MaximumOriginDirectionChangeCount;
+    if (isNewShift && !isCycle)
     {
         return true;
     }
@@ -1371,17 +1387,12 @@ bool ViewportManager::NeedsMeasureAfterShift(bool isNewShift)
     // too far apart for that, the direction changes end the sequence.
     // A repeater that does not start at the scroll offset normally keeps m_unshiftableShift, as if the scroller had made the
     // shift. Its layout gets the same window again then, so visible items could be missing at the end of a cycle.
-    const bool isCycle = m_originDirectionChangeCount > MaximumOriginDirectionChangeCount;
     const auto [dropX, dropY] = CanDropUnshiftableShift();
     DropUnshiftableShift(dropX || isCycle, dropY || isCycle);
 
-    if (IsVisibleWindowRealized() || m_originDirectionChangeCount > MaximumOriginDirectionChangeCount * 2)
-    {
-        return false;
-    }
-
-    m_isEndingLayoutCycle = true;
-    return true;
+    const bool needsMeasure = !IsVisibleWindowRealized() && m_originDirectionChangeCount <= MaximumOriginDirectionChangeCount * 2;
+    m_isEndingLayoutCycle = isCycle || needsMeasure;
+    return needsMeasure;
 }
 
 // Returns True when the last measure pass covered the visible window.

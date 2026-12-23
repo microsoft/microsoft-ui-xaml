@@ -62,6 +62,7 @@ private:
     void ResetPendingViewportShift();
     void ResetUnshiftableShift();
     void ResetLayoutCycleDetection();
+    void OnLayoutSequenceEnded();
     void ResetLastScrollPresenterViewChangeCorrelationId();
 
     void OnCacheBuildActionCompleted();
@@ -155,6 +156,7 @@ private:
     // Set when the current layout sequence turns out to be a cycle. From then on the layout is only measured
     // again if visible items are missing, and it also keeps the items of the previous realization window if that
     // is not too far away. So the sequence ends, with all visible items, wherever the layout origin stops.
+    // It stays set until the viewport, the items or the layout change, because the same layout would begin the cycle again.
     bool m_isEndingLayoutCycle{};
 
     int m_lastScrollPresenterViewChangeCorrelationId{ -1 };
