@@ -197,17 +197,15 @@ Cleanup:
 IFACEMETHODIMP ItemsControlAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
     HRESULT hr = S_OK;
-    wfc::IVector<xaml_automation_peers::AutomationPeer*>* pAPChildren = NULL;
+    ctl::ComPtr<TrackerCollection<xaml_automation_peers::AutomationPeer*>> spAPChildren;
 
     IFCPTR(ppReturnValue);
-    IFC(ctl::ComObject<TrackerCollection<xaml_automation_peers::AutomationPeer*>>::CreateInstance(&pAPChildren));
-    IFC(GetItemsControlChildrenChildren(pAPChildren));
+    IFC(ctl::make(&spAPChildren));
+    IFC(GetItemsControlChildrenChildren(spAPChildren.Get()));
 
-    *ppReturnValue = pAPChildren;
-    pAPChildren = NULL;
+    IFC(spAPChildren.CopyTo(ppReturnValue));
 
 Cleanup:
-    ReleaseInterface(pAPChildren);
     RRETURN(hr);
 }
 
@@ -348,7 +346,7 @@ Cleanup:
 }
 
 _Check_return_ HRESULT ItemsControlAutomationPeer::GetModernItemsControlChildrenChildrenHelper(
-    _In_ wfc::IVector<xaml_automation_peers::ItemAutomationPeer*>* pNewChildrenCollection,
+    _In_ TrackerCollection<xaml_automation_peers::ItemAutomationPeer*>* pNewChildrenCollection,
     _Inout_ PeerIdentitySet& peerIdentities,
     _Inout_ ItemPeerLookup& itemPeerLookup)
 {
@@ -375,8 +373,15 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::GetModernItemsControlChildren
     IFC(spModernPanel.Cast<ModernCollectionBasePanel>()->get_FirstCacheIndexBase(&firstCacheIndex));
     IFC(spModernPanel.Cast<ModernCollectionBasePanel>()->get_LastCacheIndexBase(&lastCacheIndex));
 
-    if (firstCacheIndex >= 0 && lastCacheIndex >= 0)
+    if (firstCacheIndex >= 0 && lastCacheIndex >= firstCacheIndex)
     {
+        // Each appended peer comes from a distinct realized container, so the panel's child count also bounds it.
+        ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spPanelChildren;
+        UINT panelChildCount = 0;
+        IFC(spItemsHostPanel->get_Children(&spPanelChildren));
+        IFC(spPanelChildren->get_Size(&panelChildCount));
+        pNewChildrenCollection->Reserve(std::min(static_cast<UINT>(lastCacheIndex - firstCacheIndex) + 1, panelChildCount));
+
         for (int indexContainer = firstCacheIndex; indexContainer <= lastCacheIndex ; ++indexContainer)
         {
             IFC(spModernPanel.Cast<ModernCollectionBasePanel>()->ContainerFromIndex(indexContainer, &spItemContainerAsDO));
@@ -423,7 +428,7 @@ Cleanup:
 
 _Check_return_ HRESULT
 ItemsControlAutomationPeer::GetItemsControlChildrenChildren(
-    _In_ wfc::IVector<xaml_automation_peers::AutomationPeer*>* pAPChildren) noexcept
+    _In_ TrackerCollection<xaml_automation_peers::AutomationPeer*>* pAPChildren) noexcept
 {
     ctl::ComPtr<xaml::IUIElement> spOwner;
     ctl::ComPtr<xaml_controls::IPanel> spItemsHostPanel;
@@ -448,8 +453,10 @@ ItemsControlAutomationPeer::GetItemsControlChildrenChildren(
             ctl::ComPtr<TrackerCollection<xaml::Automation::Peers::ItemAutomationPeer*>> spNewChildrenCollection;
             PeerIdentitySet peerIdentities;
             ItemPeerLookup itemPeerLookup(this);
+            UINT existingChildCount = 0;
 
             IFC_RETURN(ctl::make(&spNewChildrenCollection));
+            IFC_RETURN(pAPChildren->get_Size(&existingChildCount));
 
             if(isGrouping)
             {
@@ -462,6 +469,13 @@ ItemsControlAutomationPeer::GetItemsControlChildrenChildren(
                     IFC_RETURN(spModernPanel.Cast<ModernCollectionBasePanel>()->get_LastCacheGroupIndexBase(&lastCacheGroup));
                     if (firstCacheGroup >= 0 && lastCacheGroup >= 0)
                     {
+                        if (lastCacheGroup >= firstCacheGroup)
+                        {
+                            // The cached group range can span many hidden empty groups, which have no header, so
+                            // also bound the reservation by the number of realized elements.
+                            pAPChildren->Reserve(existingChildCount + std::min(static_cast<UINT>(lastCacheGroup - firstCacheGroup) + 1, nCount));
+                        }
+
                         for (INT i = firstCacheGroup; i <= lastCacheGroup; ++i)
                         {
                             ctl::ComPtr<IDependencyObject> spHeaderElementAsDO;
@@ -540,6 +554,7 @@ ItemsControlAutomationPeer::GetItemsControlChildrenChildren(
                     UINT nItems = 0;
                     IFC_RETURN(GetModernItemsControlChildrenChildrenHelper(spNewChildrenCollection.Get(), peerIdentities, itemPeerLookup));
                     IFC_RETURN(spNewChildrenCollection->get_Size(&nItems));
+                    pAPChildren->Reserve(existingChildCount + nItems);
 
                     for (UINT idx = 0; idx < nItems; idx++)
                     {
