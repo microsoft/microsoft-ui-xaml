@@ -300,8 +300,9 @@ also matching legacy manifest events. Snapshot checks cover allocator deltas,
 named graphics resources, untracked versus observed lifetimes, four-group
 classification, missing captures and full-range 64-bit graphics comparisons.
 They also run the Copilot plugin server's checks (see Copilot plugin below).
-DirectX checks cover device/resource event selection, allocation ownership,
-process isolation, original ETW IDs/versions, and lossless 64-bit handles in
+DirectX checks cover device/resource event selection, allocation ownership
+(including frees written by System or DWM), process isolation, original ETW
+IDs/versions, and lossless 64-bit handles in
 stored payloads and readable JSON. Processed-index checks cover lifetimes,
 rundown and missing endpoints, correlations in either observation order,
 multiple allocations, handle reuse, delayed observations, ambiguous/changed
@@ -817,6 +818,26 @@ launch selection, so existing devices, resources and allocations can emit
 DCStart rundown. Rundown identifies existing objects; it does not recover
 their creation times. `Device/Stop` ends a device lifetime, whereas
 `D3D11CoreCreateDevice/Stop` only ends device creation. No DXGI provider is enabled.
+
+An allocation's Stop is the exception to `hProcessId` ownership: Windows writes
+it in the process that frees the allocation, which is seldom the one that
+created it. When an app releases an allocation the GPU may still be using, the
+kernel frees it later on a System thread, and DWM frees an allocation it shares
+with the app, so the Stop's `hProcessId` and header name System (4) or DWM. So
+the profiler keeps the identity of each allocation the target creates or
+reports in rundown (`hVidMmGlobalAlloc` and `pDxgAdapter` for an
+`AdapterAllocation`, `hVidMmAlloc` and `hDevice` for a `DeviceAllocation`, as
+`GraphicsObjects` keys them) until its Stop, and records that Stop as the
+target's, whichever process wrote it, which closes the allocation's lifetime.
+The stored event keeps its `hProcessId` and thread ID, which name the process
+and thread that freed it. A Stop another process writes for an allocation the
+target doesn't own (never created, or already freed) is not recorded; the
+target's own Stops are, as before. Another process's Start of an identity the
+target still owns ends the target's ownership, as handles are
+reused. This applies to live sessions, `record` from an `.etl` and Recorded
+trace mode. A live session gets the kernel's buffers out of time order: a Stop
+it reads before its allocation's Start is not matched, and that lifetime keeps
+`StopKnown` false in `GraphicsLifetimes`.
 
 The focus events also come from Windows, for every process with windows. They
 are matched to the process by the event header, and only start the Frames

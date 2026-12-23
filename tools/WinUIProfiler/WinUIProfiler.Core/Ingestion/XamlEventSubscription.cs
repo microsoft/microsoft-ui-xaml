@@ -35,13 +35,65 @@ internal static class XamlEventSubscription
     internal static bool IsDirectCompositionEvent(int eventId) => eventId is 1 or 30;
 
     // DxgKrnl AdapterAllocation Start/Stop/DCStart (33-35) and DeviceAllocation Start/Stop/DCStart (36-38)
-    // carry their owner in hProcessId, including when another process writes the event.
+    // name a process in hProcessId. A Stop often names the System process or DWM instead of the allocation's owner;
+    // GpuAllocationOwners gives it to the owner.
     internal static string? DxgKrnlProcessField(int eventId) => eventId switch
     {
         VidMmProcessBudgetChange or VidMmProcessUsageChange => "ProcessId",
         >= 33 and <= 38 => "hProcessId",
         _ => null
     };
+
+    internal static bool IsAllocationEvent(int eventId) => eventId is >= 33 and <= 38;
+
+    // The fields that identify an allocation across its events, as GraphicsIndex keys its lifetime.
+    internal static (string Handle, string Qualifier) AllocationIdentityFields(int eventId) =>
+        eventId >= 36 ? ("hVidMmAlloc", "hDevice") : ("hVidMmGlobalAlloc", "pDxgAdapter");
+
+    // Gives each DxgKrnl allocation Stop to the target process whose allocation it frees. Windows writes the Stop in the
+    // process that frees the allocation, which is seldom the one that created it: when a process releases an allocation
+    // the GPU may still be using, the kernel frees it later on a System thread, and DWM frees an allocation shared with
+    // it when it lets go of it. Such a Stop names System (4) or DWM in hProcessId, as its event header does. So this
+    // keeps the identity of each allocation a target created (Start) or reported in rundown (DCStart) until its Stop,
+    // and gives that Stop to the target, whichever process wrote it. A Stop of an allocation no target owns keeps the
+    // process it names. Handles are reused once freed, so another process's Start of an identity a target still owns
+    // ends the target's ownership, as GraphicsIndex ends the lifetime; its DCStart doesn't, as it may report the same
+    // allocation. A Stop delivered before its allocation's Start, as a live session can deliver the kernel's buffers
+    // out of time order, isn't matched. Not thread-safe: TraceEvent calls it on the thread that reads the events.
+    internal sealed class GpuAllocationOwners
+    {
+        private readonly Dictionary<(bool Device, ulong Handle, ulong Qualifier), int> owners = [];
+
+        internal int Count => owners.Count;
+
+        // The process an allocation event (33-38) belongs to, or null when it names none. processId is the process it
+        // names (hProcessId), and target whether that process's allocations are kept. handle and qualifier are the
+        // values of AllocationIdentityFields; an event without a handle is not matched, as GraphicsIndex doesn't key it.
+        internal int? Owner(int eventId, int? processId, bool target, ulong handle, ulong qualifier)
+        {
+            if (handle == 0)
+            {
+                return processId;
+            }
+
+            var identity = (eventId >= 36, handle, qualifier);
+            if (eventId is 34 or 37)
+            {
+                return owners.Remove(identity, out var owner) ? owner : processId;
+            }
+
+            if (target && processId is { } creator)
+            {
+                owners[identity] = creator;
+            }
+            else if (eventId is 33 or 36)
+            {
+                owners.Remove(identity);
+            }
+
+            return processId;
+        }
+    }
 
     // Microsoft-Windows-Win32k's one event with the Focus keyword (0x2000): a window focus change, with the thread
     // that lost focus and the one that got it.
@@ -78,7 +130,7 @@ internal static class XamlEventSubscription
             {
                 sink(Capture(data, provider, marker, owner));
             }
-        });
+        }, targets: (owner, data) => MatchesProcess(processes, owner, data.TimeStamp.ToFileTimeUtc()));
     }
 
     internal static bool MatchesProcess(IReadOnlyDictionary<int, long?> processes, int processId, long eventFileTime) =>
@@ -87,13 +139,21 @@ internal static class XamlEventSubscription
     // Calls match for each event Subscribe delivers, with its provider (and for a marker event, the marker provider) and
     // the process it belongs to, without copying it. TraceEvent reuses the event object after the call. A marker provider
     // that is a built-in provider is not read again. For one process, otherProcess, if given, gets the
-    // events of the launcher providers (MarkerProviderSettings.Launcher) from every other process.
+    // events of the launcher providers (MarkerProviderSettings.Launcher) from every other process. A GPU allocation's
+    // Stop goes to the process that owns the allocation, whichever process wrote it (GpuAllocationOwners). The owners
+    // kept are processId, or when reading every process, those targets accepts at the allocation's Start or DCStart
+    // (every process, without targets).
     internal static void Match(TraceEventDispatcher source, int? processId, IReadOnlyCollection<MarkerProviderSettings> markers,
-        Action<TraceEvent, XamlProvider, MarkerProvider?, int> match, Action<TraceEvent, MarkerProvider>? otherProcess = null)
+        Action<TraceEvent, XamlProvider, MarkerProvider?, int> match, Action<TraceEvent, MarkerProvider>? otherProcess = null,
+        Func<int, TraceEvent, bool>? targets = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(markers);
         ArgumentNullException.ThrowIfNull(match);
+
+        var allocations = new GpuAllocationOwners();
+        bool IsTarget(int process, TraceEvent data) =>
+            processId is { } target ? process == target : targets?.Invoke(process, data) ?? true;
 
         var markerIds = new Dictionary<Guid, MarkerProviderSettings>();
         foreach (var marker in markers.Where(marker => !XamlProviders.IsBuiltIn(marker.Provider.Id)))
@@ -127,11 +187,26 @@ internal static class XamlEventSubscription
             if (data.ProviderGuid == XamlProviders.DxgKrnl)
             {
                 // The System process writes some of a process's rows, such as those written when it exits, so the
-                // payload names the process, not the event header. Never fall back to the writer's PID.
-                if (DxgKrnlProcessField((int)data.ID) is { } field &&
-                    PayloadProcessId(data, field) is { } owner && (processId is null || owner == processId))
+                // payload names the process, not the event header; a missing or invalid one doesn't fall back to the
+                // writer's PID. An allocation's Stop goes to the target that owns the allocation, whichever process
+                // wrote it; the stored event keeps its hProcessId, the writer.
+                var eventId = (int)data.ID;
+                if (DxgKrnlProcessField(eventId) is not { } field)
                 {
-                    match(data, XamlProvider.DxgKrnl, null, owner);
+                    return;
+                }
+
+                var owner = PayloadProcessId(data, field);
+                if (IsAllocationEvent(eventId))
+                {
+                    var (handle, qualifier) = AllocationIdentityFields(eventId);
+                    owner = allocations.Owner(eventId, owner, owner is { } named && IsTarget(named, data),
+                        PayloadHandle(data, handle), PayloadHandle(data, qualifier));
+                }
+
+                if (owner is { } process && (processId is null || process == processId))
+                {
+                    match(data, XamlProvider.DxgKrnl, null, process);
                 }
 
                 return;
@@ -264,6 +339,27 @@ internal static class XamlEventSubscription
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             return null;
+        }
+    }
+
+    // A pointer-sized field, read as GraphicsIndex reads it; 0 when missing.
+    private static ulong PayloadHandle(TraceEvent data, string field)
+    {
+        try
+        {
+            var index = data.PayloadIndex(field);
+            return index < 0 ? 0 : data.PayloadValue(index) switch
+            {
+                ulong value => value,
+                uint value => value,
+                long value => unchecked((ulong)value),
+                int value => unchecked((uint)value),
+                _ => 0
+            };
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return 0;
         }
     }
 

@@ -6,6 +6,7 @@ using System.Globalization;
 using Microsoft.Data.Sqlite;
 using WinUIProfiler.Contracts;
 using WinUIProfiler.Engine.Events;
+using WinUIProfiler.Engine.Ingestion;
 using WinUIProfiler.Engine.Storage;
 
 internal static class GraphicsIndexTests
@@ -42,6 +43,7 @@ internal static class GraphicsIndexTests
         CompleteLifetimes(reverse: true);
         IncompleteLifetimes();
         ReusedHandles();
+        ForeignWriterStops();
         DelayedObservations();
         AmbiguousAndChangingBridges();
         DisjointLifetimes();
@@ -1386,6 +1388,64 @@ internal static class GraphicsIndexTests
         Console.WriteLine("Passed: reused resource and allocation handles produce separate, bounded lifetimes.");
     }
 
+    // Windows writes most frees of an app's allocations from the System process, or from DWM for those it shares, and
+    // names that process in hProcessId. Each event goes through GpuAllocationOwners as XamlEventSubscription.Match sends
+    // it for target process 10, and the events it gives to 10 are stored.
+    private static void ForeignWriterStops()
+    {
+        const int Target = 10, SystemProcess = 4, Dwm = 500, Other = 600;
+        var owners = new XamlEventSubscription.GpuAllocationOwners();
+        var stored = new List<ProfilerEvent>();
+        var skipped = 0;
+        void Write(int writer, int id, ulong handle, ulong global)
+        {
+            var allocation = Allocation(id, handle, global, 0, writer: writer);
+            var (handleField, qualifierField) = XamlEventSubscription.AllocationIdentityFields(id);
+            ulong Field(string name) => (ulong)allocation.Fields.Single(field => field.Name == name).Value!;
+            if (owners.Owner(id, writer, writer == Target, Field(handleField), Field(qualifierField)) == Target)
+                stored.Add(allocation);
+            else
+                skipped++;
+        }
+
+        Write(Target, 36, 2, 3);        // Seq 1: DeviceAllocation (2, Device).
+        Write(Target, 33, 2, 3);        // Seq 2: AdapterAllocation (3, Adapter).
+        Write(SystemProcess, 37, 2, 3); // Seq 3: System frees the target's device allocation.
+        Write(Dwm, 34, 2, 3);           // Seq 4: DWM frees the target's adapter allocation.
+        Write(SystemProcess, 34, 2, 3); // Already freed.
+        Write(SystemProcess, 37, 9, 9); // System's own allocation, which the target never created.
+        Write(Other, 33, 2, 3);         // Another process reuses the freed handle...
+        Write(SystemProcess, 34, 2, 3); // ...and System frees its allocation.
+        Write(Target, 35, 4, 5);        // Seq 5: the target's allocation (5, Adapter) in rundown.
+        Write(Other, 35, 4, 5);         // Another process's rundown of it keeps the target's ownership.
+        Write(SystemProcess, 34, 4, 5); // Seq 6.
+        Write(Target, 36, 6, 7);        // Seq 7: (6, Device), whose Stop is lost...
+        Write(Other, 36, 6, 7);         // ...so another process's Start of it ends the target's ownership.
+        Write(SystemProcess, 37, 6, 7);
+        Write(Target, 36, 8, 9);        // Seq 8.
+        Write(Target, 37, 8, 9);        // Seq 9: the target's own Stop.
+        Expect(stored.Count == 9 && skipped == 7 && owners.Count == 0,
+            "Only Stops of allocations the target owns may be taken from System or DWM, and freed identities must be dropped.");
+
+        WithRecording(stored, connection =>
+        {
+            Expect(Count(connection, "GraphicsObjects", "Kind IN ('DeviceAllocation', 'AdapterAllocation')") == 5 &&
+                Count(connection, "GraphicsObjects",
+                    $"Kind = 'DeviceAllocation' AND Handle = '{Hex(2)}' AND StartSeq = 1 AND StopSeq = 3 AND EndReason = 'Stop'") == 1 &&
+                Count(connection, "GraphicsObjects",
+                    $"Kind = 'AdapterAllocation' AND Handle = '{Hex(3)}' AND Qualifier = '{Hex(Adapter)}' AND StartSeq = 2 AND StopSeq = 4") == 1 &&
+                Count(connection, "GraphicsObjects",
+                    $"Kind = 'AdapterAllocation' AND Handle = '{Hex(5)}' AND FirstObservation = 'Rundown' AND StopSeq = 6") == 1 &&
+                Count(connection, "GraphicsObjects", $"Kind = 'DeviceAllocation' AND Handle = '{Hex(6)}' AND EndSeq IS NULL") == 1 &&
+                Count(connection, "GraphicsObjects", $"Kind = 'DeviceAllocation' AND Handle = '{Hex(8)}' AND StopSeq = 9") == 1,
+                "A free written by System or DWM must close the target's allocation lifetime, and no other free may close one.");
+            Expect(Count(connection, "EventDetails", "Seq = 3 AND json_extract(Fields, '$.hProcessId') = 4") == 1 &&
+                Count(connection, "EventDetails", "Seq = 4 AND json_extract(Fields, '$.hProcessId') = 500") == 1,
+                "A stored free must keep the hProcessId of the process that wrote it.");
+        });
+        Console.WriteLine("Passed: GPU allocation frees written by System or DWM close the target's lifetimes; foreign and reused frees don't.");
+    }
+
     private static void DelayedObservations()
     {
         ProfilerEvent[] events =
@@ -2056,10 +2116,10 @@ internal static class GraphicsIndexTests
             (id - 3) % 3 + 1, fields, EventId: id, Version: 0);
     }
 
-    private static ProfilerEvent Allocation(int id, ulong handle, ulong global, uint resource, ulong adapter = Adapter) =>
+    private static ProfilerEvent Allocation(int id, ulong handle, ulong global, uint resource, ulong adapter = Adapter, int writer = 10) =>
         new(0, 0, 10, 70, XamlProvider.DxgKrnl, false, id < 36 ? "AdapterAllocation" : "DeviceAllocation", (id - 33) % 3 + 1,
         [
-            new("hProcessId", 10UL), new("hVidMmAlloc", handle), new("hVidMmGlobalAlloc", global),
+            new("hProcessId", (ulong)writer), new("hVidMmAlloc", handle), new("hVidMmGlobalAlloc", global),
             new("hDevice", Device), new("pDxgAdapter", adapter), new("hThunkResource", (ulong)resource),
             new("hThunkAllocation", handle + 10), new("hDxgResource", handle + 20),
             new("hDxgSharedResource", handle + 30), new("allocSize", ulong.MaxValue)
