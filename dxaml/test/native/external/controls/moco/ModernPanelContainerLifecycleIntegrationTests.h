@@ -33,6 +33,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(HorizontalItemsStackPanelWithoutScrollViewerArrangesAllItems)
             TEST_METHOD_PROPERTY(L"Description", L"A horizontal ItemsStackPanel in an ItemsControl without a ScrollViewer realizes and arranges every item left to right; in a Popup (no ScrollViewer ancestor) its containers fill the panel's height.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ContainerFromItemReturnsFirstRealizedContainerOfItem)
+            TEST_METHOD_PROPERTY(L"Description", L"ContainerFromItem returns the container of the first realized index holding the item, for reference items (including a duplicated item), items that are their own containers and boxed values, before and after layout following removal, replacement, insertion, moves, recycling and ItemsSource replacement, and after a container is shown again at the same realized index for another item.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
