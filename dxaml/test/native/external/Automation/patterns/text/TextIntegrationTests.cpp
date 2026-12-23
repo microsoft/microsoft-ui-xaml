@@ -1557,4 +1557,175 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void TextIntegrationTests::VerifyTrimmedTextCharacterNavigationWithClusters()
+    {
+        TestCleanupWrapper cleanup;
+
+        const wchar_t* waveEmojiText = L"Hello \U0001F44B and some more text";
+        const wchar_t* zwjEmojiText = L"Hello \U0001F468\u200D\U0001F469\u200D\U0001F467 and some more text";
+        const wchar_t* combiningAccentText = L"Hello e\u0301 and some more text";
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+
+            auto addRtb = [&](const wchar_t* name, const wchar_t* text, double width, xaml::TextTrimming trimming, int maxLines, xaml::TextWrapping wrap)
+            {
+                auto rtb = ref new xaml_controls::RichTextBlock();
+                xaml_automation::AutomationProperties::SetName(rtb, ref new Platform::String(name));
+                rtb->Width = width;
+                rtb->TextTrimming = trimming;
+                rtb->TextWrapping = wrap;
+                if (maxLines > 0)
+                {
+                    rtb->MaxLines = maxLines;
+                }
+                auto paragraph = ref new docs::Paragraph();
+                paragraph->Inlines->Append(MakeRun(text));
+                rtb->Blocks->Append(paragraph);
+                root->Children->Append(rtb);
+            };
+
+            addRtb(L"TrimmedWaveRtb", waveEmojiText, 100.0, xaml::TextTrimming::CharacterEllipsis, 0, xaml::TextWrapping::NoWrap);
+            addRtb(L"UntrimmedWaveRtb", waveEmojiText, 600.0, xaml::TextTrimming::None, 0, xaml::TextWrapping::NoWrap);
+            addRtb(L"TrimmedZwjRtb", zwjEmojiText, 100.0, xaml::TextTrimming::CharacterEllipsis, 0, xaml::TextWrapping::NoWrap);
+            addRtb(L"UntrimmedZwjRtb", zwjEmojiText, 600.0, xaml::TextTrimming::None, 0, xaml::TextWrapping::NoWrap);
+            addRtb(L"TrimmedAccentRtb", combiningAccentText, 100.0, xaml::TextTrimming::WordEllipsis, 0, xaml::TextWrapping::NoWrap);
+            addRtb(L"UntrimmedAccentRtb", combiningAccentText, 600.0, xaml::TextTrimming::None, 0, xaml::TextWrapping::NoWrap);
+            addRtb(L"TrimmedClipWaveRtb", waveEmojiText, 100.0, xaml::TextTrimming::Clip, 0, xaml::TextWrapping::NoWrap);
+            addRtb(L"TrimmedMaxLinesWaveRtb", waveEmojiText, 100.0, xaml::TextTrimming::CharacterEllipsis, 1, xaml::TextWrapping::Wrap);
+
+            auto addInlineTb = [&](const wchar_t* name, double width, xaml::TextTrimming trimming)
+            {
+                auto tb = ref new xaml_controls::TextBlock();
+                xaml_automation::AutomationProperties::SetName(tb, ref new Platform::String(name));
+                tb->Width = width;
+                tb->TextWrapping = xaml::TextWrapping::NoWrap;
+                tb->TextTrimming = trimming;
+                tb->Inlines->Append(MakeRun(L"Hello \U0001F44B "));
+                tb->Inlines->Append(MakeRun(L"and some more text"));
+                root->Children->Append(tb);
+            };
+            addInlineTb(L"TrimmedInlineWaveTb", 100.0, xaml::TextTrimming::CharacterEllipsis);
+            addInlineTb(L"UntrimmedInlineWaveTb", 600.0, xaml::TextTrimming::None);
+
+            TestServices::WindowHelper->WindowContent = root;
+
+            // A focused RichTextBlock defers Draw to the render walk, so its collapsed line is still cached
+            // after UpdateLayout. An unfocused one draws and releases the line in ArrangeOverride.
+            auto preDrawRtb = safe_cast<xaml_controls::RichTextBlock^>(root->Children->GetAt(0));
+            VERIFY_IS_TRUE(preDrawRtb->Focus(xaml::FocusState::Programmatic));
+            root->UpdateLayout();
+            auto preDrawPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(preDrawRtb);
+            VERIFY_IS_NOT_NULL(preDrawPeer);
+            auto preDrawProvider = dynamic_cast<Microsoft::UI::Xaml::Automation::Provider::ITextProvider^>(
+                preDrawPeer->GetPattern(xaml_automation_peers::PatternInterface::Text));
+            VERIFY_IS_NOT_NULL(preDrawProvider);
+            auto preDrawRange = preDrawProvider->DocumentRange->Clone();
+            preDrawRange->MoveEndpointByRange(
+                Microsoft::UI::Xaml::Automation::Text::TextPatternRangeEndpoint::End,
+                preDrawProvider->DocumentRange,
+                Microsoft::UI::Xaml::Automation::Text::TextPatternRangeEndpoint::Start);
+            preDrawRange->ExpandToEnclosingUnit(Microsoft::UI::Xaml::Automation::Text::TextUnit::Character);
+            bool sawWaveClusterPreDraw = false;
+            int preDrawMoved = 0;
+            for (int step = 0; step < 64; ++step)
+            {
+                auto ch = preDrawRange->GetText(-1);
+                if (ch != nullptr && std::wstring(ch->Data()) == L"\U0001F44B")
+                {
+                    sawWaveClusterPreDraw = true;
+                }
+                preDrawMoved = preDrawRange->Move(Microsoft::UI::Xaml::Automation::Text::TextUnit::Character, 1);
+                if (preDrawMoved == 0)
+                {
+                    break;
+                }
+            }
+            VERIFY_ARE_EQUAL(0, preDrawMoved);
+            VERIFY_IS_TRUE(sawWaveClusterPreDraw);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            auto walkCharacters = [&](const wchar_t* elementName) -> std::vector<std::wstring>
+            {
+                auto doc = GetDocumentRange(elementName);
+                auto range = FirstCharacterOf(doc.Get());
+                std::vector<std::wstring> forward;
+                forward.push_back(GetRangeText(range.Get()));
+
+                int moved = 0;
+                for (int step = 0; step < 64; ++step)
+                {
+                    VERIFY_SUCCEEDED(range->Move(TextUnit_Character, 1, &moved));
+                    if (moved == 0)
+                    {
+                        break;
+                    }
+                    forward.push_back(GetRangeText(range.Get()));
+                }
+                VERIFY_ARE_EQUAL(0, moved);
+
+                std::vector<std::wstring> backward;
+                backward.push_back(GetRangeText(range.Get()));
+                for (int step = 0; step < 64; ++step)
+                {
+                    VERIFY_SUCCEEDED(range->Move(TextUnit_Character, -1, &moved));
+                    if (moved == 0)
+                    {
+                        break;
+                    }
+                    backward.push_back(GetRangeText(range.Get()));
+                }
+                VERIFY_ARE_EQUAL(0, moved);
+
+                VERIFY_ARE_EQUAL(forward.size(), backward.size());
+                for (size_t i = 0; i < forward.size(); ++i)
+                {
+                    VERIFY_IS_TRUE(forward[i] == backward[backward.size() - 1 - i]);
+                }
+                return forward;
+            };
+
+            auto verifyPair = [&](const wchar_t* trimmedName, const wchar_t* untrimmedName, const wchar_t* requiredCluster)
+            {
+                auto expected = walkCharacters(untrimmedName);
+                auto actual = walkCharacters(trimmedName);
+                VERIFY_ARE_EQUAL(expected.size(), actual.size());
+                for (size_t i = 0; i < expected.size(); ++i)
+                {
+                    VERIFY_IS_TRUE(expected[i] == actual[i]);
+                }
+                if (requiredCluster != nullptr)
+                {
+                    VERIFY_IS_TRUE(std::find(actual.begin(), actual.end(), std::wstring(requiredCluster)) != actual.end());
+                }
+            };
+
+            verifyPair(L"TrimmedWaveRtb", L"UntrimmedWaveRtb", L"\U0001F44B");
+            verifyPair(L"TrimmedZwjRtb", L"UntrimmedZwjRtb", nullptr);
+            verifyPair(L"TrimmedAccentRtb", L"UntrimmedAccentRtb", L"e\u0301");
+            verifyPair(L"TrimmedClipWaveRtb", L"UntrimmedWaveRtb", L"\U0001F44B");
+            verifyPair(L"TrimmedInlineWaveTb", L"UntrimmedInlineWaveTb", L"\U0001F44B");
+
+            // With TextWrapping=Wrap and MaxLines=1, lines past MaxLines overflow out of the primary view,
+            // so character navigation walks the first line's prefix (followed by the empty end-of-view range)
+            // without crashing and preserves the wave emoji as a single cluster.
+            auto expectedWave = walkCharacters(L"UntrimmedWaveRtb");
+            auto actualMaxLines = walkCharacters(L"TrimmedMaxLinesWaveRtb");
+            if (!actualMaxLines.empty() && actualMaxLines.back().empty())
+            {
+                actualMaxLines.pop_back();
+            }
+            VERIFY_IS_TRUE(actualMaxLines.size() <= expectedWave.size());
+            VERIFY_IS_TRUE(std::find(actualMaxLines.begin(), actualMaxLines.end(), std::wstring(L"\U0001F44B")) != actualMaxLines.end());
+            for (size_t i = 0; i < actualMaxLines.size(); ++i)
+            {
+                VERIFY_IS_TRUE(expectedWave[i] == actualMaxLines[i]);
+            }
+        });
+    }
+
 } } } } } }
