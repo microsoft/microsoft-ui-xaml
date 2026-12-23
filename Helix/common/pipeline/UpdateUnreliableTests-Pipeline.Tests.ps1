@@ -391,21 +391,89 @@ Describe 'UpdateUnreliableTests-Pipeline xUnit subresults lookup' {
         Assert-MockCalled Write-Warning -Times 1
     }
 
-    It 'ignores malformed XML files and pairs duplicate test names in order' {
-        $testName = 'Microsoft.UI.Xaml.Tests.Controls.DataDrivenTests.RowTest'
-        $subFile1 = '1111aaaa_subresults.json'
-        $subFile2 = '2222bbbb_subresults.json'
+    It 'ignores malformed XML files while still attaching unambiguous subresults from valid XML files' {
+        $testName = 'Microsoft.UI.Xaml.Tests.Controls.DataDrivenTests.RowTest#0'
+        $subFile = '1111aaaa_subresults.json'
 
-        Write-SubResultsJson -FileName $subFile1 -Errors @('[Error]: first row flake') -Results @(
+        Write-SubResultsJson -FileName $subFile -Errors @('[Error]: row flake') -Results @(
             @{ outcome = 'Failed'; duration = 100; errorIndex = 1 },
             @{ outcome = 'Passed'; duration = 100 }
         )
-        Write-SubResultsJson -FileName $subFile2 -Errors @('[Error]: second row flake') -Results @(
+
+        '<assemblies><unclosed>' | Set-Content -LiteralPath (Join-Path $script:testResultsDir 'testResults-01-Broken.xml') -Encoding UTF8
+        @"
+<assemblies>
+  <assembly>
+    <collection>
+      <test name="$testName" result="Skip"><reason>$subFile</reason></test>
+    </collection>
+  </assembly>
+</assemblies>
+"@ | Set-Content -LiteralPath (Join-Path $script:testResultsDir 'testResults-02-Valid.xml') -Encoding UTF8
+
+        $script:state.Results = @(
+            [pscustomobject]@{ id = 40; outcome = 'NotExecuted'; testCaseTitle = $testName; automatedTestName = $testName }
+        )
+
+        Mock Write-Warning {}
+        $updates = Invoke-UpdateScript
+
+        $updates.Count | Should Be 1
+        $updates[0].id | Should Be 40
+        $updates[0].outcome | Should Be 'Warning'
+        $updates[0].errorMessage | Should Be $subFile
+        $updates[0].resultGroupType | Should Be 'rerun'
+        $updates[0].subResults[0].errorMessage | Should Be '[Error]: row flake'
+        Assert-MockCalled Write-Warning -Times 1
+    }
+
+    It 'leaves subResults unattached when duplicate test name mixes a genuine skip and a retried copy' {
+        $testName = 'Microsoft.UI.Xaml.Tests.Controls.MultiplierTests.MixedSkipAndRetry'
+        $subFile = '3333cccc_subresults.json'
+
+        Write-SubResultsJson -FileName $subFile -Errors @('[Error]: retry copy failed first') -Results @(
+            @{ outcome = 'Failed'; duration = 500; errorIndex = 1 },
+            @{ outcome = 'Passed'; duration = 200 }
+        )
+
+        # Simulate merged run (e.g., testExecutionMultiplier) with a genuine skip and a retried copy sharing a test name.
+        '<assemblies><assembly><collection><test name="' + $testName + '" result="Skip" /></collection></assembly></assemblies>' |
+            Set-Content -LiteralPath (Join-Path $script:testResultsDir 'testResults-01-Skip.xml') -Encoding UTF8
+        '<assemblies><assembly><collection><test name="' + $testName + '" result="Skip"><reason>' + $subFile + '</reason></test></collection></assembly></assemblies>' |
+            Set-Content -LiteralPath (Join-Path $script:testResultsDir 'testResults-02-Retry.xml') -Encoding UTF8
+
+        $script:state.Results = @(
+            [pscustomobject]@{ id = 50; outcome = 'NotExecuted'; testCaseTitle = $testName; automatedTestName = $testName },
+            [pscustomobject]@{ id = 51; outcome = 'NotExecuted'; testCaseTitle = $testName; automatedTestName = $testName }
+        )
+
+        Mock Write-Warning {}
+        $updates = Invoke-UpdateScript
+
+        $updates.Count | Should Be 2
+        foreach ($u in $updates) {
+            $u.outcome | Should Be 'Warning'
+            ($u.PSObject.Properties.Name -contains 'subResults') | Should Be $false
+            ($u.PSObject.Properties.Name -contains 'resultGroupType') | Should Be $false
+            ($u.PSObject.Properties.Name -contains 'durationInMs') | Should Be $false
+        }
+        Assert-MockCalled Write-Warning -Times 1
+    }
+
+    It 'leaves subResults unattached when two retried copies share the same test name and outcome' {
+        $testName = 'Microsoft.UI.Xaml.Tests.Controls.MultiplierTests.TwoRetries'
+        $subFile1 = '4444dddd_subresults.json'
+        $subFile2 = '5555eeee_subresults.json'
+
+        Write-SubResultsJson -FileName $subFile1 -Errors @('[Error]: copy 1 flake') -Results @(
+            @{ outcome = 'Failed'; duration = 100; errorIndex = 1 },
+            @{ outcome = 'Passed'; duration = 100 }
+        )
+        Write-SubResultsJson -FileName $subFile2 -Errors @('[Error]: copy 2 flake') -Results @(
             @{ outcome = 'Failed'; duration = 200; errorIndex = 1 },
             @{ outcome = 'Passed'; duration = 200 }
         )
 
-        '<assemblies><unclosed>' | Set-Content -LiteralPath (Join-Path $script:testResultsDir 'testResults-01-Broken.xml') -Encoding UTF8
         @"
 <assemblies>
   <assembly>
@@ -415,23 +483,82 @@ Describe 'UpdateUnreliableTests-Pipeline xUnit subresults lookup' {
     </collection>
   </assembly>
 </assemblies>
-"@ | Set-Content -LiteralPath (Join-Path $script:testResultsDir 'testResults-02-Valid.xml') -Encoding UTF8
+"@ | Set-Content -LiteralPath (Join-Path $script:testResultsDir 'testResults-TwoRetries.xml') -Encoding UTF8
 
         $script:state.Results = @(
-            [pscustomobject]@{ id = 40; outcome = 'NotExecuted'; errorMessage = $null; testCaseTitle = $testName; automatedTestName = $testName },
-            [pscustomobject]@{ id = 41; outcome = 'NotExecuted'; errorMessage = $null; testCaseTitle = $testName; automatedTestName = $testName }
+            [pscustomobject]@{ id = 60; outcome = 'NotExecuted'; testCaseTitle = $testName; automatedTestName = $testName },
+            [pscustomobject]@{ id = 61; outcome = 'NotExecuted'; testCaseTitle = $testName; automatedTestName = $testName }
         )
 
         Mock Write-Warning {}
         $updates = Invoke-UpdateScript
 
         $updates.Count | Should Be 2
-        $updates[0].id | Should Be 40
-        $updates[0].errorMessage | Should Be $subFile1
-        $updates[0].subResults[0].errorMessage | Should Be '[Error]: first row flake'
-        $updates[1].id | Should Be 41
-        $updates[1].errorMessage | Should Be $subFile2
-        $updates[1].subResults[0].errorMessage | Should Be '[Error]: second row flake'
+        foreach ($u in $updates) {
+            $u.outcome | Should Be 'Warning'
+            ($u.PSObject.Properties.Name -contains 'subResults') | Should Be $false
+            ($u.PSObject.Properties.Name -contains 'resultGroupType') | Should Be $false
+        }
         Assert-MockCalled Write-Warning -Times 1
+    }
+
+    It 'still attaches subResults when duplicate test name has one Passed copy and one retried NotExecuted copy' {
+        $testName = 'Microsoft.UI.Xaml.Tests.Controls.MultiplierTests.PassAndRetry'
+        $subFile = '6666ffff_subresults.json'
+
+        Write-SubResultsJson -FileName $subFile -Errors @('[Error]: second copy flaked') -Results @(
+            @{ outcome = 'Failed'; duration = 300; errorIndex = 1 },
+            @{ outcome = 'Passed'; duration = 150 }
+        )
+
+        '<assemblies><assembly><collection><test name="' + $testName + '" result="Pass" /></collection></assembly></assemblies>' |
+            Set-Content -LiteralPath (Join-Path $script:testResultsDir 'testResults-01-Pass.xml') -Encoding UTF8
+        '<assemblies><assembly><collection><test name="' + $testName + '" result="Skip"><reason>' + $subFile + '</reason></test></collection></assembly></assemblies>' |
+            Set-Content -LiteralPath (Join-Path $script:testResultsDir 'testResults-02-Retry.xml') -Encoding UTF8
+
+        $script:state.Results = @(
+            [pscustomobject]@{ id = 70; outcome = 'Passed'; testCaseTitle = $testName; automatedTestName = $testName },
+            [pscustomobject]@{ id = 71; outcome = 'NotExecuted'; testCaseTitle = $testName; automatedTestName = $testName }
+        )
+
+        $updates = Invoke-UpdateScript
+
+        $updates.Count | Should Be 1
+        $updates[0].id | Should Be 71
+        $updates[0].outcome | Should Be 'Warning'
+        $updates[0].errorMessage | Should Be $subFile
+        $updates[0].resultGroupType | Should Be 'rerun'
+        @($updates[0].subResults).Count | Should Be 2
+    }
+
+    It 'leaves subResults unattached when ADO has duplicate NotExecuted rows even if XML only saw one entry' {
+        $testName = 'Microsoft.UI.Xaml.Tests.Controls.MultiplierTests.AdoDuplicateOnly'
+        $subFile = '77770000_subresults.json'
+
+        Write-SubResultsJson -FileName $subFile -Errors @('[Error]: flake') -Results @(
+            @{ outcome = 'Failed'; duration = 100; errorIndex = 1 },
+            @{ outcome = 'Passed'; duration = 100 }
+        )
+
+        '<assemblies><unclosed>' | Set-Content -LiteralPath (Join-Path $script:testResultsDir 'testResults-01-Broken.xml') -Encoding UTF8
+        '<assemblies><assembly><collection><test name="' + $testName + '" result="Skip"><reason>' + $subFile + '</reason></test></collection></assembly></assemblies>' |
+            Set-Content -LiteralPath (Join-Path $script:testResultsDir 'testResults-02-Retry.xml') -Encoding UTF8
+
+        $script:state.Results = @(
+            [pscustomobject]@{ id = 80; outcome = 'NotExecuted'; testCaseTitle = $testName; automatedTestName = $testName },
+            [pscustomobject]@{ id = 81; outcome = 'NotExecuted'; testCaseTitle = $testName; automatedTestName = $testName }
+        )
+
+        Mock Write-Warning {}
+        $updates = Invoke-UpdateScript
+
+        $updates.Count | Should Be 2
+        foreach ($u in $updates) {
+            $u.outcome | Should Be 'Warning'
+            ($u.PSObject.Properties.Name -contains 'subResults') | Should Be $false
+            ($u.PSObject.Properties.Name -contains 'resultGroupType') | Should Be $false
+        }
+        # 1 warning for broken XML + 1 warning for ambiguous ADO duplicate.
+        Assert-MockCalled Write-Warning -Times 2
     }
 }
