@@ -77,6 +77,9 @@ binding's thread. Several events that arrive before that are handled once.
 It is raised synchronously, by the framework: handlers expect `Validation.Errors` to match the event, and core routed events are
 queued. The route is the element and its parents. `Handled` stops it.
 
+If a handler, or a callback for `HasError` or `Errors`, removes an error while it is being added, then handlers that come later get
+Removed before Added. WPF has the same order.
+
 ### The error template
 
 WPF has adorner layers. Here, `ValidationErrorVisual.cpp` uses a `LayoutTransitionElement`, as the high-visibility focus

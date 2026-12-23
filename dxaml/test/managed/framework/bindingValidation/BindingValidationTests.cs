@@ -936,6 +936,51 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
         }
 
         [TestMethod]
+        [Description("If an error is removed while it is being added, the events have the same order as in WPF.")]
+        public void EventOrderWhenAnErrorIsRemovedWhileItIsAdded()
+        {
+            UIExecutor.Execute(() =>
+            {
+                foreach (bool isHandler in new[] { true, false })
+                {
+                    var model = new Model();
+                    var box = new TextBox();
+                    var panel = new StackPanel();
+                    panel.Children.Add(box);
+                    var events = new List<string>();
+                    bool isFirst = true;
+                    Action clear = () =>
+                    {
+                        if (isFirst)
+                        {
+                            isFirst = false;
+                            model.SetErrors("Name");
+                        }
+                    };
+                    Validation.AddErrorHandler(panel, (sender, args) => events.Add("panel " + args.Action));
+                    Validation.AddErrorHandler(box, (sender, args) =>
+                    {
+                        events.Add("box " + args.Action);
+                        if (isHandler)
+                        {
+                            clear();
+                        }
+                    });
+                    if (!isHandler)
+                    {
+                        box.RegisterPropertyChangedCallback(Validation.HasErrorProperty, (sender, args) => clear());
+                    }
+                    Bind(box, TextBox.TextProperty, model, "Name", b => b.NotifyOnValidationError = true);
+                    model.SetErrors("Name", "a");
+                    Verify.AreEqual(
+                        isHandler ? "box Added, box Removed, panel Removed, panel Added" : "box Removed, panel Removed, box Added, panel Added",
+                        string.Join(", ", events));
+                    VerifyErrors(box, "");
+                }
+            });
+        }
+
+        [TestMethod]
         [Description("Event handlers can remove the binding whose source is being updated.")]
         public void ErrorEventHandlersCanRemoveTheBindingDuringAnUpdate()
         {
