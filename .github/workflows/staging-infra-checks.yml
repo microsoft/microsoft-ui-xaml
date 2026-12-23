@@ -37,4 +37,9 @@ jobs:
       - name: Existing pipelines are untouched
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python build/AgentStaging/scripts/agent_staging_checks.py guard --base "$BASE_SHA"
+        run: |
+          # The checkout is GitHub's merge preview. Its first parent is the base branch as actually merged, which can be
+          # newer than the event's base sha, so compare with it to check only what this PR adds.
+          if [ "$(git rev-list --parents -n 1 HEAD | wc -w)" -gt 2 ]; then BASE="$(git rev-parse HEAD^1)"; else BASE="$BASE_SHA"; fi
+          echo "guard base: $BASE"
+          python build/AgentStaging/scripts/agent_staging_checks.py guard --base "$BASE"

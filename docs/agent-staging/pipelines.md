@@ -228,8 +228,10 @@ only switch.
 6. Enable the other pipelines disabled in step 2. The Promotion Monitor then catches up on slash commands posted
    during the cutover.
 
-To roll back, set `AgentStagingStore` back to the `azuretable:` value (copy back first with `store-copy --from
-<adogit> --to <azuretable>` if the new store has newer records). Phase 2, after a stable period, removes
+To roll back, use the same sequence in the other direction: disable the state writers and wait for them to drain
+(step 2), copy the newer records back with `store-copy --from <adogit> --to <azuretable>` until a run reports 0 new
+and 0 changed records (step 3), set `AgentStagingStore` back to the `azuretable:` value (step 4), then re-enable
+HealthCheck and the other pipelines (steps 5 and 6). Phase 2, after a stable period, removes
 `AzureTableStore`, the `AzureCLI@2` step, the `AgentStaging-Azure` service connection and the storage account.
 
 ## Registration (WI-35, human step)
