@@ -373,4 +373,8 @@ DECLARE_INTERFACE_IID_(IXamlTestHooks, IXamlLoggerTestHooks, "43d4bcbd-4f02-4651
 
     // Positive values limit texture size; zero or negative values restore the device limit.
     IFACEMETHOD_(void, SetMaxTextureSizeOverride)(int maxTextureSize) = 0;
+
+    // Core event listener registration/unregistration counting for a single target DependencyObject.
+    IFACEMETHOD_(void, SetCoreEventListenerCountingTarget)(_In_opt_ xaml::IDependencyObject* target) = 0;
+    IFACEMETHOD_(void, GetCoreEventListenerCounts)(_Out_ UINT32* addCount, _Out_ UINT32* removeCount) = 0;
 };
