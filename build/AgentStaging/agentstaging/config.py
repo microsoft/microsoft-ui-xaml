@@ -49,13 +49,10 @@ def load_bvt_manifest(root=None) -> dict:
 
 def load_area_owners(root=None) -> dict:
     """Parse .github/area-owners.yml (read-only; the file is owned by the area-reviewers tooling)."""
-    try:
-        import yaml  # PyYAML, pinned in build/AgentStaging/requirements.txt
-    except ImportError:  # OneBranch network isolation can block pip; the file uses a simple subset
-        from . import miniyaml as yaml
+    from . import miniyaml  # standard library only: the file uses a simple YAML subset
 
     text = ((root or REPO_ROOT) / AREA_OWNERS_PATH).read_text(encoding="utf-8")
-    return yaml.safe_load(text)
+    return miniyaml.safe_load(text)
 
 
 def policy_hash(policy: dict) -> str:

@@ -118,11 +118,18 @@ fails the run.
 
 ## Python steps
 
-`Templates/WinUI-Staging-AgentStagingCli-Steps.yml`: `UsePythonVersion` 3.12, `pip install -r
-build/AgentStaging/requirements.txt`, an `AzureCLI@2` step on service connection `AgentStaging-Azure` that gets the
-state store token (`az account get-access-token --resource https://storage.azure.com/`), and
+`Templates/WinUI-Staging-AgentStagingCli-Steps.yml`: `UsePythonVersion` 3.12 (agentstaging uses only the standard
+library; no package is installed),
 `pwsh build/AgentStaging/scripts/Get-GatekeeperToken.ps1 -AppId ... -PrivateKeyPem ... -SetPipelineVariable` (sets
-secret `GATEKEEPER_TOKEN`; PowerShell 7). Global CLI flags go before the subcommand:
+secret `GATEKEEPER_TOKEN`; PowerShell 7), and the state store credential, chosen at run time from `$(AgentStagingStore)`:
+
+- `adogit://...` store: the job's `System.AccessToken`, passed to every script as `SYSTEM_ACCESSTOKEN`. No Azure CLI.
+- `azuretable:...` store (phase 1 only): an `AzureCLI@2` step on service connection `AgentStaging-Azure` gets
+  the token (`az account get-access-token --resource https://storage.azure.com/`). Its condition skips it for an
+  `adogit:` store, and its script exits early for anything but `azuretable:` (in case the condition can't read the
+  secret variable).
+
+Global CLI flags go before the subcommand:
 `python -m agentstaging [--store S] [--dry-run] <command> ...`. With `toolsRef` set (Probe uses
 `staging/agentic_signoff`), `build/AgentStaging` and `.github` are extracted from that branch into the agent temp
 directory and the CLI runs from there, so a run queued on an older commit records with the current tools and store format.
@@ -133,8 +140,8 @@ Each python step gets:
 | --- | --- |
 | `PYTHONPATH` | `build/AgentStaging` |
 | `GATEKEEPER_TOKEN` | Get-GatekeeperToken.ps1 |
-| `SYSTEM_ACCESSTOKEN` | `$(System.AccessToken)` |
-| `AGENT_STAGING_STORE`, `AGENT_STAGING_STORE_TOKEN` | `$(AgentStagingStore)`, AzureCLI step |
+| `SYSTEM_ACCESSTOKEN` | `$(System.AccessToken)`; also the `adogit://` state store credential |
+| `AGENT_STAGING_STORE`, `AGENT_STAGING_STORE_TOKEN` | `$(AgentStagingStore)`; the AzureCLI step (azuretable store only) |
 | `TEAMS_WEBHOOK_URL` | variable group |
 | `STAGING_VALIDATION_PIPELINE_ID`, `STAGING_SYNC_PIPELINE_ID`, `STAGING_PROMOTION_PIPELINE_ID`, `STAGING_CULPRIT_PIPELINE_ID`, `STAGING_REVERT_PIPELINE_ID` | variable group; ADO definition ids, set after registration |
 | `ADO_DEFAULT_ASSIGNEE` | variable group; corporate identity that ADO tasks fall back to |
@@ -148,7 +155,7 @@ New variable group **`AgentStaging-Secrets`** (no existing variable group is use
 | --- | --- | --- |
 | `GATEKEEPER_APP_ID` | no | Gatekeeper GitHub App id |
 | `GATEKEEPER_PRIVATE_KEY` | yes | Gatekeeper App private key (PEM) |
-| `AgentStagingStore` | yes | State store (Azure Table Storage endpoint) |
+| `AgentStagingStore` | yes | State store: `adogit://dev.azure.com/<organization>/<project>/<repository>/refs/heads/<branch>` (private Azure Repos repository), or `azuretable:<account>/<table>` until the migration |
 | `TEAMS_WEBHOOK_URL` | yes | Teams notifications |
 | `STAGING_*_PIPELINE_ID` (5) | no | Definition ids of Validation, SyncMain, Promotion, Culprit, Revert |
 | `ADO_DEFAULT_ASSIGNEE` | no | Default ADO task assignee |
@@ -160,7 +167,61 @@ Variable group **`AgentStaging-ValidationLock`**: empty, with an Exclusive Lock 
 existing `WinUI-Variable-Library` and `WinUI-InternalFeed` groups read-only, as the PR pipelines do.
 
 Service connection **`AgentStaging-Azure`** (Azure Resource Manager, workload identity) with Storage Table Data
-Contributor on the staging storage account (WI-10).
+Contributor on the staging storage account (WI-10). Used only while `AgentStagingStore` is an `azuretable:` store;
+phase 2 removes it.
+
+## State store repository
+
+The state lives on a branch of a **private** Azure Repos Git repository (design:
+[architecture](architecture.md#state-store-backends)), never in the public GitHub repository.
+
+1. Create an empty private Git repository in the project the staging pipelines run in (for example
+   `<project>/<state-repository>`). Add no branch policies to the state branch: pushes come from the build identity
+   and must not need reviews or builds.
+2. Grant the build identity, on **that repository only**: *Contribute* and *Create branch* (Read is inherited). Leave
+   *Force push* and *Bypass policies* unset. Which identity runs the jobs depends on the project setting **Limit job
+   authorization scope to current project for non-release pipelines**: on (recommended), it is
+   `<project> Build Service (<organization>)` and the repository must be in the same project; off, it is
+   `Project Collection Build Service (<organization>)`.
+3. If the project setting **Protect access to repositories in YAML pipelines** (also called *Limit job authorization
+   scope to referenced Azure DevOps repositories*) is on, `System.AccessToken` reaches only repositories the job
+   references, and the store gets HTTP 401/403/404. Either keep it off for this project, or add the state repository
+   as a `resources.repositories` entry with `uses: repositories` on the staging jobs (a follow-up change; it names the
+   repository in YAML).
+4. Set `AgentStagingStore` to `adogit://dev.azure.com/<organization>/<project>/<state-repository>/refs/heads/state`.
+   The first write creates the branch. Run `WinUI-Staging-HealthCheck` to check access.
+
+## State store migration
+
+Phase 1 moves existing state from Azure Table Storage to the state repository. Flipping `AgentStagingStore` is the
+only switch.
+
+1. Set up the [state store repository](#state-store-repository) (steps 1 to 3).
+2. Turn the kill switch on (`/staging kill-switch on <reason>`) and wait for running staging pipelines to finish,
+   so nothing writes the Azure store during the copy.
+3. From a clone of this repository, with an Azure Storage token for the account and an Azure DevOps token that can
+   push to the state repository (an Entra token, or a PAT with *Code (read and write)*):
+
+   ```powershell
+   $env:PYTHONPATH = 'build/AgentStaging'
+   $env:AGENT_STAGING_STORE_TOKEN = az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv
+   $env:ADO_TOKEN = '<Azure DevOps token or PAT>'
+   $from = 'azuretable:<account>/<table>'   # the current AgentStagingStore value
+   $to = 'adogit://dev.azure.com/<organization>/<project>/<state-repository>/refs/heads/state'
+   python -m agentstaging store-copy --from $from --to $to --dry-run
+   python -m agentstaging store-copy --from $from --to $to
+   python -m agentstaging store-copy --from $from --to $to   # expect: 0 new and 0 changed records
+   ```
+
+   `store-copy` is idempotent: equal records are skipped and changed ones are replaced with compare-and-set, so it
+   can be rerun after an interruption. It writes up to 200 records per push.
+4. Set `AgentStagingStore` in variable group `AgentStaging-Secrets` to the adogit URL.
+5. Run `WinUI-Staging-HealthCheck` (its store check writes and reads a record), then turn the kill switch off
+   (`/staging kill-switch off <reason>`).
+
+To roll back, set `AgentStagingStore` back to the `azuretable:` value (copy back first with `store-copy --from
+<adogit> --to <azuretable>` if the new store has newer records). Phase 2, after a stable period, removes
+`AzureTableStore`, the `AzureCLI@2` step, the `AgentStaging-Azure` service connection and the storage account.
 
 ## Registration (WI-35, human step)
 
@@ -181,9 +242,9 @@ Contributor on the staging storage account (WI-10).
 
 - **WI-36** (optional): arm64 is build-only, as in `main`. arm64 tests need a Win11-25H2 arm64 image in
   `WinDevPool-Arm64`; set `arm64Win11_25H2Image` to its name if arm64 tests are enabled.
-- **WI-10**: service connection `AgentStaging-Azure`, variable groups and the Gatekeeper App must exist before the
-  python steps can run.
-- The OneBranch build container has no internet, so `UsePythonVersion` and pip fail there. Jobs that run Python (Plan,
+- **WI-10**: variable groups and the Gatekeeper App (and, until the migration, service connection
+  `AgentStaging-Azure`) must exist before the python steps can run.
+- The OneBranch build container has no internet, so `UsePythonVersion` fails there. Jobs that run Python (Plan,
   Finish, Record) use the hosted pool (`isCustom: true`, `Azure Pipelines`, `windows-2022`), as `main` does for CheckApiChanges.
 - Still to verify in ADO (sandbox testing is epic E12): TAEF work-item discovery of arm64 DevTestSuite binaries with the x64 `te.exe`; the
   scenario app package names kept by `Select-ScenarioBvtPayload.ps1`; `runcodegen.cmd` in the OneBranch container.

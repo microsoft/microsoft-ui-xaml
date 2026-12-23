@@ -116,6 +116,25 @@ Flaky tests are removed from the BVT, never fixed or skipped in test code as par
    stops running in the BVT from the next run. Its `BVT=True` property stays in the source.
 4. To bring a test back, `bvt-quarantine --release --test <name>` once it is stable again (admission rules).
 
+## Restore the state store
+
+With an `adogit://` store, every state is a commit on the state branch of the private state repository (nothing is
+pruned). To inspect it or undo a bad write, turn the kill switch on, then clone the state repository (URL from
+`AgentStagingStore`; needs Contribute on it):
+
+```powershell
+git clone --branch state https://dev.azure.com/<organization>/<project>/_git/<state-repository> state
+cd state
+git log --oneline                          # one commit per write: "replace state/pipeline", "create audit/...", ...
+git show HEAD:state/pipeline.json          # current record; <commit>:<path> for an older one
+# Restore the whole store to <good> as a new commit on top of the tip (no force push, history is kept):
+$restore = git commit-tree "<good>^{tree}" -p HEAD -m "restore state to <good>"
+git push origin "${restore}:refs/heads/state"
+```
+
+To restore one record, `git checkout <good> -- <table>/<key>.json`, commit and push. A push that races a pipeline
+write is rejected; pull and retry. Then turn the kill switch off.
+
 ## Merge queue
 
 Every 10 minutes the monitor pipeline runs `python -m agentstaging merge-queue`. It squash-merges at most one green

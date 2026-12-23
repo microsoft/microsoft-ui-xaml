@@ -48,10 +48,6 @@ jobs:
         inputs:
           versionSpec: "3.12"
 
-      - pwsh: python -m pip install --disable-pip-version-check -r build/AgentStaging/requirements.txt
-        workingDirectory: $(Build.SourcesDirectory)/self
-        displayName: Install dependencies
-
       - pwsh: ./build/AgentStaging/scripts/Get-GatekeeperToken.ps1 -AppId $env:GATEKEEPER_APP_ID -PrivateKeyPem $env:GATEKEEPER_PRIVATE_KEY -RepositoryPath . -SetPipelineVariable
         workingDirectory: $(Build.SourcesDirectory)/self
         displayName: Gatekeeper token

@@ -3,13 +3,17 @@
 This is the implementation contract for the staging infrastructure. The design rationale lives in the
 proposal (tracked in the internal ADO deliverable). The runtime is:
 
-- **Policy core** (`build/AgentStaging/agentstaging/`, Python 3.12, stdlib plus PyYAML): deterministic
-  decisions with unit tests. No module except `store`, `clients` and `cli` performs I/O.
+- **Policy core** (`build/AgentStaging/agentstaging/`, Python 3.12, standard library only; the pipelines
+  install no packages and `test_stdlib_only` fails on a third-party import): deterministic decisions with unit tests.
+  No module except `store`, `adogit_store`, `clients` and `cli` performs I/O.
 - **ADO pipelines** (`build/AgentStaging/*.yml`, registered under `\AgentStaging`): scheduled validation,
   sync, promotion, monitor and probe jobs. They call `python -m agentstaging <command>`.
 - **GitHub workflows** (`.github/workflows/staging-*.yml`): per-PR intake checks on PRs into staging.
 - **GitHub identity**: the Gatekeeper GitHub App (preferred: short-lived installation tokens, check runs) or, until it exists, the GitHub service connection the pipelines check out with. No bot PAT is used. Without the App, results are commit statuses (`action_required` is reported as failure, "Action required: ..."). Either way, slash commands are read by polling comments every 10 minutes (`process-requests`).
-- **State** (`agentstaging.store`): Azure Table Storage in production, `FileStore` in tests and dry runs.
+- **State** (`agentstaging.store`): a branch of a private Azure Repos repository (`AdoGitStore`, see below) or,
+  until the migration is done, Azure Table Storage (`AzureTableStore`); `FileStore` in tests and dry runs. State is
+  never kept in the public GitHub repository: it holds incidents, audit actors and reasons, failure details and
+  Azure DevOps links.
 - **Cortex** (gim-home/winui-cortex): `winui-pr-review` (primary and verifier runs) and the Agency
   culprit-ranking workflow. Checked out read-only through `AgentStaging-Cortex` (Contents: read on that repository
   only; see [admin-setup.md](admin-setup.md#agentstaging-cortex)).
@@ -27,6 +31,44 @@ process boundaries). Time is always passed in as `now: datetime` (UTC).
 `list`, `append` and `update(table, key, mutate, default)`. Tables: `state` (key `pipeline`),
 `incidents` (key = incident id), `lkg` (key = tag), `audit` (append-only), `promotions` (key = branch),
 `locks`.
+
+### State store backends
+
+`--store` (or `AGENT_STAGING_STORE`, from secret variable `AgentStagingStore`) selects the backend:
+
+| Spec | Backend | Token |
+| --- | --- | --- |
+| `adogit://dev.azure.com/<organization>/<project>/<repository>/refs/heads/<branch>` | `AdoGitStore` (`adogit_store.py`) | `SYSTEM_ACCESSTOKEN` (pipelines), else `ADO_TOKEN` or `AGENT_STAGING_STORE_TOKEN`; Entra tokens as Bearer, PATs as Basic |
+| `azuretable:<account>/<table>` | `AzureTableStore` (phase 1 only) | Azure Storage: `AGENT_STAGING_STORE_TOKEN` |
+| `file:<dir>` | `FileStore` | none |
+
+The organization, project and repository come only from `AgentStagingStore` (URL-encode spaces as `%20`); the code
+and docs name none.
+
+**AdoGitStore** keeps each record as `<table>/<url-quoted key>.json` in the tree of the branch tip of a private Azure
+Repos repository, over the Azure DevOps Git REST API (`api-version=7.1`) with `urllib` only:
+
+- **Etag and compare-and-set**: a record's etag is its blob object id. Every write is one push
+  (`POST .../_apis/git/repositories/<repository>/pushes`) whose `refUpdates[0].oldObjectId` is the head it read, so
+  Azure DevOps applies it only if the branch has not moved; otherwise the push fails with HTTP 409 (TF401028). The
+  store then re-reads the head and checks the record's object id again: an unchanged record is retried on the new
+  head (writers to different records never conflict, up to 20 attempts with jittered backoff); a changed one raises
+  `ConflictError`, and `Store.update` re-reads and retries as for every backend. The first write creates the branch
+  (`oldObjectId` all zeros); a concurrent creator is handled the same way. Content is pushed base64-encoded, so the
+  stored bytes, and so the object id, are exactly what the store computed.
+- **Calls**: a read is one GET of the ref (`refs?filter=heads/<branch>`, exact name match) plus the commit, root
+  tree, table tree and blob, each cached by object id for the life of the process, so re-reading an unchanged record
+  is one call. `list` downloads uncached blobs as one zip per 100 (`POST .../blobs`). A write is one push (plus the
+  reads above to check the etag). `store-copy` writes up to 200 records per push.
+- **Recovery and retention**: the branch history is the audit trail and the backup; nothing is pruned. See
+  [Restore the state store](runbooks.md#restore-the-state-store).
+- **Locks and idempotency**: unchanged. The `locks` table and the action keys are ordinary records, so they keep
+  their compare-and-set semantics.
+
+**Migration (phase 1)**: `python -m agentstaging store-copy --from <azuretable spec> --to <adogit spec>` copies
+every table (records already equal are skipped, so reruns are no-ops), then setting `AgentStagingStore` to the adogit
+URL switches every pipeline ([steps](pipelines.md#state-store-migration)). Phase 2 removes `AzureTableStore`, the
+`AzureCLI@2` step and the `AgentStaging-Azure` service connection.
 
 ## Modules
 

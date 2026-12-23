@@ -48,9 +48,6 @@ jobs:
         if: steps.installed.outputs.present == 'true'
         with:
           python-version: "3.12"
-      - name: Install dependencies
-        if: steps.installed.outputs.present == 'true'
-        run: python -m pip install --disable-pip-version-check -r build/AgentStaging/requirements.txt
       - name: Evaluate intake policy
         if: steps.installed.outputs.present == 'true'
         env:
