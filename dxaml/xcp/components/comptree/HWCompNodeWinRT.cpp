@@ -202,34 +202,14 @@ HWCompTreeNodeWinRT::~HWCompTreeNodeWinRT()
         CleanupContentVisual();
 
         // A hand off primary visual outlives this comp node. Unwind the clip visual chain from it, otherwise the
-        // next comp node will reparent the stale chain under its own clip visuals. Unwinding moves any remaining
-        // children (e.g. visuals the app added to the hand off visual) back to the primary visual. Skip it if the
-        // chain is no longer under the primary visual (e.g. another comp node sharing the hand off visual already
-        // took it) or the tree is being torn down.
+        // next comp node will reparent the stale chain under its own clip visuals. Any remaining children of the
+        // bottom clip visual (e.g. visuals the app added to the hand off visual) move back to the primary visual
+        // in the clip chain's stacking position. Skip it if the chain is no longer under the primary visual (e.g.
+        // another comp node sharing the hand off visual already took it) or the tree is being torn down.
         auto pUIElementPeer = m_pUIElementPeerWeakRef.lock();
         if (pUIElementPeer && IsUsingHandOffVisual(*pUIElementPeer) && !GetContext()->IsTearingDownTree())
         {
-            for (int i = 0; i < BOTTOMCLIP_Capacity; i++)
-            {
-                if (m_bottomClipVisuals[i] != nullptr)
-                {
-                    Microsoft::WRL::ComPtr<ixp::IContainerVisual> clipParent;
-                    Microsoft::WRL::ComPtr<IUnknown> clipParentIdentity;
-                    Microsoft::WRL::ComPtr<IUnknown> primaryIdentity;
-                    if (SUCCEEDED(m_bottomClipVisuals[i]->get_Parent(&clipParent)) &&
-                        clipParent != nullptr &&
-                        SUCCEEDED(clipParent.As(&clipParentIdentity)) &&
-                        SUCCEEDED(m_primaryVisual.As(&primaryIdentity)) &&
-                        clipParentIdentity == primaryIdentity)
-                    {
-                        for (int j = BOTTOMCLIP_Capacity - 1; j >= 0; j--)
-                        {
-                            CleanupBottomClipVisual(j);
-                        }
-                    }
-                    break;
-                }
-            }
+            UnwindBottomClipVisualsFromHandOffVisual();
         }
     }
 }
@@ -640,6 +620,82 @@ void HWCompTreeNodeWinRT::ReparentVisualChildrenHelper(
             XamlProfilerTracing::NotifyChildInserted(newParent, visual.get());
         }
     }
+}
+
+void HWCompTreeNodeWinRT::UnwindBottomClipVisualsFromHandOffVisual()
+{
+    WUComp::IVisual* topClipVisual = nullptr;
+    WUComp::IVisual* bottomClipVisual = nullptr;
+    for (int i = 0; i < BOTTOMCLIP_Capacity; i++)
+    {
+        if (m_bottomClipVisuals[i] != nullptr)
+        {
+            if (topClipVisual == nullptr)
+            {
+                topClipVisual = m_bottomClipVisuals[i].Get();
+            }
+            bottomClipVisual = m_bottomClipVisuals[i].Get();
+        }
+    }
+
+    if (topClipVisual == nullptr)
+    {
+        return;
+    }
+
+    Microsoft::WRL::ComPtr<ixp::IContainerVisual> clipParent;
+    Microsoft::WRL::ComPtr<IUnknown> clipParentIdentity;
+    Microsoft::WRL::ComPtr<IUnknown> primaryIdentity;
+    if (FAILED(topClipVisual->get_Parent(&clipParent)) ||
+        clipParent == nullptr ||
+        FAILED(clipParent.As(&clipParentIdentity)) ||
+        FAILED(m_primaryVisual.As(&primaryIdentity)) ||
+        clipParentIdentity != primaryIdentity)
+    {
+        return;
+    }
+
+    xref_ptr<WUComp::IVisualCollection> primaryChildren;
+    GetVisualCollectionFromWUCSpineVisual(m_primaryVisual.Get(), primaryChildren.ReleaseAndGetAddressOf());
+    xref_ptr<WUComp::IVisualCollection> bottomClipChildren;
+    GetVisualCollectionFromWUCSpineVisual(bottomClipVisual, bottomClipChildren.ReleaseAndGetAddressOf());
+    if (primaryChildren == nullptr || bottomClipChildren == nullptr)
+    {
+        return;
+    }
+
+    // Move the children in bottom-to-top order, each directly above the previous one, starting above the top clip
+    // visual. This keeps their order among themselves and below any visuals that were above the clip chain.
+    xref_ptr<wfc::IIterable<WUComp::Visual*>> iterable;
+    IFCFAILFAST(bottomClipChildren->QueryInterface(IID_PPV_ARGS(iterable.ReleaseAndGetAddressOf())));
+    xref_ptr<wfc::IIterator<WUComp::Visual*>> iterator;
+    IFCFAILFAST(iterable->First(iterator.ReleaseAndGetAddressOf()));
+    boolean hasCurrent = false;
+    IFCFAILFAST(iterator->get_HasCurrent(&hasCurrent));
+
+    xref_ptr<WUComp::IVisual> sibling(topClipVisual);
+    while (hasCurrent)
+    {
+        xref_ptr<WUComp::IVisual> visual;
+        IFCFAILFAST(iterator->get_Current(visual.ReleaseAndGetAddressOf()));
+
+        // Must move the iterator past the current item before removing it.
+        IFCFAILFAST(iterator->MoveNext(&hasCurrent));
+
+        IFCFAILFAST(bottomClipChildren->Remove(visual));
+        if (XamlProfilerTracing::IsEnabled())
+        {
+            XamlProfilerTracing::NotifyChildRemoved(bottomClipVisual, visual.get());
+        }
+        IFCFAILFAST(primaryChildren->InsertAbove(visual, sibling));
+        if (XamlProfilerTracing::IsEnabled())
+        {
+            XamlProfilerTracing::NotifyChildInserted(m_primaryVisual.Get(), visual.get());
+        }
+        sibling = visual;
+    }
+
+    RemoveWUCSpineVisual(m_primaryVisual.Get(), topClipVisual);
 }
 
 bool HWCompTreeNodeWinRT::HasHandOffVisual() const

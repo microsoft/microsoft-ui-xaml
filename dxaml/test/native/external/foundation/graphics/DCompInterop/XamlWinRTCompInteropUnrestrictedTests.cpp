@@ -3490,10 +3490,12 @@ void XamlWinRTCompInteropUnrestrictedTests::HandOffVisualRoundedCornerClipNotLea
 
     Grid^ grid = nullptr;
     Visual^ handOffVisual = nullptr;
-    SpriteVisual^ appVisual = nullptr;
+    SpriteVisual^ appVisualBelow = nullptr;
+    SpriteVisual^ appVisualAbove = nullptr;
     unsigned int initialCount = 0;
 
-    std::function<bool(Visual^)> containsAppVisual = [&](Visual^ visual) -> bool
+    // Returns the position of the target in the descendants of the visual in drawing order, or -1 if not found.
+    std::function<int(Visual^, Visual^, int&)> findInDrawOrder = [&](Visual^ visual, Visual^ target, int& index) -> int
     {
         ContainerVisual^ container = dynamic_cast<ContainerVisual^>(visual);
         if (container != nullptr)
@@ -3501,14 +3503,31 @@ void XamlWinRTCompInteropUnrestrictedTests::HandOffVisualRoundedCornerClipNotLea
             auto iterator = container->Children->First();
             while (iterator->HasCurrent)
             {
-                if (iterator->Current == appVisual || containsAppVisual(iterator->Current))
+                if (iterator->Current == target)
                 {
-                    return true;
+                    return index;
+                }
+                index++;
+                const int found = findInDrawOrder(iterator->Current, target, index);
+                if (found >= 0)
+                {
+                    return found;
                 }
                 iterator->MoveNext();
             }
         }
-        return false;
+        return -1;
+    };
+
+    auto verifyAppVisualOrder = [&]()
+    {
+        int index = 0;
+        const int belowIndex = findInDrawOrder(handOffVisual, appVisualBelow, index);
+        index = 0;
+        const int aboveIndex = findInDrawOrder(handOffVisual, appVisualAbove, index);
+        LOG_OUTPUT(L"App visuals in drawing order: below=%d above=%d.", belowIndex, aboveIndex);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(belowIndex, 0);
+        VERIFY_IS_GREATER_THAN(aboveIndex, belowIndex);
     };
 
     RunOnUIThread([&]()
@@ -3530,19 +3549,25 @@ void XamlWinRTCompInteropUnrestrictedTests::HandOffVisualRoundedCornerClipNotLea
         handOffVisual = ElementCompositionPreview::GetElementVisual(grid);
         VERIFY_IS_NOT_NULL(handOffVisual);
 
-        // The app can add its own visual to the hand off visual. It must stay in the tree across comp node recreation.
-        appVisual = handOffVisual->Compositor->CreateSpriteVisual();
-        appVisual->Size = wfn_::float2{ 10.0f, 10.0f };
-        safe_cast<ContainerVisual^>(handOffVisual)->Children->InsertAtTop(appVisual);
+        // The app can add its own visuals to the hand off visual. This one is added before the rounded corner clip
+        // visual is created, so it ends up under the clip visual.
+        appVisualBelow = handOffVisual->Compositor->CreateSpriteVisual();
+        appVisualBelow->Size = wfn_::float2{ 10.0f, 10.0f };
+        safe_cast<ContainerVisual^>(handOffVisual)->Children->InsertAtTop(appVisualBelow);
     });
     wh->WaitForIdle();
 
     RunOnUIThread([&]()
     {
+        // Added after the clip visual is created, so it's above the clip visual.
+        appVisualAbove = handOffVisual->Compositor->CreateSpriteVisual();
+        appVisualAbove->Size = wfn_::float2{ 10.0f, 10.0f };
+        safe_cast<ContainerVisual^>(handOffVisual)->Children->InsertAtTop(appVisualAbove);
+
         initialCount = countDescendants(handOffVisual);
         LOG_OUTPUT(L"Hand off visual has %u descendant visuals.", initialCount);
         VERIFY_IS_GREATER_THAN(initialCount, 0u);
-        VERIFY_IS_TRUE(containsAppVisual(handOffVisual));
+        verifyAppVisualOrder();
     });
 
     for (int i = 0; i < 5; i++)
@@ -3558,9 +3583,10 @@ void XamlWinRTCompInteropUnrestrictedTests::HandOffVisualRoundedCornerClipNotLea
         const unsigned int finalCount = countDescendants(handOffVisual);
         LOG_OUTPUT(L"Hand off visual has %u descendant visuals after toggling Visibility.", finalCount);
         VERIFY_ARE_EQUAL(initialCount, finalCount);
-        VERIFY_IS_TRUE(containsAppVisual(handOffVisual));
+        verifyAppVisualOrder();
 
-        appVisual = nullptr;
+        appVisualBelow = nullptr;
+        appVisualAbove = nullptr;
         handOffVisual = nullptr;
         grid = nullptr;
         wh->WindowContent = nullptr;
