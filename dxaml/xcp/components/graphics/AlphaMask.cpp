@@ -361,6 +361,19 @@ void AlphaMask::Impl::ConnectBackingSurface(_In_ DCompTreeHost* pDCompTreeHostNo
 
     XPOINT beginDrawOffset = {};
 
+    CWindowRenderTarget* pRenderTargetNoRef = pUIElement->GetContext()->NWGetWindowRenderTarget();
+    FAIL_FAST_ASSERT(pRenderTargetNoRef != nullptr);
+
+    CD3D11Device *pDeviceNoRef = pRenderTargetNoRef->GetGraphicsDeviceManager()->GetGraphicsDevice();
+    FAIL_FAST_ASSERT(pDeviceNoRef != nullptr);
+
+    // Create the D2D resources before starting the draw, so that a device lost error here returns without
+    // leaving a draw open on the composition surface.
+    IFC_RETURN_DEVICE_LOST_OTHERWISE_FAIL_FAST(pDeviceNoRef->EnsureD2DResources());
+
+    CD2DFactory* pD2DFactory = pDeviceNoRef->GetD2DFactory();
+    FAIL_FAST_ASSERT(pD2DFactory != nullptr);
+
     wrl::ComPtr<IUnknown> spUnknown;
     IFC_RETURN_DEVICE_LOST_OTHERWISE_FAIL_FAST(surface->BeginDraw(
         &updateRect,
@@ -372,25 +385,10 @@ void AlphaMask::Impl::ConnectBackingSurface(_In_ DCompTreeHost* pDCompTreeHostNo
     IFCFAILFAST(spUnknown.As(&spDXGISurface));
 
     // D2D rasterization code
-    CD2DFactory* pD2DFactory;
-
     xref_ptr<CD2DRenderTarget<IPALAcceleratedRenderTarget>> spD2DRenderTarget;
     {
-        CWindowRenderTarget* pRenderTargetNoRef = pUIElement->GetContext()->NWGetWindowRenderTarget();
-        FAIL_FAST_ASSERT(pRenderTargetNoRef != nullptr);
-
-        CD3D11Device *pDeviceNoRef = pRenderTargetNoRef->GetGraphicsDeviceManager()->GetGraphicsDevice();
-        FAIL_FAST_ASSERT(pDeviceNoRef != nullptr);
-
         CD3D11SharedDeviceGuard guard;
         IFC_RETURN_DEVICE_LOST_OTHERWISE_FAIL_FAST(pDeviceNoRef->TakeLockAndCheckDeviceLost(&guard));
-
-        // The device can be lost after the check above, while the D2D resources are being created.
-        // Return the error so the caller can start device lost recovery.
-        IFC_RETURN_DEVICE_LOST_OTHERWISE_FAIL_FAST(pDeviceNoRef->EnsureD2DResources());
-
-        pD2DFactory = pDeviceNoRef->GetD2DFactory();
-        FAIL_FAST_ASSERT(pD2DFactory != nullptr);
 
         ID2D1DeviceContext* pSharedD2DDeviceContextNoRef = pDeviceNoRef->GetD2DDeviceContext(&guard);
         FAIL_FAST_ASSERT(pSharedD2DDeviceContextNoRef != nullptr);
