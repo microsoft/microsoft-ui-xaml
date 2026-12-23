@@ -369,7 +369,7 @@ _Check_return_ HRESULT BindingExpression::OnBindingSet()
     if (m_isValuePending)
     {
         // App code has already updated the target again.
-        IFC_RETURN(FinishTransfer());
+        IFC_RETURN(FinishTransfer(S_OK));
     }
     else
     {
@@ -382,25 +382,60 @@ _Check_return_ HRESULT BindingExpression::OnBindingSet()
 
 // While a binding is attached, updated or detached, its state and that of the target are incomplete, and changes that the
 // app makes can be ignored. App code that runs then, such as getters, converters and property callbacks, can change the
-// errors or start another update. So nothing is reported until the outermost of these operations ends.
-_Check_return_ HRESULT BindingExpression::FinishTransfer()
+// data errors or start another update of the target. Both are only handled when the outermost of these operations ends.
+// Update errors do not wait: they are reported as soon as a value is rejected.
+// Returns result, the outermost operation's own, or the first failure here if there is none.
+_Check_return_ HRESULT BindingExpression::FinishTransfer(HRESULT result)
 {
-    if (m_transferDepth > 0)
+    if (m_transferDepth > 0 || (!m_isValuePending && !m_haveDataErrorsChanged))
     {
-        return S_OK;
+        return result;
     }
 
+    // The caller still needs the message that goes with its failure, and the app code below can replace it.
+    ctl::ComPtr<IErrorInfo> errorInfo;
+    if (FAILED(result))
+    {
+        IGNOREHR(::GetErrorInfo(0, &errorInfo));
+    }
+
+    HRESULT hr = S_OK;
     if (m_isValuePending)
     {
         m_isValuePending = false;
-        IFC_RETURN(OnTargetUpdated());
+        hr = OnTargetUpdated();
     }
-    else if (m_haveDataErrorsChanged && GetIsAssociated())
+    else if (GetIsAssociated())
     {
-        IFC_RETURN(OnDataErrorsChanged());
+        hr = OnDataErrorsChanged();
     }
 
-    return S_OK;
+    if (FAILED(result))
+    {
+        IGNOREHR(::SetErrorInfo(0, errorInfo.Get()));
+        return result;
+    }
+    return hr;
+}
+
+void BindingExpression::BeginRefresh()
+{
+    if (m_isValidationEnabled)
+    {
+        IGNOREHR(PegTargetReference());
+        ++m_transferDepth;
+    }
+}
+
+_Check_return_ HRESULT BindingExpression::EndRefresh(HRESULT result)
+{
+    if (m_isValidationEnabled)
+    {
+        --m_transferDepth;
+        result = FinishTransfer(result);
+        UnpegTargetReference();
+    }
+    return result;
 }
 
 // Called once the target has the source's value. Almost everything here and in the functions below can run app code, which
@@ -417,9 +452,9 @@ _Check_return_ HRESULT BindingExpression::OnTargetUpdated()
         return S_OK;
     }
 
-    // The target now shows the source's value, not the one that failed. If an event handler fails, connect to the new
-    // source before reporting that.
-    const HRESULT updateErrorResult = SetUpdateError(nullptr);
+    // The target now shows the source's value, not the one that failed, unless another one has failed since. If an event
+    // handler fails, connect to the new source before reporting that.
+    const HRESULT updateErrorResult = m_isUpdateErrorOutdated ? SetUpdateError(nullptr) : S_OK;
     IFC_RETURN(RefreshDataErrors(value.Get(), revision));
     IFC_RETURN(updateErrorResult);
     return S_OK;
@@ -665,6 +700,7 @@ _Check_return_ HRESULT BindingExpression::SetUpdateError(_In_opt_ ValidationErro
     }
 
     IFC_RETURN(EnsureValidationState());
+    m_isUpdateErrorOutdated = false;
 
     const bool notify = m_tpBinding->NotifyOnValidationError();
     ctl::ComPtr<DependencyObject> target(GetTargetNoRef());

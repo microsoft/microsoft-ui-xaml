@@ -764,6 +764,128 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
         }
 
         [TestMethod]
+        [Description("An error from an edit is kept if the target was updated earlier in the same operation.")]
+        public void UpdateErrorsAfterATargetUpdateAreKept()
+        {
+            UIExecutor.Execute(() =>
+            {
+                Log.Comment("While a binding is replaced");
+                var model = new Model();
+                var target = Bind(new Border(), FrameworkElement.TagProperty, CreateModel("Name", "old"), "Name", b => b.NotifyOnValidationError = true);
+                Validation.AddErrorHandler(target, (sender, args) =>
+                {
+                    if (args.Action == ValidationErrorEventAction.Removed)
+                    {
+                        model.Age = 6;
+                        model.Raise("Age");
+                        target.Tag = "abc";
+                    }
+                });
+                BindingOperations.SetBinding(target, FrameworkElement.TagProperty, new Binding { Path = new PropertyPath("Age"), Source = model, Mode = BindingMode.TwoWay });
+                Verify.AreEqual("abc", target.Tag);
+                Verify.AreEqual(6, model.Age);
+                Verify.AreEqual(1, Validation.GetErrors(target).Count);
+
+                foreach (bool isConversion in new[] { true, false })
+                {
+                    Log.Comment(isConversion ? "While a value is converted, and then the conversion fails" : "While a value is converted, and then the setter fails");
+                    model = new Model();
+                    string path = isConversion ? "Age" : "Strict";
+                    target = Bind(new Border(), FrameworkElement.TagProperty, model, path, b =>
+                    {
+                        TwoWay(b);
+                        b.ValidatesOnExceptions = true;
+                        b.Converter = new CallbackConverter(null, () => model.Raise(path));
+                    });
+                    target.Tag = "bad";
+                    Verify.AreEqual(1, Validation.GetErrors(target).Count);
+                }
+            });
+        }
+
+        [TestMethod]
+        [Description("The app gets the message of its converter's exception, even if the converter also changes the errors.")]
+        public void ConverterExceptionsKeepTheirMessage()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var model = CreateModel("Name", "a");
+                model.SetErrors("Other", "keeps HasErrors true");
+                var target = Bind(new Border(), FrameworkElement.TagProperty, model, "Name", b =>
+                {
+                    TwoWay(b);
+                    b.Converter = new CallbackConverter(null, () =>
+                    {
+                        model.GetErrorsOverride = () => throw new InvalidOperationException("from GetErrors");
+                        model.SetErrors("Name");
+                        throw new FormatException("rejected");
+                    });
+                });
+                string message = null;
+                try
+                {
+                    target.Tag = "x";
+                }
+                catch (Exception e)
+                {
+                    message = e.Message;
+                }
+                Verify.AreEqual("rejected", message);
+            });
+        }
+
+        [TestMethod]
+        [Description("A theme change can read the value again. If that reports an error, its handler can remove the binding.")]
+        public void ErrorsCanBeReportedWhileTheThemeChanges()
+        {
+            UIExecutor.Execute(() =>
+            {
+                foreach (bool removes in new[] { true, false })
+                {
+                    Log.Comment(removes ? "The handler removes the binding" : "The handler does nothing");
+                    var model = new Model { Name = null };
+                    var target = (Border)XamlReader.Load(
+                        $"<Border {Xmlns} Tag='{{Binding Name, TargetNullValue={{ThemeResource TextFillColorPrimaryBrush}}, NotifyOnValidationError=True}}' />");
+                    target.DataContext = model;
+                    target.RequestedTheme = ElementTheme.Light;
+                    TestServices.WindowHelper.WindowContent = target;
+                    target.UpdateLayout();
+                    var lightBrush = target.Tag;
+                    Verify.IsNotNull(lightBrush);
+                    int added = 0;
+                    Validation.AddErrorHandler(target, (sender, args) =>
+                    {
+                        added++;
+                        if (removes)
+                        {
+                            target.ClearValue(FrameworkElement.TagProperty);
+                        }
+                    });
+                    bool isRead = false;
+                    model.NameGet = () =>
+                    {
+                        if (!isRead)
+                        {
+                            isRead = true;
+                            model.SetErrors("Name", "a");
+                        }
+                    };
+                    target.RequestedTheme = ElementTheme.Dark;
+                    target.UpdateLayout();
+                    Verify.IsTrue(isRead);
+                    Verify.IsTrue(added > 0);
+                    VerifyErrors(target, removes ? "" : "a");
+                    Verify.AreEqual(removes ? 0 : 1, model.Subscribers);
+                    if (!removes)
+                    {
+                        Verify.IsNotNull(target.Tag);
+                        Verify.AreNotSame(lightBrush, target.Tag);
+                    }
+                }
+            });
+        }
+
+        [TestMethod]
         [Description("A successful edit reads the errors again, for models that do not raise ErrorsChanged.")]
         public void EditsReadTheErrorsAgain()
         {

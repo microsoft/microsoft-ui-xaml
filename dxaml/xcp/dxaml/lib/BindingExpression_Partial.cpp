@@ -1336,7 +1336,6 @@ HRESULT
 BindingExpression::RefreshBindingValue()
 {
     HRESULT hr = S_OK;
-    HRESULT finishResult = S_OK;
 
     ++m_transferDepth;
     IFC(ConnectToEffectiveSource());
@@ -1346,8 +1345,7 @@ BindingExpression::RefreshBindingValue()
 
 Cleanup:
     --m_transferDepth;
-    finishResult = FinishTransfer();
-    hr = FAILED(hr) ? hr : finishResult;
+    hr = FinishTransfer(hr);
 
     RRETURN(hr);
 }
@@ -1357,6 +1355,7 @@ _Check_return_
 HRESULT
 BindingExpression::UpdateTarget()
 {
+    const UINT32 previousRevision = m_valueRevision;
     ctl::ComPtr<xaml_data::INotifyDataErrorInfo> previousValue = std::move(m_spDataErrorValue);
     ++m_transferDepth;
 
@@ -1391,16 +1390,15 @@ BindingExpression::UpdateTarget()
     {
         ++m_valueRevision;
         m_isValuePending = true;
+        m_isUpdateErrorOutdated = true;
     }
-    else
+    else if (m_valueRevision == previousRevision)
     {
         m_spDataErrorValue = std::move(previousValue);
     }
 
     // Outside of the block above, because this can call the app, and changes it makes to the source must not be ignored.
-    const HRESULT finishResult = FinishTransfer();
-    IFC_RETURN(hr);
-    IFC_RETURN(finishResult);
+    IFC_RETURN(FinishTransfer(hr));
     return S_OK;
 }
 
@@ -1422,7 +1420,6 @@ BindingExpression::UpdateSourceInternal()
     ctl::ComPtr<IInspectable> spTargetNullValue;
     bool isResultReported = false;
     UINT32 previousRevision = 0;
-    HRESULT finishResult = S_OK;
     ctl::ComPtr<IInspectable> spPreviousSource;
 
     // Reporting the result can run app code. If that changes the target or the source, the change must not be ignored.
@@ -1575,6 +1572,7 @@ BindingExpression::UpdateSourceInternal()
             {
                 m_spDataErrorValue = nullptr;
                 m_isValuePending = true;
+                m_isUpdateErrorOutdated = true;
                 ++m_valueRevision;
             }
             else
@@ -1607,8 +1605,7 @@ Cleanup:
     {
         prepareToReport();
     }
-    finishResult = FinishTransfer();
-    hr = FAILED(hr) ? hr : finishResult;
+    hr = FinishTransfer(hr);
     DELETE_STRING(sTargetType.Name);
     RRETURN(hr);
 }

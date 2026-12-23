@@ -107,6 +107,8 @@ namespace DirectUI
         _Check_return_ HRESULT GetCanSetValue(_Out_ bool *pValue) override;
 
         bool GetIsAssociated() override;
+        void BeginRefresh() override;
+        _Check_return_ HRESULT EndRefresh(HRESULT result) override;
 
         // IBindingExpression interface
         // Override the property getters to get them from the internal value store instead of the static dependency properties
@@ -282,7 +284,7 @@ namespace DirectUI
         _Check_return_ HRESULT EnsureValidationState();
         void CaptureDataErrorValue(_In_opt_ IInspectable* value);
         _Check_return_ HRESULT OnBindingSet();
-        _Check_return_ HRESULT FinishTransfer();
+        _Check_return_ HRESULT FinishTransfer(HRESULT result);
         _Check_return_ HRESULT OnTargetUpdated();
         _Check_return_ HRESULT RefreshDataErrors(_In_opt_ xaml_data::INotifyDataErrorInfo* value, UINT32 revision);
         _Check_return_ HRESULT OnDataErrorsChanged();
@@ -312,6 +314,7 @@ namespace DirectUI
         bool m_validatesOnNotifyDataErrors = false;
         UINT32 m_transferDepth = 0; // See FinishTransfer
         bool m_isValuePending = false;
+        bool m_isUpdateErrorOutdated = false; // The target has been updated since the update error was set
         bool m_haveDataErrorsChanged = false;
 
         bool m_fListeningToLostFocus = false;

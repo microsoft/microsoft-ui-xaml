@@ -2054,13 +2054,19 @@ DependencyObject::RefreshExpressionsOnThemeChange(_In_ CDependencyObject* pCoreD
                 {
                     auto property = DirectUI::MetadataAPI::GetDependencyPropertyByIndex(tableEntry->first);
 
-                    bool valueChanged = false;
-                    IFC_RETURN(tableEntry->second->NotifyThemeChanged(theme, forceRefresh, valueChanged));
+                    ctl::ComPtr<IExpressionBase> expression;
+                    IFC_RETURN(tableEntry->second->GetBaseValue().As(&expression));
+                    expression.Cast<BindingExpressionBase>()->BeginRefresh();
 
-                    if (valueChanged)
+                    bool valueChanged = false;
+                    HRESULT hr = tableEntry->second->NotifyThemeChanged(theme, forceRefresh, valueChanged);
+                    if (SUCCEEDED(hr) && valueChanged)
                     {
-                        IFC_RETURN(peer->RefreshExpression_Helper(property, tableEntry->second.get()));
+                        hr = peer->RefreshExpression_Helper(property, tableEntry->second.get());
                     }
+
+                    // This can remove the table entry.
+                    IFC_RETURN(expression.Cast<BindingExpressionBase>()->EndRefresh(hr));
                 }
             }
         }

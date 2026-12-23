@@ -56,9 +56,9 @@ first.
 Most steps of an update can run app code: event handlers, setters, property callbacks, `GetErrors` and the accessors of
 `ErrorsChanged`. That code can start a newer update of the same binding. Two rules cover this:
 
-* While a binding is attached, updated or detached, nothing is reported. Changes are only recorded, and `FinishTransfer` handles
-  them when the outermost of these operations ends. By then a handler of the error event can remove the binding or correct the
-  value.
+* While a binding is attached, updated or detached, changes of the data errors and updates of the target are only recorded.
+  `FinishTransfer` handles them when the outermost of these operations ends. By then a handler of the error event can remove the
+  binding or correct the value. Errors from converting a value or from a setter are reported as soon as the value is rejected.
 * Each update of the value has a revision, and an update that is not the latest one anymore leaves the value alone. The other
   state is read again after each call.
 
