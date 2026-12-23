@@ -73,6 +73,22 @@ class MergeQueueTests(unittest.TestCase):
         self.assertEqual(actions, [])
         self.assertEqual(len(decisions), 2)
 
+    def test_main_sync_pr_is_never_squash_merged(self):
+        actions, decisions = plan([pr(1, labels=(), headRef="sync/main-20260101-0000")])
+        self.assertEqual(actions, [])
+        self.assertIn("merge commit", dict(decisions)[1])
+
+    def test_generated_revert_needs_verify_branch_success_on_head(self):
+        frozen = PipelineState(frozen=True)
+        for conclusion in (None, "pending", "failure"):
+            checks = dict(GREEN, **({"staging-verify-branch": conclusion} if conclusion else {}))
+            actions, decisions = plan([pr(1, labels=("revert",), headRef="revert/INC-1", checks=checks)], state=frozen)
+            self.assertEqual(actions, [], conclusion)
+            self.assertIn("staging-verify-branch", dict(decisions)[1])
+        checks = dict(GREEN, **{"staging-verify-branch": "success"})
+        actions, _ = plan([pr(1, labels=("revert",), headRef="revert/INC-1", checks=checks)], state=frozen)
+        self.assertEqual([a["pr"] for a in actions], [1])
+
 
 if __name__ == "__main__":
     unittest.main()
