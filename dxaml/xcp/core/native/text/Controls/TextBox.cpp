@@ -271,29 +271,40 @@ _Check_return_ HRESULT CTextBox::OnApplyTemplate()
 _Check_return_ HRESULT CTextBox::UpdateDefaultTemplateVerticalAlignment()
 {
     // The stock templates opt in with this part; other templates own their alignment bindings.
-    if (!GetTemplateChild(XSTRING_PTR_EPHEMERAL(L"DefaultTextBoxRoot")))
+    xref_ptr<CDependencyObject> defaultRoot(GetTemplateChild(XSTRING_PTR_EPHEMERAL(L"DefaultTextBoxRoot")));
+    if (!defaultRoot)
     {
         return S_OK;
     }
 
-    // Leave the template parts' defaults intact when the control's alignment is unset.
-    const bool useDefaultAlignment = IsPropertyDefaultByIndex(KnownPropertyIndex::Control_VerticalContentAlignment);
-    CValue alignment;
-    alignment.SetEnum(m_verticalContentAlignment);
     const auto alignmentProperty = GetPropertyByIndexInline(KnownPropertyIndex::FrameworkElement_VerticalAlignment);
 
+    // Part writes can synchronously change the alignment or replace the template.
     for (const auto& name : { XSTRING_PTR_EPHEMERAL(L"ContentElement"), XSTRING_PTR_EPHEMERAL(L"PlaceholderTextContentPresenter") })
     {
-        auto part = GetTemplateChild(name);
+        xref_ptr<CDependencyObject> part(GetTemplateChild(name));
+        if (GetTemplateChild(XSTRING_PTR_EPHEMERAL(L"DefaultTextBoxRoot")) != defaultRoot.get())
+        {
+            return S_OK;
+        }
+
         if (part)
         {
-            if (useDefaultAlignment)
+            if (IsPropertyDefaultByIndex(KnownPropertyIndex::Control_VerticalContentAlignment))
             {
+                // Leave the template part's default intact when the control's alignment is unset.
                 IFC_RETURN(part->ClearValue(alignmentProperty));
             }
             else
             {
+                CValue alignment;
+                alignment.SetEnum(m_verticalContentAlignment);
                 IFC_RETURN(part->SetValue(alignmentProperty, alignment));
+            }
+
+            if (GetTemplateChild(XSTRING_PTR_EPHEMERAL(L"DefaultTextBoxRoot")) != defaultRoot.get())
+            {
+                return S_OK;
             }
         }
     }

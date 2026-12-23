@@ -187,6 +187,136 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VerticalContentAlignmentMovesTextAndPlaceholderHelper(false);
     }
 
+    void TextBoxIntegrationTests::VerticalContentAlignmentPreservesNestedValue()
+    {
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml::FrameworkElement^ content = nullptr;
+        int64 token = 0;
+        bool registered = false;
+        bool redirected = false;
+        auto expected = xaml::VerticalAlignment::Bottom;
+        TestCleanupWrapper cleanup([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                if (registered)
+                {
+                    content->UnregisterPropertyChangedCallback(xaml::FrameworkElement::VerticalAlignmentProperty, token);
+                }
+            });
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+        RunOnUIThread([&]()
+        {
+            textBox = ref new xaml_controls::TextBox;
+            textBox->Width = 240;
+            textBox->Height = 120;
+            textBox->PlaceholderText = L"Placeholder";
+            TestServices::WindowHelper->WindowContent = textBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        for (bool clearValue : { false, true })
+        {
+            RunOnUIThread([&]()
+            {
+                textBox->VerticalContentAlignment = xaml::VerticalAlignment::Bottom;
+                content = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(textBox, L"ContentElement"));
+                auto placeholder = safe_cast<xaml::FrameworkElement^>(
+                    TreeHelper::GetVisualChildByName(textBox, L"PlaceholderTextContentPresenter"));
+                redirected = false;
+                expected = clearValue ? xaml::VerticalAlignment::Top : xaml::VerticalAlignment::Bottom;
+                token = content->RegisterPropertyChangedCallback(xaml::FrameworkElement::VerticalAlignmentProperty,
+                    ref new xaml::DependencyPropertyChangedCallback([&](xaml::DependencyObject^, xaml::DependencyProperty^)
+                    {
+                        if (!redirected)
+                        {
+                            redirected = true;
+                            textBox->VerticalContentAlignment = expected;
+                        }
+                    }));
+                registered = true;
+                if (clearValue)
+                {
+                    textBox->ClearValue(xaml_controls::Control::VerticalContentAlignmentProperty);
+                }
+                else
+                {
+                    textBox->VerticalContentAlignment = xaml::VerticalAlignment::Top;
+                }
+                content->UnregisterPropertyChangedCallback(xaml::FrameworkElement::VerticalAlignmentProperty, token);
+                registered = false;
+                VERIFY_IS_TRUE(redirected);
+                VERIFY_IS_TRUE(textBox->VerticalContentAlignment == expected);
+                VERIFY_IS_TRUE(content->VerticalAlignment == expected);
+                VERIFY_IS_TRUE(placeholder->VerticalAlignment == expected);
+            });
+        }
+    }
+
+    void TextBoxIntegrationTests::VerticalContentAlignmentPreservesReplacementTemplate()
+    {
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml::FrameworkElement^ content = nullptr;
+        xaml_controls::ControlTemplate^ replacement = nullptr;
+        int64 token = 0;
+        bool registered = false;
+        bool replaced = false;
+        bool applied = false;
+        TestCleanupWrapper cleanup([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                if (registered)
+                {
+                    content->UnregisterPropertyChangedCallback(xaml::FrameworkElement::VerticalAlignmentProperty, token);
+                }
+            });
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+        RunOnUIThread([&]()
+        {
+            textBox = ref new xaml_controls::TextBox;
+            textBox->Width = 240;
+            textBox->Height = 120;
+            textBox->PlaceholderText = L"Placeholder";
+            TestServices::WindowHelper->WindowContent = textBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            content = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(textBox, L"ContentElement"));
+            auto oldPlaceholder = TreeHelper::GetVisualChildByName(textBox, L"PlaceholderTextContentPresenter");
+            replacement = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
+                L"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='TextBox'>"
+                L"<Grid><ScrollViewer x:Name='ContentElement' VerticalAlignment='Center'/>"
+                L"<TextBlock x:Name='PlaceholderTextContentPresenter' Text='Replacement' VerticalAlignment='Bottom'/>"
+                L"</Grid></ControlTemplate>"));
+            token = content->RegisterPropertyChangedCallback(xaml::FrameworkElement::VerticalAlignmentProperty,
+                ref new xaml::DependencyPropertyChangedCallback([&](xaml::DependencyObject^, xaml::DependencyProperty^)
+                {
+                    if (!replaced)
+                    {
+                        replaced = true;
+                        textBox->Template = replacement;
+                        applied = textBox->ApplyTemplate();
+                    }
+                }));
+            registered = true;
+            textBox->VerticalContentAlignment = xaml::VerticalAlignment::Top;
+            content->UnregisterPropertyChangedCallback(xaml::FrameworkElement::VerticalAlignmentProperty, token);
+            registered = false;
+            auto placeholder = safe_cast<xaml::FrameworkElement^>(
+                TreeHelper::GetVisualChildByName(textBox, L"PlaceholderTextContentPresenter"));
+            VERIFY_IS_TRUE(replaced && applied);
+            VERIFY_IS_TRUE(placeholder != oldPlaceholder);
+            VERIFY_IS_TRUE(placeholder->VerticalAlignment == xaml::VerticalAlignment::Bottom);
+            auto replacementContent = safe_cast<xaml::FrameworkElement^>(
+                TreeHelper::GetVisualChildByName(textBox, L"ContentElement"));
+            VERIFY_IS_TRUE(replacementContent->VerticalAlignment == xaml::VerticalAlignment::Center);
+        });
+    }
+
     void TextBoxIntegrationTests::VerticalContentAlignmentMovesBuiltInTextAndPlaceholder()
     {
         VerticalContentAlignmentMovesTextAndPlaceholderHelper(true);
