@@ -676,6 +676,51 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: switch a three-state CheckBox between indeterminate, checked and disabled, with the original and the
+        //           optimized template.
+        // Expected: the fallback glyph is the indeterminate one in the indeterminate states and the check mark otherwise.
+        // A failure means: the visual states can't reach DownLevelCheckGlyph by name in the resources of the template.
+        [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        public void VerifyCheckBoxFallbackGlyphInIndeterminateState()
+        {
+            const string checkedGlyph = "\uE73E";
+            const string indeterminateGlyph = "\uE9AE";
+            CheckBox checkBox = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                checkBox = new CheckBox() { Content = "Test label", IsThreeState = true, IsChecked = null };
+                Content = checkBox;
+                Content.UpdateLayout();
+            });
+            VerifyCheckBoxFallbackGlyph(checkBox, indeterminateGlyph, "indeterminate when loaded");
+
+            RunOnUIThread.Execute(() => checkBox.IsChecked = true);
+            VerifyCheckBoxFallbackGlyph(checkBox, checkedGlyph, "checked");
+
+            RunOnUIThread.Execute(() => checkBox.IsChecked = null);
+            VerifyCheckBoxFallbackGlyph(checkBox, indeterminateGlyph, "indeterminate again");
+
+            RunOnUIThread.Execute(() => checkBox.IsEnabled = false);
+            VerifyCheckBoxFallbackGlyph(checkBox, indeterminateGlyph, "indeterminate and disabled");
+
+            RunOnUIThread.Execute(() => checkBox.IsChecked = true);
+            VerifyCheckBoxFallbackGlyph(checkBox, checkedGlyph, "checked and disabled");
+        }
+
+        private void VerifyCheckBoxFallbackGlyph(CheckBox checkBox, string expectedGlyph, string state)
+        {
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var checkGlyph = (AnimatedIcon)GetVisualChildByName(checkBox, "CheckGlyph");
+                var fallbackGlyph = (FontIconSource)checkGlyph.FallbackIconSource;
+                Verify.AreEqual(expectedGlyph, fallbackGlyph.Glyph, $"Fallback glyph when {state}");
+            });
+        }
+
         [TestMethod]
         public void VerifyAppBarButtonChevronMarginsDoNotCollide()
         {
