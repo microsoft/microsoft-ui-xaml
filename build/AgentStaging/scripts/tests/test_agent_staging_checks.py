@@ -330,17 +330,18 @@ class CredentialUsageTests(unittest.TestCase):
         users = [p.relative_to(REPO).as_posix() for p in self.pipeline_files()
                  if "AgentStaging-Cortex" in p.read_text(encoding="utf-8", errors="ignore")]
         self.assertEqual(users, ["build/AgentStaging/WinUI-Staging-AgentReview.yml"])
-        import yaml
+        # Text checks: the staging controller is standard-library only (no PyYAML in CI), and its minimal YAML reader
+        # doesn't parse block scripts.
+        import re
 
-        pipeline = yaml.safe_load((self.STAGING / "WinUI-Staging-AgentReview.yml").read_text(encoding="utf-8"))
-        repos = [r for r in pipeline["resources"]["repositories"] if r.get("endpoint") == "AgentStaging-Cortex"]
-        self.assertEqual([(r["repository"], r["name"]) for r in repos], [("cortex", "gim-home/winui-cortex")])
-        steps = [s for job in pipeline["jobs"] for s in job["steps"]]
-        checkouts = [s for s in steps if s.get("checkout") == "cortex"]
+        text = (self.STAGING / "WinUI-Staging-AgentReview.yml").read_text(encoding="utf-8")
+        repos = re.findall(r"- repository: (\S+)\s+type: github\s+name: (\S+)\s+endpoint: AgentStaging-Cortex\b", text)
+        self.assertEqual(repos, [("cortex", "gim-home/winui-cortex")])
+        self.assertEqual(text.count("endpoint: AgentStaging-Cortex"), 1)
+        checkouts = re.findall(r"- checkout: cortex\b((?:\n {8,}\S.*)*)", text)
         self.assertEqual(len(checkouts), 1)
-        self.assertIs(checkouts[0].get("persistCredentials"), False)
-        scripts = " ".join(str(s.get("pwsh") or s.get("script") or s.get("bash") or "") for s in steps)
-        self.assertNotIn("git push", scripts)
+        self.assertRegex(checkouts[0], r"persistCredentials: false\b")
+        self.assertNotIn("git push", text)
 
 
 if __name__ == "__main__":
