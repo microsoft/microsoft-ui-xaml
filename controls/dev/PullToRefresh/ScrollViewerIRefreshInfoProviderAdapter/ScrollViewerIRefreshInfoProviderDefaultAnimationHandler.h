@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CppWinRTHelpers.h"
+#include <optional>
 
 
 class ScrollViewerIRefreshInfoProviderDefaultAnimationHandler
@@ -23,6 +24,9 @@ private:
     //PrivateHelpers
     void ValidateAndStoreParameters(const winrt::UIElement& refreshVisualizer, const winrt::UIElement& infoProvider, const winrt::InteractionTracker& interactionTracker);
     void RefreshCompletedBatchCompleted(const winrt::IInspectable& sender, const winrt::CompositionBatchCompletedEventArgs& args);
+    void TrackRefreshScrollOffset(const winrt::UIElement& content);
+    void UpdateRefreshScrollOffset(const winrt::FxScrollViewer& scrollViewer);
+    void StopTrackingRefreshScrollOffset();
     winrt::hstring getAnimatedPropertyName();
 
     bool IsOrientationVertical();
@@ -49,6 +53,10 @@ private:
     winrt::ScalarKeyFrameAnimation m_refreshVisualizerRefreshCompletedAnimation{ nullptr };
     winrt::ScalarKeyFrameAnimation m_infoProviderRefreshCompletedAnimation{ nullptr };
     winrt::CompositionScopedBatch m_refreshCompletedScopedBatch{ nullptr };
+
+    winrt::FxScrollViewer::ViewChanged_revoker m_refreshViewChangedRevoker{};
+    float m_topPullContentOffset{};
+    std::optional<float> m_appliedRefreshOffset;
 
     winrt::event_token m_compositionScopedBatchCompletedEventToken{ 0 };
 };
