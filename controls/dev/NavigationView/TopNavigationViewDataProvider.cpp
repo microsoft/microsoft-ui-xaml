@@ -69,7 +69,9 @@ int TopNavigationViewDataProvider::IndexOf(const winrt::IInspectable& value)
 {
     if (auto dataSource = m_dataSource.get())
     {
-        return dataSource.IndexOf(value);
+        // The source can already have more items than the lists here, or never report new ones. The lists cannot use the index of such an item.
+        const int index = dataSource.IndexOf(value);
+        return index < KnownItemCount() ? index : -1;
     }
     return -1;
 }

@@ -3032,6 +3032,54 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyItemAddedWithoutNotificationCanBeSelected()
+        {
+            // A List<T> does not report new items, so the new one gets no container, and its index is beyond the items that NavigationView knows.
+            NavigationView navView = null;
+            var items = new List<object>(Enumerable.Range(0, 10).Select(i => $"Menu item {i}"));
+            var loaded = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 560,
+                    Height = 200,
+                    MenuItemsSource = items
+                };
+                navView.Loaded += (_, _) => loaded.Set();
+                Content = navView;
+                Content.UpdateLayout();
+            });
+            Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
+
+            foreach (string selectedItem in new[] { "New item", "Menu item 0" })
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNull(navView.ContainerFromMenuItem(items[9]), "Precondition: some items are in overflow.");
+                    if (!items.Contains(selectedItem))
+                    {
+                        items.Add(selectedItem);
+                    }
+                    navView.SelectedItem = selectedItem;
+                    Content.UpdateLayout();
+                });
+                DrainLowPriorityDispatcherQueue();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Content.UpdateLayout();
+                    Verify.AreEqual(selectedItem, navView.SelectedItem);
+                    Verify.AreEqual(selectedItem == "Menu item 0", (navView.ContainerFromMenuItem("Menu item 0") as NavigationViewItem)?.IsSelected);
+                });
+            }
+        }
+
+        [TestMethod]
         public void VerifyNewItemSelectedByEarlierCollectionChangedHandlerIsSelected()
         {
             foreach (bool isNavigationViewItem in new[] { false, true })
