@@ -404,6 +404,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
         {
             Grid root = null;
             Border border = null;
+            var mouseEnteredEvent = new AutoResetEvent(false);
 
             var contextRequestedHandler = new Action<object, ContextRequestedEventArgs>((source, args) =>
             {
@@ -419,10 +420,23 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
                     </Grid>
                     ");
                 border = (Border)root.FindName("border");
+                border.PointerEntered += (s, e) =>
+                {
+                    if (e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
+                    {
+                        mouseEnteredEvent.Set();
+                    }
+                };
 
                 TestServices.WindowHelper.WindowContent = root;
             });
             TestServices.WindowHelper.WaitForIdle();
+
+            // Let the mouse arrive before pressing the button. If it hasn't, for example because the pen of the previous test
+            // is still active, the move and the press are merged into one update. Xaml then raises no PointerPressed, and
+            // without that there is no right-tap to request the context menu.
+            TestServices.InputHelper.MoveMouse(border);
+            Verify.IsTrue(mouseEnteredEvent.WaitOne(TimeSpan.FromSeconds(10)), "The mouse should enter the border.");
 
             using (var borderContextRequested = new EventTester<Border, ContextRequestedEventArgs>(border, "ContextRequested", contextRequestedHandler))
             using (var rootContextRequested = EventTester<Grid, ContextRequestedEventArgs>.FromRoutedEvent(root, "ContextRequested", (t, u) => { } /*No action required*/))
