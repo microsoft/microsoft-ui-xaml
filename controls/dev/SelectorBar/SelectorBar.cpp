@@ -66,11 +66,22 @@ void SelectorBar::OnApplyTemplate()
         }
 
         // The SelectorBar is as wide as its realized items, so a virtualizing layout that starts with a collapsed first item
-        // gets an empty viewport and never realizes the others. The API is in preview, so it is set via code.
-        // Only a layout set by the template is changed: the default one comes from the ItemsView style and is shared by all ItemsViews.
-        if (const auto stackLayout = itemsView.ReadLocalValue(winrt::ItemsView::LayoutProperty()).try_as<winrt::StackLayout>())
+        // gets an empty viewport and never realizes the others. Other lists may share the layout, so virtualization is turned
+        // off in a copy that follows the original. A bound layout is kept because setting the copy would break or write back
+        // the binding, and a derived one because the copy would lose its behavior.
+        const auto stackLayout = itemsView.Layout().try_as<winrt::StackLayout>();
+        const auto localLayout = itemsView.ReadLocalValue(winrt::ItemsView::LayoutProperty());
+        const bool isBound = localLayout != stackLayout && localLayout != winrt::DependencyProperty::UnsetValue();
+
+        if (stackLayout && !isBound && !winrt::get_self<StackLayout>(stackLayout)->IsDerived())
         {
-            winrt::get_self<StackLayout>(stackLayout)->IsVirtualizationEnabled(false);
+            const winrt::StackLayout ownLayout;
+
+            SharedHelpers::SetBinding(stackLayout, L"Orientation", ownLayout, winrt::StackLayout::OrientationProperty());
+            SharedHelpers::SetBinding(stackLayout, L"Spacing", ownLayout, winrt::StackLayout::SpacingProperty());
+            // API is currently in preview, so setting this via code.
+            winrt::get_self<StackLayout>(ownLayout)->IsVirtualizationEnabled(false);
+            itemsView.Layout(ownLayout);
         }
     }
 
