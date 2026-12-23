@@ -2341,6 +2341,7 @@ public:
     }
 
 public:
+    bool HasSharedSizeScopes() const { return !m_sharedSizeScopes.empty(); }
     std::shared_ptr<GridSharedSizeScope> EnsureSharedSizeScope(_In_ CUIElement* scopeElement);
     std::shared_ptr<GridSharedSizeScope> GetSharedSizeScope(_In_ CUIElement* scopeElement) const;
     void RemoveSharedSizeScope(_In_ CUIElement* scopeElement);

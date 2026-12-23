@@ -27,6 +27,7 @@ public:
 
     float GetMinSize();
     const XGRIDLENGTH& GetUserSize();
+    uint64_t GetUserSizeVersion();
 
 private:
     void EnsureUserSizeValid();
@@ -37,6 +38,7 @@ private:
     bool m_broadcastInvalidation = true;
     bool m_userSizeValid = false;
     bool m_deferredValidationRegistered = false;
+    uint64_t m_userSizeVersion = 0;
     XGRIDLENGTH m_userSize = { DirectUI::GridUnitType::Auto, {}, 1.0f };
     float m_minSize = 0.0f;
 };

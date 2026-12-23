@@ -40,7 +40,12 @@ void CDefinitionCollectionBase::OnCollectionChanged()
     auto gridOwner = do_pointer_cast<CGrid>(GetOwner());
     if (gridOwner && pDO)
     {
-        static_cast<CDefinitionBase*>(pDO)->SyncSharedSizeState(gridOwner->FindEnclosingSharedSizeScope());
+        auto def = static_cast<CDefinitionBase*>(pDO);
+        def->SyncSharedSizeState(gridOwner->FindEnclosingSharedSizeScope());
+        if (def->IsShared())
+        {
+            gridOwner->SetHasSharedSizeRegistrations(true);
+        }
     }
 
     OnCollectionChanged();
@@ -71,13 +76,13 @@ void CDefinitionCollectionBase::OnCollectionChanged()
 
 //------------------------------------------------------------------------
 //
-//  Method:   CDefinitionCollectionBase::OnClear
+//  Method:   CDefinitionCollectionBase::Clear
 //
 //  Synopsis:
-//      Override to act on collection change
+//      Detach shared-size registrations before CCollection::Clear() empties
+//      the collection via Destroy().
 //------------------------------------------------------------------------
-
- _Check_return_ HRESULT CDefinitionCollectionBase::OnClear()
+_Check_return_ HRESULT CDefinitionCollectionBase::Clear()
 {
     for (auto* item : *this)
     {
@@ -87,6 +92,20 @@ void CDefinitionCollectionBase::OnCollectionChanged()
         }
     }
 
+    IFC_RETURN(CDOCollection::Clear());
+    return S_OK;
+}
+
+//------------------------------------------------------------------------
+//
+//  Method:   CDefinitionCollectionBase::OnClear
+//
+//  Synopsis:
+//      Override to act on collection change
+//------------------------------------------------------------------------
+
+ _Check_return_ HRESULT CDefinitionCollectionBase::OnClear()
+{
     IFC_RETURN(CDOCollection::OnClear());
     
     OnCollectionChanged();

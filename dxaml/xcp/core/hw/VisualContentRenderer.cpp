@@ -1085,14 +1085,14 @@ _Check_return_ HRESULT VisualContentRenderer::GridPostChildrenRender(_In_ CGrid*
     for (XUINT32 i = 1; i < colCount; ++i)
     {
         auto* col = static_cast<CDefinitionBase*>(columns->GetItemImpl(i));
-        const float x = col->GetFinalOffset() + innerRect.X + columnSpacing * i - columnSpacing * 0.5f;
+        const float x = col->GetFinalOffset() - columnSpacing * 0.5f;
         IFC_RETURN(addGridLine(x, innerRect.Y, x, innerRect.Y + innerRect.Height));
     }
 
     for (XUINT32 i = 1; i < rowCount; ++i)
     {
         auto* row = static_cast<CDefinitionBase*>(rows->GetItemImpl(i));
-        const float y = row->GetFinalOffset() + innerRect.Y + rowSpacing * i - rowSpacing * 0.5f;
+        const float y = row->GetFinalOffset() - rowSpacing * 0.5f;
         IFC_RETURN(addGridLine(innerRect.X, y, innerRect.X + innerRect.Width, y));
     }
 

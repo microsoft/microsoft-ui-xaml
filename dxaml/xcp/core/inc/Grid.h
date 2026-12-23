@@ -147,7 +147,9 @@ private:
 
     void SetFinalSize(
         _In_ CDefinitionCollectionBase* definitions,
-        XFLOAT finalSize);
+        XFLOAT finalSize,
+        XFLOAT startOffset,
+        XFLOAT spacing);
 
     void ResolveStar(
         _In_ CDefinitionCollectionBase* definitions,
@@ -201,6 +203,8 @@ protected:
 
     _Check_return_ HRESULT LeaveImpl(_In_ CDependencyObject* pNamescopeOwner, _In_ LeaveParams params) override;
 
+    _Check_return_ HRESULT RemoveParent(_In_ CDependencyObject* pDO = nullptr) override;
+
     _Check_return_ HRESULT GenerateContentBounds(_Out_ XRECTF_RB* pBounds) override;
 
 public:
@@ -228,6 +232,7 @@ public:
     std::shared_ptr<GridSharedSizeScope> FindEnclosingSharedSizeScope() const;
     void RefreshSharedSizeRegistrations();
     void DetachAllSharedSizeRegistrations();
+    void SetHasSharedSizeRegistrations(bool value) { m_hasSharedSizeRegistrations = value; }
 
 public:
     CRowDefinitionCollection* m_pRowDefinitions = nullptr;          // User specified rows.
@@ -244,4 +249,5 @@ private:
 
 
     GridFlags m_gridFlags = GridFlags::None;                        // Internal grid flags used for layout processing. Should have enough bits to fit all flags set by SetGridFlag.
+    bool m_hasSharedSizeRegistrations = false;                      // Tracks whether any Row/ColumnDefinition is registered in a GridSharedSizeScope.
 };

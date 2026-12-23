@@ -186,6 +186,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates SharedSizeGroup alignment across Grids instantiated by an ItemsControl DataTemplate (#7166).")
         END_TEST_METHOD();
 
+        BEGIN_TEST_METHOD(VerifySharedSizeGroupClearAndOffTreeRemoval)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates detaching retained definitions on Clear() and removing Grids from off-tree scopes or with IsEnabledChanged handlers.")
+        END_TEST_METHOD();
+
+        BEGIN_TEST_METHOD(VerifySharedSizeGroupSpanAndStarParity)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates spanning children over shared Auto columns settle without oscillation and shared Star columns match shared Auto span distribution.")
+        END_TEST_METHOD();
+
+        BEGIN_TEST_METHOD(VerifySharedSizeGroupOrderIndependence)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Auto + Pixel shared groups settle identically regardless of child append order.")
+        END_TEST_METHOD();
+
     private:
         static const double s_rectSize;
         static const double s_gridSize;

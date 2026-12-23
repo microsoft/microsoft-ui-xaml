@@ -21,6 +21,7 @@ public:
     ~CDefinitionBase() override;
 
     _Check_return_ HRESULT SetValue(_In_ const SetValueParams& args) override;
+    _Check_return_ HRESULT RemoveParent(_In_ CDependencyObject* pDO = nullptr) override;
 
     float GetUserSizeValue() const
     {
@@ -114,6 +115,11 @@ public:
         m_layoutWasUpdated = value;
     }
 
+    uint64_t GetMeasuredUserSizeVersion() const
+    {
+        return m_measuredUserSizeVersion;
+    }
+
     void OnBeforeLayout(_In_ CGrid* grid);
     void SyncSharedSizeState(_In_opt_ const std::shared_ptr<GridSharedSizeScope>& scope);
     void DetachSharedSizeState();
@@ -169,6 +175,15 @@ public:
                 : minSize;
     }
 
+    float GetRawPreferredSize() const
+    {
+        return
+            (m_effectiveUnitType != DirectUI::GridUnitType::Auto
+                && m_effectiveMinSize < m_measureArrangeSize)
+                ? m_measureArrangeSize
+                : m_effectiveMinSize;
+    }
+
     void UpdateEffectiveMinSize(float newValue)
     {
         m_effectiveMinSize = std::max(m_effectiveMinSize, newValue);
@@ -207,6 +222,7 @@ private:
     DirectUI::GridUnitType m_effectiveUnitType  = DirectUI::GridUnitType::Auto;
     bool m_useSharedMinimum                     = false;
     bool m_layoutWasUpdated                     = false;
+    uint64_t m_measuredUserSizeVersion          = 0;
     std::shared_ptr<GridSharedSizeState> m_sharedState;
 };
 

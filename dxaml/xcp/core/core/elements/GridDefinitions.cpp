@@ -160,26 +160,43 @@ const XGRIDLENGTH& GridSharedSizeState::GetUserSize()
     return m_userSize;
 }
 
+uint64_t GridSharedSizeState::GetUserSizeVersion()
+{
+    if (!m_userSizeValid)
+    {
+        EnsureUserSizeValid();
+    }
+    return m_userSizeVersion;
+}
+
 void GridSharedSizeState::EnsureUserSizeValid()
 {
-    m_userSize = { DirectUI::GridUnitType::Auto, {}, 1.0f };
+    XGRIDLENGTH newUserSize = { DirectUI::GridUnitType::Auto, {}, 1.0f };
 
     for (CDefinitionBase* member : m_registry)
     {
         const XGRIDLENGTH& current = member->GetUserSize();
         if (static_cast<DirectUI::GridUnitType>(current.type) == DirectUI::GridUnitType::Pixel)
         {
-            if (static_cast<DirectUI::GridUnitType>(m_userSize.type) == DirectUI::GridUnitType::Auto)
+            if (static_cast<DirectUI::GridUnitType>(newUserSize.type) == DirectUI::GridUnitType::Auto)
             {
-                m_userSize = current;
+                newUserSize = current;
             }
-            else if (m_userSize.value < current.value)
+            else if (newUserSize.value < current.value)
             {
-                m_userSize = current;
+                newUserSize = current;
             }
         }
     }
 
+    if (m_userSizeVersion == 0
+        || newUserSize.type != m_userSize.type
+        || !AreSizesClose(newUserSize.value, m_userSize.value))
+    {
+        ++m_userSizeVersion;
+    }
+
+    m_userSize = newUserSize;
     m_minSize = (static_cast<DirectUI::GridUnitType>(m_userSize.type) == DirectUI::GridUnitType::Pixel)
         ? m_userSize.value
         : 0.0f;
@@ -189,6 +206,32 @@ void GridSharedSizeState::EnsureUserSizeValid()
 void GridSharedSizeState::OnLayoutUpdated()
 {
     m_deferredValidationRegistered = false;
+
+    const uint64_t currentUserSizeVersion = GetUserSizeVersion();
+
+    // If any member was measured under an older group UserSize (for example, an Auto grid
+    // measured before a Pixel member joined the same group during the same layout pass),
+    // remeasure the stale members before converging on sharedMinSize so stale unconstrained
+    // measurements cannot leak into m_minSize.
+    bool hasStaleMembers = false;
+    for (CDefinitionBase* member : m_registry)
+    {
+        if (member->GetMeasuredUserSizeVersion() != currentUserSizeVersion)
+        {
+            hasStaleMembers = true;
+            CDependencyObject* parent = member->GetParentInternal(false);
+            if (parent && parent->OfTypeByIndex<KnownTypeIndex::Grid>())
+            {
+                static_cast<CGrid*>(parent)->InvalidateMeasure();
+            }
+        }
+    }
+
+    if (hasStaleMembers)
+    {
+        m_broadcastInvalidation = true;
+        return;
+    }
 
     float sharedMinSize = 0.0f;
     for (CDefinitionBase* member : m_registry)
@@ -246,6 +289,13 @@ CDefinitionBase::~CDefinitionBase()
     DetachSharedSizeState();
 }
 
+_Check_return_ HRESULT CDefinitionBase::RemoveParent(_In_ CDependencyObject* pDO)
+{
+    IFC_RETURN(CDependencyObject::RemoveParent(pDO));
+    DetachSharedSizeState();
+    return S_OK;
+}
+
 _Check_return_ HRESULT CDefinitionBase::SetValue(_In_ const SetValueParams& args)
 {
     if (args.m_pDP->GetIndex() == KnownPropertyIndex::ColumnDefinition_SharedSizeGroup
@@ -289,12 +339,17 @@ void CDefinitionBase::OnBeforeLayout(_In_ CGrid* grid)
 
     if (m_sharedState)
     {
+        m_measuredUserSizeVersion = m_sharedState->GetUserSizeVersion();
         CLayoutManager* layoutManager = VisualTree::GetLayoutManagerForElement(grid);
         if (!layoutManager && grid->GetContext())
         {
             layoutManager = grid->GetContext()->GetMainLayoutManager();
         }
         m_sharedState->EnsureDeferredValidation(layoutManager);
+    }
+    else
+    {
+        m_measuredUserSizeVersion = 0;
     }
 }
 
@@ -334,6 +389,7 @@ void CDefinitionBase::SyncSharedSizeState(_In_opt_ const std::shared_ptr<GridSha
         m_sharedState->RemoveMember(this);
         m_sharedState.reset();
         m_useSharedMinimum = false;
+        m_measuredUserSizeVersion = 0;
     }
 
     if (targetState)
@@ -351,6 +407,7 @@ void CDefinitionBase::DetachSharedSizeState()
         m_sharedState->RemoveMember(this);
         m_sharedState.reset();
         m_useSharedMinimum = false;
+        m_measuredUserSizeVersion = 0;
     }
 }
 
@@ -461,6 +518,10 @@ _Check_return_ HRESULT CRowDefinition::OnPropertyChanged(_In_ const PropertyChan
             {
                 auto grid = static_cast<CGrid*>(pParent);
                 SyncSharedSizeState(grid->FindEnclosingSharedSizeScope());
+                if (IsShared())
+                {
+                    grid->SetHasSharedSizeRegistrations(true);
+                }
                 grid->InvalidateDefinitions();
                 grid->InvalidateMeasure();
             }
@@ -521,6 +582,10 @@ _Check_return_ HRESULT CColumnDefinition::OnPropertyChanged(_In_ const PropertyC
             {
                 auto grid = static_cast<CGrid*>(pParent);
                 SyncSharedSizeState(grid->FindEnclosingSharedSizeScope());
+                if (IsShared())
+                {
+                    grid->SetHasSharedSizeRegistrations(true);
+                }
                 grid->InvalidateDefinitions();
                 grid->InvalidateMeasure();
             }
