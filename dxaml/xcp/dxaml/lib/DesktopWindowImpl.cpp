@@ -3124,6 +3124,7 @@ _Check_return_ HRESULT DesktopWindowImpl::UpdateDwmFrameRendering()
             const DWMNCRENDERINGPOLICY policy = hideFrame ? DWMNCRP_DISABLED : DWMNCRP_USEWINDOWSTYLE;
             IFC_RETURN(::DwmSetWindowAttribute(m_hwnd.get(), DWMWA_NCRENDERING_POLICY, &policy, sizeof(policy)));
             m_ownsDwmFramePolicy = hideFrame;
+            RefreshChildWindowPositions();
         }
         else if (!hideFrame)
         {
@@ -3133,6 +3134,24 @@ _Check_return_ HRESULT DesktopWindowImpl::UpdateDwmFrameRendering()
 
     m_isFrameHidden = hideFrame;
     return S_OK;
+}
+
+// On some versions of Windows, such as Windows 11 23H2, DWM doesn't reposition the content of child windows when its frame
+// rendering is turned on or off for a visible window. The Xaml content stays off by the size of the frame until something
+// else makes DWM update the child window. A frame change on the child does that without moving or resizing anything. The app
+// can have child windows of its own, such as other islands, and they need the same.
+void DesktopWindowImpl::RefreshChildWindowPositions()
+{
+    ::EnumChildWindows(m_hwnd.get(), [](HWND child, LPARAM parent) -> BOOL
+    {
+        if (::GetAncestor(child, GA_PARENT) == reinterpret_cast<HWND>(parent))
+        {
+            // Don't wait for a child window that belongs to another thread.
+            ::SetWindowPos(child, nullptr, 0, 0, 0, 0,
+                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(m_hwnd.get()));
 }
 
 // Fills the frame with all-zero pixels. Without DWM's frame, the default handler would paint an opaque one with GDI.
