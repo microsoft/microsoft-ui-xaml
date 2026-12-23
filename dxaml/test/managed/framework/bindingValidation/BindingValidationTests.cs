@@ -585,8 +585,9 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                 VerifyErrors(box, "new model");
                 Verify.AreEqual(1, newModel.Subscribers);
 
-                Bind(box, FrameworkElement.TagProperty, model, "Child", b => { TwoWay(b); b.NotifyOnValidationError = true; });
+                Bind(box, FrameworkElement.TagProperty, model, "Child", b => { TwoWay(b); b.NotifyOnValidationError = true; b.ValidatesOnExceptions = true; });
                 box.Tag = "not a model";
+                Verify.IsTrue(Validation.GetHasError(box));
                 VerifyThrows(() => box.Tag = invalidChild);
                 VerifyErrors(box, "child");
             });
