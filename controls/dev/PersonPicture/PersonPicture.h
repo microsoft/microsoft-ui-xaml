@@ -83,6 +83,7 @@ private:
     void OnImageFailed(const winrt::IInspectable& sender, const winrt::ExceptionRoutedEventArgs& args);
     void OnSvgImageOpened(const winrt::SvgImageSource& sender, const winrt::SvgImageSourceOpenedEventArgs& args);
     void OnSvgImageOpenFailed(const winrt::SvgImageSource& sender, const winrt::SvgImageSourceFailedEventArgs& args);
+    void OnImageUriSourceChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args);
 
     // Helper functions
     void LoadImageAsync(
@@ -145,7 +146,7 @@ private:
     winrt::BitmapImage::ImageFailed_revoker m_bitmapImageFailedRevoker{};
     winrt::SvgImageSource::Opened_revoker m_svgImageOpenedRevoker{};
     winrt::SvgImageSource::OpenFailed_revoker m_svgImageOpenFailedRevoker{};
+    PropertyChanged_revoker m_imageUriSourceChangedRevoker{};
     bool m_isImageLoaded{ false };
-    bool m_hasImageFailed{ false };
 
 };
