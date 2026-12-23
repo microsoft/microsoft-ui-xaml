@@ -484,6 +484,52 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     }#>
 <#+                 }#>
 <#+             }#>
+<#+             var guardedTwoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.NeedsTwoWayReentrancyGuard).ToList(); #>
+<#+             if (guardedTwoWayBindAssignments.Any()) #>
+<#+             {#>
+
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public T TargetValue;
+            }
+<#+                 if (guardedTwoWayBindAssignments.Any(NeedsTwoWayObjectEqualityHelper)) #>
+<#+                 {#>
+
+            private static bool AreTwoWayTargetValuesEqual(object left, object right)
+            {
+                if (global::System.Object.ReferenceEquals(left, right))
+                {
+                    return true;
+                }
+                if (left == null || right == null)
+                {
+                    return false;
+                }
+                if (left is string || left.GetType().IsValueType)
+                {
+                    return left.Equals(right);
+                }
+                return false;
+            }
+<#+                 }#>
+
+            // Fields for two-way binding target update state.
+<#+                 foreach (BindAssignment ba in guardedTwoWayBindAssignments)#>
+<#+                 {#>
+            private TwoWayTargetUpdateState<<#=ba.MemberType#>> <#=ba.TwoWayStateFieldName#>;
+<#+                 }#>
+<#+                 var numberedSteps = bindUniverse.BindPathSteps.Values.Where(step => NeedsUpdateNumber(step, bindUniverse)).ToList();#>
+<#+                 if (numberedSteps.Any())#>
+<#+                 {#>
+
+            // Number of the latest update of each path. Setting a target can start a newer update of the same path, and the rest of the older one is skipped then.
+<#+                 }#>
+<#+                 foreach (BindPathStep bindStep in numberedSteps)#>
+<#+                 {#>
+            private int updateNumber_<#=bindStep.CodeName#>;
+<#+                 }#>
+<#+             }#>
 
 <#+             if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
             private global::System.Collections.Generic.Queue<global::System.Action> UnloadableBindingSourcesToUpdate = new global::System.Collections.Generic.Queue<global::System.Action>();
@@ -1103,6 +1149,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             {#>
             private void Update_<#=bindStep.CodeName#>(<#=GetUpdateParams(bindStep)#>)
             {
+<#+                 // The function of a function step is only queued here. It is called and numbered later.#>
+<#+                 BindPathStep numberedStep = !(bindStep is FunctionStep) && NeedsUpdateNumber(bindStep, bindUniverse) ? bindStep : null;#>
+<#+                 Output_StartUpdate(numberedStep, true);#>
 <#+                 if (bindStep.UpdateNeedsBindingsVariable || (bindStep is RootStep && bindUniverse.ElementRootStep != null)) { #>
                 <#=bindUniverse.BindingsClassName#> bindings = this;
 <#+                 }#>
@@ -1110,13 +1159,13 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                 {#>
                 this.bindingsTracking.UpdateChildListeners_<#=bindStep.CodeName#>(obj);
 <#+                 }#>
-<#+                 Output_Update_Steps(bindStep.ValueType.IsNullable, "this", bindStep.Children, true, "phase");#>
+<#+                 Output_Update_Steps(bindStep.ValueType.IsNullable, "this", bindStep.Children, true, "phase", numberedStep);#>
 <#+                 // Dependents are function bindings: a null value is a valid argument, not an unresolved path.#>
-<#+                 Output_Update_Steps(false, "this", bindStep.Dependents, false, "phase");#>
+<#+                 Output_Update_Steps(false, "this", bindStep.Dependents, false, "phase", numberedStep);#>
 <#+                 foreach (int distinctPhase in bindStep.DistinctPhases)#>
 <#+                 {#>
-<#+                     Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false);#>
-<#+                     Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false);#>
+<#+                     Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false, numberedStep);#>
+<#+                     Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false, numberedStep);#>
 <#+                 }#>
 <#+                 if (bindStep is RootStep) { #>
 <#+                     Output_Update_Steps(false, "this", bindUniverse.BindPathSteps.Values.Where(s => s.Parent is StaticRootStep), false, "phase");#>
@@ -1138,17 +1187,19 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
             private void UpdateFallback_<#=bindStep.CodeName#>(int phase)
             {
-<#+                     foreach (BindPathStep childStep in bindStep.Children.Concat(bindStep.Dependents))#>
+<#+                     BindPathStep numberedStep = NeedsUpdateNumber(bindStep, bindUniverse) ? bindStep : null;#>
+<#+                     var stepsWithFallback = bindStep.Children.Concat(bindStep.Dependents).Where(s => s.BindStatus.HasFlag(BindStatus.HasFallbackValue)).ToList();#>
+<#+                     Output_StartUpdate(numberedStep, stepsWithFallback.Any(s => s.IsTrackingSource) || bindStep.BindAssignments.Any(ba => ba.IsTrackingSource && ba.BindStatus.HasFlag(BindStatus.HasFallbackValue)));#>
+<#+                     PushIndent();#>
+<#+                     foreach (BindPathStep childStep in stepsWithFallback)#>
 <#+                     {#>
-<#+                         if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue))#>
-<#+                         {#>
-                this.UpdateFallback_<#=childStep.CodeName#>(phase);
-<#+                         }#>
+<#+                         Output_Visit(numberedStep, childStep, "phase", Indent.None, () => Output_FallbackCall("this", childStep, "phase"));#>
 <#+                     }#>
+<#+                     PopIndent();#>
 <#+                     foreach (int distinctPhase in bindStep.DistinctPhases) #>
 <#+                     {#>
-<#+                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, true, bindStep);#>
-<#+                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, false, bindStep);#>
+<#+                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, true, bindStep, numberedStep);#>
+<#+                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, false, bindStep, numberedStep);#>
 <#+                     }#>
             }
 <#+                 }#>
@@ -1156,6 +1207,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             // UpdateTwoWay generators #>
 <#+             foreach (var ba in bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget)) { #>
 <#+                 Output_UpdateTwoWay(ba); #>
+<#+                 if (ba.NeedsTwoWayReentrancyGuard) { #>
+<#+                     Output_SetTwoWay(ba); #>
+<#+                 } #>
 <#+             } #>
 
 <#+         if (ProjectInfo.IsInputValidationEnabled) {#>
@@ -1214,7 +1268,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                         if (global::System.String.IsNullOrEmpty(propName))
                         {
 <#+                         PushIndent(Indent.ThreeTabs);#>
-<#+                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");#>
+<#+                         Output_Update_TrackingSteps(step, bindUniverse);#>
 <#+                         PopIndent();#>
                         }
                         else
@@ -1261,7 +1315,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     if (bindings != null)
                     {
                         <#=step.ValueType#> obj = sender as <#=step.ValueType#>;
-<#+                     Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");#>
+<#+                     Output_Update_TrackingSteps(step, bindUniverse);#>
 <#+                     if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED);
 <#+                     }#>
@@ -1277,7 +1331,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     if (bindings != null)
                     {
                         <#=step.ValueType#> obj = sender as <#=step.ValueType#>;
-<#+                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");#>
+<#+                         Output_Update_TrackingSteps(step, bindUniverse);#>
 <#+                         if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED);
 <#+                         }#>
@@ -1293,7 +1347,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     if (bindings != null)
                     {
                         <#=step.ValueType#> obj = sender as <#=step.ValueType#>;
-<#+                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");#>
+<#+                         Output_Update_TrackingSteps(step, bindUniverse);#>
 <#+                         if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED);
 <#+                         }#>
@@ -1473,7 +1527,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 var bindingObj = this.TryGetBindingObject();
                 if (bindingObj != null)
                 {
-                    bindingObj.UpdateTwoWay_<#=element.ConnectionId#>_<#=ba.MemberName#>();
+                    bindingObj.<#=ba.UpdateTwoWayMethodName#>();
                 }
             }<#=ba.NeedsLostFocusForTwoWay ? ";" : ");" #>
 <#+         Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.None); #>
@@ -1481,12 +1535,46 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
         }
 <#+ } #>
 
+<#+ private bool NeedsTwoWayObjectEqualityHelper(BindAssignment ba)#>
+<#+ {#>
+<#+     if (ba.MemberType.UnderlyingType.IsValueType || ba.MemberType.IsString())#>
+<#+     {#>
+<#+         return false;#>
+<#+     }#>
+<#+     string fullName = ba.MemberType.UnderlyingType.FullName;#>
+<#+     return ba.MemberType.IsObject() || ba.MemberType.UnderlyingType.IsInterface || fullName == "System.ValueType" || fullName == "System.Enum";#>
+<#+ }#>
+
+<#+ private string GetTwoWayEqualityExpression(BindAssignment ba, string currentExpr, string targetExpr)#>
+<#+ {#>
+<#+     if (ba.MemberType.UnderlyingType.IsValueType || ba.MemberType.IsString())#>
+<#+     {#>
+<#+         return $"global::System.Collections.Generic.EqualityComparer<{ba.MemberType.CSharpName()}>.Default.Equals({currentExpr}, {targetExpr})";#>
+<#+     }#>
+<#+     if (NeedsTwoWayObjectEqualityHelper(ba))#>
+<#+     {#>
+<#+         return $"AreTwoWayTargetValuesEqual({currentExpr}, {targetExpr})";#>
+<#+     }#>
+<#+     return $"global::System.Object.ReferenceEquals({currentExpr}, {targetExpr})";#>
+<#+ }#>
+
 <#+ private void Output_UpdateTwoWay(BindAssignment ba)#>
 <#+ {#>
-            private void UpdateTwoWay_<#=ba.ConnectionIdElement.ConnectionId#>_<#=ba.MemberName#>()
+            private void <#=ba.UpdateTwoWayMethodName#>()
             {
                 if (this.initialized)
                 {
+<#+             if (ba.NeedsTwoWayReentrancyGuard) { #>
+                    if (this.<#=ba.TwoWayStateFieldName#>.Depth > 0)
+                    {
+                        var currentTargetValue = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba).CSharpName()#>;
+                        if (<#=GetTwoWayEqualityExpression(ba, "currentTargetValue", $"this.{ba.TwoWayStateFieldName}.TargetValue")#>)
+                        {
+                            return;
+                        }
+                        this.<#=ba.TwoWayStateFieldName#>.TargetValue = currentTargetValue;
+                    }
+<#+             } #>
 <#+             MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+             if (bindBackStep != null)#>
 <#+             {#>
@@ -1498,6 +1586,44 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             {#>
 <#+                 Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);#>
 <#+             }#>
+                }
+            }
+<#+ } #>
+
+<#+ private void Output_SetTwoWay(BindAssignment ba)#>
+<#+ {#>
+            private void <#=ba.SetTwoWayMethodName#>(<#=ba.MemberTargetType#> targetObj, <#=ba.MemberType#> targetValue)
+            {
+<#+     if (ba.MemberType.IsNullable) { #>
+<#+         if (ba.BindStatus.HasFlag(BindStatus.HasTargetNullValue)) { #>
+                if (targetValue == null)
+                {
+                    targetValue = <#= ba.MemberType.IsString() ? ba.TargetNullValueExpression.CSharpName() : ba.MemberType.GetStringToThing(ba.TargetNullValueExpression, false).CSharpName() #>;
+                }
+<#+         } else if (!ba.IsAttachable && ba.MemberType.IsString()) { #>
+                if (targetValue == null)
+                {
+                    targetValue = global::System.String.Empty;
+                }
+<#+         } #>
+<#+     } #>
+                this.<#=ba.TwoWayStateFieldName#>.TargetValue = targetValue;
+                this.<#=ba.TwoWayStateFieldName#>.Depth++;
+                try
+                {
+<#+     if (ba.MemberType.IsNullable) { #>
+                    XamlBindingSetters.Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue, null);
+<#+     } else { #>
+                    XamlBindingSetters.Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue);
+<#+     } #>
+                }
+                finally
+                {
+                    this.<#=ba.TwoWayStateFieldName#>.Depth--;
+                    if (this.<#=ba.TwoWayStateFieldName#>.Depth == 0)
+                    {
+                        this.<#=ba.TwoWayStateFieldName#>.TargetValue = default(<#=ba.MemberType#>);
+                    }
                 }
             }
 <#+ } #>
@@ -1677,7 +1803,60 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             }
 <#+     }#>
 
-<#+ private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult)#>
+<#+ private void Output_StartUpdate(BindPathStep numberedStep, bool isNumberUsed)#>
+<#+ {#>
+<#+     if (numberedStep != null && isNumberUsed)#>
+<#+     {#>
+                int updateNumber = ++this.updateNumber_<#=numberedStep.CodeName#>;
+<#+     }#>
+<#+     else if (numberedStep != null)#>
+<#+     {#>
+                ++this.updateNumber_<#=numberedStep.CodeName#>;
+<#+     }#>
+<#+ }#>
+
+<#+ // Writes an action of an update, which is skipped if a newer update of the same path has started in the meantime.#>
+<#+ private void Output_UnlessOutdated(BindPathStep numberedStep, Indent indent, Action output, bool goesOnInitially = false, string context = "this")#>
+<#+ {#>
+<#+     if (numberedStep == null)#>
+<#+     {#>
+<#+         output();#>
+<#+         return;#>
+<#+     }#>
+<#+     PushIndent(indent);#>
+            if (<#=goesOnInitially ? "phase != DATA_CHANGED || " : ""#>updateNumber == <#=context#>.updateNumber_<#=numberedStep.CodeName#>)
+            {
+<#+     PopIndent();#>
+<#+     PushIndent();#>
+<#+     output();#>
+<#+     PopIndent();#>
+<#+     PushIndent(indent);#>
+            }
+<#+     PopIndent();#>
+<#+ }#>
+
+<#+ private void Output_Visit(BindPathStep numberedStep, BindPathStep next, string phaseParam, Indent indent, Action outputCall, string context = "this")#>
+<#+ {#>
+<#+     bool goesOnInitially = phaseParam == "phase" && GoesOnInitially(numberedStep, next);#>
+<#+     Output_UnlessOutdated(GetStepToCheck(numberedStep, next.IsTrackingSource), indent, outputCall, goesOnInitially, context);#>
+<#+ }#>
+
+<#+ private void Output_Update_TrackingSteps(BindPathStep step, BindUniverse bindUniverse)#>
+<#+ {#>
+<#+     BindPathStep numberedStep = step.TrackingSteps.Any() && NeedsUpdateNumber(step, bindUniverse) ? step : null;#>
+<#+     if (numberedStep != null)#>
+<#+     {#>
+                int updateNumber = bindings.updateNumber_<#=step.CodeName#>;
+<#+     }#>
+<#+     Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, KnownStrings.DataChanged, numberedStep);#>
+<#+ }#>
+
+<#+ private void Output_FallbackCall(string context, BindPathStep step, string phaseParam)#>
+<#+ {#>
+            <#=context#>.UpdateFallback_<#=step.CodeName#>(<#=phaseParam#>);
+<#+ }#>
+
+<#+ private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult, BindPathStep numberedStep)#>
 <#+ {#>
 <#+     var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking select ba;#>
 <#+     if (matchingBindAssignments.Count() > 0)#>
@@ -1688,14 +1867,14 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         PushIndent();#>
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
-<#+             Output_Binding_SetValue(bindAssignment, isFunctionResult);#>
+<#+             Output_UnlessOutdated(GetStepToCheck(numberedStep, isTracking), Indent.OneTab, () => Output_Binding_SetValue(bindAssignment, isFunctionResult));#>
 <#+         }#>
 <#+         PopIndent();#>
                 }
 <#+     }#>
 <#+ }#>
 
-<#+ private void Output_Binding_Phased_Fallback_SetValue(int phase, bool isTracking, BindPathStep bindStep)#>
+<#+ private void Output_Binding_Phased_Fallback_SetValue(int phase, bool isTracking, BindPathStep bindStep, BindPathStep numberedStep)#>
 <#+ {#>
 <#+     var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking && ba.BindStatus.HasFlag(BindStatus.HasFallbackValue) select ba;#>
 <#+     if (matchingBindAssignments.Count() > 0)#>
@@ -1706,7 +1885,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         PushIndent();#>
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
-<#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CSharpName(), true);#>
+<#+             Output_UnlessOutdated(GetStepToCheck(numberedStep, isTracking), Indent.OneTab, () => Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CSharpName(), true));#>
 <#+         }#>
 <#+         PopIndent();#>
                 }
@@ -1774,6 +1953,33 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     this.DisconnectUnloadedObject(<#=element.ConnectionId#>);
 <#+             }#>
                 }
+<#+         } else if (bindAssignment.NeedsTwoWayReentrancyGuard) { #>
+<#+             if (element.IsWeakRef) { #>
+                {
+                    var targetObj = <#=objRef#>;
+                    if (targetObj != null)
+                    {
+                        this.<#=bindAssignment.SetTwoWayMethodName#>(targetObj, <#=value#>);
+                    }
+                }
+<#+             } else { #>
+<#+                 if (element.NeedsNullCheckBeforeSetValue) { #>
+                if (<#=objRef#> != null)
+                {
+<#+                     PushIndent();#>
+<#+                 }#>
+                this.<#=bindAssignment.SetTwoWayMethodName#>(<#=objRef#>, <#=value#>);
+<#+                 if (element.NeedsNullCheckBeforeSetValue) { #>
+<#+                     PopIndent();#>
+                }
+<#+                     if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
+                else
+                {
+                    this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
+                }
+<#+                     }#>
+<#+                 }#>
+<#+             }#>
 <#+         } else { #>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
                 if (<#=objRef#> != null)
@@ -1825,7 +2031,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+     }#>
 <#+ }#>
 
-<#+ private void Output_Update_Steps(bool checkForNull, string context, IEnumerable<BindPathStep> steps, bool checkPhaseCondition, string phaseParam)#>
+<#+ private void Output_Update_Steps(bool checkForNull, string context, IEnumerable<BindPathStep> steps, bool checkPhaseCondition, string phaseParam, BindPathStep numberedStep = null)#>
 <#+ {#>
 <#+     if (steps.Count() > 0) #>
 <#+     {#>
@@ -1838,7 +2044,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         }#>
 <#+         List<BindPathStep> stepsWithFallback = new List<BindPathStep>();#>
 <#+         string lastCondition = null;#>
-<#+         foreach (BindPathStep childStep in steps.Where(step => step.IsIncludedInUpdate).OrderBy(step => step.PhaseList, StringComparer.Ordinal))#>
+<#+         foreach (BindPathStep childStep in GetVisitedSteps(steps))#>
 <#+         {#>
 <#+             if(checkPhaseCondition)#>
 <#+             {#>
@@ -1854,7 +2060,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             {
 <#+                 }#>
 <#+                 PushIndent();#>
-<#+                 Output_UpdateCall(context, childStep, phaseParam);#>
+<#+                 Output_Visit(numberedStep, childStep, phaseParam, Indent.None, () => Output_UpdateCall(context, childStep, phaseParam), context);#>
 <#+                 PopIndent();#>
 <#+             }#>
 <#+             else#>
@@ -1864,7 +2070,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             }
 <#+                 }#>
 <#+                 lastCondition = null;#>
-<#+                 Output_UpdateCall(context, childStep, phaseParam);#>
+<#+                 Output_Visit(numberedStep, childStep, phaseParam, Indent.None, () => Output_UpdateCall(context, childStep, phaseParam), context);#>
 <#+             }#>
 <#+             if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue))#>
 <#+             {#>
@@ -1888,12 +2094,14 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     {#>
             if (<#=GetPhaseCondition(childStep)#>)
             {
-                <#=context#>.UpdateFallback_<#=childStep.CodeName#>(<#=phaseParam#>);
+<#+                         PushIndent();#>
+<#+                         Output_Visit(numberedStep, childStep, phaseParam, Indent.None, () => Output_FallbackCall(context, childStep, phaseParam), context);#>
+<#+                         PopIndent();#>
             }
 <#+                     }#>
 <#+                     else#>
 <#+                     {#>
-            <#=context#>.UpdateFallback_<#=childStep.CodeName#>(<#=phaseParam#>);
+<#+                         Output_Visit(numberedStep, childStep, phaseParam, Indent.None, () => Output_FallbackCall(context, childStep, phaseParam), context);#>
 <#+                     }#>
 <#+                 }#>
         }
@@ -1989,6 +2197,8 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
             private void Invoke_<#=functionStep.CodeName#>(int phase)
             {
+<#+         BindPathStep numberedStep = NeedsUpdateNumber(functionStep, bindUniverse) ? functionStep : null;#>
+<#+         Output_StartUpdate(numberedStep, true);#>
 <#+         foreach (var param in functionStep.Parameters.OrderBy(p => p.HasTryGetValue)) {#>
 <#+             if (param.HasTryGetValue && functionStep.RequiresSafeParameterRetrieval) {#>
                 <#=param.AssignmentType#> <#=param.Name#>;
@@ -2004,8 +2214,8 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         }#>
                 <#=functionStep.ValueType#> result = <#= instanceStep == null ? functionStep.CodeGen().PathExpression : functionStep.CodeGen().InstanceCallExpression(KnownStrings.FunctionInstanceName) #>;
 <#+         foreach (int distinctPhase in functionStep.DistinctPhases) {#>
-<#+             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true);#>
-<#+             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true);#>
+<#+             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true, numberedStep);#>
+<#+             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true, numberedStep);#>
 <#+         }#>
             }
 <#+     }#>
