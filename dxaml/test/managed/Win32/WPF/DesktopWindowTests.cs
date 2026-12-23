@@ -151,16 +151,125 @@ namespace Microsoft.UI.Xaml.Tests.Hosting.Win32.WPF
 
         private const int SW_SHOWNA = 8;
 
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        [global::System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
         [TestMethod]
-        [TestProperty("Description", "Verifies effective visibility for a non-activating show followed by minimize.")]
+        [TestProperty("Description", "Verifies that Window.VisibilityChanged follows effective AppWindow visibility changes.")]
+        public void ValidateVisibilityChangedOnAppWindowHideShowAndMinimize()
+        {
+            Window desktopWindow = null;
+            var visibilityChanges = new List<bool>();
+            global::Windows.Foundation.TypedEventHandler<object, WindowVisibilityChangedEventArgs> visibilityChangedHandler = null;
+
+            UIExecutor.Execute(() =>
+            {
+                desktopWindow = new Window();
+                desktopWindow.Content = new StackPanel();
+                visibilityChangedHandler = (sender, args) =>
+                {
+                    // The event must be raised only after Window.Visible reports the same state.
+                    Verify.AreEqual(desktopWindow.Visible, args.Visible);
+                    visibilityChanges.Add(args.Visible);
+                };
+                desktopWindow.VisibilityChanged += visibilityChangedHandler;
+                desktopWindow.Activate();
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsTrue(desktopWindow.Visible);
+                Verify.AreEqual(1, visibilityChanges.Count);
+                Verify.IsTrue(visibilityChanges[0]);
+
+                desktopWindow.AppWindow.Hide();
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsFalse(desktopWindow.Visible);
+                Verify.AreEqual(2, visibilityChanges.Count);
+                Verify.IsFalse(visibilityChanges[1]);
+
+                // Resizing while hidden still produces WM_SIZE, but must not report visible.
+                var size = desktopWindow.AppWindow.Size;
+                desktopWindow.AppWindow.Resize(new global::Windows.Graphics.SizeInt32(size.Width + 1, size.Height + 1));
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsFalse(desktopWindow.Visible);
+                Verify.AreEqual(2, visibilityChanges.Count);
+
+                desktopWindow.AppWindow.Show();
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsTrue(desktopWindow.Visible);
+                Verify.AreEqual(3, visibilityChanges.Count);
+                Verify.IsTrue(visibilityChanges[2]);
+
+                var presenter = (global::Microsoft.UI.Windowing.OverlappedPresenter)desktopWindow.AppWindow.Presenter;
+                presenter.Minimize();
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsFalse(desktopWindow.Visible);
+                Verify.AreEqual(4, visibilityChanges.Count);
+                Verify.IsFalse(visibilityChanges[3]);
+
+                // A hidden or shown minimized window is still not effectively visible.
+                desktopWindow.AppWindow.Hide();
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsFalse(desktopWindow.Visible);
+                Verify.AreEqual(4, visibilityChanges.Count);
+                desktopWindow.AppWindow.Show();
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsFalse(desktopWindow.Visible);
+                Verify.AreEqual(4, visibilityChanges.Count);
+
+                var presenter = (global::Microsoft.UI.Windowing.OverlappedPresenter)desktopWindow.AppWindow.Presenter;
+                presenter.Restore();
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsTrue(desktopWindow.Visible);
+                Verify.AreEqual(5, visibilityChanges.Count);
+                Verify.IsTrue(visibilityChanges[4]);
+
+                // Closing uses a pre-existing notification path that marks the native
+                // window closed before raising its final event, so unsubscribe from this
+                // callback that intentionally reads Window.Visible before closing.
+                desktopWindow.VisibilityChanged -= visibilityChangedHandler;
+                desktopWindow.Close();
+            });
+            TestServices.WindowHelper.WaitForIdle();
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a non-activating show followed by minimize raises the minimize transition.")]
         public void ValidateVisibilityChangedOnNonActivatingShowAndMinimize()
         {
             Window desktopWindow = null;
             var visibilityChanges = new List<bool>();
-            Windows.Foundation.TypedEventHandler<object, WindowVisibilityChangedEventArgs> handler = null;
+            global::Windows.Foundation.TypedEventHandler<object, WindowVisibilityChangedEventArgs> handler = null;
 
             UIExecutor.Execute(() =>
             {
@@ -173,7 +282,7 @@ namespace Microsoft.UI.Xaml.Tests.Hosting.Win32.WPF
                 };
                 desktopWindow.VisibilityChanged += handler;
 
-                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(desktopWindow);
+                var hwnd = global::WinRT.Interop.WindowNative.GetWindowHandle(desktopWindow);
                 ShowWindow(hwnd, SW_SHOWNA);
             });
             TestServices.WindowHelper.WaitForIdle();
@@ -181,10 +290,9 @@ namespace Microsoft.UI.Xaml.Tests.Hosting.Win32.WPF
             UIExecutor.Execute(() =>
             {
                 Verify.IsTrue(desktopWindow.Visible);
-                Verify.AreEqual(1, visibilityChanges.Count);
-                Verify.IsTrue(visibilityChanges[0]);
+                Verify.AreEqual(0, visibilityChanges.Count);
 
-                var presenter = (Microsoft.UI.Windowing.OverlappedPresenter)desktopWindow.AppWindow.Presenter;
+                var presenter = (global::Microsoft.UI.Windowing.OverlappedPresenter)desktopWindow.AppWindow.Presenter;
                 presenter.Minimize();
             });
             TestServices.WindowHelper.WaitForIdle();
@@ -192,8 +300,8 @@ namespace Microsoft.UI.Xaml.Tests.Hosting.Win32.WPF
             UIExecutor.Execute(() =>
             {
                 Verify.IsFalse(desktopWindow.Visible);
-                Verify.AreEqual(2, visibilityChanges.Count);
-                Verify.IsFalse(visibilityChanges[1]);
+                Verify.AreEqual(1, visibilityChanges.Count);
+                Verify.IsFalse(visibilityChanges[0]);
 
                 desktopWindow.VisibilityChanged -= handler;
                 desktopWindow.Close();

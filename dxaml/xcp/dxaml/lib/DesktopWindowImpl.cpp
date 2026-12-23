@@ -2008,6 +2008,15 @@ _Check_return_ HRESULT DesktopWindowImpl::UpdateWindowVisibility()
         return S_OK;
     }
 
+    // Applying a saved PlacementId can briefly show and hide the HWND while
+    // Win32 restores its placement. Those are intermediate native states, not
+    // application-visible transitions. Suppress them until initial placement
+    // has settled; the final show/activate path publishes the effective state.
+    if (m_placementState == PlacementState::ApplyingInitialPlacement)
+    {
+        return S_OK;
+    }
+
     // Match Window.Visible exactly: a minimized window is not effectively
     // visible even if its native WS_VISIBLE bit remains set.
     const BOOLEAN isVisible = !::IsIconic(m_hwnd.get()) && ::IsWindowVisible(m_hwnd.get());
