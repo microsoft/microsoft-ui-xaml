@@ -8,10 +8,11 @@ proposal (tracked in the internal ADO deliverable). The runtime is:
 - **ADO pipelines** (`build/AgentStaging/*.yml`, registered under `\AgentStaging`): scheduled validation,
   sync, promotion, monitor and probe jobs. They call `python -m agentstaging <command>`.
 - **GitHub workflows** (`.github/workflows/staging-*.yml`): per-PR intake checks on PRs into staging.
-- **GitHub identity**: either the optional Gatekeeper GitHub App (check runs, webhook commands) or, like main's pipelines, a bot PAT (`STAGING_GITHUB_PAT`, as `WinUI-MirrorGitHubIssues` uses `GITHUB_PAT`) with the existing GitHub service connection for pushes. With a PAT, results are commit statuses (`action_required` is reported as failure, "Action required: ...") and slash commands are read by polling comments every 10 minutes (`process-requests`).
+- **GitHub identity**: the Gatekeeper GitHub App (preferred: short-lived installation tokens, check runs, webhook commands) or, until it exists, the GitHub service connection the pipelines check out with. No bot PAT is used. Without the App, results are commit statuses (`action_required` is reported as failure, "Action required: ...") and slash commands are read by polling comments every 10 minutes (`process-requests`).
 - **State** (`agentstaging.store`): Azure Table Storage in production, `FileStore` in tests and dry runs.
 - **Cortex** (gim-home/winui-cortex): `winui-pr-review` (primary and verifier runs) and the Agency
-  culprit-ranking workflow.
+  culprit-ranking workflow. Checked out read-only through `AgentStaging-Cortex` (Contents: read on that repository
+  only; see [admin-setup.md](admin-setup.md#agentstaging-cortex)).
 
 Existing pipelines, templates, Helix scripts and workflows are never modified (hard requirement).
 

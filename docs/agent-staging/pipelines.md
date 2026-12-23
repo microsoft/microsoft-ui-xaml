@@ -196,13 +196,16 @@ Contributor on the staging storage account (WI-10).
 
 `Get-GatekeeperToken.ps1` picks the first configured credential:
 
-1. **Gatekeeper GitHub App** (`GATEKEEPER_APP_ID`, `GATEKEEPER_PRIVATE_KEY`): check runs and webhooks.
-2. **Bot PAT** (`STAGING_GITHUB_PAT`).
-3. **GitHub service connection (default)**: the GitHub service connection the `\AgentStaging` pipelines are
+1. **Gatekeeper GitHub App** (`GATEKEEPER_APP_ID`, `GATEKEEPER_PRIVATE_KEY`, preferred): short-lived installation
+   tokens, check runs and webhooks.
+2. **GitHub service connection**: the GitHub service connection the `\AgentStaging` pipelines are
    registered on (chosen at registration, not in YAML). Jobs that write to GitHub check
    out with `persistCredentials: true`, and the script reads the connection's token from the checkout's git config,
    the same credential `WinUI-SyncValidationBranch` pushes with. Results are commit statuses; slash commands are
-   polled. Actions appear as the connection's account.
+   polled. Actions appear as the connection's account. The connection must not be backed by a personal access
+   token (see [admin-setup.md](admin-setup.md#github-credentials)).
+
+There is no bot PAT fallback (`STAGING_GITHUB_PAT` is not read).
 
 Authorize the service connection for each `\AgentStaging` pipeline on its first run (or "Grant access permission
 to all pipelines" on the connection). Jobs that don't write to GitHub (Validation plan, Probe, ShadowBvt) set

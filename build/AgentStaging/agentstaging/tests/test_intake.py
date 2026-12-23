@@ -1,11 +1,17 @@
+import json
 from pathlib import Path
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from agentstaging import cli, clients  # noqa: E402
 from agentstaging.intake import evaluate_intake  # noqa: E402
 from agentstaging.models import PipelineState  # noqa: E402
+
+CHECKED_IN_POLICY = json.loads((Path(__file__).resolve().parents[4] / ".github/agent-staging/agent-review-policy.json")
+                               .read_text(encoding="utf-8"))
 
 POLICY = {
     "stagingBranch": "staging/agentic_signoff",
@@ -16,6 +22,7 @@ POLICY = {
         "globs": ["**/*Crypto*", "dxaml/xcp/components/parser/**"],
         "textPatterns": ["CVE-\\d{4}-\\d+", "MSRC", "\\bsecurity\\b"],
     },
+    "infrastructureOnly": CHECKED_IN_POLICY["infrastructureOnly"],
 }
 
 
@@ -27,6 +34,7 @@ def make_pr(files=None, labels=("agent-authored",), **overrides):
         "authorAllowlisted": True, "headSha": "abc",
     }
     pr.update(overrides)
+    pr.setdefault("changedFiles", len(pr["files"]))
     return pr
 
 
@@ -90,9 +98,48 @@ class IntakeTests(unittest.TestCase):
         many = self.run_intake(make_pr([file(f"f{i}.cpp") for i in range(4)]))
         self.assertIn("4 files", many.summary)
 
-    def test_build_and_workflow_paths_need_no_human(self):
-        verdict = self.run_intake(make_pr([file("build\\AzurePipelines\\x.yml"), file(".github/workflows/y.yml")]))
+    def test_approved_infrastructure_only_pr_passes(self):
+        verdict = self.run_intake(make_pr([file("build\\AgentStaging\\agentstaging\\intake.py"),
+                                           file(".github/workflows/staging-intake-policy.yml"),
+                                           file(".github/agent-staging/agent-review-policy.json")]))
         self.assertEqual(verdict.conclusion, "success")
+        self.assertEqual(self.run_intake(make_pr([file("docs/agent-staging/admin-setup.md")])).conclusion, "success")
+
+    def test_infrastructure_pr_with_non_approved_files_fails(self):
+        cases = [
+            [file("build/AgentStaging/agentstaging/intake.py"), file("dxaml/xcp/core/a.cpp")],
+            [file("docs/agent-staging/README.md"), file("controls/dev/NumberBox/NumberBox.cpp")],
+            [file("build/WinUI-PR.yml")],
+            [file("build\\AzurePipelinesTemplates\\x.yml"), file(".github/workflows/y.yml")],
+            [file("dxaml/xcp/core/a.cpp"), file("Build.cmd")],
+            [file("dxaml/xcp/core/a.cpp"), file(".github/workflows/staging-docs.yml")],
+        ]
+        for files in cases:
+            verdict = self.run_intake(make_pr(files))
+            self.assertEqual(verdict.conclusion, "failure", files)
+            self.assertIn("only approved infrastructure files", verdict.summary)
+
+    def test_rename_out_of_infrastructure_counts_both_paths(self):
+        moved = dict(file("dxaml/xcp/core/a.ps1"), previousPath="build/PipelineScripts/a.ps1", status="renamed")
+        verdict = self.run_intake(make_pr([moved]))
+        self.assertEqual(verdict.conclusion, "failure")
+        self.assertIn("build/PipelineScripts/a.ps1", verdict.summary)
+
+    def test_product_only_pr_is_not_infrastructure(self):
+        verdict = self.run_intake(make_pr([file("dxaml/xcp/core/a.cpp"), file("test/bvt/bvt-manifest.json")]))
+        self.assertEqual(verdict.conclusion, "success")
+
+    def test_missing_infrastructure_policy_fails_closed(self):
+        policy = {k: v for k, v in POLICY.items() if k != "infrastructureOnly"}
+        verdict = evaluate_intake(make_pr(), policy, PipelineState(), [])
+        self.assertEqual(verdict.conclusion, "failure")
+        self.assertIn("fails closed", verdict.summary)
+
+    def test_incomplete_or_unreadable_file_list_fails_closed(self):
+        for overrides in ({"changedFiles": 3001}, {"changedFiles": None}, {"filesError": "502 Bad Gateway"}):
+            verdict = self.run_intake(make_pr(**overrides))
+            self.assertEqual(verdict.conclusion, "failure", overrides)
+            self.assertIn("fails closed", verdict.summary)
 
     def test_security_sensitive_needs_signoff_label(self):
         for pr in (make_pr([file("dxaml/xcp/core/CryptoHelper.cpp")]),
@@ -156,6 +203,39 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(verdict.conclusion, "failure")
         for text in ("not a repository member", "Banned words", "security-signoff"):
             self.assertIn(text, verdict.summary)
+
+
+class IntakeCommandTests(unittest.TestCase):
+    def run_command(self, list_files, changed_files=1):
+        event = {"pull_request": {
+            "number": 7, "title": "Fix", "body": "", "labels": [], "user": {"login": "dev"},
+            "author_association": "MEMBER", "changed_files": changed_files,
+            "base": {"ref": "staging/agentic_signoff"},
+            "head": {"ref": "user/dev/x", "sha": "abc", "repo": {"full_name": "o/r"}},
+        }}
+        args = mock.Mock(event="event.json", repo="o/r")
+        summaries = []
+        with mock.patch.object(cli, "_read_json", return_value=event), \
+                mock.patch.object(clients.GitHub, "list_pr_files", side_effect=list_files), \
+                mock.patch.object(cli, "_summary", side_effect=summaries.append), \
+                mock.patch.object(cli.config, "load_policy", return_value=CHECKED_IN_POLICY), \
+                mock.patch.dict("os.environ", {"STAGING_INTAKE_ENABLED": "true", "STAGING_FROZEN": "false"}):
+            code = cli.cmd_intake(args)
+        return code, summaries[-1]
+
+    def test_complete_file_list_passes(self):
+        code, _ = self.run_command(lambda number: [{"filename": "dxaml/xcp/core/a.cpp", "additions": 1}])
+        self.assertEqual(code, 0)
+
+    def test_api_error_or_truncated_list_fails_closed(self):
+        def boom(number):
+            raise clients.ClientError(502, "Bad Gateway", "files")
+
+        for list_files, changed in ((boom, 1), (lambda number: [{"filename": "a.cpp"}], 3001),
+                                    (lambda number: [{"unexpected": True}], 1)):
+            code, summary = self.run_command(list_files, changed)
+            self.assertEqual(code, 1)
+            self.assertIn("fails closed", summary)
 
 
 if __name__ == "__main__":

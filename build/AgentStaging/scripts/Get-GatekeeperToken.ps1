@@ -1,11 +1,12 @@
 <#
 .SYNOPSIS
     Provides the GitHub token for staging automation, in order of preference:
-    1. a WinUI Gatekeeper App installation token (GATEKEEPER_APP_ID + GATEKEEPER_PRIVATE_KEY);
-    2. a bot PAT in STAGING_GITHUB_PAT;
-    3. the GitHub service connection the pipeline checks out with: with `persistCredentials: true`, the agent stores
-       the connection's OAuth token in the repository's git config, the same credential main's
+    1. a WinUI Gatekeeper App installation token (GATEKEEPER_APP_ID + GATEKEEPER_PRIVATE_KEY), short-lived and
+       scoped to microsoft/microsoft-ui-xaml;
+    2. the GitHub service connection the pipeline checks out with: with `persistCredentials: true`, the agent stores
+       the connection's token in the repository's git config, the same credential main's
        WinUI-SyncValidationBranch pushes with.
+    Bot PATs are not accepted.
 
 .DESCRIPTION
     Signs an RS256 JWT with the App private key (PEM), exchanges it for an installation token scoped to
@@ -19,7 +20,6 @@
 param(
     [string] $AppId = '',
     [string] $PrivateKeyPem = '',
-    [string] $FallbackToken = $env:STAGING_GITHUB_PAT,
     [string] $RepositoryPath = $(if ($env:BUILD_SOURCESDIRECTORY) { $env:BUILD_SOURCESDIRECTORY } else { '.' }),
     [string] $Owner = 'microsoft',
     [string] $Repo = 'microsoft-ui-xaml',
@@ -77,22 +77,17 @@ function Get-ServiceConnectionToken([string] $path) {
 }
 
 if (-not (Test-Configured $AppId) -or -not (Test-Configured $PrivateKeyPem)) {
-    if (Test-Configured $FallbackToken) {
-        Write-Host 'Gatekeeper App not configured; using STAGING_GITHUB_PAT.'
+    $serviceConnectionToken = Get-ServiceConnectionToken $RepositoryPath
+    if (-not $serviceConnectionToken) {
+        throw ('No GitHub credential: configure the Gatekeeper App, or check out with ' +
+               'persistCredentials: true on a GitHub service connection with write access.')
     }
-    else {
-        $FallbackToken = Get-ServiceConnectionToken $RepositoryPath
-        if (-not $FallbackToken) {
-            throw ('No GitHub credential: configure the Gatekeeper App, STAGING_GITHUB_PAT, or check out with ' +
-                   'persistCredentials: true on a GitHub service connection with write access.')
-        }
-        Write-Host 'Using the GitHub service connection credential from the checkout.'
-    }
+    Write-Host 'Gatekeeper App not configured; using the GitHub service connection credential from the checkout.'
     if ($SetPipelineVariable) {
-        Write-Host "##vso[task.setvariable variable=GATEKEEPER_TOKEN;issecret=true]$FallbackToken"
+        Write-Host "##vso[task.setvariable variable=GATEKEEPER_TOKEN;issecret=true]$serviceConnectionToken"
     }
     else {
-        $FallbackToken
+        $serviceConnectionToken
     }
     return
 }

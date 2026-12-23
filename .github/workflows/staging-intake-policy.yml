@@ -1,4 +1,6 @@
 # Intake policy for PRs into the agentic staging branch (WI-20). Required check on the staging ruleset.
+# Includes the infrastructure-only rule (infrastructureOnly in .github/agent-staging/agent-review-policy.json) and
+# fails closed when the PR's changed-file list cannot be read completely.
 # Kill switch and freeze come from repository variables that the staging controller maintains:
 #   STAGING_INTAKE_ENABLED (default "true"), STAGING_FROZEN (default "false"),
 #   STAGING_AUTHOR_ALLOWLIST (comma-separated GitHub logins allowed to open agent PRs).
