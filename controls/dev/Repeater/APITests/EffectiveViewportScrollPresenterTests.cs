@@ -1837,10 +1837,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             const string tenSteps = "in ten steps to the end";
             const string farAwayWithoutEnd = "far away and back without an end";
             var threePositions = new[] { -40.0, 40.0, 0.0 };
+            var fourPositions = new[] { -20.0, 40.0, -40.0, 0.0 };
+            var samePositionTwice = new[] { -60.0, -60.0, 60.0, 20.0, 0.0 };
             var getOrigin = new Dictionary<string, Func<int, double, double>>
             {
                 ["back to 0 after two measures"] = (measure, windowTop) => measure <= 2 ? -40.0 : 0.0,
                 ["three positions without an end"] = (measure, windowTop) => threePositions[(measure - 1) % threePositions.Length],
+                ["four positions without an end"] = (measure, windowTop) => fourPositions[(measure - 1) % fourPositions.Length],
+                ["the same position twice without an end"] = (measure, windowTop) => samePositionTwice[(measure - 1) % samePositionTwice.Length],
                 ["depends on the first realized item"] = (measure, windowTop) => windowTop >= -10.0 ? -40.0 : 0.0,
                 [tenSteps] = (measure, windowTop) => Math.Max(measure * end / 10.0, end),
                 ["far away and back to 0 after two measures"] = (measure, windowTop) => measure <= 2 ? farAway : 0.0,

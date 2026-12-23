@@ -24,7 +24,7 @@ constexpr float PendingViewportShiftTolerance = 1.0f;
 // Number of times the layout origin may change its direction in one layout sequence without the scroller following it. After
 // that the sequence is treated as a cycle, even if no shift undoes the one before it exactly. An origin that moves in one
 // direction gets to its end, no matter how many measures that takes.
-constexpr int MaximumShiftDirectionChangeCount = 8;
+constexpr int MaximumOriginDirectionChangeCount = 8;
 
 // How large the realization window may get, compared to its normal size, when it also keeps the items of the last window.
 constexpr float MaximumMergedWindowScale = 4.0f;
@@ -312,6 +312,9 @@ void ViewportManager::SetLayoutExtent(const winrt::Rect& layoutExtent)
     TraceFieldsDbg();
 #endif // DBG
 
+    // Count here, because a shift can be replaced by the next measure before a callback handles it.
+    CountOriginDirectionChange(winrt::Point{ layoutExtent.X - m_layoutExtent.X, layoutExtent.Y - m_layoutExtent.Y });
+
     const float expectedViewportShiftX = m_expectedViewportShift.X + m_layoutExtent.X - layoutExtent.X;
     const float expectedViewportShiftY = m_expectedViewportShift.Y + m_layoutExtent.Y - layoutExtent.Y;
 
@@ -432,10 +435,13 @@ void ViewportManager::ResetUnshiftableShift()
     }
 }
 
-void ViewportManager::ResetLastUnfulfilledViewportShift()
+void ViewportManager::ResetLastUnfulfilledViewportShift(bool isLayoutSequenceOver)
 {
     m_lastUnshiftableShiftContribution = {};
-    ResetLayoutCycleDetection();
+    if (isLayoutSequenceOver)
+    {
+        ResetLayoutCycleDetection();
+    }
     if (m_lastUnfulfilledViewportShift.X != 0.0f || m_lastUnfulfilledViewportShift.Y != 0.0f)
     {
         ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
@@ -448,8 +454,8 @@ void ViewportManager::ResetLastUnfulfilledViewportShift()
 
 void ViewportManager::ResetLayoutCycleDetection()
 {
-    m_lastShift = {};
-    m_shiftDirectionChangeCount = 0;
+    m_lastOriginMove = {};
+    m_originDirectionChangeCount = 0;
     m_isEndingLayoutCycle = false;
 }
 
@@ -638,8 +644,7 @@ void ViewportManager::OnOwnerArranged()
         // Reset m_unshiftableShift per axis & trigger measure path. This situation arises for example
         // when the first item in a collection is removed and the layout origin is increased.
         DropUnshiftableShift(resetX, resetY);
-        if (((resetX && !isReversedX) || (resetY && !isReversedY)) &&
-            !(m_isEndingLayoutCycle && IsVisibleWindowRealized()))
+        if (((resetX && !isReversedX) || (resetY && !isReversedY)) && NeedsMeasureAfterShift(true /*isNewShift*/))
         {
             TryInvalidateMeasure();
             resetAny = true;
@@ -652,8 +657,15 @@ void ViewportManager::OnOwnerArranged()
     // history across staggered alternating cycles like (40,0) -> (0,40) -> (-40,0) -> (0,-40).
     if (!resetAny && m_pendingViewportShift == winrt::Point{})
     {
-        ResetLastUnfulfilledViewportShift();
-        m_lastUnshiftableShiftContribution = {};
+        // A viewport event in this layout pass drops m_unshiftableShift and asks for another measure, which belongs to the same layout
+        // sequence. So keep the number of direction changes until LayoutUpdated then. Otherwise a cycle in which the origin stays at one
+        // position for two measures never ends.
+        const bool isLayoutSequenceOver = m_unshiftableShift == winrt::Point{};
+        ResetLastUnfulfilledViewportShift(isLayoutSequenceOver);
+        if (!isLayoutSequenceOver && !m_layoutUpdatedRevoker)
+        {
+            m_layoutUpdatedRevoker = m_owner->LayoutUpdated(winrt::auto_revoke, { this, &ViewportManager::OnLayoutUpdated });
+        }
     }
 
     if (!m_managingViewportDisabled)
@@ -772,7 +784,7 @@ void ViewportManager::OnLayoutUpdated(winrt::IInspectable const& sender, winrt::
             SetUnshiftableShift(nextUnshiftableX, nextUnshiftableY);
         }
 
-        if (NeedsMeasureAfterShift(winrt::Point{ pendingX, pendingY }, xNeedsMeasure || yNeedsMeasure))
+        if (NeedsMeasureAfterShift(xNeedsMeasure || yNeedsMeasure))
         {
             ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
                 GetLayoutId().data(), L"Layout Updated with pending shift - invalidating measure",
@@ -788,6 +800,11 @@ void ViewportManager::OnLayoutUpdated(winrt::IInspectable const& sender, winrt::
             // history so a later independent origin change at the same viewport is not suppressed.
             ResetLastUnfulfilledViewportShift();
         }
+    }
+    else
+    {
+        // OnOwnerArranged only waited for the end of the layout pass.
+        ResetLastUnfulfilledViewportShift();
     }
 }
 
@@ -1149,7 +1166,7 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
         }
 
         ResetPendingViewportShift();
-        if (NeedsMeasureAfterShift(winrt::Point{ xShifted ? 0.0f : pendingX, yShifted ? 0.0f : pendingY }, xNeedsMeasure || yNeedsMeasure))
+        if (NeedsMeasureAfterShift(xNeedsMeasure || yNeedsMeasure))
         {
             invalidateMeasure = true;
         }
@@ -1178,7 +1195,10 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
                 m_lastUnfulfilledViewportShift.Y = 0.0f;
             }
         }
-        invalidateMeasure = true;
+        if (NeedsMeasureAfterShift(true /*isNewShift*/))
+        {
+            invalidateMeasure = true;
+        }
     }
 
     if (!invalidateMeasure && !invalidatedMeasure)
@@ -1292,27 +1312,33 @@ bool ViewportManager::UpdateViewport(winrt::Rect const& effectiveViewport)
     return false;
 }
 
-// Returns True when the layout has to be measured again after a shift that the scroller did not make.
-// isNewShift is False when the shift only undoes the one before it.
-bool ViewportManager::NeedsMeasureAfterShift(const winrt::Point& shift, bool isNewShift)
+// Counts how often the layout origin changes its direction in the current layout sequence. The count starts again when the
+// viewport moves, so it only grows while the scroller does not follow.
+void ViewportManager::CountOriginDirectionChange(const winrt::Point& originMove)
 {
-    const auto changesDirection = [](float shiftOnAxis, float& lastShiftOnAxis)
+    const auto changesDirection = [](float move, float& lastMove)
     {
-        const bool isOpposite = (shiftOnAxis > 0.0f && lastShiftOnAxis < 0.0f) || (shiftOnAxis < 0.0f && lastShiftOnAxis > 0.0f);
-        if (shiftOnAxis != 0.0f)
+        if (std::abs(move) <= PendingViewportShiftTolerance)
         {
-            lastShiftOnAxis = shiftOnAxis;
+            return false;
         }
+        const bool isOpposite = lastMove != 0.0f && (move > 0.0f) != (lastMove > 0.0f);
+        lastMove = move;
         return isOpposite;
     };
-    const bool xChangesDirection = changesDirection(shift.X, m_lastShift.X);
-    const bool yChangesDirection = changesDirection(shift.Y, m_lastShift.Y);
+    const bool xChangesDirection = changesDirection(originMove.X, m_lastOriginMove.X);
+    const bool yChangesDirection = changesDirection(originMove.Y, m_lastOriginMove.Y);
     if (xChangesDirection || yChangesDirection)
     {
-        m_shiftDirectionChangeCount++;
+        m_originDirectionChangeCount++;
     }
+}
 
-    if (isNewShift && !m_isEndingLayoutCycle && m_shiftDirectionChangeCount <= MaximumShiftDirectionChangeCount)
+// Returns True when the layout has to be measured again because the scroller did not make a shift.
+// isNewShift is False when the shift only undoes the one before it.
+bool ViewportManager::NeedsMeasureAfterShift(bool isNewShift)
+{
+    if (isNewShift && !m_isEndingLayoutCycle && m_originDirectionChangeCount <= MaximumOriginDirectionChangeCount)
     {
         return true;
     }
@@ -1324,7 +1350,7 @@ bool ViewportManager::NeedsMeasureAfterShift(const winrt::Point& shift, bool isN
     const auto [dropX, dropY] = CanDropUnshiftableShift();
     DropUnshiftableShift(dropX, dropY);
 
-    if (IsVisibleWindowRealized() || m_shiftDirectionChangeCount > MaximumShiftDirectionChangeCount * 2)
+    if (IsVisibleWindowRealized() || m_originDirectionChangeCount > MaximumOriginDirectionChangeCount * 2)
     {
         return false;
     }
