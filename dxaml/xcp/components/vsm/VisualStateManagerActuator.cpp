@@ -57,25 +57,6 @@ _Check_return_ HRESULT VisualStateManagerActuator::ChangeVisualState(_In_ int gr
     if (useTransitions)
     {
         IFC_RETURN(m_dataSource->TryGetOrCreateTransition(startIndex, endIndex, &transition));
-
-        // AttemptStartStoryboard skips a non-essential transition storyboard to its end when animations are disabled.
-        // One that never ends (see CTimeline::ComputeEffectiveDuration) can't be skipped, so do without the transition.
-        if (transition && transition->m_pStoryboard && !transition->m_pStoryboard->m_fIsEssential
-            && !m_dataSource->IsAnimationEnabled())
-        {
-            DirectUI::DurationType durationType;
-            float duration;
-            transition->m_pStoryboard->GetNaturalDuration(&durationType, &duration);
-
-            const auto& repeatBehavior = transition->m_pStoryboard->m_repeatBehavior->Value();
-            const bool neverEnds = (durationType == DirectUI::DurationType::Forever)
-                ? repeatBehavior.GetRepeatBehaviorType() != DirectUI::RepeatBehaviorType::Duration && repeatBehavior.GetCount() > 0
-                : repeatBehavior.GetRepeatBehaviorType() == DirectUI::RepeatBehaviorType::Forever && duration > 0;
-            if (neverEnds)
-            {
-                transition.reset();
-            }
-        }
     }
 
     // Store away all the currently active storyboards in case we're going to be creating a dynamic storyboard
@@ -120,6 +101,28 @@ _Check_return_ HRESULT VisualStateManagerActuator::ChangeVisualState(_In_ int gr
     auto transitionCleanupGuard = wil::scope_exit([&] { if (transition) {
             m_dataSource->RemoveActiveTransition(groupIndex, transition.get()); }
     });
+
+    // AttemptStartStoryboard skips a non-essential transition storyboard to its end when animations are disabled.
+    // One that never ends (see CTimeline::ComputeEffectiveDuration) can't be skipped, so do without the transition.
+    // Bindings on the storyboard get their values when the transition is added above.
+    if (transition && transition->m_pStoryboard && !transition->m_pStoryboard->m_fIsEssential
+        && !m_dataSource->IsAnimationEnabled())
+    {
+        DirectUI::DurationType durationType;
+        float duration;
+        transition->m_pStoryboard->GetNaturalDuration(&durationType, &duration);
+
+        const auto& repeatBehavior = transition->m_pStoryboard->m_repeatBehavior->Value();
+        const bool neverEnds = (durationType == DirectUI::DurationType::Forever)
+            ? repeatBehavior.GetRepeatBehaviorType() != DirectUI::RepeatBehaviorType::Duration && repeatBehavior.GetCount() > 0
+            : repeatBehavior.GetRepeatBehaviorType() == DirectUI::RepeatBehaviorType::Forever && duration > 0;
+        if (neverEnds)
+        {
+            m_dataSource->RemoveActiveTransition(groupIndex, transition.get());
+            transition.reset();
+        }
+    }
+
     if (transition && transition->m_pStoryboard)
     {
         m_dataSource->AddActiveStoryboard(groupIndex, xref_ptr<CStoryboard>(transition->m_pStoryboard), VisualStateGroupContext::StoryboardType::Transition);
