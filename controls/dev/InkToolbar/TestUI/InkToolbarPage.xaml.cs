@@ -3,21 +3,72 @@
 
 using System;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 
 namespace MUXControlsTestApp
 {
     // Harness page for the InkToolbar interaction tests. The selectors and toggles let the
     // tests exercise InitialControls, Orientation, ButtonFlyoutPlacement, ruler and stencil
-    // state, and observe the active tool without needing any product code changes.
+    // state, and observe the active tool without needing any product code changes. It also
+    // reports which stencil dropdown item last received PointerEntered (the items mark the
+    // event handled, so it is observed with handledEventsToo).
     [TopLevelTestPage(Name = "InkToolbar")]
     public sealed partial class InkToolbarPage : TestPage
     {
+        private readonly PointerEventHandler _stencilItemPointerEnteredHandler;
+        private Panel _hookedStencilItemsPanel;
+
         public InkToolbarPage()
         {
             this.InitializeComponent();
+            _stencilItemPointerEnteredHandler = OnStencilItemPointerEntered;
             TestInkToolbar.ActiveToolChanged += OnActiveToolChanged;
-            Loaded += (s, e) => UpdateActiveToolText();
+            Loaded += (s, e) =>
+            {
+                UpdateActiveToolText();
+                HookStencilFlyout();
+            };
+        }
+
+        private void HookStencilFlyout()
+        {
+            if (TestInkToolbar.GetMenuButton(InkToolbarMenuKind.Stencil) is InkToolbarStencilButton stencil &&
+                FlyoutBase.GetAttachedFlyout(stencil) is Flyout flyout)
+            {
+                flyout.Opened -= OnStencilFlyoutOpened;
+                flyout.Opened += OnStencilFlyoutOpened;
+            }
+        }
+
+        // The dropdown content is built when the stencil button applies its template, so hook its items on open.
+        private void OnStencilFlyoutOpened(object sender, object e)
+        {
+            if (sender is Flyout flyout && flyout.Content is Panel panel && panel != _hookedStencilItemsPanel)
+            {
+                if (_hookedStencilItemsPanel != null)
+                {
+                    foreach (UIElement item in _hookedStencilItemsPanel.Children)
+                    {
+                        item.RemoveHandler(UIElement.PointerEnteredEvent, _stencilItemPointerEnteredHandler);
+                    }
+                }
+                _hookedStencilItemsPanel = panel;
+                foreach (UIElement item in panel.Children)
+                {
+                    item.AddHandler(UIElement.PointerEnteredEvent, _stencilItemPointerEnteredHandler, true);
+                }
+            }
+        }
+
+        private void OnStencilItemPointerEntered(object sender, PointerRoutedEventArgs e)
+        {
+            if (sender is DependencyObject item)
+            {
+                LastPointerEnteredStencilItemText.Text = AutomationProperties.GetAutomationId(item);
+            }
         }
 
         private void InitialControlsSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)

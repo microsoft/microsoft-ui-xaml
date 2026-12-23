@@ -227,7 +227,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_ARE_EQUAL(1u, static_cast<unsigned>(sizes->size()));
                 if (minHeight > 0)
                 {
-                    VERIFY_ARE_EQUAL(minHeight, actual);
+                    // Layout rounding can move the height by up to half a physical pixel at non-integral display scales.
+                    VERIFY_IS_LESS_THAN(std::abs(actual - minHeight), 0.5);
                 }
                 else
                 {

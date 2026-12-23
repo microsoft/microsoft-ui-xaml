@@ -831,8 +831,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         // An app may keep a ruler button it supplied after its InkToolbar is gone. When the toolbar is released the
         // ruler must be left as an ordinary toggle button: clicking it still checks and unchecks it and no longer
-        // reaches the released toolbar. Releasing the toolbar is best effort (it depends on the garbage collector), so
-        // the test only logs whether it happened; the toggle checks hold either way.
+        // reaches the released toolbar. Releasing the toolbar is best effort (it depends on the garbage collector):
+        // the toggle checks hold either way, but a run in which the toolbar stays alive does not exercise the
+        // released-toolbar path, so it is reported as skipped (inconclusive) rather than passed.
         [TestMethod]
         public void InkToolbarAppRulerButtonOutlivingItsToolbarStillToggles()
         {
@@ -853,11 +854,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
                 IdleSynchronizer.Wait();
             }
-            if (toolbarReference.IsAlive)
-            {
-                Log.Warning("The InkToolbar was not collected, so this run clicks the ruler of a live toolbar and does not exercise the released-toolbar path.");
-            }
-            else
+            bool toolbarReleased = !toolbarReference.IsAlive;
+            if (toolbarReleased)
             {
                 Log.Comment("The InkToolbar wrapper was collected before the ruler is clicked.");
             }
@@ -874,6 +872,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() => Verify.AreEqual(false, ruler.IsChecked, "The ruler should stay unchecked once pending work ran."));
+
+            if (!toolbarReleased)
+            {
+                Log.Result(TestResult.Skipped, "Inconclusive: the InkToolbar was not collected, so this run clicked the ruler of a live toolbar and did not exercise the released-toolbar path.");
+            }
         }
 
         // Kept out of line so that no local of the calling test keeps the toolbar alive.

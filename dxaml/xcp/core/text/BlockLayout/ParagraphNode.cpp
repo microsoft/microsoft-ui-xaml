@@ -218,13 +218,16 @@ _Check_return_ HRESULT ParagraphNode::IsAtInsertionPosition(
     else
     {
         // Line has clusters, we need to format it and do a more detailed check.
+        // Caret insertion positions do not depend on visual trimming, and LsTextLine rejects
+        // GetNextCaretCharacterHit/GetPreviousCaretCharacterHit on collapsed lines, so reformat
+        // locally without trimming when the line is missing or collapsed.
         pTextLine = lineMetrics.Line;
 
-        if (pTextLine == NULL)
+        if (pTextLine == NULL || pTextLine->HasCollapsed())
         {
             IFC(FormatLineAtIndex(
                     lineIndex,
-                    BlockLayoutHelpers::GetTextTrimming(m_pBlockLayoutEngine->GetOwner()),
+                    DirectUI::TextTrimming::None,
                     lineMetrics.Rect.Width,
                     &pTextFormatter,
                     &pParagraphProperties,
@@ -1406,6 +1409,7 @@ _Check_return_ HRESULT ParagraphNode::IsAtInsertionPositionInTextLine(
     ASSERT(lineStartIndex < lineEndIndex); // Empty line shouldn't have multi character cluster flag.
     ASSERT(lineStartIndex <= position &&
            position <= lineEndIndex);
+    ASSERT(!pTextLine->HasCollapsed());
 
     // Remove trailing newlines from consideration for insertion positions.
     lineEndIndex -= pTextLine->GetNewlineLength();

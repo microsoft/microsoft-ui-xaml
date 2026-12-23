@@ -181,6 +181,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls
             {
                 comboBox.PlaceholderForeground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Red);
             });
+            TestServices.WindowHelper.WaitForIdle();
 
             TestServices.Utilities.VerifyUIElementTree("FocusedAfterSetting");
 
@@ -193,6 +194,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls
             {
                 comboBox.IsEnabled = false;
             });
+            TestServices.WindowHelper.WaitForIdle();
 
             TestServices.Utilities.VerifyUIElementTree("Disabled");
 
@@ -200,6 +202,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls
             {
                 comboBox.PlaceholderForeground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Blue);
             });
+            TestServices.WindowHelper.WaitForIdle();
 
             TestServices.Utilities.VerifyUIElementTree("DisabledAfterSetting");
         }
@@ -242,6 +245,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls
             {
                 comboBox.PlaceholderForeground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Red);
             });
+            TestServices.WindowHelper.WaitForIdle();
 
             TestServices.Utilities.VerifyUIElementTree("FocusedAfterSetting");
 
@@ -254,6 +258,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls
             {
                 comboBox.IsEnabled = false;
             });
+            TestServices.WindowHelper.WaitForIdle();
 
             TestServices.Utilities.VerifyUIElementTree("Disabled");
 
@@ -261,6 +266,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls
             {
                 comboBox.PlaceholderForeground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Blue);
             });
+            TestServices.WindowHelper.WaitForIdle();
 
             TestServices.Utilities.VerifyUIElementTree("DisabledAfterSetting");
         }

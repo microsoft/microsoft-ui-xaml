@@ -97,7 +97,7 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj46;
 
             // Static fields for each binding's enabled/disabled state
-            private static bool isobj2RowDisabled = false;
+            private static bool isobj2Microsoft_UI_Xaml_Controls_Grid_RowDisabled = false;
             private static bool isobj3TextDisabled = false;
             private static bool isobj4TextDisabled = false;
             private static bool isobj5ValueDisabled = false;
@@ -150,7 +150,7 @@ namespace BindTestbed
             {
                 if (lineNumber == 27 && columnNumber == 37)
                 {
-                    isobj2RowDisabled = true;
+                    isobj2Microsoft_UI_Xaml_Controls_Grid_RowDisabled = true;
                 }
                 else if (lineNumber == 38 && columnNumber == 28)
                 {
@@ -546,7 +546,7 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // BasicTests.xaml line 27
-                    if (!isobj2RowDisabled)
+                    if (!isobj2Microsoft_UI_Xaml_Controls_Grid_RowDisabled)
                     {
                         XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Grid_Row(this.obj2, obj);
                     }

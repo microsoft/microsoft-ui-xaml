@@ -144,12 +144,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             return ready;
         }
 
-        // Access key "X" (set by the test page on the eraser): Alt down, X, Alt up.
+        // Access key "X" (set by the test page on the eraser): Alt down, X, Alt up. Alt is released even if a step
+        // throws (for example an idle-wait exception), so it is not left held during cleanup.
         private static void UseEraserAccessKey()
         {
-            KeyboardHelper.PressDownModifierKey(ModifierKey.Alt);
-            KeyboardHelper.PressKey(Key.x);
-            KeyboardHelper.ReleaseModifierKey(ModifierKey.Alt);
+            try
+            {
+                KeyboardHelper.PressDownModifierKey(ModifierKey.Alt);
+                KeyboardHelper.PressKey(Key.x);
+            }
+            finally
+            {
+                KeyboardHelper.ReleaseModifierKey(ModifierKey.Alt, waitForIdle: false);
+            }
             Wait.ForIdle();
         }
 

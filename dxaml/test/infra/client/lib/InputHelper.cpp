@@ -150,6 +150,7 @@ HRESULT InputHelper::TapAtPercent(_In_ xaml::IFrameworkElement* pElement, float 
 {
     COM_START_GROUP(L"InputHelper::TapAtPercent")
     {
+        EnsureInputReady();
         wf::Point elementCenter = GetElementPosition(pElement, fractionOfWidth, fractionOfHeight);
 
         LogThrow_IfFailed(TapOnPoint(elementCenter));
