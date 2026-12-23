@@ -2929,17 +2929,33 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        public void VerifyAddedItemSelectedByEarlierCollectionChangedHandlerIsSelected()
+        public void VerifyNewItemSelectedByEarlierCollectionChangedHandlerIsSelected()
         {
-            // The handler of the app is registered first, so it selects the new item before NavigationView and the selection model know it.
-            const string newItem = "New item";
-            const string otherItem = "Menu item 0";
+            foreach (bool isNavigationViewItem in new[] { false, true })
+            {
+                // With 3 items, the new one fits into the bar. With 10, it has to move there from the overflow menu.
+                VerifyNewItemSelectedByEarlierCollectionChangedHandler(isNavigationViewItem, itemCount: 3, replace: false);
+                VerifyNewItemSelectedByEarlierCollectionChangedHandler(isNavigationViewItem, itemCount: 10, replace: false);
+                VerifyNewItemSelectedByEarlierCollectionChangedHandler(isNavigationViewItem, itemCount: 10, replace: true);
+            }
+        }
+
+        // The handler of the app is registered first, so it selects the new item before NavigationView and the selection model know it.
+        // A NavigationViewItem is its own container, so its IsSelected is true before the selection model has it.
+        private void VerifyNewItemSelectedByEarlierCollectionChangedHandler(bool isNavigationViewItem, int itemCount, bool replace)
+        {
+            Log.Comment($"isNavigationViewItem={isNavigationViewItem}, itemCount={itemCount}, replace={replace}");
             NavigationView navView = null;
-            var items = new ObservableCollection<string>(Enumerable.Range(0, 10).Select(i => $"Menu item {i}"));
+            object newItem = null;
+            var items = new ObservableCollection<object>();
             var loaded = new ManualResetEvent(false);
 
             RunOnUIThread.Execute(() =>
             {
+                for (int i = 0; i < itemCount; i++)
+                {
+                    items.Add(CreateItem($"Menu item {i}"));
+                }
                 navView = new NavigationView
                 {
                     PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
@@ -2958,8 +2974,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.IsNull(navView.ContainerFromMenuItem(items[9]), "Precondition: the last item is in overflow.");
-                items.Add(newItem);
+                Verify.AreEqual(itemCount == 3, GetBarContainer(items[itemCount - 1]) != null, "Precondition: only 3 items fit into the bar.");
+                newItem = CreateItem("New item");
+                if (replace)
+                {
+                    items[itemCount - 1] = newItem;
+                }
+                else
+                {
+                    items.Add(newItem);
+                }
                 Content.UpdateLayout();
             });
             DrainLowPriorityDispatcherQueue();
@@ -2968,26 +2992,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Content.UpdateLayout();
                 Verify.AreEqual(newItem, navView.SelectedItem);
+                var newContainer = GetBarContainer(newItem);
+                Verify.IsNotNull(newContainer, "The new item must be in the bar.");
                 foreach (var item in items)
                 {
-                    if (navView.ContainerFromMenuItem(item) is NavigationViewItem container)
+                    if (GetBarContainer(item) is NavigationViewItem container)
                     {
-                        Verify.AreEqual(item == newItem, container.IsSelected, $"IsSelected of {item}.");
-                    }
-                    else
-                    {
-                        Verify.AreNotEqual(newItem, item, "The new item must be in the bar.");
+                        Verify.AreEqual(item == newItem, container.IsSelected, $"IsSelected of {container.Content}.");
                     }
                 }
 
-                // This moves the selection only if the selection model has the new item by now.
-                if (navView.ContainerFromMenuItem(otherItem) is NavigationViewItem otherContainer)
+                // This clears SelectedItem only if the selection model has the new item by now.
+                if (newContainer != null)
                 {
-                    otherContainer.IsSelected = true;
+                    newContainer.IsSelected = false;
                 }
-                Verify.AreEqual(otherItem, navView.SelectedItem);
-                Verify.AreEqual(false, (navView.ContainerFromMenuItem(newItem) as NavigationViewItem)?.IsSelected, "IsSelected of the new item after another one was selected.");
+                Verify.IsNull(navView.SelectedItem, "SelectedItem after the new item was deselected.");
             });
+
+            object CreateItem(string name) => isNavigationViewItem ? new NavigationViewItem { Content = name } : name;
+
+            NavigationViewItem GetBarContainer(object item)
+            {
+                var bar = VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost") as ItemsRepeater;
+                int index = bar.ItemsSourceView.IndexOf(item);
+                return index < 0 ? null : bar.TryGetElement(index) as NavigationViewItem;
+            }
         }
 
         [TestMethod]
