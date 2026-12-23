@@ -127,7 +127,9 @@ Three layers have to be transparent for this to work (see DesktopWindowImpl.cpp)
 | DWM, which ignores the GDI surface's alpha by default | `DwmEnableBlurBehindWindow`, with a region outside the window so that nothing is blurred |
 
 Without a border, the frame also has to go. We turn off DWM's frame rendering with `DWMWA_NCRENDERING_POLICY` and fill the
-non-client area with an alpha of 0 in `WM_NCPAINT`.
+non-client area with an alpha of 0 in `WM_NCPAINT`. On Windows 11 23H2, DWM doesn't reposition child windows when that policy
+changes on a visible window, so the content would be off by the size of the frame. We send each child window a frame change
+(`SWP_FRAMECHANGED`) to correct that.
 
 WinUI owns `DWMWA_NCRENDERING_POLICY` while a borderless window is transparent:
 * If the app turned DWM's frame rendering off beforehand, WinUI leaves the policy alone, and it's still off afterwards.

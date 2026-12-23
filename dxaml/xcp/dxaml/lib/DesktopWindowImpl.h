@@ -79,6 +79,7 @@ namespace DirectUI
         _Check_return_ HRESULT UpdateXamlIslandRootTransparency();
         _Check_return_ HRESULT SetDwmUsesWindowAlpha(bool enable);
         _Check_return_ HRESULT UpdateDwmFrameRendering();
+        void RefreshChildWindowPositions();
         bool TryPaintTransparentFrame();
 
         // Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop implementation
