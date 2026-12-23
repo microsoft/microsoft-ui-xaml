@@ -693,6 +693,33 @@ Cleanup:
     RRETURN(hr);
 }
 
+_Check_return_ HRESULT ToolTip::IsFullyClosed(_Out_ bool* isFullyClosed)
+{
+    *isFullyClosed = false;
+
+    BOOLEAN isOpen = FALSE;
+    IFC_RETURN(get_IsOpen(&isOpen));
+    if (isOpen || m_bClosing || m_pendingPopupOpenEventCount != 0)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<IPopup> spPopup;
+    IFC_RETURN(m_wrPopup.As(&spPopup));
+    if (spPopup)
+    {
+        BOOLEAN isPopupOpen = FALSE;
+        IFC_RETURN(spPopup->get_IsOpen(&isPopupOpen));
+        if (isPopupOpen)
+        {
+            return S_OK;
+        }
+    }
+
+    *isFullyClosed = true;
+    return S_OK;
+}
+
 _Check_return_ HRESULT ToolTip::GetTarget(_Outptr_result_maybenull_ IFrameworkElement** ppTarget)
 {
     HRESULT hr = S_OK;

@@ -575,6 +575,7 @@ ToolTipService::ConvertToToolTip(
 
         IFC(ctl::make<ToolTip>(&spNewToolTip));
 
+        spNewToolTip->m_isImplicitToolTip = true;
         IFC(spNewToolTip->put_Content(pObjectIn));
         spIToolTip = spNewToolTip;
     }
@@ -1671,19 +1672,138 @@ _Check_return_ HRESULT ToolTipService::OnToolTipChanged(
     if (SUCCEEDED(ctl::do_query_interface(spSenderAsFE, pSender)))
     {
         const bool isKeyboardAcceleratorToolTip = args.m_pDP->GetIndex() == KnownPropertyIndex::ToolTipService_KeyboardAcceleratorToolTip;
+
+        ctl::ComPtr<IInspectable> spToolTip;
+        IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pNewValue, /* pTargetType */ nullptr, &spToolTip));
+
+        if (!isKeyboardAcceleratorToolTip && IsBoxedString(spToolTip.Get()))
+        {
+            ctl::ComPtr<IInspectable> spOldToolTip;
+            IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pOldValue, /* pTargetType */ nullptr, &spOldToolTip));
+
+            bool updatedInPlace = false;
+            if (IsBoxedString(spOldToolTip.Get()))
+            {
+                IFC_RETURN(TryUpdateImplicitToolTipContent(pSender, spSenderAsFE.Get(), spToolTip.Get(), &updatedInPlace));
+            }
+            if (updatedInPlace)
+            {
+                return S_OK;
+            }
+        }
+
         if (!args.m_pOldValue->IsNullOrUnset())
         {
             IFC_RETURN(ToolTipService::UnregisterToolTip(pSender, spSenderAsFE.Get(), isKeyboardAcceleratorToolTip));
         }
 
-        ctl::ComPtr<IInspectable> spToolTip;
-        IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pNewValue, /* pTargetType */ nullptr, &spToolTip));
         if (spToolTip != nullptr)
         {
             IFC_RETURN(ToolTipService::RegisterToolTip(pSender, spSenderAsFE.Get(), spToolTip.Get(), isKeyboardAcceleratorToolTip));
         }
     }
 
+    return S_OK;
+}
+
+// Whether a ToolTipService.ToolTip value is a string, boxed by Xaml or by the app's language projection.
+bool ToolTipService::IsBoxedString(_In_opt_ IInspectable* value)
+{
+    if (auto propertyValue = ctl::query_interface_cast<wf::IPropertyValue>(value))
+    {
+        wf::PropertyType type = wf::PropertyType_Empty;
+        return SUCCEEDED(propertyValue->get_Type(&type)) && type == wf::PropertyType_String;
+    }
+
+    return ctl::query_interface_cast<wf::IReference<HSTRING>>(value) != nullptr;
+}
+
+// A string replacing a string, e.g. on a recycled list item, only changes the text of the ToolTip that
+// RegisterToolTip created for the old string. While that ToolTip is closed and the owner has no automatic ToolTip
+// interaction in progress, update its Content in place instead of unregistering it and registering a new ToolTip
+// with new input handlers.
+_Check_return_ HRESULT ToolTipService::TryUpdateImplicitToolTipContent(
+    _In_ xaml::IDependencyObject* pOwner,
+    _In_ xaml::IFrameworkElement* pContainer,
+    _In_ IInspectable* pNewContent,
+    _Out_ bool* pUpdated)
+{
+    *pUpdated = false;
+
+    ctl::ComPtr<IToolTip> spToolTipObject;
+    IFC_RETURN(ToolTipServiceFactory::GetToolTipObjectStatic(pOwner, &spToolTipObject));
+    if (!spToolTipObject)
+    {
+        return S_OK;
+    }
+
+    ToolTip* pToolTipNoRef = spToolTipObject.Cast<ToolTip>();
+    if (!pToolTipNoRef->m_isImplicitToolTip ||
+        !pToolTipNoRef->m_bInputEventsHookedUp)
+    {
+        return S_OK;
+    }
+
+    // Other content, such as a FrameworkElement that the ToolTip parents, keeps the existing path.
+    ctl::ComPtr<IInspectable> spCurrentContent;
+    IFC_RETURN(pToolTipNoRef->get_Content(&spCurrentContent));
+    if (!IsBoxedString(spCurrentContent.Get()))
+    {
+        return S_OK;
+    }
+
+    // Don't change what an open or closing ToolTip shows.
+    bool isFullyClosed = false;
+    IFC_RETURN(pToolTipNoRef->IsFullyClosed(&isFullyClosed));
+    if (!isFullyClosed)
+    {
+        return S_OK;
+    }
+
+    // The input handlers to keep were added to the container.
+    ctl::ComPtr<IFrameworkElement> spCurrentContainer;
+    IFC_RETURN(pToolTipNoRef->GetContainer(&spCurrentContainer));
+    if (!ctl::are_equal(spCurrentContainer.Get(), pContainer))
+    {
+        return S_OK;
+    }
+
+    // UnregisterToolTip would cancel an automatic ToolTip that is opening or open for this owner, or remove the
+    // owner from the nested owners, so leave those cases to it.
+    ToolTipServiceMetadata* pToolTipServiceMetadataNoRef = nullptr;
+    IFC_RETURN(DXamlCore::GetCurrent()->GetToolTipServiceMetadata(pToolTipServiceMetadataNoRef, false /*createIfNeeded*/));
+    if (pToolTipServiceMetadataNoRef)
+    {
+        if (pToolTipServiceMetadataNoRef->m_isAddingToNestedOwners ||
+            pToolTipServiceMetadataNoRef->m_isRemovingFromNestedOwners ||
+            pToolTipServiceMetadataNoRef->m_isPurgingInvalidNestedOwners ||
+            !pToolTipServiceMetadataNoRef->m_objectsToAdd.empty() ||
+            !pToolTipServiceMetadataNoRef->m_objectsToRemove.empty() ||
+            ctl::are_equal(pToolTipServiceMetadataNoRef->m_tpOwner.Get(), pOwner))
+        {
+            return S_OK;
+        }
+
+        if (pToolTipServiceMetadataNoRef->m_nestedOwners)
+        {
+            for (ctl::WeakRefPtr wrNestedOwner : *pToolTipServiceMetadataNoRef->m_nestedOwners)
+            {
+                ctl::ComPtr<xaml::IDependencyObject> spNestedOwner;
+                IFC_RETURN(wrNestedOwner.As(&spNestedOwner));
+                if (ctl::are_equal(spNestedOwner.Get(), pOwner))
+                {
+                    return S_OK;
+                }
+            }
+        }
+    }
+
+    IFC_RETURN(pToolTipNoRef->put_Content(pNewContent));
+
+    // RegisterToolTip would give a new ToolTip the container's current DataContext.
+    IFC_RETURN(pToolTipNoRef->SetContainer(pContainer));
+
+    *pUpdated = true;
     return S_OK;
 }
 
