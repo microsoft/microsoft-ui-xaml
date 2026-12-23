@@ -226,13 +226,29 @@ _Check_return_ HRESULT ModernCollectionBasePanel::GenerateContainerAtIndexImpl(_
                     // Check the queue Length
                     if (m_recycleQueue.size() >= QueueLengthBeforeFallback)
                     {
-                        // Lets recycle a container even if it does not have the right template
-                        spSuggestedContainer = std::move(m_recycleQueue.back()).AsOrNull<IUIElement>();
-                        m_recycleQueue.pop_back();
-                        ASSERT(GetElementIsGenerated(spSuggestedContainer));
-                        ASSERT(!GetElementIsHeader(spSuggestedContainer));
-                        IFC(spRecyclingContext->ConfigureSelectedContainer(spSuggestedContainer.Get()));
-                        IFC(spRecyclingContext->put_SelectedContainer(nullptr));
+                        // Lets recycle a container even if it does not have the right template, as long as
+                        // preparation replaces its ContentTemplate. A container that is the root of an item
+                        // template shows only that template's items, so it is never handed to another template,
+                        // and an item whose template root is a container gets a container from that template.
+                        if (!spContainerFromItemTemplate)
+                        {
+                            spSuggestedContainer = TakeContainerWithReplaceableTemplateFromQueue();
+                        }
+
+                        if (spSuggestedContainer)
+                        {
+                            ASSERT(GetElementIsGenerated(spSuggestedContainer));
+                            ASSERT(!GetElementIsHeader(spSuggestedContainer));
+                            IFC(spRecyclingContext->ConfigureSelectedContainer(spSuggestedContainer.Get()));
+                            IFC(spRecyclingContext->put_SelectedContainer(nullptr));
+                        }
+                        else
+                        {
+                            // The fallback used to bound the queue. Without it, drop a template root container
+                            // that this item cannot use, so a long run of items with other templates cannot grow
+                            // the queue without limit.
+                            IFC(DiscardIncompatibleTemplateRootContainer(spRecyclingContext.Get()));
+                        }
                     }
                 }
             }
@@ -2453,6 +2469,72 @@ _Check_return_ HRESULT ModernCollectionBasePanel::GetQueueLengthImpl(_Out_ UINT*
 {
     // returnValue has been verified in GetQueueLength
     *returnValue = m_recycleQueue.size();
+    return S_OK;
+}
+
+// Takes the most recently queued container that preparation fills through its ContentTemplate, so it can show an
+// item of any template. A container that is the root of an item template keeps that template's visuals and bindings,
+// so it is skipped.
+ctl::ComPtr<xaml::IUIElement> ModernCollectionBasePanel::TakeContainerWithReplaceableTemplateFromQueue()
+{
+    for (auto it = m_recycleQueue.rbegin(); it != m_recycleQueue.rend(); ++it)
+    {
+        auto container = it->AsOrNull<xaml::IUIElement>();
+        if (container && !IsTemplateRootContainer(container))
+        {
+            m_recycleQueue.erase(std::next(it).base());
+            return container;
+        }
+    }
+
+    return nullptr;
+}
+
+// Removes the oldest queued template root container that the recycling context cannot use from the queue and from
+// the panel's children. Containers still in the realized part of the children are left alone.
+_Check_return_ HRESULT ModernCollectionBasePanel::DiscardIncompatibleTemplateRootContainer(_In_ IContainerRecyclingContext* recyclingContext)
+{
+    ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spChildren;
+    IFC_RETURN(m_cacheManager.GetChildren(&spChildren));
+
+    for (auto it = m_recycleQueue.begin(); it != m_recycleQueue.end(); ++it)
+    {
+        auto container = it->AsOrNull<xaml::IUIElement>();
+        if (!container || !IsTemplateRootContainer(container))
+        {
+            continue;
+        }
+
+        BOOLEAN isCompatible = FALSE;
+        IFC_RETURN(recyclingContext->IsCompatible(container.Get(), &isCompatible));
+        if (isCompatible)
+        {
+            continue;
+        }
+
+        UINT index = 0;
+        boolean found = false;
+        IFC_RETURN(spChildren->IndexOf(container.Get(), &index, &found));
+        if (found && static_cast<INT32>(index) < m_containerManager.StartOfGarbageSection())
+        {
+            continue;
+        }
+
+        m_recycleQueue.erase(it);
+        if (found)
+        {
+            IFC_RETURN(spChildren->RemoveAt(index));
+        }
+
+        IFC_RETURN(m_tpUnloadedElements->IndexOf(container.Get(), &index, &found));
+        if (found)
+        {
+            IFC_RETURN(m_tpUnloadedElements->RemoveAt(index));
+        }
+
+        return S_OK;
+    }
+
     return S_OK;
 }
 

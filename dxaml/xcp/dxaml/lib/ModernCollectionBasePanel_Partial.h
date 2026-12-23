@@ -1151,6 +1151,12 @@ namespace DirectUI
         // Remove a container from queue. In most cases, it should be located at the end of it but we handle all cases
         _Check_return_ HRESULT RemoveFromQueue(_In_ xaml::IUIElement* pContainer, _In_ bool expectContainerToBePresent = true);
 
+        // Takes a queued container that is not the root of an item template (or null), for reuse with any template.
+        ctl::ComPtr<xaml::IUIElement> TakeContainerWithReplaceableTemplateFromQueue();
+
+        // Removes the oldest queued template root container the recycling context cannot use, bounding the queue.
+        _Check_return_ HRESULT DiscardIncompatibleTemplateRootContainer(_In_ IContainerRecyclingContext* recyclingContext);
+
         // Remove a header from the header recycle queue.
         _Check_return_ HRESULT RemoveFromHeaderRecycleQueue(_In_ xaml::IUIElement* pContainer, _Out_ BOOLEAN* wasInQueue);
 
@@ -2206,6 +2212,13 @@ namespace DirectUI
         static bool GetIsContainerFromTemplateRoot(_In_ const ctl::ComPtr<IUIElement>& spElement)
         {
             return spElement.Cast<UIElement>()->GetVirtualizationInformation()->GetIsContainerFromTemplateRoot();
+        }
+
+        // True when the container is the root of an item template, so it can only show items of that template.
+        static bool IsTemplateRootContainer(_In_ const ctl::ComPtr<IUIElement>& spElement)
+        {
+            auto virtualizationInformation = spElement.Cast<UIElement>()->GetVirtualizationInformation();
+            return virtualizationInformation && virtualizationInformation->GetIsContainerFromTemplateRoot();
         }
 
         _Check_return_ HRESULT RegisterSpecialElementSize(_In_ xaml_controls::ElementType type, _In_ INT index, _In_ wf::Size desiredSize)

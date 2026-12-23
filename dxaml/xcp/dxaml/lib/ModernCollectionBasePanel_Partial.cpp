@@ -1586,6 +1586,8 @@ _Check_return_ HRESULT ModernCollectionBasePanel::EnsureRecycleContainerCandidat
         INT32 foundPosition = -1;
         INT32 currentPosition = 0;
         INT32 fallbackPosition = -1;
+        // -1 until computed, then 1 when the target item's template root is its container.
+        INT32 targetTemplateRootIsContainer = -1;
 
         BOOL found = FALSE;
         BOOL areDisjoint = TRUE;
@@ -1663,10 +1665,25 @@ _Check_return_ HRESULT ModernCollectionBasePanel::EnsureRecycleContainerCandidat
                         }
                         else
                         {
-                            // Just store the current position in case we need to fallback to a container with a wrong template
-                            if (fallbackPosition == -1)
+                            // Just store the current position in case we need to fallback to a container with a wrong template.
+                            // Only a container that gets its ContentTemplate replaced can take another template: a template
+                            // root container keeps its template's visuals, and an item whose template root is a container
+                            // needs a container from that template.
+                            if (fallbackPosition == -1 && !IsTemplateRootContainer(spCandidate))
                             {
-                                fallbackPosition = currentPosition;
+                                if (targetTemplateRootIsContainer == -1)
+                                {
+                                    ctl::ComPtr<IInspectable> spTargetItem;
+                                    ctl::ComPtr<xaml::IUIElement> spTargetTemplateRoot;
+                                    IFC(m_cacheManager.GetItem(index, &spTargetItem));
+                                    IFC(GetRootOfItemTemplateAsContainer(spIHost, spTargetItem, true /* queryForInspecting */, spTargetTemplateRoot));
+                                    targetTemplateRootIsContainer = spTargetTemplateRoot ? 1 : 0;
+                                }
+
+                                if (targetTemplateRootIsContainer == 0)
+                                {
+                                    fallbackPosition = currentPosition;
+                                }
                             }
 
                             // And try next container
