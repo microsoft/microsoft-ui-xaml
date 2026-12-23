@@ -2,6 +2,19 @@ $scripts = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $writeLeg = Join-Path $scripts 'Write-LegResult.ps1'
 $setPlan = Join-Path $scripts 'Set-PlanOutputs.ps1'
 
+function Use-Env([hashtable]$vars, [scriptblock]$body)
+{
+    # Sets environment variables (a $null value removes one) for $body and restores them afterwards.
+    $saved = @{}
+    foreach ($name in $vars.Keys)
+    {
+        $saved[$name] = [Environment]::GetEnvironmentVariable($name)
+        [Environment]::SetEnvironmentVariable($name, $vars[$name])
+    }
+    try { . $body }
+    finally { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
+}
+
 Describe 'Set-PlanOutputs' {
     It 'turns test names and TAEF expressions into one OR query' {
         $out = & $setPlan -Selectors "A.B.C;@Name='*NumberBox*'" -NoOutput 6>$null
@@ -86,9 +99,73 @@ Describe 'Write-LegResult merge' {
         (Get-Content (Join-Path $out 'summary.json') -Raw | ConvertFrom-Json).result | Should Be 'pass'
         (Get-Content (Join-Path $out 'x64fre\leg.json') -Raw | ConvertFrom-Json).infraReason | Should Be ''
     }
+
+    It 'expects no tests on any architecture when another architecture or a check failed the Build stage' {
+        $in = Join-Path $TestDrive 'stage-in'
+        New-Fragment $in 'x64fre' 'build' @{ build = 'pass' }
+        New-Fragment $in 'arm64fre' 'build' @{ build = 'fail'; buildErrors = @(@{ arch = 'arm64fre'; file = 'a.cpp'; line = 1; message = 'error C2065' }) }
+        $out = Join-Path $TestDrive 'stage-out'
+        & $writeLeg -Kind merge -InputDir $in -OutDir $out -Archs 'x64fre,arm64fre' -TestArchs 'x64fre' 6>$null
+        (Get-Content (Join-Path $out 'summary.json') -Raw | ConvertFrom-Json).result | Should Be 'fail'
+        (Get-Content (Join-Path $out 'x64fre\leg.json') -Raw | ConvertFrom-Json).infraReason | Should Be ''
+
+        $in = Join-Path $TestDrive 'check-in'
+        New-Fragment $in 'x64fre' 'build' @{ build = 'pass' }
+        New-Fragment $in 'x64fre' 'check' @{ bvt = 'fail'; _field = 'bvt' }
+        $out = Join-Path $TestDrive 'check-out'
+        & $writeLeg -Kind merge -InputDir $in -OutDir $out -Archs 'x64fre' -TestArchs 'x64fre' 6>$null
+        (Get-Content (Join-Path $out 'x64fre\leg.json') -Raw | ConvertFrom-Json).infraReason | Should Be ''
+    }
+
+    Context 'job outcomes (-CheckJobOutcomes)' {
+        $in = Join-Path $TestDrive 'jobs-in'
+        New-Fragment $in 'x64fre' 'build' @{ build = 'pass' }
+        New-Fragment $in 'x64fre' 'bvt' @{ bvt = 'pass' } 5
+        $timelineEnv = @{ SYSTEM_ACCESSTOKEN = 'token'; SYSTEM_COLLECTIONURI = 'https://example.invalid/'; BUILD_BUILDID = '1' }
+
+        It 'fails an otherwise passing run when a job ended without passing, even without a fragment' {
+            Mock Invoke-RestMethod { [pscustomobject]@{ records = @(
+                        [pscustomobject]@{ type = 'Job'; name = 'RunDev_x64fre'; result = 'succeeded' },
+                        [pscustomobject]@{ type = 'Job'; name = 'RunDev_x64fre'; result = 'canceled' },
+                        [pscustomobject]@{ type = 'Task'; name = 'Run Tests'; result = 'failed' },
+                        [pscustomobject]@{ type = 'Job'; name = 'FinishJob' }) } }
+            $out = Join-Path $TestDrive 'jobs-out'
+            Use-Env $timelineEnv { & $writeLeg -Kind merge -InputDir $in -OutDir $out -Archs 'x64fre' -TestArchs 'x64fre' -CheckJobOutcomes 6>$null }
+            (Get-Content (Join-Path $out 'summary.json') -Raw | ConvertFrom-Json).result | Should Be 'fail'
+            (Get-Content (Join-Path $out 'x64fre\leg.json') -Raw | ConvertFrom-Json).infraReason | Should Be "job(s) ended without passing: 'RunDev_x64fre' (canceled)"
+        }
+
+        It 'passes when every job succeeded and fails closed when the timeline cannot be read' {
+            Mock Invoke-RestMethod { [pscustomobject]@{ records = @([pscustomobject]@{ type = 'Job'; name = 'RunDev_x64fre'; result = 'succeeded' }) } }
+            $out = Join-Path $TestDrive 'jobs-ok'
+            Use-Env $timelineEnv { & $writeLeg -Kind merge -InputDir $in -OutDir $out -Archs 'x64fre' -TestArchs 'x64fre' -CheckJobOutcomes 6>$null }
+            (Get-Content (Join-Path $out 'summary.json') -Raw | ConvertFrom-Json).result | Should Be 'pass'
+
+            $out = Join-Path $TestDrive 'jobs-notoken'
+            Use-Env @{ SYSTEM_ACCESSTOKEN = $null } { & $writeLeg -Kind merge -InputDir $in -OutDir $out -Archs 'x64fre' -TestArchs 'x64fre' -CheckJobOutcomes 6>$null }
+            (Get-Content (Join-Path $out 'summary.json') -Raw | ConvertFrom-Json).result | Should Be 'fail'
+            (Get-Content (Join-Path $out 'x64fre\leg.json') -Raw | ConvertFrom-Json).infraReason | Should Match 'could not check the job outcomes'
+        }
+    }
 }
 
 Describe 'Write-LegResult build job' {
+    It 'reads build errors when a sibling task record has no issues property' {
+        Mock Invoke-RestMethod { [pscustomobject]@{ records = @(
+                    [pscustomobject]@{ parentId = 'job-1'; type = 'Task'; name = 'Checkout' },
+                    [pscustomobject]@{ parentId = 'job-1'; type = 'Task'; name = 'Build'; issues = @(
+                            [pscustomobject]@{ type = 'warning'; message = 'w' },
+                            [pscustomobject]@{ type = 'error'; message = 'Unable to load the service index'; data = [pscustomobject]@{ sourcepath = 'a.cpp'; linenumber = '7' } }) }) } }
+        $vars = @{ SYSTEM_ACCESSTOKEN = 'token'; SYSTEM_COLLECTIONURI = 'https://example.invalid/'; BUILD_BUILDID = '1'; SYSTEM_JOBID = 'job-1' }
+        $out = Join-Path $TestDrive 'errors\leg.json'
+        Use-Env $vars { & $writeLeg -Kind build -Arch x64fre -JobStatus Failed -JobName BuildMUX -OutFile $out 6>$null }
+        $leg = Get-Content $out -Raw | ConvertFrom-Json
+        @($leg.buildErrors).Count | Should Be 1
+        $leg.buildErrors[0].message | Should Be 'Unable to load the service index'
+        $leg.buildErrors[0].file | Should Be 'a.cpp'
+        $leg.buildErrors[0].line | Should Be 7
+    }
+
     It 'reports a build job that failed before building as infra when STAGING_INFRA_REASON is set' {
         $out = Join-Path $TestDrive 'infra\leg.json'
         $env:STAGING_INFRA_REASON = 'could not switch to the probed commit'

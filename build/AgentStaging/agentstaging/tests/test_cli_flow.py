@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 import subprocess
@@ -265,6 +266,26 @@ class ValidationFlowTests(unittest.TestCase):
         after = {t: [k for k, _ in self.store.list(t)] for t in ("state", "incidents", "runs", "lkg")}
         self.assertEqual(before, after)
         self.assertEqual(self.state().consecutiveFailures, 0)
+
+    def test_shadow_bvt_plan_is_readable_by_validation_finish(self):
+        # WinUI-Staging-ShadowBvt.yml writes its plan inline instead of running validation-plan.
+        yml = (Path(__file__).resolve().parents[2] / "WinUI-Staging-ShadowBvt.yml").read_text(encoding="utf-8")
+        entries = re.search(r"\$plan = \[ordered\]@\{(.*)\}", yml).group(1)
+        values = {"$true": True, "@()": []}
+        head = commit(self.repo, "docs/a.md", "Docs (#602)")
+        plan = {}
+        for entry in entries.split(";"):
+            key, value = (part.strip() for part in entry.split("=", 1))
+            plan[key] = values[value] if value in values else value.strip("'").replace("$(Build.SourceVersion)", head)
+        plan_path = Path(self.tmp.name) / "shadow-plan.json"
+        plan_path.write_text(json.dumps(plan))
+        results = Path(self.tmp.name) / "shadow-results"
+        leg(results, "x64fre")
+        leg(results, "arm64fre")
+        code, _ = self.cli("validation-finish", "--plan", str(plan_path), "--results", str(results),
+                           "--run-id", "51", "--out", str(Path(self.tmp.name) / "run-51.json"), dry_run=True)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads((Path(self.tmp.name) / "run-51.json").read_text())["sha"], head)
 
 
     def test_build_failure_plans_no_test_probes(self):
