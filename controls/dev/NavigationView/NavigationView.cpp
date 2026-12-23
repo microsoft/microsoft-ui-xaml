@@ -3075,25 +3075,21 @@ void NavigationView::SyncIsSelectedAfterPhasing(const winrt::NavigationViewItem&
                 return;
             }
 
-            // Since this was queued, IsSelected can have been set or bound. The container can also have been reused by another
-            // NavigationView with the same template, because the recycle pool belongs to the template.
             auto const rawThis = winrt::get_self<NavigationView>(strongThis);
-            auto const containerImpl = winrt::get_self<NavigationViewItem>(container);
-            if (containerImpl->IsSelectedSetForCurrentItem() || containerImpl->GetNavigationView() != strongThis ||
-                !rawThis->IsContainerInMenuItemsTree(container))
-            {
-                return;
-            }
-
             auto const repeater = rawThis->GetParentItemsRepeaterForContainer(container);
             const int index = repeater ? repeater.GetElementIndex(container) : -1;
-            if (index < 0)
+            if (index < 0 || !rawThis->IsContainerInMenuItemsTree(container))
             {
                 return;
             }
 
             const bool isSelected = rawThis->ComputePreparedContainerSelectionState(container, repeater, index).isSelected;
-            if (container.IsSelected() != isSelected)
+
+            // Since this was queued, IsSelected can have been set or bound. The container can also have been reused by another
+            // NavigationView with the same template, because the recycle pool belongs to the template.
+            auto const containerImpl = winrt::get_self<NavigationViewItem>(container);
+            if (container.IsSelected() != isSelected && !containerImpl->IsSelectedSetForCurrentItem() &&
+                containerImpl->GetNavigationView() == strongThis)
             {
                 container.IsSelected(isSelected);
                 // The selection indicator may have been placed based on the old value.
