@@ -9,6 +9,7 @@
 #include <XamlTailored.h>
 #include <TestEvent.h>
 #include <SafeEventRegistration.h>
+#include <InputRoutingHelper.h>
 #include <TestCleanupWrapper.h>
 #include <AutomationClient\AutomationClientManager.h>
 #include <AutomationClient\AutomationClientInitializer.h>
@@ -295,6 +296,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto popupAOpenedReg = CreateSafeEventRegistration(xaml_primitives::Popup, Opened);
         auto popupBOpenedReg = CreateSafeEventRegistration(xaml_primitives::Popup, Opened);
         auto popupAClosedReg = CreateSafeEventRegistration(xaml_primitives::Popup, Closed);
+        auto buttonAPointerEnteredEvent = std::make_shared<Event>();
+        auto buttonAPointerEnteredReg = CreateSafeEventRegistration(xaml_controls::Button, PointerEntered);
         auto buttonBPointerEnteredReg = CreateSafeEventRegistration(xaml_controls::Button, PointerEntered);
 
         RunOnUIThread([&]()
@@ -352,6 +355,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 [popupBOpenedEvent](Platform::Object^, Platform::Object^) { popupBOpenedEvent->Set(); }));
             popupAClosedReg.Attach(popupA, ref new wf::EventHandler<Platform::Object^>(
                 [popupAClosedEvent](Platform::Object^, Platform::Object^) { popupAClosedEvent->Set(); }));
+            buttonAPointerEnteredReg.Attach(buttonA, ref new xaml_input::PointerEventHandler(
+                [buttonAPointerEnteredEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^) { buttonAPointerEnteredEvent->Set(); }));
 
             TestServices::WindowHelper->WindowContent = root;
 
@@ -377,11 +382,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         popupAOpenedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         // Move the mouse over popupA's button so the input system caches a "previous pointer"
-        // state that the subsequent layout-driven replay will use.
+        // state that the subsequent layout-driven replay will use.  WaitForIdle doesn't wait for
+        // injected input to reach Xaml, so wait for buttonA to see the pointer: without a cached
+        // pointer position there is nothing to replay when popupB opens.
         TestServices::InputHelper->MoveMouse(buttonA);
+        buttonAPointerEnteredEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         // Arm the reentrancy bomb on buttonB.  When buttonB receives PointerEntered during
