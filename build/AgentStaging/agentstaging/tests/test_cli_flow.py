@@ -782,6 +782,70 @@ class ValidationFlowTests(unittest.TestCase):
         promo = self.store.get("promotions", "promote/a").value
         self.assertEqual((promo["state"], promo["ejectedPrs"], promo["recutRequested"]), ("closed", [10], True))
 
+    def amend(self, pr=55, **pr_overrides):
+        """Queue `/promotion amend` from PR `pr`, process it and return the request's status."""
+        self.github.list_issue_comments_since = lambda since: []
+        live = dict({"number": 55, "state": "open", "merged": False, "base": {"ref": "main"},
+                     "head": {"ref": "promote/a", "sha": "h2"}, "body": "Manifest", "merge_commit_sha": "m2",
+                     "mergeable": True}, **pr_overrides)
+        self.github.get_pr = lambda number: live
+        key = self.store.append("requests", {"at": "2026-12-11T00:00:00Z", "command": "promotion.amend", "args": [],
+                                             "reason": "review fixes", "actor": "op", "status": "pending", "pr": pr},
+                                "2026-12-11T00:00:00Z")
+        with mock.patch.object(cli, "now_utc", return_value=datetime(2026, 12, 11, 6, 0, tzinfo=timezone.utc)):
+            self.cli("process-requests")
+        return self.store.get("requests", key).value["status"]
+
+    def stopped_promotion(self):
+        self.store.create("promotions", "promote/a", {
+            "pr": 55, "state": "stopped", "stopReason": "unexpected-head", "branch": "promote/a", "lkgSha": "l1",
+            "expectedHeadSha": "l1", "openedAt": "2026-12-11T02:30:00Z", "reminded": True,
+            "validationRequestedFor": "m1"})
+
+    def test_amend_accepts_commits_on_top_of_the_lkg_and_resumes_monitoring(self):
+        self.stopped_promotion()
+        self.github.compare = lambda base, head: {
+            "status": "ahead", "behind_by": 0, "base": base, "head": head,
+            "commits": [{"sha": "c1", "commit": {"message": "Fix review nit\n\ndetails", "author": {"name": "Dev"}},
+                         "author": {"login": "dev"}}]}
+        self.assertEqual(self.amend(), "done")
+        promo = self.store.get("promotions", "promote/a").value
+        self.assertEqual((promo["state"], promo["expectedHeadSha"], promo["amendedAt"]),
+                         ("open", "h2", "2026-12-11T06:00:00Z"))
+        self.assertFalse({"stopReason", "reminded", "validationRequestedFor"} & set(promo))
+        self.assertEqual(promo["amendments"], [{
+            "at": "2026-12-11T06:00:00Z", "actor": "op", "reason": "review fixes", "fromSha": "l1", "toSha": "h2",
+            "commits": [{"sha": "c1", "title": "Fix review nit", "author": "dev"}]}])
+        body = next(c[1][1] for c in self.github.calls if c[0] == "update_pr_body")
+        self.assertTrue(body.startswith("Manifest") and "### Amendments" in body and "Fix review nit" in body)
+        audited = [s.value for _, s in self.store.list("audit") if s.value["action"] == "promotion.amend"]
+        self.assertEqual((audited[0]["target"], audited[0]["details"]["toSha"]), ("#55", "h2"))
+
+        # The monitor picks the promotion up again on the accepted head; approvals before the amendment don't count.
+        self.github.list_approval_reviews = lambda number: [{"login": "a", "submittedAt": "2026-12-11T05:00:00Z"}]
+        self.github.list_check_conclusions = lambda sha: {"WinUI-GitHub-PR": "pending"}
+        with mock.patch.object(cli, "now_utc", return_value=datetime(2026, 12, 11, 6, 10, tzinfo=timezone.utc)):
+            self.assertEqual(self.cli("promotion-monitor")[0], 0)
+        promo = self.store.get("promotions", "promote/a").value
+        self.assertEqual((promo["state"], promo["validationRequestedFor"]), ("open", "m2"))
+        status = next(c[1][2] for c in self.github.calls if c[0] == "upsert_marked_comment")
+        self.assertIn("Approvals after amendment 1: 0/2", status)
+        self.assertIn("### Amendments", status)
+
+    def test_amend_rejects_heads_not_built_on_the_lkg_and_other_prs(self):
+        self.stopped_promotion()
+        self.github.compare = lambda base, head: {"status": "diverged", "behind_by": 2, "ahead_by": 1, "commits": []}
+        self.assertTrue(self.amend().startswith("failed: head h2 does not build on LKG l1"))
+        self.assertTrue(self.amend(pr=None).startswith("failed: /promotion amend must be issued"))
+        self.assertEqual(self.amend(pr=77), "failed: #77 is not an open promotion PR")
+        self.github.compare = lambda base, head: {"status": "ahead", "behind_by": 0, "commits": []}
+        self.assertEqual(self.amend(state="closed"), "failed: promotion PR #55 is not open")
+        self.assertTrue(self.amend(base={"ref": "staging/agentic_signoff"}).startswith(
+            "failed: #55 is not the promotion PR from promote/a"))
+        promo = self.store.get("promotions", "promote/a").value
+        self.assertEqual((promo["state"], promo["expectedHeadSha"]), ("stopped", "l1"))
+        self.assertNotIn("amendments", promo)
+
     def test_stale_promotion_alerts_once_per_day(self):
         self.store.update("state", "pipeline", lambda v: dict(v, frozen=True))
         self.store.create("lkg", "old", {"sha": "a" * 40, "tag": "staging-lkg/20261208-0100", "runId": "1",

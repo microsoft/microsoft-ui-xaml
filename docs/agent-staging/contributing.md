@@ -73,7 +73,7 @@ date with the branch ("Update branch").
 ## Slash commands (operators)
 
 Post as a PR or issue comment, one command per line, followed by a short reason (required for kill-switch,
-rollback, eject, invalidate and overrides). Only pipeline owners and operators can run them.
+rollback, eject, invalidate, promotion amend and overrides). Only pipeline owners and operators can run them.
 
 | Command | Effect |
 | --- | --- |
@@ -87,4 +87,5 @@ rollback, eject, invalidate and overrides). Only pipeline owners and operators c
 | `/eject #<pr> <reason>` | Remove a PR from the promotion batch |
 | `/lkg invalidate <tag> <reason>` | Mark an LKG as not promotable |
 | `/promotion resume` · `/promotion promote` | Resume promotion · run the promotion cut now (normal eligibility) |
+| `/promotion amend <reason>` | On the open promotion PR: accept the review-fix commits pushed to it ([runbook](runbooks.md#amend-a-promotion-pr)) |
 | `/agent-review override [primary\|verifier] <reason>` | Override an agent review verdict |

@@ -738,7 +738,8 @@ def cmd_promotion_cut(args):
     records = [LkgRecord.from_dict(s.value) for _, s in store.list("lkg")]
     latest = lkg.latest_promotable(records)
     promotions = [(k, s.value) for k, s in store.list("promotions")]
-    open_promotions = [v for _, v in promotions if v.get("state") == "open"]
+    # A promotion stopped on an unexpected head is still open on GitHub, waiting for `/promotion amend` or a close.
+    open_promotions = [v for _, v in promotions if v.get("state") in ("open", "stopped")]
     merged = sorted((v for _, v in promotions if v.get("state") == "merged"), key=lambda v: v.get("mergedAt", ""))
     last = merged[-1].get("lkgSha", "") if merged else ""
     last_cut = max((v.get("openedAt", "") for _, v in promotions), default="")
@@ -798,7 +799,7 @@ def cmd_promotion_monitor(args):
     main_status = _main_status(ado)
     for key, stored in store.list("promotions"):
         record = stored.value
-        if record.get("state") != "open" or not record.get("pr"):
+        if record.get("state") not in ("open", "stopped") or not record.get("pr"):
             continue
         pr = github.get_pr(record["pr"])
         if pr.get("merged"):
@@ -809,7 +810,11 @@ def cmd_promotion_monitor(args):
         if pr.get("state") == "closed":
             store.update("promotions", key, lambda v: dict(v, state="closed"))
             continue
-        pr_view = {"number": record["pr"], "approvals": github.list_approvals(record["pr"]), "requiredApprovals": 2,
+        if record.get("state") == "stopped":
+            # Only closing it or `/promotion amend` (which reopens monitoring) moves a stopped promotion on.
+            continue
+        pr_view = {"number": record["pr"], "approvals": github.list_approval_reviews(record["pr"]),
+                   "requiredApprovals": 2,
                    "mergeable": pr.get("mergeable"), "headSha": pr["head"]["sha"],
                    "mergeCommitSha": pr.get("merge_commit_sha") or "",
                    "expectedHeadSha": record.get("expectedHeadSha", ""), "openedAt": record.get("openedAt", ""),
@@ -1396,6 +1401,46 @@ def _advance_cursor(store, updated_at, floor):
                  default={"since": updated_at, "createdFloor": floor})
 
 
+def _amend_promotion(store, github, request, now, dry_run):
+    """`/promotion amend <reason>`: accept the commits pushed to the open promotion PR (promotion.amend) and resume
+    monitoring on the new head. Returns the request result."""
+    from . import audit, promotion
+    from .models import AuditEntry
+
+    number = request.get("pr")
+    if not number:
+        return "failed: /promotion amend must be issued as a comment on the open promotion PR"
+    key, record = next(((k, s.value) for k, s in store.list("promotions")
+                        if s.value.get("pr") == number and s.value.get("state") in ("open", "stopped")), (None, None))
+    if record is None:
+        return f"failed: #{number} is not an open promotion PR"
+    if github is None:
+        return "skipped: no GitHub client"
+    pr = github.get_pr(number)
+    lkg_sha = record.get("lkgSha") or record.get("expectedHeadSha", "")
+    comparison = github.compare(lkg_sha, (pr.get("head") or {}).get("sha", "")) if lkg_sha else {}
+    actor, reason = request.get("actor", ""), request.get("reason", "")
+    try:
+        promotion.amend(record, pr, comparison, actor, reason, now)
+    except ValueError as error:
+        return f"failed: {error}"
+    updated = store.update("promotions", key, lambda v: promotion.amend(v, pr, comparison, actor, reason, now)[0])
+    amendment = updated["amendments"][-1]
+    audit.record(store, AuditEntry(at=utc_iso(now), actor=actor, action="promotion.amend", target=f"#{number}",
+                                   reason=reason, source="process-requests",
+                                   details={"fromSha": amendment["fromSha"], "toSha": amendment["toSha"],
+                                            "commits": [c["sha"] for c in amendment["commits"]]}))
+    if not dry_run:
+        try:
+            github.update_pr_body(number, promotion.with_amendments(pr.get("body"), updated.get("amendments")))
+        except Exception as error:  # the status comment still lists the amendments
+            print(f"##vso[task.logissue type=warning]promotion PR #{number}: could not update the description: "
+                  f"{str(error)[:200]}")
+    print(f"promotion PR #{number} amended: {amendment['fromSha']} -> {amendment['toSha']} "
+          f"({len(amendment['commits'])} commit(s))")
+    return "done"
+
+
 def cmd_process_requests(args):
     """Executes pending operator requests recorded by slash commands."""
     from . import lkg
@@ -1451,7 +1496,7 @@ def cmd_process_requests(args):
                         executor.github.update_ref(f"tags/{LKG_POINTER_TAG}", latest.sha, force=True)
             elif name in ("eject", "reject"):
                 promo_key, promo = next(((k, s.value) for k, s in store.list("promotions")
-                                         if s.value.get("state") == "open"), (None, None))
+                                         if s.value.get("state") in ("open", "stopped")), (None, None))
                 ejected = int(str(rargs[0]).lstrip("#")) if name == "eject" else None
                 batch = {p.get("pr") for p in ((promo or {}).get("manifest") or {}).get("prs", [])}
                 if promo is None:
@@ -1472,6 +1517,8 @@ def cmd_process_requests(args):
                         store.update("promotions", promo_key,
                                      lambda v: dict(v, ejectedPrs=sorted(set(v.get("ejectedPrs", [])) | {ejected})))
                     executor.run(actions)
+            elif name == "promotion.amend":
+                result = _amend_promotion(store, executor.github, request, now, args.dry_run)
             elif name in ("agent-review.override", "agent-review.resolve"):
                 pr_number = request.get("pr")
                 if not pr_number:

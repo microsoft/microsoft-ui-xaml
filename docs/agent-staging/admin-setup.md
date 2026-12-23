@@ -16,6 +16,7 @@ Order matters: the App (1) and Azure (2) come first because most later steps nee
 | 9 | WI-16 | Repo admin, owner-approved | Add the promotion-only team as a pull-request-only bypass actor on the repository ruleset that keeps `main` squash-only (no other change to `main`). |
 | 10 | WI-36 | Optional | arm64 is build-only, as in `main`, so no arm64 test image is needed. To add arm64 tests later, get a Win11-25H2 arm64 image in `WinDevPool-Arm64` with capacity for hourly runs, then run with `arm64TestsEnabled: true` (LKG still does not require them). |
 | 11 | WI-55b | Step 2 owner | The live view is the Azure DevOps "WinUI agentic signoff staging" dashboard, published every 30 minutes by `WinUI-Staging-Dashboard` (set `STAGING_DASHBOARD_ID` and `STAGING_TRACKING_ISSUE`, grant the build service Edit on the dashboard). See [dashboard.md](dashboard.md). |
+| 12 | — | Repo admin, owner-approved | For `/promotion amend` ([runbooks.md](runbooks.md#amend-a-promotion-pr)): turn on "Dismiss stale pull request approvals when new commits are pushed" on the `main` ruleset, and add the `promote/*` ruleset below so only pipeline owners and the pipeline identity can push to promotion branches. |
 
 ## GitHub credentials
 
@@ -83,7 +84,7 @@ Register them disabled and enable them once steps 1–3 are done. Grant the buil
 pipelines (process-requests queues them) and on `WinUI-GitHub-PR` for the promotion monitor's
 "Rerun failed jobs".
 
-## Rulesets (steps 8 and 9)
+## Rulesets (steps 8, 9 and 12)
 
 Staging (replaces the interim ruleset): target `refs/heads/staging/agentic_signoff`; rules: deletion, non_fast_forward,
 pull_request (0 approvals, dismiss stale reviews, require approval of the most recent push, squash only, required
@@ -111,6 +112,14 @@ pipeline identity, with `bypass_mode: pull_request` (bypass only when merging pu
 organization ruleset on the default branch (pull request required) is unchanged and satisfied, because the promotion is
 still merged as a pull request. The merge-method audit (#13189) flags any merge-commit merge into `main` that is not a
 `promote/*` PR opened and merged by a promotion identity.
+
+Promotion amendments (step 12): review fixes are pushed to the open promotion PR and accepted with
+`/promotion amend`. On the ruleset that protects `main` (pull_request rule), turn on "Dismiss stale pull request
+approvals when new commits are pushed" so GitHub drops approvals given before an amendment; the Promotion Monitor
+already ignores them (it counts only approvals submitted after the latest amendment), so this is defense in depth.
+Add a ruleset targeting `refs/heads/promote/*` with rules creation, update (restrict updates) and deletion, and
+bypass actors: the pipeline owners team and the pipeline identity (the identity creates the branch at the cut), so
+nobody else can push to a promotion branch.
 
 ## After setup
 

@@ -44,6 +44,46 @@ class MonitorTests(unittest.TestCase):
         self.assertNotIn("rerun-failed-jobs", t)
         self.assertNotIn("merge", t)
         self.assertEqual(t[-1], "update-status-comment")
+        self.assertIn("/promotion amend <reason>", next(a for a in actions if a["type"] == "notify")["body"])
+        self.assertIn("/promotion amend <reason>", actions[-1]["summary"])
+
+    def test_amended_promotion_needs_fresh_approvals_and_a_run_after_the_amendment(self):
+        amended = {"amendedAt": "2026-12-11T06:00:00Z", "amendments": [{
+            "at": "2026-12-11T06:00:00Z", "actor": "owner", "reason": "review fixes", "fromSha": "h1", "toSha": "h2",
+            "commits": [{"sha": "c" * 40, "title": "Fix review nit", "author": "dev"}]}]}
+        before = [{"login": "a", "submittedAt": "2026-12-11T05:00:00Z"},
+                  {"login": "b", "submittedAt": "2026-12-11T06:00:00Z"}]
+        after = [{"login": "a", "submittedAt": "2026-12-11T06:10:00Z"},
+                 {"login": "b", "submittedAt": "2026-12-11T06:20:00.123Z"}]
+        ok = dict(headSha="h2", expectedHeadSha="h2", mergeCommitSha="m2", checks={"WinUI-GitHub-PR": "success"})
+        old_run = {"id": 80, "result": "succeeded", "status": "completed", "sourceVersion": "m2", "jobs": [],
+                   "finishTime": "2026-12-11T05:59:00.1234567Z"}
+        new_run = dict(old_run, id=81, finishTime="2026-12-11T06:30:00.5Z")
+        now = OPENED + timedelta(hours=5)
+
+        stale_approvals = monitor_step(pr(approvals=before, **ok), [new_run], amended, now)
+        self.assertNotIn("merge", types(stale_approvals))
+        self.assertIn("Approvals after amendment 1: 0/2", stale_approvals[-1]["summary"])
+
+        stale_run = monitor_step(pr(approvals=after, **ok), [old_run], amended, now)
+        self.assertNotIn("merge", types(stale_run))
+        self.assertIn("request-pr-validation", types(stale_run))
+        self.assertIn("before amendment 1", stale_run[-1]["summary"])
+
+        merged = monitor_step(pr(approvals=after, **ok), [old_run, new_run], amended, now)
+        merge = next(a for a in merged if a["type"] == "merge")
+        self.assertEqual((merge["candidate"], merge["expectedHeadSha"]), ("m2", "h2"))
+        summary = merged[-1]["summary"]
+        self.assertIn("### Amendments", summary)
+        self.assertIn("Fix review nit (dev)", summary)
+        self.assertIn("@owner: review fixes", summary)
+
+    def test_review_clock_restarts_at_the_amendment(self):
+        amended = {"amendedAt": "2026-12-11T20:00:00Z", "amendments": [{"at": "2026-12-11T20:00:00Z"}],
+                   "reminded": False}
+        quiet = monitor_step(pr(), [], amended, OPENED + timedelta(hours=24))
+        self.assertFalse({"escalate", "remind-reviewers"} & set(types(quiet)))
+        self.assertIn("remind-reviewers", types(monitor_step(pr(), [], amended, OPENED + timedelta(hours=26))))
 
     def test_reruns_failed_test_jobs_up_to_twice(self):
         actions = monitor_step(pr(), [failed_run()], {}, OPENED)

@@ -6,7 +6,7 @@ Spec §7, §23, §25, §28 and proposal §10.1/§10.1a.
 from datetime import datetime, timedelta, timezone
 import re
 
-from . import PROMOTE_BRANCH_PREFIX
+from . import MAIN_BRANCH, PROMOTE_BRANCH_PREFIX
 from .models import LkgRecord, PipelineState, StagingCommit, parse_iso, utc_iso
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -163,6 +163,72 @@ def render_pr_body(manifest):
         lines += ["", "Reverted on main and not re-landed: " + ", ".join(f"#{p}" for p in manifest["revertedOnMain"])]
     lines += ["", "Merge method: true merge (do not squash)"]
     return "\n".join(lines) + "\n"
+
+
+AMENDMENTS_MARKER = "<!-- agent-staging-amendments -->"
+
+
+def render_amendments(amendments):
+    """Markdown list of the commits accepted on the promotion PR with `/promotion amend` ("" when none)."""
+    if not amendments:
+        return ""
+    lines = ["### Amendments", ""]
+    for i, a in enumerate(amendments, 1):
+        lines.append(f"{i}. {a.get('at', '')} by @{str(a.get('actor', '')).lstrip('@')}: {_cell(a.get('reason', ''))} "
+                     f"(`{str(a.get('fromSha', ''))[:12]}` to `{str(a.get('toSha', ''))[:12]}`)")
+        for c in a.get("commits") or []:
+            lines.append(f"   - `{str(c.get('sha', ''))[:12]}` {_cell(c.get('title', ''))} ({_cell(c.get('author', ''))})")
+    return "\n".join(lines)
+
+
+def with_amendments(body, amendments):
+    """PR body with its Amendments section (kept last, after AMENDMENTS_MARKER) replaced."""
+    base = (body or "").split(AMENDMENTS_MARKER)[0].rstrip()
+    return f"{base}\n\n{AMENDMENTS_MARKER}\n{render_amendments(amendments)}\n"
+
+
+def amend(record, pr, comparison, actor, reason, now):
+    """`/promotion amend`: accept the promotion PR's current head when it builds on the cut LKG.
+
+    `pr` is the GitHub pull request and `comparison` GitHub's compare of the LKG sha with that head. Returns the
+    updated promotion record and the new amendment; raises ValueError with the reason the head is refused.
+    """
+    number = record.get("pr")
+    head = pr.get("head") or {}
+    head_ref, head_sha = str(head.get("ref", "")), head.get("sha", "")
+    if pr.get("merged") or pr.get("state") != "open":
+        raise ValueError(f"promotion PR #{number} is not open")
+    if (pr.get("base") or {}).get("ref") != MAIN_BRANCH or not head_ref.startswith(PROMOTE_BRANCH_PREFIX) \
+            or head_ref != record.get("branch", head_ref):
+        raise ValueError(f"#{number} is not the promotion PR from {record.get('branch') or PROMOTE_BRANCH_PREFIX + '*'} "
+                         f"into {MAIN_BRANCH}")
+    lkg_sha = record.get("lkgSha") or record.get("expectedHeadSha", "")
+    previous = record.get("expectedHeadSha") or lkg_sha
+    if not head_sha or head_sha == previous:
+        raise ValueError(f"head {head_sha} is already the accepted head; push the amendment commits first")
+    status, behind = comparison.get("status"), int(comparison.get("behind_by") or 0)
+    if status not in ("ahead", "identical") or behind:
+        raise ValueError(f"head {head_sha} does not build on LKG {lkg_sha} (compare: {status}, {behind} behind); "
+                         "amendments must be new commits on top of the cut")
+    accepted = {c.get("sha") for a in record.get("amendments") or [] for c in a.get("commits") or []}
+    commits = []
+    for c in comparison.get("commits") or []:
+        if c.get("sha") in accepted:
+            continue
+        detail = c.get("commit") or {}
+        commits.append({"sha": c.get("sha", ""), "title": ((detail.get("message") or "").splitlines() or [""])[0],
+                        "author": (c.get("author") or {}).get("login") or (detail.get("author") or {}).get("name", "")})
+    at = utc_iso(now)
+    amendment = {"at": at, "actor": actor, "reason": reason, "fromSha": previous, "toSha": head_sha,
+                 "commits": commits}
+    rec = {k: v for k, v in record.items() if k not in ("stopReason", "reminded", "escalated", "validationRequestedFor",
+                                                       "validationRequests", "validationRequestedAt",
+                                                       "validationEscalatedFor")}
+    # A head-mismatch stop is what an amendment resolves, so monitoring resumes on the accepted head; the review and
+    # validation-request clocks restart with it.
+    rec.update(expectedHeadSha=head_sha, amendedAt=at, amendments=list(record.get("amendments") or []) + [amendment],
+               state="open")
+    return rec, amendment
 
 
 def _test_names(job):
