@@ -357,49 +357,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
             // Launch sometimes times out but the app is just slow to launch and Launch has what appears to be
             // a 5-second timeout built in. 5 seconds isn't always enough in VM scenarios. If we try again, 
-            // Launch will see that a UWP app is already running and move on. A desktop app would run twice, so give a copy
-            // that is still running two more tries to show its window before starting another one.
+            // Launch will see that a UWP app is already running and move on.
             const int MaxLaunchRetries = 5;
             for (int retries = 1; retries <= MaxLaunchRetries; ++retries)
             {
                 try
                 {
                     Log.Comment("Attempting launch, try #{0}...", retries);
-                    if (retries > 1 && !_isUWPApp && UIObject.Root.Children.TryFind(_windowCondition, out coreWindow))
-                    {
-                        NativeMethods.SetForegroundWindow(coreWindow.NativeWindowHandle);
-                    }
-                    else if (retries > 1 && retries < 4 && IsDesktopAppRunning())
-                    {
-                        throw new UIObjectNotFoundException("The app is running but does not show its window yet.");
-                    }
-                    else if (_isPackaged)
-                    {
-                        coreWindow = _isUWPApp ? LaunchUWPApp() : LaunchNonUWPApp();
-                    }
-                    else
-                    {
-                        using (AppLaunchWaiter launchWaiter = new AppLaunchWaiter(_windowCondition))
-                        {
-                            string unpackagedExeFullPath = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "UnpackagedApps", _unpackagedExePath);
-
-                            if (!File.Exists(unpackagedExeFullPath))
-                            {
-                                Verify.Fail($"Executable not found at {unpackagedExeFullPath}!");
-                                return null;
-                            }
-
-                            //Instead of launching the process directly it is invoked through explorer.exe, resulting in the process starting unelevated. 
-                            ProcessStartInfo unelevatedProcessStartInfo = new ProcessStartInfo();
-                            unelevatedProcessStartInfo.FileName = "C:\\Windows\\explorer.exe";
-                            unelevatedProcessStartInfo.Arguments = unpackagedExeFullPath;
-
-                            Process.Start(unelevatedProcessStartInfo);
-
-                            launchWaiter.Wait();
-                            coreWindow = launchWaiter.Source;
-                        }
-                    }
+                    coreWindow = LaunchOnce(retries, StartApp, FindDesktopAppWindow, IsDesktopAppRunning);
                     Log.Comment("Launch successful!");
                     break;
                 }
@@ -425,12 +390,74 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             return coreWindow;
         }
 
+        internal T LaunchOnce<T>(int attempt, Func<T> start, Func<T> findWindow, Func<bool> isRunning)
+            where T : class
+        {
+            // A desktop app that is started again runs twice. So look for a late window first, and give an app that is still
+            // running two more tries to show it.
+            if (attempt > 1 && !_isUWPApp)
+            {
+                T window = findWindow();
+                if (window != null)
+                {
+                    return window;
+                }
+
+                if (attempt < 4 && isRunning())
+                {
+                    throw new UIObjectNotFoundException("The app is running but does not show its window yet.");
+                }
+            }
+
+            return start();
+        }
+
+        private UIObject StartApp()
+        {
+            if (_isPackaged)
+            {
+                return _isUWPApp ? LaunchUWPApp() : LaunchNonUWPApp();
+            }
+
+            using (AppLaunchWaiter launchWaiter = new AppLaunchWaiter(_windowCondition))
+            {
+                string unpackagedExeFullPath = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "UnpackagedApps", _unpackagedExePath);
+
+                if (!File.Exists(unpackagedExeFullPath))
+                {
+                    Verify.Fail($"Executable not found at {unpackagedExeFullPath}!");
+                    return null;
+                }
+
+                //Instead of launching the process directly it is invoked through explorer.exe, resulting in the process starting unelevated.
+                ProcessStartInfo unelevatedProcessStartInfo = new ProcessStartInfo();
+                unelevatedProcessStartInfo.FileName = "C:\\Windows\\explorer.exe";
+                unelevatedProcessStartInfo.Arguments = unpackagedExeFullPath;
+
+                Process.Start(unelevatedProcessStartInfo);
+
+                launchWaiter.Wait();
+                return launchWaiter.Source;
+            }
+        }
+
+        private UIObject FindDesktopAppWindow()
+        {
+            if (!UIObject.Root.Children.TryFind(_windowCondition, out UIObject window))
+            {
+                return null;
+            }
+
+            NativeMethods.SetForegroundWindow(window.NativeWindowHandle);
+            return window;
+        }
+
         private bool IsDesktopAppRunning()
         {
             string processName = Path.GetFileNameWithoutExtension(_isPackaged ? _appProcessName : _unpackagedExePath);
 
             // For an empty name, GetProcessesByName returns every process on the machine.
-            return !_isUWPApp && !string.IsNullOrEmpty(processName) && Process.GetProcessesByName(processName).Length > 0;
+            return !string.IsNullOrEmpty(processName) && Process.GetProcessesByName(processName).Length > 0;
         }
 
         private UIObject LaunchUWPApp()
