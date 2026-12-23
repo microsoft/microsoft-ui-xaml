@@ -86,6 +86,21 @@ Describe 'Write-LegResult merge' {
         (Get-Content (Join-Path $out 'summary.json') -Raw | ConvertFrom-Json).result | Should Be 'pass'
         (Get-Content (Join-Path $out 'x64fre\leg.json') -Raw | ConvertFrom-Json).infraReason | Should Be ''
     }
+
+    It 'lists the reported names of the change tests that ran, with their host prefix' {
+        $in = Join-Path $TestDrive 'names-in'
+        $results = Join-Path $TestDrive 'names-results'
+        New-Item -ItemType Directory -Force -Path $results | Out-Null
+        '<assemblies><assembly><collection><test name="WPF.N::Tests::A" result="Pass" /><test name="M.Tests.B" result="Pass" /><test name="M.Tests.B" result="Pass" /></collection></assembly></assemblies>' |
+            Set-Content (Join-Path $results 'testResults.xml')
+        New-Fragment $in 'x64fre' 'build' @{ build = 'pass' }
+        & $writeLeg -Kind changeTests -Arch x64fre -JobStatus Succeeded -JobName Probe -ResultsDir $results -OutFile (Join-Path $in 'tests\leg.json') 6>$null
+        $out = Join-Path $TestDrive 'names-out'
+        & $writeLeg -Kind merge -InputDir $in -OutDir $out -Archs 'x64fre' -TestArchs 'x64fre' -ExpectChangeTests -SkipBvt 6>$null
+        $summary = Get-Content (Join-Path $out 'summary.json') -Raw | ConvertFrom-Json
+        $summary.result | Should Be 'pass'
+        (@($summary.changeTestsRun) -join ';') | Should Be 'WPF.N::Tests::A;M.Tests.B'
+    }
 }
 
 Describe 'Write-LegResult build job' {

@@ -97,6 +97,12 @@ class ConfirmTests(unittest.TestCase):
     def test_unconfirmed_when_the_head_failure_does_not_reproduce(self):
         self.assertEqual(confirm({"s1": "pass"}, window(2))["status"], "unconfirmed")
 
+    def test_sync_merge_is_never_the_confirmed_culprit(self):
+        w = [StagingCommit(sha="s0", pr=100), StagingCommit(sha="s1", pr=0, kind="sync"),
+             StagingCommit(sha="s2", pr=102)]
+        r = confirm({"s0": "pass", "s1": "fail", "s2": "fail"}, w)
+        self.assertEqual((r["status"], r["culprits"], r["syncCulprit"]), ("unconfirmed", [], "s1"))
+
 
 if __name__ == "__main__":
     unittest.main()

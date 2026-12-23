@@ -29,8 +29,10 @@ parent passes, and every later commit up to head has a probe result (an unprobed
 the transition). A failure that a later commit in the window already reverted or fixed is listed as
 `earlierFailures`, not blamed. No culprit is confirmed when no single commit reproduces (for example, the parent is
 unbuildable); `probe-record` prints the next commit to probe while the search continues (queue
-`WinUI-Staging-Culprit` again). Either name a culprit on the incident and use `/approve-revert`, or roll back the
-whole unvalidated tail with `/staging rollback <reason>`.
+`WinUI-Staging-Culprit` again). A sync merge from main is never confirmed as the culprit (`syncCulprit` in the
+verdict) and `revert-execute` refuses to revert one: reverting it keeps main's ancestry, so the next sync would not
+bring the content back. Fix the break on main or with a staging fix PR. Either name a culprit on the incident and use
+`/approve-revert`, or roll back the whole unvalidated tail with `/staging rollback <reason>`.
 
 ## Override an agent review
 

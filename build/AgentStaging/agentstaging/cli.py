@@ -91,8 +91,12 @@ def load_state(store) -> PipelineState:
     return PipelineState.from_dict(stored.value) if stored else PipelineState()
 
 
-def save_state(store, state: PipelineState):
-    store.update(STATE_TABLE, STATE_KEY, lambda _: state.to_dict(), default=PipelineState().to_dict())
+def save_state(store, state: PipelineState, base: PipelineState):
+    """Write the fields `state` changed from `base` (the state it was derived from) over the current row, so a command
+    accepted since `base` was read (kill switch, pause, interval) is kept."""
+    before = base.to_dict()
+    changes = {k: v for k, v in state.to_dict().items() if before.get(k) != v}
+    store.update(STATE_TABLE, STATE_KEY, lambda v: dict(v, **changes), default=PipelineState().to_dict())
 
 
 # ---------------------------------------------------------------- git window
@@ -470,6 +474,8 @@ def cmd_validation_finish(args):
             print(f"run {run.runId} is already recorded with these results; resuming its remaining actions")
             run.result, run.failureType = saved.value.get("result", run.result), saved.value.get("failureType")
             new_state, actions = state, _replayable(list(saved.value.get("pendingActions") or []), state)
+            # The earlier Finish may have failed between saving the state and counting its notifications as sent.
+            _mark_notified(store, actions)
         else:
             if run.result == RESULT_FAIL:
                 run.failureType = classifier.classify_run(run, classifier.DEFAULT_INFRA_SIGNATURES)
@@ -560,15 +566,28 @@ def _record_validation_run(store, run, state, owners, now):
                 actions.append({"type": "notify", "channel": note.channel, "title": note.title, "body": note.body,
                                 "pr": note.target, "card": notify.teams_card(note) if note.channel == "teams" else None,
                                 "incident": incident.id})
-            store.update("incidents", incident.id,
-                         lambda v, k=note.dedupeKey: dict(v, notifications=sorted(set(v.get("notifications", []) + [k]))))
+            actions[-1]["dedupeKey"] = note.dedupeKey
     actions.append({"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if new_state.frozen else "false"})
     # Durable identity per action (run id and index) and the time it was recorded, so queueing is idempotent.
     actions = [dict(a, actionKey=f"{run.runId}:{i}", actionAt=utc_iso(now)) for i, a in enumerate(actions)]
     # The run record keeps the actions until they all ran, so a retried Finish can resume them without recording again.
     store.update("runs", run.runId, lambda _: dict(run.to_dict(), pendingActions=actions), default={})
-    save_state(store, new_state)
+    save_state(store, new_state, state)
+    # Only now are the notifications counted as sent: a retry that has to record again (a failed save above) prepares
+    # them again instead of suppressing them and replacing the prepared actions.
+    _mark_notified(store, actions)
     return new_state, actions
+
+
+def _mark_notified(store, actions):
+    """Add the dedupe keys of prepared incident notifications to their incidents."""
+    keys = {}
+    for action in actions:
+        if action.get("incident") and action.get("dedupeKey"):
+            keys.setdefault(action["incident"], set()).add(action["dedupeKey"])
+    for incident_id, new in keys.items():
+        store.update("incidents", incident_id,
+                     lambda v, k=new: dict(v, notifications=sorted(set(v.get("notifications", [])) | k)))
 
 
 def cmd_lkg(args):
@@ -1029,6 +1048,28 @@ def cmd_rank_suspects(args):
     return 0
 
 
+# Test reports name a test run in the WPF or Win32Explicit host `<host>.<TAEF name>`; TAEF selects it by the bare name.
+HOST_TEST_PREFIXES = ("WPF.", "Win32Explicit.")
+
+
+def taef_test_name(reported):
+    for prefix in HOST_TEST_PREFIXES:
+        if reported.startswith(prefix):
+            return reported[len(prefix):]
+    return reported
+
+
+def _tests_not_run(run_value, tests_run_file):
+    """Failing tests of the run that a probe did not run in the same host (reported names must match), from the
+    `changeTestsRun` list in the probe's summary.json; all of them when that list is missing."""
+    expected = sorted({f["test"] for f in (run_value or {}).get("failures", [])})
+    try:
+        ran = set(_read_json(tests_run_file).get("changeTestsRun") or []) if tests_run_file else set()
+    except (OSError, ValueError, AttributeError):
+        ran = set()
+    return [t for t in expected if t not in ran]
+
+
 def cmd_probe_plan(args):
     from . import culprit
     from .models import Incident
@@ -1086,7 +1127,7 @@ def cmd_probe_plan(args):
     if next_sha and next_sha not in targets and next_sha not in results:
         targets.append(next_sha)
     plan = {"incident": incident.id, "probeFirst": first, "nextBisect": next_sha, "results": results,
-            "probes": [{"sha": sha, "tests": failing, "archs": archs,
+            "probes": [{"sha": sha, "tests": sorted({taef_test_name(t) for t in failing}), "archs": archs,
                         "includeScenarioTests": any("InteractionTests" in t or "AppTests" in t for t in failing)}
                        for sha in targets]}
     _write_json(args.out, plan)
@@ -1101,10 +1142,17 @@ def cmd_probe_record(args):
 
     store = _store(args)
     now = now_utc()
-    store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
     incident = Incident.from_dict(store.get("incidents", args.incident).value)
-    run = store.get("runs", incident.runId)
-    commits = [StagingCommit.from_dict(c) for c in (run.value.get("window", []) if run else [])]
+    if args.result == "pass":
+        run = store.get("runs", incident.runId)
+        missing = _tests_not_run(run.value if run else None, args.tests_run)
+        if missing:
+            # A pass only counts when every failing test ran in the host it failed in: a selector that matched
+            # nothing (or ran only in another host) next to a passing test would otherwise blame the wrong commit.
+            print(f"##vso[task.logissue type=error]the probe of {args.sha} passed without running "
+                  f"{', '.join(missing)} in the host that failed; nothing recorded")
+            return 1
+    store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
     outcome = {}
 
     def decide(value):
@@ -1116,6 +1164,9 @@ def cmd_probe_record(args):
             return value
         latest = store.get("probes", args.incident)
         results = latest.value if latest else {}
+        # The window of the run the incident tracks now: a newer failing run may have attached since it was read.
+        run = store.get("runs", value.get("runId"))
+        commits = [StagingCommit.from_dict(c) for c in (run.value.get("window", []) if run else [])]
         next_sha = culprit.next_bisect(commits, results)
         # Every result re-evaluates the verdict until a revert starts: a later result can move the latest
         # pass -> fail transition, and an open search clears a verdict that is no longer supported.
@@ -1125,6 +1176,8 @@ def cmd_probe_record(args):
             confirmed = verdict["status"] == "confirmed"
             state = INCIDENT_CULPRIT_CONFIRMED if confirmed else INCIDENT_UNCONFIRMED
             reason = "confirmed by probe" if confirmed else verdict["status"]
+            if verdict.get("syncCulprit"):
+                reason = f"sync merge {verdict['syncCulprit']} breaks; not revertible, needs a fix on main or staging"
         else:
             verdict = {"status": "searching", "culprits": [], "nextBisect": next_sha}
             state, reason = INCIDENT_CULPRIT_SEARCH, f"probing {next_sha}"
@@ -1509,7 +1562,9 @@ def build_parser():
     p.add_argument("--ranked", help="rank-suspects output (ranked.json)")
     p.set_defaults(func=cmd_probe_plan)
     p = sub.add_parser("probe-record"); p.add_argument("--incident", required=True); p.add_argument("--sha", required=True)
-    p.add_argument("--result", required=True, choices=["pass", "fail", "unbuildable"]); p.set_defaults(func=cmd_probe_record)
+    p.add_argument("--result", required=True, choices=["pass", "fail", "unbuildable"])
+    p.add_argument("--tests-run", default="", help="the probe's summary.json (changeTestsRun); required for a pass")
+    p.set_defaults(func=cmd_probe_record)
     p = sub.add_parser("review-decide"); p.add_argument("--primary", required=True); p.add_argument("--verifier")
     p.add_argument("--head", required=True); p.add_argument("--base", required=True); p.add_argument("--started-at")
     p.set_defaults(func=cmd_review_decide)

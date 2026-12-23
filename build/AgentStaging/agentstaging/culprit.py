@@ -80,7 +80,11 @@ def confirm(results, window):
     if bad is None:
         return outcome
     parent_passes = bad == 0 or results.get(commits[bad - 1].sha) == PASS
-    if parent_passes and not unprobed_after(commits, results, bad):
+    if parent_passes and not unprobed_after(commits, results, bad) and commits[bad].kind == "sync":
+        # A sync merge is not revertible: the revert keeps main's ancestry, so the next sync would not bring the
+        # content back and a later merge could drop main changes. A human fixes it on main or staging.
+        outcome["syncCulprit"] = commits[bad].sha
+    elif parent_passes and not unprobed_after(commits, results, bad):
         outcome["status"] = "confirmed"
         outcome["culprits"] = [commits[bad].pr]
         outcome["suspects"] = [commits[bad].pr]

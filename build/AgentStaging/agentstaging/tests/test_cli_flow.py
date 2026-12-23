@@ -99,6 +99,12 @@ class ValidationFlowTests(unittest.TestCase):
     def state(self):
         return PipelineState.from_dict(self.store.get("state", "pipeline").value)
 
+    def probe_record(self, incident_id, sha, result, ran=("T::x",)):
+        summary = Path(self.tmp.name) / f"summary-{sha[:7]}-{result}.json"
+        summary.write_text(json.dumps({"result": result, "changeTestsRun": list(ran)}))
+        return self.cli("probe-record", "--incident", incident_id, "--sha", sha, "--result", result,
+                        "--tests-run", str(summary))
+
     def test_first_run_without_lkg_starts_at_fork_from_main_and_reads_utf8(self):
         git(self.repo, "branch", "main", self.lkg)
         self.store.update("state", "pipeline", lambda v: dict(v, lkgSha=""))
@@ -528,7 +534,7 @@ class ValidationFlowTests(unittest.TestCase):
         self.store.update("incidents", incident_id, lambda v: dict(v, state="revert-pending"))
 
         def record(sha, result):
-            code, _ = self.cli("probe-record", "--incident", incident_id, "--sha", sha, "--result", result)
+            code, _ = self.probe_record(incident_id, sha, result)
             self.assertEqual(code, 0)
             return self.store.get("incidents", incident_id).value
 
@@ -557,7 +563,7 @@ class ValidationFlowTests(unittest.TestCase):
         incident_id = self.store.list("incidents")[0][0]
 
         def record(sha, result):
-            code, _ = self.cli("probe-record", "--incident", incident_id, "--sha", sha, "--result", result)
+            code, _ = self.probe_record(incident_id, sha, result)
             self.assertEqual(code, 0)
             value = self.store.get("incidents", incident_id).value
             return value["state"], value["culprits"]
@@ -608,6 +614,80 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("culprits changed", out)
         branch.assert_not_called()
+
+    def test_probe_runs_bare_taef_names_and_a_pass_needs_every_failing_test_in_its_host(self):
+        parent = commit(self.repo, "src/a.cpp", "Change (#761)")
+        head = commit(self.repo, "src/b.cpp", "Change (#762)")
+        plan_path, _ = self.plan(head)
+        failures = [{"test": "WPF.N::Tests::A", "arch": "x64fre"}, {"test": "M.Tests.B", "arch": "x64fre"}]
+        self.finish(plan_path, 660, x64={"bvt": "fail", "failures": failures})
+        incident_id = self.store.list("incidents")[0][0]
+        out = Path(self.tmp.name) / "probe.json"
+        self.cli("probe-plan", "--incident", incident_id, "--out", str(out))
+        self.assertEqual(json.loads(out.read_text())["probes"][0]["tests"], ["M.Tests.B", "N::Tests::A"])
+        # The native test ran only in the default host: the passing managed test must not stand in for it.
+        code, text = self.probe_record(incident_id, parent, "pass", ran=("M.Tests.B", "N::Tests::A"))
+        self.assertEqual(code, 1)
+        self.assertIn("WPF.N::Tests::A", text)
+        self.assertIsNone(self.store.get("probes", incident_id))
+        code, _ = self.probe_record(incident_id, parent, "pass", ran=("M.Tests.B", "WPF.N::Tests::A"))
+        self.assertEqual(code, 0)
+        self.assertEqual(self.store.get("incidents", incident_id).value["culprits"], [762])
+
+    def test_probe_record_decides_on_the_window_of_the_run_the_incident_tracks_now(self):
+        parent = commit(self.repo, "src/a.cpp", "Change (#771)")
+        head_a = commit(self.repo, "src/b.cpp", "Change (#772)")
+        failing = {"x64": {"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]}}
+        self.finish(self.plan(head_a)[0], 670, **failing)
+        incident_id = self.store.list("incidents")[0][0]
+        commit(self.repo, "src/c.cpp", "Change (#773)")
+        self.finish(self.plan(git(self.repo, "rev-parse", "HEAD"))[0], 671, **failing)
+        self.assertEqual(self.store.get("incidents", incident_id).value["runId"], "671")
+        self.store.update("incidents", incident_id, lambda v: dict(v, runId="670"))
+        original = FileStore.update
+
+        def run_671_attaches_first(store, table, key, mutate, *args, **kwargs):
+            if table == "incidents" and key == incident_id:
+                original(store, table, key, lambda v: dict(v, runId="671"))
+            return original(store, table, key, mutate, *args, **kwargs)
+
+        with mock.patch.object(FileStore, "update", run_671_attaches_first):
+            code, _ = self.probe_record(incident_id, parent, "pass")
+        self.assertEqual(code, 0)
+        # Run 670's window would confirm #772; in run 671's window the later #773 is still unprobed.
+        self.assertEqual(self.store.get("incidents", incident_id).value["culprits"], [])
+
+    def test_finish_keeps_a_kill_switch_accepted_after_it_read_the_state(self):
+        head = commit(self.repo, "src/a.cpp", "Change (#781)")
+        plan_path, _ = self.plan(head)
+        real_load = cli.load_state
+
+        def load_then_kill_switch(store):
+            state = real_load(store)
+            store.update("state", "pipeline", lambda v: dict(v, killSwitch=True, killSwitchReason="stop"))
+            return state
+
+        with mock.patch.object(cli, "load_state", side_effect=load_then_kill_switch):
+            code, _ = self.finish(plan_path, 680)
+        self.assertEqual(code, 0)
+        state = self.state()
+        self.assertEqual((state.killSwitch, state.killSwitchReason, state.lastRunId, state.lastValidatedSha),
+                         (True, "stop", "680", head))
+
+    def test_retry_after_a_failed_state_save_still_sends_the_incident_notifications(self):
+        head = commit(self.repo, "src/a.cpp", "Change (#791)")
+        plan_path, _ = self.plan(head)
+        failing = {"x64": {"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]}}
+        with mock.patch.object(cli, "save_state", side_effect=RuntimeError("store 503")):
+            with self.assertRaises(RuntimeError):
+                self.finish(plan_path, 690, **failing)
+        self.assertEqual(self.store.list("incidents")[0][1].value.get("notifications", []), [])
+        code, _ = self.finish(plan_path, 690, **failing)
+        self.assertEqual(code, 1)
+        cards = [json.dumps(c[1]) for c in self.teams.calls if c[0] == "post_card"]
+        self.assertTrue(any("Staging break" in card for card in cards), cards)
+        self.assertTrue(self.store.list("incidents")[0][1].value["notifications"])
+        self.assertEqual(self.store.get("runs", "690").value["pendingActions"], [])
 
     def test_sync_is_skipped_while_frozen(self):
         self.store.update("state", "pipeline", lambda v: dict(v, frozen=True))
