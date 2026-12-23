@@ -238,15 +238,15 @@ steps:
             throw "Failed to read artifact provenance for build $env:PRODUCT_BUILD_ID after $maxAttempts attempts ($($lastError.Exception.Message)); refusing to fall back to reference build."
           }
 
-          $valueProp = if ($null -ne $resp) { $resp.PSObject.Properties['value'] } else { $null }
-          if ($null -eq $valueProp -or $null -eq $valueProp.Value) {
-            throw "Unexpected build properties response for build $env:PRODUCT_BUILD_ID (missing 'value' object); refusing to fall back to reference build."
+          $valueProp = if ($resp -is [System.Management.Automation.PSCustomObject]) { $resp.PSObject.Properties['value'] } else { $null }
+          if ($null -eq $valueProp -or -not ($valueProp.Value -is [System.Management.Automation.PSCustomObject])) {
+            throw "Unexpected build properties response for build $env:PRODUCT_BUILD_ID (expected 'value' JSON object); refusing to fall back to reference build."
           }
 
           $provProp = $valueProp.Value.PSObject.Properties['WasdkArtifactProvenance']
           if ($null -ne $provProp) {
             $pVal = $provProp.Value
-            if ($null -ne $pVal) {
+            if ($pVal -is [System.Management.Automation.PSCustomObject]) {
               $innerValProp = $pVal.PSObject.Properties['$value']
               if ($null -ne $innerValProp) { $pVal = $innerValProp.Value }
             }
@@ -254,9 +254,9 @@ steps:
               throw "Build $env:PRODUCT_BUILD_ID has an empty WasdkArtifactProvenance property; refusing to fall back to reference build."
             }
             $doc = ([string]$pVal) | ConvertFrom-Json
-            $artifactsProp = if ($null -ne $doc) { $doc.PSObject.Properties['artifacts'] } else { $null }
-            if ($null -eq $artifactsProp -or $null -eq $artifactsProp.Value) {
-              throw "Build $env:PRODUCT_BUILD_ID has WasdkArtifactProvenance without an 'artifacts' map; refusing to fall back to reference build."
+            $artifactsProp = if ($doc -is [System.Management.Automation.PSCustomObject]) { $doc.PSObject.Properties['artifacts'] } else { $null }
+            if ($null -eq $artifactsProp -or -not ($artifactsProp.Value -is [System.Management.Automation.PSCustomObject])) {
+              throw "Build $env:PRODUCT_BUILD_ID has WasdkArtifactProvenance without an 'artifacts' JSON object; refusing to fall back to reference build."
             }
             $applied = 0
             foreach ($component in $components) {
@@ -314,21 +314,46 @@ steps:
         script: |
           Set-StrictMode -Version 2.0
           $ErrorActionPreference = 'Stop'
-          $nupkgs = @(foreach ($component in '${{ join(';', parameters.monoBuildComponents) }}'.Split(';')) {
+          $requiredPackages = @{
+            Base                   = @('Microsoft.WindowsAppSDK.Base')
+            Foundation             = @('Microsoft.WindowsAppSDK.Foundation', 'Microsoft.WindowsAppSDK.Foundation.TransportPackage')
+            InteractiveExperiences = @('Microsoft.WindowsAppSDK.InteractiveExperiences', 'Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage', 'Microsoft.FrameworkUdk')
+            WinUIDetails           = @('Microsoft.Internal.WinUIDetails')
+          }
+          $components = '${{ join(';', parameters.monoBuildComponents) }}'.Split(';')
+          $packagesByComponent = @{}
+          $producerByComponent = @{}
+          foreach ($component in $components) {
             $producer = [Environment]::GetEnvironmentVariable("SrcBuildId_Component_${component}_Final")
             $root = if ($producer -eq $env:PRODUCT_BUILD_ID) { 'MonobuildComponents' } else { 'MonobuildInherited' }
             $dir = "$(Build.ArtifactStagingDirectory)\$root\Component-$component-Final"
             $packages = @(if (Test-Path -LiteralPath $dir) { Get-ChildItem -LiteralPath $dir -Recurse -Filter '*.nupkg' -File })
             if ($packages.Count -eq 0) { throw "No packages found in Component-$component-Final from build $producer." }
-            $packages
-          })
+            $packagesByComponent[$component] = $packages
+            $producerByComponent[$component] = $producer
+          }
+          $basePkgs = @($packagesByComponent['Base'] | Where-Object { $_.BaseName -match '^Microsoft\.WindowsAppSDK\.Base\.\d' })
+          if ($basePkgs.Count -eq 0) { throw "Microsoft.WindowsAppSDK.Base.<version>.nupkg not found in Component-Base-Final from build $($producerByComponent['Base']); cannot pin mono-build version." }
+          if ($basePkgs.Count -gt 1) { throw "Multiple Microsoft.WindowsAppSDK.Base.<version>.nupkg files found in Component-Base-Final from build $($producerByComponent['Base']): $(@($basePkgs | ForEach-Object { $_.Name } | Sort-Object) -join ', ')." }
+          $version = $basePkgs[0].BaseName -replace '^Microsoft\.WindowsAppSDK\.Base\.', ''
+          foreach ($component in $components) {
+            if (-not $requiredPackages.ContainsKey($component)) { continue }
+            $packages = $packagesByComponent[$component]
+            $producer = $producerByComponent[$component]
+            foreach ($id in $requiredPackages[$component]) {
+              $expectedName = "$id.$version.nupkg"
+              $matched = @($packages | Where-Object { $_.Name -ieq $expectedName })
+              if ($matched.Count -eq 0) {
+                $foundNames = (@($packages | ForEach-Object { $_.Name } | Sort-Object) -join ', ')
+                throw "Required package '$expectedName' not found in Component-$component-Final from build $producer (found: $foundNames)."
+              }
+            }
+          }
+          $nupkgs = @(foreach ($component in $components) { $packagesByComponent[$component] })
           $store = "$(Build.SourcesDirectory)\packagestore"
           New-Item -ItemType Directory -Force -Path $store | Out-Null
-          foreach ($p in $nupkgs) { Copy-Item -Path $p.FullName -Destination $store -Force }
+          foreach ($p in $nupkgs) { Copy-Item -LiteralPath $p.FullName -Destination $store -Force }
           Write-Host "Staged $($nupkgs.Count) mono-build component packages into $store"
-          $basePkg = $nupkgs | Where-Object { $_.BaseName -match '^Microsoft\.WindowsAppSDK\.Base\.\d' } | Select-Object -First 1
-          if (-not $basePkg) { throw "Microsoft.WindowsAppSDK.Base.<version>.nupkg not found in the selected packages; cannot pin mono-build version." }
-          $version = $basePkg.BaseName -replace '^Microsoft\.WindowsAppSDK\.Base\.', ''
           Write-Host "Pinning WindowsAppSDKVersionPinned to mono-build version: $version"
           Write-Host "##vso[task.setvariable variable=WindowsAppSDKVersionPinned]$version"
 

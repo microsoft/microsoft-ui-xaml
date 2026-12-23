@@ -254,8 +254,26 @@ try
     $r = Invoke-ProvenanceVerifyCase -SourceBuildIds $allProduct -LocalComponents @() -AccessToken 'tok' -ReferenceBuildId '100' -MockRest {
         return [pscustomobject]@{}
     }
-    Confirm-Condition ($null -ne $r.Error -and $r.Error -like "*missing 'value' object*" -and $r.SetVars.Count -eq 0) `
+    Confirm-Condition ($null -ne $r.Error -and $r.Error -like "*expected 'value' JSON object*" -and $r.SetVars.Count -eq 0) `
         'Malformed build properties response without value object fails instead of taking legacy fallback'
+
+    $r = Invoke-ProvenanceVerifyCase -SourceBuildIds $allProduct -LocalComponents @() -AccessToken 'tok' -ReferenceBuildId '199' -MockRest {
+        return ('{"value":[]}' | ConvertFrom-Json)
+    }
+    Confirm-Condition ($null -ne $r.Error -and $r.Error -like "*expected 'value' JSON object*" -and $r.SetVars.Count -eq 0) `
+        'Array value in build properties response fails without setting producer IDs'
+
+    $r = Invoke-ProvenanceVerifyCase -SourceBuildIds $allProduct -LocalComponents @() -AccessToken 'tok' -ReferenceBuildId '199' -MockRest {
+        return ('{"value":"unreadable"}' | ConvertFrom-Json)
+    }
+    Confirm-Condition ($null -ne $r.Error -and $r.Error -like "*expected 'value' JSON object*" -and $r.SetVars.Count -eq 0) `
+        'String value in build properties response fails without setting producer IDs'
+
+    $r = Invoke-ProvenanceVerifyCase -SourceBuildIds $allProduct -LocalComponents @() -AccessToken 'tok' -ReferenceBuildId '199' -MockRest {
+        return ('{"value":{"WasdkArtifactProvenance":{"$value":"{\"artifacts\":[]}"}}}' | ConvertFrom-Json)
+    }
+    Confirm-Condition ($null -ne $r.Error -and $r.Error -like "*without an 'artifacts' JSON object*" -and $r.SetVars.Count -eq 0) `
+        'Non-object artifacts map in WasdkArtifactProvenance fails instead of taking legacy fallback'
 
     $r = Invoke-ProvenanceVerifyCase -SourceBuildIds $allProduct -LocalComponents @('Base') -AccessToken 'tok' -ReferenceBuildId '199' -MockRest {
         $provJson = (@{
@@ -276,86 +294,199 @@ try
         'Provenance recording product build for missing packages throws instead of falling back'
 
     $r = Invoke-ProvenanceVerifyCase -SourceBuildIds $allProduct -LocalComponents @('InteractiveExperiences') -AccessToken 'tok' -ReferenceBuildId '100' -MockRest {
-        return [pscustomobject]@{ value = [pscustomobject]@{} }
+        return ('{"value":{}}' | ConvertFrom-Json)
     }
     Confirm-Condition ($null -eq $r.Error -and $r.RestCalls -eq 1 -and
         -not $r.SetVars.ContainsKey('SrcBuildId_Component_InteractiveExperiences_Final') -and
         $r.SetVars['SrcBuildId_Component_Base_Final'] -eq '100' -and
         $r.SetVars['SrcBuildId_Component_Foundation_Final'] -eq '100' -and
         $r.SetVars['SrcBuildId_Component_WinUIDetails_Final'] -eq '100') `
-        'Confirmed absent WasdkArtifactProvenance falls back to reference only for missing components'
+        'Confirmed absent WasdkArtifactProvenance ({"value":{}}) falls back to reference only for missing components'
 
     $r = Invoke-ProvenanceVerifyCase -SourceBuildIds $allProduct -LocalComponents @() -AccessToken 'tok' -ReferenceBuildId 'not-a-number' -MockRest {
-        return [pscustomobject]@{ value = [pscustomobject]@{} }
+        return ('{"value":{}}' | ConvertFrom-Json)
     }
     Confirm-Condition ($null -ne $r.Error -and $r.Error -like '*numeric*') `
         'Legacy fallback rejects non-numeric reference build ID'
 
     $r = Invoke-ProvenanceVerifyCase -SourceBuildIds $allProduct -LocalComponents @() -AccessToken 'tok' -ReferenceBuildId '' -MockRest {
-        return [pscustomobject]@{ value = [pscustomobject]@{} }
+        return ('{"value":{}}' | ConvertFrom-Json)
     }
     Confirm-Condition ($null -ne $r.Error -and $r.Error -like '*no alternate upstreamArtifactBuildId*') `
         'Legacy fallback fails cleanly when no alternate reference build ID is supplied'
 
-    # Staging step tests
-    $stageRoot = Join-Path $testRoot 'stage_case'
-    $sourcesRoot = Join-Path $testRoot 'sources_case'
-    $ixpDir = Join-Path $stageRoot 'MonobuildComponents\Component-InteractiveExperiences-Final'
-    New-Item -ItemType Directory -Path $ixpDir -Force | Out-Null
-    Set-Content -LiteralPath (Join-Path $ixpDir 'Microsoft.WindowsAppSDK.InteractiveExperiences.2.8.0-dev.9.nupkg') -Value 'ixp'
-    foreach ($component in @('Base', 'Foundation', 'WinUIDetails'))
+    function Invoke-StagingCase
     {
-        $dir = Join-Path $stageRoot "MonobuildInherited\Component-$component-Final"
-        New-Item -ItemType Directory -Path $dir -Force | Out-Null
-        Set-Content -LiteralPath (Join-Path $dir "Microsoft.WindowsAppSDK.$component.2.8.0-dev.9.nupkg") -Value $component
-    }
+        param(
+            [hashtable]$ComponentFiles,
+            [hashtable]$SourceBuildIds
+        )
 
-    $renderedStage = $script:stageScript.
-        Replace('${{ join('';'', parameters.monoBuildComponents) }}', 'Base;Foundation;InteractiveExperiences;WinUIDetails').
-        Replace('$(Build.ArtifactStagingDirectory)', $stageRoot).
-        Replace('$(Build.SourcesDirectory)', $sourcesRoot)
+        $caseDir = Join-Path $testRoot ([guid]::NewGuid().ToString('N'))
+        $stageRoot = Join-Path $caseDir 'staging'
+        $sourcesRoot = Join-Path $caseDir 'sources'
+        New-Item -ItemType Directory -Path $stageRoot -Force | Out-Null
 
-    $savedStageEnv = @{
-        PRODUCT_BUILD_ID                                  = [Environment]::GetEnvironmentVariable('PRODUCT_BUILD_ID')
-        SrcBuildId_Component_Base_Final                   = [Environment]::GetEnvironmentVariable('SrcBuildId_Component_Base_Final')
-        SrcBuildId_Component_Foundation_Final             = [Environment]::GetEnvironmentVariable('SrcBuildId_Component_Foundation_Final')
-        SrcBuildId_Component_InteractiveExperiences_Final = [Environment]::GetEnvironmentVariable('SrcBuildId_Component_InteractiveExperiences_Final')
-        SrcBuildId_Component_WinUIDetails_Final           = [Environment]::GetEnvironmentVariable('SrcBuildId_Component_WinUIDetails_Final')
-    }
-    try
-    {
-        [Environment]::SetEnvironmentVariable('PRODUCT_BUILD_ID', '200')
-        [Environment]::SetEnvironmentVariable('SrcBuildId_Component_Base_Final', '100')
-        [Environment]::SetEnvironmentVariable('SrcBuildId_Component_Foundation_Final', '100')
-        [Environment]::SetEnvironmentVariable('SrcBuildId_Component_InteractiveExperiences_Final', '200')
-        [Environment]::SetEnvironmentVariable('SrcBuildId_Component_WinUIDetails_Final', '150')
+        foreach ($component in $ComponentFiles.Keys)
+        {
+            $producer = $SourceBuildIds[$component]
+            $root = if ($producer -eq '200') { 'MonobuildComponents' } else { 'MonobuildInherited' }
+            $dir = Join-Path $stageRoot "$root\Component-$component-Final"
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            foreach ($fileName in $ComponentFiles[$component])
+            {
+                Set-Content -LiteralPath (Join-Path $dir $fileName) -Value $component
+            }
+        }
 
-        $stageOut = @(& ([scriptblock]::Create($renderedStage)) 6>&1 | ForEach-Object { [string]$_ })
-        $pinned = @($stageOut | Where-Object { $_ -match 'WindowsAppSDKVersionPinned\]2\.8\.0-dev\.9$' }).Count -eq 1
-        $stagedCount = @(Get-ChildItem -LiteralPath (Join-Path $sourcesRoot 'packagestore') -Filter '*.nupkg').Count
-        Confirm-Condition ($pinned -and $stagedCount -eq 4) `
-            'Staging combines local and inherited per-component packages and pins Base version'
+        $renderedStage = $script:stageScript.
+            Replace('${{ join('';'', parameters.monoBuildComponents) }}', 'Base;Foundation;InteractiveExperiences;WinUIDetails').
+            Replace('$(Build.ArtifactStagingDirectory)', $stageRoot).
+            Replace('$(Build.SourcesDirectory)', $sourcesRoot)
 
-        Remove-Item -LiteralPath (Join-Path $stageRoot 'MonobuildInherited\Component-WinUIDetails-Final') -Recurse -Force
-        $stageError = $null
+        $savedStageEnv = @{
+            PRODUCT_BUILD_ID                                  = [Environment]::GetEnvironmentVariable('PRODUCT_BUILD_ID')
+            SrcBuildId_Component_Base_Final                   = [Environment]::GetEnvironmentVariable('SrcBuildId_Component_Base_Final')
+            SrcBuildId_Component_Foundation_Final             = [Environment]::GetEnvironmentVariable('SrcBuildId_Component_Foundation_Final')
+            SrcBuildId_Component_InteractiveExperiences_Final = [Environment]::GetEnvironmentVariable('SrcBuildId_Component_InteractiveExperiences_Final')
+            SrcBuildId_Component_WinUIDetails_Final           = [Environment]::GetEnvironmentVariable('SrcBuildId_Component_WinUIDetails_Final')
+        }
         try
         {
-            & ([scriptblock]::Create($renderedStage)) | Out-Null
+            [Environment]::SetEnvironmentVariable('PRODUCT_BUILD_ID', '200')
+            foreach ($component in $SourceBuildIds.Keys)
+            {
+                [Environment]::SetEnvironmentVariable("SrcBuildId_Component_${component}_Final", $SourceBuildIds[$component])
+            }
+
+            $errorMessage = $null
+            $output = @()
+            try
+            {
+                $output = @(& ([scriptblock]::Create($renderedStage)) 6>&1 | ForEach-Object { [string]$_ })
+            }
+            catch
+            {
+                $errorMessage = $_.Exception.Message
+            }
+
+            $storeDir = Join-Path $sourcesRoot 'packagestore'
+            $stagedFiles = @(if (Test-Path -LiteralPath $storeDir) { Get-ChildItem -LiteralPath $storeDir -Filter '*.nupkg' -File })
+            return [pscustomobject]@{
+                Error       = $errorMessage
+                Output      = $output
+                StagedCount = $stagedFiles.Count
+            }
         }
-        catch
+        finally
         {
-            $stageError = $_.Exception.Message
-        }
-        Confirm-Condition ($null -ne $stageError -and $stageError -like '*No packages found in Component-WinUIDetails-Final from build 150*') `
-            'Staging fails loudly when a component package is missing from its recorded producer'
-    }
-    finally
-    {
-        foreach ($key in $savedStageEnv.Keys)
-        {
-            [Environment]::SetEnvironmentVariable($key, $savedStageEnv[$key])
+            foreach ($key in $savedStageEnv.Keys)
+            {
+                [Environment]::SetEnvironmentVariable($key, $savedStageEnv[$key])
+            }
         }
     }
+
+    $stagingProducers = @{
+        Base                   = '100'
+        Foundation             = '100'
+        InteractiveExperiences = '200'
+        WinUIDetails           = '150'
+    }
+    $validFiles = @{
+        Base                   = @('Microsoft.WindowsAppSDK.Base.2.8.0-dev.9.nupkg')
+        Foundation             = @(
+            'Microsoft.WindowsAppSDK.Foundation.2.8.0-dev.9.nupkg',
+            'Microsoft.WindowsAppSDK.Foundation.TransportPackage.2.8.0-dev.9.nupkg'
+        )
+        InteractiveExperiences = @(
+            'Microsoft.WindowsAppSDK.InteractiveExperiences.2.8.0-dev.9.nupkg',
+            'Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage.2.8.0-dev.9.nupkg',
+            'Microsoft.FrameworkUdk.2.8.0-dev.9.nupkg'
+        )
+        WinUIDetails           = @('Microsoft.Internal.WinUIDetails.2.8.0-dev.9.nupkg')
+    }
+
+    $s = Invoke-StagingCase -ComponentFiles $validFiles -SourceBuildIds $stagingProducers
+    $pinned = @($s.Output | Where-Object { $_ -match 'WindowsAppSDKVersionPinned\]2\.8\.0-dev\.9$' }).Count -eq 1
+    Confirm-Condition ($null -eq $s.Error -and $pinned -and $s.StagedCount -eq 7) `
+        'Staging verifies all required package IDs at the pinned version across local and inherited producers'
+
+    $incompleteIxp = @{
+        Base                   = $validFiles.Base
+        Foundation             = $validFiles.Foundation
+        InteractiveExperiences = @(
+            'Microsoft.WindowsAppSDK.InteractiveExperiences.2.8.0-dev.9.nupkg',
+            'Microsoft.FrameworkUdk.2.8.0-dev.9.nupkg'
+        )
+        WinUIDetails           = $validFiles.WinUIDetails
+    }
+    $s = Invoke-StagingCase -ComponentFiles $incompleteIxp -SourceBuildIds $stagingProducers
+    Confirm-Condition ($null -ne $s.Error -and
+        $s.Error -like "*Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage.2.8.0-dev.9.nupkg*" -and
+        $s.StagedCount -eq 0) `
+        'Staging rejects nonempty IXP artifact missing its transport package before writing packagestore'
+
+    $skewedFoundation = @{
+        Base                   = $validFiles.Base
+        Foundation             = @(
+            'Microsoft.WindowsAppSDK.Foundation.2.8.0-dev.10.nupkg',
+            'Microsoft.WindowsAppSDK.Foundation.TransportPackage.2.8.0-dev.10.nupkg'
+        )
+        InteractiveExperiences = $validFiles.InteractiveExperiences
+        WinUIDetails           = $validFiles.WinUIDetails
+    }
+    $s = Invoke-StagingCase -ComponentFiles $skewedFoundation -SourceBuildIds $stagingProducers
+    Confirm-Condition ($null -ne $s.Error -and
+        $s.Error -like "*Microsoft.WindowsAppSDK.Foundation.2.8.0-dev.9.nupkg*" -and
+        $s.Error -like "*2.8.0-dev.10.nupkg*" -and
+        $s.StagedCount -eq 0) `
+        'Staging rejects Foundation package version skew against Base-pinned version before writing packagestore'
+
+    $missingWinUIDetails = @{
+        Base                   = $validFiles.Base
+        Foundation             = $validFiles.Foundation
+        InteractiveExperiences = $validFiles.InteractiveExperiences
+    }
+    $s = Invoke-StagingCase -ComponentFiles $missingWinUIDetails -SourceBuildIds $stagingProducers
+    Confirm-Condition ($null -ne $s.Error -and $s.Error -like '*No packages found in Component-WinUIDetails-Final from build 150*') `
+        'Staging fails loudly when a component package directory is missing from its recorded producer'
+
+    # WinUIGallery test-data generator test (TAEF row metadata Ignore="true" for Scrolling/PagerControl)
+    $galleryDir = Join-Path $testRoot 'gallery'
+    New-Item -ItemType Directory -Path $galleryDir -Force | Out-Null
+    $sampleJsonPath = Join-Path $galleryDir 'ControlInfoData.json'
+    $sampleXmlPath = Join-Path $galleryDir 'WinUIGalleryTestData.xml'
+    @{
+        Groups = @(
+            @{
+                UniqueId = 'Scrolling'
+                Title    = 'Scrolling'
+                Items    = @(
+                    @{ UniqueId = 'PagerControl'; Title = 'PagerControl'; Description = 'PagerControl desc' },
+                    @{ UniqueId = 'ScrollView'; Title = 'ScrollView'; Description = 'ScrollView desc' }
+                )
+            },
+            @{
+                UniqueId = 'Navigation'
+                Title    = 'Navigation'
+                Items    = @(
+                    @{ UniqueId = 'PagerControl'; Title = 'PagerControl'; Description = 'Other group' }
+                )
+            }
+        )
+    } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $sampleJsonPath -Encoding UTF8
+
+    $galleryGenerator = Join-Path $RepoRoot 'controls\test\MUXControls.Test\ScenarioAppTests\GenerateWinUIGalleryTestData.ps1'
+    & $galleryGenerator -InputWinUIGalleryJsonFilePath $sampleJsonPath -OutputXmlFilePath $sampleXmlPath
+    [xml]$galleryXml = Get-Content -LiteralPath $sampleXmlPath -Raw
+    $scrollingPager = $galleryXml.SelectSingleNode("/Data/Table[@Id='Scrolling']/Row[@Name='PagerControl']")
+    $scrollingOther = $galleryXml.SelectSingleNode("/Data/Table[@Id='Scrolling']/Row[@Name='ScrollView']")
+    $otherGroupPager = $galleryXml.SelectSingleNode("/Data/Table[@Id='Navigation']/Row[@Name='PagerControl']")
+    Confirm-Condition ($null -ne $scrollingPager -and $scrollingPager.GetAttribute('Ignore') -eq 'true' -and
+        $null -ne $scrollingOther -and [string]::IsNullOrEmpty($scrollingOther.GetAttribute('Ignore')) -and
+        $null -ne $otherGroupPager -and [string]::IsNullOrEmpty($otherGroupPager.GetAttribute('Ignore'))) `
+        'GenerateWinUIGalleryTestData marks only Scrolling/PagerControl with TAEF row metadata Ignore="true"'
 }
 finally
 {

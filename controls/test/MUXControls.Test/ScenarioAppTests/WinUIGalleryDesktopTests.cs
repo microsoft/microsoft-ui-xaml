@@ -237,10 +237,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             {
                 disabledTest = "SimplePageNavigateTest_Scrolling#AnnotatedScrollBar";
             }
-            else if (sectionName == "Scrolling" && pageName == "PagerControl")
-            {
-                disabledTest = "SimplePageNavigateTest_Scrolling#PagerControl";
-            }
             else if (sectionName == "Scrolling" && pageName == "PipsPager")
             {
                 disabledTest = "SimplePageNavigateTest_Scrolling#PipsPager";
