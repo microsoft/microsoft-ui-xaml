@@ -168,9 +168,9 @@ namespace
     struct ExpectedPixel { int x; int y; uint32_t color; };
 
     // Shows the element that create returns, away from the corner of the window, and verifies the size of its capture and
-    // the given pixels of the capture. At scale 1.0 a pixel of the capture is a DIP.
+    // the given pixels of the capture. At scale 1.0 a pixel of the capture is a DIP, unless a width is requested.
     template <typename Create>
-    void VerifyCapture(Create create, int expectedWidth, int expectedHeight, std::initializer_list<ExpectedPixel> expectedPixels)
+    void VerifyCapture(Create create, int expectedWidth, int expectedHeight, std::initializer_list<ExpectedPixel> expectedPixels, int requestedWidth = 0)
     {
         TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
 
@@ -187,7 +187,7 @@ namespace
         TestServices::WindowHelper->WaitForIdle();
 
         RenderCaptureResult capture;
-        VERIFY_IS_TRUE(TryCaptureElement(element, &capture));
+        VERIFY_IS_TRUE(TryCaptureElement(element, &capture, std::chrono::milliseconds(15000), requestedWidth));
         VERIFY_SUCCEEDED(capture.hr);
         LOG_OUTPUT(L"Captured %d x %d, expected %d x %d", capture.width, capture.height, expectedWidth, expectedHeight);
         VERIFY_ARE_EQUAL(expectedWidth, capture.width);
@@ -200,6 +200,20 @@ namespace
             LOG_OUTPUT(L"Pixel (%d, %d) = %08x, expected %08x", expected.x, expected.y, pixel, expected.color);
             VERIFY_IS_TRUE(IsNearColor(pixel, expected.color));
         }
+    }
+
+    // UI thread. A red right-to-left Canvas of 100x60 with a blue child of 50x20 in its top right corner, moved by childLeft.
+    xaml_controls::Canvas^ CreateRightToLeftCanvas(double childLeft, float3 childTranslation)
+    {
+        auto canvas = ref new xaml_controls::Canvas();
+        canvas->Width = 100;
+        canvas->Height = 60;
+        canvas->FlowDirection = xaml::FlowDirection::RightToLeft;
+        canvas->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+        auto child = CreateBorder(50, 20, Microsoft::UI::Colors::Blue, childTranslation);
+        xaml_controls::Canvas::SetLeft(child, childLeft);
+        canvas->Children->Append(child);
+        return canvas;
     }
 
     // UI thread. Four 50x40 cells: red, lime / blue, yellow.
@@ -442,17 +456,49 @@ void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIgnoresLiftedChildrenT
         auto canvas = ref new xaml_controls::Canvas();
         canvas->Children->Append(CreateBorder(100, 60, Microsoft::UI::Colors::Red, c_flat));
 
-        auto collapsed = CreateBorder(200, 100, Microsoft::UI::Colors::Blue, c_lifted);
-        collapsed->Visibility = xaml::Visibility::Collapsed;
+        // Collapsed after layout: the lifted child keeps its size, so it would count if the collapsed parent was not checked.
+        auto collapsed = ref new xaml_controls::Canvas();
+        auto lifted = CreateBorder(200, 100, Microsoft::UI::Colors::Blue, c_lifted);
+        collapsed->Children->Append(lifted);
         canvas->Children->Append(collapsed);
 
+        // The plain child gives the popup bounds of its own, the lifted one makes the capture look at the popup.
         popup = ref new xaml_primitives::Popup();
-        popup->Child = CreateBorder(50, 50, Microsoft::UI::Colors::Blue, c_lifted);
+        auto popupChild = CreateBorder(50, 50, Microsoft::UI::Colors::Blue, c_flat);
+        popupChild->Child = CreateBorder(20, 20, Microsoft::UI::Colors::Blue, c_lifted);
+        popup->Child = popupChild;
         popup->HorizontalOffset = 150;
         canvas->Children->Append(popup);
-        canvas->Loaded += ref new xaml::RoutedEventHandler([popup](Platform::Object^, xaml::RoutedEventArgs^) { popup->IsOpen = true; });
+
+        canvas->Loaded += ref new xaml::RoutedEventHandler([collapsed, lifted, popup](Platform::Object^, xaml::RoutedEventArgs^)
+        {
+            VERIFY_ARE_EQUAL(200.0, lifted->ActualWidth);
+            collapsed->Visibility = xaml::Visibility::Collapsed;
+            popup->IsOpen = true;
+        });
         return canvas;
     }, 100, 60, { { 50, 30, c_red } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIncludesLiftedChildOutsideRightToLeftParent()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]() { return CreateRightToLeftCanvas(-30, c_lifted); }, 130, 60,
+        { { 2, 50, c_red }, { 97, 50, c_red }, { 82, 10, c_blue }, { 127, 10, c_blue } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIncludesPlainChildOutsideRightToLeftParent()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]() { return CreateRightToLeftCanvas(-30, c_flat); }, 130, 60,
+        { { 2, 50, c_red }, { 97, 50, c_red }, { 82, 10, c_blue }, { 127, 10, c_blue } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncScalesRightToLeftElementToRequestedWidth()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]() { return CreateRightToLeftCanvas(0, c_flat); }, 200, 120,
+        { { 2, 2, c_red }, { 97, 37, c_red }, { 103, 2, c_blue }, { 197, 37, c_blue }, { 197, 117, c_red } }, 200 /* requestedWidth */);
 }
 
 void RenderTargetBitmapSizingIntegrationTests::PixelBufferRejectsLengthChangeAndUnrenderedBitmapHasNoSize()

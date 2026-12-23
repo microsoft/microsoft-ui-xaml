@@ -370,7 +370,8 @@ CRenderTargetElementData::UpdateMetrics()
     {
         CMILMatrix parentRtlTransform(true);
         XamlLocalTransformBuilder rtlBuilder(&parentRtlTransform);
-        rtlBuilder.ApplyFlowDirection(true /*flipRTL*/, true /*flipRTLInPlace*/, elementBoundsScaled.right - elementBoundsScaled.left);
+        // The flip comes before the translation and the scale above, so it has to keep the content inside elementBounds.
+        rtlBuilder.ApplyFlowDirection(true /*flipRTL*/, true /*flipRTLInPlace*/, elementBounds.left + elementBounds.right);
         m_pPrependTransformAndClip->PrependTransform(parentRtlTransform);
     }
 
