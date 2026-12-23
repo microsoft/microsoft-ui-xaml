@@ -3374,6 +3374,79 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TestServices::Utilities->VerifyUIElementTree();
     }
 
+    void StyleIntegrationTests::DefaultStyleResourceUriWithoutStyleForKeyUsesGenericXaml()
+    {
+        TestCleanupWrapper cleanup;
+        DefaultStyleControl^ control = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            control = ref new DefaultStyleControl();
+            control->DefaultStyleResourceUri = ref new Uri(L"ms-resource://testResourceMap/Files/Resources/native/framework/styles/customgeneric.xaml");
+            auto root = ref new Grid();
+            root->Children->Append(control);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, VisualTreeHelper::GetChildrenCount(control),
+                L"The template of the style in generic.xaml must be applied");
+            auto border = safe_cast<Border^>(VisualTreeHelper::GetChild(control, 0));
+            VERIFY_ARE_EQUAL(Colors::Red, safe_cast<SolidColorBrush^>(border->Background)->Color);
+        });
+    }
+
+    void StyleIntegrationTests::DefaultStyleResourceUriStyleWinsOverGenericXaml()
+    {
+        TestCleanupWrapper cleanup;
+        DefaultStyleControl^ control = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            control = ref new DefaultStyleControl();
+            control->DefaultStyleResourceUri = ref new Uri(L"ms-appx:///DuplicateDefaultStyle.xaml");
+            auto root = ref new Grid();
+            root->Children->Append(control);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // The style in DuplicateDefaultStyle.xaml sets AttachedTag and no template. The one in generic.xaml sets only a template.
+            VERIFY_IS_NOT_NULL(control->GetValue(CustomControl::AttachedTagProperty),
+                L"The style in the file of DefaultStyleResourceUri must be applied");
+            VERIFY_ARE_EQUAL(0, VisualTreeHelper::GetChildrenCount(control),
+                L"The style in generic.xaml must not be applied");
+        });
+    }
+
+    void StyleIntegrationTests::DefaultStyleResourceUriWithUnknownDefaultStyleKey()
+    {
+        TestCleanupWrapper cleanup;
+        DefaultStyleControl^ control = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            control = ref new DefaultStyleControl();
+            control->SetValue(Control::DefaultStyleKeyProperty, L"Tests.Native.External.Framework.ControlWithoutStyle");
+            control->DefaultStyleResourceUri = ref new Uri(L"ms-resource://testResourceMap/Files/Resources/native/framework/styles/customgeneric.xaml");
+            auto root = ref new Grid();
+            root->Children->Append(control);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(control->IsLoaded);
+            VERIFY_IS_NULL(control->Template);
+            VERIFY_ARE_EQUAL(0, VisualTreeHelper::GetChildrenCount(control));
+        });
+    }
+
     void StyleIntegrationTests::CanFaultInUnsealedStyleAndAddSetter()
     {
         TestCleanupWrapper cleanup;

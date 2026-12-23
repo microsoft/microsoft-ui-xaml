@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:utils="using:MUXControlsTestApp"
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+    xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives"
     xmlns:helpers="using:AppTestAutomationHelpers">
 
     <Style x:Key="AutomationHelperStyle" TargetType="Control">
@@ -104,6 +105,30 @@
                                     VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         </Grid>
                     </Viewbox>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The next two styles are used by DerivedControlStyleTests. -->
+    <Style TargetType="utils:ScrollViewWithOwnStyle">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="utils:ScrollViewWithOwnStyle">
+                    <Grid x:Name="OwnStyleRoot">
+                        <primitives:ScrollPresenter x:Name="PART_ScrollPresenter" Content="{TemplateBinding Content}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="utils:ColorPickerWithOwnStyle">
+        <Setter Property="Color" Value="Blue"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="utils:ColorPickerWithOwnStyle">
+                    <Border x:Name="OwnStyleRoot"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
