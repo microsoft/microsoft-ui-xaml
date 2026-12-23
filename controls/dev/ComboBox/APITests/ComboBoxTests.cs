@@ -8,7 +8,9 @@ using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using MUXControlsTestApp;
@@ -99,8 +101,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var popupBorder = TestUtilities.FindDescendents<Border>(popup).Where(e => e.Name == "PopupBorder").Single();
                 var backdropElement = TestUtilities.FindDescendents<SystemBackdropElement>(popupBorder).Single();
                 var scrollViewer = TestUtilities.FindDescendents<ScrollViewer>(popupBorder).Where(e => e.Name == "ScrollViewer").Single();
+                var panel = (Panel)VisualTreeHelper.GetParent(scrollViewer);
 
-                Verify.IsTrue(scrollViewer.Background is SolidColorBrush brush && brush.Color.A == 0, "The dropdown background should be transparent so the backdrop shows through.");
+                Verify.AreEqual(Visibility.Visible, backdropElement.Visibility, "The backdrop should be shown over the default dropdown background.");
+                Verify.IsLessThan(panel.Children.IndexOf(backdropElement), panel.Children.IndexOf(scrollViewer), "The backdrop should be drawn under the list.");
                 Verify.IsTrue(backdropElement.SystemBackdrop is DesktopAcrylicBackdrop, "The dropdown backdrop should be desktop acrylic.");
                 Verify.IsTrue(backdropElement.IsLoaded, "The backdrop should be loaded in the dropdown's popup.");
                 Verify.IsNotNull(backdropElement.XamlRoot, "The backdrop should have a XamlRoot.");
@@ -133,30 +137,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(comboBox.XamlRoot).Last();
                 var popupBorder = TestUtilities.FindDescendents<Border>(popup).Where(e => e.Name == "PopupBorder").Single();
-                var scrollViewer = TestUtilities.FindDescendents<ScrollViewer>(popup).Where(e => e.Name == "ScrollViewer").Single();
                 var backdropElement = TestUtilities.FindDescendents<SystemBackdropElement>(popup).Single();
-                var panel = (Panel)VisualTreeHelper.GetParent(scrollViewer);
-                // The ScrollViewer is drawn after the SystemBackdropElement, so an app's brush covers the backdrop.
-                Verify.IsLessThan(panel.Children.IndexOf(backdropElement), panel.Children.IndexOf(scrollViewer), "The backdrop should be drawn under the ScrollViewer.");
-                Verify.IsTrue(scrollViewer.Background is SolidColorBrush brush && brush.Color == Microsoft.UI.Colors.Red, "The app's dropdown background should be drawn over the backdrop.");
+                Verify.IsTrue(popupBorder.Background is SolidColorBrush brush && brush.Color == Microsoft.UI.Colors.Red, "The app's dropdown background should be drawn.");
+                Verify.AreEqual(Visibility.Collapsed, backdropElement.Visibility, "The backdrop shouldn't cover the app's dropdown background.");
                 Verify.IsTrue(backdropElement.SystemBackdrop is MicaBackdrop, "The app's dropdown backdrop should be used.");
-                // PopupBorder is transparent, so the backdrop and the app's background must fill it inside the border, padding included.
-                Verify.AreEqual(new Thickness(6), scrollViewer.Padding, "The app's dropdown padding should still apply.");
-                var innerWidth = popupBorder.ActualWidth - popupBorder.BorderThickness.Left - popupBorder.BorderThickness.Right;
-                Verify.IsLessThan(global::System.Math.Abs(innerWidth - backdropElement.ActualWidth), 1.0, "The backdrop should fill the dropdown's padding.");
-                Verify.IsLessThan(global::System.Math.Abs(innerWidth - scrollViewer.ActualWidth), 1.0, "The app's dropdown background should fill the dropdown's padding.");
+                Verify.AreEqual(new Thickness(6), popupBorder.Padding, "The app's dropdown padding should still apply.");
                 comboBox.IsDropDownOpen = false;
             });
         }
 
         [TestMethod]
-        public void VerifyComboBoxDropDownWithoutBasedOnStyleIsNotTransparent()
+        public void VerifyComboBoxDropDownBackdropUncoversAppBackgroundOnThemeChange()
         {
             ComboBox comboBox = null;
             RunOnUIThread.Execute(() =>
             {
-                // A Style without BasedOn gives the ComboBox the framework's template, which has no backdrop.
-                comboBox = new ComboBox { Style = new Style(typeof(ComboBox)) };
+                // The app has its own dropdown background in Light only.
+                var light = new ResourceDictionary();
+                light["ComboBoxDropDownBackground"] = new SolidColorBrush(Microsoft.UI.Colors.Red);
+                comboBox = new ComboBox { RequestedTheme = ElementTheme.Dark };
+                comboBox.Resources.ThemeDictionaries["Light"] = light;
                 comboBox.Items.Add("Item 1");
                 comboBox.Items.Add("Item 2");
                 Content = comboBox;
@@ -165,14 +165,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
             IdleSynchronizer.Wait();
 
+            SystemBackdropElement backdropElement = null;
             RunOnUIThread.Execute(() =>
             {
                 var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(comboBox.XamlRoot).Last();
-                var popupBorder = TestUtilities.FindDescendents<Border>(popup).Where(e => e.Name == "PopupBorder").Single();
-                Verify.AreEqual(0, TestUtilities.FindDescendents<SystemBackdropElement>(popup).Count, "The framework template should have no backdrop.");
-                Verify.IsFalse(popupBorder.Background == null || popupBorder.Background is SolidColorBrush brush && brush.Color.A == 0, "Without a backdrop the dropdown shouldn't be transparent.");
+                backdropElement = TestUtilities.FindDescendents<SystemBackdropElement>(popup).Single();
+                Verify.AreEqual(Visibility.Visible, backdropElement.Visibility, "Dark has the default dropdown background, so the backdrop should be shown.");
+                comboBox.RequestedTheme = ElementTheme.Light;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(comboBox.IsDropDownOpen, "The dropdown should still be open.");
+                Verify.AreEqual(Visibility.Collapsed, backdropElement.Visibility, "The backdrop shouldn't cover the app's Light dropdown background.");
                 comboBox.IsDropDownOpen = false;
             });
+        }
+
+        [TestMethod]
+        public void VerifyComboBoxDropDownWithCopiedOldTemplateDrawsBackground()
+        {
+            // The dropdown part of the default template before it had PopupBackdrop, as an app may have copied it.
+            VerifyDropDownWithoutBackdropDrawsBackground(() => (ComboBox)XamlReader.Load(
+                @"<ComboBox xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                            xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                    <ComboBox.Template>
+                        <ControlTemplate TargetType='ComboBox'>
+                            <Grid>
+                                <ContentPresenter x:Name='ContentPresenter' />
+                                <Popup x:Name='Popup'>
+                                    <Border x:Name='PopupBorder' Background='{ThemeResource ComboBoxDropDownBackground}'>
+                                        <ScrollViewer x:Name='ScrollViewer'>
+                                            <ItemsPresenter />
+                                        </ScrollViewer>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                        </ControlTemplate>
+                    </ComboBox.Template>
+                </ComboBox>"));
+        }
+
+        [TestMethod]
+        public void VerifyComboBoxDropDownWithoutBasedOnStyleDrawsBackground()
+        {
+            // A Style without BasedOn gives the ComboBox the framework's template.
+            VerifyDropDownWithoutBackdropDrawsBackground(() => new ComboBox { Style = new Style(typeof(ComboBox)) });
         }
 
         [TestMethod]
@@ -851,6 +890,48 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
             Verify.IsNotNull(comboBox);
             return comboBox;
+        }
+
+        // For a template that has no PopupBackdrop: PopupBorder draws ComboBoxDropDownBackground, and its default isn't transparent.
+        private void VerifyDropDownWithoutBackdropDrawsBackground(Func<ComboBox> createComboBox)
+        {
+            foreach (bool useAppBackground in new[] { false, true })
+            {
+                ComboBox comboBox = null;
+                SolidColorBrush appBackground = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    comboBox = createComboBox();
+                    if (useAppBackground)
+                    {
+                        appBackground = new SolidColorBrush(global::Windows.UI.Color.FromArgb(0x80, 0xFF, 0, 0));
+                        comboBox.Resources["ComboBoxDropDownBackground"] = appBackground;
+                    }
+                    comboBox.Items.Add("Item 1");
+                    comboBox.Items.Add("Item 2");
+                    Content = comboBox;
+                    Content.UpdateLayout();
+                    comboBox.IsDropDownOpen = true;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(comboBox.XamlRoot).Last();
+                    var popupBorder = TestUtilities.FindDescendents<Border>(popup).Where(e => e.Name == "PopupBorder").Single();
+                    Verify.AreEqual(0, TestUtilities.FindDescendents<SystemBackdropElement>(popup).Count, "The template should have no backdrop.");
+                    if (useAppBackground)
+                    {
+                        Verify.AreEqual<Brush>(appBackground, popupBorder.Background, "The app's dropdown background should be drawn as is.");
+                    }
+                    else
+                    {
+                        Verify.IsFalse(popupBorder.Background == null || popupBorder.Background is SolidColorBrush brush && brush.Color.A == 0, "Without a backdrop the default dropdown background shouldn't be transparent.");
+                    }
+                    comboBox.IsDropDownOpen = false;
+                });
+                IdleSynchronizer.Wait();
+            }
         }
 
         private partial class ThemeRecordingBackdrop : SystemBackdrop
