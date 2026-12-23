@@ -148,5 +148,6 @@ private:
     winrt::SvgImageSource::OpenFailed_revoker m_svgImageOpenFailedRevoker{};
     PropertyChanged_revoker m_imageUriSourceChangedRevoker{};
     bool m_isImageLoaded{ false };
+    bool m_isImageCleared{ false };
 
 };

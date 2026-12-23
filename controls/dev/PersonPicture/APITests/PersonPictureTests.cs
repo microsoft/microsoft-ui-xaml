@@ -549,34 +549,59 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
-        // Scenario: the app clears the image in its own ImageOpened handler, which runs before the one of the PersonPicture.
+        // Scenario: the app clears the image in its own handler of the opened event, which runs before the one of the PersonPicture.
         // Expected: the initials stay, because the image is gone.
         [TestMethod]
         public void VerifyInitialsStayVisibleWhenImageIsClearedWhileItOpens()
         {
-            var imageOpened = new AutoResetEvent(false);
-            var uri = GetTestAssetUri("rating_set.png");
-            TextBlock initialsTextBlock = null;
-            try
+            var bitmapUri = GetTestAssetUri("rating_set.png");
+            var svgUri = GetTestAssetUri("libre-camera-panorama.svg");
+            var svgBytes = File.ReadAllBytes(svgUri.LocalPath);
+            foreach (string image in new[] { "bitmap", "SVG", "SVG from a stream" })
             {
-                RunOnUIThread.Execute(() =>
+                var imageOpened = new AutoResetEvent(false);
+                TextBlock initialsTextBlock = null;
+                try
                 {
-                    var bitmap = new BitmapImage { DecodePixelWidth = 32 };
-                    bitmap.ImageOpened += (_, _) =>
+                    RunOnUIThread.Execute(() =>
                     {
-                        bitmap.UriSource = null;
-                        imageOpened.Set();
-                    };
-                    initialsTextBlock = ShowPersonPicture(bitmap, out _);
-                    bitmap.UriSource = uri;
-                });
-                Verify.IsTrue(imageOpened.WaitOne(TimeSpan.FromSeconds(10)), "The image should load.");
+                        if (image == "bitmap")
+                        {
+                            var bitmap = new BitmapImage { DecodePixelWidth = 32 };
+                            bitmap.ImageOpened += (_, _) =>
+                            {
+                                bitmap.UriSource = null;
+                                imageOpened.Set();
+                            };
+                            initialsTextBlock = ShowPersonPicture(bitmap, out _);
+                            bitmap.UriSource = bitmapUri;
+                            return;
+                        }
 
-                RunOnUIThread.Execute(() => Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility, "The initials should stay for an image that is gone."));
-            }
-            finally
-            {
-                RunOnUIThread.Execute(() => Content = null);
+                        var svg = new SvgImageSource();
+                        svg.Opened += (_, _) =>
+                        {
+                            svg.UriSource = null;
+                            imageOpened.Set();
+                        };
+                        initialsTextBlock = ShowPersonPicture(svg, out _);
+                        if (image == "SVG")
+                        {
+                            svg.UriSource = svgUri;
+                        }
+                        else
+                        {
+                            _ = svg.SetSourceAsync(new MemoryStream(svgBytes).AsRandomAccessStream());
+                        }
+                    });
+                    Verify.IsTrue(imageOpened.WaitOne(TimeSpan.FromSeconds(10)), $"The {image} should load.");
+
+                    RunOnUIThread.Execute(() => Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility, $"The initials should stay when the {image} is gone."));
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => Content = null);
+                }
             }
         }
 

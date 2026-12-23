@@ -202,7 +202,8 @@ void PersonPicture::OnSvgImageOpened(const winrt::SvgImageSource& sender, const 
 {
     if (sender == GetImageSource())
     {
-        m_isImageLoaded = true;
+        // As above, but an SVG has no pixel size to check.
+        m_isImageLoaded = !m_isImageCleared;
         UpdateInitialsVisibility();
     }
 }
@@ -217,10 +218,11 @@ void PersonPicture::OnSvgImageOpenFailed(const winrt::SvgImageSource& sender, co
 }
 
 // The image is gone now, or another one is loading. Show the initials until an event reports that it is loaded.
-void PersonPicture::OnImageUriSourceChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& /*args*/)
+void PersonPicture::OnImageUriSourceChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args)
 {
     if (sender == GetImageSource())
     {
+        m_isImageCleared = !sender.GetValue(args);
         m_isImageLoaded = false;
         UpdateInitialsVisibility();
     }
@@ -248,6 +250,7 @@ void PersonPicture::UpdateIfReady()
         {
             RevokeImageSourceEventHandlers();
             m_isImageLoaded = IsImageSourceLoaded(imageSrc);
+            m_isImageCleared = false;
             auto const weakThis = winrt::make_weak(static_cast<winrt::PersonPicture>(*this));
             auto const uriSourceChanged = [weakThis](auto const& sender, auto const& args)
             {
