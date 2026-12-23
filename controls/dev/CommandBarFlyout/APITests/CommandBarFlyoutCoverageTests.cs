@@ -1175,9 +1175,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         // Scenario: a secondary command of a CommandBarFlyout has a MenuFlyout with a plain item, a toggle item, a sub menu, a
         //     split item with an entry of its own, and an item that the app adds in the menu's Opening event. The flyout and the
-        //     menu (and the sub menu, for its entries) are opened and one of these items is invoked, one per round. Two more
-        //     rounds invoke the plain item while the app adds another command in its Click handler, and in an always-expanded
-        //     flyout.
+        //     menu (and the sub menu, for its entries) are opened and one of these items is invoked, one per round. More
+        //     rounds invoke the plain item while the app adds another command in its Click handler, while its menu is closed
+        //     (like its keyboard accelerator does) after the app added another command, and in an always-expanded flyout. In the
+        //     last round, the app has replaced the menu since the flyout was shown before.
         // Expected: every one of these items closes the whole flyout, same as a secondary command without a menu.
         // Failure means: CommandBarFlyout does not hook the items in the menus of its secondary commands, so the flyout just
         //     collapses to its primary commands, or stays fully expanded, after the user picked an item (issue 9761).
@@ -1241,12 +1242,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() => items[0].Click += addCommand);
             VerifyMenuItemClosesFlyout(items[0], "plain item that adds another command");
 
+            RunOnUIThread.Execute(() => items[0].Click -= addCommand);
+            ShowFlyout(flyout, target, FlyoutShowMode.Standard);
+            RunOnUIThread.Execute(() => flyout.SecondaryCommands.Add(new AppBarButton() { Label = "Added" }));
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => Verify.IsTrue(flyout.IsOpen && !menuButton.Flyout.IsOpen, "Precondition: the flyout is open and the menu is closed."));
+            ExpectFlyoutCloses(flyout, () => InvokeMenuItem(items[0]), "Invoking an item of a closed menu after another command was added");
+            EnsureFlyoutIsClosed(flyout);
+
+            RunOnUIThread.Execute(() => flyout.AlwaysExpanded = true);
+            VerifyMenuItemClosesFlyout(items[0], "plain item in an always-expanded flyout");
+
+            MenuFlyoutItem replacementItem = null;
             RunOnUIThread.Execute(() =>
             {
-                items[0].Click -= addCommand;
-                flyout.AlwaysExpanded = true;
+                replacementItem = new MenuFlyoutItem() { Text = "Replacement" };
+                var replacementMenu = new MenuFlyout();
+                replacementMenu.Items.Add(replacementItem);
+                menuButton.Flyout = replacementMenu;
             });
-            VerifyMenuItemClosesFlyout(items[0], "plain item in an always-expanded flyout");
+            VerifyMenuItemClosesFlyout(replacementItem, "item of a replaced menu");
 
             void VerifyMenuItemClosesFlyout(MenuFlyoutItem item, string name, Action actionWhileMenuIsOpen = null)
             {

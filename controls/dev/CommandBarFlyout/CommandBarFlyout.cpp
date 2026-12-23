@@ -224,6 +224,9 @@ CommandBarFlyout::CommandBarFlyout()
             {
                 commandBarPeer.RaiseAutomationEvent(winrt::AutomationEvents::MenuOpened);
             }
+
+            // The app can have replaced the menu of a command since we last looked.
+            SetSecondaryCommandMenusToCloseWhenItemsInvoked();
         }
     });
 
@@ -438,12 +441,15 @@ void CommandBarFlyout::SetSecondaryCommandMenusToCloseWhenItemsInvoked()
 
         if (menuFlyout)
         {
+            HookSecondaryMenuItems(menuFlyout);
+
             // MenuFlyout.Items doesn't raise change notifications, and apps can fill it as late as in Opening,
-            // so we'll look at the items each time the menu has opened.
+            // so we'll look at the items again each time the menu has opened.
             m_secondaryMenuOpenedRevokers.push_back(menuFlyout.Opened(winrt::auto_revoke,
-                [this](auto const& sender, auto const&)
+                [this](auto const&, auto const&)
                 {
-                    HookSecondaryMenuItems(sender.template as<winrt::MenuFlyout>());
+                    m_secondaryMenuClosingRevoker.revoke();
+                    SetSecondaryCommandMenusToCloseWhenItemsInvoked();
                 }));
         }
     }
@@ -451,16 +457,6 @@ void CommandBarFlyout::SetSecondaryCommandMenusToCloseWhenItemsInvoked()
 
 void CommandBarFlyout::HookSecondaryMenuItems(winrt::MenuFlyout const& menuFlyout)
 {
-    m_secondaryMenuItemClickRevokers.clear();
-    m_secondaryMenuClosingRevoker.revoke();
-
-    // If the app shares the menu, it can also be opened by something other than a secondary command.
-    uint32_t index{};
-    if (!m_secondaryCommands.IndexOf(menuFlyout.Target().try_as<winrt::ICommandBarElement>(), index))
-    {
-        return;
-    }
-
     const auto itemClickFunc = [this, weakMenuFlyout = winrt::make_weak(menuFlyout)](winrt::IInspectable const& sender, auto const&)
     {
         // The app can already have closed the flyout in its own Click handler.
@@ -470,6 +466,15 @@ void CommandBarFlyout::HookSecondaryMenuItems(winrt::MenuFlyout const& menuFlyou
         }
 
         const auto menuFlyout = weakMenuFlyout.get();
+
+        // If the app shares the menu, it can also be opened by something other than a secondary command.
+        uint32_t index{};
+        if (menuFlyout && menuFlyout.IsOpen() &&
+            !m_secondaryCommands.IndexOf(menuFlyout.Target().try_as<winrt::ICommandBarElement>(), index))
+        {
+            return;
+        }
+
         if (menuFlyout && sender.as<winrt::FrameworkElement>().IsLoaded())
         {
             // The item closes its menu before the click ends. We'll close the flyout at that point rather than right away,
@@ -487,7 +492,7 @@ void CommandBarFlyout::HookSecondaryMenuItems(winrt::MenuFlyout const& menuFlyou
         }
         else
         {
-            // The item is in a sub menu that isn't open, e.g. it was invoked by its keyboard accelerator.
+            // The item is in a menu that isn't open, e.g. it was invoked by its keyboard accelerator.
             // Such an item doesn't close its menu.
             Hide();
         }
