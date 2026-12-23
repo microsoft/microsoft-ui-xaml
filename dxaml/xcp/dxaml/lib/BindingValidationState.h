@@ -65,6 +65,9 @@ namespace DirectUI
         TrackerPtr<ValidationError> m_tpUpdateError;
         TrackerPtrVector<ValidationError> m_dataErrors;
 
+        // Changes each time that the data errors are read.
+        UINT32 m_dataErrorsRevision = 0;
+
         void SetUpdateError(_In_opt_ ValidationError* error)
         {
             SetPtrValue(m_tpUpdateError, error);

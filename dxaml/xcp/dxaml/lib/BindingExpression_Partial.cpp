@@ -1520,14 +1520,18 @@ BindingExpression::UpdateSourceInternal()
         TraceSetterFailed();
     }
     prepareToReport();
-    IFC(ReportUpdateResult(xr));
-    if (FAILED(xr))
     {
-        IFC(ErrorHelper::ClearError());
-    }
-    else
-    {
-        IFC(OnSourceUpdated(spValueConverted.Get()));
+        // If an event handler fails, finish the update before reporting that.
+        const HRESULT reportResult = ReportUpdateResult(xr);
+        if (SUCCEEDED(xr))
+        {
+            IFC(OnSourceUpdated(spValueConverted.Get()));
+        }
+        else if (SUCCEEDED(reportResult))
+        {
+            IFC(ErrorHelper::ClearError());
+        }
+        IFC(reportResult);
     }
 
 Cleanup:

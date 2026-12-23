@@ -110,7 +110,8 @@ _Check_return_ HRESULT CUIElement::ArrangeValidationErrorVisual()
     }
     IFC_RETURN(visual->Arrange(bounds));
 
-    if (!visual->IsHiddenForLayoutTransition())
+    // Layout can run app code that removes the errors, changes the template or takes this element out of the tree.
+    if (IsActive() && HasValidationErrorVisual() && GetErrorVisualNoRef(this) == visual && !visual->IsHiddenForLayoutTransition())
     {
         CUIElement* const ancestor = FindAncestorThatDraws(this);
         if (!ancestor)

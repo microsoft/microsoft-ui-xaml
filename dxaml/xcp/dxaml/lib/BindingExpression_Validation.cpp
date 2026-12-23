@@ -92,18 +92,16 @@ _Check_return_ HRESULT BindingValidationState::Connect(
     _In_opt_ xaml_data::INotifyDataErrorInfo* errorInfo,
     _In_opt_ DataErrorsChangedHandler* handler)
 {
-    if (source.handler)
-    {
-        auto previous = source.Get();
-        if (previous)
-        {
-            IGNOREHR(previous->remove_ErrorsChanged(source.token));
-        }
-        source.handler = nullptr;
-    }
-
+    // The model's event accessors are app code, so forget the old subscription before calling them.
+    auto previous = source.handler ? source.Get() : nullptr;
+    const EventRegistrationToken previousToken = source.token;
+    source.handler = nullptr;
     source.strongRef.Clear();
     source.weakRef = nullptr;
+    if (previous)
+    {
+        IGNOREHR(previous->remove_ErrorsChanged(previousToken));
+    }
 
     if (errorInfo)
     {
@@ -373,8 +371,9 @@ _Check_return_ HRESULT BindingExpression::OnTargetUpdated()
         return S_OK;
     }
 
-    // The target now shows the source's value, not the one that failed.
-    IFC_RETURN(SetUpdateError(nullptr));
+    // The target now shows the source's value, not the one that failed. If an event handler fails, connect to the new
+    // source before reporting that.
+    const HRESULT updateErrorResult = SetUpdateError(nullptr);
 
     if (m_validatesOnNotifyDataErrors && GetIsAssociated())
     {
@@ -385,6 +384,7 @@ _Check_return_ HRESULT BindingExpression::OnTargetUpdated()
         }
     }
 
+    IFC_RETURN(updateErrorResult);
     return S_OK;
 }
 
@@ -406,9 +406,17 @@ _Check_return_ HRESULT BindingExpression::OnSourceUpdated(_In_opt_ IInspectable*
 
 _Check_return_ HRESULT BindingExpression::UpdateDataErrorSources(_In_opt_ xaml_data::INotifyDataErrorInfo* value)
 {
-    xaml_data::BindingMode mode = xaml_data::BindingMode_OneTime;
-    IFC_RETURN(m_tpBinding->get_Mode(&mode));
-    const bool listensToChanges = mode != xaml_data::BindingMode_OneTime;
+    auto createHandler = [&](_In_opt_ const std::wstring* propertyName, _Outptr_result_maybenull_ DataErrorsChangedHandler** handler) -> HRESULT
+    {
+        *handler = nullptr;
+        xaml_data::BindingMode mode = xaml_data::BindingMode_OneTime;
+        IFC_RETURN(m_tpBinding->get_Mode(&mode));
+        if (mode != xaml_data::BindingMode_OneTime)
+        {
+            IFC_RETURN(DataErrorsChangedHandler::Create(this, propertyName, handler));
+        }
+        return S_OK;
+    };
 
     const UINT32 version = m_tpListener ? m_tpListener->GetLeafSourceVersion() : 0;
     if (version != m_leafSourceVersion)
@@ -424,9 +432,9 @@ _Check_return_ HRESULT BindingExpression::UpdateDataErrorSources(_In_opt_ xaml_d
 
             ctl::ComPtr<DataErrorsChangedHandler> handler;
             IFC_RETURN(m_tpListener->GetLeafPropertyName(&m_tpValidation->m_propertyName));
-            if (errorInfo && listensToChanges)
+            if (errorInfo)
             {
-                IFC_RETURN(DataErrorsChangedHandler::Create(this, &m_tpValidation->m_propertyName, &handler));
+                IFC_RETURN(createHandler(&m_tpValidation->m_propertyName, &handler));
             }
             IFC_RETURN(m_tpValidation->Connect(m_tpValidation->m_source, errorInfo.Get(), handler.Get()));
         }
@@ -439,12 +447,18 @@ _Check_return_ HRESULT BindingExpression::UpdateDataErrorSources(_In_opt_ xaml_d
         if (m_tpValidation->m_value.Get().Get() != value)
         {
             ctl::ComPtr<DataErrorsChangedHandler> handler;
-            if (value && listensToChanges)
+            if (value)
             {
-                IFC_RETURN(DataErrorsChangedHandler::Create(this, nullptr /* propertyName */, &handler));
+                IFC_RETURN(createHandler(nullptr /* any property */, &handler));
             }
             IFC_RETURN(m_tpValidation->Connect(m_tpValidation->m_value, value, handler.Get()));
         }
+    }
+
+    // The model's event accessors are app code, and can have removed this binding.
+    if (!GetIsAssociated())
+    {
+        DisconnectDataErrorSources();
     }
 
     return S_OK;
@@ -471,6 +485,7 @@ _Check_return_ HRESULT BindingExpression::OnDataErrorsChanged()
 // Reads the errors of the source property and of its value.
 _Check_return_ HRESULT BindingExpression::UpdateDataErrors()
 {
+    const UINT32 revision = ++m_tpValidation->m_dataErrorsRevision;
     std::vector<ctl::ComPtr<IInspectable>> errors;
     HRESULT hr = GetDataErrors(m_tpValidation->m_source.Get().Get(), m_tpValidation->m_propertyName, errors);
     if (SUCCEEDED(hr))
@@ -485,7 +500,12 @@ _Check_return_ HRESULT BindingExpression::UpdateDataErrors()
         return S_OK;
     }
 
-    IFC_RETURN(SetDataErrors(errors));
+    // GetErrors is app code too. See SetDataErrors.
+    if (GetIsAssociated() && m_tpValidation->m_dataErrorsRevision == revision)
+    {
+        IFC_RETURN(SetDataErrors(errors));
+    }
+
     return S_OK;
 }
 
@@ -493,11 +513,6 @@ _Check_return_ HRESULT BindingExpression::UpdateDataErrors()
 // not pass through a state without errors. The order of the additions matches WPF.
 _Check_return_ HRESULT BindingExpression::SetDataErrors(_In_ const std::vector<ctl::ComPtr<IInspectable>>& errors)
 {
-    if (!m_tpValidation)
-    {
-        return S_OK;
-    }
-
     std::vector<ctl::ComPtr<ValidationError>> toRemove;
     for (auto it = m_tpValidation->m_dataErrors.Begin(); it != m_tpValidation->m_dataErrors.End(); ++it)
     {
@@ -536,6 +551,11 @@ _Check_return_ HRESULT BindingExpression::SetDataErrors(_In_ const std::vector<c
     const bool notify = m_tpBinding->NotifyOnValidationError();
     ctl::ComPtr<DependencyObject> target(GetTargetNoRef());
 
+    // An event handler can remove this binding, and all of its errors with it. It can also change the source's errors, and
+    // then this binding already has the new ones. Either way, there is nothing left to do here.
+    const UINT32 revision = m_tpValidation->m_dataErrorsRevision;
+    auto isSuperseded = [&] { return !GetIsAssociated() || m_tpValidation->m_dataErrorsRevision != revision; };
+
     for (const auto& content : toAdd)
     {
         ctl::ComPtr<ValidationError> error;
@@ -544,10 +564,10 @@ _Check_return_ HRESULT BindingExpression::SetDataErrors(_In_ const std::vector<c
         const HRESULT hr = Validation::AddError(target.Get(), error.Get(), notify);
         result = FAILED(result) ? result : hr;
 
-        // An event handler can have removed this binding, and all of its errors with it.
-        if (!GetIsAssociated())
+        if (isSuperseded())
         {
-            break;
+            IFC_RETURN(result);
+            return S_OK;
         }
     }
 
@@ -556,6 +576,11 @@ _Check_return_ HRESULT BindingExpression::SetDataErrors(_In_ const std::vector<c
         IGNOREHR(m_tpValidation->m_dataErrors.Remove(error.Get()));
         const HRESULT hr = Validation::RemoveError(target.Get(), error.Get(), notify);
         result = FAILED(result) ? result : hr;
+
+        if (isSuperseded())
+        {
+            break;
+        }
     }
 
     IFC_RETURN(result);

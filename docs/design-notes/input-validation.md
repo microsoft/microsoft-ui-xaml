@@ -82,7 +82,8 @@ that start with `ValidationErrorBorder`.
 ### UI Automation
 
 While an element has errors, `IsDataValidForForm` is false and `HelpText` has the messages, one per line and without repetitions. If the app sets one of
-these properties, clients get the app's value.
+these properties, also to an empty text, clients get the app's value. An error replaces the placeholder text that a `ComboBox`
+otherwise has as its `HelpText`.
 
 ### Relation to IInputValidationControl
 
@@ -93,7 +94,10 @@ private because the XAML compiler generates different code for `{x:Bind}` as soo
 
 | WPF | WinUI |
 |---|---|
-| `Validation.ErrorEvent`, `Validation.Error="..."` in markup, and `handledEventsToo` | Use `AddErrorHandler`. `RemoveErrorHandler` needs the same delegate. |
+| `Validation.ErrorEvent`, `Validation.Error="..."` in markup, and `handledEventsToo` | Use `AddErrorHandler`. |
+| `RemoveErrorHandler` accepts an equal delegate | It needs the same delegate object, as `UIElement.RemoveHandler` does. Keep it in a variable: C# creates a new one each time that a method name is used. |
+| `ValidationError.Exception` is the exception that was thrown | It is an `HRESULT`. .NET apps see a new exception of the matching type, without the original message, which is in `ErrorContent`. |
+| If a handler of the error event changes the model's errors during an update, the element can get duplicated or outdated errors | It has the model's latest errors. |
 | `AdornedElementPlaceholder` | The template gets the element's size. Use a negative margin to draw outside of it, and leave out `TargetType`. |
 | `ValidationRules`, `RuleInError`, `BindingGroup`, `IDataErrorInfo` | Not available. |
 | The message of a conversion error depends on `ValidatesOnExceptions` | It is always "Value '...' could not be converted." |

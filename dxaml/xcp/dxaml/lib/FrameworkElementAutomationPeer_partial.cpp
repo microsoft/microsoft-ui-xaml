@@ -343,8 +343,8 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::GetHelpTextCore(_Out_ HSTRING* re
 
     IFC_RETURN(AutomationProperties::GetHelpTextStatic(spOwner.Cast<UIElement>(), returnValue));
 
-    // Describe the validation errors, unless the app has its own text.
-    if (!*returnValue)
+    // Describe the validation errors, unless the app has its own text, which can be empty.
+    if (spOwner.Cast<UIElement>()->GetHandle()->IsPropertyDefaultByIndex(KnownPropertyIndex::AutomationProperties_HelpText))
     {
         IFC_RETURN(Validation::GetErrorText(spOwner.Cast<UIElement>(), returnValue));
     }

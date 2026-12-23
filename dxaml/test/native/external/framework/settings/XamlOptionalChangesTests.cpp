@@ -219,6 +219,36 @@ void XamlOptionalChangesTests::UnrecognizedValueContract()
     VERIFY_IS_FALSE(!!enabled);
 }
 
+void XamlOptionalChangesTests::BindingValidationIsEnabledByDefault()
+{
+    auto statics = GetStatics();
+
+    HMODULE hModXAML{};
+    VERIFY_IS_TRUE(!!GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, L"Microsoft.UI.Xaml.dll", &hModXAML));
+    typedef HRESULT(WINAPI* FpnDllGetActivationFactory)(HSTRING, IActivationFactory**);
+    auto pfn = reinterpret_cast<FpnDllGetActivationFactory>(GetProcAddress(hModXAML, "DllGetActivationFactory"));
+    VERIFY_IS_NOT_NULL(pfn);
+    ComPtr<IActivationFactory> activationFactory;
+    VERIFY_SUCCEEDED(pfn(WRL::Wrappers::HStringReference(L"Microsoft.UI.Xaml.Data.DataErrorsChangedEventArgs").Get(), &activationFactory));
+    ComPtr<ABI::Microsoft::UI::Xaml::Data::IDataErrorsChangedEventArgsFactory> argsFactory;
+    VERIFY_SUCCEEDED(activationFactory.As(&argsFactory));
+
+    // An empty name means that the errors of the whole object changed.
+    BOOLEAN val = FALSE;
+    ComPtr<ABI::Microsoft::UI::Xaml::Data::IDataErrorsChangedEventArgs> args;
+    VERIFY_SUCCEEDED(statics->IsChangeEnabled(xaml_settings_abi::XamlChangeId_BindingValidation, &val));
+    VERIFY_IS_TRUE(!!val);
+    VERIFY_SUCCEEDED(argsFactory->CreateInstance(nullptr, &args));
+
+    args = nullptr;
+    VERIFY_SUCCEEDED(statics->DisableChange(xaml_settings_abi::XamlChangeId_BindingValidation, &val));
+    VERIFY_IS_TRUE(!!val);
+    VERIFY_SUCCEEDED(statics->IsChangeEnabled(xaml_settings_abi::XamlChangeId_BindingValidation, &val));
+    VERIFY_IS_FALSE(!!val);
+    VERIFY_ARE_EQUAL(E_INVALIDARG, argsFactory->CreateInstance(nullptr, &args));
+    VERIFY_SUCCEEDED(argsFactory->CreateInstance(WRL::Wrappers::HStringReference(L"Name").Get(), &args));
+}
+
 void XamlOptionalChangesTests::StaticsWritePublicApiCallEvents()
 {
     TestCleanupWrapper cleanup;

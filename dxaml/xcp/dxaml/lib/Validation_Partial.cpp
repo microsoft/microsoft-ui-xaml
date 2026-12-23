@@ -58,9 +58,7 @@ namespace
                     UIAXcp::APIsDataValidForFormProperty, static_cast<BOOLEAN>(!m_hadError), static_cast<BOOLEAN>(!hasError)));
             }
 
-            wrl_wrappers::HString appText;
-            IFC_RETURN(AutomationProperties::GetHelpTextStatic(m_element.Get(), appText.GetAddressOf()));
-            if (appText.Get() == nullptr)
+            if (m_element->GetHandle()->IsPropertyDefaultByIndex(KnownPropertyIndex::AutomationProperties_HelpText))
             {
                 wrl_wrappers::HString newText;
                 IFC_RETURN(Validation::GetErrorText(m_element.Get(), newText.GetAddressOf()));
@@ -280,6 +278,17 @@ _Check_return_ HRESULT Validation::UpdateErrorVisual(_In_ DependencyObject* targ
     auto core = static_cast<CUIElement*>(target->GetHandle());
     if (core->HasValidationErrorVisual() == HasError(target))
     {
+        if (core->HasValidationErrorVisual())
+        {
+            // An event handler can have replaced the last error, and the collection with it.
+            ctl::ComPtr<xaml_controls::IContentControl> visual;
+            ctl::ComPtr<wfc::IVectorView<xaml_controls::ValidationError*>> errors;
+            ctl::ComPtr<IInspectable> dataContext;
+            IFC_RETURN(ValidationFactory::GetErrorVisualStatic(element.Get(), &visual));
+            IFC_RETURN(ValidationFactory::GetErrorsStatic(target, &errors));
+            IFC_RETURN(errors.As(&dataContext));
+            IFC_RETURN(visual.Cast<ContentControl>()->put_DataContext(dataContext.Get()));
+        }
         return S_OK;
     }
 
