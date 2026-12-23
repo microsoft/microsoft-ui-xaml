@@ -510,6 +510,57 @@ _Check_return_ HRESULT DesktopWindowImpl::put_PlacementIdImpl(_In_opt_ HSTRING v
     return S_OK;
 }
 
+_Check_return_ HRESULT DesktopWindowImpl::get_RestoreBoundsImpl(_Out_ wf::Rect* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    IFCPTR_RETURN(pValue);
+    *pValue = {};
+
+    IFC_RETURN(CheckIsWindowClosed());
+
+    WINDOWPLACEMENT placement{};
+    placement.length = sizeof(placement);
+    if (::GetWindowPlacement(m_hwnd.get(), &placement) == 0)
+    {
+        HRESULT hr = HRESULT_FROM_WIN32(::GetLastError());
+        IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(SUCCEEDED(hr) ? E_FAIL : hr, ERROR_WINDOW_DESKTOP_BOUNDS_FAILED));
+    }
+
+    RECT normalRect = placement.rcNormalPosition;
+
+    // GetWindowPlacement returns workspace coordinates for top-level windows without
+    // WS_EX_TOOLWINDOW, and screen coordinates when WS_EX_TOOLWINDOW is set.
+    const LONG_PTR exStyle = ::GetWindowLongPtrW(m_hwnd.get(), GWL_EXSTYLE);
+    if ((exStyle & WS_EX_TOOLWINDOW) == 0)
+    {
+        HMONITOR monitor = ::MonitorFromWindow(m_hwnd.get(), MONITOR_DEFAULTTONEAREST);
+        if (monitor != nullptr)
+        {
+            MONITORINFO monitorInfo{};
+            monitorInfo.cbSize = sizeof(monitorInfo);
+            if (::GetMonitorInfoW(monitor, &monitorInfo) != 0)
+            {
+                const LONG deltaX = monitorInfo.rcWork.left - monitorInfo.rcMonitor.left;
+                const LONG deltaY = monitorInfo.rcWork.top - monitorInfo.rcMonitor.top;
+                ::OffsetRect(&normalRect, deltaX, deltaY);
+            }
+        }
+    }
+
+    const UINT dpi = ::GetDpiForWindow(m_hwnd.get());
+    const double rasterizationScale = (dpi != 0)
+        ? (static_cast<double>(dpi) / static_cast<double>(USER_DEFAULT_SCREEN_DPI))
+        : 1.0;
+
+    pValue->X = static_cast<float>(normalRect.left / rasterizationScale);
+    pValue->Y = static_cast<float>(normalRect.top / rasterizationScale);
+    pValue->Width = static_cast<float>((std::max)(0L, normalRect.right - normalRect.left) / rasterizationScale);
+    pValue->Height = static_cast<float>((std::max)(0L, normalRect.bottom - normalRect.top) / rasterizationScale);
+
+    return S_OK;
+}
+
 bool DesktopWindowImpl::HasOverlappedPresenter()
 {
     // Check the live presenter: apps can switch presenters between activation and close.
