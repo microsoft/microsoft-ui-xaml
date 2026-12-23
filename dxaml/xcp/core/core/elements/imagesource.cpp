@@ -882,7 +882,8 @@ CImageSource::PixelWidth(
 
     IFC_RETURN(DoPointerCast(pBitmapSource, pObject));
 
-    pResult->SetSigned(pBitmapSource->GetPixelWidth());
+    // GetPixelWidth can return the size of an earlier image if the last one could not be loaded, because layout keeps using it.
+    pResult->SetSigned(pBitmapSource->m_bitmapState == BitmapImageState::Failed ? 0 : pBitmapSource->GetPixelWidth());
 
     return S_OK;
 }
@@ -908,7 +909,8 @@ CImageSource::PixelHeight(
 
     IFC_RETURN(DoPointerCast(pBitmapSource, pObject));
 
-    pResult->SetSigned(pBitmapSource->GetPixelHeight());
+    // The same as for the width.
+    pResult->SetSigned(pBitmapSource->m_bitmapState == BitmapImageState::Failed ? 0 : pBitmapSource->GetPixelHeight());
 
     return S_OK;
 }
