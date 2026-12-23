@@ -45,6 +45,7 @@ internal static class GraphicsIndexTests
         ReusedHandles();
         ForeignWriterStops();
         OutOfOrderForeignStops();
+        SharedRundownStops();
         DelayedObservations();
         AmbiguousAndChangingBridges();
         DisjointLifetimes();
@@ -1443,13 +1444,14 @@ internal static class GraphicsIndexTests
     }
 
     // A live session gets the kernel's buffers out of time order, so a free can be read after the next allocation of its
-    // handle has started. Each free must still go to the allocation live at its timestamp.
+    // handle has started, and a Start before an earlier one. Each free must still go to the allocation live at its time.
     private static void OutOfOrderForeignStops()
     {
         const int Target = 10, SystemProcess = 4, Other = 600;
         var owners = new XamlEventSubscription.GpuAllocationOwners();
         var stored = new List<ProfilerEvent>();
-        bool Write(int writer, int id, ulong global, long qpc) => Deliver(owners, stored, writer, id, 1, global, qpc);
+        bool Write(int writer, int id, ulong global, double milliseconds) =>
+            Deliver(owners, stored, writer, id, 1, global, milliseconds);
 
         // The target's allocation of handle 3 is freed at 2000 and the target reuses the handle at 3000.
         Expect(Write(Target, 33, 3, 1_000) && Write(Target, 33, 3, 3_000) &&
@@ -1459,39 +1461,92 @@ internal static class GraphicsIndexTests
         Expect(Write(Target, 33, 5, 5_000) && !Write(Other, 33, 5, 7_000) &&
             Write(SystemProcess, 34, 5, 6_000) && !Write(SystemProcess, 34, 5, 8_000) && owners.Count == 0,
             "A late free of the target's allocation must count after another process reused its handle; that process's free must not.");
+        // As before, but the other process's Start is read before the target's, and its free before the target's.
+        Expect(!Write(Other, 33, 11, 13_000) && Write(Target, 33, 11, 11_000) &&
+            !Write(SystemProcess, 34, 11, 14_000) && Write(SystemProcess, 34, 11, 12_000) &&
+            owners.Count == 0 && owners.PendingForeignStarts == 0,
+            "Another process's Start read before the target's earlier one must still bound the target's allocation.");
         WithRecording(stored, connection =>
         {
-            Expect(Count(connection, "GraphicsObjects", "Kind = 'AdapterAllocation'") == 3 &&
+            Expect(Count(connection, "GraphicsObjects", "Kind = 'AdapterAllocation'") == 4 &&
                 Count(connection, "GraphicsObjects", $"Handle = '{Hex(3)}' AND StartQpc = 1000 AND StopQpc = 2000") == 1 &&
                 Count(connection, "GraphicsObjects", $"Handle = '{Hex(3)}' AND StartQpc = 3000 AND StopQpc = 4000") == 1 &&
-                Count(connection, "GraphicsObjects", $"Handle = '{Hex(5)}' AND StartQpc = 5000 AND StopQpc = 6000") == 1,
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(5)}' AND StartQpc = 5000 AND StopQpc = 6000") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(11)}' AND StartQpc = 11000 AND StopQpc = 12000") == 1,
                 "Out-of-order frees must close the allocation that was live at their timestamps.");
         });
+
+        // Other processes' Starts wait for an earlier target Start only as long as events can be out of order.
+        var window = XamlEventSubscription.GpuAllocationOwners.ReorderWindowMilliseconds;
+        var expiring = new XamlEventSubscription.GpuAllocationOwners();
+        Expect(!Deliver(expiring, [], Other, 33, 1, 20, 1_000) && expiring.PendingForeignStarts == 1 &&
+            !Deliver(expiring, [], SystemProcess, 34, 1, 21, 1_000 + window + 1) && expiring.PendingForeignStarts == 0,
+            "Other processes' Starts must be kept only for the reorder window.");
 
         // Frees that are never seen leave allocations behind: a handle keeps at most MaxGenerations, the oldest dropped.
         var capped = new XamlEventSubscription.GpuAllocationOwners();
         var generations = XamlEventSubscription.GpuAllocationOwners.MaxGenerations;
         for (var generation = 1; generation <= generations + 1; generation++)
         {
-            Deliver(capped, [], Target, 33, 1, 7, generation * 1_000L);
+            Deliver(capped, [], Target, 33, 1, 7, generation * 1_000);
         }
         Expect(!Deliver(capped, [], SystemProcess, 34, 1, 7, 1_500) &&
-            Deliver(capped, [], SystemProcess, 34, 1, 7, (generations + 1) * 1_000L + 500) && capped.Count == 1,
+            Deliver(capped, [], SystemProcess, 34, 1, 7, (generations + 1) * 1_000 + 500) && capped.Count == 1,
             "Allocations of a handle whose frees were lost must be bounded, keeping the newest.");
         Console.WriteLine("Passed: late GPU allocation frees close the allocation live at their timestamps across handle reuse.");
     }
 
-    // Sends a DxgKrnl allocation event that writer wrote at qpc through owners, as XamlEventSubscription.Match does for
-    // target process 10, and stores it when owners gives it to 10.
-    private static bool Deliver(XamlEventSubscription.GpuAllocationOwners owners, List<ProfilerEvent> stored, int writer, int id,
-        ulong handle, ulong global, long qpc)
+    // A startup group records several processes. Another selected process's rundown of a selected process's allocation
+    // reports the same, shared allocation, so its free goes to both processes' recordings.
+    private static void SharedRundownStops()
     {
-        var allocation = Allocation(id, handle, global, 0, writer: writer) with { TimestampQpc = qpc };
-        var (handleField, qualifierField) = XamlEventSubscription.AllocationIdentityFields(id);
-        ulong Field(string name) => (ulong)allocation.Fields.Single(field => field.Name == name).Value!;
-        if (owners.Owner(id, writer, writer == 10, Field(handleField), Field(qualifierField), qpc) != 10) return false;
+        const int Target = 10, SystemProcess = 4, Other = 600;
+        int[] group = [Target, Other];
+        var owners = new XamlEventSubscription.GpuAllocationOwners();
+        Expect(Route(owners, Target, 33, 3, 1_000, group).SequenceEqual([Target]) &&
+            Route(owners, Other, 35, 3, 2_000, group).SequenceEqual([Other]) &&
+            Route(owners, SystemProcess, 34, 3, 3_000, group).SequenceEqual([Target, Other]),
+            "A free of a shared allocation must reach the owner's recording and the recordings of the processes sharing it.");
+        Expect(Route(owners, Other, 35, 5, 4_000, group).SequenceEqual([Other]) &&
+            Route(owners, SystemProcess, 34, 5, 5_000, group).SequenceEqual([Other]) && owners.Count == 0,
+            "Rundown of an allocation no selected process owns must make it the reporter's own.");
+
+        var single = new XamlEventSubscription.GpuAllocationOwners();
+        Expect(Route(single, Target, 33, 3, 1_000, [Target]).SequenceEqual([Target]) &&
+            Route(single, Other, 35, 3, 2_000, [Target]).Count == 0 &&
+            Route(single, SystemProcess, 34, 3, 3_000, [Target]).SequenceEqual([Target]),
+            "Selecting only the owner, the same events must give it the free.");
+        Console.WriteLine("Passed: frees of GPU allocations shared through rundown reach every selected process sharing them.");
+    }
+
+    // Sends a DxgKrnl allocation event that writer wrote at milliseconds through owners, as XamlEventSubscription.Match
+    // does for target process 10, and stores it when owners gives it to 10.
+    private static bool Deliver(XamlEventSubscription.GpuAllocationOwners owners, List<ProfilerEvent> stored, int writer, int id,
+        ulong handle, ulong global, double milliseconds)
+    {
+        var allocation = Allocation(id, handle, global, 0, writer: writer) with { TimestampQpc = (long)milliseconds };
+        if (!Route(owners, allocation, milliseconds, [10]).Contains(10)) return false;
         stored.Add(allocation);
         return true;
+    }
+
+    private static List<int> Route(XamlEventSubscription.GpuAllocationOwners owners, int writer, int id, ulong global,
+        double milliseconds, IReadOnlyCollection<int> targets) =>
+        Route(owners, Allocation(id, 1, global, 0, writer: writer), milliseconds, targets);
+
+    // The target processes an allocation event at milliseconds is delivered to, as XamlEventSubscription.Match delivers
+    // it when targets are recorded.
+    private static List<int> Route(XamlEventSubscription.GpuAllocationOwners owners, ProfilerEvent allocation,
+        double milliseconds, IReadOnlyCollection<int> targets)
+    {
+        ulong Field(string name) => (ulong)allocation.Fields.Single(field => field.Name == name).Value!;
+        var id = allocation.EventId!.Value;
+        var writer = (int)Field("hProcessId");
+        var (handleField, qualifierField) = XamlEventSubscription.AllocationIdentityFields(id);
+        var sharers = new List<int>();
+        var owner = owners.Owner(id, writer, targets.Contains(writer), Field(handleField), Field(qualifierField),
+            milliseconds, sharers);
+        return [.. (owner is { } process ? sharers.Prepend(process) : sharers).Where(process => targets.Contains(process))];
     }
 
     private static void DelayedObservations()

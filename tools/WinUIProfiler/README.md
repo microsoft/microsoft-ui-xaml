@@ -301,7 +301,8 @@ named graphics resources, untracked versus observed lifetimes, four-group
 classification, missing captures and full-range 64-bit graphics comparisons.
 They also run the Copilot plugin server's checks (see Copilot plugin below).
 DirectX checks cover device/resource event selection, allocation ownership
-(including frees written by System or DWM, and late frees after handle reuse),
+(including frees written by System or DWM, late frees after handle reuse,
+out-of-order Starts and allocations shared through rundown),
 process isolation, original ETW IDs/versions, and lossless 64-bit handles in
 stored payloads and readable JSON. Processed-index checks cover lifetimes,
 rundown and missing endpoints, correlations in either observation order,
@@ -835,13 +836,18 @@ allocation of its identity that was live at the Stop's timestamp: the latest
 that started at or before it, the target's or, when another process reused the
 handle, that process's. A Stop another process writes for an allocation the
 target never had, already freed, or whose handle another process reused, is
-not recorded; the target's own Stops are, as before. This applies to live
-sessions, `record` from an `.etl` and Recorded trace mode. A live session gets
-the kernel's buffers out of time order: a Stop it reads after the next
-allocation of its handle started still goes to its own allocation, but a Stop
-it reads before its allocation's Start is not matched, and that lifetime keeps
-`StopKnown` false in `GraphicsLifetimes`. At most 8 allocations of one identity
-whose Stops weren't seen are kept; older ones are dropped.
+not recorded; the target's own Stops are, as before. When a startup group
+records several processes, another selected process's rundown of a selected
+process's allocation reports the same, shared allocation, so its Stop goes to
+both recordings. This applies to live sessions, `record` from an `.etl` and
+Recorded trace mode. A live session gets the kernel's buffers out of time
+order: a Stop it reads after the next allocation of its handle started still
+goes to its own allocation, and another process's Start it reads before the
+target's earlier Start of the same handle is kept for 2 seconds to bound the
+target's allocation. A Stop it reads before its allocation's Start is not
+matched, and that lifetime keeps `StopKnown` false in `GraphicsLifetimes`. At
+most 8 allocations of one identity whose Stops weren't seen are kept; older
+ones are dropped.
 
 The focus events also come from Windows, for every process with windows. They
 are matched to the process by the event header, and only start the Frames
