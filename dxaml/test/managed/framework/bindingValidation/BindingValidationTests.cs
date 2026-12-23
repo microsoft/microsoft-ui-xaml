@@ -842,44 +842,48 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
             {
                 foreach (bool removes in new[] { true, false })
                 {
-                    Log.Comment(removes ? "The handler removes the binding" : "The handler does nothing");
-                    var model = new Model { Name = null };
-                    var target = (Border)XamlReader.Load(
-                        $"<Border {Xmlns} Tag='{{Binding Name, TargetNullValue={{ThemeResource TextFillColorPrimaryBrush}}, NotifyOnValidationError=True}}' />");
-                    target.DataContext = model;
-                    target.RequestedTheme = ElementTheme.Light;
-                    TestServices.WindowHelper.WindowContent = target;
-                    target.UpdateLayout();
-                    var lightBrush = target.Tag;
-                    Verify.IsNotNull(lightBrush);
-                    int added = 0;
-                    Validation.AddErrorHandler(target, (sender, args) =>
+                    // The value is read to see whether it changes with the theme, and once more to update the property.
+                    foreach (int readThatReports in new[] { 1, 2, 3 })
                     {
-                        added++;
+                        Log.Comment($"Read {readThatReports} reports an error, the handler {(removes ? "removes the binding" : "does nothing")}");
+                        var model = new Model { Name = null };
+                        var target = (Border)XamlReader.Load(
+                            $"<Border {Xmlns} Tag='{{Binding Name, TargetNullValue={{ThemeResource TextFillColorPrimaryBrush}}, NotifyOnValidationError=True}}' />");
+                        target.DataContext = model;
+                        target.RequestedTheme = ElementTheme.Light;
+                        TestServices.WindowHelper.WindowContent = target;
+                        target.UpdateLayout();
+                        var lightBrush = target.Tag;
+                        Verify.IsNotNull(lightBrush);
+                        Validation.AddErrorHandler(target, (sender, args) =>
+                        {
+                            if (removes)
+                            {
+                                target.ClearValue(FrameworkElement.TagProperty);
+                            }
+                        });
+                        int reads = 0;
+                        model.NameGet = () =>
+                        {
+                            if (++reads == readThatReports)
+                            {
+                                model.SetErrors("Name", "a");
+                            }
+                        };
+                        target.RequestedTheme = ElementTheme.Dark;
+                        target.UpdateLayout();
+                        Verify.IsTrue(reads >= readThatReports);
+                        VerifyErrors(target, removes ? "" : "a");
+                        Verify.AreEqual(removes ? 0 : 1, model.Subscribers);
                         if (removes)
                         {
-                            target.ClearValue(FrameworkElement.TagProperty);
+                            Verify.IsNull(target.Tag);
                         }
-                    });
-                    bool isRead = false;
-                    model.NameGet = () =>
-                    {
-                        if (!isRead)
+                        else
                         {
-                            isRead = true;
-                            model.SetErrors("Name", "a");
+                            Verify.IsNotNull(target.Tag);
+                            Verify.AreNotSame(lightBrush, target.Tag);
                         }
-                    };
-                    target.RequestedTheme = ElementTheme.Dark;
-                    target.UpdateLayout();
-                    Verify.IsTrue(isRead);
-                    Verify.IsTrue(added > 0);
-                    VerifyErrors(target, removes ? "" : "a");
-                    Verify.AreEqual(removes ? 0 : 1, model.Subscribers);
-                    if (!removes)
-                    {
-                        Verify.IsNotNull(target.Tag);
-                        Verify.AreNotSame(lightBrush, target.Tag);
                     }
                 }
             });
