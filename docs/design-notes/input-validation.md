@@ -98,6 +98,7 @@ private because the XAML compiler generates different code for `{x:Bind}` as soo
 | `RemoveErrorHandler` accepts an equal delegate | It needs the same delegate object, as `UIElement.RemoveHandler` does. Keep it in a variable: C# creates a new one each time that a method name is used. |
 | `ValidationError.Exception` is the exception that was thrown | It is an `HRESULT`. .NET apps see a new exception of the matching type, without the original message, which is in `ErrorContent`. |
 | If a handler of the error event changes the model's errors during an update, the element can get duplicated or outdated errors | It has the model's latest errors. |
+| If a handler of the error event sets a new value while the binding is being updated, WPF can overwrite it, or not pass it on to the source | The handler's value stays, in both the target and the source. |
 | `AdornedElementPlaceholder` | The template gets the element's size. Use a negative margin to draw outside of it, and leave out `TargetType`. |
 | `ValidationRules`, `RuleInError`, `BindingGroup`, `IDataErrorInfo` | Not available. |
 | The message of a conversion error depends on `ValidatesOnExceptions` | It is always "Value '...' could not be converted." |
