@@ -15,6 +15,7 @@ static const XINT32 DefaultMenuShowDelay = 400; // in milliseconds
 namespace DirectUI
 {
     class Popup;
+    class MenuFlyoutPresenter;
 
     PARTIAL_CLASS(MenuFlyout)
     {
@@ -113,5 +114,11 @@ namespace DirectUI
         _Check_return_ HRESULT CloseSubMenu();
 
         _Check_return_ HRESULT RefreshItemsSource();
+
+        _Check_return_ HRESULT ForwardItemPropertiesToPresenter(
+            _In_ MenuFlyoutPresenter* pPresenter);
+
+        _Check_return_ HRESULT GetEffectiveItemsSource(
+            _Outptr_result_maybenull_ IInspectable** ppItemsSource);
     };
 }
