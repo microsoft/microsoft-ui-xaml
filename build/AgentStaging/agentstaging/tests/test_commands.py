@@ -37,6 +37,7 @@ class ParseTests(unittest.TestCase):
             "/lkg invalidate staging-lkg/2026-12-11 bad artifacts": ("lkg.invalidate", ["staging-lkg/2026-12-11"], "bad artifacts"),
             "/promotion resume": ("promotion.resume", [], ""),
             "/promotion promote": ("promotion.promote", [], ""),
+            "/promotion amend review fixes from @bob": ("promotion.amend", [], "review fixes from @bob"),
         }
         for text, expected in cases.items():
             cmd = parse_command(text)
@@ -47,7 +48,7 @@ class ParseTests(unittest.TestCase):
         for text in ("/agent-review override", "/agent-review resolve maybe x", "/eject abc why",
                      "/eject 12", "/staging interval 5", "/staging interval 0", "/staging kill-switch on",
                      "/staging kill-switch maybe x", "/staging rollback", "/lkg invalidate tag",
-                     "/staging dance", "/unknown", "please /staging resume", ""):
+                     "/staging dance", "/unknown", "please /staging resume", "/promotion amend", ""):
             self.assertIsNone(parse_command(text), text)
 
     def test_ignores_quotes_and_code_fences_but_finds_later_lines(self):
@@ -77,6 +78,11 @@ class AuthorizeTests(unittest.TestCase):
 
     def test_empty_actor_denied(self):
         self.assertFalse(authorize(Command("staging.resume"), "", {"tm-winui": {""}}, OWNERS)[0])
+
+    def test_promotion_amend_needs_a_pipeline_owner(self):
+        amend = parse_command("/promotion amend review fixes")
+        self.assertTrue(authorize(amend, "alice", TEAMS, OWNERS)[0])
+        self.assertFalse(authorize(amend, "mallory", TEAMS, OWNERS)[0])
 
 
 class ApplyTests(unittest.TestCase):
@@ -124,6 +130,11 @@ class ApplyTests(unittest.TestCase):
                          ("eject", ["42"], "breaks layout", "pending"))
         self.assertEqual(entry.details["requestKey"], requests[0][0])
         self.assertEqual(entry.target, "42")
+        self.assertIsNone(self.store.get("state", "pipeline"))
+        amend = apply_command(parse_command("/promotion amend review fixes"), "alice", self.store, NOW)
+        request = self.store.get("requests", amend.details["requestKey"]).value
+        self.assertEqual((request["command"], request["reason"], request["status"]),
+                         ("promotion.amend", "review fixes", "pending"))
         self.assertIsNone(self.store.get("state", "pipeline"))
 
     def test_every_command_is_audited(self):

@@ -576,6 +576,7 @@ def render_sections(snapshot, links, crons=None):
             ["Roll back to the LKG", "`/staging rollback <reason>`"],
             ["Freeze / unfreeze intake", "`/staging freeze <reason>` · `/staging unfreeze <reason>`"],
             ["Promote now / resume promotion", "`/promotion promote <reason>` · `/promotion resume <reason>`"],
+            ["Accept review fixes pushed to the promotion PR", "`/promotion amend <reason>` on the promotion PR"],
             ["Emergency stop", "`/staging kill-switch on <reason>` (off to release)"],
         ]),
         "", "**Recent overrides**",

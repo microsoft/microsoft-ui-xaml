@@ -186,11 +186,19 @@ class GitHub:
 
     def list_approvals(self, number):
         """Logins whose latest review on the PR is APPROVED."""
+        return sorted(a["login"] for a in self.list_approval_reviews(number))
+
+    def list_approval_reviews(self, number):
+        """{login, submittedAt} of each reviewer whose latest review on the PR is APPROVED."""
         latest = {}
         for review in self._paged(f"{self.base}/pulls/{number}/reviews"):
             if review.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
-                latest[review["user"]["login"]] = review["state"]
-        return sorted(login for login, state in latest.items() if state == "APPROVED")
+                latest[review["user"]["login"]] = review
+        return [{"login": login, "submittedAt": review.get("submitted_at") or ""}
+                for login, review in sorted(latest.items()) if review["state"] == "APPROVED"]
+
+    def update_pr_body(self, number, body):
+        return self.http.request("PATCH", f"{self.base}/pulls/{number}", {"body": body})
 
     def list_check_conclusions(self, sha):
         """{check or status name: conclusion} for a commit; in-progress checks map to "pending"."""
@@ -275,6 +283,7 @@ class AzureDevOps:
                     for r in self.get_timeline(build["id"]) if r.get("type") == "Job"]
             runs.append({"id": build["id"], "result": build.get("result") or build.get("status", ""),
                          "status": build.get("status", ""), "sourceVersion": build.get("sourceVersion", ""),
+                         "finishTime": build.get("finishTime") or "",
                          "attempt": max([j["attempt"] for j in jobs] or [1]), "jobs": jobs,
                          "url": build.get("_links", {}).get("web", {}).get("href", "")})
         return runs
