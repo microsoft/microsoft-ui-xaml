@@ -205,6 +205,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 Verify.AreEqual((SystemBackdropTheme)comboBoxTheme, backdrop.Theme, "The dropdown's backdrop should take the ComboBox's theme.");
+                comboBoxTheme = comboBoxTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+                comboBox.RequestedTheme = comboBoxTheme;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual((SystemBackdropTheme)comboBoxTheme, backdrop.Theme, "The open dropdown's backdrop should follow a ComboBox theme change.");
                 comboBox.IsDropDownOpen = false;
             });
         }
