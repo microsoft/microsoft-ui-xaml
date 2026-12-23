@@ -727,9 +727,7 @@ _Check_return_ HRESULT CXamlIslandRoot::OnIslandGotFocus()
         // readers never announce it. Create the provider now when a UIA client is listening.
         if (CUIAWindow::AnyUIAClientsAreListening() && !GetUIAWindowNoRef(true /* onlyGet */))
         {
-            m_creatingUIAWindowOnFocus = true;
             GetUIAWindowNoRef();
-            m_creatingUIAWindowOnFocus = false;
 
             // Creating the provider can pump messages. If the island was closed or given a new content root
             // meanwhile, or focus moved somewhere this island doesn't keep focus for, this gain is stale.
@@ -974,17 +972,10 @@ _Check_return_ HRESULT CXamlIslandRoot::OnContentAutomationProviderRequested(
     _In_ ixp::IContentIsland* content,
     _In_ ixp::IContentIslandAutomationProviderRequestedEventArgs* e)
 {
-    // Creating the provider in OnIslandGotFocus can pump messages. A request that arrives meanwhile would create a
-    // second provider while UIA is still initializing, and that provider's event ids would be invalid, so it would
-    // never raise events. Leave the request unhandled; UIA requests the provider again.
-    if (m_creatingUIAWindowOnFocus)
-    {
-        return S_OK;
-    }
-
     if (!IsDisposed())
     {
-        // The island can be disposed while its UIA window is being initialized, in which case there's no provider.
+        // There's no provider if the island is disposed while its UIA window is being initialized, or if this request
+        // arrives while the UIA window is being created. In the latter case UIA requests the provider again.
         if (CUIAWindow* uiaWindow = GetUIAWindowNoRef())
         {
             IFC_RETURN(e->put_AutomationProvider(uiaWindow));
@@ -1004,21 +995,25 @@ HRESULT CXamlIslandRoot::UIAClientsAreListening(_In_ UIAXcp::APAutomationEvents 
 }
 
 // Returns null once the island is disposed, including when it's disposed while the UIA window is initializing.
+// Also returns null for a request made while the UIA window is being created.
 CUIAWindow* CXamlIslandRoot::GetUIAWindowNoRef(bool onlyGet)
 {
-    if (!m_uiaWindow && !onlyGet && !IsDisposed())
+    // Initializing the UIA window can pump messages. A window created by a reentrant request while UIA is still
+    // initializing gets invalid event ids and never raises events, so don't create a second one.
+    if (!m_uiaWindow && !onlyGet && !IsDisposed() && !m_creatingUIAWindow)
     {
         xref_ptr<CUIAHostWindow> uiaWindow;
+        m_creatingUIAWindow = true;
         IFCFAILFAST(CUIAHostWindow::Create(
             UIAHostEnvironmentInfo(this),
             GetContext()->GetHostSite(),
             nullptr,    // We don't need to pass in the public root visual here because CUIAHostWindow will query the island for it.
             uiaWindow.ReleaseAndGetAddressOf()));
+        m_creatingUIAWindow = false;
 
-        // Initializing the UIA window can pump messages. If the island was disposed meanwhile, DisconnectUIA has
-        // already run, so don't attach a provider that would never be disconnected. If a reentrant request already
-        // created a UIA window, keep that one.
-        if (IsDisposed() || m_uiaWindow)
+        // If the island was disposed meanwhile, DisconnectUIA has already run, so don't attach a provider that would
+        // never be disconnected.
+        if (IsDisposed())
         {
             uiaWindow->Deinit();
         }

@@ -308,7 +308,7 @@ private:
 
     // Accessibility
     xref_ptr<CUIAHostWindow> m_uiaWindow;
-    bool m_creatingUIAWindowOnFocus = false;
+    bool m_creatingUIAWindow = false;
 
     bool m_screenOffsetOverrideIsValid = false;
     wf::Point m_screenOffsetOverride = {};
