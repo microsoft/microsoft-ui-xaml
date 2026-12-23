@@ -197,7 +197,7 @@ Contributor on the staging storage account (WI-10).
 `Get-GatekeeperToken.ps1` picks the first configured credential:
 
 1. **Gatekeeper GitHub App** (`GATEKEEPER_APP_ID`, `GATEKEEPER_PRIVATE_KEY`, preferred): short-lived installation
-   tokens, check runs and webhooks.
+   tokens and check runs; slash commands are polled.
 2. **GitHub service connection**: the GitHub service connection the `\AgentStaging` pipelines are
    registered on (chosen at registration, not in YAML). Jobs that write to GitHub check
    out with `persistCredentials: true`, and the script reads the connection's token from the checkout's git config,

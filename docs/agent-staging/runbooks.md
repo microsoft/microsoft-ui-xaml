@@ -9,7 +9,7 @@ automatic actions (notify, revert after approval, stall) run at any time.
 
 1. **Failure 1.** Intake is frozen (only `staging-fix` and `revert` PRs merge). The culprit search runs and the
    suspect PR owners plus the pipeline owner are notified. An ADO Task is opened for the incident.
-2. Check the incident on the Control Center: culprits, suspects, failing tests and the run link.
+2. Check the incident on the staging dashboard ([dashboard.md](dashboard.md)): culprits, suspects, failing tests and the run link.
 3. If the culprit owner lands a fix (`staging-fix` label, `Fixes-staging-break: <incident>` in the body) before
    the next run, the next green run resolves the incident and unfreezes intake.
 4. **Failure 2.** The revert is proposed. Approve it with `/approve-revert <incident> <reason>`. The Gatekeeper
