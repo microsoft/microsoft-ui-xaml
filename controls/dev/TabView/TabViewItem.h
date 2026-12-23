@@ -76,6 +76,7 @@ private:
 
     void OnTabDragStarting(const winrt::IInspectable& sender, const winrt::TabViewTabDragStartingEventArgs& args);
     void OnTabDragCompleted(const winrt::IInspectable& sender, const winrt::TabViewTabDragCompletedEventArgs& args);
+    void OnDropCompleted(const winrt::UIElement& sender, const winrt::DropCompletedEventArgs& args);
 
     void HideLeftAdjacentTabSeparator();
     void RestoreLeftAdjacentTabSeparatorVisibility();
