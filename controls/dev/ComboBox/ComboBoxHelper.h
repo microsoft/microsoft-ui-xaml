@@ -23,7 +23,7 @@ private:
     static void OnDropDownOpened(const winrt::IInspectable& sender, const winrt::IInspectable& args);
     static void OnDropDownClosed(const winrt::IInspectable& sender, const winrt::IInspectable& args);
 
-    static void UpdateBackdropVisibility(const winrt::DependencyObject& sender, const winrt::DependencyProperty& property);
+    static void UpdateBackdropVisibility(const winrt::ComboBox& comboBox);
     static void UpdateCornerRadius(const winrt::ComboBox& comboBox, bool isDropDownOpen);
     static bool IsPopupOpenDown(const winrt::ComboBox& comboBox);
 };
@@ -36,10 +36,12 @@ public:
     {
         m_dropDownOpenedRevoker.revoke();
         m_dropDownClosedRevoker.revoke();
+        m_popupBorderBackgroundChangedRevoker.revoke();
         m_backdropTagChangedRevoker.revoke();
     }
 
     winrt::ComboBox::DropDownOpened_revoker m_dropDownOpenedRevoker;
     winrt::ComboBox::DropDownClosed_revoker m_dropDownClosedRevoker;
+    PropertyChanged_revoker m_popupBorderBackgroundChangedRevoker;
     PropertyChanged_revoker m_backdropTagChangedRevoker;
 };

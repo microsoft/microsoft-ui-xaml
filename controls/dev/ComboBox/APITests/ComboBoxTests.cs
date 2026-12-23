@@ -7,6 +7,7 @@ using Microsoft.UI.Composition;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
@@ -124,7 +125,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 comboBox = new ComboBox();
                 comboBox.Resources["ComboBoxDropDownBackground"] = new SolidColorBrush(Microsoft.UI.Colors.Red);
                 comboBox.Resources["ComboBoxDropDownSystemBackdrop"] = new MicaBackdrop();
-                comboBox.Resources["ComboBoxDropdownBorderPadding"] = new Thickness(6);
                 comboBox.Items.Add("Item 1");
                 comboBox.Items.Add("Item 2");
                 Content = comboBox;
@@ -141,7 +141,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(popupBorder.Background is SolidColorBrush brush && brush.Color == Microsoft.UI.Colors.Red, "The app's dropdown background should be drawn.");
                 Verify.AreEqual(Visibility.Collapsed, backdropElement.Visibility, "The backdrop shouldn't cover the app's dropdown background.");
                 Verify.IsTrue(backdropElement.SystemBackdrop is MicaBackdrop, "The app's dropdown backdrop should be used.");
-                Verify.AreEqual(new Thickness(6), popupBorder.Padding, "The app's dropdown padding should still apply.");
                 comboBox.IsDropDownOpen = false;
             });
         }
@@ -179,6 +178,121 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Verify.IsTrue(comboBox.IsDropDownOpen, "The dropdown should still be open.");
                 Verify.AreEqual(Visibility.Collapsed, backdropElement.Visibility, "The backdrop shouldn't cover the app's Light dropdown background.");
+                comboBox.IsDropDownOpen = false;
+            });
+        }
+
+        [TestMethod]
+        public void VerifyComboBoxDropDownBackdropStaysOverDefaultBackgroundOnThemeChange()
+        {
+            ComboBox comboBox = null;
+            RunOnUIThread.Execute(() =>
+            {
+                comboBox = CreateComboBoxWithItems();
+                comboBox.RequestedTheme = ElementTheme.Dark;
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
+            {
+                RunOnUIThread.Execute(() => comboBox.RequestedTheme = theme);
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(comboBox.IsDropDownOpen, "The dropdown should still be open.");
+                    Verify.AreEqual(Visibility.Visible, GetDropDownBackdrop(comboBox).Visibility, $"The backdrop should be shown over the default dropdown background in {theme}.");
+                });
+            }
+            RunOnUIThread.Execute(() => comboBox.IsDropDownOpen = false);
+        }
+
+        [TestMethod]
+        public void VerifyComboBoxDropDownBackdropFillsPadding()
+        {
+            ComboBox comboBox = null;
+            RunOnUIThread.Execute(() =>
+            {
+                comboBox = CreateComboBoxWithItems();
+                comboBox.Resources["ComboBoxDropdownBorderPadding"] = new Thickness(12);
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var backdropElement = GetDropDownBackdrop(comboBox);
+                var popupBorder = GetDropDownBorder(comboBox);
+                var scrollViewer = TestUtilities.FindDescendents<ScrollViewer>(popupBorder).Where(e => e.Name == "ScrollViewer").Single();
+                var border = popupBorder.BorderThickness;
+                Verify.AreEqual(Visibility.Visible, backdropElement.Visibility, "The backdrop should be shown over the default dropdown background.");
+                Verify.IsLessThan(global::System.Math.Abs(popupBorder.ActualWidth - border.Left - border.Right - backdropElement.ActualWidth), 1.0, "The backdrop should fill the dropdown's padding horizontally.");
+                Verify.IsLessThan(global::System.Math.Abs(popupBorder.ActualHeight - border.Top - border.Bottom - backdropElement.ActualHeight), 1.0, "The backdrop should fill the dropdown's padding vertically.");
+                Verify.IsLessThan(global::System.Math.Abs(popupBorder.ActualWidth - border.Left - border.Right - 24 - scrollViewer.ActualWidth), 1.0, "The app's dropdown padding should still inset the list.");
+                comboBox.IsDropDownOpen = false;
+            });
+        }
+
+        [TestMethod]
+        public void VerifyComboBoxDropDownBackdropUncoversBackgroundSetWhileOpen()
+        {
+            ComboBox comboBox = null;
+            var appBackground = default(SolidColorBrush);
+            RunOnUIThread.Execute(() =>
+            {
+                comboBox = CreateComboBoxWithItems();
+                appBackground = new SolidColorBrush(Microsoft.UI.Colors.Red);
+                // Added after the template is applied, so it runs after ComboBoxHelper's handler.
+                comboBox.DropDownOpened += (s, e) => GetDropDownBorder(comboBox).Background = appBackground;
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual<Brush>(appBackground, GetDropDownBorder(comboBox).Background);
+                Verify.AreEqual(Visibility.Collapsed, GetDropDownBackdrop(comboBox).Visibility, "The backdrop shouldn't cover a background the app sets while the dropdown is open.");
+                comboBox.IsDropDownOpen = false;
+            });
+        }
+
+        [TestMethod]
+        public void VerifyComboBoxDropDownBackdropHidesWhenKeepInteriorCornersSquareIsTurnedOff()
+        {
+            ComboBox comboBox = null;
+            RunOnUIThread.Execute(() =>
+            {
+                comboBox = CreateComboBoxWithItems();
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(Visibility.Visible, GetDropDownBackdrop(comboBox).Visibility);
+                ComboBoxHelper.SetKeepInteriorCornersSquare(comboBox, false);
+                Verify.AreEqual(Visibility.Collapsed, GetDropDownBackdrop(comboBox).Visibility, "Nothing keeps the backdrop up to date anymore, so it should be hidden.");
+                comboBox.IsDropDownOpen = false;
+            });
+        }
+
+        [TestMethod]
+        public void VerifyComboBoxOpensWhenDropDownOpenedHandlerTurnsKeepInteriorCornersSquareOff()
+        {
+            ComboBox comboBox = null;
+            RunOnUIThread.Execute(() =>
+            {
+                // Added before the default Style is applied, so it runs before ComboBoxHelper's handler, which is still called.
+                comboBox = CreateComboBoxWithItems((s, e) => ComboBoxHelper.SetKeepInteriorCornersSquare((ComboBox)s, false));
+                Verify.IsTrue(ComboBoxHelper.GetKeepInteriorCornersSquare(comboBox));
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(comboBox.IsDropDownOpen, "The dropdown should open.");
+                Verify.AreEqual(Visibility.Collapsed, GetDropDownBackdrop(comboBox).Visibility, "The backdrop shouldn't be shown without KeepInteriorCornersSquare.");
                 comboBox.IsDropDownOpen = false;
             });
         }
@@ -891,6 +1005,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsNotNull(comboBox);
             return comboBox;
         }
+
+        private ComboBox CreateComboBoxWithItems(EventHandler<object> dropDownOpened = null)
+        {
+            var comboBox = new ComboBox();
+            if (dropDownOpened != null)
+            {
+                comboBox.DropDownOpened += dropDownOpened;
+            }
+            comboBox.Items.Add("Item 1");
+            comboBox.Items.Add("Item 2");
+            Content = comboBox;
+            Content.UpdateLayout();
+            return comboBox;
+        }
+
+        private static Border GetDropDownBorder(ComboBox comboBox) =>
+            TestUtilities.FindDescendents<Border>(VisualTreeHelper.GetOpenPopupsForXamlRoot(comboBox.XamlRoot).Last()).Where(e => e.Name == "PopupBorder").Single();
+
+        private static SystemBackdropElement GetDropDownBackdrop(ComboBox comboBox) =>
+            TestUtilities.FindDescendents<SystemBackdropElement>(GetDropDownBorder(comboBox)).Single();
 
         // For a template that has no PopupBackdrop: PopupBorder draws ComboBoxDropDownBackground, and its default isn't transparent.
         private void VerifyDropDownWithoutBackdropDrawsBackground(Func<ComboBox> createComboBox)
