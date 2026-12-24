@@ -2136,7 +2136,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 navView.SelectionChanged += (_, args) => events.Add($"{(args.SelectedItemContainer as NavigationViewItem)?.Content} selected");
             });
 
-            foreach (int index in new[] { 0, 4, 7, 5, 0 })
+            foreach (int index in new[] { 0, 4, 5, 0, 7 })
             {
                 RunOnUIThread.Execute(() => navView.SelectedItem = items[index]);
                 DrainLowPriorityDispatcherQueue();
@@ -2157,6 +2157,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     events.Clear();
                 });
             }
+
+            // While another item is removed, the selection model still has the old index of the last item, which is past the end of the list then.
+            RunOnUIThread.Execute(() => navView.MenuItems.RemoveAt(1));
+            DrainLowPriorityDispatcherQueue();
+            RunOnUIThread.Execute(() => Verify.IsTrue(navView.SelectedItem == items[7] && IsInBar(bar, items[7]), "Item 7 should stay selected and in the bar after item 1 was removed."));
         }
 
         // The same with data items. They have no container while the overflow menu is closed. Numbers are boxed again each time they are read, so
@@ -2387,6 +2392,49 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: the app removes the selected item, and its own CollectionChanged handler selects another one. The handler was added before the
+        // NavigationView got the list, so the NavigationView does not know yet that the last item, which was selected, is gone.
+        // Expected: the item that the handler selected is selected and in the bar. The overflow menu does not matter, and it is the same for a child.
+        [TestMethod]
+        public void VerifyCollectionChangedHandlerCanSelectAnotherItem()
+        {
+            foreach (string scenario in new[] { "item, with overflow menu", "item, without overflow menu", "child" })
+            {
+                NavigationView navView = null;
+                NavigationViewItem parent = null;
+                var children = new ObservableCollection<object> { "Child 0", "Child 1" };
+                var items = new ObservableCollection<object>(Enumerable.Range(0, 8).Select(i => $"Item {i}"));
+                RunOnUIThread.Execute(() => items[0] = parent = new NavigationViewItem { Content = "Parent", MenuItemsSource = children });
+                var list = scenario == "child" ? children : items;
+                list.CollectionChanged += (_, _) => navView.SelectedItem = "Item 5";
+                (navView, var bar, _) = SetupTopNavigationViewWithOverflow(items);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    navView.Width = scenario == "item, without overflow menu" ? 1500 : 300;
+                    // The children get their containers when the parent is expanded.
+                    parent.IsExpanded = scenario == "child";
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() => navView.SelectedItem = list[list.Count - 1]);
+                DrainLowPriorityDispatcherQueue();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    parent.IsExpanded = false;
+                    list.RemoveAt(list.Count - 1);
+                });
+                DrainLowPriorityDispatcherQueue();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual("Item 5", navView.SelectedItem, $"The selected item ({scenario}).");
+                    Verify.IsTrue(IsInBar(bar, navView.ContainerFromMenuItem("Item 5") as NavigationViewItem), $"The selected item should be in the bar ({scenario}).");
+                });
+            }
+        }
+
         // Scenario: the last item of the bar or the overflow button has the focus, and the app selects the only item in the overflow menu, for
         // example for Back. The last item of the bar has to leave, and the menu is empty for a moment.
         // Expected: the selected item stays selected and nothing is invoked, also when the selection follows the focus. The overflow button has
@@ -2527,6 +2575,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
             }
         }
+
         [TestMethod]
         public void VerifySelectionChangedOnClearUnderUnselectPrevItemHonorsIsSelected()
         {

@@ -4873,13 +4873,16 @@ winrt::IInspectable NavigationView::GetSelectedTopLevelItem()
 {
     auto const selectedItem = SelectedItem();
     auto const selectedIndex = m_selectionModel.SelectedIndex();
-    if (selectedIndex && selectedIndex.GetSize() > 1 && winrt::get_self<SelectionModel>(m_selectionModel)->IsSelectedItem(selectedItem))
+    // Ask the selection model only about a child or an item in the footer. While a top-level item is removed, the model can still have an
+    // index that is gone, and looking for the item there costs an exception.
+    if (selectedIndex && (selectedIndex.GetSize() > 2 || selectedIndex.GetAt(0) == c_footerMenuBlockIndex) &&
+        winrt::get_self<SelectionModel>(m_selectionModel)->IsSelectedItem(selectedItem))
     {
         if (selectedIndex.GetAt(0) == c_footerMenuBlockIndex)
         {
             return nullptr;
         }
-        if (!IsTopLevelIndexPath(selectedIndex) && selectedIndex.GetAt(1) < m_topDataProvider.Size())
+        if (selectedIndex.GetAt(1) < m_topDataProvider.Size())
         {
             return m_topDataProvider.GetAt(selectedIndex.GetAt(1));
         }
