@@ -461,57 +461,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 dropTarget_bounds.Y + dropTarget_bounds.Height / 2);
         }
 
-        // Drags with one finger, and moves on only when the page has reported each step in progressTextBox:
-        // - A touch drag starts only if the finger moves after the hold was recognized. If it moves earlier, there is no drag.
-        // - The drop is only delivered if the web page has accepted the drag at the end point.
-        private static void TouchDragIntoWebView2(Point startPoint, Point endPoint, Edit progressTextBox)
-        {
-            Log.Comment("Touch drag from {0} to {1}", startPoint, endPoint);
-            using (var touch = new SyntheticTouch(maxContacts: 1))
-            {
-                touch.Press(0, startPoint);
-                HoldUntil(() => touch.Hold(50), () => progressTextBox.Value == "Draggable text held", "the hold to be recognized");
-
-                const int steps = 40;
-                for (int step = 1; step <= steps; step++)
-                {
-                    touch.Move(0, new Point(
-                        startPoint.X + (endPoint.X - startPoint.X) * step / steps,
-                        startPoint.Y + (endPoint.Y - startPoint.Y) * step / steps));
-                    touch.Hold(50);
-                }
-
-                // The page's answer only arrives with a later DragOver, so keep the finger moving by a pixel.
-                int offset = 0;
-                HoldUntil(
-                    () =>
-                    {
-                        offset = 1 - offset;
-                        touch.Move(0, new Point(endPoint.X + offset, endPoint.Y));
-                        touch.Hold(50);
-                    },
-                    () => progressTextBox.Value == "WebView2 drag over: Copy",
-                    "the web page to accept the drag");
-
-                touch.Release(0);
-            }
-            Wait.ForIdle();
-        }
-
-        private static void HoldUntil(Action keepHolding, Func<bool> isReached, string description)
-        {
-            var stopwatch = Stopwatch.StartNew();
-            while (!isReached())
-            {
-                if (stopwatch.Elapsed > TimeSpan.FromSeconds(10))
-                {
-                    Verify.Fail("Timed out waiting for " + description);
-                }
-                keepHolding();
-            }
-            Log.Comment("Waited {0} ms for {1}.", stopwatch.ElapsedMilliseconds, description);
-        }
-
         private static void PerformDrag(Point startPoint, Point endPoint)
         {
             PointerInput.Move(startPoint);
@@ -1219,11 +1168,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 int w2_effectiveOffsetY = w2_centerY - wv2_bounds.Height / 2;
 
                 Log.Comment("Drag and drop text from DraggableTextTextBlock (XAML) to w2 Input/text (Web)");
-                Point startPoint = draggableTextTextBlock.GetClickablePoint();
-                Point endPoint = wv2.GetClickablePoint();
-                endPoint.X += w2_effectiveOffsetX;
-                endPoint.Y += w2_effectiveOffsetY;
-                TouchDragIntoWebView2(startPoint, endPoint, miscTextBox);
+                InputHelper.DragToTarget(draggableTextTextBlock, wv2, w2_effectiveOffsetX, w2_effectiveOffsetY);
                 Log.Comment("Done with drag and drop");
 
                 WaitForWebMessageResult("DragDropIntoWebView2Test");
