@@ -3,6 +3,44 @@
 
 #pragma once
 
+struct ScopedRoInitialize
+{
+    ScopedRoInitialize() = default;
+
+    explicit ScopedRoInitialize(RO_INIT_TYPE initType)
+    {
+        Initialize(initType);
+    }
+
+    ~ScopedRoInitialize()
+    {
+        Uninitialize();
+    }
+
+    ScopedRoInitialize(const ScopedRoInitialize&) = delete;
+    ScopedRoInitialize& operator=(const ScopedRoInitialize&) = delete;
+
+    void Initialize(RO_INIT_TYPE initType)
+    {
+        VERIFY_IS_FALSE(m_initialized);
+        HRESULT hr = ::RoInitialize(initType);
+        VERIFY_SUCCEEDED(hr);
+        m_initialized = SUCCEEDED(hr);
+    }
+
+    void Uninitialize()
+    {
+        if (m_initialized)
+        {
+            ::RoUninitialize();
+            m_initialized = false;
+        }
+    }
+
+private:
+    bool m_initialized{ false };
+};
+
 inline void WaitForSingleObjectWithTimeout(wil::unique_handle& handle, int timeout = 60000)
 {
     const DWORD timeoutInMs = ::IsDebuggerPresent() ? INFINITE : timeout;

@@ -166,7 +166,7 @@ public static class RunComparison
         return start && stop;
     }
 
-    private static IReadOnlyList<string> HealthWarnings(SessionFileInfo info)
+    internal static IReadOnlyList<string> HealthWarnings(SessionFileInfo info)
     {
         var warnings = new List<string>();
         if (info.LostByEtw is null) warnings.Add("ETW event loss is unknown, not zero.");

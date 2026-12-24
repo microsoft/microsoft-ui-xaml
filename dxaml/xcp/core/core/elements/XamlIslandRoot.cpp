@@ -1302,6 +1302,11 @@ _Check_return_ HRESULT CXamlIslandRoot::TrySetFocus(_Out_ boolean* pHasFocusNow)
     if (!HasFocus())
     {
         // Failing to set focus isn't a fatal condition, so we'll just pass the return value.
+        // Focus handlers (app code) can run during the call and close the island.
+        xref_ptr<CXamlIslandRoot> keepAlive(this);
+        const bool wasSettingHostFocus = m_isSettingHostFocus;
+        m_isSettingHostFocus = true;
+        auto restoreSettingHostFocus = wil::scope_exit([&] { m_isSettingHostFocus = wasSettingHostFocus; });
         IFC_RETURN(m_inputFocusController->TrySetFocus(pHasFocusNow));
     }
     else

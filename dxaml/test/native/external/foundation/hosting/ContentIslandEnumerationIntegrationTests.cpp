@@ -703,12 +703,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // Bridge requests are only made for the windowed popup's content: they resolve at the popup, before reaching
         // the XamlIsland's root, which has no desktop bridge to report.
+        // Like OpenWindowedPopupsAddContentIslands, the popup island can appear visible at 0x0 before the layout/render
+        // walk commits its first non-zero size, so wait (bounded) for both visibility and island/window sizing.
         Resolution r;
         bool resolvedIsXamlIsland = true;
         bool visible = false;
+        bool sized = false;
         RECT rect = {};
         double scale = 0;
-        for (int attempt = 0; attempt < 20 && !visible; ++attempt)
+
+        auto sizeChanged = std::make_shared<Event>();
+        Microsoft::UI::Content::ContentIsland^ popupIsland = nullptr;
+        wf::EventRegistrationToken stateChangedToken = {};
+        auto isReady = [&](const Resolution& res, bool isVis, const RECT& wndRect, double currentScale)
+        {
+            return res.hasIsland && res.hasBridge && isVis &&
+                res.islandWidth >= c_popupChildWidth && res.islandHeight >= c_popupChildHeight &&
+                std::fabs((wndRect.right - wndRect.left) - res.islandWidth * currentScale) <= 1.0 &&
+                std::fabs((wndRect.bottom - wndRect.top) - res.islandHeight * currentScale) <= 1.0;
+        };
+
+        auto readPopupState = [&]()
         {
             RunOnIsland(ih, [&]()
             {
@@ -723,11 +738,68 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 {
                     ::GetWindowRect(r.bridgeWindow, &rect);
                 }
+                else
+                {
+                    rect = {};
+                }
+                if (popupIsland == nullptr && !r.islandIsMain && !resolvedIsXamlIsland)
+                {
+                    popupIsland = dynamic_cast<Microsoft::UI::Content::ContentIsland^>(island);
+                    if (popupIsland != nullptr)
+                    {
+                        stateChangedToken = popupIsland->StateChanged +=
+                            ref new wf::TypedEventHandler<Microsoft::UI::Content::ContentIsland^, Microsoft::UI::Content::ContentIslandStateChangedEventArgs^>(
+                                [sizeChanged](Microsoft::UI::Content::ContentIsland^ ci, Microsoft::UI::Content::ContentIslandStateChangedEventArgs^ args)
+                                {
+                                    if (args->DidActualSizeChange &&
+                                        ci->ActualSize.x >= c_popupChildWidth &&
+                                        ci->ActualSize.y >= c_popupChildHeight)
+                                    {
+                                        sizeChanged->Set();
+                                    }
+                                });
+                        if (popupIsland->ActualSize.x >= c_popupChildWidth &&
+                            popupIsland->ActualSize.y >= c_popupChildHeight)
+                        {
+                            sizeChanged->Set();
+                        }
+                    }
+                }
             });
-            if (!visible)
+            sized = isReady(r, visible, rect, scale);
+        };
+
+        auto detachStateChanged = wil::scope_exit([&]()
+        {
+            if (popupIsland != nullptr)
             {
-                ::Sleep(100);
+                try
+                {
+                    RunOnIsland(ih, [&]()
+                    {
+                        popupIsland->StateChanged -= stateChangedToken;
+                        popupIsland = nullptr;
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Cleanup: detaching popup island StateChanged failed.");
+                }
             }
+        });
+
+        readPopupState();
+        if (!sized && popupIsland != nullptr)
+        {
+            sizeChanged->WaitForNoThrow(std::chrono::milliseconds(5000));
+            WaitForIslandIdle(ih);
+            readPopupState();
+        }
+        for (int attempt = 0; attempt < 20 && !sized; ++attempt)
+        {
+            ::Sleep(100);
+            WaitForIslandIdle(ih);
+            readPopupState();
         }
         LOG_OUTPUT(L"XamlIsland popup: desktop popup bridge %d, popup window bridge %d, window %d x %d, island %.2f x %.2f",
             r.isDesktopPopupBridge, r.isPopupWindowBridge, rect.right - rect.left, rect.bottom - rect.top, r.islandWidth, r.islandHeight);

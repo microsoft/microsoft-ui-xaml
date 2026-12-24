@@ -190,6 +190,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 string states = new Edit(FindElement.ById("StateLog")).Value;
                 Verify.AreEqual(100.0, ReadEditNumber("VerticalOffset"), "The page scrolled the ScrollViewer away from the start twice (50, then 100).");
+
+                // Read by the page while the contact was still held: the first scroll keeps the pull going and the second one
+                // ends it. A pull that only ended with the release would still be interacting at the second scroll.
+                Verify.AreEqual("50:True;100:False;", new Edit(FindElement.ById("InteractingAtScrollAway")).Value,
+                    "IsInteractingForRefresh while the contact is held, after the first and after the second scroll");
                 WaitForEditValue("InteractingForRefresh", "False");
 
                 if (states.StartsWith("Pending>", StringComparison.Ordinal))
@@ -261,7 +266,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         private static void LogEdits()
         {
-            foreach (var name in new[] { "RefreshCount", "VerticalOffset", "HorizontalOffset", "StateLog", "VisualizerSize", "VisualizerTranslation", "ContentTranslation", "InteractingForRefresh" })
+            foreach (var name in new[] { "RefreshCount", "VerticalOffset", "HorizontalOffset", "StateLog", "VisualizerSize", "VisualizerTranslation", "ContentTranslation", "InteractingForRefresh", "InteractingAtScrollAway" })
             {
                 Log.Comment("Page state " + name + " = " + new Edit(FindElement.ById(name)).Value);
             }
