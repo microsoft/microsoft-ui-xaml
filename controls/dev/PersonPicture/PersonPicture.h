@@ -81,8 +81,6 @@ private:
     void OnUnloaded(const winrt::IInspectable &sender, const winrt::RoutedEventArgs &e);
     void OnImageOpened(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
     void OnImageFailed(const winrt::IInspectable& sender, const winrt::ExceptionRoutedEventArgs& args);
-    void OnSvgImageOpened(const winrt::SvgImageSource& sender, const winrt::SvgImageSourceOpenedEventArgs& args);
-    void OnSvgImageOpenFailed(const winrt::SvgImageSource& sender, const winrt::SvgImageSourceFailedEventArgs& args);
     void OnImageUriSourceChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args);
 
     // Helper functions
@@ -144,10 +142,7 @@ private:
 
     winrt::BitmapImage::ImageOpened_revoker m_bitmapImageOpenedRevoker{};
     winrt::BitmapImage::ImageFailed_revoker m_bitmapImageFailedRevoker{};
-    winrt::SvgImageSource::Opened_revoker m_svgImageOpenedRevoker{};
-    winrt::SvgImageSource::OpenFailed_revoker m_svgImageOpenFailedRevoker{};
-    PropertyChanged_revoker m_imageUriSourceChangedRevoker{};
+    PropertyChanged_revoker m_bitmapImageUriSourceChangedRevoker{};
     bool m_isImageLoaded{ false };
-    bool m_isImageCleared{ false };
 
 };

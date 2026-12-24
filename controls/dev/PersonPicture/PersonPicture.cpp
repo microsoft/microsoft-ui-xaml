@@ -135,32 +135,11 @@ winrt::ImageSource PersonPicture::GetImageSource()
 
 bool PersonPicture::IsImageSourceLoaded(winrt::ImageSource const& imageSource)
 {
-    if (!imageSource)
-    {
-        return false;
-    }
-
-    // Asynchronous URI-backed sources start without pixels and notify listeners via Opened/ImageOpened or Failed events.
-    if (const auto bitmapImage = imageSource.try_as<winrt::BitmapImage>())
-    {
-        return bitmapImage.PixelWidth() > 0 && bitmapImage.PixelHeight() > 0;
-    }
-
-    // An SVG does not report whether it is loaded, and it raises Opened only for its first image.
-    // Otherwise the initials stay behind it, as for the sources at the end.
-    if (imageSource.try_as<winrt::SvgImageSource>())
-    {
-        return false;
-    }
-
-    if (const auto bitmapSource = imageSource.try_as<winrt::BitmapSource>())
-    {
-        return bitmapSource.PixelWidth() > 0 && bitmapSource.PixelHeight() > 0;
-    }
-
-    // Other sources, such as RenderTargetBitmap and SoftwareBitmapSource, do not report whether they have an image yet.
-    // Keep the initials for them, so the avatar is never blank.
-    return false;
+    // Only a BitmapSource tells whether it has an image. For other sources, such as SvgImageSource and RenderTargetBitmap, the initials stay
+    // visible, because the avatar would be empty without an image.
+    // A BitmapImage that failed to load can still report the size of its previous image, so it counts as loaded when it is set again.
+    const auto bitmapSource = imageSource.try_as<winrt::BitmapSource>();
+    return bitmapSource && bitmapSource.PixelWidth() > 0 && bitmapSource.PixelHeight() > 0;
 }
 
 void PersonPicture::UpdateInitialsVisibility()
@@ -173,9 +152,7 @@ void PersonPicture::RevokeImageSourceEventHandlers()
 {
     m_bitmapImageOpenedRevoker.revoke();
     m_bitmapImageFailedRevoker.revoke();
-    m_svgImageOpenedRevoker.revoke();
-    m_svgImageOpenFailedRevoker.revoke();
-    m_imageUriSourceChangedRevoker.revoke();
+    m_bitmapImageUriSourceChangedRevoker.revoke();
 }
 
 void PersonPicture::OnImageOpened(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& /*args*/)
@@ -198,48 +175,13 @@ void PersonPicture::OnImageFailed(const winrt::IInspectable& sender, const winrt
     }
 }
 
-void PersonPicture::OnSvgImageOpened(const winrt::SvgImageSource& sender, const winrt::SvgImageSourceOpenedEventArgs& /*args*/)
-{
-    if (sender == GetImageSource())
-    {
-        // As above, but an SVG has no pixel size to check.
-        m_isImageLoaded = !m_isImageCleared;
-        UpdateInitialsVisibility();
-    }
-}
-
-void PersonPicture::OnSvgImageOpenFailed(const winrt::SvgImageSource& sender, const winrt::SvgImageSourceFailedEventArgs& /*args*/)
-{
-    if (sender == GetImageSource())
-    {
-        m_isImageLoaded = false;
-        UpdateInitialsVisibility();
-    }
-}
-
 // The image is gone now, or another one is loading. Show the initials until an event reports that it is loaded.
-void PersonPicture::OnImageUriSourceChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args)
+void PersonPicture::OnImageUriSourceChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& /*args*/)
 {
     if (sender == GetImageSource())
     {
         m_isImageLoaded = false;
         UpdateInitialsVisibility();
-
-        m_isImageCleared = !sender.GetValue(args);
-        if (m_isImageCleared)
-        {
-            // The event that the cleared image was opened can only be on its way already. A later one is for a new image. That can come
-            // from a stream, which does not change UriSource.
-            DispatcherQueue().TryEnqueue(
-                winrt::DispatcherQueuePriority::Low,
-                winrt::DispatcherQueueHandler([weakThis = winrt::make_weak(static_cast<winrt::PersonPicture>(*this))]()
-                {
-                    if (auto const strongThis = weakThis.get())
-                    {
-                        winrt::get_self<PersonPicture>(strongThis)->m_isImageCleared = false;
-                    }
-                }));
-        }
     }
 }
 
@@ -265,17 +207,9 @@ void PersonPicture::UpdateIfReady()
         {
             RevokeImageSourceEventHandlers();
             m_isImageLoaded = IsImageSourceLoaded(imageSrc);
-            m_isImageCleared = false;
-            auto const weakThis = winrt::make_weak(static_cast<winrt::PersonPicture>(*this));
-            auto const uriSourceChanged = [weakThis](auto const& sender, auto const& args)
-            {
-                if (auto const strongThis = weakThis.get())
-                {
-                    winrt::get_self<PersonPicture>(strongThis)->OnImageUriSourceChanged(sender, args);
-                }
-            };
             if (const auto bitmapImage = imageSrc.try_as<winrt::BitmapImage>())
             {
+                auto const weakThis = winrt::make_weak(static_cast<winrt::PersonPicture>(*this));
                 m_bitmapImageOpenedRevoker = bitmapImage.ImageOpened(
                     winrt::auto_revoke,
                     [weakThis](auto const& sender, auto const& args)
@@ -294,29 +228,16 @@ void PersonPicture::UpdateIfReady()
                             winrt::get_self<PersonPicture>(strongThis)->OnImageFailed(sender, args);
                         }
                     });
-                m_imageUriSourceChangedRevoker = RegisterPropertyChanged(bitmapImage, winrt::BitmapImage::UriSourceProperty(), uriSourceChanged);
-            }
-            else if (const auto svgImageSource = imageSrc.try_as<winrt::SvgImageSource>())
-            {
-                m_svgImageOpenedRevoker = svgImageSource.Opened(
-                    winrt::auto_revoke,
+                m_bitmapImageUriSourceChangedRevoker = RegisterPropertyChanged(
+                    bitmapImage,
+                    winrt::BitmapImage::UriSourceProperty(),
                     [weakThis](auto const& sender, auto const& args)
                     {
                         if (auto const strongThis = weakThis.get())
                         {
-                            winrt::get_self<PersonPicture>(strongThis)->OnSvgImageOpened(sender, args);
+                            winrt::get_self<PersonPicture>(strongThis)->OnImageUriSourceChanged(sender, args);
                         }
                     });
-                m_svgImageOpenFailedRevoker = svgImageSource.OpenFailed(
-                    winrt::auto_revoke,
-                    [weakThis](auto const& sender, auto const& args)
-                    {
-                        if (auto const strongThis = weakThis.get())
-                        {
-                            winrt::get_self<PersonPicture>(strongThis)->OnSvgImageOpenFailed(sender, args);
-                        }
-                    });
-                m_imageUriSourceChangedRevoker = RegisterPropertyChanged(svgImageSource, winrt::SvgImageSource::UriSourceProperty(), uriSourceChanged);
             }
             imageBrush.ImageSource(imageSrc);
         }

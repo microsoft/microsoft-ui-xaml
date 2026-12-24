@@ -402,71 +402,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         });
                     }
                 }
-
-                // Verify SvgImageSource Opened collapses initials and OpenFailed keeps initials visible.
-                using (var svgOpened = new AutoResetEvent(false))
-                using (var svgFailed = new AutoResetEvent(false))
-                {
-                    PersonPicture svgPersonPicture = null;
-                    TextBlock svgInitials = null;
-                    SvgImageSource validSvg = null;
-                    SvgImageSource invalidSvg = null;
-                    global::Windows.Foundation.TypedEventHandler<SvgImageSource, SvgImageSourceOpenedEventArgs> onSvgOpened = null;
-                    global::Windows.Foundation.TypedEventHandler<SvgImageSource, SvgImageSourceFailedEventArgs> onSvgFailed = null;
-                    try
-                    {
-                        RunOnUIThread.Execute(() =>
-                        {
-                            validSvg = new SvgImageSource();
-                            onSvgOpened = (_, _) => svgOpened.Set();
-                            validSvg.Opened += onSvgOpened;
-                            validSvg.UriSource = GetTestAssetUri("libre-camera-panorama.svg");
-                            svgPersonPicture = new PersonPicture
-                            {
-                                Initials = "SV",
-                                ProfilePicture = validSvg
-                            };
-                            Content = svgPersonPicture;
-                            Content.UpdateLayout();
-                            svgInitials = (TextBlock)VisualTreeUtils.FindVisualChildByName(svgPersonPicture, "InitialsTextBlock");
-                            Verify.IsNotNull(svgInitials);
-                            Verify.AreEqual(Visibility.Visible, svgInitials.Visibility, "Initials should stay visible while SvgImageSource is pending.");
-                        });
-                        Verify.IsTrue(svgOpened.WaitOne(TimeSpan.FromSeconds(10)), "Valid SvgImageSource should raise Opened.");
-
-                        RunOnUIThread.Execute(() =>
-                        {
-                            Verify.AreEqual(Visibility.Collapsed, svgInitials.Visibility, "Initials should collapse once SvgImageSource raises Opened.");
-                            invalidSvg = new SvgImageSource();
-                            onSvgFailed = (_, _) => svgFailed.Set();
-                            invalidSvg.OpenFailed += onSvgFailed;
-                            invalidSvg.UriSource = new Uri("ms-appx:///Assets/NonExistentPersonPicture.svg");
-                            svgPersonPicture.ProfilePicture = invalidSvg;
-                            Content.UpdateLayout();
-                            Verify.AreEqual(Visibility.Visible, svgInitials.Visibility, "Initials should restore immediately when switching to an unloaded SvgImageSource.");
-                        });
-                        Verify.IsTrue(svgFailed.WaitOne(TimeSpan.FromSeconds(10)), "Invalid SvgImageSource should raise OpenFailed.");
-
-                        RunOnUIThread.Execute(() =>
-                        {
-                            Verify.AreEqual(Visibility.Visible, svgInitials.Visibility, "Initials should remain visible after SvgImageSource OpenFailed.");
-                        });
-                    }
-                    finally
-                    {
-                        RunOnUIThread.Execute(() =>
-                        {
-                            if (validSvg != null && onSvgOpened != null)
-                            {
-                                validSvg.Opened -= onSvgOpened;
-                            }
-                            if (invalidSvg != null && onSvgFailed != null)
-                            {
-                                invalidSvg.OpenFailed -= onSvgFailed;
-                            }
-                        });
-                    }
-                }
             }
             finally
             {
@@ -474,48 +409,42 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
-        // Scenario: UriSource of the shown image becomes null, as with an x:Bind in a recycled list item for a contact without a picture.
+        // Scenario: UriSource of the shown bitmap becomes null, as with an x:Bind in a recycled list item for a contact without a picture.
         // Expected: the initials are back at once. They are hidden again when the same bitmap is loaded again.
         [TestMethod]
         public void VerifyInitialsReturnWhenUriSourceIsCleared()
         {
-            var imageOpened = new AutoResetEvent(false);
-            var bitmapUri = GetTestAssetUri("rating_set.png");
-            var svgUri = GetTestAssetUri("libre-camera-panorama.svg");
-            BitmapImage bitmap = null;
-            SvgImageSource svg = null;
-            RunOnUIThread.Execute(() =>
-            {
-                bitmap = new BitmapImage { DecodePixelWidth = 32 };
-                bitmap.ImageOpened += (_, _) => imageOpened.Set();
-                svg = new SvgImageSource();
-                svg.Opened += (_, _) => imageOpened.Set();
-            });
+            var uri = GetTestAssetUri("rating_set.png");
 
             Log.Comment("Bitmap with a URI");
-            VerifyInitialsReturnWhenImageIsCleared(bitmap, imageOpened, load: () => bitmap.UriSource = bitmapUri, clear: () => bitmap.UriSource = null);
+            VerifyInitialsReturnWhenBitmapIsCleared(bitmap => bitmap.UriSource = uri);
 
-            Log.Comment("Bitmap from a stream. UriSource is null then, but setting it to null clears the image as well.");
+            Log.Comment("Bitmap with a stream that is set right after its URI was cleared");
+            // UriSource is null then, but setting it to null clears the image as well.
             // SetSourceAsync has to get the end of the read on the UI thread. A MemoryStream ends at once, a FileStream may end on another thread.
-            var bitmapBytes = File.ReadAllBytes(bitmapUri.LocalPath);
-            VerifyInitialsReturnWhenImageIsCleared(bitmap, imageOpened,
-                load: () => _ = bitmap.SetSourceAsync(new MemoryStream(bitmapBytes).AsRandomAccessStream()),
-                clear: () => bitmap.UriSource = null);
-
-            Log.Comment("SVG");
-            VerifyInitialsReturnWhenImageIsCleared(svg, imageOpened, load: () => svg.UriSource = svgUri, clear: () => svg.UriSource = null);
+            var bytes = File.ReadAllBytes(uri.LocalPath);
+            VerifyInitialsReturnWhenBitmapIsCleared(bitmap =>
+            {
+                bitmap.UriSource = uri;
+                bitmap.UriSource = null;
+                _ = bitmap.SetSourceAsync(new MemoryStream(bytes).AsRandomAccessStream());
+            });
         }
 
-        private void VerifyInitialsReturnWhenImageIsCleared(ImageSource image, AutoResetEvent imageOpened, Action load, Action clear)
+        private void VerifyInitialsReturnWhenBitmapIsCleared(Action<BitmapImage> load)
         {
+            var imageOpened = new AutoResetEvent(false);
+            BitmapImage bitmap = null;
             PersonPicture personPicture = null;
             TextBlock initialsTextBlock = null;
             try
             {
                 RunOnUIThread.Execute(() =>
                 {
-                    initialsTextBlock = ShowPersonPicture(image, out personPicture);
-                    load();
+                    bitmap = new BitmapImage { DecodePixelWidth = 32 };
+                    bitmap.ImageOpened += (_, _) => imageOpened.Set();
+                    initialsTextBlock = ShowPersonPicture(bitmap, out personPicture);
+                    load(bitmap);
                 });
                 Verify.IsTrue(imageOpened.WaitOne(TimeSpan.FromSeconds(10)), "The image should load.");
 
@@ -523,25 +452,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     Verify.AreEqual(Visibility.Collapsed, initialsTextBlock.Visibility, "The initials should be hidden once the image is loaded.");
 
-                    clear();
+                    bitmap.UriSource = null;
                     Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility, "The initials should be back once the image is cleared.");
 
                     personPicture.Initials = "AB";
                     Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility, "A change of the initials should not hide them.");
+
+                    load(bitmap);
                 });
+                Verify.IsTrue(imageOpened.WaitOne(TimeSpan.FromSeconds(10)), "The image should load again.");
 
-                // An SVG raises Opened only for its first image.
-                if (image is BitmapImage)
-                {
-                    RunOnUIThread.Execute(load);
-                    Verify.IsTrue(imageOpened.WaitOne(TimeSpan.FromSeconds(10)), "The image should load again.");
-
-                    RunOnUIThread.Execute(() =>
-                    {
-                        Verify.AreEqual(Visibility.Collapsed, initialsTextBlock.Visibility, "The initials should be hidden once the image is loaded again.");
-                        clear();
-                    });
-                }
+                RunOnUIThread.Execute(() => Verify.AreEqual(Visibility.Collapsed, initialsTextBlock.Visibility, "The initials should be hidden once the image is loaded again."));
             }
             finally
             {
@@ -554,83 +475,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void VerifyInitialsStayVisibleWhenImageIsClearedWhileItOpens()
         {
-            var bitmapUri = GetTestAssetUri("rating_set.png");
-            var svgUri = GetTestAssetUri("libre-camera-panorama.svg");
-            var svgBytes = File.ReadAllBytes(svgUri.LocalPath);
-            foreach (string image in new[] { "bitmap", "SVG", "SVG from a stream" })
-            {
-                var imageOpened = new AutoResetEvent(false);
-                TextBlock initialsTextBlock = null;
-                try
-                {
-                    RunOnUIThread.Execute(() =>
-                    {
-                        if (image == "bitmap")
-                        {
-                            var bitmap = new BitmapImage { DecodePixelWidth = 32 };
-                            bitmap.ImageOpened += (_, _) =>
-                            {
-                                bitmap.UriSource = null;
-                                imageOpened.Set();
-                            };
-                            initialsTextBlock = ShowPersonPicture(bitmap, out _);
-                            bitmap.UriSource = bitmapUri;
-                            return;
-                        }
-
-                        var svg = new SvgImageSource();
-                        svg.Opened += (_, _) =>
-                        {
-                            svg.UriSource = null;
-                            imageOpened.Set();
-                        };
-                        initialsTextBlock = ShowPersonPicture(svg, out _);
-                        if (image == "SVG")
-                        {
-                            svg.UriSource = svgUri;
-                        }
-                        else
-                        {
-                            _ = svg.SetSourceAsync(new MemoryStream(svgBytes).AsRandomAccessStream());
-                        }
-                    });
-                    Verify.IsTrue(imageOpened.WaitOne(TimeSpan.FromSeconds(10)), $"The {image} should load.");
-
-                    RunOnUIThread.Execute(() => Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility, $"The initials should stay when the {image} is gone."));
-                }
-                finally
-                {
-                    RunOnUIThread.Execute(() => Content = null);
-                }
-            }
-        }
-
-        // Scenario: an SVG is cleared before it has loaded. Then it is loaded from a stream, which does not change UriSource.
-        // Expected: the initials are hidden, because the event is for the new image.
-        [TestMethod]
-        public void VerifyInitialsAreHiddenForSvgFromStreamAfterUriWasCleared()
-        {
             var imageOpened = new AutoResetEvent(false);
-            var svgUri = GetTestAssetUri("libre-camera-panorama.svg");
-            var svgBytes = File.ReadAllBytes(svgUri.LocalPath);
-            SvgImageSource svg = null;
             TextBlock initialsTextBlock = null;
             try
             {
                 RunOnUIThread.Execute(() =>
                 {
-                    svg = new SvgImageSource();
-                    svg.Opened += (_, _) => imageOpened.Set();
-                    initialsTextBlock = ShowPersonPicture(svg, out _);
-                    svg.UriSource = svgUri;
-                    svg.UriSource = null;
+                    var bitmap = new BitmapImage { DecodePixelWidth = 32 };
+                    bitmap.ImageOpened += (_, _) =>
+                    {
+                        bitmap.UriSource = null;
+                        imageOpened.Set();
+                    };
+                    initialsTextBlock = ShowPersonPicture(bitmap, out _);
+                    bitmap.UriSource = GetTestAssetUri("rating_set.png");
                 });
-                IdleSynchronizer.Wait();
+                Verify.IsTrue(imageOpened.WaitOne(TimeSpan.FromSeconds(10)), "The image should load.");
 
-                RunOnUIThread.Execute(() => _ = svg.SetSourceAsync(new MemoryStream(svgBytes).AsRandomAccessStream()));
-                Verify.IsTrue(imageOpened.WaitOne(TimeSpan.FromSeconds(10)), "The SVG should load.");
-
-                RunOnUIThread.Execute(() => Verify.AreEqual(Visibility.Collapsed, initialsTextBlock.Visibility, "The initials should be hidden once the SVG is loaded."));
+                RunOnUIThread.Execute(() => Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility, "The initials should stay when the image is gone."));
             }
             finally
             {
@@ -638,37 +500,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
-        // Scenario: an SVG that is loaded already is set again.
-        // Expected: the initials stay behind it. It raises Opened only for its first image and does not report that it is loaded, so
+        // Scenario: an SVG is loaded.
+        // Expected: the initials stay behind it. It does not report whether it has an image, and it raises Opened only for its first one, so
         // hiding them could leave the PersonPicture empty.
         [TestMethod]
-        public void VerifyInitialsStayVisibleForSvgThatIsLoadedAlready()
+        public void VerifyInitialsStayVisibleForSvg()
         {
             var imageOpened = new AutoResetEvent(false);
-            var uri = GetTestAssetUri("libre-camera-panorama.svg");
-            PersonPicture personPicture = null;
             TextBlock initialsTextBlock = null;
-            SvgImageSource svg = null;
             try
             {
                 RunOnUIThread.Execute(() =>
                 {
-                    svg = new SvgImageSource();
+                    var svg = new SvgImageSource();
                     svg.Opened += (_, _) => imageOpened.Set();
-                    initialsTextBlock = ShowPersonPicture(svg, out personPicture);
-                    svg.UriSource = uri;
+                    initialsTextBlock = ShowPersonPicture(svg, out _);
+                    svg.UriSource = GetTestAssetUri("libre-camera-panorama.svg");
                 });
                 Verify.IsTrue(imageOpened.WaitOne(TimeSpan.FromSeconds(10)), "The SVG should load.");
 
-                RunOnUIThread.Execute(() =>
-                {
-                    personPicture.ProfilePicture = null;
-                    personPicture.ProfilePicture = svg;
-                    Content.UpdateLayout();
-                });
-                IdleSynchronizer.Wait();
-
-                RunOnUIThread.Execute(() => Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility, "The initials should stay behind an SVG that was loaded before."));
+                RunOnUIThread.Execute(() => Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility, "The initials should stay behind an SVG."));
             }
             finally
             {
