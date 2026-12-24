@@ -245,7 +245,6 @@ winui_link_clang_legacy_stdio_definitions(MicrosoftUIXamlPhone)
 target_link_options(MicrosoftUIXamlPhone PRIVATE
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/DEBUG:FULL>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/DELAYLOAD:api-ms-win-rtcore-ntuser-private-l1-*.dll>"
-    "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/GUARD:CF>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/INCREMENTAL:NO>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/MANIFEST:NO>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/NODEFAULTLIB:libucrt.lib>"
@@ -268,6 +267,7 @@ target_link_options(MicrosoftUIXamlPhone PRIVATE
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/STACK:0x40000,0x1000>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/TLBID:1>"
 )
+winui_configure_dxaml_code_dll_link_options(MicrosoftUIXamlPhone)
 winui_set_dxaml_dll_link_metadata(MicrosoftUIXamlPhone)
 set_target_properties(MicrosoftUIXamlPhone PROPERTIES
     COMPILE_PDB_NAME Microsoft.UI.Xaml.Phone

@@ -282,7 +282,6 @@ target_link_options(MicrosoftUIXaml PRIVATE
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/DELAYLOAD:shell32.dll>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/DELAYLOAD:uiautomationcore.dll>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/DELAYLOAD:xmllite.dll>"
-    "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/GUARD:CF>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/IGNORE:4099,4189,4199>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/MANIFEST:NO>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/MERGE:_RDATA=.rdata>"
@@ -291,6 +290,7 @@ target_link_options(MicrosoftUIXaml PRIVATE
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/PDBALTPATH:$<TARGET_PDB_FILE_NAME:MicrosoftUIXaml>>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/STACK:0x40000,0x1000>"
 )
+winui_configure_dxaml_code_dll_link_options(MicrosoftUIXaml)
 winui_set_dxaml_dll_link_metadata(MicrosoftUIXaml)
 set_target_properties(MicrosoftUIXaml PROPERTIES
     COMPILE_PDB_NAME Microsoft.ui.xaml

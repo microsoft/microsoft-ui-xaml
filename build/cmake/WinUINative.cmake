@@ -94,6 +94,9 @@ function(_winui_configure_native_target target)
         )
     endif()
     target_compile_options("${target}" PRIVATE
+        "$<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>>:/guard:cf>"
+        "$<$<COMPILE_LANG_AND_ID:C,MSVC>:/Qspectre>"
+        "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Qspectre>"
         "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>,$<STREQUAL:$<TARGET_PROPERTY:WINUI_CXX_EXCEPTION_POLICY>,DISABLED>>:/EHs-c->"
         "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>,$<OR:$<STREQUAL:$<TARGET_PROPERTY:WINUI_CXX_EXCEPTION_POLICY>,COMPILER_ONLY>,$<STREQUAL:$<TARGET_PROPERTY:WINUI_CXX_EXCEPTION_POLICY>,FULL>>>:/EHsc>"
         "$<$<AND:$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang,IntelLLVM>,$<NOT:$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>>,$<STREQUAL:$<TARGET_PROPERTY:WINUI_CXX_EXCEPTION_POLICY>,DISABLED>>:-fno-exceptions>"
@@ -142,7 +145,7 @@ function(_winui_configure_core_target target)
     )
     target_compile_options("${target}" PRIVATE
         "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>>:/GR->"
-        "$<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>>:/Gy;/Gw>"
+        "$<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>>:/Gy;/Gw;/sdl;/Brepro;/ZH:SHA_256>"
         "$<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<CXX_COMPILER_ID:MSVC>>:/GF>"
         "$<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Xclang>"
         "$<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-fcoroutines>"
@@ -168,6 +171,13 @@ function(winui_set_dxaml_dll_link_metadata target)
     target_link_options("${target}" PRIVATE
         "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/OSVERSION:10.0>"
         "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/SUBSYSTEM:WINDOWS,${_subsystem_version}>"
+    )
+endfunction()
+
+function(winui_configure_dxaml_code_dll_link_options target)
+    target_link_options("${target}" PRIVATE
+        "$<$<LINK_LANG_AND_ID:CXX,MSVC>:/GUARD:CF;/guard:export;/guard:exportsuppress;/guard:longjmp;/guard:mixed;/merge:.gfids=.rdata;/Brepro;/NOVCFEATURE;/pdbcompress;/exportpadmin:5>"
+        "$<$<LINK_LANG_AND_ID:CXX,Clang>:/guard:cf,longjmp;/merge:.gfids=.rdata;/Brepro>"
     )
 endfunction()
 
@@ -209,7 +219,6 @@ function(winui_configure_controls_target target)
     target_compile_options("${target}" PRIVATE
         "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/W4>"
         "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/sdl>"
-        "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/guard:cf>"
         "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/Gy>"
         "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/Zc:inline>"
         "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/GR->"

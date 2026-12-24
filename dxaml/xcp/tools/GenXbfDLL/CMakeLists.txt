@@ -107,8 +107,8 @@ target_link_options(GenXbf PRIVATE
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/RELEASE>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/DYNAMICBASE>"
     "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/NXCOMPAT>"
-    "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/guard:cf>"
 )
+winui_configure_dxaml_code_dll_link_options(GenXbf)
 winui_set_dxaml_dll_link_metadata(GenXbf)
 
 set_target_properties(GenXbf PROPERTIES
