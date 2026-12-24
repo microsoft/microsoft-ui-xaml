@@ -4976,4 +4976,803 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         return hostingMode.CompareNoCase(L"WPF") == 0;
     }
 
+    // Helpers for the tests below. Must be called on the UI thread unless noted.
+    xaml_controls::ContentDialog^ ContentDialogIntegrationTests::CreateTestDialog(Platform::String^ name, bool withContent)
+    {
+        auto dialog = ref new xaml_controls::ContentDialog();
+        dialog->Name = name;
+        dialog->Title = name;
+        dialog->PrimaryButtonText = L"OK";
+        dialog->CloseButtonText = L"Close";
+        dialog->DefaultButton = xaml_controls::ContentDialogButton::Primary;
+
+        if (withContent)
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            auto button = ref new xaml_controls::Button();
+            button->Name = name + L"_Button";
+            button->Content = name + L" button";
+            button->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            panel->Children->Append(button);
+
+            auto textBox = ref new xaml_controls::TextBox();
+            textBox->Name = name + L"_TextBox";
+            textBox->MaxWidth = 60;
+            panel->Children->Append(textBox);
+
+            dialog->Content = panel;
+        }
+
+        dialog->XamlRoot = TestServices::WindowHelper->WindowContent->XamlRoot;
+        return dialog;
+    }
+
+    // Returns "<dialog name>/<element name>" for an element inside a dialog placed as a whole (in place or in a popup),
+    // "page/<element name>" for an element under the window content, "other/<element name>" for an element in any other
+    // popup (a flyout, or the layout root of a dialog declared in the tree), and "(none)" for null.
+    Platform::String^ ContentDialogIntegrationTests::DescribeElement(Platform::Object^ element)
+    {
+        if (element == nullptr)
+        {
+            return L"(none)";
+        }
+
+        Platform::String^ name = L"?";
+        if (auto fe = dynamic_cast<xaml::FrameworkElement^>(element))
+        {
+            name = fe->Name->IsEmpty() ? fe->GetType()->FullName : fe->Name;
+        }
+        else
+        {
+            name = element->GetType()->FullName;
+        }
+
+        xaml::DependencyObject^ current = dynamic_cast<xaml::UIElement^>(element);
+        while (current != nullptr)
+        {
+            if (auto dialog = dynamic_cast<xaml_controls::ContentDialog^>(current))
+            {
+                return dialog->Name + L"/" + name;
+            }
+            if (ControlHelper::AreSameObject(current, TestServices::WindowHelper->WindowContent))
+            {
+                return L"page/" + name;
+            }
+            current = xaml_media::VisualTreeHelper::GetParent(current);
+        }
+
+        return L"other/" + name;
+    }
+
+    Platform::String^ ContentDialogIntegrationTests::DescribeFocusedElement()
+    {
+        return DescribeElement(xaml_input::FocusManager::GetFocusedElement(TestServices::WindowHelper->WindowContent->XamlRoot));
+    }
+
+    void ContentDialogIntegrationTests::VerifyFocusIs(const wchar_t* expected)
+    {
+        auto actual = DescribeFocusedElement();
+        LOG_OUTPUT(L"Focused element: %s (expected %s)", actual->Data(), expected);
+        VERIFY_IS_TRUE(wcscmp(expected, actual->Data()) == 0);
+    }
+
+    bool ContentDialogIntegrationTests::IsDialogShowing(xaml_controls::ContentDialog^ dialog)
+    {
+        auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(dialog->XamlRoot);
+        for (unsigned int i = 0; i < popups->Size; ++i)
+        {
+            if (ControlHelper::AreSameObject(popups->GetAt(i)->Child, dialog))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Shows the dialog and waits for its Opened event. Not on the UI thread.
+    void ContentDialogIntegrationTests::ShowTestDialog(TestDialog& entry, xaml_controls::ContentDialogPlacement placement)
+    {
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+        auto openedEvent = std::make_shared<Event>();
+        openedRegistration.Attach(entry.Dialog, [openedEvent]() { openedEvent->Set(); });
+
+        RunOnUIThread([&]()
+        {
+            entry.Operation = entry.Dialog->ShowAsync(placement);
+        });
+
+        openedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    // Calls Hide on the dialog and waits for it to close. Not on the UI thread.
+    void ContentDialogIntegrationTests::HideAndWaitForClose(TestDialog& entry)
+    {
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+        auto closedEvent = std::make_shared<Event>();
+        closedRegistration.Attach(entry.Dialog, [closedEvent]() { closedEvent->Set(); });
+
+        RunOnUIThread([&]() { entry.Dialog->Hide(); });
+
+        closedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    xaml_controls::Button^ ContentDialogIntegrationTests::CreatePageWithButton()
+    {
+        xaml_controls::Button^ pageButton = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::Grid();
+            root->Background = ref new SolidColorBrush(Microsoft::UI::Colors::White);
+            pageButton = ref new xaml_controls::Button();
+            pageButton->Name = L"PageButton";
+            pageButton->Content = L"Page button";
+            pageButton->VerticalAlignment = xaml::VerticalAlignment::Top;
+            root->Children->Append(pageButton);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { pageButton->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+        return pageButton;
+    }
+
+    void ContentDialogIntegrationTests::HideTestDialogsIfShowing(std::vector<TestDialog*> entries)
+    {
+        try
+        {
+            RunOnUIThread([&]()
+            {
+                for (auto it = entries.rbegin(); it != entries.rend(); ++it)
+                {
+                    if ((*it)->Dialog && (*it)->Operation && (*it)->Operation->Status == wf::AsyncStatus::Started)
+                    {
+                        LOG_OUTPUT(L"Cleanup: hiding %s.", (*it)->Dialog->Name->Data());
+                        (*it)->Dialog->Hide();
+                    }
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+        catch (...)
+        {
+        }
+    }
+
+    // Closes the popup of an open dialog, as an app can. Must be called on the UI thread.
+    void ContentDialogIntegrationTests::CloseDialogPopupDirectly(xaml_controls::ContentDialog^ dialog)
+    {
+        // The popup's child is the dialog itself, or its layout root if the dialog is in the tree.
+        auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(dialog->XamlRoot);
+        xaml::DependencyObject^ current = safe_cast<xaml::DependencyObject^>(dialog->Content);
+        while (current != nullptr)
+        {
+            for (unsigned int i = 0; i < popups->Size; ++i)
+            {
+                if (ControlHelper::AreSameObject(popups->GetAt(i)->Child, current))
+                {
+                    popups->GetAt(i)->IsOpen = false;
+                    return;
+                }
+            }
+            current = xaml_media::VisualTreeHelper::GetParent(current);
+        }
+        VERIFY_FAIL(L"The dialog has no open popup.");
+    }
+
+    void ContentDialogIntegrationTests::DialogFinishesClosingWhenItsPopupCloses()
+    {
+        // Case 0: a dialog that isn't in the tree; the app closes its popup.
+        // Case 1: a dialog in the page; the app closes its popup.
+        // Case 2: a dialog in the page; the app removes it from the page.
+        // Case 3: a dialog declared in a flyout opened from the page; the app closes the flyout.
+        for (int testCase = 0; testCase < 4; ++testCase)
+        {
+            TestCleanupWrapper cleanup;
+            const bool isInPage = (testCase == 1 || testCase == 2);
+            const bool isInFlyout = (testCase == 3);
+            LOG_OUTPUT(L"Case %d", testCase);
+
+            auto pageButton = CreatePageWithButton();
+            TestDialog dialog;
+            auto hideOnExit = wil::scope_exit([&]() { HideTestDialogsIfShowing({ &dialog }); });
+
+            int completions = 0;
+            int closedCount = 0;
+            auto closedEvent = std::make_shared<Event>();
+            auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+            xaml_controls::Flyout^ flyout = nullptr;
+            RunOnUIThread([&]()
+            {
+                dialog.Dialog = CreateTestDialog(L"Dialog", true /*withContent*/);
+                closedRegistration.Attach(dialog.Dialog, [&, closedEvent]() { ++closedCount; closedEvent->Set(); });
+                if (isInPage)
+                {
+                    safe_cast<xaml_controls::Panel^>(TestServices::WindowHelper->WindowContent)->Children->Append(dialog.Dialog);
+                }
+                else if (isInFlyout)
+                {
+                    auto flyoutPanel = ref new xaml_controls::StackPanel();
+                    auto flyoutButton = ref new xaml_controls::Button();
+                    flyoutButton->Content = L"Flyout button";
+                    flyoutPanel->Children->Append(flyoutButton);
+                    flyoutPanel->Children->Append(dialog.Dialog);
+                    flyout = ref new xaml_controls::Flyout();
+                    flyout->Content = flyoutPanel;
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            if (isInFlyout)
+            {
+                auto flyoutOpenedRegistration = CreateSafeEventRegistration(xaml_primitives::FlyoutBase, Opened);
+                auto flyoutOpenedEvent = std::make_shared<Event>();
+                flyoutOpenedRegistration.Attach(flyout, [flyoutOpenedEvent]() { flyoutOpenedEvent->Set(); });
+                RunOnUIThread([&]() { flyout->ShowAt(pageButton); });
+                flyoutOpenedEvent->WaitForDefault();
+                TestServices::WindowHelper->WaitForIdle();
+            }
+
+            ShowTestDialog(dialog);
+            RunOnUIThread([&]()
+            {
+                dialog.Operation->Completed = ref new wf::AsyncOperationCompletedHandler<xaml_controls::ContentDialogResult>(
+                    [&](wf::IAsyncOperation<xaml_controls::ContentDialogResult>^, wf::AsyncStatus) { ++completions; });
+
+                if (testCase == 2)
+                {
+                    safe_cast<xaml_controls::Panel^>(TestServices::WindowHelper->WindowContent)->Children->RemoveAtEnd();
+                }
+                else if (isInFlyout)
+                {
+                    flyout->Hide();
+                }
+                else
+                {
+                    CloseDialogPopupDirectly(dialog.Dialog);
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::WindowHelper->WaitForIdle();
+            if (isInFlyout)
+            {
+                // The flyout plays its closing transition first.
+                closedEvent->WaitForDefault();
+                TestServices::WindowHelper->WaitForIdle();
+            }
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, dialog.Operation->Status);
+                VERIFY_ARE_EQUAL(xaml_controls::ContentDialogResult::None, dialog.Operation->GetResults());
+                VERIFY_ARE_EQUAL(1, completions);
+                VERIFY_ARE_EQUAL(1, closedCount);
+                VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(TestServices::WindowHelper->WindowContent->XamlRoot)->Size);
+                VerifyFocusIs(L"page/PageButton");
+
+                if (testCase == 2)
+                {
+                    safe_cast<xaml_controls::Panel^>(TestServices::WindowHelper->WindowContent)->Children->Append(dialog.Dialog);
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            if (!isInFlyout)
+            {
+                LOG_OUTPUT(L"The dialog can be shown again.");
+                ShowTestDialog(dialog);
+                HideAndWaitForClose(dialog);
+            }
+        }
+    }
+
+    void ContentDialogIntegrationTests::PopupClosingDuringButtonClickDeferralKeepsResult()
+    {
+        for (bool cancel : { false, true })
+        {
+            TestCleanupWrapper cleanup;
+            LOG_OUTPUT(L"The button click is %s.", cancel ? L"canceled" : L"not canceled");
+
+            CreatePageWithButton();
+            TestDialog dialog;
+            auto hideOnExit = wil::scope_exit([&]() { HideTestDialogsIfShowing({ &dialog }); });
+
+            xaml_controls::ContentDialogButtonClickEventArgs^ clickArgs = nullptr;
+            xaml_controls::ContentDialogButtonClickDeferral^ deferral = nullptr;
+            auto clickRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, PrimaryButtonClick);
+            RunOnUIThread([&]()
+            {
+                dialog.Dialog = CreateTestDialog(L"Dialog", true /*withContent*/);
+                clickRegistration.Attach(dialog.Dialog, ref new wf::TypedEventHandler<xaml_controls::ContentDialog^, xaml_controls::ContentDialogButtonClickEventArgs^>(
+                    [&](xaml_controls::ContentDialog^, xaml_controls::ContentDialogButtonClickEventArgs^ args)
+                    {
+                        clickArgs = args;
+                        deferral = args->GetDeferral();
+                    }));
+            });
+
+            ShowTestDialog(dialog);
+            ControlHelper::DoClickUsingAP(GetButton(dialog.Dialog, xaml_controls::ContentDialogButton::Primary));
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"Close the popup while the app holds the click deferral. The dialog waits for it.");
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_NOT_NULL(deferral);
+                CloseDialogPopupDirectly(dialog.Dialog);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(wf::AsyncStatus::Started, dialog.Operation->Status);
+                clickArgs->Cancel = cancel;
+                deferral->Complete();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, dialog.Operation->Status);
+                VERIFY_ARE_EQUAL(cancel ? xaml_controls::ContentDialogResult::None : xaml_controls::ContentDialogResult::Primary, dialog.Operation->GetResults());
+                VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(TestServices::WindowHelper->WindowContent->XamlRoot)->Size);
+            });
+        }
+    }
+
+    void ContentDialogIntegrationTests::PopupClosedAndHideCalledFromButtonClickFinishesClosing()
+    {
+        // Hide() finishes the close at once when the popup is already closed, while the click event is still being raised.
+        TestCleanupWrapper cleanup;
+
+        CreatePageWithButton();
+        TestDialog dialog;
+        auto hideOnExit = wil::scope_exit([&]() { HideTestDialogsIfShowing({ &dialog }); });
+
+        int closedCount = 0;
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+        auto clickRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, PrimaryButtonClick);
+        RunOnUIThread([&]()
+        {
+            dialog.Dialog = CreateTestDialog(L"Dialog", true /*withContent*/);
+            closedRegistration.Attach(dialog.Dialog, [&]() { ++closedCount; });
+            clickRegistration.Attach(dialog.Dialog, ref new wf::TypedEventHandler<xaml_controls::ContentDialog^, xaml_controls::ContentDialogButtonClickEventArgs^>(
+                [&](xaml_controls::ContentDialog^, xaml_controls::ContentDialogButtonClickEventArgs^)
+                {
+                    CloseDialogPopupDirectly(dialog.Dialog);
+                    dialog.Dialog->Hide();
+                }));
+        });
+
+        ShowTestDialog(dialog);
+        ControlHelper::DoClickUsingAP(GetButton(dialog.Dialog, xaml_controls::ContentDialogButton::Primary));
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, dialog.Operation->Status);
+            VERIFY_ARE_EQUAL(xaml_controls::ContentDialogResult::None, dialog.Operation->GetResults());
+            VERIFY_ARE_EQUAL(1, closedCount);
+            VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(TestServices::WindowHelper->WindowContent->XamlRoot)->Size);
+            VerifyFocusIs(L"page/PageButton");
+        });
+
+        LOG_OUTPUT(L"The dialog can be shown again.");
+        ShowTestDialog(dialog);
+        HideAndWaitForClose(dialog);
+    }
+
+    void ContentDialogIntegrationTests::ButtonClickCanceledBeforePopupOpensKeepsDialogOpen()
+    {
+        TestCleanupWrapper cleanup;
+
+        CreatePageWithButton();
+        TestDialog dialog;
+        auto hideOnExit = wil::scope_exit([&]() { HideTestDialogsIfShowing({ &dialog }); });
+
+        int clickCount = 0;
+        auto clickRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, PrimaryButtonClick);
+        RunOnUIThread([&]()
+        {
+            dialog.Dialog = CreateTestDialog(L"Dialog", true /*withContent*/);
+            clickRegistration.Attach(dialog.Dialog, ref new wf::TypedEventHandler<xaml_controls::ContentDialog^, xaml_controls::ContentDialogButtonClickEventArgs^>(
+                [&](xaml_controls::ContentDialog^, xaml_controls::ContentDialogButtonClickEventArgs^ args)
+                {
+                    ++clickCount;
+                    args->Cancel = true;
+                }));
+        });
+
+        LOG_OUTPUT(L"Show the dialog once, so that it has its buttons before its popup opens the next time.");
+        ShowTestDialog(dialog);
+        HideAndWaitForClose(dialog);
+
+        RunOnUIThread([&]()
+        {
+            auto button = safe_cast<xaml_controls::Button^>(TreeHelper::GetVisualChildByName(dialog.Dialog, L"PrimaryButton"));
+            auto peer = ref new Microsoft::UI::Xaml::Automation::Peers::ButtonAutomationPeer(button);
+            dialog.Operation = dialog.Dialog->ShowAsync();
+            peer->Invoke();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, clickCount);
+            VERIFY_ARE_EQUAL(wf::AsyncStatus::Started, dialog.Operation->Status);
+            VERIFY_IS_TRUE(IsDialogShowing(dialog.Dialog));
+        });
+        HideAndWaitForClose(dialog);
+    }
+
+    void ContentDialogIntegrationTests::DialogRemovedFromPageCanBeShownAgain()
+    {
+        // Removed from the page after it closed, or while open. Either way, shown again while out of the page,
+        // it opens in a popup of its own.
+        for (bool hideFirst : { true, false })
+        {
+            TestCleanupWrapper cleanup;
+            LOG_OUTPUT(L"The dialog is %s when it is removed from the page.", hideFirst ? L"closed" : L"open");
+
+            CreatePageWithButton();
+            TestDialog dialog;
+            auto hideOnExit = wil::scope_exit([&]() { HideTestDialogsIfShowing({ &dialog }); });
+
+            RunOnUIThread([&]()
+            {
+                dialog.Dialog = CreateTestDialog(L"Dialog", true /*withContent*/);
+                safe_cast<xaml_controls::Panel^>(TestServices::WindowHelper->WindowContent)->Children->Append(dialog.Dialog);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            ShowTestDialog(dialog);
+            if (hideFirst)
+            {
+                HideAndWaitForClose(dialog);
+            }
+            RunOnUIThread([&]() { safe_cast<xaml_controls::Panel^>(TestServices::WindowHelper->WindowContent)->Children->RemoveAtEnd(); });
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, dialog.Operation->Status);
+                VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(TestServices::WindowHelper->WindowContent->XamlRoot)->Size);
+            });
+
+            LOG_OUTPUT(L"Show the dialog again, out of the page.");
+            ShowTestDialog(dialog);
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(wf::AsyncStatus::Started, dialog.Operation->Status);
+                VERIFY_IS_TRUE(IsDialogShowing(dialog.Dialog));
+                VerifyFocusIs(L"Dialog/Dialog_Button");
+            });
+
+            HideAndWaitForClose(dialog);
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, dialog.Operation->Status);
+                VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(TestServices::WindowHelper->WindowContent->XamlRoot)->Size);
+                VerifyFocusIs(L"page/PageButton");
+            });
+        }
+    }
+
+    void ContentDialogIntegrationTests::DialogShownAgainWhileItsPopupClosesOpensInItsPopup()
+    {
+        // The dialog isn't in the tree. The app closes its popup, which starts the popup's closing transition, and calls
+        // Hide(), which finishes closing the dialog at once. The dialog is shown again while the transition still plays:
+        // in the same callback (case 0), or from the Completed handler of its first ShowAsync (case 1).
+        for (int testCase = 0; testCase < 2; ++testCase)
+        {
+            TestCleanupWrapper cleanup;
+            LOG_OUTPUT(L"Case %d", testCase);
+
+            CreatePageWithButton();
+            TestDialog dialog;
+            auto hideOnExit = wil::scope_exit([&]() { HideTestDialogsIfShowing({ &dialog }); });
+            RunOnUIThread([&]() { dialog.Dialog = CreateTestDialog(L"Dialog", true /*withContent*/); });
+            ShowTestDialog(dialog);
+
+            auto firstOperation = dialog.Operation;
+            auto dialogNoRef = dialog.Dialog;
+            auto again = std::make_shared<wf::IAsyncOperation<xaml_controls::ContentDialogResult>^>(nullptr);
+            auto inTreeWhenShownAgain = std::make_shared<bool>(false);
+            auto showAgain = [=]()
+            {
+                *inTreeWhenShownAgain = xaml_media::VisualTreeHelper::GetParent(dialogNoRef) != nullptr;
+                *again = dialogNoRef->ShowAsync();
+            };
+            RunOnUIThread([&]()
+            {
+                if (testCase == 1)
+                {
+                    firstOperation->Completed = ref new wf::AsyncOperationCompletedHandler<xaml_controls::ContentDialogResult>(
+                        [showAgain](wf::IAsyncOperation<xaml_controls::ContentDialogResult>^, wf::AsyncStatus) { showAgain(); });
+                }
+                CloseDialogPopupDirectly(dialog.Dialog);
+                dialog.Dialog->Hide();
+                if (testCase == 0)
+                {
+                    showAgain();
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"The dialog was %s the tree when it was shown again.", *inTreeWhenShownAgain ? L"still in" : L"out of");
+                VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, firstOperation->Status);
+                VERIFY_ARE_EQUAL(xaml_controls::ContentDialogResult::None, firstOperation->GetResults());
+                VERIFY_IS_NOT_NULL(*again);
+                dialog.Operation = *again;
+                VERIFY_ARE_EQUAL(wf::AsyncStatus::Started, dialog.Operation->Status);
+                VERIFY_IS_TRUE(IsDialogShowing(dialog.Dialog));
+                VerifyFocusIs(L"Dialog/Dialog_Button");
+            });
+
+            HideAndWaitForClose(dialog);
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, dialog.Operation->Status);
+                VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(TestServices::WindowHelper->WindowContent->XamlRoot)->Size);
+                VerifyFocusIs(L"page/PageButton");
+            });
+        }
+    }
+
+    void ContentDialogIntegrationTests::DialogClosedRightAfterItsPopupOpensFinishesClosing()
+    {
+        // Case 0: a dialog in the page; the app removes it from the page.
+        // Case 1: a dialog that isn't in the tree; the app closes its popup.
+        // Cases 2 and 3: a dialog in the page, and one that isn't in the tree; the app closes its popup and calls Hide(),
+        // which finishes closing the dialog at once.
+        // Cases 4 and 5: as cases 2 and 3, and the app shows the dialog again in the same callback.
+        // All happen right after the dialog's popups open, before their Opened events arrive.
+        for (int testCase = 0; testCase < 6; ++testCase)
+        {
+            TestCleanupWrapper cleanup;
+            const bool isInPage = (testCase % 2 == 0);
+            const bool callsHide = (testCase >= 2);
+            const bool showsAgain = (testCase >= 4);
+            LOG_OUTPUT(L"Case %d", testCase);
+
+            CreatePageWithButton();
+            TestDialog dialog;
+            auto hideOnExit = wil::scope_exit([&]() { HideTestDialogsIfShowing({ &dialog }); });
+
+            auto openedCount = std::make_shared<int>(0);
+            auto openedWhilePopupsClosedCount = std::make_shared<int>(0);
+            auto completions = std::make_shared<int>(0);
+            auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+            RunOnUIThread([&]()
+            {
+                dialog.Dialog = CreateTestDialog(L"Dialog", true /*withContent*/);
+                if (isInPage)
+                {
+                    safe_cast<xaml_controls::Panel^>(TestServices::WindowHelper->WindowContent)->Children->Append(dialog.Dialog);
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"Show the dialog once to find its smoke layer's popup, which the dialog keeps for the next show.");
+            ShowTestDialog(dialog);
+            xaml_primitives::Popup^ smokeLayerPopup = nullptr;
+            RunOnUIThread([&]()
+            {
+                auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(dialog.Dialog->XamlRoot);
+                for (unsigned int i = 0; i < popups->Size; ++i)
+                {
+                    if (dynamic_cast<xaml_shapes::Rectangle^>(popups->GetAt(i)->Child) != nullptr)
+                    {
+                        smokeLayerPopup = popups->GetAt(i);
+                    }
+                }
+                VERIFY_IS_NOT_NULL(smokeLayerPopup);
+            });
+            HideAndWaitForClose(dialog);
+
+            LOG_OUTPUT(L"Show it again and close it right after its popups open, before their Opened events arrive.");
+            auto smokeLayerOpenedCount = std::make_shared<int>(0);
+            auto smokeLayerOpenedRegistration = CreateSafeEventRegistration(xaml_primitives::Popup, Opened);
+            smokeLayerOpenedRegistration.Attach(smokeLayerPopup, [smokeLayerOpenedCount]() { ++*smokeLayerOpenedCount; });
+            openedRegistration.Attach(dialog.Dialog, [=]()
+            {
+                ++*openedCount;
+                if (!smokeLayerPopup->IsOpen)
+                {
+                    ++*openedWhilePopupsClosedCount;
+                }
+            });
+
+            // The dialog opens its popups in a dispatcher callback after ShowAsync, and their Opened events arrive in a
+            // later one. Note when the smoke layer's popup opens, and act from a dispatcher queue item, which runs as soon
+            // as the callback that opened the popups returns, before the next one.
+            auto acted = std::make_shared<bool>(false);
+            auto actedBeforeOpened = std::make_shared<bool>(false);
+            auto dispatcher = TestServices::WindowHelper->CurrentDispatcher;
+            auto dialogNoRef = dialog.Dialog;
+            auto againOperation = std::make_shared<wf::IAsyncOperation<xaml_controls::ContentDialogResult>^>(nullptr);
+            long long isOpenToken = 0;
+            RunOnUIThread([&]()
+            {
+                isOpenToken = smokeLayerPopup->RegisterPropertyChangedCallback(xaml_primitives::Popup::IsOpenProperty,
+                    ref new xaml::DependencyPropertyChangedCallback([=](xaml::DependencyObject^ sender, xaml::DependencyProperty^)
+                    {
+                        if (*acted || !safe_cast<xaml_primitives::Popup^>(sender)->IsOpen)
+                        {
+                            return;
+                        }
+
+                        *acted = true;
+                        dispatcher->TryEnqueue(ref new Microsoft::UI::Dispatching::DispatcherQueueHandler([=]()
+                        {
+                            *actedBeforeOpened = (*smokeLayerOpenedCount == 0 && *openedCount == 0);
+                            if (callsHide)
+                            {
+                                CloseDialogPopupDirectly(dialogNoRef);
+                                dialogNoRef->Hide();
+                                if (showsAgain)
+                                {
+                                    *againOperation = dialogNoRef->ShowAsync();
+                                }
+                            }
+                            else if (isInPage)
+                            {
+                                safe_cast<xaml_controls::Panel^>(TestServices::WindowHelper->WindowContent)->Children->RemoveAtEnd();
+                            }
+                            else
+                            {
+                                CloseDialogPopupDirectly(dialogNoRef);
+                            }
+                        }));
+                    }));
+            });
+
+            RunOnUIThread([&]()
+            {
+                dialog.Operation = dialog.Dialog->ShowAsync();
+                dialog.Operation->Completed = ref new wf::AsyncOperationCompletedHandler<xaml_controls::ContentDialogResult>(
+                    [completions](wf::IAsyncOperation<xaml_controls::ContentDialogResult>^, wf::AsyncStatus) { ++*completions; });
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                smokeLayerPopup->UnregisterPropertyChangedCallback(xaml_primitives::Popup::IsOpenProperty, isOpenToken);
+                VERIFY_IS_TRUE(*acted);
+                VERIFY_IS_TRUE(*actedBeforeOpened);
+                if (callsHide)
+                {
+                    VERIFY_ARE_EQUAL(showsAgain ? 1 : 0, *openedCount);
+                    VERIFY_ARE_EQUAL(0, *openedWhilePopupsClosedCount);
+                }
+                VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, dialog.Operation->Status);
+                VERIFY_ARE_EQUAL(xaml_controls::ContentDialogResult::None, dialog.Operation->GetResults());
+                VERIFY_ARE_EQUAL(1, *completions);
+                VERIFY_ARE_EQUAL(showsAgain ? 2u : 0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(TestServices::WindowHelper->WindowContent->XamlRoot)->Size);
+            });
+            if (showsAgain)
+            {
+                dialog.Operation = *againOperation;
+                HideAndWaitForClose(dialog);
+                RunOnUIThread([&]() { VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, dialog.Operation->Status); });
+            }
+            openedRegistration.Detach();
+            smokeLayerOpenedRegistration.Detach();
+        }
+    }
+
+    void ContentDialogIntegrationTests::DialogCanBeShownAfterShowAsyncFailed()
+    {
+        TestCleanupWrapper cleanup;
+
+        CreatePageWithButton();
+        TestDialog dialog;
+        auto hideOnExit = wil::scope_exit([&]() { HideTestDialogsIfShowing({ &dialog }); });
+
+        xaml_controls::StackPanel^ panel = nullptr;
+        RunOnUIThread([&]()
+        {
+            dialog.Dialog = CreateTestDialog(L"Dialog", true /*withContent*/);
+            panel = ref new xaml_controls::StackPanel();
+            panel->Children->Append(dialog.Dialog);
+
+            LOG_OUTPUT(L"ShowAsync fails while the dialog's parent isn't in the tree. The first call creates the smoke layer.");
+            VERIFY_THROWS_SPECIFIC_WINRT(dialog.Dialog->ShowAsync(), Platform::Exception^, [](Platform::Exception^ ex) { return ex->HResult == E_INVALIDARG; });
+
+            LOG_OUTPUT(L"With a style set, the next call applies the template, which has a smoke layer of its own.");
+            dialog.Dialog->Style = safe_cast<xaml::Style^>(xaml::Application::Current->Resources->Lookup(L"DefaultContentDialogStyle"));
+            VERIFY_THROWS_SPECIFIC_WINRT(dialog.Dialog->ShowAsync(), Platform::Exception^, [](Platform::Exception^ ex) { return ex->HResult == E_INVALIDARG; });
+
+            LOG_OUTPUT(L"Add the parent to the page. The dialog gets a size, but it isn't showing.");
+            safe_cast<xaml_controls::Panel^>(TestServices::WindowHelper->WindowContent)->Children->Append(panel);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(TestServices::WindowHelper->WindowContent->XamlRoot)->Size);
+        });
+
+        ShowTestDialog(dialog);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(wf::AsyncStatus::Started, dialog.Operation->Status);
+            VERIFY_ARE_EQUAL(2u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(TestServices::WindowHelper->WindowContent->XamlRoot)->Size);
+            VerifyFocusIs(L"other/Dialog_Button");
+        });
+
+        HideAndWaitForClose(dialog);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, dialog.Operation->Status);
+            VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(TestServices::WindowHelper->WindowContent->XamlRoot)->Size);
+            VerifyFocusIs(L"page/PageButton");
+        });
+    }
+
+    void ContentDialogIntegrationTests::DialogShownAgainInOneTickCanBeClosed()
+    {
+        // A dialog is shown, hidden and shown again in one callback, then hidden as soon as its popups open.
+        TestCleanupWrapper cleanup;
+
+        CreatePageWithButton();
+        TestDialog dialog;
+        auto hideOnExit = wil::scope_exit([&]() { HideTestDialogsIfShowing({ &dialog }); });
+        RunOnUIThread([&]() { dialog.Dialog = CreateTestDialog(L"Dialog", true /*withContent*/); });
+
+        // Show it once to find its smoke layer's popup, which the dialog keeps for the next show.
+        ShowTestDialog(dialog);
+        xaml_primitives::Popup^ smokeLayerPopup = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(dialog.Dialog->XamlRoot);
+            for (unsigned int i = 0; i < popups->Size; ++i)
+            {
+                if (dynamic_cast<xaml_shapes::Rectangle^>(popups->GetAt(i)->Child) != nullptr)
+                {
+                    smokeLayerPopup = popups->GetAt(i);
+                }
+            }
+            VERIFY_IS_NOT_NULL(smokeLayerPopup);
+        });
+        HideAndWaitForClose(dialog);
+
+        auto hidden = std::make_shared<bool>(false);
+        auto dispatcher = TestServices::WindowHelper->CurrentDispatcher;
+        auto dialogNoRef = dialog.Dialog;
+        long long isOpenToken = 0;
+        RunOnUIThread([&]()
+        {
+            isOpenToken = smokeLayerPopup->RegisterPropertyChangedCallback(xaml_primitives::Popup::IsOpenProperty,
+                ref new xaml::DependencyPropertyChangedCallback([=](xaml::DependencyObject^ sender, xaml::DependencyProperty^)
+                {
+                    if (!*hidden && safe_cast<xaml_primitives::Popup^>(sender)->IsOpen)
+                    {
+                        *hidden = true;
+                        dispatcher->TryEnqueue(ref new Microsoft::UI::Dispatching::DispatcherQueueHandler([dialogNoRef]() { dialogNoRef->Hide(); }));
+                    }
+                }));
+
+            dialogNoRef->ShowAsync();
+            dialogNoRef->Hide();
+            dialog.Operation = dialogNoRef->ShowAsync();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            smokeLayerPopup->UnregisterPropertyChangedCallback(xaml_primitives::Popup::IsOpenProperty, isOpenToken);
+            VERIFY_IS_TRUE(*hidden);
+            VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, dialog.Operation->Status);
+            VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(TestServices::WindowHelper->WindowContent->XamlRoot)->Size);
+            VerifyFocusIs(L"page/PageButton");
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::ContentDialog
