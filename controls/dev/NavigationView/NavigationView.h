@@ -340,6 +340,7 @@ private:
     void OnBackButtonClicked(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
 
     void OnSelectedItemLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable& obj);
+    void ReconcileSelectionForPreparedItem(const winrt::NavigationViewItem& item, const winrt::IInspectable& selectedItem, uint32_t selectionGeneration);
 
     bool IsOverlay();
     bool IsLightDismissible();
