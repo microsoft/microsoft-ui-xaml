@@ -241,9 +241,9 @@ namespace MUXControlsTestApp
 
         private void AnnouncementInfoBar_Closed(InfoBar sender, InfoBarClosedEventArgs args)
         {
-            if (RemoveInfoBarWhenClosedCheckBox.IsChecked.Value)
+            if (RemoveInfoBarWhenClosedCheckBox.IsChecked.Value && sender.Parent is Panel parent)
             {
-                ((Panel)sender.Parent).Children.Remove(sender);
+                parent.Children.Remove(sender);
             }
         }
 
