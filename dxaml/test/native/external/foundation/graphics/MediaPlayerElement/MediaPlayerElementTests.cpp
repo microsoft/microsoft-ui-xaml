@@ -529,11 +529,24 @@ void MediaPlayerElementTests::ConfigureThenRemoveDefaultMediaPlayer()
 
     TestServices::WindowHelper->WaitForIdle();
 
-    RunOnUIThread([&]()
+    // With no surviving references, the default MediaPlayer must have been released with the element rather than kept alive.
+    // The system's MediaPlayer can still hold references to itself for a moment after the element is gone, and WaitForIdle
+    // doesn't cover that. So wait until the last reference is gone.
+    auto isPlayerAlive = [&]()
     {
-        // With no surviving references, the default MediaPlayer must have been released with the element rather than kept alive.
-        VERIFY_IS_NULL(weakPlayer.Resolve<MediaPlayer>());
-    });
+        bool isAlive = false;
+        RunOnUIThread([&]() { isAlive = weakPlayer.Resolve<MediaPlayer>() != nullptr; });
+        return isAlive;
+    };
+    const ULONGLONG start = GetTickCount64();
+    bool isAlive = isPlayerAlive();
+    while (isAlive && GetTickCount64() - start < 5000)
+    {
+        Sleep(10);
+        isAlive = isPlayerAlive();
+    }
+    LOG_OUTPUT(L"The MediaPlayer is %s after %llu ms.", isAlive ? L"still alive" : L"released", GetTickCount64() - start);
+    VERIFY_IS_FALSE(isAlive);
 }
 
 void MediaPlayerElementTests::PausesMediaPlayerWhenWindowCloses()
