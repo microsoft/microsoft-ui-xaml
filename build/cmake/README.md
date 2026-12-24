@@ -2,8 +2,8 @@
 
 ```cmd
 init amd64chk
-Build.cmd /cmake            :: MSVC, into BuildOutput\cmake using Ninja
-Build.cmd /clang            :: Clang, into BuildOutput\cmake-clang using Ninja
+Build.cmd /cmake            :: MSVC, into BuildOutput\cmake-amd64chk using Ninja
+Build.cmd /clang            :: Clang, into BuildOutput\cmake-clang-amd64chk using Ninja
 ```
 
 Or in one step: `Build.cmd /i amd64chk /clang`. `init` also takes `arm64chk`,
@@ -106,7 +106,8 @@ For Visual Studio generators, also pass `-T ClangCL`.
 * Clang `fre` skips redundant ThinLTO debug-info verification (LLVM D143229 bug
   of link time sink). Bitcode inputs and `lld-link` must use the same LLVM
   revision; optimization and debug-info generation are unchanged.
-* `lld-link` supports CFG, but not CFG export suppression or delay-IAT protection.
+* `lld-link` rejects CFG export suppression/mixed flags and `/exportpadmin:5`,
+  ignores MSVC-only `/NOVCFEATURE`/`/pdbcompress`, lacks delay-IAT protection.
 * Sign bit of quiet NaNs in seven XBF payloads differ
 
 # Interesting Targets
