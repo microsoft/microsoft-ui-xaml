@@ -3,6 +3,8 @@
 
 #include "precomp.h"
 #include "XamlDiagnostics.h"
+#include <cerrno>
+#include <cwchar>
 #include <stack>
 #include "wil\resource.h"
 #include "HandleMap.h"
@@ -1054,7 +1056,20 @@ XamlDiagnostics::AddBindingPropertiesToChain(
     if (HasMetadataBit(evaluatedBinding.PropertyData.MetadataBits, MetadataBit::IsValueHandle))
     {
         std::shared_ptr<RuntimeObject> runtimeValue;
-        if (!TryFindObjectFromHandle(std::stoll(evaluatedBinding.PropertyData.Value), runtimeValue))
+        InstanceHandle handle = 0u;
+        bool parsedHandle = false;
+        if (evaluatedBinding.PropertyData.Value)
+        {
+            errno = 0;
+            wchar_t* end = nullptr;
+            const long long parsed = std::wcstoll(evaluatedBinding.PropertyData.Value, &end, 10);
+            if (end != evaluatedBinding.PropertyData.Value && errno != ERANGE)
+            {
+                handle = static_cast<InstanceHandle>(parsed);
+                parsedHandle = true;
+            }
+        }
+        if (!parsedHandle || !TryFindObjectFromHandle(handle, runtimeValue))
         {
             // We couldn't find the existing object, make a new one
             runtimeValue = GetRuntimeObject(evaluatedBinding.Value.Get(), bindingObj);
