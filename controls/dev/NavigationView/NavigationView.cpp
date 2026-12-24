@@ -6886,7 +6886,9 @@ winrt::NavigationViewItemBase NavigationView::GetContainerForIndexPath(const win
                 if (auto const nviRepeater = winrt::get_self<NavigationViewItem>(nvi)->GetRepeater())
                 {
                     auto const index = ip.GetAt(i);
-                    if (auto const nextContainer = forceRealize ? nviRepeater.GetOrCreateElement(index) : nviRepeater.TryGetElement(index))
+                    // GetOrCreateElement throws if the list is shorter, for example because a later x:Phase binds the children.
+                    const bool canCreate = forceRealize && index < GetContainerCountInRepeater(nviRepeater);
+                    if (auto const nextContainer = canCreate ? nviRepeater.GetOrCreateElement(index) : nviRepeater.TryGetElement(index))
                     {
                         container = nextContainer;
                         succeededGettingNextContainer = true;
