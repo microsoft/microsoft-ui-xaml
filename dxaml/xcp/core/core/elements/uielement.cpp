@@ -14121,6 +14121,15 @@ _Check_return_ HRESULT CUIElement::GetInnerBoundsWith3DDescendants(_Out_ XRECTF_
                 && !child->OfTypeByIndex<KnownTypeIndex::Popup>()
                 && !child->IsHiddenForLayoutTransition())
             {
+                // Only a Z translation keeps the bounds flat. With any other 3D transform or a projection, the Z of a
+                // descendant also changes its X and Y, so leave out the branch like GetInnerBounds does.
+                CMILMatrix4x4 localTransform4x4 = child->GetLocalTransform4x4();
+                localTransform4x4.SetM43(0);
+                if (!localTransform4x4.Is2D())
+                {
+                    continue;
+                }
+
                 XRECTF_RB childBounds = { };
                 IFC_RETURN(child->GetInnerBoundsWith3DDescendants(&childBounds));
 
