@@ -11,7 +11,12 @@
 
 #pragma once
 
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 
 #include "ToolTipService_Partial.h"
 
@@ -26,9 +31,15 @@ namespace DirectUI
     class __declspec(novtable) ToolTipServiceFactory:
        public ctl::AbstractActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IToolTipServiceStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::IToolTipServiceStaticsFeature_ExperimentalApi
+#endif
     {
         BEGIN_INTERFACE_MAP(ToolTipServiceFactory, ctl::AbstractActivationFactory)
             INTERFACE_ENTRY(ToolTipServiceFactory, ABI::Microsoft::UI::Xaml::Controls::IToolTipServiceStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(ToolTipServiceFactory, ABI::Microsoft::UI::Xaml::Controls::IToolTipServiceStaticsFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(ToolTipServiceFactory, ctl::AbstractActivationFactory)
 
     public:
@@ -54,6 +65,31 @@ namespace DirectUI
         IFACEMETHOD(get_ToolTipProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(GetToolTip)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ IInspectable** ppValue);
         IFACEMETHOD(SetToolTip)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ IInspectable* pValue);
+        static _Check_return_ HRESULT GetInitialShowDelayStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue);
+        static _Check_return_ HRESULT SetInitialShowDelayStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value);
+        IFACEMETHOD(get_InitialShowDelayProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(GetInitialShowDelay)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue);
+        IFACEMETHOD(SetInitialShowDelay)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value);
+        static _Check_return_ HRESULT GetShowDurationStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue);
+        static _Check_return_ HRESULT SetShowDurationStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value);
+        IFACEMETHOD(get_ShowDurationProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(GetShowDuration)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue);
+        IFACEMETHOD(SetShowDuration)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value);
+        static _Check_return_ HRESULT GetBetweenShowDelayStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue);
+        static _Check_return_ HRESULT SetBetweenShowDelayStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value);
+        IFACEMETHOD(get_BetweenShowDelayProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(GetBetweenShowDelay)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue);
+        IFACEMETHOD(SetBetweenShowDelay)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value);
+        static _Check_return_ HRESULT GetIsEnabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue);
+        static _Check_return_ HRESULT SetIsEnabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value);
+        IFACEMETHOD(get_IsEnabledProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(GetIsEnabled)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue);
+        IFACEMETHOD(SetIsEnabled)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value);
+        static _Check_return_ HRESULT GetShowOnDisabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue);
+        static _Check_return_ HRESULT SetShowOnDisabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value);
+        IFACEMETHOD(get_ShowOnDisabledProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(GetShowOnDisabled)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue);
+        IFACEMETHOD(SetShowOnDisabled)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value);
         static _Check_return_ HRESULT GetKeyboardAcceleratorToolTipStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ IInspectable** ppValue);
         static _Check_return_ HRESULT SetKeyboardAcceleratorToolTipStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ IInspectable* pValue);
         static _Check_return_ HRESULT GetKeyboardAcceleratorToolTipObjectStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IToolTip** ppValue);

@@ -3504,6 +3504,11 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        ToolTipService_BetweenShowDelay = 2492,
+        ToolTipService_InitialShowDelay = 2493,
+        ToolTipService_IsEnabled = 2494,
+        ToolTipService_ShowDuration = 2495,
+        ToolTipService_ShowOnDisabled = 2496,
     }
 
     // Define the stable XBF event indices
@@ -4817,10 +4822,15 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.TextOptions_TextFormattingMode, new XamlPropertyInfo("Microsoft.UI.Xaml.TextOptions.TextFormattingMode", StableXbfTypeIndex.TextFormattingMode, StableXbfTypeIndex.TextOptions, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.TextOptions_TextHintingMode, new XamlPropertyInfo("Microsoft.UI.Xaml.TextOptions.TextHintingMode", StableXbfTypeIndex.TextHintingMode, StableXbfTypeIndex.TextOptions, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.TextOptions_TextRenderingMode, new XamlPropertyInfo("Microsoft.UI.Xaml.TextOptions.TextRenderingMode", StableXbfTypeIndex.TextRenderingMode, StableXbfTypeIndex.TextOptions, XamlPropertyFlags.IsAttached) },
+            { StableXbfPropertyIndex.ToolTipService_BetweenShowDelay, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTipService.BetweenShowDelay", StableXbfTypeIndex.Int32, StableXbfTypeIndex.ToolTipService, XamlPropertyFlags.IsAttached) },
+            { StableXbfPropertyIndex.ToolTipService_InitialShowDelay, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTipService.InitialShowDelay", StableXbfTypeIndex.Int32, StableXbfTypeIndex.ToolTipService, XamlPropertyFlags.IsAttached) },
+            { StableXbfPropertyIndex.ToolTipService_IsEnabled, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTipService.IsEnabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ToolTipService, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.ToolTipService_KeyboardAcceleratorToolTip, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTipService.KeyboardAcceleratorToolTip", StableXbfTypeIndex.Object, StableXbfTypeIndex.ToolTipService, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.ToolTipService_KeyboardAcceleratorToolTipObject, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTipService.KeyboardAcceleratorToolTipObject", StableXbfTypeIndex.ToolTip, StableXbfTypeIndex.ToolTipService, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.ToolTipService_Placement, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTipService.Placement", StableXbfTypeIndex.PlacementMode, StableXbfTypeIndex.ToolTipService, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.ToolTipService_PlacementTarget, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTipService.PlacementTarget", StableXbfTypeIndex.UIElement, StableXbfTypeIndex.ToolTipService, XamlPropertyFlags.IsAttached) },
+            { StableXbfPropertyIndex.ToolTipService_ShowDuration, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTipService.ShowDuration", StableXbfTypeIndex.Int32, StableXbfTypeIndex.ToolTipService, XamlPropertyFlags.IsAttached) },
+            { StableXbfPropertyIndex.ToolTipService_ShowOnDisabled, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTipService.ShowOnDisabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ToolTipService, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.ToolTipService_ToolTip, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTipService.ToolTip", StableXbfTypeIndex.Object, StableXbfTypeIndex.ToolTipService, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.ToolTipService_ToolTipObject, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTipService.ToolTipObject", StableXbfTypeIndex.ToolTip, StableXbfTypeIndex.ToolTipService, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.Typography_AnnotationAlternates, new XamlPropertyInfo("Microsoft.UI.Xaml.Documents.Typography.AnnotationAlternates", StableXbfTypeIndex.Int32, StableXbfTypeIndex.Typography, XamlPropertyFlags.IsAttached) },

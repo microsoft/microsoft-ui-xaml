@@ -44,6 +44,22 @@ namespace DirectUI
             // (i.e. RootVisual & Xaml islands). This collection tracks whether a root has handlers on it already.
             std::vector<xaml::IUIElement*> m_rootElementsWithHandlersNoRef;
 
+            // Tracks whether the current automatic ToolTip owner was entered through the ShowOnDisabled path.
+            bool m_isCurrentOwnerDisabled{ false };
+
+            struct ShowOnDisabledOwnerEntry
+            {
+                ctl::WeakRefPtr wrOwner;
+                EventRegistrationToken loadedToken{};
+            };
+
+            // Weak references to owners with ToolTipService.ShowOnDisabled == true, paired with their Loaded token.
+            // When empty, ShowOnDisabled hit-testing is skipped completely.
+            std::vector<ShowOnDisabledOwnerEntry> m_showOnDisabledOwners;
+
+            // Weak references to visual tree root elements that have ShowOnDisabled pointer handlers attached.
+            std::vector<ctl::WeakRefPtr> m_showOnDisabledRoots;
+
             // We keep a strong ref to the Popup of the current ToolTip.  Silverlight's ToolTip has its own
             // Popup member, but this creates a circular dependency in C++ when releasing ToolTip, which we can
             // evade by tracking the Popup in ToolTipServiceMetadata instead.
@@ -196,6 +212,14 @@ namespace DirectUI
                 _In_ xaml::IDependencyObject* pSender,
                 _In_ const PropertyChangedParams& args);
 
+            static _Check_return_ HRESULT OnIsEnabledChanged(
+                _In_ xaml::IDependencyObject* pSender,
+                _In_ const PropertyChangedParams& args);
+
+            static _Check_return_ HRESULT OnShowOnDisabledChanged(
+                _In_ xaml::IDependencyObject* pSender,
+                _In_ const PropertyChangedParams& args);
+
             // If there is an automatic ToolTip in the process of opening, stop it from opening.
             // If one is already open, close it.
             // Clear any state associated with the current automatic ToolTip and its owner.
@@ -222,7 +246,45 @@ namespace DirectUI
                     _Outptr_result_maybenull_ xaml_controls::IToolTip** ppValue);
 
         private:
-            static INT64 s_lastToolTipOpenedTime;    // Ticks since last open.
+            static ULONGLONG s_lastToolTipClosedTime;    // Milliseconds (GetTickCount64) when the last automatic ToolTip closed.
+            static INT32 s_lastBetweenShowDelayMs;       // BetweenShowDelay (ms) of the last closed automatic ToolTip owner.
+            static bool s_lastBetweenShowDelayWasExplicit;
+
+            static bool IsAttachedPropertySet(
+                _In_opt_ xaml::IDependencyObject* pOwner,
+                _In_ KnownPropertyIndex propertyIndex);
+
+            static _Check_return_ HRESULT IsToolTipEnabled(
+                _In_opt_ xaml::IDependencyObject* pOwner,
+                _Out_ bool* pIsEnabled);
+
+            static void CompactExpiredShowOnDisabledOwners(
+                _In_ ToolTipServiceMetadata* pToolTipServiceMetadataNoRef);
+
+            static bool HasDisabledShowOnDisabledOwnerInRoot(
+                _In_ ToolTipServiceMetadata* pToolTipServiceMetadataNoRef,
+                _In_opt_ xaml::IUIElement* pRootElement);
+
+            static bool IsOwnerInRoot(
+                _In_opt_ xaml::IDependencyObject* pOwner,
+                _In_opt_ xaml::IUIElement* pRootElement);
+
+            static _Check_return_ HRESULT RegisterShowOnDisabledOwner(
+                _In_ xaml::IDependencyObject* pOwner);
+
+            static _Check_return_ HRESULT UnregisterShowOnDisabledOwner(
+                _In_ xaml::IDependencyObject* pOwner);
+
+            static _Check_return_ HRESULT EnsureShowOnDisabledRootHandler(
+                _In_ xaml::IDependencyObject* pOwner);
+
+            static _Check_return_ HRESULT OnRootPointerMovedForShowOnDisabled(
+                _In_ IInspectable* pSender,
+                _In_ xaml_input::IPointerRoutedEventArgs* pArgs);
+
+            static _Check_return_ HRESULT OnRootPointerExitedForShowOnDisabled(
+                _In_ IInspectable* pSender,
+                _In_ xaml_input::IPointerRoutedEventArgs* pArgs);
 
             static _Check_return_ HRESULT OnSafeZoneCheck();
 
@@ -264,10 +326,15 @@ namespace DirectUI
                 _In_opt_ IInspectable* pUnused1,
                 _In_opt_ IInspectable* pUnused2);
 
+            static _Check_return_ HRESULT OnCloseTimerTick(
+                _In_opt_ IInspectable* pUnused1,
+                _In_opt_ IInspectable* pUnused2);
+
             static _Check_return_ HRESULT OnOwnerEnterInternal(
                 _In_ IInspectable* pSender,
                 _In_ IInspectable* pOriginalSource,
-                _In_ AutomaticToolTipInputMode mode);
+                _In_ AutomaticToolTipInputMode mode,
+                _In_ bool isDisabledOwner = false);
 
             static _Check_return_ HRESULT OnOwnerLeaveInternal(
                 _In_ IInspectable* pSender);
@@ -315,6 +382,7 @@ namespace DirectUI
             //
             //  where x = SPI_GETMOUSEHOVERTIME (400 ms by default)
             static _Check_return_ HRESULT GetInitialShowDelay(
+                _In_opt_ xaml::IDependencyObject* pOwner,
                 _In_ AutomaticToolTipInputMode mode,
                 _In_ BOOLEAN isReshow,
                 _Out_ wf::TimeSpan* pDelay);
