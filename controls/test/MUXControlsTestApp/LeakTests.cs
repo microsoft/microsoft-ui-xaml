@@ -1348,6 +1348,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
+
+            // The finalizers queue the release of the native objects to the UI thread. Until it has processed them, those objects
+            // are alive, and WeakReference.Target creates a new wrapper for them.
+            IdleSynchronizer.Wait();
         }
 
         public static DependencyObject FindVisualChildByName(FrameworkElement parent, string name)
