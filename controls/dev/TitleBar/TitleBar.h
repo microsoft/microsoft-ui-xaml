@@ -66,6 +66,7 @@ private:
     void OnIconLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable& args);
     void OnContentLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable& args);
     void UpdateDragRegionAfterLayout();
+    bool IsVisibleInTree();
     void FindInteractableElements(const winrt::DependencyObject& element, bool parentIsDragRegion);
 
     void LoadBackButton();

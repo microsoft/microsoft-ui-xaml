@@ -221,6 +221,11 @@ void TitleBar::OnLoaded(const winrt::IInspectable& /*sender*/, const winrt::Rout
     }
 
     UpdatePadding();
+
+    // New padding moves the headers after SizeChanged has updated their clickable regions, and the TitleBar can be in
+    // another window now. The padding may not have changed, so make sure that there is a layout pass.
+    UpdateDragRegionAfterLayout();
+    InvalidateArrange();
 }
 
 void TitleBar::OnXamlRootChanged(const winrt::XamlRoot& /*sender*/, const winrt::XamlRootChangedEventArgs& /*args*/)
@@ -236,6 +241,7 @@ void TitleBar::OnXamlRootChanged(const winrt::XamlRoot& /*sender*/, const winrt:
 }
 
 // Updates the clickable regions once, when the next layout pass has given the elements their final bounds.
+// While the TitleBar is collapsed, this waits until it's shown again.
 void TitleBar::UpdateDragRegionAfterLayout()
 {
     const auto weakThis = winrt::make_weak(static_cast<winrt::TitleBar>(*this));
@@ -250,6 +256,13 @@ void TitleBar::UpdateDragRegionAfterLayout()
                 // window, so it must not overwrite the ones of the TitleBar that replaced it.
                 if (titleBar->IsLoaded())
                 {
+                    // The same goes for a collapsed TitleBar, which stays loaded. Its regions can be out of date when it's
+                    // shown again, so keep listening.
+                    if (!titleBar->IsVisibleInTree())
+                    {
+                        return;
+                    }
+
                     titleBar->UpdateDragRegion();
                 }
 
@@ -257,6 +270,23 @@ void TitleBar::UpdateDragRegionAfterLayout()
                 titleBar->m_paddingLayoutUpdatedRevoker.revoke();
             }
         });
+}
+
+// True if neither the TitleBar nor any of its ancestors is collapsed.
+bool TitleBar::IsVisibleInTree()
+{
+    winrt::DependencyObject current = static_cast<winrt::TitleBar>(*this);
+    while (current)
+    {
+        const auto element = current.try_as<winrt::UIElement>();
+        if (element && element.Visibility() == winrt::Visibility::Collapsed)
+        {
+            return false;
+        }
+        current = winrt::VisualTreeHelper::GetParent(current);
+    }
+
+    return true;
 }
 
 void TitleBar::OnFlowDirectionChanged(const winrt::DependencyObject& /*sender*/, const winrt::DependencyProperty& /*args*/)
@@ -1010,6 +1040,9 @@ winrt::WindowId TitleBar::GetAppWindowId()
         m_inputNonClientPointerSource = nullptr;
 
         m_appWindow = nullptr;
+
+        // These were set on the previous window. Forget them, or UpdateDragRegion skips setting the same ones on this window.
+        m_previousPassthroughRects.clear();
     }
 
     return appWindowId;

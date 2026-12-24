@@ -741,6 +741,180 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: two TitleBars are loaded in one window and one of them is collapsed, either itself or through its parent.
+        //           The bounds of its header change, as they do on a DPI change, and the window is resized. Then the
+        //           collapsed TitleBar is shown and the other one is collapsed.
+        // Expected: the passthrough (clickable) region matches the visible TitleBar, before and after the switch.
+        // A failure means: the collapsed TitleBar overwrites the regions of the window, or it has outdated ones when it's
+        //                  shown again, so clicking a button in the title bar drags the window.
+        [TestMethod]
+        public void VerifyCollapsedTitleBarKeepsRegionsOfVisibleTitleBar()
+        {
+            foreach (bool collapseParent in new[] { false, true })
+            {
+                Log.Comment("Collapse the parent of the TitleBar: " + collapseParent);
+
+                Func<TitleBar> createTitleBar = () => new TitleBar()
+                {
+                    Width = 400,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    IsBackButtonVisible = true,
+                };
+
+                using (var host = new TitleBarWindowHost(createTitleBar))
+                {
+                    TitleBar otherTitleBar = null;
+                    Border otherParent = null;
+                    UIElement elementToCollapse = null;
+                    FrameworkElement backButton = null;
+                    FrameworkElement rightHeader = null;
+                    var otherLoaded = new AutoResetEvent(false);
+                    var xamlRootChanged = new AutoResetEvent(false);
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        otherTitleBar = new TitleBar()
+                        {
+                            Width = 400,
+                            HorizontalAlignment = HorizontalAlignment.Left,
+                            RightHeader = new Button() { Content = "Right" },
+                        };
+                        otherTitleBar.Loaded += (sender, args) => otherLoaded.Set();
+                        otherParent = new Border() { Child = otherTitleBar };
+                        elementToCollapse = collapseParent ? (UIElement)otherParent : otherTitleBar;
+                        ((Grid)host.Window.Content).Children.Add(otherParent);
+                    });
+                    Verify.IsTrue(otherLoaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the other TitleBar to load");
+                    host.WaitForLayout();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        backButton = GetTemplatePart(host.TitleBar, "PART_BackButton");
+                        rightHeader = GetTemplatePart(otherTitleBar, "PART_RightHeaderPresenter");
+                        elementToCollapse.Visibility = Visibility.Collapsed;
+                    });
+                    host.WaitForLayout();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        // Either TitleBar can have set its regions last, so make the visible one set them again.
+                        host.TitleBar.IsBackButtonEnabled = false;
+                        host.TitleBar.IsBackButtonEnabled = true;
+                        VerifyRegionRects(host.GetRegionRects(NonClientRegionKind.Passthrough), backButton);
+
+                        // The scale can't be changed from here, so move the collapsed TitleBar to change the bounds instead.
+                        otherTitleBar.RenderTransform = new TranslateTransform() { X = 20 };
+
+                        host.TitleBar.XamlRoot.Changed += (sender, args) => xamlRootChanged.Set();
+                        var size = host.Window.AppWindow.Size;
+                        host.Window.AppWindow.Resize(new SizeInt32(size.Width - 60, size.Height - 40));
+                    });
+                    Verify.IsTrue(xamlRootChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for XamlRoot.Changed");
+                    host.WaitForLayout();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsTrue(otherTitleBar.IsLoaded, "The collapsed TitleBar is still loaded");
+                        VerifyRegionRects(host.GetRegionRects(NonClientRegionKind.Passthrough), backButton);
+
+                        host.TitleBar.Visibility = Visibility.Collapsed;
+                        elementToCollapse.Visibility = Visibility.Visible;
+                    });
+                    host.WaitForLayout();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        VerifyRegionRects(host.GetRegionRects(NonClientRegionKind.Passthrough), rightHeader);
+                    });
+                }
+            }
+        }
+
+        // Scenario: a TitleBar with a fixed width and a right header is moved to another window, and then back with the wrong
+        //           padding.
+        // Expected: after each move the passthrough (clickable) region of the window matches the right header.
+        // A failure means: the window has no region for the header, or an outdated one, so clicking the header drags the
+        //                  window.
+        [TestMethod]
+        public void VerifyPassthroughRegionAfterMovingToAnotherWindow()
+        {
+            Func<TitleBar> createTitleBar = () => new TitleBar()
+            {
+                Width = 400,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                RightHeader = new Button() { Content = "Right" },
+            };
+
+            using (var firstHost = new TitleBarWindowHost(createTitleBar))
+            using (var secondHost = new TitleBarWindowHost(() => new TitleBar()))
+            {
+                var titleBar = firstHost.TitleBar;
+                FrameworkElement rightHeader = null;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    rightHeader = GetTemplatePart(titleBar, "PART_RightHeaderPresenter");
+                    VerifyRegionRects(firstHost.GetRegionRects(NonClientRegionKind.Passthrough), rightHeader);
+
+                    secondHost.Window.SetTitleBar(null);
+                    ((Grid)secondHost.Window.Content).Children.Clear();
+                });
+                IdleSynchronizer.Wait();
+
+                Log.Comment("Move the TitleBar to the second window.");
+                MoveTitleBar(titleBar, firstHost.Window, secondHost.Window);
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyRegionRects(secondHost.GetRegionRects(NonClientRegionKind.Passthrough), rightHeader);
+
+                    // The padding is corrected when the TitleBar is loaded again, which moves the right header.
+                    var layoutRoot = GetTemplatePart(titleBar, "PART_LayoutRoot");
+                    var rightColumn = (ColumnDefinition)layoutRoot.FindName("RightPaddingColumn");
+                    rightColumn.Width = new GridLength(rightColumn.Width.Value + 50);
+                    titleBar.RecomputeDragRegions();
+                });
+
+                Log.Comment("Move the TitleBar back to the first window.");
+                MoveTitleBar(titleBar, secondHost.Window, firstHost.Window);
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyRegionRects(firstHost.GetRegionRects(NonClientRegionKind.Passthrough), rightHeader);
+                });
+            }
+        }
+
+        private static void MoveTitleBar(TitleBar titleBar, Window from, Window to)
+        {
+            var unloaded = new AutoResetEvent(false);
+            var loaded = new AutoResetEvent(false);
+            RoutedEventHandler onUnloaded = (sender, args) => unloaded.Set();
+            RoutedEventHandler onLoaded = (sender, args) => loaded.Set();
+
+            RunOnUIThread.Execute(() =>
+            {
+                titleBar.Unloaded += onUnloaded;
+                titleBar.Loaded += onLoaded;
+                from.SetTitleBar(null);
+                ((Grid)from.Content).Children.Remove(titleBar);
+            });
+            Verify.IsTrue(unloaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the TitleBar to unload");
+
+            RunOnUIThread.Execute(() =>
+            {
+                ((Grid)to.Content).Children.Add(titleBar);
+                to.SetTitleBar(titleBar);
+            });
+            Verify.IsTrue(loaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the TitleBar to load in the other window");
+
+            RunOnUIThread.Execute(() =>
+            {
+                titleBar.Unloaded -= onUnloaded;
+                titleBar.Loaded -= onLoaded;
+                titleBar.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+        }
+
         // Scenario: go to full screen and back, then minimize the window, change Title and restore the window.
         // Expected: after each change the padding columns match the caption insets and the region of the right header
         //           matches its bounds. The insets aren't usable while the window is minimized, so that must not fail.
