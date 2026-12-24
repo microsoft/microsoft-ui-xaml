@@ -87,11 +87,114 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         RRETURN(hr);
     }
 
+    // Only a text that is certain: a string, the AutomationProperties.Name of an element, or the text of a TextBlock.
+    // The ToString of another object can fail, or return only the name of its class, so it still comes after the content.
+    static _Check_return_ HRESULT
+    GetHeaderText(
+        _In_ IInspectable* pHeader,
+        _In_ xaml_automation::IAutomationPropertiesStatics* pAutomationStatics,
+        _Out_ HSTRING* returnValue)
+    {
+        wrl::ComPtr<IInspectable> spHeader(pHeader);
+        wrl::ComPtr<wf::IPropertyValue> spHeaderAsPV;
+        wrl::ComPtr<xaml::IUIElement> spHeaderAsUIE;
+
+        *returnValue = nullptr;
+
+        if (SUCCEEDED(spHeader.As(&spHeaderAsPV)))
+        {
+            wf::PropertyType propertyType = wf::PropertyType_Empty;
+
+            IFC_RETURN(spHeaderAsPV->get_Type(&propertyType));
+
+            if (propertyType == wf::PropertyType_String)
+            {
+                IFC_RETURN(spHeaderAsPV->GetString(returnValue));
+            }
+        }
+        else if (SUCCEEDED(spHeader.As(&spHeaderAsUIE)))
+        {
+            wrl::ComPtr<xaml::IDependencyObject> spHeaderAsDO;
+            wrl::ComPtr<xaml_controls::ITextBlock> spHeaderAsTextBlock;
+
+            // The name can be asked for during layout, so only read the element and create no automation peer for it.
+            IFC_RETURN(spHeader.As(&spHeaderAsDO));
+            IFC_RETURN(pAutomationStatics->GetName(spHeaderAsDO.Get(), returnValue));
+
+            if (!(*returnValue) && SUCCEEDED(spHeader.As(&spHeaderAsTextBlock)))
+            {
+                IFC_RETURN(spHeaderAsTextBlock->get_Text(returnValue));
+            }
+        }
+
+        return S_OK;
+    }
+
     _Check_return_ HRESULT
     PivotItemAutomationPeer::GetNameCoreImpl(
         _Out_ HSTRING *returnValue)
     {
         HRESULT hr = S_OK;
+
+        *returnValue = nullptr;
+
+        // A header with a text comes before the text of our content, which the base class would take.
+        // The name and the label from the app come before both.
+        {
+            xaml_controls::IPivotItem* pOwnerNoRef = nullptr;
+
+            IFC(Private::AutomationHelper::GetOwnerAsInternalPtrNoRef(
+                static_cast<IPivotItemAutomationPeer*>(this),
+                &pOwnerNoRef));
+
+            IFCEXPECT(pOwnerNoRef);
+
+            wrl::ComPtr<xaml_controls::IPivotItem> spOwner(pOwnerNoRef);
+            wrl::ComPtr<xaml::IDependencyObject> spOwnerAsDO;
+            wrl::ComPtr<xaml_automation::IAutomationPropertiesStatics> spAutomationStatics;
+            wrl::ComPtr<IInspectable> spHeader;
+            wrl_wrappers::HString strHeaderText;
+
+            IFC(spOwner.As(&spOwnerAsDO));
+            IFC(wf::GetActivationFactory(
+                wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Automation_AutomationProperties).Get(),
+                &spAutomationStatics));
+
+            IFC(spAutomationStatics->GetName(spOwnerAsDO.Get(), returnValue));
+            if(*returnValue)
+            {
+                goto Cleanup;
+            }
+
+            IFC(spOwner->get_Header(&spHeader));
+            if(spHeader)
+            {
+                IFC(GetHeaderText(spHeader.Get(), spAutomationStatics.Get(), strHeaderText.GetAddressOf()));
+            }
+
+            if(strHeaderText.Get())
+            {
+                wrl::ComPtr<xaml_automation_peers::IAutomationPeer> spThisAsAP;
+                wrl::ComPtr<xaml_automation_peers::IAutomationPeer> spLabeledByAP;
+
+                IFC(QueryInterface(
+                    __uuidof(xaml_automation_peers::IAutomationPeer),
+                    &spThisAsAP));
+
+                IFC(spThisAsAP->GetLabeledBy(&spLabeledByAP));
+                if(spLabeledByAP)
+                {
+                    IFC(spLabeledByAP->GetName(returnValue));
+                }
+
+                if(!(*returnValue))
+                {
+                    IFC(strHeaderText.CopyTo(returnValue));
+                }
+
+                goto Cleanup;
+            }
+        }
 
         IFC(PivotItemAutomationPeerGenerated::GetNameCoreImpl(returnValue));
 
