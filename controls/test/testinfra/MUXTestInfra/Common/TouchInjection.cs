@@ -66,18 +66,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             Action<string, object[]> previousOut = MitaLog.OutImplementation;
             MitaLog.OutImplementation = (format, args) =>
             {
+                previousOut?.Invoke(format, args);
+
+                // MITA logs each frame right before it injects it, so a frame leaves when this returns.
                 string message = Format(format, args);
-                // MITA logs each frame right before it injects it.
-                if (gesture == "Tap" && Environment.CurrentManagedThreadId == gestureThread && message.StartsWith("Inject Pointer: ", StringComparison.Ordinal))
+                bool isTapFrame = gesture == "Tap" && Environment.CurrentManagedThreadId == gestureThread && message.StartsWith("Inject Pointer: ", StringComparison.Ordinal);
+                while (isTapFrame && clock.Elapsed.TotalMilliseconds < nextFrameMs)
                 {
-                    while (clock.Elapsed.TotalMilliseconds < nextFrameMs)
-                    {
-                        Thread.Sleep(1);
-                    }
-                    nextFrameMs = clock.Elapsed.TotalMilliseconds + FrameIntervalMs;
+                    Thread.Sleep(1);
                 }
                 frames.Enqueue($"+{clock.Elapsed.TotalMilliseconds:F1} ms: {message}");
-                previousOut?.Invoke(format, args);
+                if (isTapFrame)
+                {
+                    nextFrameMs = clock.Elapsed.TotalMilliseconds + FrameIntervalMs;
+                }
             };
 
             try
