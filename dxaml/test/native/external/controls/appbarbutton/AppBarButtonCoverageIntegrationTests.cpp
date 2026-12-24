@@ -15,6 +15,7 @@
 #include <UIAutomationHelper.h>
 #include <ControlHelper.h>
 #include <FlyoutHelper.h>
+#include <FocusTestHelper.h>
 #include <PopupsAndMenusTestHelpers.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
@@ -119,6 +120,91 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         bool Contains(const std::vector<int>& values, xaml_automation::ExpandCollapseState value)
         {
             return std::find(values.begin(), values.end(), static_cast<int>(value)) != values.end();
+        }
+
+        const wchar_t* GetStateName(xaml_automation::ExpandCollapseState state)
+        {
+            return state == xaml_automation::ExpandCollapseState::Expanded ? L"Expanded" : L"Collapsed";
+        }
+
+        // A UIA client that listens for ExpandCollapseState changes anywhere in the window for as long as it exists.
+        class ExpandCollapseClient
+        {
+        public:
+            ExpandCollapseClient()
+            {
+                UIAutomationHelper::RunOnCorrectThreadForUIA([this]()
+                {
+                    auto manager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromWindow();
+                    m_recorder.Attach(new ExpandCollapseStateRecorder(manager, m_notifications));
+                    m_recorder->AttachEventHandler();
+                });
+                VERIFY_IS_NOT_NULL(m_recorder.Get());
+            }
+
+            ~ExpandCollapseClient()
+            {
+                try
+                {
+                    UIAutomationHelper::RunOnCorrectThreadForUIA([this]() { m_recorder->RemoveEventHandler(); });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Cleanup: removing the property changed handler failed.");
+                }
+            }
+
+            void Await(xaml_automation::ExpandCollapseState state)
+            {
+                m_notifications->Await(state);
+            }
+
+            void VerifyTold(const wchar_t* trigger, xaml_automation::ExpandCollapseState state)
+            {
+                VERIFY_IS_TRUE(m_notifications->awaitedArrived->WaitForNoThrow(std::chrono::milliseconds(5000)),
+                    WEX::Common::String().Format(L"After %s, UI Automation clients should be told that the button is %s.", trigger, GetStateName(state)));
+            }
+
+            bool WasTold(xaml_automation::ExpandCollapseState state)
+            {
+                return Contains(m_notifications->Snapshot(), state);
+            }
+
+        private:
+            std::shared_ptr<ExpandCollapseNotifications> m_notifications = std::make_shared<ExpandCollapseNotifications>();
+            wrl::ComPtr<ExpandCollapseStateRecorder> m_recorder;
+        };
+
+        // Something that opens or closes the flyout, the state that the button gets from it, and the flyout's event that follows.
+        struct FlyoutChange
+        {
+            const wchar_t* trigger;
+            xaml_automation::ExpandCollapseState newState;
+            std::shared_ptr<Event> flyoutEvent;
+            std::function<void()> action;
+        };
+
+        // Makes the first change on the UI thread and has a UIA client listen from then on. The client must be told about the
+        // second change, but not about the first one: that was told before, and the flyout's event must not tell it again.
+        void VerifyOnlySecondChangeIsTold(const FlyoutChange& first, const FlyoutChange& second)
+        {
+            std::unique_ptr<ExpandCollapseClient> client;
+            RunOnUIThread([&]()
+            {
+                first.action();
+                client = std::make_unique<ExpandCollapseClient>();
+                client->Await(second.newState);
+            });
+            VERIFY_IS_NOT_NULL(client.get());
+            first.flyoutEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            second.action();
+            second.flyoutEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            client->VerifyTold(second.trigger, second.newState);
+            VERIFY_IS_FALSE(client->WasTold(first.newState),
+                WEX::Common::String().Format(L"UI Automation clients should be told only once, with %s, that the button is %s.", first.trigger, GetStateName(first.newState)));
         }
 
         xaml_controls::MenuFlyout^ CreateSubMenu()
@@ -436,6 +522,167 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(scene.commandBar->IsOpen);
             expandCollapse = nullptr;
         });
+    }
+
+    void AppBarButtonCoverageIntegrationTests::VerifyClientsAreToldWhenFlyoutOpensAndCloses()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::AppBarButton^ button = nullptr;
+        xaml_controls::MenuFlyout^ menu = nullptr;
+        xaml_controls::MenuFlyoutItemBase^ menuItem = nullptr;
+        auto opened = std::make_shared<Event>();
+        auto closed = std::make_shared<Event>();
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Opened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
+
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(900, 600));
+        RunOnUIThread([&]()
+        {
+            menu = CreateSubMenu();
+            menuItem = menu->Items->GetAt(0);
+            openedRegistration.Attach(menu, [opened]() { opened->Set(); });
+            closedRegistration.Attach(menu, [closed]() { closed->Set(); });
+            button = ref new xaml_controls::AppBarButton();
+            button->Label = L"Options";
+            button->Flyout = menu;
+
+            auto commandBar = ref new xaml_controls::CommandBar();
+            commandBar->VerticalAlignment = xaml::VerticalAlignment::Top;
+            commandBar->PrimaryCommands->Append(button);
+            auto root = ref new xaml_controls::Grid();
+            root->Children->Append(commandBar);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        auto hideOnExit = wil::scope_exit([menu]() { PopupsAndMenusTestHelpers::HideFlyoutNoThrow(menu); });
+
+        const auto expanded = xaml_automation::ExpandCollapseState::Expanded;
+        const auto collapsed = xaml_automation::ExpandCollapseState::Collapsed;
+        ExpandCollapseClient client;
+        auto verifyTold = [&](const wchar_t* trigger, xaml_automation::ExpandCollapseState newState, const std::function<void()>& action)
+        {
+            client.Await(newState);
+            action();
+            (newState == expanded ? opened : closed)->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            client.VerifyTold(trigger, newState);
+        };
+
+        FocusTestHelper::EnsureFocus(button, xaml::FocusState::Keyboard);
+        verifyTold(L"Enter", expanded, []() { TestServices::KeyboardHelper->Enter(); });
+        verifyTold(L"Escape", collapsed, []() { TestServices::KeyboardHelper->Escape(); });
+        verifyTold(L"the app showed the flyout", expanded, [&]() { RunOnUIThread([&]() { menu->ShowAt(button); }); });
+        verifyTold(L"a tap on an item", collapsed, [&]() { TestServices::InputHelper->Tap(menuItem); });
+        verifyTold(L"a tap", expanded, [&]() { TestServices::InputHelper->Tap(button); });
+        verifyTold(L"a tap outside of the flyout", collapsed, []() { TestServices::InputHelper->Tap({ 300, 300 }); });
+    }
+
+    void AppBarButtonCoverageIntegrationTests::VerifyClientsAreToldOnceThatFlyoutOpened()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Flyout^ flyout = nullptr;
+        xaml_automation::Provider::IInvokeProvider^ invoke = nullptr;
+        auto opened = std::make_shared<Event>();
+        auto closed = std::make_shared<Event>();
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
+
+        RunOnUIThread([&]()
+        {
+            flyout = ref new xaml_controls::Flyout();
+            flyout->Content = ref new xaml_controls::CheckBox();
+            openedRegistration.Attach(flyout, [opened]() { opened->Set(); });
+            closedRegistration.Attach(flyout, [closed]() { closed->Set(); });
+            auto button = ref new xaml_controls::AppBarButton();
+            button->Label = L"Options";
+            button->Flyout = flyout;
+            auto root = ref new xaml_controls::Grid();
+            root->Children->Append(button);
+            TestServices::WindowHelper->WindowContent = root;
+
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(button);
+            invoke = dynamic_cast<xaml_automation::Provider::IInvokeProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Invoke));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_NOT_NULL(invoke);
+        auto hideOnExit = wil::scope_exit([flyout]() { PopupsAndMenusTestHelpers::HideFlyoutNoThrow(flyout); });
+
+        VerifyOnlySecondChangeIsTold(
+            { L"a click", xaml_automation::ExpandCollapseState::Expanded, opened, [&]() { invoke->Invoke(); } },
+            { L"the app hid the flyout", xaml_automation::ExpandCollapseState::Collapsed, closed, [&]() { RunOnUIThread([&]() { flyout->Hide(); }); } });
+
+        RunOnUIThread([&]() { invoke = nullptr; });
+    }
+
+    void AppBarButtonCoverageIntegrationTests::VerifyClientsAreToldOnceWhenOverflowSubMenuOpensAndCloses()
+    {
+        TestCleanupWrapper cleanup;
+
+        OverflowScene scene;
+        auto closeOnExit = wil::scope_exit([&scene]() { CloseOverflowSceneNoThrow(scene); });
+        LoadOpenOverflowCommandBar(scene);
+
+        xaml_automation::Provider::IExpandCollapseProvider^ expandCollapse = nullptr;
+        auto opened = std::make_shared<Event>();
+        auto closed = std::make_shared<Event>();
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Opened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
+        RunOnUIThread([&]()
+        {
+            openedRegistration.Attach(scene.subMenu, [opened]() { opened->Set(); });
+            closedRegistration.Attach(scene.subMenu, [closed]() { closed->Set(); });
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(scene.menuButton);
+            expandCollapse = dynamic_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse));
+        });
+        VERIFY_IS_NOT_NULL(expandCollapse);
+        FocusTestHelper::EnsureFocus(scene.menuButton, xaml::FocusState::Keyboard);
+
+        VerifyOnlySecondChangeIsTold(
+            { L"Expand", xaml_automation::ExpandCollapseState::Expanded, opened, [&]() { expandCollapse->Expand(); } },
+            { L"Left", xaml_automation::ExpandCollapseState::Collapsed, closed, []() { TestServices::KeyboardHelper->Left(); } });
+
+        TestServices::KeyboardHelper->Right();
+        opened->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        VerifyOnlySecondChangeIsTold(
+            { L"Collapse", xaml_automation::ExpandCollapseState::Collapsed, closed, [&]() { expandCollapse->Collapse(); } },
+            { L"Right", xaml_automation::ExpandCollapseState::Expanded, opened, [&]()
+            {
+                // The sub menu is closed already, so this changes nothing.
+                RunOnUIThread([&]() { expandCollapse->Collapse(); });
+                TestServices::KeyboardHelper->Right();
+            } });
+
+        RunOnUIThread([&]() { expandCollapse = nullptr; });
+    }
+
+    void AppBarButtonCoverageIntegrationTests::VerifyClientsAreToldWhenOpenFlyoutIsReplaced()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::AppBarButton^ button = nullptr;
+        xaml_controls::MenuFlyout^ menu = nullptr;
+        RunOnUIThread([&]()
+        {
+            menu = CreateSubMenu();
+            button = ref new xaml_controls::AppBarButton();
+            button->Label = L"Options";
+            button->Flyout = menu;
+            auto root = ref new xaml_controls::Grid();
+            root->Children->Append(button);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        auto hideOnExit = wil::scope_exit([menu]() { PopupsAndMenusTestHelpers::HideFlyoutNoThrow(menu); });
+        FlyoutHelper::OpenFlyout(menu, button, FlyoutOpenMethod::Programmatic_ShowAt);
+
+        ExpandCollapseClient client;
+        client.Await(xaml_automation::ExpandCollapseState::Collapsed);
+        RunOnUIThread([&]() { button->Flyout = CreateSubMenu(); });
+        client.VerifyTold(L"the app replaced the open flyout", xaml_automation::ExpandCollapseState::Collapsed);
     }
 
     void AppBarButtonCoverageIntegrationTests::VerifySubMenuOwnerRoleOfOverflowAppBarButton()
