@@ -48,6 +48,8 @@ static int GetBitIndex(xaml_settings::XamlChangeId id)
         return OptionalChangeState::BitIndex_GamepadKeyRouting;
     case xaml_settings::XamlChangeId_CollectionMoveNotifications:
         return OptionalChangeState::BitIndex_CollectionMoveNotifications;
+    case xaml_settings::XamlChangeId_SymbolIconNoGridOptimization:
+        return OptionalChangeState::BitIndex_SymbolIconNoGridOptimization;
     default:
         return -1;
     }

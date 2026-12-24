@@ -8,6 +8,15 @@
         <DataTemplate x:Key="KeyboardScrollNestedButton">
             <Button Content="{Binding}" FocusVisualMargin="-80" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
         </DataTemplate>
+        <DataTemplate x:Key="KeyboardScrollNestedScrollViewerButton">
+            <ScrollViewer Height="96" VerticalScrollMode="Auto" VerticalScrollBarVisibility="Hidden"
+                          HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+                <Grid Height="400">
+                    <Button Content="{Binding}" VerticalAlignment="Bottom" Height="30"
+                            FocusVisualMargin="-80" HorizontalAlignment="Stretch" />
+                </Grid>
+            </ScrollViewer>
+        </DataTemplate>
         <DataTemplate x:Key="KeyboardScrollGroupHeader">
             <Border Height="50" Background="LightGray">
                 <TextBlock Text="Group" />
@@ -74,6 +83,7 @@
                 <ComboBoxItem>Before</ComboBoxItem>
                 <ComboBoxItem>After</ComboBoxItem>
                 <ComboBoxItem>Partial</ComboBoxItem>
+                <ComboBoxItem>Centered</ComboBoxItem>
             </ComboBox>
             <Button x:Name="PrepareFocusEntryBefore" Content="Select item 11, focus before list" Click="PrepareFocusEntry_Click" VerticalAlignment="Bottom" />
             <Button x:Name="PrepareFocusEntryAfter" Content="Select item 11, focus after list" Click="PrepareFocusEntry_Click" VerticalAlignment="Bottom" />
@@ -91,6 +101,7 @@
                 <ComboBoxItem>None</ComboBoxItem>
                 <ComboBoxItem>Remove target</ComboBoxItem>
                 <ComboBoxItem>Insert before target</ComboBoxItem>
+                <ComboBoxItem>Collapse nested button</ComboBoxItem>
             </ComboBox>
             <CheckBox x:Name="CommitLayoutDuringFocus" Content="Update layout in GettingFocus" />
             <CheckBox x:Name="NestedFocusTarget" Content="Nested button with 80-pixel focus margin" />
@@ -100,6 +111,7 @@
             <Button x:Name="ResetKeyboardScrolling" Content="Reset keyboard scrolling" Click="ResetKeyboardScrolling_Click" />
             <Button x:Name="PublicScrollIntoView" Content="Scroll item 11 into view" Click="PublicScrollIntoView_Click" />
             <Button x:Name="PrepareStickyHeader" Content="Focus item beneath pinned header" Click="PrepareStickyHeader_Click" />
+            <CheckBox x:Name="NestedScrollViewerFocusTarget" Content="Nested button inside inner ScrollViewer" />
             <Button x:Name="RedirectFocusTarget" Content="Focus redirection target" />
         </StackPanel>
         <ScrollViewer x:Name="KeyboardScrollingOuterScroller" Width="650" Height="320" HorizontalAlignment="Left"

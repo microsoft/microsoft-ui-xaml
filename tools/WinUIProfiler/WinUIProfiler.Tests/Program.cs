@@ -15,9 +15,28 @@ using WinUIProfiler.Contracts;
 using WinUIProfiler.Cli;
 using XamlTimeline;
 
+if (args is ["--animation-tests"])
+{
+    AnimationTests.Run();
+    return;
+}
+
 if (args is ["--run-comparison-tests"])
 {
     RunComparisonTests.Run();
+    return;
+}
+
+if (args is ["--attribution-tests"])
+{
+    IntervalAttributionTests.Run();
+    return;
+}
+
+if (args is ["--attribution-trace-tests", var attributionEtl, var attributionPid])
+{
+    IntervalAttributionTests.RunTrace(Path.GetFullPath(attributionEtl),
+        int.Parse(attributionPid, System.Globalization.CultureInfo.InvariantCulture));
     return;
 }
 
@@ -153,11 +172,13 @@ if (args is ["--surface-texture-integration", var enabledTrace, var enabledPid, 
 }
 
 LatencyTests.Run();
+AnimationTests.Run();
 await MetricHistoryTests.RunAsync();
 await CaptureLimitationTests.RunAsync();
 
 const long element = 0x1234;
 RunComparisonTests.Run();
+IntervalAttributionTests.Run();
 GpuViewTests.Run();
 DllRecordingTests.Run();
 var path = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-EventCompatibility-{Guid.NewGuid():N}.sqlite");

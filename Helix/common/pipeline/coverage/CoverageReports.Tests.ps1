@@ -231,3 +231,33 @@ Describe 'Code coverage ETW / telemetry exclusion' {
             Should Be '3:S;4:S;5:S;6:S;7:S;8:S;10:G;11:G;12:G;13:G;18:G;19:G;20:C;21:C'
     }
 }
+
+Describe 'Code coverage payload instrumentation' {
+    $payload = Join-Path $TestDrive 'payload'
+    $symbols = Join-Path $TestDrive 'symbols'
+    New-Item -ItemType Directory -Path $payload, $symbols -Force | Out-Null
+    Set-Content -Path (Join-Path $payload 'Fake.dll') -Value 'dll'
+    Set-Content -Path (Join-Path $symbols 'Fake.pdb') -Value 'pdb'
+
+    # Stands in for the 18.x coverage tool: prints its first-use "Telemetry" notice to stderr,
+    # then instruments (grows the DLL, drops the static runtime) and reports success.
+    $tool = Join-Path $TestDrive 'FakeCoverageTool.cmd'
+    Set-Content -Path $tool -Encoding ASCII -Value @(
+        '@echo off',
+        'echo Telemetry 1>&2',
+        '>"%~dp2nologo.txt" echo %DOTNET_COVERAGE_NOLOGO%',
+        '>>"%~2" echo instrumented',
+        'type nul >"%~dp2static_covrun_x86.dll"',
+        'echo Input file successfully instrumented.')
+
+    It 'instruments with the first-use notice off when the coverage tool writes to stderr, and restores the environment' {
+        $env:DOTNET_COVERAGE_NOLOGO = $null
+        $env:DOTNET_COVERAGE_TELEMETRY_OPTOUT = $null
+        & (Join-Path $PSScriptRoot 'Instrument-CoveragePayload.ps1') -PayloadDir $payload -Modules 'Fake.dll' `
+            -SessionIds 'abc123' -SymbolsSearchRoot $symbols -CoverageToolPath $tool 6>&1 | Out-Null
+        Get-Content (Join-Path $payload '_coverage-session-id-Fake.txt') | Should Be 'abc123'
+        (Get-Content (Join-Path $payload 'nologo.txt')).Trim() | Should Be '1'
+        $env:DOTNET_COVERAGE_NOLOGO | Should BeNullOrEmpty
+        $env:DOTNET_COVERAGE_TELEMETRY_OPTOUT | Should BeNullOrEmpty
+    }
+}

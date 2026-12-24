@@ -381,38 +381,33 @@ internal static class FailingResourceCompiler
     Test-ManagedVersion -AssemblyName Microsoft.WinUI -Kind Projection -VerifyIncremental `
         -BinaryVersion '102.3.4.35' -InformationalVersion '2.3.4-dev.experimentalz' `
         -ExpectedFileVersion '102.3.4.35' -ExpectedProductVersion '102.3.4.35' -RetryBinaryVersion '102.3.4.36'
-    Test-ManagedVersion -AssemblyName XamlCompiler -Kind Compiler -TargetFramework net472 -Manifest Custom -WithIcon `
+    Test-ManagedVersion -AssemblyName XamlCompiler -Kind Compiler -TargetFramework net10.0 -Manifest Custom -WithIcon `
         -VerifyIncremental -PartialResourceOutput -RetryBinaryVersion '102.3.4.36' `
         -BinaryVersion '102.3.4.35' -InformationalVersion '2.3.4-dev.experimentalz' `
         -ExpectedFileVersion '102.3.4.35' -ExpectedProductVersion '102.3.4.35'
     Test-ManagedVersion -AssemblyName Microsoft.WinUI -Kind Projection `
         -BinaryVersion '102.3.4.35' -InformationalVersion '2.3.4-dev.experimentalz' `
         -ExpectedFileVersion '102.3.4.35' -ExpectedProductVersion '102.3.4.35'
-    foreach ($assembly in @('Microsoft.UI.Xaml.Markup.Compiler', 'Microsoft.UI.Xaml.Markup.Compiler.IO', 'Microsoft.UI.Xaml.Markup.Compiler.MSBuildInterop', 'XamlCompiler'))
-    {
-        $frameworks = if ($assembly -eq 'XamlCompiler') { @('net472') } else { @('net472', 'net8.0') }
-        foreach ($framework in $frameworks)
-        {
-            Test-ManagedVersion -AssemblyName $assembly -Kind Compiler -TargetFramework $framework `
-                -BinaryVersion '102.3.4.35' -InformationalVersion '2.3.4-dev.experimentalz' `
-                -ExpectedFileVersion '102.3.4.35' -ExpectedProductVersion '102.3.4.35'
-        }
-    }
-    foreach ($kind in @('Projection', 'Compiler'))
-    {
-        Test-ManagedVersion -AssemblyName Microsoft.WinUI -Kind $kind `
-            -ExpectedFileVersion '3.0.0.0' -ExpectedProductVersion '3.0.0.0+fixture_revision'
-    }
-    Test-ManagedVersion -AssemblyName Microsoft.UI.Xaml.Markup.Compiler -Kind Compiler -ProductBuildVersion 7 `
+    Test-ManagedVersion -AssemblyName Microsoft.UI.Xaml.Markup.Compiler.Tasks -Kind Compiler -TargetFramework netstandard2.0 `
+        -BinaryVersion '102.3.4.35' -InformationalVersion '2.3.4-dev.experimentalz' `
+        -ExpectedFileVersion '102.3.4.35' -ExpectedProductVersion '102.3.4.35'
+    Test-ManagedVersion -AssemblyName XamlCompiler -Kind Compiler -TargetFramework net10.0 `
+        -BinaryVersion '102.3.4.35' -InformationalVersion '2.3.4-dev.experimentalz' `
+        -ExpectedFileVersion '102.3.4.35' -ExpectedProductVersion '102.3.4.35'
+    Test-ManagedVersion -AssemblyName Microsoft.WinUI -Kind Projection `
+        -ExpectedFileVersion '3.0.0.0' -ExpectedProductVersion '3.0.0.0+fixture_revision'
+    Test-ManagedVersion -AssemblyName Microsoft.UI.Xaml.Markup.Compiler.Tasks -Kind Compiler -TargetFramework netstandard2.0 `
+        -ExpectedFileVersion '3.0.0.0' -ExpectedProductVersion '3.0.0.0+fixture_revision'
+    Test-ManagedVersion -AssemblyName Microsoft.UI.Xaml.Markup.Compiler.Tasks -Kind Compiler -TargetFramework netstandard2.0 -ProductBuildVersion 7 `
         -BinaryVersion '102.3.4.0' -InformationalVersion '2.3.4' `
         -ExpectedFileVersion '102.3.4.0' -ExpectedProductVersion '102.3.4.0' -ExpectedAssemblyVersion '3.0.0.7'
     Test-ManagedVersion -AssemblyName Microsoft.WinUI -Kind Projection -VerifyIncremental `
         -BinaryVersion '12.4.0.1234' -InformationalVersion '2.4.0+commit-test' `
         -ExpectedFileVersion '12.4.0.1234' -ExpectedProductVersion '12.4.0.1234'
-    Test-ManagedVersion -AssemblyName XamlCompiler -Kind Compiler -TargetFramework net472 -Manifest Custom -WithIcon `
+    Test-ManagedVersion -AssemblyName XamlCompiler -Kind Compiler -TargetFramework net10.0 -Manifest Custom -WithIcon `
         -BinaryVersion '12.4.0.1234' -InformationalVersion '2.4.0+commit-test' `
         -ExpectedFileVersion '12.4.0.1234' -ExpectedProductVersion '12.4.0.1234'
-    Test-ManagedVersion -AssemblyName XamlCompiler -Kind Compiler -TargetFramework net472 -Manifest None `
+    Test-ManagedVersion -AssemblyName XamlCompiler -Kind Compiler -TargetFramework net10.0 -Manifest None `
         -BinaryVersion '102.3.4.0' -InformationalVersion '2.3.4' `
         -ExpectedFileVersion '102.3.4.0' -ExpectedProductVersion '102.3.4.0'
     Test-ManagedVersion -AssemblyName Microsoft.WinUI -Kind Projection `
