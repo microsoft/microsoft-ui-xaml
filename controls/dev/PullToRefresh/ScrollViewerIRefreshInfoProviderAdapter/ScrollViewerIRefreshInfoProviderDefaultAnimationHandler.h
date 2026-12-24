@@ -28,8 +28,10 @@ private:
     bool IsOrientationVertical();
     void HoldPosition(const winrt::Visual& visual, float sizeRatio);
     void ReleaseInfoProvider();
+    bool OwnsInfoProvider();
 
     winrt::RefreshPullDirection m_refreshPullDirection;
+    float m_ownerId{};
 
     tracker_ref<winrt::UIElement> m_refreshVisualizer{ this };
     tracker_ref<winrt::UIElement> m_infoProvider{ this };

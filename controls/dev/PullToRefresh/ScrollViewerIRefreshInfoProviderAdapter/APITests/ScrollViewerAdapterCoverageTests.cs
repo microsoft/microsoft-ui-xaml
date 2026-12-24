@@ -1104,6 +1104,140 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Content that moved to a second, refreshing container stays where that container holds it when the first container, which has other content now, completes its refresh.")]
+        public void ContentMovedToRefreshingContainerStaysWhenFirstRefreshCompletes()
+        {
+            VerifyMovedContentStays(
+                (first, second) => MoveContent(first, second, new Border { Height = 1000 }),
+                first => first.Deferral.Complete(),
+                first => { });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Content that moved to a second, refreshing container stays where that container holds it when the first container, which has no content now, completes its refresh.")]
+        public void ContentMovedToRefreshingContainerStaysWhenEmptyFirstContainerCompletes()
+        {
+            VerifyMovedContentStays(
+                (first, second) => MoveContent(first, second, null),
+                first => first.Deferral.Complete(),
+                first => { });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Content that moved to a second, refreshing container stays where that container holds it when the first container is resized during its refresh.")]
+        public void ContentMovedToRefreshingContainerStaysWhenFirstContainerIsResized()
+        {
+            VerifyMovedContentStays(
+                (first, second) => MoveContent(first, second, new Border { Height = 1000 }),
+                first => first.ResizeContainer(260.0),
+                first => first.Deferral.Complete());
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Content that moves to a second, refreshing container while the first container's refresh animates out stays where the second container holds it.")]
+        public void ContentMovedToRefreshingContainerStaysWhenFirstRefreshAnimatesOut()
+        {
+            VerifyMovedContentStays(
+                (first, second) =>
+                {
+                    first.Deferral.Complete();
+                    MoveContent(first, second, new Border { Height = 1000 });
+                },
+                first => { },
+                first => { });
+        }
+
+        // Refreshes a first container, moves its content to a second one and refreshes that too. Then the first container acts.
+        private void VerifyMovedContentStays(Action<RunningRefresh, RunningRefresh> move, Action<RunningRefresh> act, Action<RunningRefresh> finish)
+        {
+            // The second pull direction is on the other axis than the first container's.
+            foreach (var secondDirection in new[] { RefreshPullDirection.TopToBottom, RefreshPullDirection.LeftToRight })
+            {
+                string when = Inv($"second pull direction {secondDirection}");
+                var refreshes = LoadContainers(RefreshPullDirection.TopToBottom, secondDirection);
+                var first = refreshes[0];
+                var second = refreshes[1];
+                StartRefresh(first);
+                RunOnUIThread.Execute(() =>
+                {
+                    move(first, second);
+                    second.Container.RequestRefresh();
+                });
+                WaitForAnimationBatch(first.Compositor);
+
+                RunOnUIThread.Execute(() => act(first));
+                WaitForAnimationBatch(first.Compositor);
+                var held = ReadAnimatedTranslations(second.Visualizer, first.ScrollContent);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    finish(first);
+                    second.Deferral.Complete();
+                });
+                WaitForAnimationBatch(first.Compositor);
+                var atEnd = ReadAnimatedTranslations(second.Visualizer, first.ScrollContent);
+                var firstAtEnd = ReadAnimatedTranslations(first.Visualizer, first.ScrollContent);
+
+                bool vertical = secondDirection == RefreshPullDirection.TopToBottom;
+                VerifyAnimated(vertical ? new Vector3(0.0f, 80.0f, 0.0f) : new Vector3(80.0f, 0.0f, 0.0f), held.Content, "The content stays where the second container's refresh holds it, " + when);
+                VerifyAnimated(vertical ? new Vector3(0.0f, -20.0f, 0.0f) : new Vector3(-20.0f, 0.0f, 0.0f), held.Visualizer, "The second container's Visualizer is in view, " + when);
+                VerifyAnimated(Vector3.Zero, atEnd.Content, "The content is back in place after both refreshes, " + when);
+                VerifyAnimated(new Vector3(0.0f, -100.0f, 0.0f), firstAtEnd.Visualizer, "The first container's Visualizer is hidden after its refresh, " + when);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Content that moves to a second container during a refresh is put back in place by the first container as long as the second one has not animated it.")]
+        public void ContentMovedToIdleContainerIsPutBackInPlace()
+        {
+            foreach (bool resize in new[] { false, true })
+            {
+                string when = Inv($"first container resized: {resize}");
+                var refreshes = LoadContainers(RefreshPullDirection.TopToBottom, RefreshPullDirection.TopToBottom);
+                var first = refreshes[0];
+                var second = refreshes[1];
+                StartRefresh(first);
+                RunOnUIThread.Execute(() =>
+                {
+                    MoveContent(first, second, new Border { Height = 1000 });
+                    if (resize)
+                    {
+                        first.ResizeContainer(260.0);
+                    }
+                    else
+                    {
+                        first.Deferral.Complete();
+                    }
+                });
+                WaitForAnimationBatch(first.Compositor);
+                var moved = ReadAnimatedTranslations(second.Visualizer, first.ScrollContent);
+
+                StartRefresh(second);
+                var refreshing = ReadAnimatedTranslations(second.Visualizer, first.ScrollContent);
+                RunOnUIThread.Execute(() =>
+                {
+                    second.Deferral.Complete();
+                    if (resize)
+                    {
+                        first.Deferral.Complete();
+                    }
+                });
+
+                VerifyAnimated(Vector3.Zero, moved.Content, "The moved content is back in place, " + when);
+                VerifyAnimated(new Vector3(0.0f, 80.0f, 0.0f), refreshing.Content, "The moved content makes room when the second container refreshes, " + when);
+            }
+        }
+
+        // Moves the ScrollViewer content of one container to the other. Must be called on the UI thread.
+        private static void MoveContent(RunningRefresh from, RunningRefresh to, UIElement replacement)
+        {
+            from.ScrollViewer.Content = replacement;
+            from.Container.UpdateLayout();
+            to.ScrollViewer.Content = from.ScrollContent;
+            to.Container.UpdateLayout();
+        }
+
         private sealed class RunningRefresh
         {
             public RefreshContainer Container;
@@ -1124,39 +1258,60 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Loads a RefreshContainer with ScrollViewer content and returns when its refresh runs and is fully in view.
         private RunningRefresh StartRefresh(RefreshPullDirection direction)
         {
-            var refresh = new RunningRefresh();
+            var refresh = LoadContainers(direction)[0];
+            StartRefresh(refresh);
+            return refresh;
+        }
+
+        private static void StartRefresh(RunningRefresh refresh)
+        {
+            RunOnUIThread.Execute(() => refresh.Container.RequestRefresh());
+            WaitForAnimationBatch(refresh.Compositor);
+        }
+
+        // Loads one RefreshContainer with ScrollViewer content for each of the pull directions, side by side.
+        private List<RunningRefresh> LoadContainers(params RefreshPullDirection[] directions)
+        {
+            var refreshes = new List<RunningRefresh>();
             var loaded = new ManualResetEvent(false);
             RoutedEventHandler loadedHandler = (s, e) => loaded.Set();
+            StackPanel host = null;
             RunOnUIThread.Execute(() =>
             {
-                refresh.ScrollViewer = CreateScrollViewer();
-                refresh.Container = new RefreshContainer
+                host = new StackPanel { Orientation = Orientation.Horizontal };
+                foreach (var direction in directions)
                 {
-                    Width = 300,
-                    Height = 300,
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    VerticalAlignment = VerticalAlignment.Top,
-                    PullDirection = direction,
-                    Content = refresh.ScrollViewer,
-                };
-                refresh.Container.Loaded += loadedHandler;
-                Content = refresh.Container;
+                    var scrollViewer = CreateScrollViewer();
+                    var container = new RefreshContainer
+                    {
+                        Width = 300,
+                        Height = 300,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top,
+                        PullDirection = direction,
+                        Content = scrollViewer,
+                    };
+                    refreshes.Add(new RunningRefresh { Container = container, ScrollViewer = scrollViewer, ScrollContent = (UIElement)scrollViewer.Content });
+                    host.Children.Add(container);
+                }
+                host.Loaded += loadedHandler;
+                Content = host;
                 Content.UpdateLayout();
             });
-            Verify.IsTrue(loaded.WaitOne(c_timeout), "Waiting for RefreshContainer.Loaded.");
+            Verify.IsTrue(loaded.WaitOne(c_timeout), "Waiting for the RefreshContainers to load.");
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
             {
-                refresh.Container.Loaded -= loadedHandler;
-                refresh.ScrollContent = (UIElement)refresh.ScrollViewer.Content;
-                refresh.Visualizer = refresh.Container.Visualizer;
-                refresh.Compositor = ElementCompositionPreview.GetElementVisual(refresh.Container).Compositor;
-                refresh.Container.RefreshRequested += (s, e) => refresh.Deferral = e.GetDeferral();
-                refresh.Container.RequestRefresh();
+                host.Loaded -= loadedHandler;
+                foreach (var refresh in refreshes)
+                {
+                    refresh.Visualizer = refresh.Container.Visualizer;
+                    refresh.Compositor = ElementCompositionPreview.GetElementVisual(refresh.Container).Compositor;
+                    refresh.Container.RefreshRequested += (s, e) => refresh.Deferral = e.GetDeferral();
+                }
             });
-            WaitForAnimationBatch(refresh.Compositor);
-            return refresh;
+            return refreshes;
         }
 
         private static ScrollViewer CreateScrollViewer()
