@@ -114,6 +114,60 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             VerifyTextBoxInput(picker, "RedTextBox", "64", "64", () => picker.Color.R, 64);
         }
 
+        // Scenario: invalid text is already in the Alpha text box, as an IME composition can leave it there. Then characters are
+        //     removed from the end, including the '%', until a number is left.
+        // Expected: the ColorPicker adds the '%' again each time, no change is rejected, and alpha only changes once the
+        //     text is a number.
+        // Failure means: the '%' that the ColorPicker adds is validated as if the user had typed it. It would then be rejected
+        //     and announced as an error on every deletion.
+        [TestMethod]
+        public void VerifyInvalidAlphaTextKeepsPercentSignWhileDeleting()
+        {
+            ColorPicker picker = null;
+            bool overruleFilter = true;
+            int rejectedCount = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                picker = new ColorPicker() { IsAlphaEnabled = true, Color = Color.FromArgb(255, 10, 20, 30) };
+                Content = picker;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var textBox = VisualTreeUtils.FindVisualChildByName(picker, "AlphaTextBox") as TextBox;
+                Verify.IsNotNull(textBox, "AlphaTextBox");
+                if (textBox != null)
+                {
+                    // This handler runs after the one of the ColorPicker.
+                    textBox.BeforeTextChanging += (sender, args) =>
+                    {
+                        if (overruleFilter)
+                        {
+                            args.Cancel = false;
+                        }
+                        else if (args.Cancel)
+                        {
+                            rejectedCount++;
+                        }
+                    };
+                }
+            });
+            VerifyTextBoxInput(picker, "AlphaTextBox", "0abc%", "0abc%", () => picker.Color.A, 255);
+            RunOnUIThread.Execute(() => overruleFilter = false);
+
+            VerifyTextBoxInput(picker, "AlphaTextBox", "0abc", "0abc%", () => picker.Color.A, 255); // Removed the '%'
+            VerifyTextBoxInput(picker, "AlphaTextBox", "0ab", "0ab%", () => picker.Color.A, 255); // Removed 'c%'
+            VerifyTextBoxInput(picker, "AlphaTextBox", "0a", "0a%", () => picker.Color.A, 255);
+            VerifyTextBoxInput(picker, "AlphaTextBox", "0", "0%", () => picker.Color.A, 0);
+            RunOnUIThread.Execute(() => Verify.AreEqual(0, rejectedCount, "Rejected changes"));
+
+            VerifyTextBoxInput(picker, "AlphaTextBox", "0a", "0%", () => picker.Color.A, 0);
+            RunOnUIThread.Execute(() => Verify.AreEqual(1, rejectedCount, "New invalid text is still rejected"));
+        }
+
         private static void VerifyTextBoxInput(ColorPicker picker, string textBoxName, string input, string expectedText, Func<byte> getChannel, byte expectedChannel)
         {
             RunOnUIThread.Execute(() =>

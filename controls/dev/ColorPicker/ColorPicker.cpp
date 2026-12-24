@@ -1032,7 +1032,11 @@ void ColorPicker::OnAlphaTextChanging(winrt::TextBox const& /*sender*/, winrt::T
         const auto text = alphaTextBox.Text();
         if (text.empty() || text.begin()[text.size() - 1] != '%')
         {
+            // This isn't user input, so don't validate it. A TextBox doesn't raise BeforeTextChanging for text that is set
+            // during TextChanging, but this way the ColorPicker doesn't depend on that.
+            m_updatingControls = true;
             alphaTextBox.Text(static_cast<wstring>(text) + wstring(L"%"));
+            m_updatingControls = false;
             alphaTextBox.SelectionStart(cursorPosition);
         }
 
