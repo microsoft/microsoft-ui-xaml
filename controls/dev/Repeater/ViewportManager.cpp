@@ -480,13 +480,18 @@ void ViewportManager::ResetLayoutCycleDetection()
 {
     m_lastOriginMove = {};
     m_originDirectionChangeCount = 0;
-    m_isEndingLayoutCycle = false;
+    if (m_isEndingLayoutCycle)
+    {
+        m_isEndingLayoutCycle = false;
+        // The passes that the end of the cycle asked for do not count for the elements that are prepared from now on.
+        m_anchorRegistrationPasses = 0;
+    }
 }
 
-// Forgets the shifts of the layout sequence, so that a later change at the same viewport is handled on its own.
+// Forgets the shifts of the layout sequence, so that a later change at the same viewport is handled on its own. The end of a cycle is kept.
 void ViewportManager::OnLayoutSequenceEnded()
 {
-    const bool isEndingLayoutCycle = m_isEndingLayoutCycle;
+    const bool isEndingLayoutCycle = std::exchange(m_isEndingLayoutCycle, false);
     ResetLastUnfulfilledViewportShift();
     m_isEndingLayoutCycle = isEndingLayoutCycle;
 }
@@ -863,7 +868,7 @@ void ViewportManager::OnMakeAnchor(const winrt::UIElement& anchor, const bool is
     m_isAnchorOutsideRealizedRange = isAnchorOutsideRealizedRange;
 
     // The anchor can be far away, so do not keep the items in between.
-    m_isEndingLayoutCycle = false;
+    ResetLayoutCycleDetection();
 }
 
 void ViewportManager::OnBringIntoViewRequested(const winrt::BringIntoViewRequestedEventArgs& args)
@@ -1392,13 +1397,9 @@ bool ViewportManager::NeedsMeasureAfterShift(bool isNewShift)
     const auto [dropX, dropY] = CanDropUnshiftableShift();
     DropUnshiftableShift(dropX || isCycle, dropY || isCycle);
 
-    const bool needsMeasure = !IsVisibleWindowRealized() && m_originDirectionChangeCount <= MaximumOriginDirectionChangeCount * 2;
-
-    // Once the cache is complete, a pass that only registers scroll anchors measures the same window again, which would begin the cycle
-    // again. While the cache grows, each pass uses a larger window, so that ends by itself.
-    const bool isOnlyRegisteringAnchors = m_anchorRegistrationPasses > 0;
-    m_isEndingLayoutCycle = isCycle || needsMeasure || isOnlyRegisteringAnchors;
-    return needsMeasure;
+    // Set this even if no visible item is missing: queued work can measure the same layout again, which would begin the same cycle again and again.
+    m_isEndingLayoutCycle = true;
+    return !IsVisibleWindowRealized() && m_originDirectionChangeCount <= MaximumOriginDirectionChangeCount * 2;
 }
 
 // Returns True when the last measure pass covered the visible window.

@@ -156,7 +156,8 @@ private:
     // Set when the current layout sequence turns out to be a cycle. From then on the layout is only measured
     // again if visible items are missing, and it also keeps the items of the previous realization window if that
     // is not too far away. So the sequence ends, with all visible items, wherever the layout origin stops.
-    // It stays set until the viewport, the items or the layout change, because the same layout would begin the cycle again.
+    // It stays set until the viewport, the items, the layout or the cache length change, because the same layout would begin the cycle
+    // again. The cache does not grow until then.
     bool m_isEndingLayoutCycle{};
 
     int m_lastScrollPresenterViewChangeCorrelationId{ -1 };
