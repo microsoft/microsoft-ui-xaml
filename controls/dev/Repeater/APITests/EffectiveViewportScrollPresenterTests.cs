@@ -1975,9 +1975,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
         // Scenario: a layout cycle has ended and nothing moves anymore. The repeater keeps the items of both windows of the cycle. Then the app
         //           changes the cache length, the layout or the item template, or it scrolls, or the layout origin moves for another reason.
-        // Expected: every change of the app ends that state, so the realization window gets its normal size again, with the new cache. If only
-        //           the layout origin moves, the state stays. All visible items become scroll anchor candidates in every case.
-        // A failure means: the repeater does not leave the state in which it ended the cycle, or it does not register new items there.
+        // Expected: all visible items are scroll anchor candidates after the cycle. Every change of the app and every scroll ends the state, so the
+        //           realization window gets its normal size again, with the new cache, and new items become candidates too. If only the layout
+        //           origin moves, the state stays and the window covers the visible items.
+        // A failure means: the repeater does not leave the state in which it ended the cycle, or it does not register new items.
         [TestMethod]
         [TestProperty("Description", "Verifies that the repeater reacts to changes after it has ended a layout cycle.")]
         public void RepeaterReactsToChangesAfterLayoutCycle()
@@ -2050,6 +2051,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 RunOnUIThread.Execute(() =>
                 {
                     Verify.AreEqual(340.0, windowHeight, $"Precondition: the repeater has ended a cycle and keeps the items of both windows ({change}).");
+                    VerifyVisibleItemsAreAnchorCandidates("after the cycle");
                     getOrigin = _ => change == "layout origin" ? -100.0 : 0.0;
                     switch (change)
                     {
@@ -2076,15 +2078,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 {
                     Verify.AreEqual(change == "viewport" ? 100.0 : 0.0, scrollPresenter.VerticalOffset);
                     Verify.AreEqual(expectedWindowHeight, windowHeight, $"The height of the realization window ({change}).");
+                    if (change != "layout origin")
+                    {
+                        VerifyVisibleItemsAreAnchorCandidates("after the change");
+                    }
+                });
 
+                void VerifyVisibleItemsAreAnchorCandidates(string when)
+                {
                     double visibleTop = origin + scrollPresenter.VerticalOffset;
                     var otherItems = Enumerable.Range(0, itemCount).Where(i =>
                     {
                         double top = firstItemTop + i * itemHeight;
                         return top < visibleTop + 300.0 && top + itemHeight > visibleTop && repeater.TryGetElement(i)?.CanBeScrollAnchor != true;
                     });
-                    Verify.AreEqual("", string.Join(", ", otherItems), $"All visible items should be scroll anchor candidates ({change}).");
-                });
+                    Verify.AreEqual("", string.Join(", ", otherItems), $"All visible items should be scroll anchor candidates {when} ({change}).");
+                }
             }
 
             // The cache grows by 40 on each side per measure.

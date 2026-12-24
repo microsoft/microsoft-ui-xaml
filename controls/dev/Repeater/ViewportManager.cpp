@@ -492,8 +492,7 @@ void ViewportManager::OnLayoutSequenceEnded()
 
     if (m_isEndingLayoutCycle)
     {
-        // No measure pass is queued after a cycle, so register the arranged elements here instead of at the start of that pass.
-        RegisterPreparedAndArrangedElementsAsScrollAnchorCandidates();
+        // No measure pass is queued after a cycle, so the passes before it do not count for the elements that a later change prepares.
         m_anchorRegistrationPasses = 0;
     }
 }
