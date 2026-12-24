@@ -140,6 +140,14 @@
 
                     <TextBlock Text="Default InfoBar (should be invisible):" Margin="0,20,0,0"/>
                     <controls:InfoBar AutomationProperties.Name="DefaultInfoBar" />
+
+                    <!-- Only the visual tree refers to this InfoBar. It has no name, because the page would keep a reference to it. -->
+                    <CheckBox x:Name="OpenUnreferencedInfoBarCheckBox" AutomationProperties.Name="OpenUnreferencedInfoBarCheckBox" Content="Open unreferenced InfoBar"/>
+                    <Border x:Name="UnreferencedInfoBarParent">
+                        <controls:InfoBar IsOpen="{Binding IsChecked, ElementName=OpenUnreferencedInfoBarCheckBox}" Title="Unreferenced"/>
+                    </Border>
+                    <Button Content="Collect garbage" Click="CollectGarbage_Click"/>
+                    <Button Content="Close and release InfoBar" Click="CloseAndReleaseInfoBar_Click"/>
                 </StackPanel>
             </Grid>
         </Grid>

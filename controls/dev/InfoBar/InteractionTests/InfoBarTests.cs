@@ -267,18 +267,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
-        // The same, but the closing is the first event of this InfoBar that a client listens to.
+        // The same, but no client has listened to or asked for this InfoBar since it opened.
         [TestMethod]
         public void ClosedAnnouncementIsRaisedWhenAppRemovesInfoBarThatWasOpenBefore()
         {
             using (var setup = new TestSetupHelper("InfoBar Tests"))
             {
                 Check("RemoveInfoBarWhenClosedCheckBox");
-                InputHelper.LeftClick(FindElement.ByName("Page with message"));
+                UIObject pageWithMessage = FindElement.ByName("Page with message");
+                UIObject pageWithoutMessage = FindElement.ByName("Page without message");
+                InputHelper.LeftClick(pageWithMessage);
                 using (var recorder = new AnnouncementAndFocusRecorder())
                 {
-                    InputHelper.LeftClick(FindElement.ByName("Page without message"));
+                    InputHelper.LeftClick(pageWithoutMessage);
                     recorder.WaitForBoth(ClosedAnnouncement, "Page without message");
+                }
+            }
+        }
+
+        // Removing the InfoBar releases the last reference to it, so only the pending announcement can keep it alive.
+        [TestMethod]
+        public void ClosedAnnouncementIsRaisedWhenAppReleasesInfoBar()
+        {
+            using (var setup = new TestSetupHelper("InfoBar Tests"))
+            {
+                UIObject openCheckBox = FindElement.ByName("OpenUnreferencedInfoBarCheckBox");
+                UIObject collectGarbageButton = FindElement.ByName("Collect garbage");
+                UIObject releaseButton = FindElement.ByName("Close and release InfoBar");
+                InputHelper.LeftClick(openCheckBox);
+                InputHelper.LeftClick(collectGarbageButton);
+                using (var recorder = new AnnouncementAndFocusRecorder())
+                {
+                    InputHelper.LeftClick(releaseButton);
+                    recorder.WaitForBoth(ClosedAnnouncement, "Close and release InfoBar");
                 }
             }
         }

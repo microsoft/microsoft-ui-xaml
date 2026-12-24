@@ -247,6 +247,20 @@ namespace MUXControlsTestApp
             }
         }
 
+        // Releases the managed wrapper that the XAML parser created for the unreferenced InfoBar.
+        private void CollectGarbage_Click(object sender, RoutedEventArgs e)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+
+        private void CloseAndReleaseInfoBar_Click(object sender, RoutedEventArgs e)
+        {
+            OpenUnreferencedInfoBarCheckBox.IsChecked = false;
+            UnreferencedInfoBarParent.Child = null;
+        }
+
         public void ClearButtonClick(object sender, object args)
         {
             EventListBox.Items.Clear();

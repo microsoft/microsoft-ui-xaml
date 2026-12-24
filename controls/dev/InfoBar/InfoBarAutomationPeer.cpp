@@ -34,7 +34,9 @@ void InfoBarAutomationPeer::RaiseClosedEvent(winrt::InfoBarSeverity severity, ws
 void InfoBarAutomationPeer::RaiseNotification(winrt::InfoBarSeverity severity, wstring_view const& displayString, wstring_view const& activityId)
 {
     const auto processing = GetProcessingForSeverity(severity);
-    const auto raise = [strongThis = get_strong(), processing, displayString = winrt::hstring{ displayString }, activityId = winrt::hstring{ activityId }]()
+    // The peer holds its InfoBar weakly, and XAML finds the window for the notification through the InfoBar. So keep both
+    // alive: an app can remove the InfoBar and drop its last reference before the notification is raised.
+    const auto raise = [strongThis = get_strong(), infoBar = GetInfoBar(), processing, displayString = winrt::hstring{ displayString }, activityId = winrt::hstring{ activityId }]()
     {
         strongThis->RaiseNotificationEvent(winrt::Automation::Peers::AutomationNotificationKind::Other, processing, displayString, activityId);
     };
