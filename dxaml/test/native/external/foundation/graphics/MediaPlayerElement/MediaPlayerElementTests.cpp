@@ -561,17 +561,23 @@ void MediaPlayerElementTests::PausesMediaPlayerWhenWindowCloses()
 
     TestCleanupWrapper cleanup([&]()
     {
-        if (windowIsOpen)
+        RunOnUIThread([&]()
         {
-            RunOnUIThread([&]()
+            // Detach while the player is alive. Releasing its last reference shuts it down, and after that its session fails
+            // to remove the handler with MF_E_SHUTDOWN.
+            if (playbackStateChangedRegistration.IsAttached())
+            {
+                playbackStateChangedRegistration.Detach();
+            }
+            if (windowIsOpen)
             {
                 window->Close();
                 windowIsOpen = false;
-                window = nullptr;
-                mpe = nullptr;
-                player = nullptr;
-            });
-        }
+            }
+            window = nullptr;
+            mpe = nullptr;
+            player = nullptr;
+        });
     });
 
     RunOnUIThread([&]()
@@ -594,7 +600,7 @@ void MediaPlayerElementTests::PausesMediaPlayerWhenWindowCloses()
         playbackStateChangedRegistration.Attach(
             player->PlaybackSession,
             ref new wf::TypedEventHandler<MediaPlaybackSession^, Platform::Object^>(
-                [&](MediaPlaybackSession^ session, Platform::Object^)
+                [playingEvent, pausedEvent](MediaPlaybackSession^ session, Platform::Object^)
                 {
                     if (session->PlaybackState == MediaPlaybackState::Playing)
                     {
