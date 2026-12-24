@@ -14,7 +14,7 @@
     (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
 <#  } else { #>
     reinterpret_cast<METHODPFN>(static_cast<std::uintptr_t>(<#= offset #>)), // Offset. Cast to METHODPFN to force it into the union.
-<#  }
+<#  } #>
 <# } #>
     <#= AsMethodPointer(Model.RenderDirtyFlagCallbackPointer) #>, // Render changed callback
     <#= GetStorageEnsureString(Model) #>, // Storage ensure method
