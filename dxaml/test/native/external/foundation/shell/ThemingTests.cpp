@@ -68,6 +68,7 @@ public:
         VERIFY_SUCCEEDED(::TrueRoActivateInstance(
             wrl_wrappers::HStringReference(RuntimeClass_Windows_UI_ViewManagement_UISettings).Get(),
             &m_realUISettings));
+        VERIFY_SUCCEEDED(m_realUISettings.As(&m_realUISettings3));
     }
 
     // IUISettings implementation
@@ -97,7 +98,10 @@ public:
         __in EventRegistrationToken iCookie) override { return E_NOTIMPL; }
 
     // IUISettings3 implementation
-    IFACEMETHOD(GetColorValue)(__in awuv::UIColorType desirecColor, __out ABI::Windows::UI::Color *value) override { return E_NOTIMPL; }
+    // Xaml is not the only caller: in WPF hosting mode, WPF's ThemeManager reads the accent colors from UISettings when
+    // a theme message reaches one of its windows, and an error here would take down the host process.
+    IFACEMETHOD(GetColorValue)(__in awuv::UIColorType desiredColor, __out ABI::Windows::UI::Color *value) override
+        { return m_realUISettings3->GetColorValue(desiredColor, value); }
 
     IFACEMETHOD(add_ColorValuesChanged)(
         __in awf::ITypedEventHandler<awuv::UISettings*, IInspectable*> *handler,
@@ -121,6 +125,7 @@ public:
     }
 
     wrl::ComPtr<IUISettings> m_realUISettings;
+    wrl::ComPtr<awuv::IUISettings3> m_realUISettings3;
     static constexpr __int64 Cookie = 0x12345678deadbeef;
     wrl::ComPtr<awf::ITypedEventHandler<awuv::UISettings*, IInspectable*>> m_colorValuesChangedHandler;
 };
