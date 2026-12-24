@@ -270,6 +270,79 @@ _Check_return_ HRESULT CTextBox::OnApplyTemplate()
 //------------------------------------------------------------------------
 //
 //  Synopsis:
+//      Returns true when MinLines or MaxLines should constrain layout
+//      (non-default and neither Height, MinHeight, nor MaxHeight is locally set).
+//
+//------------------------------------------------------------------------
+bool CTextBox::ShouldApplyMinMaxLines() const
+{
+    if (m_minLines == 1 && m_maxLines == INT_MAX)
+    {
+        return false;
+    }
+
+    if (GetBaseValueSource(GetPropertyByIndexInline(KnownPropertyIndex::FrameworkElement_Height)) == BaseValueSourceLocal ||
+        GetBaseValueSource(GetPropertyByIndexInline(KnownPropertyIndex::FrameworkElement_MinHeight)) == BaseValueSourceLocal ||
+        GetBaseValueSource(GetPropertyByIndexInline(KnownPropertyIndex::FrameworkElement_MaxHeight)) == BaseValueSourceLocal)
+    {
+        return false;
+    }
+
+    return true;
+}
+
+_Check_return_ HRESULT CTextBox::OnPropertyChanged(_In_ const PropertyChangedParams& args)
+{
+    IFC_RETURN(CTextBoxBase::OnPropertyChanged(args));
+
+    switch (args.m_pDP->GetIndex())
+    {
+        case KnownPropertyIndex::TextBox_MinLines:
+        case KnownPropertyIndex::TextBox_MaxLines:
+            if (m_pView != nullptr)
+            {
+                InvalidateView();
+            }
+            InvalidateMeasure();
+            break;
+
+        case KnownPropertyIndex::FrameworkElement_Height:
+        case KnownPropertyIndex::FrameworkElement_MinHeight:
+        case KnownPropertyIndex::FrameworkElement_MaxHeight:
+            if ((m_minLines != 1 || m_maxLines != INT_MAX) && m_pView != nullptr)
+            {
+                InvalidateView();
+            }
+            break;
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CTextBox::MeasureOverride(
+    _In_ XSIZEF availableSize,
+    _Out_ XSIZEF& desiredSize
+    )
+{
+    IFC_RETURN(CTextBoxBase::MeasureOverride(availableSize, desiredSize));
+
+    if (ShouldApplyMinMaxLines() && m_maxLines < INT_MAX && _finite(m_cachedMaxViewHeight) && m_pView != nullptr)
+    {
+        IFC_RETURN(m_pView->EnsureLayoutStorage());
+        const XFLOAT chromeHeight = MAX(0.0f, desiredSize.height - m_pView->DesiredSize.height);
+        m_cachedMaxTotalHeight = chromeHeight + m_cachedMaxViewHeight;
+    }
+    else
+    {
+        m_cachedMaxTotalHeight = XFLOAT_INF;
+    }
+
+    return S_OK;
+}
+
+//------------------------------------------------------------------------
+//
+//  Synopsis:
 //      Determines whether the delete button should be visible or not.
 //
 //------------------------------------------------------------------------
@@ -280,6 +353,11 @@ _Check_return_ HRESULT CTextBox::ArrangeOverride(
 {
     CValue value;
     XFLOAT minimumWidthToEnableButton;
+
+    if (ShouldApplyMinMaxLines() && m_maxLines < INT_MAX && _finite(m_cachedMaxTotalHeight))
+    {
+        finalSize.height = MIN(finalSize.height, m_cachedMaxTotalHeight);
+    }
 
     IFC_RETURN(CTextBoxBase::ArrangeOverride(finalSize, newFinalSize));
 
@@ -718,6 +796,24 @@ Cleanup:
     RRETURN(hr);
 }
 
+bool CTextBox::IsStrictlyPositiveInteger(_In_ const CValue& value)
+{
+    if (value.GetType() == valueSigned && value.AsSigned() >= 1)
+    {
+        return true;
+    }
+    else if (value.AsObject())
+    {
+        const CInt32* pInt = nullptr;
+        if (SUCCEEDED(DoPointerCast(pInt, value)) && pInt->m_iValue >= 1)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 //---------------------------------------------------------------------------
 //
 //  Synopsis:
@@ -735,6 +831,13 @@ _Check_return_ HRESULT CTextBox::ValidateSetValueArguments(
         case KnownPropertyIndex::TextBox_SelectionLength:
         case KnownPropertyIndex::TextBox_MaxLength:
             if (!IsPositiveInteger(value))
+            {
+                IFC_RETURN(E_INVALIDARG);
+            }
+            break;
+        case KnownPropertyIndex::TextBox_MinLines:
+        case KnownPropertyIndex::TextBox_MaxLines:
+            if (!IsStrictlyPositiveInteger(value))
             {
                 IFC_RETURN(E_INVALIDARG);
             }

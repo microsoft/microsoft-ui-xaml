@@ -676,6 +676,8 @@ static_assert(sizeof(CTextBox::m_isSpellCheckEnabled) == sizeof(bool), "Incorrec
 static_assert(sizeof(CTextBox::m_bIsTelemetryCollectionEnabled) == sizeof(bool), "Incorrect size for CTextBox::m_bIsTelemetryCollectionEnabled");
 static_assert(sizeof(CTextBox::m_isTextPredictionEnabled) == sizeof(bool), "Incorrect size for CTextBox::m_isTextPredictionEnabled");
 static_assert(sizeof(CTextBox::m_iMaxLength) == sizeof(int32_t), "Incorrect size for CTextBox::m_iMaxLength");
+static_assert(sizeof(CTextBox::m_maxLines) == sizeof(int32_t), "Incorrect size for CTextBox::m_maxLines");
+static_assert(sizeof(CTextBox::m_minLines) == sizeof(int32_t), "Incorrect size for CTextBox::m_minLines");
 static_assert(sizeof(CTextBox::m_preventEditFocusLoss) == sizeof(bool), "Incorrect size for CTextBox::m_preventEditFocusLoss");
 static_assert(sizeof(CTextBox::m_bPreventKeyboardDisplayOnProgrammaticFocus) == sizeof(bool), "Incorrect size for CTextBox::m_bPreventKeyboardDisplayOnProgrammaticFocus");
 static_assert(sizeof(CTextBox::m_strSelectedText) == sizeof(xstring_ptr), "Incorrect size for CTextBox::m_strSelectedText");
@@ -17271,6 +17273,20 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     // Microsoft.UI.Xaml.Controls.TextBox.MaxLength
     {
         (METHODPFN)OFFSET(CTextBox, m_iMaxLength), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.TextBox.MaxLines
+    {
+        (METHODPFN)OFFSET(CTextBox, m_maxLines), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.TextBox.MinLines
+    {
+        (METHODPFN)OFFSET(CTextBox, m_minLines), // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset

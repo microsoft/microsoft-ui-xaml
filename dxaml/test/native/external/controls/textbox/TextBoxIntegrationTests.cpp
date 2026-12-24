@@ -957,4 +957,388 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void TextBoxIntegrationTests::MinLinesMaxLinesDefaultsAndValidation()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::TextBox^ tbDefault = nullptr;
+        xaml_controls::TextBox^ tbMismatch = nullptr;
+        xaml_controls::TextBox^ tbRef4 = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            tbDefault = ref new xaml_controls::TextBox();
+            VERIFY_ARE_EQUAL(1, tbDefault->MinLines);
+            VERIFY_ARE_EQUAL(INT_MAX, tbDefault->MaxLines);
+
+            // DependencyProperty static accessors and metadata defaults.
+            VERIFY_IS_NOT_NULL(xaml_controls::TextBox::MinLinesProperty);
+            VERIFY_IS_NOT_NULL(xaml_controls::TextBox::MaxLinesProperty);
+            VERIFY_ARE_EQUAL(1, safe_cast<int>(tbDefault->GetValue(xaml_controls::TextBox::MinLinesProperty)));
+            VERIFY_ARE_EQUAL(INT_MAX, safe_cast<int>(tbDefault->GetValue(xaml_controls::TextBox::MaxLinesProperty)));
+
+            // Reject values < 1 with E_INVALIDARG and preserve previous value.
+            tbDefault->MinLines = 3;
+            tbDefault->MaxLines = 5;
+            VERIFY_THROWS_SPECIFIC_WINRT(tbDefault->MinLines = 0, Platform::Exception^,
+                [](Platform::Exception^ e) { return e->HResult == E_INVALIDARG; });
+            VERIFY_THROWS_SPECIFIC_WINRT(tbDefault->MinLines = -1, Platform::Exception^,
+                [](Platform::Exception^ e) { return e->HResult == E_INVALIDARG; });
+            VERIFY_THROWS_SPECIFIC_WINRT(tbDefault->MinLines = INT_MIN, Platform::Exception^,
+                [](Platform::Exception^ e) { return e->HResult == E_INVALIDARG; });
+            VERIFY_THROWS_SPECIFIC_WINRT(tbDefault->MaxLines = 0, Platform::Exception^,
+                [](Platform::Exception^ e) { return e->HResult == E_INVALIDARG; });
+            VERIFY_THROWS_SPECIFIC_WINRT(tbDefault->MaxLines = -5, Platform::Exception^,
+                [](Platform::Exception^ e) { return e->HResult == E_INVALIDARG; });
+            VERIFY_THROWS_SPECIFIC_WINRT(tbDefault->SetValue(xaml_controls::TextBox::MinLinesProperty, ref new Platform::Box<int>(0)), Platform::Exception^,
+                [](Platform::Exception^ e) { return e->HResult == E_INVALIDARG; });
+            VERIFY_THROWS_SPECIFIC_WINRT(tbDefault->SetValue(xaml_controls::TextBox::MaxLinesProperty, ref new Platform::Box<int>(-2)), Platform::Exception^,
+                [](Platform::Exception^ e) { return e->HResult == E_INVALIDARG; });
+            VERIFY_ARE_EQUAL(3, tbDefault->MinLines);
+            VERIFY_ARE_EQUAL(5, tbDefault->MaxLines);
+
+            // ClearValue restores defaults.
+            tbDefault->ClearValue(xaml_controls::TextBox::MinLinesProperty);
+            tbDefault->ClearValue(xaml_controls::TextBox::MaxLinesProperty);
+            VERIFY_ARE_EQUAL(1, tbDefault->MinLines);
+            VERIFY_ARE_EQUAL(INT_MAX, tbDefault->MaxLines);
+
+            // MaxLines < MinLines: WinUI GetMinMax convention — MinLines wins without failing layout.
+            auto panel = ref new xaml_controls::StackPanel();
+            tbMismatch = ref new xaml_controls::TextBox();
+            tbMismatch->AcceptsReturn = true;
+            tbMismatch->MinLines = 4;
+            tbMismatch->MaxLines = 2;
+            tbMismatch->Text = L"1\r2\r3\r4\r5\r6";
+
+            tbRef4 = ref new xaml_controls::TextBox();
+            tbRef4->AcceptsReturn = true;
+            tbRef4->MinLines = 4;
+            tbRef4->MaxLines = 4;
+            tbRef4->Text = L"1\r2\r3\r4\r5\r6";
+
+            panel->Children->Append(tbMismatch);
+            panel->Children->Append(tbRef4);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(4, tbMismatch->MinLines);
+            VERIFY_ARE_EQUAL(2, tbMismatch->MaxLines);
+            VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(tbMismatch->ActualHeight - tbRef4->ActualHeight), 1.0);
+        });
+    }
+
+    void TextBoxIntegrationTests::MinLinesGrowsEmptyAndShortTextBox()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::TextBox^ textBox = nullptr;
+        double height1 = 0.0;
+        double height3 = 0.0;
+        double height5 = 0.0;
+
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            textBox = ref new xaml_controls::TextBox();
+            textBox->Width = 250;
+            panel->Children->Append(textBox);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            height1 = textBox->ActualHeight;
+            VERIFY_IS_GREATER_THAN(height1, 0.0);
+            textBox->MinLines = 3;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            height3 = textBox->ActualHeight;
+            VERIFY_IS_GREATER_THAN(height3, height1 + 20.0);
+            textBox->MinLines = 5;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            height5 = textBox->ActualHeight;
+            VERIFY_IS_GREATER_THAN(height5, height3 + 20.0);
+            // Resetting back to 1 restores original single-line height.
+            textBox->MinLines = 1;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(textBox->ActualHeight - height1), 1.0);
+
+            // Setting MinLines=4 then ClearValue also restores original height.
+            textBox->MinLines = 4;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_GREATER_THAN(textBox->ActualHeight, height3);
+            textBox->ClearValue(xaml_controls::TextBox::MinLinesProperty);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, textBox->MinLines);
+            VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(textBox->ActualHeight - height1), 1.0);
+        });
+    }
+
+    void TextBoxIntegrationTests::MaxLinesCapsMultilineAndEnablesVerticalScrolling()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_controls::TextBox^ stretchedTextBox = nullptr;
+        double uncappedHeight = 0.0;
+        double cappedHeight = 0.0;
+
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+
+            textBox = ref new xaml_controls::TextBox();
+            textBox->Width = 220;
+            textBox->AcceptsReturn = true;
+            textBox->TextWrapping = xaml::TextWrapping::Wrap;
+            xaml_controls::ScrollViewer::SetVerticalScrollBarVisibility(textBox, xaml_controls::ScrollBarVisibility::Auto);
+            textBox->Text = L"Line 1\rLine 2\rLine 3\rLine 4\rLine 5\rLine 6\rLine 7\rLine 8";
+
+            auto stretchHost = ref new xaml_controls::Grid();
+            stretchHost->Height = 400;
+            stretchedTextBox = ref new xaml_controls::TextBox();
+            stretchedTextBox->Width = 220;
+            stretchedTextBox->AcceptsReturn = true;
+            stretchedTextBox->MaxLines = 3;
+            stretchedTextBox->Text = L"Line 1\rLine 2\rLine 3\rLine 4\rLine 5\rLine 6";
+            stretchHost->Children->Append(stretchedTextBox);
+
+            panel->Children->Append(textBox);
+            panel->Children->Append(stretchHost);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            uncappedHeight = textBox->ActualHeight;
+            VERIFY_IS_GREATER_THAN(uncappedHeight, 120.0);
+
+            // Stretched TextBox in 400px Grid must still be capped at 3 lines.
+            VERIFY_IS_LESS_THAN(stretchedTextBox->ActualHeight, 110.0);
+
+            textBox->MaxLines = 3;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            cappedHeight = textBox->ActualHeight;
+            VERIFY_IS_LESS_THAN(cappedHeight, uncappedHeight - 40.0);
+            VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(cappedHeight - stretchedTextBox->ActualHeight), 1.0);
+
+            auto scrollViewer = dynamic_cast<xaml_controls::ScrollViewer^>(TreeHelper::GetVisualChildByName(textBox, L"ContentElement"));
+            VERIFY_IS_NOT_NULL(scrollViewer);
+            VERIFY_IS_GREATER_THAN(scrollViewer->ScrollableHeight, 20.0);
+
+            scrollViewer->ChangeView(nullptr, 30.0, nullptr, true);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto scrollViewer = dynamic_cast<xaml_controls::ScrollViewer^>(TreeHelper::GetVisualChildByName(textBox, L"ContentElement"));
+            VERIFY_IS_NOT_NULL(scrollViewer);
+            VERIFY_IS_GREATER_THAN(scrollViewer->VerticalOffset, 0.0);
+
+            // Resetting MaxLines to INT_MAX expands back to full uncapped height.
+            textBox->MaxLines = INT_MAX;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(textBox->ActualHeight - uncappedHeight), 1.0);
+        });
+    }
+
+    void TextBoxIntegrationTests::MinLinesEqualsMaxLinesFixedHeightAndDynamicChanges()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::TextBox^ textBox = nullptr;
+        double fixedEmptyHeight = 0.0;
+        double largerFontHeight = 0.0;
+        double paddedHeight = 0.0;
+
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            textBox = ref new xaml_controls::TextBox();
+            textBox->Width = 240;
+            textBox->AcceptsReturn = true;
+            textBox->TextWrapping = xaml::TextWrapping::Wrap;
+            textBox->MinLines = 3;
+            textBox->MaxLines = 3;
+            panel->Children->Append(textBox);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            fixedEmptyHeight = textBox->ActualHeight;
+            VERIFY_IS_GREATER_THAN(fixedEmptyHeight, 50.0);
+
+            // Adding many lines keeps height fixed at 3 lines.
+            textBox->Text = L"1\r2\r3\r4\r5\r6\r7\r8\r9\r10";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(textBox->ActualHeight - fixedEmptyHeight), 1.0);
+
+            // Increasing FontSize grows height proportionally.
+            textBox->FontSize = 24.0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            largerFontHeight = textBox->ActualHeight;
+            VERIFY_IS_GREATER_THAN(largerFontHeight, fixedEmptyHeight + 25.0);
+
+            // Adding Padding + BorderThickness increases total height by the added chrome.
+            textBox->Padding = xaml::ThicknessHelper::FromLengths(10, 15, 10, 15);
+            textBox->BorderThickness = xaml::ThicknessHelper::FromUniformLength(4);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            paddedHeight = textBox->ActualHeight;
+            VERIFY_IS_GREATER_THAN(paddedHeight, largerFontHeight + 15.0);
+
+            // Adding Header increases total height while preserving 3-line viewport.
+            textBox->Header = L"Notes Header";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_GREATER_THAN(textBox->ActualHeight, paddedHeight + 10.0);
+        });
+    }
+
+    void TextBoxIntegrationTests::MinLinesMaxLinesPrecedenceWithExplicitHeightProperties()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_controls::TextBox^ wrappedTextBox = nullptr;
+        double lineSizedHeight = 0.0;
+
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+
+            textBox = ref new xaml_controls::TextBox();
+            textBox->Width = 240;
+            textBox->AcceptsReturn = true;
+            textBox->MinLines = 4;
+            textBox->MaxLines = 4;
+            textBox->Text = L"1\r2\r3\r4\r5\r6\r7\r8";
+
+            wrappedTextBox = ref new xaml_controls::TextBox();
+            wrappedTextBox->Width = 100;
+            wrappedTextBox->TextWrapping = xaml::TextWrapping::Wrap;
+            wrappedTextBox->MaxLines = 2;
+            wrappedTextBox->Text = L"This is a very long single paragraph of text that will wrap across many lines inside a narrow TextBox.";
+
+            panel->Children->Append(textBox);
+            panel->Children->Append(wrappedTextBox);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            lineSizedHeight = textBox->ActualHeight;
+            VERIFY_IS_GREATER_THAN(lineSizedHeight, 70.0);
+
+            // Wrapped paragraph is capped at 2 lines (shorter than 4-line textBox).
+            VERIFY_IS_LESS_THAN(wrappedTextBox->ActualHeight, lineSizedHeight - 20.0);
+
+            // Explicit Height overrides MinLines/MaxLines.
+            textBox->Height = 160.0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(textBox->ActualHeight - 160.0), 1.0);
+
+            // Clearing Height restores MinLines/MaxLines sizing.
+            textBox->ClearValue(xaml::FrameworkElement::HeightProperty);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(textBox->ActualHeight - lineSizedHeight), 1.0);
+
+            // Explicit MinHeight overrides MinLines/MaxLines.
+            textBox->MinHeight = 180.0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(textBox->ActualHeight, 179.0);
+
+            // Clearing MinHeight restores MinLines/MaxLines sizing.
+            textBox->ClearValue(xaml::FrameworkElement::MinHeightProperty);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(textBox->ActualHeight - lineSizedHeight), 1.0);
+
+            // Explicit MaxHeight overrides MinLines/MaxLines.
+            textBox->MaxHeight = 45.0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_LESS_THAN_OR_EQUAL(textBox->ActualHeight, 46.0);
+
+            // Clearing MaxHeight restores MinLines/MaxLines sizing.
+            textBox->ClearValue(xaml::FrameworkElement::MaxHeightProperty);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(textBox->ActualHeight - lineSizedHeight), 1.0);
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::TextBox

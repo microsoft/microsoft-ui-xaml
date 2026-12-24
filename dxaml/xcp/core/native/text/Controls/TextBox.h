@@ -19,6 +19,13 @@ public:
     xstring_ptr m_strText;
     xstring_ptr m_strSelectedText;
     bool m_isDesktopPopupMenuEnabled;
+    XINT32 m_minLines = 1;
+    XINT32 m_maxLines = INT_MAX;
+
+    XINT32 GetMinLines() const { return m_minLines; }
+    XINT32 GetMaxLines() const { return m_maxLines; }
+    bool ShouldApplyMinMaxLines() const;
+    void SetCachedMaxViewHeight(XFLOAT maxViewHeight) { m_cachedMaxViewHeight = maxViewHeight; }
 
     _Check_return_ static HRESULT Create(
         _Outptr_ CDependencyObject **ppObject,
@@ -53,6 +60,7 @@ public:
     KnownTypeIndex GetTypeIndex() const final;
     _Check_return_ HRESULT OnApplyTemplate() override;
     _Check_return_ HRESULT SetValue(_In_ const SetValueParams& args) final;
+    _Check_return_ HRESULT OnPropertyChanged(_In_ const PropertyChangedParams& args) final;
 
     // TextBoxBase overrides.
     _Check_return_ HRESULT GetAlignment(_Out_ DirectUI::TextAlignment *pAlignment) final;
@@ -78,6 +86,7 @@ public:
 protected:
 
     // CDependencyObject/CUIElement/CFrameworkElement overrides.
+    _Check_return_ HRESULT MeasureOverride(_In_ XSIZEF availableSize, _Out_ XSIZEF& desiredSize) final;
     _Check_return_ HRESULT ArrangeOverride(_In_ XSIZEF finalSize, _Out_ XSIZEF& newFinalSize) final;
     _Check_return_ HRESULT OnCharacterReceived(_In_ CEventArgs* pEventArgs) final;
 
@@ -111,6 +120,8 @@ private:
 
     XINT32 m_iLastSelectionStart = 0;
     XINT32 m_iLastSelectionLength = 0;
+    XFLOAT m_cachedMaxViewHeight = XFLOAT_INF;
+    XFLOAT m_cachedMaxTotalHeight = XFLOAT_INF;
 
     CTextBox(_In_ CCoreServices *pCore);
     ~CTextBox() override;
@@ -123,6 +134,8 @@ private:
         _In_ const CDependencyProperty *pProperty,
         _In_ const CValue& value
         );
+
+    static bool IsStrictlyPositiveInteger(_In_ const CValue& value);
 
     bool CanInvokeDeleteButton();
 

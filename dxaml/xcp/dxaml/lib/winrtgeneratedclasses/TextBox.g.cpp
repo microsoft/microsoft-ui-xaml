@@ -46,6 +46,12 @@ HRESULT DirectUI::TextBoxGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITextBoxPriv2*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_ExperimentalApi>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_HeaderPlacement)) && Feature_HeaderPlacement::IsEnabled())
     {
@@ -277,6 +283,24 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::put_MaxLength(INT value)
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_MaxLength, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::TextBoxGenerated::get_MaxLines(_Out_ INT* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_MaxLines, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::TextBoxGenerated::put_MaxLines(INT value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_MaxLines, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::TextBoxGenerated::get_MinLines(_Out_ INT* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_MinLines, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::TextBoxGenerated::put_MinLines(INT value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_MinLines, value));
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_PlaceholderForeground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
@@ -1498,6 +1522,12 @@ HRESULT DirectUI::TextBoxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITextBoxStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_HeaderPlacement)))
     {
@@ -1655,6 +1685,14 @@ IFACEMETHODIMP DirectUI::TextBoxFactory::get_DescriptionProperty(_Out_ ABI::Micr
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_HeaderPlacement, ppValue));
+}
+IFACEMETHODIMP DirectUI::TextBoxFactory::get_MinLinesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_MinLines, ppValue));
+}
+IFACEMETHODIMP DirectUI::TextBoxFactory::get_MaxLinesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_MaxLines, ppValue));
 }
 
 
