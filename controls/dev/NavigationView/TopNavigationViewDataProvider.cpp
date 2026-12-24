@@ -7,7 +7,6 @@
 #include "SplitDataSourceBase.h"
 #include "TopNavigationViewDataProvider.h"
 #include "NavigationViewItem.h"
-#include "ItemsSourceView.h"
 
 TopNavigationViewDataProvider::TopNavigationViewDataProvider(const ITrackerHandleManager* m_owner)
     :SplitDataSourceT()
@@ -69,9 +68,7 @@ int TopNavigationViewDataProvider::IndexOf(const winrt::IInspectable& value)
 {
     if (auto dataSource = m_dataSource.get())
     {
-        // The source can already have more items than the lists here, or never report new ones. The lists cannot use the index of such an item.
-        const int index = dataSource.IndexOf(value);
-        return index < KnownItemCount() ? index : -1;
+        return dataSource.IndexOf(value);
     }
     return -1;
 }
@@ -92,18 +89,6 @@ int TopNavigationViewDataProvider::Size()
         return static_cast<int>(dataSource.Count());
     }
     return 0;
-}
-
-bool TopNavigationViewDataProvider::HasPendingChange()
-{
-    // Not Size(), because ItemsSourceView updates its count only when it is notified itself.
-    auto const dataSource = m_dataSource.get();
-    return dataSource && winrt::get_self<ItemsSourceView>(dataSource)->GetSizeCore() != KnownItemCount();
-}
-
-int TopNavigationViewDataProvider::KnownItemCount()
-{
-    return RawDataSize();
 }
 
 NavigationViewSplitVectorID TopNavigationViewDataProvider::DefaultVectorIDOnInsert()

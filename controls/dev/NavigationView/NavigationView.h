@@ -134,7 +134,6 @@ private:
     winrt::IInspectable GetChildrenForItemInIndexPath(const winrt::UIElement& firstContainer, const winrt::IndexPath& ip, bool forceRealize = false);
     winrt::UIElement SearchEntireTreeForContainer(const winrt::ItemsRepeater& rootRepeater, const winrt::IInspectable& data);
     winrt::IndexPath SearchEntireTreeForIndexPath(const winrt::ItemsRepeater& rootRepeater, const winrt::IInspectable& data, bool isFooterRepeater);
-    winrt::IndexPath SearchTopNavMenuItemsForIndexPath(const winrt::IInspectable& data);
     winrt::IndexPath SearchEntireTreeForIndexPath(const winrt::NavigationViewItem& parentContainer, const winrt::IInspectable& data, const winrt::IndexPath& ip);
     winrt::IndexPath SearchEntireTreeForIndexPath(const winrt::IInspectable& items, const winrt::IInspectable& data, const winrt::IndexPath& ip);
 
@@ -170,7 +169,6 @@ private:
     // Force realization functions
     winrt::NavigationViewItemBase ResolveContainerForItem(const winrt::IInspectable& item);
     void RecycleContainer(const winrt::UIElement& container);
-    void UseTemporaryContainer(const winrt::IInspectable& item, int index, const std::function<void(const winrt::NavigationViewItem&)>& action);
 
     void OnFlyoutClosing(const winrt::IInspectable& sender, const winrt::FlyoutBaseClosingEventArgs& args);
 
@@ -189,7 +187,6 @@ private:
     void ChangeSelectStatusForItem(winrt::IInspectable const& item, bool selected);
     void UnselectPrevItem(winrt::IInspectable const& prevItem, winrt::IInspectable const& nextItem);
     void CloseTopNavigationViewFlyout();
-    bool IsParentInOpenOverflowMenu(int topLevelIndex);
     void UpdateVisualState(bool useTransitions = false);
     void UpdateVisualStateForOverflowButton();
     void UpdateLeftNavigationOnlyVisualState(bool useTransitions);
@@ -229,9 +226,6 @@ private:
     void HandleTopNavigationMeasureOverrideNormal(const winrt::Windows::Foundation::Size & availableSize);
     void HandleTopNavigationMeasureOverrideOverflow(const winrt::Windows::Foundation::Size & availableSize);
     void SetOverflowButtonVisibility(winrt::Visibility const& visibility);
-    bool IsTopNavRepeaterLayoutInProgress() const;
-    void PromoteOverflowItemToPrimary(winrt::IInspectable const& itemBeingMoved, int selectedOverflowItemIndex, winrt::IInspectable const& previousSelectedItem);
-    void QueueDeferredOverflowPromotion(winrt::IInspectable const& expectedSelectedItem);
     void SelectOverflowItem(winrt::IInspectable const& item, winrt::IndexPath const& ip);
     void SelectandMoveOverflowItem(winrt::IInspectable const& selectedItem, winrt::IndexPath const& selectedIndex, bool closeFlyout);
 
@@ -246,10 +240,11 @@ private:
     void KeepAtLeastOneItemInPrimaryList(std::vector<int>& itemInPrimaryToBeRemoved, bool shouldKeepFirst);
     void UpdateTopNavigationWidthCache();
 
-    int GetTopLevelIndexFromIndexPath(winrt::IndexPath const& ip);
-    int GetTopLevelIndexForItem(winrt::IInspectable const& item);
-    int GetTopLevelIndexForContainer(const winrt::UIElement& container, const winrt::ItemsRepeater& repeater);
     int GetSelectedItemIndex();
+    winrt::IInspectable GetSelectedTopLevelItem();
+    bool IsSelectedItemInOverflowMenu();
+    bool IsSelectedItemInClosedOverflowMenu();
+    void MoveSelectedOverflowItem();
     double GetPaneToggleButtonWidth();
     double GetPaneToggleButtonHeight();
 
@@ -533,7 +528,6 @@ private:
     // Customer select an item from SelectedItem property->ChangeSelection update ListView->LIstView raise OnSelectChange(we want stop here)->change property do do animation again.
     // Customer clicked listview->listview raised OnSelectChange->SelectedItem property changed->ChangeSelection->Undo the selection by SelectedItem(prevItem) (we want it stop here)->ChangeSelection again ->...
     bool m_shouldIgnoreNextSelectionChange{ false };
-    tracker_ref<winrt::NavigationViewItem> m_recyclingOverflowContainer{ this };
     // A flag to track that the selectionchange is caused by selection a item in topnav overflow menu
     bool m_selectionChangeFromOverflowMenu{ false };
     // Flag indicating whether selection change should raise item invoked. This is needed to be able to raise ItemInvoked before SelectionChanged while SelectedItem should point to the clicked item
@@ -543,8 +537,6 @@ private:
     std::optional<winrt::IInspectable> m_itemPendingUnselection;
     // Incremented by every ChangeSelection so an outer call can detect that a reentrant one completed the selection.
     uint32_t m_selectionChangeGeneration{ 0 };
-    // Incremented on top-nav raw data source changes so promotion/lookup can detect mid-callback source mutations.
-    uint32_t m_topDataProviderChangeGeneration{ 0 };
 
     TopNavigationViewLayoutState m_topNavigationMode{ TopNavigationViewLayoutState::Uninitialized };
 
@@ -559,10 +551,9 @@ private:
     bool m_isOpenPaneForInteraction{ false };
 
     bool m_moveTopNavOverflowItemOnFlyoutClose{ false };
-    winrt::IInspectable m_deferredOverflowParentSelectionItem{ nullptr };
-    bool m_isTopNavMeasureInProgress{ false };
-    bool m_isDeferredOverflowPromotionQueued{ false };
-    winrt::IInspectable m_pendingDeferredOverflowPromotionItem{ nullptr };
+
+    // Set while the layout moves an item that was selected in code out of the overflow menu.
+    bool m_isMovingSelectedOverflowItem{ false };
 
     bool m_shouldIgnoreUIASelectionRaiseAsExpandCollapseWillRaise{ false };
 

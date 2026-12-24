@@ -75,9 +75,8 @@ public:
     {
         MUX_ASSERT(preferIndex >= 0);
         MUX_ASSERT(indexInOriginalVector >= 0);
-        // Changing m_vector notifies the repeater, and its callbacks can read the mapping. So update the mapping first, here and below.
-        m_indexesInOriginalVector.insert(m_indexesInOriginalVector.begin()+preferIndex, indexInOriginalVector);
         m_vector.get().InsertAt(preferIndex, value);
+        m_indexesInOriginalVector.insert(m_indexesInOriginalVector.begin()+preferIndex, indexInOriginalVector);
     }
 
     void Replace(int indexInOriginalVector, typename T const& value)
@@ -92,8 +91,8 @@ public:
 
     void Clear()
     {
-        m_indexesInOriginalVector.clear();
         m_vector.get().Clear();
+        m_indexesInOriginalVector.clear();
     }
 
     void RemoveAt(int indexInOriginalVector)
@@ -101,11 +100,8 @@ public:
         MUX_ASSERT(indexInOriginalVector >= 0);        
         const auto index = static_cast<uint32_t>(IndexFromIndexInOriginalVector(indexInOriginalVector));
         MUX_ASSERT(index < m_indexesInOriginalVector.size());
-        if (index < m_indexesInOriginalVector.size())
-        {
-            m_indexesInOriginalVector.erase(m_indexesInOriginalVector.begin() + index);
-        }
         m_vector.get().RemoveAt(index);
+        m_indexesInOriginalVector.erase(m_indexesInOriginalVector.begin() + index);
     }
 
     int IndexOf(const typename T& value)

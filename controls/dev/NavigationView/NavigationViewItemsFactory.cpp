@@ -145,7 +145,7 @@ void NavigationViewItemsFactory::RecycleElementCore(winrt::ElementFactoryRecycle
         bool isSettingsItem = m_settingsItem && m_settingsItem == args.Element();
         
         UnlinkElementFromParent(args);
-        if (args.Element() && m_itemTemplateWrapper && !isSettingsItem)
+        if (m_itemTemplateWrapper && !isSettingsItem)
         {
             m_itemTemplateWrapper.RecycleElement(args);
         }
