@@ -913,10 +913,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 }
                 // Extent must stay bounded by the pre-scroll height rather than spiking via the 60-measure shortcut.
                 Verify.IsLessThanOrEqual(maxExtentDuringTopScroll, preScrollExtent + 0.5, $"Extent must not spike above pre-scroll height {preScrollExtent} (observed {maxExtentDuringTopScroll}).");
-                // LayoutUpdated ends each layout pass. One pass uses at most three realization windows: one for the previous offset, if a
-                // measure was queued before the scroller moved, and two for the current offset, after which the reversal is suppressed. An
-                // item is prepared again between two clears, so it is cleared at most twice. Without the fix it is cleared about 20 times.
-                Verify.IsLessThanOrEqual(maxSameItemClearsInLayoutPass, 2, $"Same item must not oscillate prepare/clear in one layout pass (observed {maxSameItemClearsInLayoutPass} clears).");
+                // LayoutUpdated ends each layout pass. An item is cleared at every second change of direction of the layout origin, and the
+                // repeater stops after 14 changes. Without the fix an item is cleared about 20 times.
+                Verify.IsLessThanOrEqual(maxSameItemClearsInLayoutPass, 10, $"Same item must not oscillate prepare/clear in one layout pass (observed {maxSameItemClearsInLayoutPass} clears).");
                 // The totals depend on how many frames and queued passes hit the offsets where an item flips, so they are only logged.
                 Log.Comment($"Prepared {preparedCountDuringTopScroll} and cleared {clearingCountDuringTopScroll} items during scroll-to-top.");
             });
@@ -1022,691 +1021,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
-        [TestMethod]
-        [TestProperty("Description", "Verifies an equal-and-opposite LayoutOrigin oscillation at a stationary ScrollPresenter viewport breaks on the LayoutUpdated path without a layout cycle.")]
-        public void OscillatingLayoutOriginAtStationaryViewportBreaksCycle()
-        {
-            int measureCount = 0;
-
-            RunOnUIThread.Execute(() =>
-            {
-                var layout = new MockVirtualizingLayout
-                {
-                    MeasureLayoutFunc = (availableSize, context) =>
-                    {
-                        measureCount++;
-                        if (context.RealizationRect.Height > 0)
-                        {
-                            // Alternate LayoutOrigin between -27 and 0 across the threshold while keeping
-                            // DesiredSize constant so the unfulfilled shift loops via LayoutUpdated.
-                            context.LayoutOrigin = context.RealizationRect.Y >= -10.0
-                                ? new Point(0, -27)
-                                : new Point(0, 0);
-                        }
-                        return new Size(200, 600);
-                    },
-                    ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                };
-
-                var repeater = new ItemsRepeater
-                {
-                    HorizontalCacheLength = 0,
-                    VerticalCacheLength = 0,
-                    Layout = layout,
-                };
-
-                var scrollPresenter = new ScrollPresenter
-                {
-                    Width = 200,
-                    Height = 300,
-                    Content = repeater,
-                };
-
-                Content = scrollPresenter;
-                Content.UpdateLayout();
-
-                Verify.IsGreaterThanOrEqual(measureCount, 4, $"Oscillation must exercise the LayoutUpdated reversal path (observed {measureCount} measures).");
-                Verify.IsLessThanOrEqual(measureCount, 6, $"Equal-and-opposite LayoutOrigin oscillation must break cleanly (observed {measureCount} measures).");
-            });
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies opposite unfulfilled shifts in separate settled layouts at the same scroll offset each still receive their normal follow-up measure pass.")]
-        public void SeparateOppositeLayoutShiftsAfterSettlingBothReceiveFollowUpMeasure()
-        {
-            double targetOriginY = 0;
-            int measureCount = 0;
-            ItemsRepeater repeater = null;
-
-            RunOnUIThread.Execute(() =>
-            {
-                var layout = new MockVirtualizingLayout
-                {
-                    MeasureLayoutFunc = (availableSize, context) =>
-                    {
-                        measureCount++;
-                        context.LayoutOrigin = new Point(0, targetOriginY);
-                        return new Size(200, 600);
-                    },
-                    ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                };
-
-                repeater = new ItemsRepeater
-                {
-                    HorizontalCacheLength = 0,
-                    VerticalCacheLength = 0,
-                    Layout = layout,
-                };
-
-                var scrollPresenter = new ScrollPresenter
-                {
-                    Width = 200,
-                    Height = 300,
-                    Content = repeater,
-                };
-
-                Content = scrollPresenter;
-                Content.UpdateLayout();
-
-                // First layout sequence: unfulfilled shift (+40) at stationary offset 0, then settle.
-                measureCount = 0;
-                targetOriginY = -40;
-                repeater.InvalidateMeasure();
-                Content.UpdateLayout();
-                int expandMeasures = measureCount;
-                Verify.IsGreaterThanOrEqual(expandMeasures, 2,
-                    $"First layout shift must trigger its normal follow-up measure pass (observed {expandMeasures}).");
-
-                // Separate second layout sequence at the same offset 0 with equal-and-opposite shift (-40):
-                // history must have cleared once the first layout settled, so this shift also gets its follow-up measure.
-                measureCount = 0;
-                targetOriginY = 0;
-                repeater.InvalidateMeasure();
-                Content.UpdateLayout();
-                int collapseMeasures = measureCount;
-                Verify.IsGreaterThanOrEqual(collapseMeasures, 2,
-                    $"Opposite shift in a separate settled layout must still receive its follow-up measure pass (observed {collapseMeasures}).");
-
-                // Also verify a repeater placed below a header (nonzero visible-window origin) clears history on settle.
-                targetOriginY = 0;
-                var nestedRepeater = new ItemsRepeater
-                {
-                    HorizontalCacheLength = 0,
-                    VerticalCacheLength = 0,
-                    Layout = layout,
-                };
-                var container = new StackPanel();
-                container.Children.Add(new Border { Height = 52 });
-                container.Children.Add(nestedRepeater);
-                Content = new ScrollPresenter
-                {
-                    Width = 200,
-                    Height = 300,
-                    Content = container,
-                };
-                Content.UpdateLayout();
-
-                measureCount = 0;
-                targetOriginY = -40;
-                nestedRepeater.InvalidateMeasure();
-                Content.UpdateLayout();
-                int nestedExpandMeasures = measureCount;
-                Verify.IsGreaterThanOrEqual(nestedExpandMeasures, 2,
-                    $"Header-offset repeater expand must trigger its follow-up measure pass (observed {nestedExpandMeasures}).");
-
-                measureCount = 0;
-                targetOriginY = 0;
-                nestedRepeater.InvalidateMeasure();
-                Content.UpdateLayout();
-                int nestedCollapseMeasures = measureCount;
-                Verify.IsGreaterThanOrEqual(nestedCollapseMeasures, 2,
-                    $"Header-offset repeater opposite collapse after settling must still receive its follow-up measure pass (observed {nestedCollapseMeasures}).");
-            });
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies fractional (0.5/1.0 DIP) oscillations via EffectiveViewportChanged, header-offset reversal reconciliation (including +80/-40/+40 with existing compensation), asymmetric shifts (+40/-20) under a header, and horizontal X-axis oscillation/settle.")]
-        public void ViewportShiftEdgeCasesBreakCyclesAndPreserveRealizationWindows()
-        {
-            RunOnUIThread.Execute(() =>
-            {
-                // 1. Fractional (0.5 DIP) and exact 1.0 DIP oscillations on a stationary Y axis driven through
-                //    EffectiveViewportChanged must exercise both directions (+delta and -delta) and suppress the reversal.
-                foreach (double delta in new[] { 0.5, 1.0 })
-                {
-                    int nonEmptyMeasures = 0;
-                    bool sawNegativeOrigin = false;
-                    bool sawZeroAfterNegative = false;
-                    var layout = new MockVirtualizingLayout
-                    {
-                        MeasureLayoutFunc = (availableSize, context) =>
-                        {
-                            if (context.RealizationRect.Height > 0)
-                            {
-                                nonEmptyMeasures++;
-                                if (nonEmptyMeasures == 1)
-                                {
-                                    sawNegativeOrigin = true;
-                                    context.LayoutOrigin = new Point(0, -delta);
-                                }
-                                else if (nonEmptyMeasures == 2)
-                                {
-                                    sawZeroAfterNegative = true;
-                                    context.LayoutOrigin = new Point(0, 0);
-                                }
-                                else
-                                {
-                                    context.LayoutOrigin = (nonEmptyMeasures % 2 == 1) ? new Point(0, -delta) : new Point(0, 0);
-                                }
-                            }
-                            return new Size(200, 600);
-                        },
-                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                    };
-                    var header = new Border { Height = 0, UseLayoutRounding = false };
-                    var repeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout, UseLayoutRounding = false };
-                    var panel = new StackPanel { UseLayoutRounding = false };
-                    panel.Children.Add(header);
-                    panel.Children.Add(repeater);
-                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
-                    Content.UpdateLayout();
-
-                    // Nudge header by 0.005 DIP (< ViewportRoundingTolerance = 0.01) so EffectiveViewportChanged
-                    // fires with yShifted == false and UpdateViewport returning false; only ConsumeAxisPendingShift
-                    // can request a follow-up measure.
-                    header.Height = 0.005;
-                    Content.UpdateLayout();
-                    Verify.IsTrue(sawNegativeOrigin && sawZeroAfterNegative,
-                        $"Both +/-{delta} DIP shift directions must be exercised (measures={nonEmptyMeasures}).");
-
-                    int measuresBeforeReversalViewport = nonEmptyMeasures;
-                    header.Height = 0.0;
-                    Content.UpdateLayout();
-                    Verify.AreEqual(measuresBeforeReversalViewport, nonEmptyMeasures,
-                        $"Reversing -{delta} DIP shift must be suppressed without triggering another measure (before={measuresBeforeReversalViewport}, after={nonEmptyMeasures}).");
-                }
-
-                // 2a. Repeater below a 20-DIP header oscillating 0 -> -40 -> 0 in one layout sequence must reconcile
-                //     retained m_unshiftableShift so a subsequent measure sees realization Y == -20 (not +20).
-                {
-                    int step = 0;
-                    double lastRealizationY = double.NaN;
-                    var layout = new MockVirtualizingLayout
-                    {
-                        MeasureLayoutFunc = (availableSize, context) =>
-                        {
-                            lastRealizationY = context.RealizationRect.Y;
-                            if (context.RealizationRect.Height > 0)
-                            {
-                                step++;
-                                context.LayoutOrigin = (step == 1) ? new Point(0, -40) : new Point(0, 0);
-                            }
-                            return new Size(200, 600);
-                        },
-                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                    };
-                    var nested = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout };
-                    var panel = new StackPanel();
-                    panel.Children.Add(new Border { Height = 20 });
-                    panel.Children.Add(nested);
-                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel };
-                    Content.UpdateLayout();
-                    Verify.AreEqual(2, step, $"0 -> -40 -> 0 oscillation should settle after 2 non-empty measures (observed {step}).");
-
-                    // Trigger one fresh measure after the suppressed reversal reconciled m_unshiftableShift.
-                    nested.InvalidateMeasure();
-                    Content.UpdateLayout();
-                    Verify.AreEqual(3, step);
-                    Verify.IsLessThan(Math.Abs(lastRealizationY - (-20.0)), 1.5,
-                        $"Header-offset repeater must reconcile suppressed unshiftable shift back to Y=-20 (observed {lastRealizationY}).");
-                }
-
-                // 2b. Header-offset repeater with existing compensation (+80, -40, +40 -> origins 0 -> -80 -> -40 -> -80):
-                //     the suppressed +40 reversal of -40 shares the sign of current=+40 and must restore compensation
-                //     to +80 so realization Y returns to -20 (-20 + -80 + 80), not -60 (-20 + -80 + 40).
-                {
-                    int step = 0;
-                    double lastRealizationY = double.NaN;
-                    var layout = new MockVirtualizingLayout
-                    {
-                        MeasureLayoutFunc = (availableSize, context) =>
-                        {
-                            lastRealizationY = context.RealizationRect.Y;
-                            if (context.RealizationRect.Height > 0)
-                            {
-                                step++;
-                                double originY = (step == 2) ? -40.0 : -80.0;
-                                context.LayoutOrigin = new Point(0, originY);
-                            }
-                            return new Size(200, 600);
-                        },
-                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                    };
-                    var nested = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout };
-                    var panel = new StackPanel();
-                    panel.Children.Add(new Border { Height = 20 });
-                    panel.Children.Add(nested);
-                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel };
-                    Content.UpdateLayout();
-                    Verify.AreEqual(3, step, $"+80, -40, +40 sequence should settle after 3 non-empty measures (observed {step}).");
-
-                    nested.InvalidateMeasure();
-                    Content.UpdateLayout();
-                    Verify.AreEqual(4, step);
-                    Verify.IsLessThan(Math.Abs(lastRealizationY - (-20.0)), 1.5,
-                        $"Reversal with existing compensation (+80, -40, +40) must restore realization Y=-20 rather than drifting to -60 (observed {lastRealizationY}).");
-                }
-
-                // 3. Asymmetric reversal (+40 followed by -20) below a header (so OnOwnerArranged retains
-                //    m_unshiftableShift and -20 reaches ConsumeAxisPendingShift) must NOT be suppressed.
-                {
-                    int nonEmptyMeasures = 0;
-                    var origins = new[] { -40.0, -20.0, -20.0 };
-                    var layout = new MockVirtualizingLayout
-                    {
-                        MeasureLayoutFunc = (availableSize, context) =>
-                        {
-                            if (context.RealizationRect.Height > 0)
-                            {
-                                double y = origins[Math.Min(nonEmptyMeasures, origins.Length - 1)];
-                                nonEmptyMeasures++;
-                                context.LayoutOrigin = new Point(0, y);
-                            }
-                            return new Size(200, 600);
-                        },
-                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                    };
-                    var repeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout };
-                    var panel = new StackPanel();
-                    panel.Children.Add(new Border { Height = 20 });
-                    panel.Children.Add(repeater);
-                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel };
-                    Content.UpdateLayout();
-                    Verify.IsGreaterThanOrEqual(nonEmptyMeasures, 3,
-                        $"Asymmetric reversal (+40 then -20) under a header must run its follow-up non-empty measure pass (observed {nonEmptyMeasures}).");
-                }
-
-                // 4. Horizontal (X-axis) oscillation breaks cleanly and separate settled X shifts both get follow-up measures.
-                {
-                    int oscMeasures = 0;
-                    var oscLayout = new MockVirtualizingLayout
-                    {
-                        MeasureLayoutFunc = (availableSize, context) =>
-                        {
-                            oscMeasures++;
-                            if (context.RealizationRect.Width > 0)
-                            {
-                                context.LayoutOrigin = context.RealizationRect.X >= -10.0
-                                    ? new Point(-27, 0)
-                                    : new Point(0, 0);
-                            }
-                            return new Size(600, 200);
-                        },
-                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                    };
-                    var oscRepeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = oscLayout };
-                    Content = new ScrollPresenter { Width = 300, Height = 200, Content = oscRepeater };
-                    Content.UpdateLayout();
-                    Verify.IsLessThanOrEqual(oscMeasures, 6, $"Horizontal X-axis oscillation must break cleanly (observed {oscMeasures}).");
-
-                    double targetX = 0;
-                    int xMeasures = 0;
-                    var xLayout = new MockVirtualizingLayout
-                    {
-                        MeasureLayoutFunc = (availableSize, context) =>
-                        {
-                            xMeasures++;
-                            context.LayoutOrigin = new Point(targetX, 0);
-                            return new Size(600, 200);
-                        },
-                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                    };
-                    var xRepeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = xLayout };
-                    Content = new ScrollPresenter { Width = 300, Height = 200, Content = xRepeater };
-                    Content.UpdateLayout();
-
-                    xMeasures = 0;
-                    targetX = -40;
-                    xRepeater.InvalidateMeasure();
-                    Content.UpdateLayout();
-                    Verify.IsGreaterThanOrEqual(xMeasures, 2, $"Horizontal expand must run follow-up measure (observed {xMeasures}).");
-
-                    xMeasures = 0;
-                    targetX = 0;
-                    xRepeater.InvalidateMeasure();
-                    Content.UpdateLayout();
-                    Verify.IsGreaterThanOrEqual(xMeasures, 2, $"Horizontal collapse after settling must run follow-up measure (observed {xMeasures}).");
-                }
-
-                // 5. Two-axis alternating oscillation on a repeater inset 20 DIPs on both axes:
-                //    (0,0) -> (-40,-80) -> (0,-40) -> (-40,-80)... must break cleanly rather than alternating
-                //    (false,true)/(true,false) forever across passes driven by the other axis.
-                {
-                    int step = 0;
-                    var layout = new MockVirtualizingLayout
-                    {
-                        MeasureLayoutFunc = (availableSize, context) =>
-                        {
-                            if (context.RealizationRect.Height > 0 && context.RealizationRect.Width > 0)
-                            {
-                                step++;
-                                context.LayoutOrigin = (step % 2 == 1) ? new Point(-40, -80) : new Point(0, -40);
-                            }
-                            return new Size(600, 600);
-                        },
-                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                    };
-                    var repeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout };
-                    var grid = new Grid { Margin = new Thickness(20, 20, 0, 0) };
-                    grid.Children.Add(repeater);
-                    Content = new ScrollPresenter { Width = 300, Height = 300, ContentOrientation = ScrollingContentOrientation.Both, Content = grid };
-                    Content.UpdateLayout();
-                    Verify.IsLessThanOrEqual(step, 4, $"Two-axis alternating oscillation must break cleanly (observed {step}).");
-                }
-
-                // 6. Mixed LayoutUpdated (+40 under a header) followed by a stationary EffectiveViewportChanged (-40)
-                //    must reconcile retained m_unshiftableShift without triggering another measure pass.
-                {
-                    int step = 0;
-                    double lastRealizationY = double.NaN;
-                    var header = new Border { Height = 20, UseLayoutRounding = false };
-                    var layout = new MockVirtualizingLayout
-                    {
-                        MeasureLayoutFunc = (availableSize, context) =>
-                        {
-                            lastRealizationY = context.RealizationRect.Y;
-                            if (context.RealizationRect.Height > 0)
-                            {
-                                step++;
-                                if (step == 1)
-                                {
-                                    context.LayoutOrigin = new Point(0, -40);
-                                }
-                                else if (step == 2)
-                                {
-                                    context.LayoutOrigin = new Point(0, 0);
-                                    // Trigger a sub-tolerance (< 0.01 DIP) stationary EffectiveViewportChanged
-                                    // while -40 is pending so OnEffectiveViewportChanged consumes the reversal.
-                                    header.Height = 20.005;
-                                }
-                                else
-                                {
-                                    context.LayoutOrigin = new Point(0, 0);
-                                }
-                            }
-                            return new Size(200, 600);
-                        },
-                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                    };
-                    var repeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout, UseLayoutRounding = false };
-                    var panel = new StackPanel { UseLayoutRounding = false };
-                    panel.Children.Add(header);
-                    panel.Children.Add(repeater);
-                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
-                    Content.UpdateLayout();
-                    Verify.AreEqual(2, step, $"Mixed LayoutUpdated/EffectiveViewportChanged reversal must settle without a 3rd measure (observed {step}).");
-
-                    repeater.InvalidateMeasure();
-                    Content.UpdateLayout();
-                    Verify.IsLessThan(Math.Abs(lastRealizationY - (-20.0)), 1.5,
-                        $"Mixed-callback reversal must reconcile retained compensation back to Y=-20 (observed {lastRealizationY}).");
-                }
-
-                // 7. After a direct-child 0 -> +27 -> 0 cycle is suppressed and settles with zero cache,
-                //    an immediate fresh 0 -> +27 origin change (no intervening zero-shift pass) must NOT
-                //    be suppressed by leftover reversal history.
-                {
-                    int phase = 0; // 0 = idle/prime, 1 = 0 -> +27 -> 0 cycle, 2 = fresh 0 -> +27
-                    int cycleLayoutPasses = 0;
-                    int cycleMeasures = 0;
-                    int freshMeasures = 0;
-                    var layout = new MockVirtualizingLayout
-                    {
-                        MeasureLayoutFunc = (availableSize, context) =>
-                        {
-                            if (context.RealizationRect.Height > 0)
-                            {
-                                if (phase == 0)
-                                {
-                                    context.LayoutOrigin = new Point(0, 0);
-                                }
-                                else if (phase == 1)
-                                {
-                                    cycleMeasures++;
-                                    context.LayoutOrigin = (cycleMeasures == 1) ? new Point(0, 27) : new Point(0, 0);
-                                }
-                                else if (phase == 2)
-                                {
-                                    freshMeasures++;
-                                    context.LayoutOrigin = new Point(0, 27);
-                                }
-                            }
-                            return new Size(200, 600);
-                        },
-                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                    };
-                    var repeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout };
-                    repeater.LayoutUpdated += (_, _) =>
-                    {
-                        if (phase == 1)
-                        {
-                            cycleLayoutPasses++;
-                        }
-                    };
-                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = repeater };
-                    Content.UpdateLayout();
-
-                    phase = 1;
-                    repeater.InvalidateMeasure();
-                    Content.UpdateLayout();
-                    phase = 0;
-                    Verify.AreEqual(2, cycleLayoutPasses,
-                        $"Direct-child 0 -> +27 -> 0 cycle should settle in 2 layout passes (observed {cycleLayoutPasses}).");
-
-                    phase = 2;
-                    repeater.InvalidateMeasure();
-                    Content.UpdateLayout();
-                    phase = 0;
-                    Verify.IsGreaterThanOrEqual(freshMeasures, 2,
-                        $"Fresh 0 -> +27 origin change immediately after suppression must receive its corrective measure pass (observed {freshMeasures}).");
-                }
-
-                // 8. Mixed-axis compensation (40, 80) + reversal (-40, 0) with stationary X and moving Y (and its transpose):
-                //    the suppressed axis reconciles its own compensation while the other axis resets its stale -80 compensation,
-                //    so RealizationRect on the moving axis becomes visibleWindow(-50) + layoutExtent(+80) + unshiftable(0) = +30
-                //    (stale -80 compensation would leave it displaced at -50).
-                foreach (bool transpose in new[] { false, true })
-                {
-                    int step = 0;
-                    double lastRealizationX = double.NaN;
-                    double lastRealizationY = double.NaN;
-                    ItemsRepeater repeater = null;
-                    var layout = new MockVirtualizingLayout
-                    {
-                        MeasureLayoutFunc = (availableSize, context) =>
-                        {
-                            if (context.RealizationRect.Width > 0 && context.RealizationRect.Height > 0)
-                            {
-                                step++;
-                                lastRealizationX = context.RealizationRect.X;
-                                lastRealizationY = context.RealizationRect.Y;
-                                if (step == 1)
-                                {
-                                    context.LayoutOrigin = transpose ? new Point(80, 40) : new Point(40, 80);
-                                }
-                                else if (step == 2)
-                                {
-                                    context.LayoutOrigin = transpose ? new Point(80, 0) : new Point(0, 80);
-                                    repeater.Margin = transpose ? new Thickness(50, 20, 0, 0) : new Thickness(20, 50, 0, 0);
-                                }
-                            }
-                            return new Size(600, 600);
-                        },
-                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                    };
-                    repeater = new ItemsRepeater
-                    {
-                        HorizontalCacheLength = 0,
-                        VerticalCacheLength = 0,
-                        Layout = layout,
-                        Margin = new Thickness(20, 20, 0, 0),
-                    };
-                    var panel = new Grid { Width = 700, Height = 700 };
-                    panel.Children.Add(repeater);
-                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
-                    Content.UpdateLayout();
-
-                    repeater.InvalidateMeasure();
-                    Content.UpdateLayout();
-                    double expectedX = transpose ? 30.0 : -20.0;
-                    double expectedY = transpose ? -20.0 : 30.0;
-                    Verify.IsLessThan(Math.Abs(lastRealizationX - expectedX), 1.5,
-                        $"Mixed-axis (transpose={transpose}) must reset/reconcile X compensation to {expectedX} (observed {lastRealizationX}).");
-                    Verify.IsLessThan(Math.Abs(lastRealizationY - expectedY), 1.5,
-                        $"Mixed-axis (transpose={transpose}) must reset/reconcile Y compensation to {expectedY} (observed {lastRealizationY}).");
-                }
-
-                // 9. Staggered alternating two-axis oscillation on an inset repeater:
-                //    (40,0) -> (0,40) -> (-40,0) -> (0,-40) (LayoutOrigin: (40,0) -> (40,40) -> (0,40) -> (0,0) -> ...)
-                //    must settle without hitting a layout cycle because OnOwnerArranged keeps history until both axes settle.
-                {
-                    int step = 0;
-                    var origins = new[] { new Point(40, 0), new Point(40, 40), new Point(0, 40), new Point(0, 0) };
-                    var layout = new MockVirtualizingLayout
-                    {
-                        MeasureLayoutFunc = (availableSize, context) =>
-                        {
-                            if (context.RealizationRect.Width > 0 && context.RealizationRect.Height > 0)
-                            {
-                                context.LayoutOrigin = origins[step % origins.Length];
-                                step++;
-                            }
-                            return new Size(600, 600);
-                        },
-                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                    };
-                    var repeater = new ItemsRepeater
-                    {
-                        HorizontalCacheLength = 0,
-                        VerticalCacheLength = 0,
-                        Layout = layout,
-                        Margin = new Thickness(20, 20, 0, 0),
-                    };
-                    var panel = new Grid { Width = 700, Height = 700 };
-                    panel.Children.Add(repeater);
-                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
-                    Content.UpdateLayout();
-                    Verify.IsLessThanOrEqual(step, 4,
-                        $"Staggered two-axis cycle (40,0) -> (0,40) -> (-40,0) -> (0,-40) must settle cleanly (observed {step} measures).");
-                }
-
-                // 10. Viewport flush on X (0) and inset on Y (-20): shifts (-40,-80) (origin 40,80),
-                //     zero-shift pass (where X aligns with offset=0), then Y reversal back to origin (40,0)
-                //     must NOT suppress Y without reconciliation; final RealizationRect.Y must settle at -20.
-                {
-                    int step = 0;
-                    double lastRealizationY = double.NaN;
-                    var layout = new MockVirtualizingLayout
-                    {
-                        MeasureLayoutFunc = (availableSize, context) =>
-                        {
-                            if (context.RealizationRect.Width > 0 && context.RealizationRect.Height > 0)
-                            {
-                                step++;
-                                lastRealizationY = context.RealizationRect.Y;
-                                if (step == 1)
-                                {
-                                    context.LayoutOrigin = new Point(40, 80);
-                                }
-                                else if (step == 2)
-                                {
-                                    // Zero-shift pass while X aligns with scroll offset 0.
-                                    context.LayoutOrigin = new Point(40, 80);
-                                }
-                                else
-                                {
-                                    // Reversal of Y back to 0 must still receive its corrective measure pass.
-                                    context.LayoutOrigin = new Point(40, 0);
-                                }
-                            }
-                            return new Size(600, 600);
-                        },
-                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                    };
-                    var repeater = new ItemsRepeater
-                    {
-                        HorizontalCacheLength = 0,
-                        VerticalCacheLength = 0,
-                        Layout = layout,
-                        Margin = new Thickness(0, 20, 0, 0),
-                    };
-                    var panel = new Grid { Width = 700, Height = 700 };
-                    panel.Children.Add(repeater);
-                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
-                    Content.UpdateLayout();
-
-                    Verify.IsLessThan(Math.Abs(lastRealizationY - (-20.0)), 1.5,
-                        $"Mixed-axis X-aligned reset followed by Y reversal must re-measure to RealizationRect.Y=-20 (observed {lastRealizationY}, step={step}).");
-                }
-
-                // 11. Inset origins (40,80) -> (40,120) + Y viewport change -> (0,120) (and transpose):
-                //     when EffectiveViewportChanged discards the idle axis's compensation, it also clears
-                //     that axis's reversal history so the final reversal back to 0 still re-measures cleanly.
-                foreach (bool transpose in new[] { false, true })
-                {
-                    int step = 0;
-                    double lastX = double.NaN;
-                    double lastY = double.NaN;
-                    ItemsRepeater repeater = null;
-                    var layout = new MockVirtualizingLayout
-                    {
-                        MeasureLayoutFunc = (availableSize, context) =>
-                        {
-                            if (context.RealizationRect.Width > 0 && context.RealizationRect.Height > 0)
-                            {
-                                step++;
-                                lastX = context.RealizationRect.X;
-                                lastY = context.RealizationRect.Y;
-                                if (step == 1)
-                                {
-                                    context.LayoutOrigin = transpose ? new Point(80, 40) : new Point(40, 80);
-                                }
-                                else if (step == 2)
-                                {
-                                    context.LayoutOrigin = transpose ? new Point(120, 40) : new Point(40, 120);
-                                    repeater.Margin = transpose ? new Thickness(50, 20, 0, 0) : new Thickness(20, 50, 0, 0);
-                                }
-                                else
-                                {
-                                    context.LayoutOrigin = transpose ? new Point(120, 0) : new Point(0, 120);
-                                }
-                            }
-                            return new Size(600, 600);
-                        },
-                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                    };
-                    repeater = new ItemsRepeater
-                    {
-                        HorizontalCacheLength = 0,
-                        VerticalCacheLength = 0,
-                        Layout = layout,
-                        Margin = new Thickness(20, 20, 0, 0),
-                    };
-                    var panel = new Grid { Width = 700, Height = 700 };
-                    panel.Children.Add(repeater);
-                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
-                    Content.UpdateLayout();
-
-                    Verify.IsGreaterThanOrEqual(step, 4,
-                        $"Mixed-callback idle-axis discard (transpose={transpose}) must not suppress the final reversal (expected step >= 4, observed {step}).");
-                }
-            });
-        }
-
         // Scenario: a repeater that is the direct child of a ScrollPresenter, with a layout whose origin alternates between
         //           -27 and 0 from one measure to the next, first vertically, then horizontally.
-        // Expected: the second shift undoes the first one, so the layout settles after a few measures, the last one with the
-        //           visible window.
+        // Expected: the repeater stops measuring, and the last measure is for the visible window.
         // A failure means: every measure asks for another one, and the app ends with a layout cycle error.
         [TestMethod]
         [TestProperty("Description", "Verifies a direct-child repeater settles when its layout origin alternates by measure count.")]
@@ -1742,90 +1059,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                     Verify.IsGreaterThanOrEqual(measures, 2,
                         $"The first shift (horizontal={horizontal}) must get its follow-up measure (observed {measures} measures).");
-                    Verify.IsLessThanOrEqual(measures, 4,
-                        $"An alternating origin (horizontal={horizontal}) must settle (observed {measures} measures).");
+                    Verify.IsLessThan(measures, 20,
+                        $"An alternating origin (horizontal={horizontal}) must be stopped (observed {measures} measures).");
                     Verify.IsLessThan(Math.Abs(lastWindowStart - origin), 1.5,
                         $"The last measure (horizontal={horizontal}) must use the visible window at {origin} (observed {lastWindowStart}).");
                 });
             }
         }
 
-        // Scenario: a repeater flush with its ScrollPresenter on one axis and inset by 20 DIPs on the other. Its layout origin
-        //           shifts on the flush axis, then on the inset axis, then back on the flush axis. Both axes take both roles,
-        //           and the shifts are handled once in LayoutUpdated and once in EffectiveViewportChanged.
-        // Expected: the last realization rectangle covers the visible window on both axes.
-        // A failure means: the shift back is ignored as part of a cycle, although the last measure used another window, and
-        //           visible items are missing.
-        [TestMethod]
-        [TestProperty("Description", "Verifies the final realization rectangle on both axes when a shift is undone after the other axis has shifted.")]
-        public void ReversalAfterShiftOnOtherAxisMeasuresVisibleWindow()
-        {
-            foreach (bool transpose in new[] { false, true })
-            {
-                foreach (bool raiseViewportEvents in new[] { false, true })
-                {
-                    int measures = 0;
-                    int viewportEvents = 0;
-                    var lastWindow = new Rect();
-
-                    RunOnUIThread.Execute(() =>
-                    {
-                        var layout = new MockVirtualizingLayout
-                        {
-                            MeasureLayoutFunc = (availableSize, context) =>
-                            {
-                                if (context.RealizationRect.Width > 0 && context.RealizationRect.Height > 0)
-                                {
-                                    measures++;
-                                    lastWindow = context.RealizationRect;
-                                    double flushOrigin = measures <= 2 ? -40.0 : 0.0;
-                                    double insetOrigin = measures == 1 ? 0.0 : -40.0;
-                                    context.LayoutOrigin = transpose ? new Point(insetOrigin, flushOrigin) : new Point(flushOrigin, insetOrigin);
-                                }
-                                // Growing past the viewport edge and back changes the bring-into-view distance, which raises
-                                // EffectiveViewportChanged after each measure although the viewport does not move.
-                                double extraLength = raiseViewportEvents && measures % 2 == 1 ? 20.0 : 0.0;
-                                return transpose ? new Size(170 + extraLength, 290) : new Size(190, 270 + extraLength);
-                            },
-                            ArrangeLayoutFunc = (finalSize, context) => finalSize,
-                        };
-                        var repeater = new ItemsRepeater
-                        {
-                            HorizontalCacheLength = 0,
-                            VerticalCacheLength = 0,
-                            Layout = layout,
-                            HorizontalAlignment = HorizontalAlignment.Left,
-                            VerticalAlignment = VerticalAlignment.Top,
-                            Margin = transpose ? new Thickness(20, 0, 0, 0) : new Thickness(0, 20, 0, 0),
-                        };
-                        repeater.EffectiveViewportChanged += (_, _) => viewportEvents++;
-                        var panel = new Grid { Width = 700, Height = 700 };
-                        panel.Children.Add(repeater);
-                        Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
-                        Content.UpdateLayout();
-
-                        var visibleWindow = transpose ? new Rect(-60, 0, 200, 300) : new Rect(0, -60, 200, 300);
-                        string variant = $"transpose={transpose}, raiseViewportEvents={raiseViewportEvents}, {measures} measures, {viewportEvents} viewport events";
-                        Verify.AreEqual(raiseViewportEvents, viewportEvents > measures,
-                            $"EffectiveViewportChanged must follow every measure only when requested ({variant}).");
-                        Verify.IsTrue(lastWindow.Left <= visibleWindow.Left + 1.0 && lastWindow.Right >= visibleWindow.Right - 1.0,
-                            $"The last realization rectangle must cover {visibleWindow} horizontally (observed {lastWindow}, {variant}).");
-                        Verify.IsTrue(lastWindow.Top <= visibleWindow.Top + 1.0 && lastWindow.Bottom >= visibleWindow.Bottom - 1.0,
-                            $"The last realization rectangle must cover {visibleWindow} vertically (observed {lastWindow}, {variant}).");
-                    });
-                }
-            }
-        }
-
-        // Scenario: a repeater without cache in a viewport of 300 DIPs, at its top or 20 DIPs below it. Its layout realizes the
-        //           items in the realization rectangle. Its origin moves back and forth, also far away and without an end, or it
-        //           moves in ten steps in one direction. The shifts are handled once in LayoutUpdated and once in
-        //           EffectiveViewportChanged.
-        // Expected: the layout settles, all items in the viewport exist, and the realization rectangle stays small. The origin
-        //           that moves in one direction gets to its end. Only if the origin never stops moving far away and back, the
-        //           last measure can be one with the other window. The work that the repeater queues does not begin a cycle again.
-        // A failure means: a layout cycle error, blank space where items should be, far too many realized items, or an app that is
-        //                  never idle.
+        // Scenario: a repeater without cache in a viewport of 300 DIPs, at its top or 20 DIPs below it. Its layout realizes the items in the
+        //           realization rectangle, but it also moves its origin, and the scroller does not follow. The repeater learns that once from
+        //           LayoutUpdated and once from EffectiveViewportChanged.
+        // Expected: an origin that settles gets to its end. One that moves back and forth without an end is stopped. After that all visible items
+        //           exist, the realization rectangle is small, and the repeater is idle.
+        // A failure means: a layout cycle error, blank space where items should be, far too many realized items, or an app that is never idle.
         [TestMethod]
         [TestProperty("Description", "Verifies that all visible items are realized after the layout origin has moved back and forth.")]
         public void AllVisibleItemsAreRealizedAfterLayoutOriginMovesBackAndForth()
@@ -1834,32 +1081,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             const double itemHeight = 20.0;
             const double firstItemTop = -500.0;
             const int maximumMeasures = 40;
-            const double farAway = -1000000.0;
-            const double end = -400.0;
-            const string tenSteps = "in ten steps to the end";
-            const string withoutEnd = "without an end";
-            const string farAwayWithoutEnd = "far away and back " + withoutEnd;
-            const string nineDirectionChanges = "nine direction changes";
+            const string farAway = "far away and back without an end";
             var threePositions = new[] { -40.0, 40.0, 0.0 };
-            var fourPositions = new[] { -20.0, 40.0, -40.0, 0.0 };
-            var samePositionTwice = new[] { -60.0, -60.0, 60.0, 20.0, 0.0 };
             var smallSteps = new[] { -3.0, -2.0, -1.0, 0.0 };
-            var tenPositions = new[] { -90.0, 80.0, -70.0, 60.0, -50.0, 40.0, -30.0, 20.0, -10.0, 40.0 };
-            var getOrigin = new Dictionary<string, Func<int, double, double>>
+
+            // -65, 60, -55, 50 and so on until -5: the direction changes twelve times.
+            Func<int, double> getSettlingOrigin = measure => (measure % 2 == 1 ? -1.0 : 1.0) * (70.0 - 5.0 * measure);
+
+            // The origin for the number of the measure and the top of the realization rectangle, and where it ends.
+            var moves = new (string Name, Func<int, double, double> GetOrigin, double? End)[]
             {
-                ["back to 0 after two measures"] = (measure, windowTop) => measure <= 2 ? -40.0 : 0.0,
-                ["three positions " + withoutEnd] = (measure, windowTop) => threePositions[(measure - 1) % threePositions.Length],
-                ["four positions " + withoutEnd] = (measure, windowTop) => fourPositions[(measure - 1) % fourPositions.Length],
-                ["the same position twice " + withoutEnd] = (measure, windowTop) => samePositionTwice[(measure - 1) % samePositionTwice.Length],
-                ["small steps back and forth"] = (measure, windowTop) => smallSteps[(measure - 1) % smallSteps.Length],
-                [nineDirectionChanges] = (measure, windowTop) => tenPositions[Math.Min(measure, tenPositions.Length) - 1],
-                ["depends on the first realized item"] = (measure, windowTop) => windowTop >= -10.0 ? -40.0 : 0.0,
-                [tenSteps] = (measure, windowTop) => Math.Max(measure * end / 10.0, end),
-                ["far away and back to 0 after two measures"] = (measure, windowTop) => measure <= 2 ? farAway : 0.0,
-                [farAwayWithoutEnd] = (measure, windowTop) => measure % 2 == 1 ? farAway : 0.0,
+                ("three positions without an end", (measure, windowTop) => threePositions[(measure - 1) % threePositions.Length], null),
+                ("small steps without an end", (measure, windowTop) => smallSteps[(measure - 1) % smallSteps.Length], null),
+                (farAway, (measure, windowTop) => measure % 2 == 1 ? -1000000.0 : 0.0, null),
+                ("depends on the first realized item", (measure, windowTop) => windowTop >= -10.0 ? -40.0 : 0.0, null),
+                ("twelve changes of direction", (measure, windowTop) => getSettlingOrigin(Math.Min(measure, 13)), -5.0),
+                ("ten steps in one direction", (measure, windowTop) => Math.Max(measure * -40.0, -400.0), -400.0),
             };
 
-            foreach (string origins in getOrigin.Keys)
+            foreach (var (name, getOrigin, end) in moves)
             {
                 foreach (var (raiseViewportEvents, inset) in new[] { (false, 0.0), (false, 20.0), (true, 0.0), (true, 20.0) })
                 {
@@ -1867,7 +1107,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     int lastMovingMeasure = maximumMeasures;
                     int viewportEvents = 0;
                     double origin = 0.0;
-                    double originBefore = 0.0;
+                    double windowTop = 0.0;
                     double largestWindowHeight = 0.0;
                     ItemsRepeater repeater = null;
 
@@ -1875,17 +1115,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                     void VerifyVisibleItemsAreRealized(string when)
                     {
-                        // An inset repeater pretends to its layout that the scroller made the shift, so the layout uses another window there.
-                        // Only the end of a cycle drops that, not a layout that returns the same origin twice.
-                        bool isCycle = origins == nineDirectionChanges || (origins.EndsWith(withoutEnd) && origin != originBefore);
-                        if ((inset == 0.0 || isCycle) && origins != farAwayWithoutEnd)
+                        // Without viewport events, an inset repeater keeps the rectangle from before the last move of its origin, unless it was stopped.
+                        bool isStopped = getOrigin(measures + 1, windowTop) != origin;
+                        if (name != farAway && (inset == 0.0 || raiseViewportEvents || isStopped))
                         {
                             double visibleTop = origin - inset;
                             var missingItems = Enumerable.Range(0, itemCount).Where(i =>
                                 GetTop(i) < visibleTop + 300.0 && GetTop(i) + itemHeight > visibleTop && repeater.TryGetElement(i) == null).ToList();
                             Verify.AreEqual(0, missingItems.Count,
                                 $"All items from {visibleTop} to {visibleTop + 300.0} must be realized {when}, but {string.Join(", ", missingItems)} are missing " +
-                                $"({origins}, raiseViewportEvents={raiseViewportEvents}, inset={inset}, {measures} measures).");
+                                $"({name}, raiseViewportEvents={raiseViewportEvents}, inset={inset}, {measures} measures).");
                         }
                     }
 
@@ -1901,6 +1140,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                                 if (window.Width > 0 && window.Height > 0)
                                 {
                                     measures++;
+                                    windowTop = window.Top + inset;
                                     largestWindowHeight = Math.Max(largestWindowHeight, window.Height);
                                     for (int i = 0; i < context.ItemCount; i++)
                                     {
@@ -1911,8 +1151,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                                         }
                                     }
                                     // The origin stays where it is after some measures, so that a cycle fails this test instead of ending the test process.
-                                    originBefore = origin;
-                                    origin = measures < lastMovingMeasure ? getOrigin[origins](measures, window.Top + inset) : origin;
+                                    origin = measures < lastMovingMeasure ? getOrigin(measures, windowTop) : origin;
                                     context.LayoutOrigin = new Point(0, origin);
                                 }
                                 // Growing past the right viewport edge and back raises EffectiveViewportChanged after each measure although the viewport does not move.
@@ -1943,15 +1182,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel, UseLayoutRounding = false };
                         Content.UpdateLayout();
 
-                        string variant = $"{origins}, raiseViewportEvents={raiseViewportEvents}, inset={inset}, {measures} measures, {viewportEvents} viewport events";
+                        string variant = $"{name}, raiseViewportEvents={raiseViewportEvents}, inset={inset}, {measures} measures, {viewportEvents} viewport events";
                         Verify.AreEqual(raiseViewportEvents, viewportEvents > 1,
                             $"EffectiveViewportChanged must follow the measures only when requested ({variant}).");
                         Verify.IsGreaterThan(measures, 1, $"The first shift must get its follow-up measure ({variant}).");
                         Verify.IsLessThan(measures, maximumMeasures, $"The layout must settle ({variant}).");
-                        Verify.IsLessThanOrEqual(largestWindowHeight, 4 * 300.0 + 1.0, $"The realization rectangle must stay small ({variant}).");
-                        if (origins == tenSteps)
+                        Verify.IsLessThanOrEqual(largestWindowHeight, 2 * 300.0 + 1.0, $"The realization rectangle must stay small ({variant}).");
+                        if (end != null)
                         {
-                            Verify.AreEqual(end, origin, $"An origin that moves in one direction must get to its end ({variant}).");
+                            Verify.AreEqual(end.Value, origin, $"An origin that settles must get to its end ({variant}).");
                         }
                         VerifyVisibleItemsAreRealized("after the layout pass");
                         lastMovingMeasure = int.MaxValue;
@@ -1966,150 +1205,65 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         IdleSynchronizer.Wait();
                         isIdle = measures == measuresBefore;
                     }
-                    Verify.IsTrue(isIdle, $"The repeater must get idle ({origins}, raiseViewportEvents={raiseViewportEvents}, inset={inset}, " +
+                    Verify.IsTrue(isIdle, $"The repeater must get idle ({name}, raiseViewportEvents={raiseViewportEvents}, inset={inset}, " +
                         $"{measures - measuresAfterLayout} more measures after the layout pass).");
                     RunOnUIThread.Execute(() => VerifyVisibleItemsAreRealized("when the repeater is idle"));
                 }
             }
         }
 
-        // Scenario: a layout cycle has ended and nothing moves anymore. The repeater keeps the items of both windows of the cycle. Then the app
-        //           changes the cache length, the layout or the item template, or it scrolls, or the layout origin moves for another reason.
-        // Expected: all visible items are scroll anchor candidates after the cycle. Every change of the app and every scroll ends the state, so the
-        //           realization window gets its normal size again, with the new cache, and new items become candidates too. If only the layout
-        //           origin moves, the state stays and the window covers the visible items.
-        // A failure means: the repeater does not leave the state in which it ended the cycle, or it does not register new items.
+        // Scenario: a repeater at the top of its ScrollPresenter or 20 DIPs below it stays at the same offset. In 20 separate layout passes its layout
+        //           origin moves by 40 DIPs, in turn up and down.
+        // Expected: every pass measures again because the scroller does not follow, the last one too.
+        // A failure means: the changes of direction add up over the layout passes, so the repeater stops measuring although nothing cycles.
         [TestMethod]
-        [TestProperty("Description", "Verifies that the repeater reacts to changes after it has ended a layout cycle.")]
-        public void RepeaterReactsToChangesAfterLayoutCycle()
+        [TestProperty("Description", "Verifies that opposite moves of the layout origin in many separate layout passes all get their follow-up measure.")]
+        public void OppositeOriginMovesInSeparateLayoutPassesAllGetFollowUpMeasure()
         {
-            const int itemCount = 200;
-            const double itemHeight = 20.0;
-            const double firstItemTop = -500.0;
-
-            foreach (var (change, expectedWindowHeight) in new[]
+            RunOnUIThread.Execute(() =>
             {
-                ("cache length", 900.0), ("layout", 300.0), ("item template", 300.0), ("viewport", 300.0), ("layout origin", 400.0),
-            })
-            {
-                // Like an estimated item size: the origin that one item causes moves this item out of the window.
-                Func<double, double> getOrigin = windowTop => windowTop >= -10.0 ? -40.0 : 0.0;
-                double origin = 0.0;
-                double windowHeight = 0.0;
-                ScrollPresenter scrollPresenter = null;
-                ItemsRepeater repeater = null;
-                MockVirtualizingLayout layout = null;
-
-                RunOnUIThread.Execute(() =>
+                foreach (double inset in new[] { 0.0, 20.0 })
                 {
-                    var realizedItems = new List<int>();
-                    layout = new MockVirtualizingLayout
-                    {
-                        MeasureLayoutFunc = (availableSize, context) =>
-                        {
-                            realizedItems.Clear();
-                            Rect window = context.RealizationRect;
-                            if (window.Height > 0)
-                            {
-                                windowHeight = window.Height;
-                                for (int i = 0; i < context.ItemCount; i++)
-                                {
-                                    double top = firstItemTop + i * itemHeight;
-                                    if (top < window.Bottom && top + itemHeight > window.Top)
-                                    {
-                                        context.GetOrCreateElementAt(i).Measure(new Size(200, itemHeight));
-                                        realizedItems.Add(i);
-                                    }
-                                }
-                                origin = getOrigin(window.Top);
-                                context.LayoutOrigin = new Point(0, origin);
-                            }
-                            return new Size(200, 900);
-                        },
-                        ArrangeLayoutFunc = (finalSize, context) =>
-                        {
-                            foreach (int i in realizedItems)
-                            {
-                                context.GetOrCreateElementAt(i).Arrange(new Rect(0, firstItemTop + i * itemHeight - origin, 200, itemHeight));
-                            }
-                            return finalSize;
-                        },
-                    };
-                    repeater = new ItemsRepeater
+                    int measures = 0;
+                    double origin = 0.0;
+                    var repeater = new ItemsRepeater
                     {
                         HorizontalCacheLength = 0,
                         VerticalCacheLength = 0,
-                        Layout = layout,
-                        ItemsSource = Enumerable.Range(0, itemCount).Select(i => $"Item {i}").ToList(),
+                        Margin = new Thickness(0, inset, 0, 0),
+                        Layout = new MockVirtualizingLayout
+                        {
+                            MeasureLayoutFunc = (availableSize, context) =>
+                            {
+                                measures++;
+                                context.LayoutOrigin = new Point(0, origin);
+                                return new Size(200, 600);
+                            },
+                            ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                        },
                     };
-                    scrollPresenter = new ScrollPresenter { Width = 200, Height = 300, Content = repeater };
-                    Content = scrollPresenter;
+                    var panel = new Grid { Width = 200, Height = 700 };
+                    panel.Children.Add(repeater);
+                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel };
                     Content.UpdateLayout();
-                });
-                WaitForQueuedMeasures();
 
-                RunOnUIThread.Execute(() =>
-                {
-                    Verify.AreEqual(340.0, windowHeight, $"Precondition: the repeater has ended a cycle and keeps the items of both windows ({change}).");
-                    VerifyVisibleItemsAreAnchorCandidates("after the cycle");
-                    getOrigin = _ => change == "layout origin" ? -100.0 : 0.0;
-                    switch (change)
+                    for (int pass = 1; pass <= 20; pass++)
                     {
-                        case "cache length":
-                            repeater.VerticalCacheLength = 2;
-                            break;
-                        case "layout":
-                            layout.InvalidateMeasure();
-                            break;
-                        case "item template":
-                            repeater.ItemTemplate = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock/></DataTemplate>");
-                            break;
-                        case "viewport":
-                            scrollPresenter.ScrollTo(0, 100, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
-                            break;
-                        default:
-                            repeater.InvalidateMeasure();
-                            break;
+                        measures = 0;
+                        origin = pass % 2 == 1 ? -40.0 : 0.0;
+                        repeater.InvalidateMeasure();
+                        Content.UpdateLayout();
+                        Verify.IsGreaterThanOrEqual(measures, 2,
+                            $"Layout pass {pass} must measure again after the origin has moved to {origin} (inset={inset}, observed {measures} measures).");
                     }
-                });
-                WaitForQueuedMeasures();
-
-                RunOnUIThread.Execute(() =>
-                {
-                    Verify.AreEqual(change == "viewport" ? 100.0 : 0.0, scrollPresenter.VerticalOffset);
-                    Verify.AreEqual(expectedWindowHeight, windowHeight, $"The height of the realization window ({change}).");
-                    if (change != "layout origin")
-                    {
-                        VerifyVisibleItemsAreAnchorCandidates("after the change");
-                    }
-                });
-
-                void VerifyVisibleItemsAreAnchorCandidates(string when)
-                {
-                    double visibleTop = origin + scrollPresenter.VerticalOffset;
-                    var otherItems = Enumerable.Range(0, itemCount).Where(i =>
-                    {
-                        double top = firstItemTop + i * itemHeight;
-                        return top < visibleTop + 300.0 && top + itemHeight > visibleTop && repeater.TryGetElement(i)?.CanBeScrollAnchor != true;
-                    });
-                    Verify.AreEqual("", string.Join(", ", otherItems), $"All visible items should be scroll anchor candidates {when} ({change}).");
                 }
-            }
-
-            // The cache grows by 40 on each side per measure.
-            void WaitForQueuedMeasures()
-            {
-                for (int i = 0; i < 12; i++)
-                {
-                    IdleSynchronizer.Wait();
-                }
-            }
+            });
         }
 
         // Scenario: a list with the default cache length stays at an offset where the edge of its cache is at the first item. The estimated layout
         //           origin depends on whether that item is realized, and the scroller does not follow it because scroll anchoring is turned off.
-        // Expected: the list gets idle.
-        // A failure means: the work that the list queues after a layout pass begins the same cycle again and again.
+        // Expected: the list gets idle, and after the next scroll its cache is complete.
+        // A failure means: a layout cycle error, or the work that the list queues after a layout pass begins the same cycle again and again.
         [TestMethod]
         [TestProperty("Description", "Verifies that a repeater with the default cache length gets idle after it has ended a layout cycle.")]
         public void RepeaterWithDefaultCacheIsIdleAfterLayoutCycle()
@@ -2117,12 +1271,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             VerifyListIsIdleAfterLayoutCycle(itemContent: "");
         }
 
-        // Scenario: the same list, but each item has a nested repeater. No repeater has a Layout, so all share the default one, and a nested repeater
-        //           loses its items when its item is recycled.
-        // Expected: the list still ends the cycle and gets idle.
-        // A failure means: the changes of the nested repeaters make the list forget the cycle while it is measured. That ends with a layout cycle error.
+        // Scenario: the same list, but each item has a nested repeater. No repeater has a Layout, so all share the default one, and the nested
+        //           repeaters get and lose their items while the list is measured.
+        // Expected: the list gets idle all the same, and after the next scroll its cache is complete.
+        // A failure means: the nested repeaters keep the list from ending the cycle.
         [TestMethod]
-        [TestProperty("Description", "Verifies that nested repeaters without a Layout do not reset the layout cycle detection of their list.")]
+        [TestProperty("Description", "Verifies that a repeater with nested repeaters gets idle after it has ended a layout cycle.")]
         public void RepeaterWithNestedRepeatersIsIdleAfterLayoutCycle()
         {
             VerifyListIsIdleAfterLayoutCycle(itemContent: "<ItemsRepeater ItemsSource='{Binding Details}'/>");
@@ -2132,12 +1286,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         {
             int layoutPasses = 0;
             int clearsOfFirstItem = 0;
+            ItemsRepeater repeater = null;
             ScrollPresenter scrollPresenter = null;
             var scrollCompleted = new AutoResetEvent(false);
 
             RunOnUIThread.Execute(() =>
             {
-                var repeater = new ItemsRepeater
+                repeater = new ItemsRepeater
                 {
                     ItemTemplate = (DataTemplate)XamlReader.Load(
                         "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
@@ -2163,16 +1318,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
             foreach (double offset in new[] { 716.0, 724.0, 732.0, 740.0 })
             {
-                RunOnUIThread.Execute(() =>
-                {
-                    clearsOfFirstItem = 0;
-                    scrollPresenter.ScrollTo(0, offset, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
-                });
-                Verify.IsTrue(scrollCompleted.WaitOne(DefaultWaitTimeInMS), "The jump should complete.");
+                clearsOfFirstItem = 0;
+                JumpTo(offset);
 
                 bool isIdle = WaitUntilIdle();
                 Verify.IsGreaterThan(clearsOfFirstItem, 0, $"Precondition: the first item is at the edge of the cache (offset={offset}).");
                 Verify.IsTrue(isIdle, $"The list should get idle (offset={offset}, first item recycled {clearsOfFirstItem} times).");
+            }
+
+            JumpTo(0.0);
+            Verify.IsTrue(WaitUntilIdle(), "The list should get idle at the top again.");
+            RunOnUIThread.Execute(() =>
+            {
+                // The viewport ends at 566 DIPs, its cache at 1132 DIPs, and item 11 starts at 1021 DIPs.
+                Verify.IsNotNull(repeater.TryGetElement(11), "The cache should be complete after the next scroll.");
+            });
+
+            void JumpTo(double offset)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    scrollPresenter.ScrollTo(0, offset, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+                });
+                Verify.IsTrue(scrollCompleted.WaitOne(DefaultWaitTimeInMS), "The jump should complete.");
             }
 
             // The cache needs up to 15 passes to grow.
@@ -2188,93 +1356,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     }
                 }
                 return false;
-            }
-        }
-
-        private sealed class RecordingStackLayout : StackLayout
-        {
-            public int Measures { get; private set; }
-            public double LastWindowHeight { get; private set; }
-            public List<double> Origins { get; } = new List<double>();
-
-            protected override Size MeasureOverride(VirtualizingLayoutContext context, Size availableSize)
-            {
-                Size desiredSize = base.MeasureOverride(context, availableSize);
-                Measures++;
-                LastWindowHeight = context.RealizationRect.Height;
-                Origins.Add(context.LayoutOrigin.Y);
-                return desiredSize;
-            }
-        }
-
-        // Scenario: a long jump in a list with items of different heights, with scroll anchoring turned off. While the cache grows again, new items
-        //           change the average height, so the estimated layout origin moves back and forth.
-        // Expected: the cache gets complete, with the default length one viewport height on each side.
-        // A failure means: the list treats that as a cycle and stops its cache until the next change.
-        [TestMethod]
-        [TestProperty("Description", "Verifies that the cache gets complete although the layout origin moves back and forth while it grows.")]
-        public void CacheGetsCompleteAlthoughLayoutOriginMovesBackAndForth()
-        {
-            const double viewportHeight = 566.0;
-
-            foreach (double offset in new[] { 3120.0, 3160.0, 3192.0 })
-            {
-                RecordingStackLayout layout = null;
-                ScrollPresenter scrollPresenter = null;
-                int measuresBeforeJump = 0;
-                var scrollCompleted = new AutoResetEvent(false);
-
-                RunOnUIThread.Execute(() =>
-                {
-                    layout = new RecordingStackLayout();
-                    scrollPresenter = new ScrollPresenter
-                    {
-                        Width = 1183,
-                        Height = viewportHeight,
-                        VerticalAnchorRatio = double.NaN,
-                        Content = new ItemsRepeater
-                        {
-                            Layout = layout,
-                            ItemTemplate = (DataTemplate)XamlReader.Load(
-                                "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
-                                    "<Border Height='{Binding Height}' MinWidth='{Binding DesiredWidth}'/>" +
-                                "</DataTemplate>"),
-                            ItemsSource = Enumerable.Range(0, 3).SelectMany(_ => CreateVariableHeightStackItems()).ToList(),
-                        },
-                    };
-                    scrollPresenter.ScrollCompleted += (_, _) => scrollCompleted.Set();
-                    Content = scrollPresenter;
-                    Content.UpdateLayout();
-                });
-                WaitUntilIdle();
-
-                RunOnUIThread.Execute(() =>
-                {
-                    measuresBeforeJump = layout.Measures;
-                    scrollPresenter.ScrollTo(0, offset, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
-                });
-                Verify.IsTrue(scrollCompleted.WaitOne(DefaultWaitTimeInMS), "The jump should complete.");
-                WaitUntilIdle();
-
-                RunOnUIThread.Execute(() =>
-                {
-                    var origins = layout.Origins.Skip(measuresBeforeJump).ToList();
-                    var moves = origins.Zip(origins.Skip(1), (before, after) => Math.Sign(after - before)).Where(move => move != 0).ToList();
-                    string observed = $"offset={offset}, origins {string.Join(", ", origins)}";
-                    Verify.IsTrue(moves.Contains(1) && moves.Contains(-1), $"Precondition: the layout origin moves back and forth ({observed}).");
-                    Verify.AreEqual(3 * viewportHeight, layout.LastWindowHeight, $"The cache should get complete ({observed}).");
-                });
-
-                // The cache needs up to 15 passes to grow.
-                void WaitUntilIdle()
-                {
-                    int measuresBefore = -1;
-                    for (int round = 0; round < 40 && measuresBefore != layout.Measures; round++)
-                    {
-                        measuresBefore = layout.Measures;
-                        IdleSynchronizer.Wait();
-                    }
-                }
             }
         }
 

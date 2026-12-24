@@ -532,7 +532,6 @@ void ItemsRepeater::OnDataSourcePropertyChanged(const winrt::ItemsSourceView& ol
         throw winrt::hresult_error(E_FAIL, L"Cannot set ItemsSourceView during layout.");
     }
 
-    m_viewportManager.ResetLastUnfulfilledViewportShift();
     EnsureDefaultLayoutState();
 
     if (m_itemsSourceViewChanged)
@@ -701,7 +700,6 @@ void ItemsRepeater::OnItemTemplateChanged(const winrt::IElementFactory& oldValue
         throw winrt::hresult_invalid_argument(L"ItemTemplate");
     }
 
-    m_viewportManager.ResetLastUnfulfilledViewportShift();
     InvalidateMeasure();
 }
 
@@ -803,8 +801,6 @@ void ItemsRepeater::OnItemsSourceViewChanged(const winrt::IInspectable& sender, 
         throw winrt::hresult_error(E_FAIL, L"Changes in the data source are not allowed during another change in the data source.");
     }
 
-    m_viewportManager.ResetLastUnfulfilledViewportShift();
-
     m_processingItemsSourceChange.set(args);
     auto processingChange = gsl::finally([this]()
         {
@@ -865,12 +861,6 @@ void ItemsRepeater::InvalidateMeasureForLayout(winrt::Layout const&, winrt::IIns
         m_layoutRoundFactor = 0.0;
     }
 
-    // Several repeaters can share a layout, and all without a Layout share the default one. So this can also be a nested repeater that gets
-    // other items while this one is measured. That belongs to the current layout sequence, so keep the state of the cycle detection then.
-    if (!m_isLayoutInProgress)
-    {
-        m_viewportManager.ResetLastUnfulfilledViewportShift();
-    }
     InvalidateMeasure();
 }
 
