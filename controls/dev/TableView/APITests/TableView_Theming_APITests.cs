@@ -1929,6 +1929,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // The row states change HighContrastAdjustment, an inherited property, which makes the cell text lay out again.
         private void VerifySelectableCellTextStaysVisibleWhenRowStateChanges(bool selectWord)
         {
+            // High Contrast can draw the letters in the system text color, so red pixels don't show whether they are visible.
+            if (new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
+            {
+                Log.Result(TestResult.Skipped, "High Contrast can change the red text color that this test counts.");
+                return;
+            }
+
             TableView tableView = null;
             TableViewRow row = null;
             TextBlock text = null;

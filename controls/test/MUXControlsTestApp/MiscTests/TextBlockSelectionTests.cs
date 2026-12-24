@@ -14,6 +14,7 @@ using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 
+using WEX.Logging.Interop;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 
@@ -42,6 +43,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         private void VerifyTextStaysVisibleWhenInheritedPropertyChanges(bool selectWord)
         {
+            if (SkipInHighContrast())
+            {
+                return;
+            }
+
             var (parent, text) = LoadFocusedTextBlock();
 
             if (selectWord)
@@ -71,6 +77,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void FocusedTextWrapsWhenItBecomesNarrower()
         {
+            if (SkipInHighContrast())
+            {
+                return;
+            }
+
             var (parent, text) = LoadFocusedTextBlock();
             double lineHeight = 0;
 
@@ -91,6 +102,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsGreaterThan(text.ActualHeight, lineHeight * 1.5, "Precondition: the text needs more than one line in the end.");
             });
             Verify.IsGreaterThan(CountRedPixels(text, lineHeight), 0, "The text must be drawn on the lines below the first one after it became narrower.");
+        }
+
+        // High Contrast can draw the letters in the system text color, so red pixels don't show whether they are visible.
+        private static bool SkipInHighContrast()
+        {
+            if (!new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
+            {
+                return false;
+            }
+
+            Log.Result(TestResult.Skipped, "High Contrast can change the red text color that this test counts.");
+            return true;
         }
 
         private (Border parent, TextBlock text) LoadFocusedTextBlock()
