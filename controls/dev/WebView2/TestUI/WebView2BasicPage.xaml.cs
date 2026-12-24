@@ -1368,6 +1368,76 @@ namespace MUXControlsTestApp
             }
         }
 
+        // Navigation completes before the page is on screen. This waits until XAML has submitted a frame with the WebView2 in its
+        // current place, and Chromium has produced a frame of the page. All waits share a deadline that is shorter than MITA's
+        // 10s waiter, and any failure goes to the logger, so the test never gets "Passed []" without a frame.
+        private static async Task WaitForWebViewFrame(WebView2 webview, TestList selectedTest, ResultsLogger logger)
+        {
+            using (var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(6)))
+            {
+                try
+                {
+                    await WaitForXamlFrame(cts.Token);
+
+                    var coreWebView2 = webview.CoreWebView2;
+                    logger.Verify(coreWebView2 != null, $"Test {selectedTest}: CoreWebView2 was null.");
+                    if (coreWebView2 != null)
+                    {
+                        string evalResult = await coreWebView2.CallDevToolsProtocolMethodAsync(
+                            "Runtime.evaluate",
+                            "{\"expression\":\"new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))\",\"awaitPromise\":true,\"returnByValue\":true}")
+                            .AsTask(cts.Token);
+                        logger.Verify(
+                            !evalResult.Contains("exceptionDetails"),
+                            $"Test {selectedTest}: Runtime.evaluate failed: {evalResult}");
+
+                        using (var previewStream = new Windows.Storage.Streams.InMemoryRandomAccessStream())
+                        {
+                            await coreWebView2.CapturePreviewAsync(
+                                CoreWebView2CapturePreviewImageFormat.Png,
+                                previewStream).AsTask(cts.Token);
+                        }
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    logger.LogError($"Test {selectedTest}: Timed out waiting for a WebView2 frame.");
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError($"Test {selectedTest}: Unexpected exception while waiting for a WebView2 frame: {ex}");
+                }
+            }
+        }
+
+        // Rendering is raised at the start of every frame, also when nothing changed. So when it is raised the second time, the
+        // frame that followed the first one has been submitted.
+        private static async Task WaitForXamlFrame(System.Threading.CancellationToken cancellationToken)
+        {
+            var frameSubmitted = new TaskCompletionSource<bool>();
+            int renderingCount = 0;
+            EventHandler<object> renderingHandler = (s, e) =>
+            {
+                if (++renderingCount == 2)
+                {
+                    frameSubmitted.TrySetResult(true);
+                }
+            };
+
+            CompositionTarget.Rendering += renderingHandler;
+            try
+            {
+                using (cancellationToken.Register(() => frameSubmitted.TrySetCanceled(cancellationToken)))
+                {
+                    await frameSubmitted.Task;
+                }
+            }
+            finally
+            {
+                CompositionTarget.Rendering -= renderingHandler;
+            }
+        }
+
         // Apply appropriate verification based on test ID 
         async public void CompleteCurrentTest(object sender, RoutedEventArgs args)
         {
@@ -1378,6 +1448,14 @@ namespace MUXControlsTestApp
 
                 switch (selectedTest)
                 {
+
+                    case TestList.BasicRenderingTest:
+                        {
+                            // The test checks the pixels of the page next.
+                            await WaitForWebViewFrame(MyWebView2, selectedTest, logger);
+                        }
+                        break;
+
 
                     case TestList.NavigationHttpErrorTest:
                         {
@@ -1814,6 +1892,10 @@ namespace MUXControlsTestApp
 
                             // Put the Webview inside a new border in WebView2Collection
                             MoveWebViewControl("MyWebView2", MyWebView2);
+
+                            // The test checks the pixels at the new position next.
+                            MyWebView2.UpdateLayout();
+                            await WaitForWebViewFrame(MyWebView2, selectedTest, logger);
                         }
                         break;
 
@@ -2003,71 +2085,15 @@ namespace MUXControlsTestApp
 
                     case TestList.ScaledTouchTest:
                         {
-                            // Wait for XAML to commit the RenderTransform and for Chromium to paint and present
-                            // a post-load compositor frame before the test injects its single scaled touch tap.
-                            // Bound all awaits to a single deadline shorter than MITA's 10s waiter and catch
-                            // exceptions so ResultsLogger records any failure instead of emitting "Passed []".
-                            EventHandler<RenderedEventArgs> renderedHandler = null;
-                            using (var readyCts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(6)))
-                            {
-                                try
-                                {
-                                    var renderedTcs = new TaskCompletionSource<bool>();
-                                    renderedHandler = (s, e) =>
-                                    {
-                                        CompositionTarget.Rendered -= renderedHandler;
-                                        renderedTcs.TrySetResult(true);
-                                    };
-                                    CompositionTarget.Rendered += renderedHandler;
+                            MyWebView2.RenderTransformOrigin = new Windows.Foundation.Point(0, 0);
+                            var scaleTransform = new ScaleTransform { ScaleX = 1.2, ScaleY = 1.2 };
+                            TransformGroup transformGroup = new TransformGroup();
+                            transformGroup.Children.Add(scaleTransform);
+                            MyWebView2.RenderTransform = transformGroup;
+                            MyWebView2.UpdateLayout();
 
-                                    MyWebView2.RenderTransformOrigin = new Windows.Foundation.Point(0, 0);
-                                    var scaleTransform = new ScaleTransform { ScaleX = 1.2, ScaleY = 1.2 };
-                                    TransformGroup transformGroup = new TransformGroup();
-                                    transformGroup.Children.Add(scaleTransform);
-                                    MyWebView2.RenderTransform = transformGroup;
-                                    MyWebView2.UpdateLayout();
-
-                                    using (readyCts.Token.Register(() => renderedTcs.TrySetCanceled(readyCts.Token)))
-                                    {
-                                        await renderedTcs.Task;
-                                    }
-
-                                    var coreWebView2 = MyWebView2.CoreWebView2;
-                                    logger.Verify(coreWebView2 != null, $"Test {selectedTest}: CoreWebView2 was null.");
-                                    if (coreWebView2 != null)
-                                    {
-                                        string evalResult = await coreWebView2.CallDevToolsProtocolMethodAsync(
-                                            "Runtime.evaluate",
-                                            "{\"expression\":\"new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))\",\"awaitPromise\":true,\"returnByValue\":true}")
-                                            .AsTask(readyCts.Token);
-                                        logger.Verify(
-                                            !evalResult.Contains("exceptionDetails"),
-                                            $"Test {selectedTest}: Runtime.evaluate failed: {evalResult}");
-
-                                        using (var previewStream = new Windows.Storage.Streams.InMemoryRandomAccessStream())
-                                        {
-                                            await coreWebView2.CapturePreviewAsync(
-                                                CoreWebView2CapturePreviewImageFormat.Png,
-                                                previewStream).AsTask(readyCts.Token);
-                                        }
-                                    }
-                                }
-                                catch (OperationCanceledException)
-                                {
-                                    logger.LogError($"Test {selectedTest}: Timed out waiting for scaled WebView2 render readiness.");
-                                }
-                                catch (Exception ex)
-                                {
-                                    logger.LogError($"Test {selectedTest}: Unexpected exception while preparing scaled WebView2: {ex}");
-                                }
-                                finally
-                                {
-                                    if (renderedHandler != null)
-                                    {
-                                        CompositionTarget.Rendered -= renderedHandler;
-                                    }
-                                }
-                            }
+                            // The test injects a single scaled touch tap next, so the scaled WebView2 must be presented first.
+                            await WaitForWebViewFrame(MyWebView2, selectedTest, logger);
                         }
                         break;
 

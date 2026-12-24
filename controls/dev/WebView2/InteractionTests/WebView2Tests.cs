@@ -574,11 +574,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             using (var setup = new WebView2TestSetupHelper(new[] { "WebView2 Tests", "navigateToBasicWebView2" }))
             {
                 ChooseTest("BasicRenderingTest");
-                Wait.ForMilliseconds(100); // rendering a webpage takes some time after navigation completed
+
+                // Navigation completes before the page is on screen. This waits until the page is rendered.
+                CompleteTestAndWaitForResult("BasicRenderingTest");
 
                 // To verify, check for the appropriate pixel(s) using User32 and GDI32 calls here in the test runner.
                 WebView2Temporary.WebView2RenderingVerifier.VerifyInstances("BasicRenderingTest");
-                CompleteTestAndWaitForResult("BasicRenderingTest");
             }
         }
 
@@ -1741,10 +1742,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             using (var setup = new WebView2TestSetupHelper(new[] { "WebView2 Tests", "navigateToBasicWebView2" }))
             {
                 ChooseTest("ReparentElementTest");
-                Wait.ForMilliseconds(100); // The rendering verifier needs extra time for the webview to finish rendering
 
                 // TODO_WebView2: Check that the webview is not visible when it is out of the tree.
 
+                // This moves the webview and waits until it is rendered in its new place.
                 CompleteTestAndWaitForResult("ReparentElementTest");
 
                 // Ensure that the moved WebView is still visible
@@ -3244,6 +3245,7 @@ namespace WebView2Temporary
                 public int Bottom;      // y position of lower-right corner
             }
 
+            [DllImport("dwmapi.dll")] public static extern int DwmFlush();
             [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr hdc);
             [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr hdc);
             [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int width, int height);
@@ -3297,6 +3299,9 @@ namespace WebView2Temporary
                     if (memoryBitmap != IntPtr.Zero)
                     {
                         NativeMethods.SelectObject(memoryHdc, memoryBitmap);
+
+                        // Let the DWM compose the frames that XAML and the browser have already submitted.
+                        NativeMethods.DwmFlush();
 
                         // Print the window into the memory Hdc.
                         NativeMethods.PrintWindow(targetHwnd, memoryHdc, NativeMethods.PW_RENDERFULLCONTENT);
