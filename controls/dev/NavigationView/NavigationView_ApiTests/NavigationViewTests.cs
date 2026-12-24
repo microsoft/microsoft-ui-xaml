@@ -8460,6 +8460,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return (navView, parentItem, childItem, otherItem);
         }
 
+        static void WaitForSelectionIndicator(NavigationView navView, string content, string message)
+        {
+            var timeout = DateTime.Now + TimeSpan.FromSeconds(5);
+            while (!ItemHasSelectionIndicator(navView, content) && DateTime.Now < timeout)
+            {
+                Thread.Sleep(100);
+            }
+            Verify.IsTrue(ItemHasSelectionIndicator(navView, content), message);
+        }
+
         // The indicator animation keeps the outgoing indicator visible until its composition batch completes.
         static void WaitForNoSelectionIndicator(NavigationView navView, string content, string message)
         {
@@ -9189,7 +9199,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Log.Comment($"Child container realized={childContainer != null}, IsSelected={childContainer?.IsSelected}");
                 }
             });
-            Verify.IsTrue(ItemHasSelectionIndicator(navView, expectedLitItem), $"Precondition: selection indicator on {expectedLitItem}");
+            WaitForSelectionIndicator(navView, expectedLitItem, $"Precondition: selection indicator on {expectedLitItem}");
 
             RunOnUIThread.Execute(() =>
             {
@@ -9266,7 +9276,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 if (root is Rectangle possibleSelectionIndicator &&
                     possibleSelectionIndicator.Name == "SelectionIndicator" &&
                     possibleSelectionIndicator.Opacity > 0 &&
-                    lastSeenItem.Content == expectedContent)
+                    lastSeenItem != null &&
+                    Equals(lastSeenItem.Content, expectedContent))
                 {
                     return true;
                 }
