@@ -480,20 +480,22 @@ void ViewportManager::ResetLayoutCycleDetection()
 {
     m_lastOriginMove = {};
     m_originDirectionChangeCount = 0;
-    if (m_isEndingLayoutCycle)
-    {
-        m_isEndingLayoutCycle = false;
-        // The passes that the end of the cycle asked for do not count for the elements that are prepared from now on.
-        m_anchorRegistrationPasses = 0;
-    }
+    m_isEndingLayoutCycle = false;
 }
 
-// Forgets the shifts of the layout sequence, so that a later change at the same viewport is handled on its own. The end of a cycle is kept.
+// Forgets the shifts of the layout sequence, so that a later change at the same viewport is handled on its own.
 void ViewportManager::OnLayoutSequenceEnded()
 {
-    const bool isEndingLayoutCycle = std::exchange(m_isEndingLayoutCycle, false);
+    const bool isEndingLayoutCycle = m_isEndingLayoutCycle;
     ResetLastUnfulfilledViewportShift();
     m_isEndingLayoutCycle = isEndingLayoutCycle;
+
+    if (m_isEndingLayoutCycle)
+    {
+        // No measure pass is queued after a cycle, so register the arranged elements here instead of at the start of that pass.
+        RegisterPreparedAndArrangedElementsAsScrollAnchorCandidates();
+        m_anchorRegistrationPasses = 0;
+    }
 }
 
 void ViewportManager::ResetLastScrollPresenterViewChangeCorrelationId()
@@ -718,7 +720,8 @@ void ViewportManager::OnOwnerArranged()
         // Bug 17411076: EffectiveViewport: registering for effective viewport in arrange should invalidate viewport
         // EnsureScroller();
 
-        if (HasScroller())
+        // After a layout cycle, wait until something changes. Background work would only measure the same layout again.
+        if (HasScroller() && !m_isEndingLayoutCycle)
         {
             // A side of the cache buffer that reaches past the layout extent realizes nothing more, for example
             // sideways in a vertical list as wide as its viewport, or below a list that fits in it. Grow each side only
@@ -736,10 +739,9 @@ void ViewportManager::OnOwnerArranged()
             const double usefulHorizontalCacheBufferPerSide = std::max(0.0, std::min(maximumHorizontalCacheBufferPerSide, horizontalExtentReach));
             const double usefulVerticalCacheBufferPerSide = std::max(0.0, std::min(maximumVerticalCacheBufferPerSide, verticalExtentReach));
 
-            // After a layout cycle, wait with the cache until something changes. A measure with another window could begin the cycle again.
-            const bool continueBuildingCache = !m_isEndingLayoutCycle &&
-                (m_horizontalCacheBufferPerSide < usefulHorizontalCacheBufferPerSide ||
-                 m_verticalCacheBufferPerSide < usefulVerticalCacheBufferPerSide);
+            const bool continueBuildingCache =
+                m_horizontalCacheBufferPerSide < usefulHorizontalCacheBufferPerSide ||
+                m_verticalCacheBufferPerSide < usefulVerticalCacheBufferPerSide;
 
             if (continueBuildingCache)
             {
@@ -766,7 +768,7 @@ void ViewportManager::OnOwnerArranged()
                     RegisterCacheBuildWork();
                 }
             }
-            else if (!m_isEndingLayoutCycle)
+            else
             {
                 m_anchorRegistrationPasses = 0;
             }
@@ -868,7 +870,7 @@ void ViewportManager::OnMakeAnchor(const winrt::UIElement& anchor, const bool is
     m_isAnchorOutsideRealizedRange = isAnchorOutsideRealizedRange;
 
     // The anchor can be far away, so do not keep the items in between.
-    ResetLayoutCycleDetection();
+    m_isEndingLayoutCycle = false;
 }
 
 void ViewportManager::OnBringIntoViewRequested(const winrt::BringIntoViewRequestedEventArgs& args)
@@ -1388,7 +1390,7 @@ bool ViewportManager::NeedsMeasureAfterShift(bool isNewShift)
         return true;
     }
 
-    // The layout origin goes back and forth. Measuring after each shift would never end, but the last measure
+    // The layout origin goes back and forth. Measuring after each shift might never end, but the last measure
     // may have used another window than the one that is visible now. So measure again only if visible items are
     // missing, and keep the items of both windows, because the origin can move back once more. If the windows are
     // too far apart for that, the direction changes end the sequence.
@@ -1397,9 +1399,14 @@ bool ViewportManager::NeedsMeasureAfterShift(bool isNewShift)
     const auto [dropX, dropY] = CanDropUnshiftableShift();
     DropUnshiftableShift(dropX || isCycle, dropY || isCycle);
 
-    // Set this even if no visible item is missing: queued work can measure the same layout again, which would begin the same cycle again and again.
-    m_isEndingLayoutCycle = true;
-    return !IsVisibleWindowRealized() && m_originDirectionChangeCount <= MaximumOriginDirectionChangeCount * 2;
+    const bool needsMeasure = !IsVisibleWindowRealized() && m_originDirectionChangeCount <= MaximumOriginDirectionChangeCount * 2;
+
+    // A pass that is queued only to register scroll anchors measures the same window again and would begin the same cycle again and again.
+    // Only while the cache grows, the next window is larger, so let the cache get complete then.
+    const winrt::Rect nextWindow = GetLayoutRealizationWindow();
+    const bool isCacheGrowing = nextWindow.Width > m_lastLayoutRealizationWindow.Width || nextWindow.Height > m_lastLayoutRealizationWindow.Height;
+    m_isEndingLayoutCycle = isCycle || needsMeasure || !isCacheGrowing;
+    return needsMeasure;
 }
 
 // Returns True when the last measure pass covered the visible window.

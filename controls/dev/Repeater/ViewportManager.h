@@ -139,7 +139,7 @@ private:
     winrt::Point m_unshiftableShift{};
 
     // Tracks the previous unfulfilled viewport shift per axis across consecutive passes of the
-    // same layout sequence (cleared once an axis settles in OnOwnerArranged, the visible window
+    // same layout sequence (cleared once both axes settle in OnOwnerArranged, the visible window
     // moves on that axis, data/layout changes, or scrollers reset), breaking equal-and-opposite
     // extent 2-cycles on both the EffectiveViewportChanged and LayoutUpdated paths.
     winrt::Point m_lastUnfulfilledViewportShift{};
@@ -157,7 +157,7 @@ private:
     // again if visible items are missing, and it also keeps the items of the previous realization window if that
     // is not too far away. So the sequence ends, with all visible items, wherever the layout origin stops.
     // It stays set until the viewport, the items, the layout or the cache length change, because the same layout would begin the cycle
-    // again. The cache does not grow until then.
+    // again. Until then, the cache does not grow and no measure pass is queued.
     bool m_isEndingLayoutCycle{};
 
     int m_lastScrollPresenterViewChangeCorrelationId{ -1 };

@@ -1973,10 +1973,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             }
         }
 
-        // Scenario: a layout cycle has ended and nothing moves anymore. Then the app changes the cache length, the layout, or the item
-        //           template, or it scrolls, or the layout origin moves for another reason.
-        // Expected: the repeater builds its cache after a change of the app, and items that get visible become scroll anchor candidates.
-        // A failure means: the repeater does not leave the state in which it ended the cycle.
+        // Scenario: a layout cycle has ended and nothing moves anymore. The repeater keeps the items of both windows of the cycle. Then the app
+        //           changes the cache length, the layout or the item template, or it scrolls, or the layout origin moves for another reason.
+        // Expected: every change of the app ends that state, so the realization window gets its normal size again, with the new cache. If only
+        //           the layout origin moves, the state stays. All visible items become scroll anchor candidates in every case.
+        // A failure means: the repeater does not leave the state in which it ended the cycle, or it does not register new items there.
         [TestMethod]
         [TestProperty("Description", "Verifies that the repeater reacts to changes after it has ended a layout cycle.")]
         public void RepeaterReactsToChangesAfterLayoutCycle()
@@ -1985,7 +1986,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             const double itemHeight = 20.0;
             const double firstItemTop = -500.0;
 
-            foreach (string change in new[] { "cache length", "layout", "item template", "viewport", "layout origin" })
+            foreach (var (change, expectedWindowHeight) in new[]
+            {
+                ("cache length", 900.0), ("layout", 300.0), ("item template", 300.0), ("viewport", 300.0), ("layout origin", 400.0),
+            })
             {
                 // Like an estimated item size: the origin that one item causes moves this item out of the window.
                 Func<double, double> getOrigin = windowTop => windowTop >= -10.0 ? -40.0 : 0.0;
@@ -2033,7 +2037,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     repeater = new ItemsRepeater
                     {
                         HorizontalCacheLength = 0,
-                        VerticalCacheLength = change == "cache length" || change == "viewport" ? 0 : 2,
+                        VerticalCacheLength = 0,
                         Layout = layout,
                         ItemsSource = Enumerable.Range(0, itemCount).Select(i => $"Item {i}").ToList(),
                     };
@@ -2045,7 +2049,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 RunOnUIThread.Execute(() =>
                 {
-                    Verify.IsLessThan(windowHeight, 400.0, $"Precondition: the repeater has ended a cycle and waits with its cache ({change}).");
+                    Verify.AreEqual(340.0, windowHeight, $"Precondition: the repeater has ended a cycle and keeps the items of both windows ({change}).");
                     getOrigin = _ => change == "layout origin" ? -100.0 : 0.0;
                     switch (change)
                     {
@@ -2070,21 +2074,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 RunOnUIThread.Execute(() =>
                 {
-                    if (change == "viewport" || change == "layout origin")
+                    Verify.AreEqual(change == "viewport" ? 100.0 : 0.0, scrollPresenter.VerticalOffset);
+                    Verify.AreEqual(expectedWindowHeight, windowHeight, $"The height of the realization window ({change}).");
+
+                    double visibleTop = origin + scrollPresenter.VerticalOffset;
+                    var otherItems = Enumerable.Range(0, itemCount).Where(i =>
                     {
-                        Verify.AreEqual(change == "viewport" ? 100.0 : 0.0, scrollPresenter.VerticalOffset);
-                        double visibleTop = origin + scrollPresenter.VerticalOffset;
-                        var otherItems = Enumerable.Range(0, itemCount).Where(i =>
-                        {
-                            double top = firstItemTop + i * itemHeight;
-                            return top < visibleTop + 300.0 && top + itemHeight > visibleTop && repeater.TryGetElement(i)?.CanBeScrollAnchor != true;
-                        });
-                        Verify.AreEqual("", string.Join(", ", otherItems), $"All visible items should be scroll anchor candidates ({change}).");
-                    }
-                    else
-                    {
-                        Verify.AreEqual(900.0, windowHeight, $"The repeater should build its cache again ({change}).");
-                    }
+                        double top = firstItemTop + i * itemHeight;
+                        return top < visibleTop + 300.0 && top + itemHeight > visibleTop && repeater.TryGetElement(i)?.CanBeScrollAnchor != true;
+                    });
+                    Verify.AreEqual("", string.Join(", ", otherItems), $"All visible items should be scroll anchor candidates ({change}).");
                 });
             }
 
@@ -2180,6 +2179,93 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     }
                 }
                 return false;
+            }
+        }
+
+        private sealed class RecordingStackLayout : StackLayout
+        {
+            public int Measures { get; private set; }
+            public double LastWindowHeight { get; private set; }
+            public List<double> Origins { get; } = new List<double>();
+
+            protected override Size MeasureOverride(VirtualizingLayoutContext context, Size availableSize)
+            {
+                Size desiredSize = base.MeasureOverride(context, availableSize);
+                Measures++;
+                LastWindowHeight = context.RealizationRect.Height;
+                Origins.Add(context.LayoutOrigin.Y);
+                return desiredSize;
+            }
+        }
+
+        // Scenario: a long jump in a list with items of different heights, with scroll anchoring turned off. While the cache grows again, new items
+        //           change the average height, so the estimated layout origin moves back and forth.
+        // Expected: the cache gets complete, with the default length one viewport height on each side.
+        // A failure means: the list treats that as a cycle and stops its cache until the next change.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that the cache gets complete although the layout origin moves back and forth while it grows.")]
+        public void CacheGetsCompleteAlthoughLayoutOriginMovesBackAndForth()
+        {
+            const double viewportHeight = 566.0;
+
+            foreach (double offset in new[] { 3120.0, 3160.0, 3192.0 })
+            {
+                RecordingStackLayout layout = null;
+                ScrollPresenter scrollPresenter = null;
+                int measuresBeforeJump = 0;
+                var scrollCompleted = new AutoResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    layout = new RecordingStackLayout();
+                    scrollPresenter = new ScrollPresenter
+                    {
+                        Width = 1183,
+                        Height = viewportHeight,
+                        VerticalAnchorRatio = double.NaN,
+                        Content = new ItemsRepeater
+                        {
+                            Layout = layout,
+                            ItemTemplate = (DataTemplate)XamlReader.Load(
+                                "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
+                                    "<Border Height='{Binding Height}' MinWidth='{Binding DesiredWidth}'/>" +
+                                "</DataTemplate>"),
+                            ItemsSource = Enumerable.Range(0, 3).SelectMany(_ => CreateVariableHeightStackItems()).ToList(),
+                        },
+                    };
+                    scrollPresenter.ScrollCompleted += (_, _) => scrollCompleted.Set();
+                    Content = scrollPresenter;
+                    Content.UpdateLayout();
+                });
+                WaitUntilIdle();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    measuresBeforeJump = layout.Measures;
+                    scrollPresenter.ScrollTo(0, offset, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+                });
+                Verify.IsTrue(scrollCompleted.WaitOne(DefaultWaitTimeInMS), "The jump should complete.");
+                WaitUntilIdle();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var origins = layout.Origins.Skip(measuresBeforeJump).ToList();
+                    var moves = origins.Zip(origins.Skip(1), (before, after) => Math.Sign(after - before)).Where(move => move != 0).ToList();
+                    string observed = $"offset={offset}, origins {string.Join(", ", origins)}";
+                    Verify.IsTrue(moves.Contains(1) && moves.Contains(-1), $"Precondition: the layout origin moves back and forth ({observed}).");
+                    Verify.AreEqual(3 * viewportHeight, layout.LastWindowHeight, $"The cache should get complete ({observed}).");
+                });
+
+                // The cache needs up to 15 passes to grow.
+                void WaitUntilIdle()
+                {
+                    int measuresBefore = -1;
+                    for (int round = 0; round < 40 && measuresBefore != layout.Measures; round++)
+                    {
+                        measuresBefore = layout.Measures;
+                        IdleSynchronizer.Wait();
+                    }
+                }
             }
         }
 
