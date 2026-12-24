@@ -1629,7 +1629,11 @@ void ImageTests::NewSourceKeepsPreviousImageWhileLoading()
     TestCleanupWrapper cleanup([]()
     {
         TestServices::WindowHelper->SetPostTickCallback(nullptr);
+        TestServices::WindowHelper->ThrottleImageTaskDispatcher(false, 0);
     });
+    // Hold back B's download until that frame is captured. If it completes earlier, B's size is already known and the Image is
+    // laid out for B while it still draws A.
+    TestServices::WindowHelper->ThrottleImageTaskDispatcher(true, 0);
     TestServices::WindowHelper->SetPostTickCallback(ref new PostTickCallback([&]()
     {
         if (sourceChanged && !verified)
@@ -1653,6 +1657,8 @@ void ImageTests::NewSourceKeepsPreviousImageWhileLoading()
     TestServices::WindowHelper->SetPostTickCallback(nullptr);
     VERIFY_IS_TRUE(verified);
 
+    TestServices::WindowHelper->ThrottleImageTaskDispatcher(false, 0);
+    TestServices::WindowHelper->RequestExecuteImageTaskDispatcher();
     eventWaitingContextB.WaitOpened();
     TestServices::WindowHelper->WaitForIdle();
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly, "B");
