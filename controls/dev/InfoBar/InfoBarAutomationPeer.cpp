@@ -38,7 +38,11 @@ void InfoBarAutomationPeer::RaiseNotification(winrt::InfoBarSeverity severity, w
     // alive: an app can remove the InfoBar and drop its last reference before the notification is raised.
     const auto raise = [strongThis = get_strong(), infoBar = GetInfoBar(), processing, displayString = winrt::hstring{ displayString }, activityId = winrt::hstring{ activityId }]()
     {
-        strongThis->RaiseNotificationEvent(winrt::Automation::Peers::AutomationNotificationKind::Other, processing, displayString, activityId);
+        // XAML can shut down on this thread before the callback runs. The peer is then disconnected and has no DispatcherQueue.
+        if (strongThis->DispatcherQueue())
+        {
+            strongThis->RaiseNotificationEvent(winrt::Automation::Peers::AutomationNotificationKind::Other, processing, displayString, activityId);
+        }
     };
 
     // An app often opens or closes the InfoBar while a click is still being handled, and focus moves at the end of that.
