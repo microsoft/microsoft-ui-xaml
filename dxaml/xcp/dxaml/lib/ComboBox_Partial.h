@@ -450,7 +450,6 @@ namespace DirectUI
         _Check_return_ HRESULT IsChildOfTarget(
             _In_opt_ xaml::IDependencyObject* pChild,
             _In_ BOOLEAN doSearchLogicalParents,
-            _In_ BOOLEAN doCacheResult,
             _Out_ BOOLEAN* pIsChildOfTarget);
 
         _Check_return_ HRESULT OnOpen();

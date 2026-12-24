@@ -686,6 +686,35 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             IdleSynchronizer.Wait();
         }
 
+        // Scenario: A page has a two-way x:Bind between ComboBox.SelectedItem and an enum dependency property. An item
+        //   is selected, then the property is set.
+        // Expected: The property and the selection follow each other.
+        // Failure means: The code the XAML compiler generated passes the same value back and forth, because every new box
+        //   of an enum value counts as a change, until the stack overflows.
+        [TestMethod]
+        public void VerifyTwoWayBindingToEnumProperty()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var page = new ComboBoxPage();
+                Content = page;
+                Content.UpdateLayout();
+
+                var comboBox = (ComboBox)page.FindName("EnumComboBox");
+                Verify.AreEqual(0, comboBox.SelectedIndex);
+
+                comboBox.SelectedIndex = 1;
+                Verify.AreEqual(ComboBoxPageOption.Second, page.SelectedOption);
+                Verify.AreEqual(ComboBoxPageOption.Second, (ComboBoxPageOption)comboBox.SelectedItem);
+                Verify.AreEqual(1, comboBox.SelectedIndex);
+
+                page.SelectedOption = ComboBoxPageOption.Third;
+                Verify.AreEqual(ComboBoxPageOption.Third, page.SelectedOption);
+                Verify.AreEqual(ComboBoxPageOption.Third, (ComboBoxPageOption)comboBox.SelectedItem);
+                Verify.AreEqual(2, comboBox.SelectedIndex);
+            });
+        }
+
         private ComboBox SetupComboBox(bool useContent = true)
         {
             ComboBox comboBox = null;

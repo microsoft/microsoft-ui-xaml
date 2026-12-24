@@ -12,6 +12,7 @@
     <WinUIXbfVCMeta64>@WINUI_XBF_VCMETA64@</WinUIXbfVCMeta64>
     <WinUIXbfPrecompiledHeaderFile>@WINUI_XBF_PRECOMPILED_HEADER@</WinUIXbfPrecompiledHeaderFile>
     <WinUIXbfSuppressWarnings>@WINUI_XBF_SUPPRESS_WARNINGS@</WinUIXbfSuppressWarnings>
+    <WinUIXbfCompilerExe>@WINUI_XBF_COMPILER_EXE@</WinUIXbfCompilerExe>
   </PropertyGroup>
 @WINUI_XBF_PAGE_ITEMS@
 @WINUI_XBF_REFERENCE_ITEMS@

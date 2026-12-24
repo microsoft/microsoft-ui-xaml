@@ -2232,7 +2232,7 @@ _Check_return_ HRESULT ComboBox::HasFocus(
             IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(spFocused, &spFocusedAsDO));
             ctl::ComPtr<IDependencyObject> spFocusedAsI;
             spFocusedAsDO.As<IDependencyObject>(&spFocusedAsI);
-            IFC_RETURN(IsChildOfTarget(spFocusedAsI.Get(), true, false, pbHasFocus));
+            IFC_RETURN(IsChildOfTarget(spFocusedAsI.Get(), true, pbHasFocus));
         }
     }
 
@@ -4539,7 +4539,7 @@ _Check_return_ HRESULT ComboBox::IsEventSourceTarget(
     ctl::ComPtr<IDependencyObject> spOriginalSourceAsDO;
     IFC(pArgs->get_OriginalSource(&spOriginalSourceAsI));
     IFC(spOriginalSourceAsI.As(&spOriginalSourceAsDO));
-    IFC(IsChildOfTarget(spOriginalSourceAsDO.Get(), FALSE, TRUE, pIsEventSourceChildOfTarget));
+    IFC(IsChildOfTarget(spOriginalSourceAsDO.Get(), FALSE, pIsEventSourceChildOfTarget));
 
 Cleanup:
     RRETURN(hr);
@@ -4570,16 +4570,10 @@ bool ComboBox::IsDropDownOverlay(
 _Check_return_ HRESULT ComboBox::IsChildOfTarget(
     _In_opt_ IDependencyObject* pChild,
     _In_ BOOLEAN doSearchLogicalParents,
-    _In_ BOOLEAN doCacheResult,
     _Out_ BOOLEAN* pIsChildOfTarget)
 {
-    // Simple perf optimization: most pointer events have the same source as the previous
-    // event, so we'll cache the most recent result and reuse it whenever possible.
-    static IDependencyObject* pMostRecentSearchChildNoRef = NULL;
-    static BOOLEAN mostRecentResult = FALSE;
-
     HRESULT hr = S_OK;
-    BOOLEAN result = mostRecentResult;
+    BOOLEAN result = FALSE;
     ctl::ComPtr<IDependencyObject> spHeaderPresenterAsDO;
     ctl::ComPtr<IDependencyObject> spCurrentDO(pChild);
     ctl::ComPtr<IDependencyObject> spParentDO;
@@ -4598,12 +4592,7 @@ _Check_return_ HRESULT ComboBox::IsChildOfTarget(
 
     while (spCurrentDO && !isFound)
     {
-        if (spCurrentDO.Get() == pMostRecentSearchChildNoRef)
-        {
-            // use the cached result
-            isFound = TRUE;
-        }
-        else if (spCurrentDO.Get() == pThisAsDONoRef)
+        if (spCurrentDO.Get() == pThisAsDONoRef)
         {
             result = TRUE;
             isFound = TRUE;
@@ -4632,17 +4621,6 @@ _Check_return_ HRESULT ComboBox::IsChildOfTarget(
             // addref the new one.
             spCurrentDO.Attach(spParentDO.Detach());
         }
-    }
-
-    if (!isFound)
-    {
-        result = FALSE;
-    }
-
-    if (doCacheResult)
-    {
-        pMostRecentSearchChildNoRef = pChild;
-        mostRecentResult = result;
     }
 
     *pIsChildOfTarget = result;

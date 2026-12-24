@@ -3,6 +3,7 @@
 
 #include "precomp.h"
 #include "definitioncollection.h"
+#include <StructPropertyValue.h>
 #include <stack_vector.h>
 
 #undef max
@@ -1663,9 +1664,7 @@ XTHICKNESS CGrid::GetBorderThickness() const
 {
     if(!IsPropertyDefaultByIndex(KnownPropertyIndex::Grid_BorderThickness))
     {
-        CValue result;
-        VERIFYHR(GetValueByIndex(KnownPropertyIndex::Grid_BorderThickness, &result));
-        return *(result.AsThickness());
+        return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::Grid_BorderThickness);
     }
     else
     {
@@ -1675,18 +1674,14 @@ XTHICKNESS CGrid::GetBorderThickness() const
 
 XTHICKNESS CGrid::GetPadding() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::Grid_Padding, &result));
-    return *(result.AsThickness());
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::Grid_Padding);
 }
 
 XCORNERRADIUS CGrid::GetCornerRadius() const
 {
     if(!IsPropertyDefaultByIndex(KnownPropertyIndex::Grid_CornerRadius))
     {
-        CValue result;
-        VERIFYHR(GetValueByIndex(KnownPropertyIndex::Grid_CornerRadius, &result));
-        return *(result.AsCornerRadius());
+        return PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*this, KnownPropertyIndex::Grid_CornerRadius);
     }
     else
     {

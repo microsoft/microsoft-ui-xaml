@@ -9,6 +9,8 @@
   <Target Name="Compile">
     <MakeDir Directories="$(WinUIXbfOutputPath)" />
     <CompileXaml
+        XamlCompilerPath="$(WinUIXbfCompilerExe)"
+        YieldDuringToolExecution="false"
         LanguageSourceExtension="$(WinUIXbfLanguageSourceExtension)"
         Language="$(WinUIXbfLanguage)"
         RootNamespace="$(WinUIXbfRootNamespace)"
@@ -37,6 +39,8 @@
         PrecompiledHeaderFile="$(WinUIXbfPrecompiledHeaderFile)" />
 
     <CompileXaml
+        XamlCompilerPath="$(WinUIXbfCompilerExe)"
+        YieldDuringToolExecution="false"
         LanguageSourceExtension="$(WinUIXbfLanguageSourceExtension)"
         Language="$(WinUIXbfLanguage)"
         RootNamespace="$(WinUIXbfRootNamespace)"

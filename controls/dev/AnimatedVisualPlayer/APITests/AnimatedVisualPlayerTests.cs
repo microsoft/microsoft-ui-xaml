@@ -753,6 +753,36 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: a looped PlayAsync(0.3, 0.8) is ended by Stop().
+        // Expected: Stop completes the play and the progress returns to 0.3, the play's fromProgress.
+        // A failure means: Stop would jump to progress 0 instead of the start of the most recent play.
+        [TestMethod]
+        public void StopReturnsToTheFromProgressOfTheCurrentPlay()
+        {
+            AnimatedVisualPlayer player = null;
+            Task play = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                player = CreatePlayer();
+                player.AutoPlay = false;
+                player.Source = new AvpTestSource() { Duration = ShortDuration };
+            });
+
+            LoadInHost(player);
+
+            RunOnUIThread.Execute(() =>
+            {
+                play = player.PlayAsync(0.3, 0.8, true).AsTask();
+                Verify.IsTrue(player.IsPlaying);
+                player.Stop();
+                Verify.AreEqual(0.3f, GetProgress(player), "Stop should return to the play's fromProgress.");
+            });
+
+            Verify.IsTrue(play.Wait(CompletionTimeoutMs), "Stop should complete the play.");
+            RunOnUIThread.Execute(() => Verify.IsFalse(player.IsPlaying));
+        }
+
         // Scenario: from a Duration-changed callback raised while content loads, request a non-looped PlayAsync and
         //           Pause it at once; Resume it later.
         // Expected: at request time content is not loaded and nothing plays; after loading the play starts (IsPlaying

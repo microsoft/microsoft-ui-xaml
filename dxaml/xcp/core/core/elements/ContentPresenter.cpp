@@ -4,6 +4,7 @@
 #include "precomp.h"
 #include "MetadataAPI.h"
 #include "DeferredMapping.h"
+#include <StructPropertyValue.h>
 
 using namespace DirectUI;
 
@@ -1305,23 +1306,17 @@ xref_ptr<CBrush> CContentPresenter::GetBackgroundBrush() const
 
 XTHICKNESS CContentPresenter::GetBorderThickness() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::ContentPresenter_BorderThickness, &result));
-    return *(result.AsThickness());
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::ContentPresenter_BorderThickness);
 }
 
 XTHICKNESS CContentPresenter::GetPadding() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::ContentPresenter_Padding, &result));
-    return *(result.AsThickness());
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::ContentPresenter_Padding);
 }
 
 XCORNERRADIUS CContentPresenter::GetCornerRadius() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::ContentPresenter_CornerRadius, &result));
-    return *(result.AsCornerRadius());
+    return PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*this, KnownPropertyIndex::ContentPresenter_CornerRadius);
 }
 
 DirectUI::BackgroundSizing CContentPresenter::GetBackgroundSizing() const

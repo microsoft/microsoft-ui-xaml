@@ -89,6 +89,24 @@ public static partial class SessionFile
         return ReadSession(connection, null).Info;
     }
 
+    internal static (string Id, SessionFileInfo Info) ReadComparisonInfo(string path)
+    {
+        using var connection = Open(path);
+        using var transaction = connection.BeginTransaction(deferred: true);
+        var (info, _, _) = ReadSession(connection, transaction);
+        if (info.EndedUtc is null)
+            throw new InvalidDataException($"'{path}' has no recorded end. Stop and save the recording before comparing it.");
+        using var command = Command(connection, transaction,
+            "SELECT SessionId, QpcFrequency, StartQpc FROM SessionInfo");
+        using var reader = command.ExecuteReader();
+        if (!reader.Read() || string.IsNullOrWhiteSpace(reader.GetString(0)))
+            throw new InvalidDataException($"'{path}' has no saved session identity.");
+        if (info.StoredEvents != 0 && (reader.IsDBNull(1) || reader.GetInt64(1) <= 0 || reader.IsDBNull(2)))
+            throw new InvalidDataException($"'{path}' has no recorded clock for measuring elapsed time.");
+        SessionQueries.Report(command, 1);
+        return (reader.GetString(0), info);
+    }
+
     // The recorded process's name, without the counts ReadInfo computes, which scan a large file.
     public static string? ReadProcessName(string path)
     {
@@ -113,8 +131,9 @@ public static partial class SessionFile
     // What a session file held at one moment: its info, events and frames, and the clock its events are timed by, which
     // for a recorded trace whose frequency was not given changes once the events span a second (SessionWriter). Dispose it
     // once read, so the file's write-ahead log can be checkpointed.
-    public sealed class Snapshot : IDisposable
+    public sealed partial class Snapshot : IDisposable
     {
+        private readonly string recordingPath;
         private readonly SqliteConnection connection;
         private readonly SqliteTransaction transaction;
         private readonly long frequency;
@@ -122,6 +141,7 @@ public static partial class SessionFile
 
         internal Snapshot(string path)
         {
+            recordingPath = Path.GetFullPath(path);
             connection = Open(path);
             try
             {
@@ -150,8 +170,14 @@ public static partial class SessionFile
         public long? ReadEvents(IReadOnlyCollection<(Guid ProviderId, string Name)> eventTypes, long? afterSeq,
             Action<ProfilerEvent> sink, CancellationToken cancellationToken = default)
         {
-            ArgumentNullException.ThrowIfNull(eventTypes);
             ArgumentNullException.ThrowIfNull(sink);
+            return ReadEventsWithSequence(eventTypes, afterSeq, (profilerEvent, _) => sink(profilerEvent), cancellationToken);
+        }
+
+        private long? ReadEventsWithSequence(IReadOnlyCollection<(Guid ProviderId, string Name)> eventTypes, long? afterSeq,
+            Action<ProfilerEvent, long> sink, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(eventTypes);
             long? lastSeq;
             using (var command = Command(connection, transaction, "SELECT MAX(Seq) FROM Events"))
             {
@@ -166,11 +192,11 @@ public static partial class SessionFile
                             string.Equals(wanted.Name, type.Value.Name, StringComparison.OrdinalIgnoreCase)))
                         .Select(type => type.Key.ToString(CultureInfo.InvariantCulture)).ToArray();
                     return $"""
-                        SELECT Qpc, ThreadId, TypeId, Payload FROM Events
+                        SELECT Qpc, ThreadId, TypeId, Payload, Seq FROM Events
                         WHERE {(ids.Length == 0 ? "0" : $"TypeId IN ({string.Join(',', ids)})")} AND Seq > $after
                         ORDER BY Seq
                         """;
-                }, [("$after", afterSeq ?? 0)], (profilerEvent, _) => sink(profilerEvent), cancellationToken);
+                }, [("$after", afterSeq ?? 0)], (profilerEvent, reader) => sink(profilerEvent, reader.GetInt64(4)), cancellationToken);
             return lastSeq;
         }
 

@@ -5,23 +5,21 @@
 
 #include "InkToolbarIsStencilButtonCheckedChangedEventArgs.g.h"
 
-namespace winrt::implementation
+// App-constructible (UWP parity: the args class has a public default constructor); the factory is in InkToolbar.cpp.
+class InkToolbarIsStencilButtonCheckedChangedEventArgs :
+    public winrt::implementation::InkToolbarIsStencilButtonCheckedChangedEventArgsT<InkToolbarIsStencilButtonCheckedChangedEventArgs>
 {
-    struct InkToolbarIsStencilButtonCheckedChangedEventArgs :
-        InkToolbarIsStencilButtonCheckedChangedEventArgsT<InkToolbarIsStencilButtonCheckedChangedEventArgs>
-    {
-        InkToolbarIsStencilButtonCheckedChangedEventArgs() = default;
-        InkToolbarIsStencilButtonCheckedChangedEventArgs(
-            winrt::InkToolbarStencilButton const& button,
-            winrt::InkToolbarStencilKind kind)
-            : m_stencilButton(button), m_stencilKind(kind) {}
+public:
+    InkToolbarIsStencilButtonCheckedChangedEventArgs() = default;
+    InkToolbarIsStencilButtonCheckedChangedEventArgs(
+        winrt::InkToolbarStencilButton const& button,
+        winrt::InkToolbarStencilKind kind)
+        : m_stencilButton(button), m_stencilKind(kind) {}
 
-        winrt::InkToolbarStencilButton StencilButton() { return m_stencilButton; }
-        winrt::InkToolbarStencilKind StencilKind() { return m_stencilKind; }
+    winrt::InkToolbarStencilButton StencilButton() { return m_stencilButton; }
+    winrt::InkToolbarStencilKind StencilKind() { return m_stencilKind; }
 
-    private:
-        winrt::InkToolbarStencilButton m_stencilButton{ nullptr };
-        winrt::InkToolbarStencilKind m_stencilKind{ winrt::InkToolbarStencilKind::Ruler };
-    };
-}
-
+private:
+    winrt::InkToolbarStencilButton m_stencilButton{ nullptr };
+    winrt::InkToolbarStencilKind m_stencilKind{ winrt::InkToolbarStencilKind::Ruler };
+};

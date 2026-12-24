@@ -39,18 +39,22 @@ Page::Page()
 
 Page::~Page()
 {
-    if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this))
+    // Skip UI-thread-affine teardown when Page::~Page runs off-thread or during/after
+    // core shutdown without a matching thread-affine DXamlCore.
+    if (SUCCEEDED(CheckThread()))
     {
-        xamlRoot->GetLayoutBoundsHelperNoRef()->RemoveLayoutBoundsChangedCallback(&m_tokLayoutBoundsChanged);
-    }
+        if (auto dxamlCore = DXamlCore::GetCurrent())
+        {
+            RemoveLayoutBoundsChangedCallback();
 
-    // Line service's LsTextFormatter may have created lots of memory blocks to format text, and will not release those
-    // blocks until we release the cached text formatter. Here an entire Page is being deleted, so presumably all the
-    // text on that Page is gone too and we don't need the formatter anymore.
-    auto core = DXamlCore::GetCurrent()->GetHandle();
-    if (core)
-    {
-        static_cast<CCoreServices*>(core)->ReleaseCachedTextFormatters();
+            // Line service's LsTextFormatter may have created lots of memory blocks to format text, and will not release those
+            // blocks until we release the cached text formatter. Here an entire Page is being deleted, so presumably all the
+            // text on that Page is gone too and we don't need the formatter anymore.
+            if (auto core = dxamlCore->GetHandle())
+            {
+                core->ReleaseCachedTextFormatters();
+            }
+        }
     }
 }
 
@@ -129,16 +133,16 @@ _Check_return_ HRESULT Page::OnPropertyChanged2(_In_ const PropertyChangedParams
                     }
                 }
 
-                // XamlRoot may not yet be available if called before OnLoaded. Nothing further to do.
+                // XamlRoot may not yet be available if called before OnLoaded or after VisualTree shutdown.
                 auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this);
-                if (!xamlRoot)
+                if (xamlRoot)
                 {
-                    break;
+                    IFC(xamlRoot->GetApplicationBarService(applicationBarService));
+                    ASSERT(applicationBarService);
                 }
 
-                // unregister the old app bar
-                IFC(xamlRoot->GetApplicationBarService(applicationBarService));
-                ASSERT(applicationBarService);
+                // Unregister and reset the old app bar even when XamlRoot is unavailable so reusing
+                // the bar in another window treats it as inline rather than top/bottom.
                 if (args.m_pOldValue)
                 {
                     inspectable.Reset();
@@ -148,12 +152,20 @@ _Check_return_ HRESULT Page::OnPropertyChanged2(_In_ const PropertyChangedParams
                     {
                         IFC(GetAppBarClosedHeight(oldAppBar.Get(), &oldClosedHeight));
 
-                        IFC(applicationBarService->UnregisterApplicationBar(oldAppBar.Get()));
+                        if (applicationBarService)
+                        {
+                            IFC(applicationBarService->UnregisterApplicationBar(oldAppBar.Get()));
+                        }
                         IFC(oldAppBar->SetOwner(nullptr));
 
                         // let the appbar know what type it is
                         oldAppBar->SetMode(AppBarMode_Inline);
                     }
+                }
+
+                if (!xamlRoot)
+                {
+                    break;
                 }
 
                 // register the new app bar
@@ -427,18 +439,20 @@ Page::RegisterAppBars()
         {
             IFC_RETURN(xamlRoot->GetApplicationBarService(applicationBarService));
         }
-        ASSERT(applicationBarService);
 
-        if (topBar)
+        if (applicationBarService)
         {
-            IFC_RETURN(topBar.Cast<AppBar>()->SetOwner(this));
-            IFC_RETURN(applicationBarService->RegisterApplicationBar(topBar.Cast<AppBar>(), AppBarMode_Top));
-        }
+            if (topBar)
+            {
+                IFC_RETURN(topBar.Cast<AppBar>()->SetOwner(this));
+                IFC_RETURN(applicationBarService->RegisterApplicationBar(topBar.Cast<AppBar>(), AppBarMode_Top));
+            }
 
-        if (bottomBar)
-        {
-            IFC_RETURN(bottomBar.Cast<AppBar>()->SetOwner(this));
-            IFC_RETURN(applicationBarService->RegisterApplicationBar(bottomBar.Cast<AppBar>(), AppBarMode_Bottom));
+            if (bottomBar)
+            {
+                IFC_RETURN(bottomBar.Cast<AppBar>()->SetOwner(this));
+                IFC_RETURN(applicationBarService->RegisterApplicationBar(bottomBar.Cast<AppBar>(), AppBarMode_Bottom));
+            }
         }
     }
 
@@ -464,16 +478,21 @@ _Check_return_ HRESULT
         {
             IFC_RETURN(xamlRoot->GetApplicationBarService(applicationBarService));
         }
-        ASSERT(applicationBarService);
 
         if (topBar)
         {
-            IFC_RETURN(applicationBarService->UnregisterApplicationBar(topBar.Cast<AppBar>()));
+            if (applicationBarService)
+            {
+                IFC_RETURN(applicationBarService->UnregisterApplicationBar(topBar.Cast<AppBar>()));
+            }
             IFC_RETURN(topBar.Cast<AppBar>()->SetOwner(nullptr));
         }
         if (bottomBar)
         {
-            IFC_RETURN(applicationBarService->UnregisterApplicationBar(bottomBar.Cast<AppBar>()));
+            if (applicationBarService)
+            {
+                IFC_RETURN(applicationBarService->UnregisterApplicationBar(bottomBar.Cast<AppBar>()));
+            }
             IFC_RETURN(bottomBar.Cast<AppBar>()->SetOwner(nullptr));
         }
     }
@@ -548,10 +567,7 @@ Page::OnUnloaded(
     _In_ IInspectable* pSender,
     _In_ IRoutedEventArgs* pArgs)
 {
-    if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this))
-    {
-        xamlRoot->GetLayoutBoundsHelperNoRef()->RemoveLayoutBoundsChangedCallback(&m_tokLayoutBoundsChanged);
-    }
+    RemoveLayoutBoundsChangedCallback();
 
     return S_OK;
 }
@@ -867,6 +883,7 @@ Page::UpdateWindowLayoutBoundsChangedEvent(
 
                     ctl::WeakRefPtr weakInstance;
                     IFC_RETURN(ctl::AsWeak(this, &weakInstance));
+                    IFC_RETURN(ctl::AsWeak(layoutBoundsHelper, &m_wrLayoutBoundsHelper));
 
                     layoutBoundsHelper->AddLayoutBoundsChangedCallback(
                         [weakInstance]() mutable
@@ -888,13 +905,24 @@ Page::UpdateWindowLayoutBoundsChangedEvent(
         }
         else if (!isLayoutBoundsApplied && m_tokLayoutBoundsChanged.value)
         {
-            if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this))
-            {
-                xamlRoot->GetLayoutBoundsHelperNoRef()->RemoveLayoutBoundsChangedCallback(&m_tokLayoutBoundsChanged);
-            }
+            RemoveLayoutBoundsChangedCallback();
         }
     }
     return S_OK;
+}
+
+void
+Page::RemoveLayoutBoundsChangedCallback()
+{
+    if (m_tokLayoutBoundsChanged.value)
+    {
+        if (auto layoutBoundsHelper = m_wrLayoutBoundsHelper.AsOrNull<IInspectable>())
+        {
+            layoutBoundsHelper.Cast<LayoutBoundsChangedHelper>()->RemoveLayoutBoundsChangedCallback(&m_tokLayoutBoundsChanged);
+        }
+        m_tokLayoutBoundsChanged.value = 0;
+    }
+    m_wrLayoutBoundsHelper.Reset();
 }
 
 // Returns True when either:

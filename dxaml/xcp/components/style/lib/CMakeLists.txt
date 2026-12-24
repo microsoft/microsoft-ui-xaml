@@ -6,6 +6,7 @@ winui_add_component_library(Style
     INCLUDE_DIRECTORIES
         "${WINUI_REPOSITORY_ROOT}/dxaml/xcp/components/style/inc"
         "${WINUI_REPOSITORY_ROOT}/dxaml/xcp/components/objectWriter/inc"
+        "${WINUI_REPOSITORY_ROOT}/dxaml/xcp/components/parser/inc"
         "${WINUI_REPOSITORY_ROOT}/dxaml/xcp/components/theming/inc"
         "${WINUI_REPOSITORY_ROOT}/dxaml/xcp/core/Parser"
     SOURCES

@@ -129,8 +129,13 @@ add_library(WinrtFoundation STATIC
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/CharacterReceivedEventArgs_Partial.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/FocusManager.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/CollectionViewSource_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/CollectionViewSource_Shaping.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/CollectionView_Partial.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/VectorCollectionView_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/VectorCollectionView_Shaping.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/VectorCollectionView_SourceChanges.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/VectorCollectionView_Currency.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/VectorCollectionView_LiveShaping.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/IterableCollectionView_Partial.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/CollectionViewManager.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/GroupedDataCollectionView_Partial.cpp

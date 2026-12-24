@@ -83,7 +83,6 @@ set(_tabular_idl_roster
     "${WINUI_REPOSITORY_ROOT}/controls/dev/TabularShaping/SortDirection.idl"
     "${WINUI_REPOSITORY_ROOT}/controls/dev/SortIndicator/SortIndicator.idl"
     "${WINUI_REPOSITORY_ROOT}/controls/dev/SortIndicator/SortIndicatorAutomationPeer.idl"
-    "${WINUI_REPOSITORY_ROOT}/controls/dev/TableView/TableViewSource.idl"
     "${WINUI_REPOSITORY_ROOT}/controls/dev/TableView/TableViewTestHooks.idl"
     "${WINUI_REPOSITORY_ROOT}/controls/dev/TableView/TableView.idl"
 )
@@ -508,17 +507,7 @@ set(_tabular_sources
     dev/ResizeGripper/ResizeGripperDragCompletedEventArgs.cpp
     dev/ResizeGripper/ResizeGripperDragDeltaEventArgs.cpp
     dev/TabularShaping/ShapingHelpers.cpp
-    dev/TabularShaping/ShapingDescriptions.cpp
-    dev/TabularShaping/ShapingPipeline.cpp
-    dev/TabularShaping/ParentKeyIndex.cpp
     dev/TabularShaping/RowExpansionModel.cpp
-    dev/ShapedItemsSource/LiveShapingTracker.cpp
-    dev/ShapedItemsSource/RowIdentity.cpp
-    dev/ShapedItemsSource/ShapedGroup.cpp
-    dev/ShapedItemsSource/ShapedItemsSource.cpp
-    dev/GroupedSourceAdapter/GroupedEntry.cpp
-    dev/GroupedSourceAdapter/GroupedSourceAdapter.cpp
-    dev/HierarchicalSourceAdapter/HierarchicalSourceAdapter.cpp
     dev/Generated/SortIndicator.properties.cpp
     dev/SortIndicator/SortIndicator.cpp
     dev/SortIndicator/SortIndicatorAutomationPeer.cpp
@@ -528,7 +517,6 @@ set(_tabular_sources
     dev/Generated/TableViewRow.properties.cpp
     dev/Generated/TableViewCellsPanel.properties.cpp
     dev/Generated/TableViewGroupHeader.properties.cpp
-    dev/Generated/TableViewSource.properties.cpp
     dev/Generated/TableViewRowTemplateSelector.properties.cpp
     dev/Generated/TableViewTestHooks.properties.cpp
     dev/TableView/TableView.cpp
@@ -556,7 +544,8 @@ set(_tabular_sources
     dev/TableView/TableViewGroupInfo.cpp
     dev/TableView/TableViewRowInfo.cpp
     dev/TableView/RowMetadataProvider.cpp
-    dev/TableView/TableViewSource.cpp
+    dev/TableView/TableViewRowFlattener.cpp
+    dev/TableView/GroupedEntry.cpp
     dev/TableView/TableView_CurrentCell.cpp
     dev/TableView/TableView_Grouping.cpp
     dev/TableView/TableView_Sort.cpp
@@ -625,9 +614,6 @@ function(_winui_configure_tabular_compile_target target)
         "${WINUI_REPOSITORY_ROOT}/controls/dev/ResourceHelper"
         "${WINUI_REPOSITORY_ROOT}/controls/dev/ResizeGripper"
         "${WINUI_REPOSITORY_ROOT}/controls/dev/TabularShaping"
-        "${WINUI_REPOSITORY_ROOT}/controls/dev/ShapedItemsSource"
-        "${WINUI_REPOSITORY_ROOT}/controls/dev/GroupedSourceAdapter"
-        "${WINUI_REPOSITORY_ROOT}/controls/dev/HierarchicalSourceAdapter"
         "${WINUI_REPOSITORY_ROOT}/controls/dev/SortIndicator"
         "${WINUI_REPOSITORY_ROOT}/controls/dev/TableView"
         "${WINUI_REPOSITORY_ROOT}/dxaml/xcp/inc"
@@ -655,8 +641,6 @@ function(_winui_configure_tabular_compile_target target)
         TABULAR_BINARY_EMITS_THEME_RESOURCES
         MUXCONTROLS_TABULAR
         RESIZEGRIPPER_INCLUDED
-        GROUPEDSOURCEADAPTER_INCLUDED
-        HIERARCHICALSOURCEADAPTER_INCLUDED
         SORTINDICATOR_INCLUDED
         TABLEVIEW_INCLUDED
     )

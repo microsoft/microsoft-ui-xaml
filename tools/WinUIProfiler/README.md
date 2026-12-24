@@ -25,7 +25,7 @@ missed slots without overlapping captures. Metric polling and UI updates are
 independent. Connection-state, heartbeat and
 new-sample notifications schedule coalesced updates on the UI dispatcher; there
 is no periodic UI refresh timer. State-only notifications do not redraw unchanged
-metric histories. Each series retains at most 481 points and two minutes.
+metric histories. Each live series retains at most 481 points and two minutes.
 Charts start at the left and fill toward the right, then scroll over the latest
 two minutes. Time labels show seconds since the first acquisition. The combined
 CPU/GPU axis is `min(100, 10 * highest available utilization in the visible data)`;
@@ -34,6 +34,56 @@ scale. Disconnect freezes the final history and does not terminate the
 target. Reconnecting starts a new metric scope. Closing the profiler cancels
 connection work, joins polling and disconnects the TAP without killing the target.
 Unavailable and warm-up measurements remain labelled gaps, never invented zeros.
+
+When a live session has a recording, every acquired five-metric reading is queued
+to that process's existing session writer, independently of the display ring.
+The event database retains raw acquisition QPCs, the recorded QPC frequency,
+PID/creation time/instance identity, percent and MiB units, sources, zero values
+and explicit unavailable reasons. These readings share the session's existing
+size limit; oldest readings can be trimmed with the other recorded data.
+There is no decimation. Metric polling is joined before the recording closes.
+
+Opening a saved recording shows its latest retained **Process metrics** charts.
+**Earlier**, **Later** and **Latest** navigate retained windows. Each read and
+chart is bounded to two minutes and 481 acquisitions; keyset paging also exposes
+earlier readings when more than 481 share a time window. Labels remain seconds
+since the original first acquisition, and the panel identifies budget trimming.
+If an actively written recording trims a displayed page before navigation,
+charts reopen the latest retained window instead of reporting an empty history.
+Older recordings and imported ETL traces explicitly report metrics **not recorded**,
+not invented zeros. Changing recordings or starting another target clears the
+previous charts, including pending saved-file reads.
+Metric charts follow the same selected session source as the other tabs: a new
+live recording replaces a file opened during connection setup, while explicitly
+opening a file during an active recording keeps that file selected. Saved loading,
+read-error and empty states do not display the live TAP-authentication prompt.
+
+`ProcessMetricReadings.Payload` is a versioned JSON object. Payload version 1
+defines the stable names `Cpu`, `Gpu`, `WorkingSet`, `PrivateWorkingSet` and
+`PrivateCommit` rather than serializing runtime enum ordinals. Its five-value
+contract is fixed; changing the recorded metric set requires an explicit payload
+version. Readers also accept the initial preview's unversioned arrays using their
+original 0–4 mapping. Unknown payload versions report an error instead of being
+silently reinterpreted. The session schema version is unchanged.
+
+The focused writer-to-reader and shared chart-presentation regressions run with:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -c Release -- --metric-tests
+```
+
+For a real capture/close/reopen smoke, on an unlocked Windows desktop with the
+built connection payloads and an unpackaged WinUI target:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -c Release -- `
+    --metric-integration C:\Apps\Sample.exe C:\Profiler\ConnectionPayloads C:\Evidence\MetricCapture
+```
+
+This explicitly launches the target, connects the TAP, samples for 123 seconds,
+disconnects, and reopens the saved charts through `SessionSource`, including an
+earlier retained window. It closes only its own target and preserves its recording
+and JSON evidence. It does not automate UI input or verify chart pixels.
 
 The chart visuals, legends and searchable target-selection dialog are declared
 in XAML. Executable and trace file browsing use
@@ -64,6 +114,131 @@ dependency in the app yet. The profiler UI uses its pinned SDK runtime. It
 replaces the target's WinUI runtime only when it launches the target with
 private WinUI DLLs (see "Profile an app with private WinUI DLLs").
 
+## Animation observations (managed reader)
+
+`SessionFile.ReadAnimationActivities(path)` returns typed observations from
+self-describing `AnimationActivity` events on `Microsoft-Windows-XAML-Profiler`.
+For live/incremental reads, use
+`SessionFile.OpenSnapshot(path).ReadAnimationActivities(afterSeq, sink)` and
+dispose the snapshot. Its returned cursor and `Info.CompleteFromSeq` have the
+same retention contract as `Snapshot.ReadEvents`. The original fields remain in generic events;
+the Animations tab reads them through views (see below).
+
+`CurrentAttempt` describes current root/local Begin generations. Each Begin
+attempt of a storyboard, animation or connected animation, including one that
+fails, starts its next local generation.
+`SuccessfulStart` uses **only** that row's `StartedRootTimelineId`,
+`StartedRunGeneration`, and `StartedTimelineRunGeneration`, gated by
+`IsStartKnown`. A late capture can therefore report current run 4 with successful
+start run 3 without having captured `WucStarted`. Failed restarts never rewrite
+that start; inactive/released handoffs may retain its historical identity.
+Missing/zero start fields remain unknown, never inferred from current or later
+events. Raw optional fields remain nullable, except the optional `SourceName`
+and `DestinationName` strings, which default to empty for older events; unsigned
+IDs retain all 64 bits. For connected animations, `Name` is the animation key,
+`SourceName` and `DestinationName` label the endpoints, `PropertyPath` identifies
+the property, and `TargetName` remains the effective target (source during
+prepare, destination at accepted start and afterward).
+
+Parent/root/base keys include recording path, PID and recorded process creation
+time when available. They are recording-local, not global lifetime guarantees;
+do not combine recordings or infer pointer ownership from `ObjectAddress`.
+Legacy `StoryboardActivity`, other providers and manifest events remain generic.
+`RequestedDelay` is milliseconds; `SourceLocation` packs line in the high 32
+bits and column in the low 32 bits. `OmittedEvents` counts cumulatively suppressed
+physical records per object across Begin attempts, not row deltas or animations;
+`Flags` retains history-unknown (1), source-unavailable (2), truncation (4) and
+downstream-unverified (8) bits. Missing/trimmed events and unavailable creation
+identity limit correlation. There is no full rundown; observed WUC operations
+do not prove downstream execution or completion.
+
+Run the focused managed regressions from this directory:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests -- --animation-tests
+```
+
+## Animations tab: active storyboards
+
+The **Animations** tab lists the storyboards running now: those whose latest
+`StoryboardActivity` state is `Active` and that no paused, stopped or filling
+ancestor storyboard holds, longest running first. They are candidates to
+investigate for a "VSync leak" (the screen looks idle but the UI thread keeps
+waking up), of which a storyboard nobody stops is a common cause. The tab reads
+only the runtime's animation bookkeeping on `Microsoft-Windows-XAML-Profiler`:
+
+| Event | Gives |
+| --- | --- |
+| `StoryboardActivity` | A storyboard's run (`RunId`), state (`NotStarted`, `Active`, `Paused`, `Filling`, `Stopped` or `Destroyed`), operation, child count and whether it has an independent animation. |
+| `AnimationActivity` | Every storyboard and timeline: its parent and root (`ParentTimelineId`, `RootTimelineId`), target and property, operation and `OmittedEvents`. |
+
+So the tab shows which storyboards are active, not what is causing a VSync
+leak. Its active storyboards are candidates: the bookkeeping doesn't record
+which storyboard, if any, made the UI thread request a frame, or whether its
+target is visible, and other sources of UI-thread work, such as timers,
+`CompositionTarget.Rendering` handlers or layout, don't appear here. To confirm
+a candidate, check whether the ticks stop when it's stopped.
+
+Both use one ID space, so a storyboard's timelines are the `AnimationActivity`
+rows whose parent or root is its ID. The runtime records lifecycle operations as
+they happen and observes a running storyboard about once a second. It writes at
+most 512 records a second over all timelines and 64 lifecycle records a run (a
+storyboard's lifecycle operation is two records: `AnimationActivity` and
+`StoryboardActivity`), and counts the rest in `OmittedEvents`, so a storyboard's
+latest state can lag when records were omitted. A running storyboard's next
+observation corrects that within about a second. The operations after which a
+storyboard stops ticking (`StopRequested`, `PauseRequested`, `Unregistered`,
+`Completed` and `BeginFailed`) have no later observation to correct them, so
+the per-run limit never drops them. Of the shared 512 a second, the last 64 are
+kept for them and for teardown records (`Destroyed`, `WucStopped`), so other
+records can't crowd them out; only more than 64 of them in one second can still
+be dropped. A storyboard whose final records were dropped reports nothing more,
+so not even its `OmittedEvents` count changes. The tab therefore marks an active
+storyboard **unconfirmed** when it wasn't observed for over 3 seconds before the
+end of the recording (two observations in a row missing): it may have stopped,
+or it ticks rarely, as with key frames seconds apart.
+
+For each active storyboard the tab shows its run and the storyboard it is in,
+when its latest run was first seen `Active` (later than its start when the
+recording began after it), how long it has been active, its latest observation,
+its child count, whether it has an independent animation, and its omitted
+records. Selecting one lists its timelines, those last recorded in an earlier
+run (such as ones removed before it restarted, or left behind when it moved to
+another storyboard) marked and listed last, and its lifecycle records. During a
+live session the tab reads the file again every 2 seconds, each time from one
+snapshot, so its panes always agree. It updates its lists in place, so they keep
+their scroll positions: new lifecycle records are added at the end. The summary
+counts the unconfirmed storyboards, and the storyboards destroyed while active, without being stopped: a
+recording that ends with the app's exit destroys every storyboard, and that
+count shows the ones that ran until then.
+
+The tab, the `animations` CLI command and these session file views read the same
+rows:
+
+| View | Rows |
+| --- | --- |
+| `ActiveStoryboards` | Storyboards running, the candidates to investigate: latest state `Active` and not held by an ancestor (`HeldByStoryboardId` null), with `ActiveForMs` and `SinceObservedMs` to the end of the recording (`EndMs`), and `Unconfirmed` when not observed for over 3 seconds. |
+| `StoryboardStates` | Every storyboard: latest run, state and operation, `ActiveSinceMs`, `LastObservedMs`, `LastLiveState` (its latest state other than `Destroyed`) and its place in the tree. A nested storyboard's own state can stay `Active` while an ancestor holds its clock: `HeldByStoryboardId` is its nearest ancestor storyboard, at any depth, whose latest state isn't `Active`, with that `InheritedState`. |
+| `AnimationTimelines` | Every storyboard and timeline: parent, root, target, property, latest operation and omitted records. Parent and root are its latest record's other than at teardown (`Destroyed` and `WucStopped` report none), so a nested storyboard later started on its own leaves its former parent's tree. Target and property come together from its latest record that names either, so a target name cleared on retargeting stays cleared. `LastRun` is its root's run generation at that record: a timeline is in its storyboard's current run when their `RootTimelineId` and `LastRun` both match. |
+| `AnimationRecords` | Every `StoryboardActivity` and `AnimationActivity` record, in recording order. |
+
+IDs and runs are unsigned 64-bit values. The views keep them exact, storing one
+above 2^63-1 as its two's-complement `INTEGER`, as the GPU views store pointers;
+the readers and the CLI return them as `ulong`. Each `Ms` column has a raw QPC
+timestamp beside it (`Qpc`, `FirstQpc`, `LastQpc`, `StateQpc`, `ActiveSinceQpc`,
+`LastObservedQpc`, `EndQpc`). A short recording can end before its QPC frequency
+is known, which leaves the `Ms` columns null; the readers, the tab and the CLI
+then convert the timestamps with this machine's frequency, as other session
+readers do.
+
+```powershell
+dotnet run --project .\WinUIProfiler.Cli -- animations session.sqlite
+dotnet run --project .\WinUIProfiler.Cli -- animations session.sqlite --storyboard 42 --json
+```
+
+To capture with WPR instead, add the provider to a profile, for example
+`<EventProvider Id="XamlProfiler" Name="b3f4d2db-9f31-4f20-a04a-b9b16d5961a1" Level="5" />`,
+then import the trace with `record`.
 ## Build and run
 
 Requires Windows 11, Visual Studio 2022 or 2026 (any edition, including Build
@@ -125,7 +300,9 @@ also matching legacy manifest events. Snapshot checks cover allocator deltas,
 named graphics resources, untracked versus observed lifetimes, four-group
 classification, missing captures and full-range 64-bit graphics comparisons.
 They also run the Copilot plugin server's checks (see Copilot plugin below).
-DirectX checks cover device/resource event selection, allocation ownership,
+DirectX checks cover device/resource event selection, allocation ownership
+(including frees written by System or DWM, late frees after handle reuse,
+out-of-order Starts and allocations shared through rundown),
 process isolation, original ETW IDs/versions, and lossless 64-bit handles in
 stored payloads and readable JSON. Processed-index checks cover lifetimes,
 rundown and missing endpoints, correlations in either observation order,
@@ -393,6 +570,22 @@ finishes. A failed initial capture is reported without failing the connection;
 **Take tree snapshot** remains available to retry or capture later states.
 Each reconnect takes its own initial snapshot, retaining earlier history.
 
+### Understand missing capture data
+
+Missing data is not a measured zero. Check which feature supplied the data:
+
+| Observation | What remains usable and what to do |
+| --- | --- |
+| Resource capture returns `E_NOINTERFACE` (`0x80004002`) | The target lacks the matching private resource-snapshot contract. Public tree capture is independent. Check the target runtime's diagnostics support; elevation and provider enablement cannot add an interface. The error alone does not identify a required runtime version. |
+| Resource capture returns another failure | Keep the HRESULT. The cause is not established by that code alone; retry and inspect the target runtime's diagnostics. Successfully captured trees remain usable, but resource counters are unknown. |
+| No XAML-Profiler events observed | This does not prove no rendering occurred. Check provider enablement and the target build's instrumentation support, then reproduce activity. The recording alone may not distinguish unsupported instrumentation from no matching activity. |
+| Recording starts on attach | Earlier events were not recorded. Launch through the profiler to capture startup when supported, or record an ETL before starting the app. A later tree snapshot can still contain objects whose earlier history is absent. |
+| A snapshot node has no object history | Creation may predate recording, history may have been trimmed, or the necessary identity events were not observed. Inspect coverage and capture limitations; do not infer that the node did not exist. |
+
+The live process graphs and XAML resource counters are separate measurements.
+The graphs describe the whole target process. Neither a successful tree capture
+nor zero ETW loss proves that every optional measurement was recorded.
+
 The TAP captures exactly two
 trees: the realized XAML visual tree and its publicly exposed Composition visual
 tree, with object-to-visual correlations and a bounded set of SDK properties.
@@ -590,7 +783,7 @@ recorded `.etl` file. Each event becomes a `ProfilerEvent`
 | --- | --- | --- |
 | Microsoft-Windows-XAML | `531a35ab-63ce-4bcf-aa98-f88c7a89e455` | Manifest events for frames, layout, parsing, resources, rendering, input and other runtime work. TraceLogging events for frames (`CoreServices_Frame`), objects entering the tree (`DependencyObject_Enter`), and layout, focus and other operations with element IDs |
 | Microsoft-Windows-XAML-Diagnostics | `59e7a714-73a4-4147-b47e-0957048c75c4` | Elements created (with their XAML file), added to and removed from the tree, property changes, measure and arrange overrides, invalidation, bindings, resources, animations and input |
-| Microsoft-Windows-XAML-Profiler | `a1b2c3d4-e5f6-4a5b-9c8d-7e6f5a4b3c2d` | Tree, composition and graphics events |
+| Microsoft-Windows-XAML-Profiler | `b3f4d2db-9f31-4f20-a04a-b9b16d5961a1` | Tree, composition and graphics events |
 | Microsoft.UI.Xaml | `2dc72f6e-e4d1-5f58-3245-09a4243799dd` | The runtime's telemetry events, such as the first UI thread frame (`FirstUiThreadFrameEnd`), D3D device sharing and loss, XAML islands, GC durations and fail-fasts |
 | Microsoft.UI.Xaml.Controls | `21e0ae07-56a7-55b5-12f9-011e6bc08cca` | The controls' telemetry events, such as NavigationView, ink, WebView2 and TableView usage and errors |
 | Microsoft-Windows-Direct3D11 | `db6f6ddb-ac77-4e88-8253-819df9bbf140` | Devices/resources, keywords `0x6`: `Device/Start`, `/Stop`, `/DCStart` (3-5); `Buffer` and `Texture1D/2D/3D` Start/Stop/DCStart (6-17); `D3D11CoreCreateDevice` Start/Stop (20-21), `KMDDeviceCreate` Start/Stop (22-23), and `UMDDeviceCreate` Start/Stop (24-25) |
@@ -626,6 +819,42 @@ launch selection, so existing devices, resources and allocations can emit
 DCStart rundown. Rundown identifies existing objects; it does not recover
 their creation times. `Device/Stop` ends a device lifetime, whereas
 `D3D11CoreCreateDevice/Stop` only ends device creation. No DXGI provider is enabled.
+
+An allocation's Stop is the exception to `hProcessId` ownership: Windows writes
+it in the process that frees the allocation, which is seldom the one that
+created it. When an app releases an allocation the GPU may still be using, the
+kernel frees it later on a System thread, and DWM frees an allocation it shares
+with the app, so the Stop's `hProcessId` and header name System (4) or DWM. So
+the profiler keeps a timeline of each allocation identity's events
+(`hVidMmGlobalAlloc` and `pDxgAdapter` for an `AdapterAllocation`,
+`hVidMmAlloc` and `hDevice` for a `DeviceAllocation`, as `GraphicsObjects`
+keys them): every process's Starts and Stops, and the target's rundown. A Stop
+frees the allocation the identity held just before it, which the latest Start
+or Stop before the Stop tells: the target's Start, or the target's rundown
+since the last Start or Stop, makes it the target's, and the Stop is recorded
+as the target's, whichever process wrote it, which closes the allocation's
+lifetime. At one timestamp, a Stop comes before a Start, as a handle is freed
+before it's reused.
+The stored event keeps its `hProcessId` and thread ID, which name the process
+and thread that freed it. Handles are reused once freed, so a Stop another
+process writes for an allocation the target never had, already freed, or
+whose handle another process reused since, is not recorded; the target's own
+Stops are, as before. Another process's rundown is ignored, as it may report
+an allocation it shares with the target. When a startup group records several
+processes, another selected process's rundown of a selected process's
+allocation reports the same, shared allocation, so its Stop goes to both
+recordings. This applies to live sessions, `record` from an `.etl` and
+Recorded trace mode. A live session gets the kernel's buffers out of time
+order, by up to 2 seconds, so nothing is decided until a Stop is read, and
+each event is kept for at least 2 seconds of trace time: a Stop is matched
+with every earlier event of its allocation identity read before it, in
+whatever order. An earlier event read after the Stop, such as its
+allocation's Start or another process's Start that bounds the allocation,
+can't change the match, so the Stop may be missed (that lifetime keeps
+`StopKnown` false in `GraphicsLifetimes`) or go to an earlier holder of the
+identity. Older events are forgotten once they can't decide a later Stop: an
+identity keeps the last Start or Stop before the window only if it's the
+target's Start, and the target's rundown after it.
 
 The focus events also come from Windows, for every process with windows. They
 are matched to the process by the event header, and only start the Frames
@@ -837,10 +1066,17 @@ unsigned JSON numbers too. When querying a handle, use JSON's `->` operator
 to retain its exact JSON text; `json_extract`/`->>` can round integers above
 SQLite's signed 64-bit range.
 
-A recording has a shared 500 MB limit across its event and CPU databases. Before a batch would
+A recording has a shared 500 MB limit across its event and CPU databases, including live process
+readings in `ProcessMetricInfo` and `ProcessMetricReadings` in the event database. Before a batch would
 take it past the limit, the oldest data is deleted: the oldest events, with the
 CPU samples from before the first event left, or else, when samples are older
-than every event, the oldest samples. The call stacks and code addresses no
+than every event, the oldest samples. Process readings participate by acquisition
+QPC; event trimming also removes readings before the committed event boundary.
+`ProcessMetricInfo.Trimmed` records metric loss without changing event-only coverage.
+Process metric batches commit main-database retention and insertion together; a
+rejected insert leaves previously saved history intact. CPU cleanup is staged in
+its own transaction and commits only after the main batch's retention is visible.
+The call stacks and code addresses no
 sample has any more go with them. `SessionInfo.CompleteFromSeq` records the
 first event still stored, the connection panel says from when the file is
 complete, and `CpuSampling.Note` says when samples were deleted. Closed
@@ -1192,6 +1428,11 @@ are in `App.xaml`. They give way to the list's hover and selection colors.
   thread's events from the region's start to its end, with the same buckets,
   filter and pages. Selecting a gray row shows its thread's events from its
   start to its stop.
+- Selecting a tick or a region also shows **Where the time went**: its CPU
+  samples, runtime phases and runtime-reported waits (see
+  [Where a slow tick's time went](#where-a-slow-ticks-time-went)). A tick
+  still running, or one whose start was trimmed, says why it can't be
+  attributed.
 - For a launch recorded from process start, or a trace that has the process's
   creation, the tab gives when the first ten ticks that drew on the first UI
   thread ended, from the process's creation; otherwise from the start of the
@@ -1225,9 +1466,180 @@ The rules:
 
 Limits:
 
-- There is no CPU time per row: that needs the kernel's context switch events.
+- A row's CPU time is sampled, not exact, and only for ticks and regions (see
+  [Where a slow tick's time went](#where-a-slow-ticks-time-went)); exact
+  running, ready and waiting time needs the kernel's context switch events
+  in the original ETL.
 - WinAppSDK 1.4 and earlier trigger regions with `ApiFunctionCall` events,
   which are not read.
+
+### Where a slow tick's time went
+
+A tick's or region's elapsed time alone doesn't say whether the UI thread was
+working or waiting, or in what. Selecting one in the Frames tab, the CLI's
+`attribution` command and the Copilot plugin's `frames` view `attribution`
+(`Processing\IntervalAttribution.cs`) split that time on its UI thread, from
+its start to its end (a region's from its trigger):
+
+- **Sampled CPU:** the UI thread's CPU samples in the interval (see
+  [CPU sampling and symbols](#cpu-sampling-and-symbols)), the time they stand
+  for, the rest as time **not observed running**, and the functions with the
+  most samples in it. A sample is taken only while the thread runs, so the
+  CPU time is an estimate, to about a sample at each end; time not observed
+  running is waiting, ready to run or between samples, and samples don't say
+  which. Without samples (an unelevated live session, or a trace without a
+  CPU profile), or once trimming deleted the interval's, CPU time is
+  **Unavailable**, not zero. It's **Partial** when trimming deleted the
+  samples before a point inside the interval (the session's recorded cutoff),
+  when the recording dropped samples, or when it noted lost events, samples
+  left out or sampling that stopped early, since any interval may be missing
+  some; compressed stacks keep every sample, with only its leaf frame. While
+  the session is still being recorded, the sampling interval isn't stored
+  yet, so the CPU time is Partial until the recording ends.
+- **Runtime phases:** the runtime's Start/Stop tasks on the UI thread, such
+  as `Layout`, `Measure`, `Arrange`, `ApplyTemplate`, `ParseXaml`,
+  `EventCallback` or `RenderWalk` (opcodes 1 and 2 of the XAML providers and
+  the marker configuration's providers), and `PerfXamlEvent` operations. A
+  Stop ends the latest open Start of its phase on the thread (for a
+  `PerfXamlEvent`, of its object). A phase's **exclusive** time is the time it
+  was the innermost phase open; the exclusive times and the time **outside
+  every phase** add up to the elapsed time, and its CPU samples are those
+  taken then. Its **inclusive** time counts nested repeats, such as a
+  recursive `ApplyTemplate`, once; don't add inclusive times together. A
+  phase already open when the interval started, such as an app marker phase
+  around a whole tick, counts. To find it, the UI thread's own events of
+  each phase from its 1,024th latest Start before the interval are replayed,
+  so another thread's events of the phase, or a Stop whose Start was lost,
+  don't hide it. A phase's older events are read too unless, over all
+  threads, they hold as many Starts as Stops and end with a Stop (counted
+  from the type index, without reading them). So a Start can be missed only
+  when it's older than that, still open on the UI thread, and balanced out
+  by a Stop another thread recorded without its Start. A
+  phase that began before the interval or ended after it is cut at its
+  boundaries and counted as cut (**clipped**). A Stop without a recorded
+  Start, or a Start without a recorded Stop, as when events were lost or
+  trimmed or the recording ended first, is counted as **unpaired**: its time
+  isn't known, so it isn't attributed to the phase (or to the runtime waits)
+  and counts toward the enclosing phase or the time outside every phase. The
+  stops of the phases open at the interval's end are looked for in the next
+  1,024 of their events on the thread. A Start from before the interval whose
+  stop isn't found, such as one whose Stop was lost or written on another
+  thread, isn't known to be open, so it's left out rather than reported in
+  every later interval.
+  XAML's `Frame` task, which wraps every tick,
+  isn't a phase, nor are the graphics and kernel providers' events, whose
+  opcodes 1 and 2 begin and end lifetimes, nor other threads' events.
+- **Runtime-reported waits:** the time in phases in which the runtime says the
+  UI thread waits: `UIThreadWaitGPUWork`, `UIThreadSoftwareRasterizeWait`,
+  `UIThreadTextRasterizeWait`, `BlockOnGPU`, `ThreadedJobQueueWait` and
+  `ThreadedJobQueueShutdownWait`.
+- **Scheduling (CLI `--scheduling`):** for a session read from a trace whose
+  original ETL still exists, [CPU (Precise)](#cpu-precise-and-optional-critical-path-analysis)
+  splits the interval, and each phase's exclusive time, into running, ready
+  and waiting time, with the longest waits by wait reason and readying
+  thread. The Frames tab and the plugin name the CPU (Precise) interval
+  (`frame:<tick>` or `scenario:<region>`) instead; live recordings keep no
+  ETL.
+
+Time outside every phase has no runtime event to explain it, such as app code
+that isn't in a runtime callback, or a wait the runtime doesn't mark. A tick's
+events include those between the previous tick and this one, but its elapsed
+time doesn't; select the region of interest to include its trigger's work.
+A tick whose start event wasn't recorded or was trimmed can't be attributed,
+nor can a region that crosses one: its trigger's region closes at the next
+complete tick and would hold both ticks' time. The Frames tab attributes the
+region row it lists, checking the row's start and stop events against the
+file instead of reading the regions again. While a session is still being
+recorded the result is **provisional**: samples and events stored later can
+change it, so the Frames tab reads the selected interval again every second
+until the recording ends.
+The analysis reads the session file and its CPU database without changing
+either, and stores nothing.
+
+```powershell
+& $cli attribution session.sqlite --tick <tick-id>
+& $cli attribution session.sqlite --region <region-id> --json
+& $cli attribution imported.sqlite --tick <tick-id> --scheduling
+```
+
+`--top` sets how many phases, functions and waits the text lists (10);
+`--json` lists every phase. Exit codes are 0 for a result (including
+unavailable CPU or scheduling, which the result explains), 2 for invalid
+options, 3 for a missing or unattributable interval or an unreadable file,
+and 4 for cancellation.
+
+Focused checks, the second with a real trace's scheduling:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests -- --attribution-tests
+dotnet run --project .\WinUIProfiler.Tests -- --attribution-trace-tests `
+    ..\..\dxaml\test\resources\res\AppAnalysis\UIThreadUtilizationRuleFired.etl 5720
+```
+
+### Investigate one slow update
+
+Start with a saved session from a repeatable action in your app, such as opening
+a page. Keep the original ETL too if you want CPU (Precise) analysis.
+
+1. Choose **Open session file...**, then **Frames** and **Slow ticks (over
+   16.7 ms)**. Select a tick. Check its thread, start and duration, and the
+   recording's coverage and lost/dropped-event notes before comparing it with
+   another run. A long tick is elapsed time, not necessarily CPU work.
+2. Read **Where the time went** for the selected tick (see
+   [Where a slow tick's time went](#where-a-slow-ticks-time-went)): how much of
+   it the UI thread was sampled running, which runtime phases held the time
+   and whether the thread ran in them, the time outside every phase, and the
+   waits the runtime reports. A phase with much exclusive time but few samples
+   waited in it; the samples don't say on what. Select the region of interest
+   instead to include the trigger's work before the tick.
+3. Inspect the selected tick's events. Filter by `ApplyTemplate` or a relevant
+   operation and follow an event's object link to **Objects**. Template calls
+   do not each mean a control was rebuilt. Look for supporting creation and
+   tree-change events; absent events leave the answer unknown.
+4. Compare event timestamps with the tick's start. The tick's associated counts
+   also include work between the previous tick and this one, such as a click
+   handler. Its duration measures only the tick itself. Neither measure alone
+   is the entire user interaction. A recorded region of interest includes its
+   trigger-to-tick span, but not every app action has a recognized trigger.
+5. Use **CPU (Sampled)**, select the same UI thread, and inspect the hot
+   functions and callers as recording-wide context. This view and `cpu --thread`
+   aggregate all retained samples for that thread, not just the selected tick;
+   the tick's own hot functions are in **Where the time went**. These are
+   samples, not exact executing durations or proof of why the thread waited.
+   For scheduling, open **CPU (Precise)** and
+   select the recorded frame or scenario, or run `attribution --scheduling` to
+   split it by runtime phase. It requires the original ETL with
+   context-switch, ready-thread and identity events; a live-only SQLite
+   recording cannot supply them. Keep Running, Ready, Waiting and Unknown
+   separate. See [CPU (Precise)](#cpu-precise-and-optional-critical-path-analysis)
+   for capture prerequisites.
+6. If objects appear to grow, distinguish observations from retained memory.
+   Object history spans recorded mentions, not GC reachability. Cumulative
+   creations, outstanding allocations, realized tree nodes and process memory
+   answer different questions. Missing release events do not prove survival
+   or a memory leak. Repeated snapshots can also perturb the target; compare
+   equivalent capture setups and consult each snapshot's limitations.
+
+The same first steps are available read-only from the CLI. Use IDs and thread
+numbers returned by your own recording, not the placeholders below:
+
+```powershell
+& $cli info session.sqlite --json
+& $cli frames session.sqlite --list --show slow --json
+& $cli attribution session.sqlite --tick <tick-id>
+& $cli events session.sqlite --frame <tick-id> --filter ApplyTemplate --json
+& $cli timeline session.sqlite --object <object-id>
+& $cli cpu session.sqlite --thread <ui-thread-id> --json
+& $cli latency imported.sqlite --interval frame:<tick-id> --json
+& $cli attribution imported.sqlite --tick <tick-id> --scheduling
+```
+
+Finish with what the evidence establishes, rather than a guessed fix: "This
+tick was slow and had template calls associated with it. Some calls preceded
+the tick. The UI thread was sampled running for part of the tick, most of it
+in `ApplyTemplate`; the recording does not establish how many rebuilt controls
+or why the remaining time was spent." Add measured values and source evidence
+only when your recording supplies them.
 
 ### Objects tab
 
@@ -1282,7 +1694,7 @@ from a trace. Run from this directory:
 ```powershell
 '{531A35AB-63CE-4BCF-AA98-F88C7A89E455} 0xFFFFFFFFFFFFFFFF 5',
 '{59E7A714-73A4-4147-B47E-0957048C75C4} 0xFFFFFFFFFFFFFFFF 5',
-'{A1B2C3D4-E5F6-4A5B-9C8D-7E6F5A4B3C2D} 0xFFFFFFFFFFFFFFFF 5',
+'{B3F4D2DB-9F31-4F20-A04A-B9B16D5961A1} 0xFFFFFFFFFFFFFFFF 5',
 '{2DC72F6E-E4D1-5F58-3245-09A4243799DD} 0xFFFFFFFFFFFFFFFF 5',
 '{21E0AE07-56A7-55B5-12F9-011E6BC08CCA} 0xFFFFFFFFFFFFFFFF 5',
 '{DB6F6DDB-AC77-4E88-8253-819DF9BBF140} 0x6 5',
@@ -1511,6 +1923,61 @@ returns `status: "unavailable"` and a null object ID, not an invented match.
 `snapshot list` validates top-level JSON files, retaining malformed entries
 with their errors and returning exit code 3 when any cannot be read. Its file
 timestamp is the last-write UTC time, not an inferred capture UTC time.
+
+## Compare repeated runs
+
+`compare-runs` reads existing **saved profiler SQLite recordings** directly,
+read-only. No runner, manifest, app instrumentation or copied measurement values
+are required. First list the profiler's recognized regions and UI-thread ticks,
+then explicitly select corresponding action boundaries in each recording:
+
+```powershell
+& $cli compare-runs C:\Captures\before.sqlite --list
+& $cli compare-runs C:\Captures\after.sqlite --list --json
+& $cli compare-runs C:\Captures\before.sqlite C:\Captures\after.sqlite `
+    --before-region 12,39 --after-region 8,25 --json
+# To compare ticks instead, use --before-tick and --after-tick.
+```
+
+IDs are local to each file, not cross-recording identities or object pointers.
+Regions use `InterestingRows` boundaries and their thread's recorded events,
+as in the app. A region ends at the next tick's stop; it need not cover an entire
+user action or end at presentation. Ticks use `Ticks`, including its attribution
+of events between ticks to the next tick. Do not mix tick and region selections.
+Inspect `interesting` and `events` when choosing boundaries; matching triggers
+alone do not establish equivalent actions.
+
+For repeated captures, repeat `--before` and `--after`, placing each file's
+selector before the next file on that side. Each file can have different IDs:
+
+```powershell
+& $cli compare-runs `
+    --before C:\Captures\before1.sqlite --before-region 12,39 `
+    --before C:\Captures\before2.sqlite --before-region 18,47 `
+    --after C:\Captures\after1.sqlite --after-region 8,25 `
+    --after C:\Captures\after2.sqlite --after-region 14,33 --json
+```
+
+Output retains every selected observation, source path, saved session identity
+and capture health. Each recording has count, median, min/max and nearest-rank
+P95 for elapsed milliseconds and recorded event counts, with per-observation
+XAML/Composition/Other buckets. Overall differences compare **run medians**, not
+pooled repetitions. One file per side is supported but cannot show between-run
+variation. Selecting the same saved session twice, including a copied file, is
+an error.
+
+Missing IDs, empty selections, incomplete ticks and selected boundaries affected
+by trimming are errors, never zero-duration successes. Listed regions come from
+the existing region view; selected regions are also checked for partially
+trimmed ticks that could extend a region past its original end.
+Capture loss, unknown loss and size-limit trimming remain explicit;
+retained scopes can still show observed differences, not complete-work claims.
+The optional sampled-CPU sidecar is not needed or read by this command.
+
+The files do not establish matching inputs, starting state, builds, machines or
+provider settings. Keep these conditions consistent yourself. Differences are
+observations, not statistical significance or proof that a fix helped. Counts
+are recorded events, not inferred control rebuilds, allocations or leaks.
 
 ## Launch timeline
 
@@ -2029,7 +2496,8 @@ can report WMC1006 for existing reference DLLs whose paths exceed 260 characters
 
 This folder is also a plugin for GitHub Copilot CLI, `winui-profiler`. It
 answers questions about session files from what the app's processors stored:
-how the launch went, UI-thread ticks and slow ticks, regions of interest, the
+how the launch went, UI-thread ticks and slow ticks, where a slow tick's or
+region's time went, regions of interest, the
 UI elements and composition visuals the events mention, and the surfaces,
 textures and GPU allocations those elements showed. Its MCP server,
 `WinUIProfiler.Mcp`, reads session files with `SessionFile` and the views
@@ -2063,7 +2531,7 @@ that no session has started for 30 days.
 | --- | --- | --- |
 | `sessions` | `list`, `summary` | Which session files there are; what one holds, and which tools have data in it |
 | `launch` | `milestones`, `frames` | How the launch went, from `LaunchSummary`, `InterestingRows` and `Ticks`, and how soon the first frames drew |
-| `frames` | `summary`, `slowest`, `regions`, `rows`, `tick` | Each UI thread's ticks, as the Frames tab shows them: the slowest, the regions of interest and their rows, and what one tick did |
+| `frames` | `summary`, `slowest`, `regions`, `rows`, `tick`, `attribution` | Each UI thread's ticks, as the Frames tab shows them: the slowest, the regions of interest and their rows, what one tick did, and where a tick's or region's time went (CPU samples, runtime phases, runtime-reported waits; see [Where a slow tick's time went](#where-a-slow-ticks-time-went)) |
 | `objects` | `types`, `list`, `history` | The UI elements and visuals, as the Objects tab shows them, and what happened to one |
 | `gpu` | `ElementTextures`, `ElementSurfaces`, `TextureElements` | Which surfaces and textures each UI element showed, through its peer, composition node and visual, with the textures' allocations, and which elements share a texture (see GPU links above) |
 

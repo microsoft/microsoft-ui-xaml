@@ -476,7 +476,7 @@ static _Check_return_ HRESULT CopyToHardwareTiles(
     // It is used to determine the approximate size that is copied in each iteration.
     // If the image is rotated/flipped, WIC does no caching internally which greatly increases decode
     // time if you decode in strips, so in this case, increase CopySize to 8 MB to mitigate this bottleneck.
-    static const uint32_t CopySize = (imageMetadata.orientation != WICBitmapTransformRotate0) ? (8 * 1024 * 1024) : (1024 * 1024);
+    const uint32_t CopySize = (imageMetadata.orientation != WICBitmapTransformRotate0) ? (8 * 1024 * 1024) : (1024 * 1024);
 
 
     uint32_t width = 0;

@@ -30,7 +30,7 @@ function(winui_add_xbf_context target)
         PARSE_ARGV 1
         arg
         ""
-        "OUTPUT_DIRECTORY;OUTPUT_VARIABLE;LANGUAGE;LANGUAGE_SOURCE_EXTENSION;ROOT_NAMESPACE;PROJECT_NAME;TARGET_PLATFORM_MIN_VERSION;LOCAL_ASSEMBLY;PRECOMPILED_HEADER;SUPPRESS_WARNINGS;TASK_ASSEMBLY;GENXBF_ROOT;GENXBF_DLL"
+        "OUTPUT_DIRECTORY;OUTPUT_VARIABLE;LANGUAGE;LANGUAGE_SOURCE_EXTENSION;ROOT_NAMESPACE;PROJECT_NAME;TARGET_PLATFORM_MIN_VERSION;LOCAL_ASSEMBLY;PRECOMPILED_HEADER;SUPPRESS_WARNINGS;TASK_ASSEMBLY;XAML_COMPILER_EXE;GENXBF_ROOT;GENXBF_DLL"
         "PAGES;REFERENCES;SYSTEM_REFERENCES;REFERENCE_PATHS;EXPECTED_OUTPUTS;DEPENDS;TARGET_DEPENDS"
     )
     if(
@@ -43,6 +43,7 @@ function(winui_add_xbf_context target)
         OR NOT arg_TARGET_PLATFORM_MIN_VERSION
         OR NOT arg_LOCAL_ASSEMBLY
         OR NOT arg_TASK_ASSEMBLY
+        OR NOT arg_XAML_COMPILER_EXE
         OR NOT arg_GENXBF_ROOT
         OR NOT arg_GENXBF_DLL
         OR NOT arg_PAGES
@@ -53,7 +54,8 @@ function(winui_add_xbf_context target)
             "winui_add_xbf_context requires OUTPUT_DIRECTORY, LANGUAGE, "
             "LANGUAGE_SOURCE_EXTENSION, ROOT_NAMESPACE, PROJECT_NAME, "
             "TARGET_PLATFORM_MIN_VERSION, LOCAL_ASSEMBLY, TASK_ASSEMBLY, "
-            "GENXBF_ROOT, GENXBF_DLL, PAGES, REFERENCES, and EXPECTED_OUTPUTS."
+            "XAML_COMPILER_EXE, GENXBF_ROOT, GENXBF_DLL, PAGES, REFERENCES, "
+            "and EXPECTED_OUTPUTS."
         )
     endif()
     foreach(_dependency IN LISTS arg_TARGET_DEPENDS)
@@ -91,6 +93,10 @@ function(winui_add_xbf_context target)
     _winui_xbf_xml_escape(
         WINUI_XBF_SUPPRESS_WARNINGS
         "${arg_SUPPRESS_WARNINGS}"
+    )
+    _winui_xbf_xml_escape(
+        WINUI_XBF_COMPILER_EXE
+        "${arg_XAML_COMPILER_EXE}"
     )
 
     set(WINUI_XBF_PAGE_ITEMS "  <ItemGroup>\n")
@@ -228,6 +234,7 @@ function(winui_add_xbf_context target)
             "${_input_file}"
             "${_expected_file}"
             "${arg_TASK_ASSEMBLY}"
+            "${arg_XAML_COMPILER_EXE}"
             "${arg_GENXBF_DLL}"
             "${arg_LOCAL_ASSEMBLY}"
             ${_inputs}

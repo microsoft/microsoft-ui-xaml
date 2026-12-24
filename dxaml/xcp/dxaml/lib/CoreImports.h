@@ -1051,11 +1051,6 @@ namespace CoreImports
         _In_ CCoreServices* pCore,
         _In_ bool bInvisibleHitTestMode);
 
-    _Check_return_ HRESULT CFrameworkElement_GetLayoutInformation(
-        _In_ CFrameworkElement* pElement,
-        _Out_ XUINT32* pcFloats,
-        _Out_writes_(*pcFloats) XFLOAT** ppFloats);
-
     _Check_return_ HRESULT CStoryboard_SeekPublic(
         _In_ CStoryboard* pNativeInstance,
         _In_ const CValue& seekTime);

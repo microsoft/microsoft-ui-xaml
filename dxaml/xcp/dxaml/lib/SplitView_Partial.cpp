@@ -60,10 +60,12 @@ static const wchar_t* const g_visualStateTable[4][2][2] =
 
 SplitView::~SplitView()
 {
-    auto xamlRoot = XamlRoot::GetForElementStatic(this);
-    if (m_xamlRootChangedEventHandler && xamlRoot)
+    if (m_xamlRootChangedEventHandler)
     {
-        VERIFYHR(m_xamlRootChangedEventHandler.DetachEventHandler(xamlRoot.Get()));
+        if (auto xamlRoot = XamlRoot::GetForElementStatic(this, false /* createIfNotExist */))
+        {
+            VERIFYHR(m_xamlRootChangedEventHandler.DetachEventHandler(xamlRoot.Get()));
+        }
     }
 
     VERIFYHR(BackButtonIntegration_UnregisterListener(this));

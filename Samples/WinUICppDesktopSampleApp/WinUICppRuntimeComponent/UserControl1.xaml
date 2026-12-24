@@ -35,5 +35,9 @@
              Compiler error when using x:Bind to bind to property on x:Name control
         -->
         <local:CustomControl1 x:Name="m_customControl" x:Load="{x:Bind m_viewModel.BoolProperty,Mode=OneWay}" />
+
+        <!-- Repro for: Stack overflow when an item is selected and SelectedItem has a two-way x:Bind to an enum dependency property -->
+        <ComboBox x:Name="m_optionComboBox" AutomationProperties.Name="component_optionComboBox" SelectedItem="{x:Bind Option,Mode=TwoWay}" />
+        <TextBlock AutomationProperties.Name="component_optionTextBlock" Text="{x:Bind GetOptionName(Option),Mode=OneWay}" />
     </StackPanel>
 </UserControl>

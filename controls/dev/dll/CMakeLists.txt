@@ -843,6 +843,7 @@ set(_muxc_sources
     Materials/Acrylic/AcrylicBrush.cpp
     Materials/Acrylic/AcrylicBrushFactory.cpp
     Materials/Acrylic/AcrylicTestApi.cpp
+    Generated/DesktopAcrylicBackdrop.properties.cpp
     Materials/DesktopAcrylicBackdrop/DesktopAcrylicBackdrop.cpp
     Generated/MicaBackdrop.properties.cpp
     Materials/MicaBackdrop/MicaBackdrop.cpp

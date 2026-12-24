@@ -156,13 +156,10 @@ try {
 }
 $sdkRoot = "$repo\.dotnet\sdk\$sdkVersion"
 $bundled = Read-XmlFile "$sdkRoot\Microsoft.NETCoreSdk.BundledVersions.props"
-$compilerVersions = Read-XmlFile "$sdkRoot\Roslyn\Microsoft.Managed.Core.CurrentVersions.targets"
-$compilerApi = [version](Get-LiteralProperty $compilerVersions CompilerApiVersion).Replace('roslyn', '')
 $net6 = $bundled.SelectSingleNode('/Project/ItemGroup/KnownFrameworkReference[@Include="Microsoft.NETCore.App" and @TargetFramework="net6.0"]')
 $link = $bundled.SelectSingleNode('/Project/ItemGroup/KnownILLinkPack[@TargetFramework="net6.0"]')
 if (!$net6 -or !$link) { throw 'Selected SDK has no .NET 6 targeting/ILLink pack metadata.' }
 Add-PathValue DotNetSdkRoot $sdkRoot
-Add-PathValue Net8TargetingPackRoot (Get-TargetingPackRoot 'Microsoft.NETCore.App.Ref' (Get-Version Net8TargetingPackVersion))
 Add-PathValue Net6TargetingPackRoot (Get-TargetingPackRoot $net6.TargetingPackName $net6.TargetingPackVersion)
 $platform = Get-Version WindowsAppSdkTargetPlatformVersion
 Add-Value WindowsAppSdkTargetPlatformVersion $platform
@@ -316,36 +313,6 @@ $projectionTitle = "Microsoft.WinUI v$productVersion.0"
 if ($env:ProductPrereleaseTag) { $projectionTitle += "-$($env:ProductPrereleaseTag)" }
 Add-Value ProjectionAssemblyTitle $projectionTitle
 
-# Only architecture-neutral framework targets are read, so host tools can reuse
-# the initialized flavor's restore. Do not merge multi-target library tables.
-$contexts = @(
-    @{ Name = 'Compiler472'; Path = 'src\XamlCompiler'; Target = '.NETFramework,Version=v4.7.2'; Packages = @(
-        'Microsoft.Build', 'Microsoft.Build.Framework', 'Microsoft.Build.Utilities.Core', 'Microsoft.VisualStudio.ProjectSystem',
-        'Microsoft.VisualStudio.Setup.Configuration.Interop', 'System.Buffers', 'System.Collections.Immutable', 'System.Memory',
-        'System.Numerics.Vectors', 'System.Reflection.Metadata', 'System.Runtime.CompilerServices.Unsafe', 'System.Threading.Tasks.Dataflow'
-    ) },
-    @{ Name = 'Compiler8'; Path = 'src\XamlCompiler'; Target = 'net8.0'; Packages = @(
-        'Microsoft.Build', 'Microsoft.Build.Framework', 'Microsoft.Build.Utilities.Core',
-        'System.CodeDom', 'System.Security.Permissions', 'System.Windows.Extensions'
-    ) },
-    @{ Name = 'CompilerIO'; Path = 'src\XamlCompiler\Exe\Microsoft.UI.Xaml.Markup.Compiler.IO'; Target = '.NETStandard,Version=v2.0'; Packages = @(
-        'Microsoft.Bcl.AsyncInterfaces', 'Microsoft.Build', 'Microsoft.Build.Framework', 'Microsoft.Build.Utilities.Core',
-        'Microsoft.Win32.Registry', 'NETStandard.Library', 'System.Buffers', 'System.Collections.Immutable', 'System.Memory',
-        'System.Numerics.Vectors', 'System.Reflection.Metadata', 'System.Reflection.TypeExtensions',
-        'System.Runtime.CompilerServices.Unsafe', 'System.Runtime.Loader', 'System.Text.Encoding.CodePages',
-        'System.Text.Json', 'System.Text.Encodings.Web', 'System.Threading.Tasks.Dataflow', 'System.Threading.Tasks.Extensions'
-    ) },
-    @{ Name = 'CompilerInterop'; Path = 'src\XamlCompiler\Exe\Microsoft.UI.Xaml.Markup.Compiler.MSBuildInterop'; Target = '.NETStandard,Version=v2.0'; Packages = @(
-        'Microsoft.Build.Framework', 'Microsoft.Build.Utilities.Core', 'Microsoft.Win32.Registry', 'NETStandard.Library',
-        'System.Collections.Immutable', 'System.Text.Encoding.CodePages'
-    ) },
-    @{ Name = 'CompilerExe'; Path = 'src\XamlCompiler\Exe'; Target = '.NETFramework,Version=v4.7.2'; Packages = @(
-        'Microsoft.Bcl.AsyncInterfaces', 'System.Buffers', 'System.Collections.Immutable', 'System.Memory', 'System.Numerics.Vectors',
-        'System.Reflection.Metadata', 'System.Runtime.CompilerServices.Unsafe', 'System.Text.Encodings.Web', 'System.Text.Json', 'System.ValueTuple',
-        'Microsoft.Build', 'Microsoft.Build.Framework', 'Microsoft.Build.Utilities.Core', 'Microsoft.VisualStudio.Setup.Configuration.Interop',
-        'System.Threading.Tasks.Dataflow', 'System.Threading.Tasks.Extensions'
-    ) }
-)
 function Get-RestoredPackageRoot($Assets, [string]$Key) {
     $library = $Assets.libraries.PSObject.Properties[$Key].Value
     foreach ($folder in $Assets.packageFolders.PSObject.Properties.Name) {
@@ -401,47 +368,21 @@ function Get-NetFxReferenceRoot($Assets, [string]$Target) {
     throw "Missing $Target reference assemblies in the MSBuild reference roots. Install the targeting pack or run the existing restore."
 }
 
-$assetCache = @{}
-foreach ($context in $contexts) {
+$compilerContexts = @(
+    @{ Path = 'src\XamlCompiler\Tasks'; Target = '.NETStandard,Version=v2.0' },
+    @{ Path = 'src\XamlCompiler\Exe'; Target = 'net10.0' },
+    @{ Path = 'src\XamlCompiler\Exe\Microsoft.UI.Xaml.Markup.Compiler.ProxyTypes'; Target = '.NETFramework,Version=v4.7.2'; NetFx = $true }
+)
+foreach ($context in $compilerContexts) {
     $path = Join-Path $buildArtifacts "obj\$RestoreFlavor\$($context.Path)\project.assets.json"
-    if (!$assetCache.ContainsKey($path)) {
-        if (!(Test-Path -LiteralPath $path)) { throw "Missing NuGet restore output: $path. Run the existing restore first." }
-        $assetCache[$path] = Read-JsonFile $path
+    if (!(Test-Path -LiteralPath $path)) { throw "Missing NuGet restore output: $path. Run the existing restore first." }
+    $assets = Read-JsonFile $path
+    if (!$assets.targets.PSObject.Properties[$context.Target]) {
+        throw "Missing target $($context.Target) in $path."
     }
-    $assets = $assetCache[$path]
-    $target = $assets.targets.PSObject.Properties[$context.Target]
-    if (!$target) { throw "Missing target $($context.Target) in $path." }
-    if ($context.Name -eq 'Compiler472') {
+    if ($context.NetFx) {
         Add-PathValue NetFxReferenceRoot (Get-NetFxReferenceRoot $assets $context.Target)
     }
-    foreach ($id in $context.Packages) {
-        $entries = @($target.Value.PSObject.Properties | Where-Object { $_.Name.Split('/')[0] -eq $id })
-        if ($entries.Count -ne 1) { throw "Expected one $id in $path [$($context.Target)]." }
-        $library = $assets.libraries.PSObject.Properties[$entries[0].Name].Value
-        $root = Get-RestoredPackageRoot $assets $entries[0].Name
-        Add-PathValue "$($context.Name)$($id.ToLowerInvariant().Replace('.', ''))Root" $root
-        if ($id -eq 'System.Text.Json') {
-            $analyzers = @($library.files | ForEach-Object {
-                if ($_ -match '^analyzers/dotnet/roslyn(\d+\.\d+)/cs/System.Text.Json.SourceGeneration.dll$') {
-                    $api = [version]$Matches[1]
-                    if ($api -le $compilerApi) { [pscustomobject]@{ Api = $api; Path = $_ } }
-                }
-            } | Sort-Object Api -Descending)
-            if (!$analyzers.Count) { throw "No compatible System.Text.Json analyzer for Roslyn $compilerApi." }
-            Add-PathValue "$($context.Name)JsonAnalyzer" (Join-Path $root $analyzers[0].Path.Replace('/', '\'))
-        }
-    }
-}
-
-foreach ($assembly in @(
-    @{ Name = 'Json'; Root = 'CompilerExesystemtextjsonRoot'; File = 'lib\net461\System.Text.Json.dll' },
-    @{ Name = 'Immutable'; Root = 'CompilerExesystemcollectionsimmutableRoot'; File = 'lib\net462\System.Collections.Immutable.dll' },
-    @{ Name = 'Memory'; Root = 'CompilerExesystemmemoryRoot'; File = 'lib\net461\System.Memory.dll' },
-    @{ Name = 'Unsafe'; Root = 'CompilerExesystemruntimecompilerservicesunsafeRoot'; File = 'lib\net461\System.Runtime.CompilerServices.Unsafe.dll' }
-)) {
-    $assemblyPath = Register-Input (Join-Path $values[$assembly.Root] $assembly.File)
-    $identity = [Reflection.AssemblyName]::GetAssemblyName($assemblyPath)
-    Add-Value "Compiler$($assembly.Name)AssemblyVersion" $identity.Version.ToString()
 }
 
 return [pscustomobject][ordered]@{

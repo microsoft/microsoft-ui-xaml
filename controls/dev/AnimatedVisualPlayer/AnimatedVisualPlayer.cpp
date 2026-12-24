@@ -701,12 +701,17 @@ winrt::IAsyncAction AnimatedVisualPlayer::PlayAsync(double fromProgress, double 
         fromProgress = 0;
     }
 
+    const auto clampedFromProgress = std::clamp(static_cast<float>(fromProgress), 0.0F, 1.0F);
+
+    // Stop() and a subsequent PlayAsync() return to this progress.
+    m_currentPlayFromProgress = clampedFromProgress;
+
     // Create an AnimationPlay to hold the play information.
     // Keep a copy of the pointer because reentrance may cause the m_nowPlaying
     // value to change.
     auto thisPlay = m_nowPlaying = std::make_shared<AnimationPlay>(
         *this,
-        std::clamp(static_cast<float>(fromProgress), 0.0F, 1.0F),
+        clampedFromProgress,
         std::clamp(static_cast<float>(toProgress), 0.0F, 1.0F),
         looped);
 

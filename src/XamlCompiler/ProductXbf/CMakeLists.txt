@@ -24,6 +24,11 @@ get_target_property(
     WINUI_XAML_COMPILER_TASK_ASSEMBLY
 )
 get_target_property(
+    _compiler_exe
+    XamlCompilerTaskHost
+    WINUI_XAML_COMPILER_EXE
+)
+get_target_property(
     _task_inputs
     XamlCompilerTaskHost
     WINUI_XAML_COMPILER_TASK_INPUTS
@@ -106,6 +111,7 @@ get_target_property(
 
 foreach(_value IN ITEMS
     _task_assembly
+    _compiler_exe
     _task_inputs
     _genxbf_root
     _genxbf_dll
@@ -324,6 +330,7 @@ winui_add_xbf_context(ProductXbf-mux
     LOCAL_ASSEMBLY "${_mux_local_assembly}"
     SUPPRESS_WARNINGS 1004
     TASK_ASSEMBLY "${_task_assembly}"
+    XAML_COMPILER_EXE "${_compiler_exe}"
     GENXBF_ROOT "${_genxbf_root}"
     GENXBF_DLL "${_genxbf_dll}"
     PAGES ${_mux_pages}
@@ -355,6 +362,7 @@ winui_add_xbf_context(ProductXbf-controls
     LOCAL_ASSEMBLY "${_muxc_midl_output}"
     PRECOMPILED_HEADER pch.h
     TASK_ASSEMBLY "${_task_assembly}"
+    XAML_COMPILER_EXE "${_compiler_exe}"
     GENXBF_ROOT "${_genxbf_root}"
     GENXBF_DLL "${_genxbf_dll}"
     PAGES ${_controls_pages}
@@ -387,6 +395,7 @@ winui_add_xbf_context(ProductXbf-controls-density
     LOCAL_ASSEMBLY "${_muxc_midl_output}"
     PRECOMPILED_HEADER pch.h
     TASK_ASSEMBLY "${_task_assembly}"
+    XAML_COMPILER_EXE "${_compiler_exe}"
     GENXBF_ROOT "${_genxbf_root}"
     GENXBF_DLL "${_genxbf_dll}"
     PAGES ${_density_pages}
@@ -414,6 +423,7 @@ winui_add_xbf_context(ProductXbf-tabular
     LOCAL_ASSEMBLY "${_tabular_local_assembly}"
     PRECOMPILED_HEADER pch.h
     TASK_ASSEMBLY "${_task_assembly}"
+    XAML_COMPILER_EXE "${_compiler_exe}"
     GENXBF_ROOT "${_genxbf_root}"
     GENXBF_DLL "${_genxbf_dll}"
     PAGES ${_tabular_pages}

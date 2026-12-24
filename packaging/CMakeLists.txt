@@ -114,9 +114,9 @@ _winui_product_get_property(
     WINUI_GENXBF_DLLS
 )
 _winui_product_get_property(
-    _compiler_obj
+    _compiler_bin
     XamlCompiler
-    WINUI_XAML_COMPILER_OBJECT_ROOT
+    WINUI_XAML_COMPILER_BIN_ROOT
 )
 _winui_product_get_property(
     _compiler_stage
@@ -331,17 +331,17 @@ function(winui_add_product_binplace)
         ${_mux_split_xaml}
     )
     list(APPEND _files
-        "${_compiler_obj}/interop/Microsoft.UI.Xaml.Markup.Compiler.MSBuildInterop.dll|Product/Microsoft.UI.Xaml.Markup.Compiler.Executable/Microsoft.UI.Xaml.Markup.Compiler.MSBuildInterop.dll"
-        "${_compiler_obj}/io/Microsoft.UI.Xaml.Markup.Compiler.IO.dll|Product/Microsoft.UI.Xaml.Markup.Compiler.Executable/Microsoft.UI.Xaml.Markup.Compiler.IO.dll"
-        "${_compiler_obj}/executable/XamlCompiler.exe|Product/Microsoft.UI.Xaml.Markup.Compiler.Executable/XamlCompiler.exe"
-        "${_compiler_obj}/task-net472/Microsoft.UI.Xaml.Markup.Compiler.dll|Product/Microsoft.UI.Xaml.Markup.Compiler/net472/Microsoft.UI.Xaml.Markup.Compiler.dll"
-        "${_compiler_obj}/task-net8/Microsoft.UI.Xaml.Markup.Compiler.dll|Product/Microsoft.UI.Xaml.Markup.Compiler/net8.0/Microsoft.UI.Xaml.Markup.Compiler.dll"
-        "${_compiler_obj}/interop/Microsoft.UI.Xaml.Markup.Compiler.MSBuildInterop.pdb|Symbols/Product/Microsoft.UI.Xaml.Markup.Compiler.MSBuildInterop.pdb"
-        "${_compiler_obj}/io/Microsoft.UI.Xaml.Markup.Compiler.IO.pdb|Symbols/Product/Microsoft.UI.Xaml.Markup.Compiler.IO.pdb"
-        "${_compiler_obj}/executable/XamlCompiler.pdb|Symbols/Product/XamlCompiler.pdb"
-        "${_compiler_obj}/task-net472/Microsoft.UI.Xaml.Markup.Compiler.pdb|Symbols/Product/net472/Microsoft.UI.Xaml.Markup.Compiler.pdb"
-        "${_compiler_obj}/task-net8/Microsoft.UI.Xaml.Markup.Compiler.pdb|Symbols/Product/net8.0/Microsoft.UI.Xaml.Markup.Compiler.pdb"
+        "${_compiler_bin}/Product/Microsoft.UI.Xaml.Markup.Compiler/Microsoft.UI.Xaml.Markup.Compiler.Tasks.dll|Product/Microsoft.UI.Xaml.Markup.Compiler/Microsoft.UI.Xaml.Markup.Compiler.Tasks.dll"
+        "${_compiler_bin}/Symbols/Product/Microsoft.UI.Xaml.Markup.Compiler.Tasks.pdb|Symbols/Product/Microsoft.UI.Xaml.Markup.Compiler.Tasks.pdb"
+        "${_compiler_bin}/Product/Microsoft.UI.Xaml.Markup.Compiler.Executable/win-x64/XamlCompiler.exe|Product/Microsoft.UI.Xaml.Markup.Compiler.Executable/win-x64/XamlCompiler.exe"
+        "${_compiler_bin}/Symbols/Product/Executable/win-x64/XamlCompiler.pdb|Symbols/Product/Executable/win-x64/XamlCompiler.pdb"
     )
+    if(WINUI_NATIVE_ARCH STREQUAL "arm64")
+        list(APPEND _files
+            "${_compiler_bin}/Product/Microsoft.UI.Xaml.Markup.Compiler.Executable/win-arm64/XamlCompiler.exe|Product/Microsoft.UI.Xaml.Markup.Compiler.Executable/win-arm64/XamlCompiler.exe"
+            "${_compiler_bin}/Symbols/Product/Executable/win-arm64/XamlCompiler.pdb|Symbols/Product/Executable/win-arm64/XamlCompiler.pdb"
+        )
+    endif()
 
     _winui_product_get_property(
         _support_root
@@ -468,49 +468,16 @@ function(winui_add_product_package_layout)
         cmake_path(GET _directory FILENAME _architecture)
         list(APPEND _files "${_dll}|tools/${_architecture}/GenXbf.dll")
     endforeach()
-    set(_compiler_net472
-        Microsoft.UI.Xaml.Markup.Compiler.dll
-        Microsoft.UI.Xaml.Markup.Compiler.IO.dll
-        Microsoft.UI.Xaml.Markup.Compiler.MSBuildInterop.dll
-        XamlCompiler.exe
-        XamlCompiler.exe.config
-        Microsoft.Build.dll
-        Microsoft.Build.Framework.dll
-        Microsoft.Build.Utilities.Core.dll
-        Microsoft.Bcl.AsyncInterfaces.dll
-        System.Buffers.dll
-        System.Collections.Immutable.dll
-        System.Memory.dll
-        System.Numerics.Vectors.dll
-        System.Reflection.Metadata.dll
-        System.Runtime.CompilerServices.Unsafe.dll
-        System.Text.Encodings.Web.dll
-        System.Text.Json.dll
-        System.Threading.Tasks.Dataflow.dll
-        System.Threading.Tasks.Extensions.dll
-    )
-    foreach(_name IN LISTS _compiler_net472)
-        list(APPEND _files
-            "${_compiler_stage}/net472/${_name}|tools/net472/${_name}"
-        )
-    endforeach()
-    set(_compiler_net8
-        Microsoft.UI.Xaml.Markup.Compiler.dll
-        Microsoft.UI.Xaml.Markup.Compiler.IO.dll
-        Microsoft.UI.Xaml.Markup.Compiler.MSBuildInterop.dll
-        System.Text.Json.dll
-        Microsoft.Bcl.AsyncInterfaces.dll
-        System.Text.Encodings.Web.dll
-        System.Runtime.CompilerServices.Unsafe.dll
-    )
-    foreach(_name IN LISTS _compiler_net8)
-        list(APPEND _files
-            "${_compiler_stage}/net8.0/${_name}|tools/net8.0/${_name}"
-        )
-    endforeach()
     list(APPEND _files
+        "${_compiler_stage}/Microsoft.UI.Xaml.Markup.Compiler.Tasks.dll|tools/Microsoft.UI.Xaml.Markup.Compiler.Tasks.dll"
+        "${_compiler_stage}/win-x64/XamlCompiler.exe|tools/win-x64/XamlCompiler.exe"
         "${WINUI_REPOSITORY_ROOT}/src/XamlCompiler/Exe/NOTICE.txt|tools/NOTICE.txt"
     )
+    if(WINUI_NATIVE_ARCH STREQUAL "arm64")
+        list(APPEND _files
+            "${_compiler_stage}/win-arm64/XamlCompiler.exe|tools/win-arm64/XamlCompiler.exe"
+        )
+    endif()
 
     winui_collect_stage_files(
         _compiler_targets

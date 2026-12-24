@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <StructPropertyValue.h>
 
 //------------------------------------------------------------------------
 //
@@ -913,9 +914,7 @@ XTHICKNESS CStackPanel::GetBorderThickness() const
 {
     if(!IsPropertyDefaultByIndex(KnownPropertyIndex::StackPanel_BorderThickness))
     {
-        CValue result;
-        VERIFYHR(GetValueByIndex(KnownPropertyIndex::StackPanel_BorderThickness, &result));
-        return *(result.AsThickness());
+        return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::StackPanel_BorderThickness);
     }
     else
     {
@@ -925,18 +924,14 @@ XTHICKNESS CStackPanel::GetBorderThickness() const
 
 XTHICKNESS CStackPanel::GetPadding() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::StackPanel_Padding, &result));
-    return *(result.AsThickness());
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::StackPanel_Padding);
 }
 
 XCORNERRADIUS CStackPanel::GetCornerRadius() const
 {
     if(!IsPropertyDefaultByIndex(KnownPropertyIndex::StackPanel_CornerRadius))
     {
-        CValue result;
-        VERIFYHR(GetValueByIndex(KnownPropertyIndex::StackPanel_CornerRadius, &result));
-        return *(result.AsCornerRadius());
+        return PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*this, KnownPropertyIndex::StackPanel_CornerRadius);
     }
     else
     {

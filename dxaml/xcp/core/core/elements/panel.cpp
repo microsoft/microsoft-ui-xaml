@@ -4,6 +4,7 @@
 #include "precomp.h"
 #include "DependencyObject.h"
 #include "BrushTransition.g.h"
+#include <StructPropertyValue.h>
 
 //------------------------------------------------------------------------
 //
@@ -499,14 +500,10 @@ xref_ptr<CBrush> CPanel::GetBorderBrush() const
 
 XTHICKNESS CPanel::GetBorderThickness() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::Panel_BorderThicknessProtected, &result));
-    return *(result.AsThickness());
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::Panel_BorderThicknessProtected);
 }
 
 XCORNERRADIUS CPanel::GetCornerRadius() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::Panel_CornerRadiusProtected, &result));
-    return *(result.AsCornerRadius());
+    return PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*this, KnownPropertyIndex::Panel_CornerRadiusProtected);
 }

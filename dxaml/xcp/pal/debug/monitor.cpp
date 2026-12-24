@@ -399,13 +399,6 @@ struct WriteableMonitorBuffer : public MonitorBuffer
 //
 //------------------------------------------------------------------------
 #if USE_VIRTUAL_ALLOC
-void InitCheckedMemoryChainLock(XUINT8 bIsUseVirtualOverrideSet);  // (In core/debug/memory.cpp)
-#else
-void InitCheckedMemoryChainLock();  // (In core/debug/memory.cpp)
-#endif
-    
-
-#if USE_VIRTUAL_ALLOC
 _Check_return_ HRESULT XcpTraceMonitorInitialize(XUINT8 bIsUseVirtualOverrideSet)
 #else
 _Check_return_ HRESULT XcpTraceMonitorInitialize()
@@ -414,9 +407,7 @@ _Check_return_ HRESULT XcpTraceMonitorInitialize()
     HRESULT hr = S_OK;
 
 #if USE_VIRTUAL_ALLOC
-    InitCheckedMemoryChainLock(bIsUseVirtualOverrideSet);
-#else
-    InitCheckedMemoryChainLock();
+    UNREFERENCED_PARAMETER(bIsUseVirtualOverrideSet);
 #endif
 
     GetPALDebuggingServices()->InitializeThreadMonitoring();
@@ -453,12 +444,8 @@ _Check_return_ HRESULT XcpTraceMonitorInitialize()
 //  Release monitoring data structures and disconnects from xcpmon.
 //
 //------------------------------------------------------------------------
-void DeleteCheckedMemoryChainLock();  // (In core/debug/memory.cpp)
-
 void XcpTraceMonitorShutdown()
 {
-    DeleteCheckedMemoryChainLock();
-
     GetPALDebuggingServices()->DeleteThreadMonitoring();
 
     ReleaseInterface(g_pPalClock);
