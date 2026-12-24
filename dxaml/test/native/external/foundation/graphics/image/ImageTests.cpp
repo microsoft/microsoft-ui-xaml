@@ -248,10 +248,16 @@ void ImageTests::PlateauScaleChange()
     bitmapImageOpenedEvent->WaitForDefault();
     TestServices::WindowHelper->WaitForIdle();
 
+    // The scale change decodes the image again. WaitForIdle only waits for decodes that are pending when it is called, so wait
+    // until the new surface is updated.
+    ETWWaiterProxy imageEtwWaiter;
+    imageEtwWaiter.Start(WINDOWS_UI_XAML_ETW_PROVIDER, ImageUpdateHardwareResourcesEnd_value);
+
     // Update the plateau scale and tick the UI thread.
     LOG_OUTPUT(L"Set the new plateau scale");
     TestServices::WindowHelper->SetWindowSizeOverrideWithWindowScale(size, 1.4f);
     TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+    imageEtwWaiter.WaitForDefault();
     TestServices::WindowHelper->WaitForIdle();
 
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly);
