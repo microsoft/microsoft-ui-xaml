@@ -189,10 +189,13 @@ int RatingControlAutomationPeer::DetermineSignificantDigits(double value, int fr
 winrt::hstring RatingControlAutomationPeer::GenerateValue_ValueString(const winrt::hstring& resourceString, double ratingValue)
 {
     winrt::DecimalFormatter formatter;
+
+    // The maximum comes first, because the rounder is for the rating and would round the maximum too.
+    formatter.FractionDigits(0);
+    winrt::hstring maxRatingString = formatter.FormatInt(GetRatingControl().MaxRating());
+
     winrt::SignificantDigitsNumberRounder rounder;
     formatter.NumberRounder(rounder);
-
-    std::wstring maxRatingString = std::to_wstring(GetRatingControl().MaxRating());
 
     const int fractionDigits = DetermineFractionDigits(ratingValue);
     const int sigDigits = DetermineSignificantDigits(ratingValue, fractionDigits);
