@@ -88,6 +88,38 @@ void ThemeAnimationTests::ThemeAnimationTest(
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison, variationName);
 }
 
+// An earlier test can leave the mouse over the window, and an item under it then draws its hover state. Moves the mouse to the
+// bottom right corner of the 400x300 window, where the test content has nothing to hover, and waits until it is there.
+static void MoveMouseAwayFromContent()
+{
+    const ::Windows::Foundation::Point awayPoint(390.0f, 290.0f);
+    auto pointerMovedRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerMoved);
+    auto mouseIsAwayEvent = std::make_shared<Event>();
+
+    RunOnUIThread([&]()
+    {
+        auto backdrop = ref new Grid();
+        backdrop->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Transparent);
+        pointerMovedRegistration.Attach(
+            backdrop,
+            ref new xaml_input::PointerEventHandler([mouseIsAwayEvent, awayPoint](Platform::Object^ sender, xaml_input::PointerRoutedEventArgs^ args)
+        {
+            const auto position = args->GetCurrentPoint(safe_cast<xaml::UIElement^>(sender))->Position;
+            if (fabs(position.X - awayPoint.X) < 2 && fabs(position.Y - awayPoint.Y) < 2)
+            {
+                mouseIsAwayEvent->Set();
+            }
+        }));
+        TestServices::WindowHelper->WindowContent = backdrop;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    // Two different points, so that the mouse always moves.
+    TestServices::InputHelper->MoveMouse(::Windows::Foundation::Point(380.0f, 280.0f));
+    TestServices::InputHelper->MoveMouse(awayPoint);
+    mouseIsAwayEvent->WaitForDefault();
+}
+
 void ThemeAnimationTests::PointerThemeAnimationTest(
     Platform::String^ fileName,
     Platform::String^ storyboardName,
@@ -96,11 +128,12 @@ void ThemeAnimationTests::PointerThemeAnimationTest(
 {
     auto wh = TestServices::WindowHelper;
     auto u = TestServices::Utilities;
-    auto ih = TestServices::InputHelper;
     XamlRoot^ xamlRoot = nullptr;
 
     WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
     RuntimeEnabledFeatureScopeGuard<RuntimeFeatureBehavior::RuntimeEnabledFeature::SlowDownAnimations> slowDownAnimations;
+
+    MoveMouseAwayFromContent();
 
     Canvas^ rootCanvas = safe_cast<Canvas^>(LoadXamlFileOnUIThread(GetResourcesPath() + fileName));
     Storyboard^ sb;
