@@ -71,6 +71,7 @@ public:
 
     static winrt::AutomationPeer CreateRowItemPeerInternal(winrt::TableView const& table, winrt::TableViewRow const& row);
     void CaptureRowItemExpansionStates();
+    void ProcessRowItemExpansionStates(bool raiseEvents);
     void RaiseRowItemExpansionEvents();
 
 private:

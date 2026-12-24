@@ -2096,8 +2096,12 @@ bool HierarchyStore::IsRemoveComplex(NodeId id) const
 
 // The siblings are the kept list InsertNode attaches the node to: its parent's (by parent key) or the roots. A parent that
 // is not kept yet starts its kept list with the node, so the node is compared with nobody there.
-_Check_return_ HRESULT HierarchyStore::CheckPlacement(_In_opt_ IInspectable* pItem, UINT sourceIndex, const NodeKey& key, const NodeKey& parentKey, const SortKeys& keys, NodeId replacing)
+_Check_return_ HRESULT HierarchyStore::CheckPlacement(_In_opt_ IInspectable* pItem, UINT sourceIndex, const NodeKey& key, const NodeKey& parentKey, const SortKeys& keys, NodeId replacing, _Out_opt_ UINT* pPosition)
 {
+    if (pPosition)
+    {
+        *pPosition = UINT_MAX;
+    }
     if (!sort || !sort->comparer.HasCustomSort())
     {
         return S_OK;
@@ -2121,6 +2125,11 @@ _Check_return_ HRESULT HierarchyStore::CheckPlacement(_In_opt_ IInspectable* pIt
 
     const auto& list = KeptList(parent);
     const bool isReplacedSibling = replacing != c_noNode && nodes[replacing].isKept && nodes[replacing].parent == parent;
+    const auto sourceIndexAt = [&](UINT other)
+    {
+        const UINT otherSourceIndex = sourceIndexOf[list[other]];
+        return otherSourceIndex + (replacing == c_noNode && otherSourceIndex >= sourceIndex ? 1 : 0);
+    };
     UINT position = 0;
     IFC_RETURN(FindSortedRange(
         static_cast<UINT>(list.size()),
@@ -2131,12 +2140,16 @@ _Check_return_ HRESULT HierarchyStore::CheckPlacement(_In_opt_ IInspectable* pIt
             IFC_RETURN(m_items.GetAt(list[other], spOther.ReleaseAndGetAddressOf()));
             IFC_RETURN(sort->comparer.Compare(
                 pItem, keys.data(), sourceIndex,
-                spOther.Get(), sort->keys.At(nodes[list[other]].slot), sourceIndexOf[list[other]], pResult));
+                spOther.Get(), sort->keys.At(nodes[list[other]].slot), sourceIndexAt(other), pResult));
             return S_OK;
         },
-        [&](UINT other) { return sourceIndexOf[list[other]]; },
+        sourceIndexAt,
         [this](UINT otherSourceIndex) { return isSortSkipped && isSortSkipped(otherSourceIndex); },
         &position));
+    if (pPosition)
+    {
+        *pPosition = position;
+    }
     return S_OK;
 }
 
@@ -2297,12 +2310,16 @@ _Check_return_ HRESULT HierarchyStore::RepublishFlat(const HierarchyOutput& outp
 
 // Puts a kept node (with its kept subtree already complete) into its parent's kept list, at its sorted place, and
 // publishes it: the parent's node vector, then the flat list.
-_Check_return_ HRESULT HierarchyStore::Attach(NodeId id, const HierarchyOutput& output)
+_Check_return_ HRESULT HierarchyStore::Attach(NodeId id, const HierarchyOutput& output, UINT validatedPosition)
 {
     const NodeId parent = nodes[id].parent;
     auto& list = KeptList(parent);
-    UINT position = 0;
-    IFC_RETURN(FindInsertPosition(id, list, &position));
+    UINT position = validatedPosition;
+    if (position == UINT_MAX)
+    {
+        IFC_RETURN(FindInsertPosition(id, list, &position));
+    }
+    ASSERT(position <= list.size());
     list.insert(list.begin() + position, id);
     const bool isFirstChild = (parent != c_noNode) && list.size() == 1;
     const UINT count = nodes[id].keptSubtree;
@@ -2447,7 +2464,7 @@ void HierarchyStore::AddMatches(NodeId from, int delta)
 
 // child became kept: the ancestors that were not kept become kept as context, each with that one kept child, and the
 // topmost of them is attached with the chain below it.
-_Check_return_ HRESULT HierarchyStore::PromoteAncestors(NodeId child, const HierarchyOutput& output)
+_Check_return_ HRESULT HierarchyStore::PromoteAncestors(NodeId child, const HierarchyOutput& output, UINT validatedPosition)
 {
     NodeId top = child;
     std::vector<NodeId> promoted;
@@ -2469,7 +2486,7 @@ _Check_return_ HRESULT HierarchyStore::PromoteAncestors(NodeId child, const Hier
         }
         IFC_RETURN(NotifyHasChildrenChanged(ancestor, output));
     }
-    IFC_RETURN(Attach(top, output));
+    IFC_RETURN(Attach(top, output, validatedPosition));
     return S_OK;
 }
 
@@ -2542,7 +2559,7 @@ _Check_return_ HRESULT HierarchyStore::NotifyHasChildrenChanged(NodeId owner, co
 
 // A node allocated (AllocateNode) for a source item already in bySource: links it by its keys, adopts the roots that
 // wait for its key, and publishes what becomes visible.
-_Check_return_ HRESULT HierarchyStore::InsertNode(NodeId id, const HierarchyOutput& output)
+_Check_return_ HRESULT HierarchyStore::InsertNode(NodeId id, const HierarchyOutput& output, UINT validatedPosition)
 {
     NodeId parent = c_noNode;
     {
@@ -2651,7 +2668,7 @@ _Check_return_ HRESULT HierarchyStore::InsertNode(NodeId id, const HierarchyOutp
             node.keptSubtree += nodes[child].keptSubtree;
         }
         AddMatches(parent, static_cast<int>(node.matchingBelow + (node.isMatch ? 1 : 0)));
-        IFC_RETURN(PromoteAncestors(id, output));
+        IFC_RETURN(PromoteAncestors(id, output, validatedPosition));
     }
     IFC_RETURN(NotifyParentChanged(adopted));
     return S_OK;
@@ -2747,7 +2764,7 @@ _Check_return_ HRESULT HierarchyStore::NotifyParentChanged(const std::vector<Nod
     return S_OK;
 }
 
-_Check_return_ HRESULT HierarchyStore::UpdateNode(NodeId id, _In_opt_ IInspectable* pItem, bool isMatch, _In_opt_ const SortKeys* pKeys, const HierarchyOutput& output, bool isReplace)
+_Check_return_ HRESULT HierarchyStore::UpdateNode(NodeId id, _In_opt_ IInspectable* pItem, bool isMatch, _In_opt_ const SortKeys* pKeys, const HierarchyOutput& output, bool isReplace, UINT validatedPosition)
 {
     const NodeId parent = nodes[id].parent;
     const bool wasKept = nodes[id].isKept;
@@ -2800,6 +2817,7 @@ _Check_return_ HRESULT HierarchyStore::UpdateNode(NodeId id, _In_opt_ IInspectab
             IFC_RETURN(hr);
         }
         isMoving = position < first || position > last;
+        validatedPosition = newPosition;
     }
 
     if (isItemChanged)
@@ -2836,7 +2854,7 @@ _Check_return_ HRESULT HierarchyStore::UpdateNode(NodeId id, _In_opt_ IInspectab
     {
         if (isMoving)
         {
-            IFC_RETURN(Attach(id, output));
+            IFC_RETURN(Attach(id, output, validatedPosition));
         }
         else if (isReplace && spOldItem.Get() == pItem && output.pFlat)
         {
@@ -2861,7 +2879,7 @@ _Check_return_ HRESULT HierarchyStore::UpdateNode(NodeId id, _In_opt_ IInspectab
         node.kept.clear();
         node.keptSubtree = 1;
         IFC_RETURN(SetIsFilterContext(id));
-        IFC_RETURN(PromoteAncestors(id, output));
+        IFC_RETURN(PromoteAncestors(id, output, validatedPosition));
     }
     return S_OK;
 }
@@ -3395,6 +3413,10 @@ _Check_return_ HRESULT VectorCollectionView::ProcessHierarchyCollectionChanged(w
         const auto& node = spStore->nodes[id];
         if (node.key == key && node.parentKey == parentKey)
         {
+            if (isMatch && !node.isKept && spStore->sort->comparer.HasCustomSort())
+            {
+                return S_OK;
+            }
             isMutating = true;
             spStore->BeginFlatBatch();
             hr = spStore->UpdateNode(id, spItem.Get(), isMatch, &keys, output, true);
@@ -3433,7 +3455,9 @@ _Check_return_ HRESULT VectorCollectionView::ProcessHierarchyCollectionChanged(w
             return S_OK;
         }
     }
-    IFC_RETURN(spStore->CheckPlacement(spItem.Get(), index, key, parentKey, keys, replaced));
+    UINT validatedPosition = UINT_MAX;
+    // Reuse the successful preflight: comparisons must not fail after the store has begun to mutate.
+    IFC_RETURN(spStore->CheckPlacement(spItem.Get(), index, key, parentKey, keys, replaced, &validatedPosition));
 
     std::vector<std::pair<NodeId, SortKeys>> ancestorKeys;
     if (isMatch && !parentKey.IsEmpty())
@@ -3483,7 +3507,7 @@ _Check_return_ HRESULT VectorCollectionView::ProcessHierarchyCollectionChanged(w
         NodeId id = c_noNode;
         IFC_RETURN(spStore->AllocateNode(spItem.Get(), index, std::move(key), spKey.Get(), std::move(parentKey), spParentKey.Get(), isMatch, std::move(keys), &id));
         spStore->bySource[index] = id;
-        IFC_RETURN(spStore->InsertNode(id, output));
+        IFC_RETURN(spStore->InsertNode(id, output, validatedPosition));
         return S_OK;
     }();
     const HRESULT hrEnd = spStore->EndFlatBatch(output, SUCCEEDED(hr));
@@ -3556,6 +3580,43 @@ _Check_return_ HRESULT VectorCollectionView::RestoreHierarchyItem(UINT sourceInd
     BusyScope busy(m_shapeBusyDepth);
     spStore->isSortSkipped = isSkipped;
     auto clearSkip = wil::scope_exit([&spStore]() noexcept { spStore->isSortSkipped = nullptr; });
+    UINT validatedPosition = UINT_MAX;
+    if (isMatch && !spStore->nodes[id].isKept && spStore->sort->comparer.HasCustomSort())
+    {
+        // Validate the top of the newly visible chain before changing any node's membership.
+        NodeId top = id;
+        for (NodeId ancestor = spStore->nodes[id].parent;
+            ancestor != c_noNode && !spStore->nodes[ancestor].isKept;
+            ancestor = spStore->nodes[ancestor].parent)
+        {
+            top = ancestor;
+        }
+        ctl::ComPtr<IInspectable> spTopItem;
+        if (top == id)
+        {
+            spTopItem = pItem;
+        }
+        else
+        {
+            IFC_RETURN(spStore->GetItem(top, spTopItem.ReleaseAndGetAddressOf()));
+        }
+        const SortKeys* pTopKeys = &keys;
+        for (const auto& entry : ancestorKeys)
+        {
+            if (entry.first == top)
+            {
+                pTopKeys = &entry.second;
+                break;
+            }
+        }
+        const auto& topNode = spStore->nodes[top];
+        IFC_RETURN(spStore->CheckPlacement(spTopItem.Get(), spStore->sourceIndexOf[top],
+            topNode.key, topNode.parentKey, *pTopKeys, top, &validatedPosition));
+        if (sourceChangeCount != m_sourceListChangeCount || spStore->isStale)
+        {
+            return S_OK;
+        }
+    }
     auto invalidate = wil::scope_exit([&]() noexcept
     {
         if (!*pIsApplied)
@@ -3573,7 +3634,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreHierarchyItem(UINT sourceInd
     }
     const HierarchyOutput output = GetHierarchyOutput();
     spStore->BeginFlatBatch();
-    hr = spStore->UpdateNode(id, pItem, isMatch, hasKeys ? &keys : nullptr, output);
+    hr = spStore->UpdateNode(id, pItem, isMatch, hasKeys ? &keys : nullptr, output, false, validatedPosition);
     const HRESULT hrEnd = spStore->EndFlatBatch(output, SUCCEEDED(hr));
     IFC_RETURN(hr);
     IFC_RETURN(hrEnd);

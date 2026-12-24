@@ -28,6 +28,8 @@ runtimeclass TableViewTestHooks
 
     // How many times a TableView restamped the tree state of all its realized rows (process-wide).
     static UInt32 GetRowHierarchyRestampCount();
+    // Row identity probes used by expansion-event delivery while the automation listener is forced.
+    static UInt32 GetRowItemExpansionLookupCount();
 
     // As the * key on the row: expands the row and every row below it.
     static void ExpandRowSubtree(Object tableView, Object row);

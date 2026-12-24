@@ -32,6 +32,8 @@ public:
     static void NoteRowAutomationPropertyChanged(winrt::IInspectable const& row, wchar_t const* property);
 
     static uint32_t GetRowHierarchyRestampCount();
+    static uint32_t GetRowItemExpansionLookupCount();
+    static void NoteRowItemExpansionLookup();
     static void ExpandRowSubtree(winrt::IInspectable const& tableView, winrt::IInspectable const& row);
     static bool IsTreeRow(winrt::IInspectable const& row);
     static bool PressTreeRowKey(winrt::IInspectable const& row, winrt::Windows::System::VirtualKey key, winrt::Windows::System::VirtualKeyModifiers modifiers);

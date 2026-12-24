@@ -11,6 +11,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Windows.Foundation.Collections;
 
 using WEX.Logging.Interop;
@@ -673,6 +674,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies filter changes replay retained Children vectors before rebasing, including vectors that leave the visible tree, and later subtree removal replays their retirement.")]
+        public void VerifyFilterChangesReplayRetainedChildren()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var list = MakeTree();
+                var cvs = MakeTreeSource(list);
+                var hierarchy = (ICollectionViewHierarchy)cvs.View;
+                var ben = Named(list, "Ben");
+                var benNode = hierarchy.NodeFromItem(ben);
+                var children = benNode.Children;
+                var checker = new ReplayChecker(cvs.View);
+                var resets = 0;
+                children.VectorChanged += (sender, args) =>
+                {
+                    if (args.CollectionChange == CollectionChange.Reset)
+                    {
+                        resets++;
+                    }
+                };
+
+                ((ICollectionViewShaping)cvs.View).Filter = item => ((TreeEmployee)item).Score >= 50;
+                checker.Rebase("hide Ben and Dan");
+                checker.Check("hide Ben and Dan", list, cvs);
+                Verify.IsNull(hierarchy.NodeFromItem(ben));
+                Verify.AreEqual(0, children.Count, "A retained hidden Children vector is empty.");
+                Verify.IsGreaterThan(resets, 0, "The vector that left the visible tree announced its change.");
+
+                var beforeRestore = resets;
+                ((ICollectionViewShaping)cvs.View).Filter = null;
+                checker.Rebase("restore Ben and Dan");
+                checker.Check("restore Ben and Dan", list, cvs);
+                Verify.AreSame(benNode, hierarchy.NodeFromItem(ben));
+                Verify.AreSame(children, benNode.Children);
+                Verify.AreEqual(1, children.Count);
+                Verify.IsGreaterThan(resets, beforeRestore, "The hidden vector stayed subscribed through readmission.");
+
+                var beforeRemoval = resets;
+                Named(list, "Ada").Children.Remove(ben);
+                checker.Check("retire Ben and Dan", list, cvs);
+                Verify.AreEqual(0, children.Count, "A retired vector is empty before the checker stops following it.");
+                Verify.IsGreaterThan(resets, beforeRemoval, "Retirement announced the retained vector's change.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a retained hidden root becomes a direct match on same-object Replace, with its cached filter context updated before insertion is announced.")]
         public void VerifySameObjectReplacePublishesMatchingRootWithoutFilterContext()
         {
@@ -787,7 +834,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         case 4:
                             var threshold = random.Next(100);
                             ((ICollectionViewShaping)cvs.View).Filter = random.Next(3) == 0 ? null : (CollectionViewFilter)(o => ((TreeEmployee)o).Score >= threshold);
-                            checker.Rebase();
+                            checker.Rebase($"step {step} (filter)");
                             what = "filter";
                             break;
                         default:
@@ -937,6 +984,249 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         #endregion
 
         #region Live shaping
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a hidden node's live admission and its fallback that both fail CustomSort preserve the last published tree, lookup and retained Children.")]
+        public void VerifyLiveHiddenAdmissionComparerFailureKeepsLookup()
+        {
+            CollectionViewSource cvs = null;
+            LiveRow parent = null;
+            LiveRow child = null;
+            ICollectionViewNode keptNode = null;
+            IObservableVector<object> children = null;
+            UnhandledErrors errors = null;
+            var isThrowing = false;
+            var comparisons = 0;
+            var fallbackVisits = 0;
+            var notifications = 0;
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    parent = new LiveRow { Name = "Z", Team = "Hidden" };
+                    child = new LiveRow { Name = "Child", Team = "Hidden" };
+                    parent.Children.Add(child);
+                    var other = new LiveRow { Name = "M", Team = "Visible" };
+                    cvs = MakeTreeSource(new ObservableCollection<LiveRow> { parent, other });
+                    var hierarchy = (ICollectionViewHierarchy)cvs.View;
+                    children = hierarchy.NodeFromItem(parent).Children;
+                    cvs.CustomSort = (left, right) =>
+                    {
+                        if (isThrowing && (ReferenceEquals(left, parent) || ReferenceEquals(right, parent)))
+                        {
+                            comparisons++;
+                            throw new InvalidOperationException("Hidden ancestor admission cannot be sorted.");
+                        }
+                        return string.CompareOrdinal(NameOf(left), NameOf(right));
+                    };
+                    cvs.IsLiveFilteringRequested = true;
+                    cvs.LiveFilteringProperties.Add("Team");
+                    // CVS rule forwarding replaces a view-local Filter, so install it after all CVS settings.
+                    ((ICollectionViewShaping)cvs.View).Filter = item =>
+                    {
+                        if (isThrowing && ReferenceEquals(item, other))
+                        {
+                            fallbackVisits++;
+                        }
+                        return ((LiveRow)item).Team == "Visible";
+                    };
+                    keptNode = hierarchy.NodeFromItem(other);
+                    Verify.AreEqual("M(0)", Tree(cvs.View));
+                    Verify.AreEqual("M", Flat(cvs.View));
+                    Verify.IsNull(hierarchy.NodeFromItem(parent), "The ancestor is hidden before the live change.");
+                    Verify.IsNull(hierarchy.NodeFromItem(child), "The child is hidden before the live change.");
+                    Verify.AreEqual(0, children.Count);
+                    children.VectorChanged += (sender, args) => notifications++;
+                    errors = new UnhandledErrors();
+                    isThrowing = true;
+                    child.Team = "Visible";
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsGreaterThan(comparisons, 1, "The live admission and fallback both reached the failing comparer.");
+                    Verify.IsGreaterThan(fallbackVisits, 0, "Fallback reevaluated a root other than the live-dirty child.");
+                    Verify.IsGreaterThan(errors.Messages.Count, 0, "The asynchronous failure was reported.");
+                    var hierarchy = (ICollectionViewHierarchy)cvs.View;
+                    Verify.AreEqual("M", Flat(cvs.View));
+                    Verify.AreEqual("M(0)", Tree(cvs.View));
+                    Verify.AreSame(keptNode, hierarchy.CollectionNodes[0]);
+                    Verify.IsNull(hierarchy.NodeFromItem(parent), "Failed admission must not partially publish the ancestor in lookup.");
+                    Verify.IsNull(hierarchy.NodeFromItem(child), "Failed admission must not partially publish the child in lookup.");
+                    Verify.AreEqual(0, children.Count);
+                    Verify.AreEqual(0, notifications, "Failed admission must not change the retained Children vector.");
+
+                    isThrowing = false;
+                    ((ICollectionViewShaping)cvs.View).Refresh();
+                    Verify.AreEqual("M(0) Z(0)* Child(1)", Tree(cvs.View), "A safe refresh recovers the complete subtree.");
+                    Verify.AreEqual("M Z Child", Flat(cvs.View));
+                    Verify.AreSame(children, hierarchy.NodeFromItem(parent).Children);
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    isThrowing = false;
+                    errors?.Dispose();
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a two-node live resort reuses its successful CustomSort preflight position without a second comparison after detaching, publishing the complete moved tree without errors.")]
+        public void VerifyLiveResortReusesPreflightComparison()
+        {
+            CollectionViewSource cvs = null;
+            LiveRow moved = null;
+            LiveRow other = null;
+            ICollectionViewNode movedNode = null;
+            ICollectionViewNode otherNode = null;
+            UnhandledErrors errors = null;
+            var isArmed = false;
+            var comparisons = 0;
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    moved = new LiveRow { Name = "A", Score = 1 };
+                    other = new LiveRow { Name = "M", Score = 2 };
+                    cvs = MakeTreeSource(new ObservableCollection<LiveRow> { moved, other });
+                    cvs.IsLiveSortingRequested = true;
+                    cvs.LiveSortingProperties.Add("Score");
+                    cvs.CustomSort = (left, right) =>
+                    {
+                        if (isArmed)
+                        {
+                            comparisons++;
+                            if (comparisons >= 2)
+                            {
+                                throw new InvalidOperationException("Live resort must not compare again after preflight.");
+                            }
+                        }
+                        return ((LiveRow)left).Score.CompareTo(((LiveRow)right).Score);
+                    };
+                    var hierarchy = (ICollectionViewHierarchy)cvs.View;
+                    movedNode = hierarchy.NodeFromItem(moved);
+                    otherNode = hierarchy.NodeFromItem(other);
+                    Verify.AreEqual("A M", Flat(cvs.View));
+                    Verify.AreEqual("A(0) M(0)", Tree(cvs.View));
+                    errors = new UnhandledErrors();
+                    isArmed = true;
+                    moved.Score = 3;
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    isArmed = false;
+                    Verify.AreEqual(1, comparisons, "Live resort reuses its single validated placement comparison.");
+                    Verify.AreEqual(0, errors.Messages.Count, "Successful live resort reports no comparer failure.");
+                    Verify.AreEqual("M A", Flat(cvs.View), "Both rows are published in the new order.");
+                    Verify.AreEqual("M(0) A(0)", Tree(cvs.View), "The complete moved tree agrees with the flat list.");
+                    var hierarchy = (ICollectionViewHierarchy)cvs.View;
+                    Verify.AreEqual(2, hierarchy.CollectionNodes.Count);
+                    Verify.AreSame(otherNode, hierarchy.CollectionNodes[0]);
+                    Verify.AreSame(movedNode, hierarchy.CollectionNodes[1]);
+                    Verify.AreSame(movedNode, hierarchy.NodeFromItem(moved));
+                    Verify.AreSame(otherNode, hierarchy.NodeFromItem(other));
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    isArmed = false;
+                    errors?.Dispose();
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies insertion preflight skips a live-dirty sibling using its predicted post-insert source index, then live sorting settles the complete tree in custom-sort order.")]
+        public void VerifyInsertSkipsLiveDirtySiblingAfterSourceIndexShift()
+        {
+            CollectionViewSource cvs = null;
+            LiveRow dirty = null;
+            LiveRow other = null;
+            LiveRow inserted = null;
+            ICollectionViewNode dirtyNode = null;
+            ICollectionViewNode otherNode = null;
+            UnhandledErrors errors = null;
+            var isInserting = false;
+            var insertionComparisons = 0;
+            var dirtyComparisons = 0;
+            string thrown = null;
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    dirty = new LiveRow { Name = "A" };
+                    other = new LiveRow { Name = "M" };
+                    inserted = new LiveRow { Name = "B" };
+                    var list = new ObservableCollection<LiveRow> { dirty, other };
+                    cvs = MakeTreeSource(list);
+                    cvs.IsLiveSortingRequested = true;
+                    cvs.LiveSortingProperties.Add("Name");
+                    cvs.CustomSort = (left, right) =>
+                    {
+                        if (isInserting)
+                        {
+                            insertionComparisons++;
+                            if (ReferenceEquals(left, dirty) || ReferenceEquals(right, dirty))
+                            {
+                                dirtyComparisons++;
+                                throw new InvalidOperationException("Insert must skip the live-dirty sibling.");
+                            }
+                        }
+                        return string.CompareOrdinal(NameOf(left), NameOf(right));
+                    };
+                    var hierarchy = (ICollectionViewHierarchy)cvs.View;
+                    dirtyNode = hierarchy.NodeFromItem(dirty);
+                    otherNode = hierarchy.NodeFromItem(other);
+                    Verify.AreEqual("A M", Flat(cvs.View));
+                    errors = new UnhandledErrors();
+                    dirty.Name = "Z";
+                    isInserting = true;
+                    try
+                    {
+                        thrown = ThrownTypeName(() => list.Insert(0, inserted));
+                    }
+                    finally
+                    {
+                        isInserting = false;
+                    }
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual("no exception", thrown, "Insertion succeeds while its sibling is live-dirty.");
+                    Verify.IsGreaterThan(insertionComparisons, 0, "Insertion reached CustomSort placement.");
+                    Verify.AreEqual(0, dirtyComparisons, "The shifted live-dirty sibling was skipped during insertion.");
+                    Verify.AreEqual(0, errors.Messages.Count, "Insertion and the subsequent live restore report no failure.");
+                    Verify.AreEqual("B M Z", Flat(cvs.View));
+                    Verify.AreEqual("B(0) M(0) Z(0)", Tree(cvs.View));
+                    var expected = new object[] { inserted, other, dirty };
+                    Verify.IsTrue(cvs.View.SequenceEqual(expected, ReferenceEqualityComparer.Instance), "The flat view contains every source identity in final sort order.");
+                    var hierarchy = (ICollectionViewHierarchy)cvs.View;
+                    var roots = hierarchy.CollectionNodes.Cast<ICollectionViewNode>().ToList();
+                    Verify.IsTrue(roots.Select(node => node.Item).SequenceEqual(expected, ReferenceEqualityComparer.Instance),
+                        "The root list contains the same complete identity order.");
+                    Verify.AreSame(hierarchy.NodeFromItem(inserted), roots[0]);
+                    Verify.AreSame(otherNode, roots[1]);
+                    Verify.AreSame(dirtyNode, roots[2]);
+                    Verify.AreSame(otherNode, hierarchy.NodeFromItem(other));
+                    Verify.AreSame(dirtyNode, hierarchy.NodeFromItem(dirty));
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    isInserting = false;
+                    errors?.Dispose();
+                });
+            }
+        }
 
         [TestMethod]
         [TestProperty("Description", "Verifies a throwing filter during a notifying Children property replacement preserves the published tree and list until a successful refresh.")]
@@ -1385,36 +1675,214 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a node and its Children are released when the app drops the view, and a node held alone degrades to its last values.")]
+        [TestProperty("Description", "Verifies a held node and its Children do not retain the view's managed wrapper, remain readable after its collection, and detach when the native view explicitly leaves hierarchy mode.")]
         public void VerifyNodeLifetime()
         {
             WeakReference viewRef = null;
             ICollectionViewNode held = null;
             RunOnUIThread.Execute(() =>
             {
-                var view = MakeTreeSource(MakeTree()).View;
-                viewRef = new WeakReference(view);
-                held = (ICollectionViewNode)((ICollectionViewHierarchy)view).CollectionNodes[0];
-                Verify.AreEqual(2, held.Children.Count, "Ada's children.");
+                viewRef = CreateViewWithHeldNode(out held);
             });
+            for (var attempt = 0; attempt < 5 && viewRef.IsAlive; attempt++)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                });
+                IdleSynchronizer.Wait();
+            }
             RunOnUIThread.Execute(() =>
             {
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                GC.Collect();
-            });
-            IdleSynchronizer.Wait();
-            RunOnUIThread.Execute(() =>
-            {
-                Log.Comment($"View alive: {viewRef.IsAlive}");
+                Verify.IsFalse(viewRef.IsAlive, "A held node and Children vector must not retain the view's managed wrapper after bounded collection.");
                 Verify.AreEqual("Ada", NameOf(held.Item), "A held node keeps its item.");
-                Verify.IsTrue(held.Children.Count == 0 || held.Children.Count == 2, "Children is empty or still Ada's.");
+                Verify.IsNull(held.Parent, "The held root remains parentless.");
+                // Collecting the managed wrapper does not prove native view/store destruction.
+                var count = held.Children.Count;
+                Verify.IsTrue(count == 0 || count == 2, "The native Children vector is either detached or still intact.");
+                Verify.AreEqual(count != 0, held.HasChildren, "HasChildren agrees with the retained vector's native state.");
+                if (count != 0)
+                {
+                    Verify.AreEqual("Ben Cy", string.Join(" ", held.Children.Cast<ICollectionViewNode>().Select(node => NameOf(node.Item))),
+                        "A still-live native hierarchy retains the original children.");
+                }
+            });
+            RunOnUIThread.Execute(() =>
+            {
+                var cvs = MakeTreeSource(MakeTree());
+                var node = (ICollectionViewNode)((ICollectionViewHierarchy)cvs.View).CollectionNodes[0];
+                var children = node.Children;
+                Verify.AreEqual(2, children.Count, "The separate native-detachment setup starts bound.");
+                cvs.HierarchyDescription = null;
+                Verify.IsFalse(node.HasChildren, "Explicitly leaving hierarchy mode detaches the held node.");
+                Verify.AreEqual(0, children.Count, "The retained Children vector is detached at that native boundary.");
+                Verify.AreEqual("Ada", NameOf(node.Item), "Explicit detachment preserves the held item.");
             });
         }
 
         #endregion
 
         #region Robustness and contracts
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies inserting a third root reuses its validated CustomSort placement without comparing it with an existing sibling twice.")]
+        public void VerifyInsertReusesPreflightComparisons()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var first = new TreeEmployee { Name = "A" };
+                var last = new TreeEmployee { Name = "Z" };
+                var inserted = new TreeEmployee { Name = "M" };
+                var list = new ObservableCollection<TreeEmployee> { first, last };
+                var cvs = MakeTreeSource(list);
+                var view = cvs.View;
+                var hierarchy = (ICollectionViewHierarchy)view;
+                var firstNode = hierarchy.NodeFromItem(first);
+                var lastNode = hierarchy.NodeFromItem(last);
+                var isArmed = false;
+                var comparisons = new Dictionary<object, int>(ReferenceEqualityComparer.Instance);
+                cvs.CustomSort = (left, right) =>
+                {
+                    if (isArmed && (ReferenceEquals(left, inserted) || ReferenceEquals(right, inserted)))
+                    {
+                        var sibling = ReferenceEquals(left, inserted) ? right : left;
+                        comparisons.TryGetValue(sibling, out var count);
+                        comparisons[sibling] = count + 1;
+                        if (count != 0)
+                        {
+                            throw new InvalidOperationException("Insert must not repeat a validated sibling comparison.");
+                        }
+                    }
+                    return string.CompareOrdinal(NameOf(left), NameOf(right));
+                };
+                Verify.AreEqual("A Z", Flat(view));
+                var checker = new ReplayChecker(view);
+                using (var errors = new UnhandledErrors())
+                {
+                    isArmed = true;
+                    var thrown = ThrownTypeName(() => list.Insert(0, inserted));
+                    isArmed = false;
+                    Verify.AreEqual("no exception", thrown);
+                    Verify.AreEqual(0, errors.Messages.Count, "A validated insertion reports no comparer failure.");
+                    Verify.AreEqual(2, comparisons.Count, "Preflight compared the inserted item with both existing siblings.");
+                    Verify.IsTrue(comparisons.Values.All(count => count == 1), "Each sibling was compared exactly once.");
+                    Verify.AreEqual("A M Z", Flat(view));
+                    Verify.AreEqual("A(0) M(0) Z(0)", Tree(view));
+                    checker.Check("insert using validated placement", list, cvs);
+                    Verify.AreEqual(3, hierarchy.CollectionNodes.Count);
+                    Verify.AreSame(firstNode, hierarchy.CollectionNodes[0]);
+                    Verify.AreSame(hierarchy.NodeFromItem(inserted), hierarchy.CollectionNodes[1]);
+                    Verify.AreSame(lastNode, hierarchy.CollectionNodes[2]);
+                }
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies equal CustomSort results preserve source tie order when a third root is inserted at the beginning or middle, accounting for shifted existing source indices.")]
+        public void VerifyEqualCustomSortInsertPreservesSourceOrder()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var index in new[] { 0, 1 })
+                {
+                    var list = new ObservableCollection<TreeEmployee>
+                    {
+                        new TreeEmployee { Name = "A" },
+                        new TreeEmployee { Name = "Z" }
+                    };
+                    var cvs = MakeTreeSource(list);
+                    cvs.CustomSort = (left, right) => 0;
+                    var view = cvs.View;
+                    var checker = new ReplayChecker(view);
+
+                    list.Insert(index, new TreeEmployee { Name = "M" });
+
+                    Verify.AreEqual(index == 0 ? "M A Z" : "A M Z", Flat(view), $"Insert at {index}: source tie order.");
+                    checker.Check($"equal-comparer insert at {index}", list, cvs);
+                    var roots = ((ICollectionViewHierarchy)view).CollectionNodes.Cast<ICollectionViewNode>();
+                    Verify.IsTrue(roots.Select(node => node.Item).SequenceEqual(list.Cast<object>(), ReferenceEqualityComparer.Instance),
+                        $"Insert at {index}: roots retain exact source identity order.");
+                }
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a first-comparison failure preserves the old replacement output and lookup, while a comparer that would fail on its second comparison publishes the new tree using exactly one successful preflight comparison.")]
+        public void VerifyReplacementSecondComparisonFailureKeepsTree()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var failOnComparison in new[] { 1, 2 })
+                {
+                    var old = new TreeEmployee { Name = "A" };
+                    var other = new TreeEmployee { Name = "M" };
+                    var replacement = new TreeEmployee { Name = "Z" };
+                    var list = new ObservableCollection<TreeEmployee> { old, other };
+                    var cvs = MakeTreeSource(list);
+                    var view = cvs.View;
+                    var hierarchy = (ICollectionViewHierarchy)view;
+                    var oldNode = hierarchy.NodeFromItem(old);
+                    var otherNode = hierarchy.NodeFromItem(other);
+                    var isArmed = false;
+                    var comparisons = 0;
+                    cvs.CustomSort = (left, right) =>
+                    {
+                        if (isArmed && (ReferenceEquals(left, replacement) || ReferenceEquals(right, replacement)))
+                        {
+                            comparisons++;
+                            if (comparisons >= failOnComparison)
+                            {
+                                throw new InvalidOperationException($"Replacement failed on comparison {failOnComparison}.");
+                            }
+                        }
+                        return string.CompareOrdinal(NameOf(left), NameOf(right));
+                    };
+                    Verify.AreEqual("A M", Flat(view), $"Comparison {failOnComparison}: initial output.");
+
+                    using (var errors = new UnhandledErrors())
+                    {
+                        isArmed = true;
+                        var thrown = ThrownTypeName(() => list[0] = replacement);
+                        isArmed = false;
+                        Verify.AreEqual(2, hierarchy.CollectionNodes.Count, "Replacement publishes a complete root list.");
+                        Verify.AreSame(otherNode, hierarchy.NodeFromItem(other), "The unaffected sibling retains its projection.");
+                        if (failOnComparison == 1)
+                        {
+                            Verify.IsGreaterThan(comparisons, 0, "Preflight reached the failing first comparison.");
+                            Verify.IsTrue(thrown != "no exception" || errors.Messages.Count != 0, "The comparer failure was reported.");
+                            Verify.AreEqual("A M", Flat(view), "Rejected replacement preserves the last published flat list.");
+                            Verify.AreEqual("A(0) M(0)", Tree(view), "Rejected replacement preserves the last published tree.");
+                            Verify.AreSame(oldNode, hierarchy.NodeFromItem(old));
+                            Verify.AreSame(oldNode, hierarchy.CollectionNodes[0]);
+                            Verify.AreSame(otherNode, hierarchy.CollectionNodes[1]);
+                            Verify.IsNull(hierarchy.NodeFromItem(replacement), "Rejected replacement is not partially admitted in lookup.");
+                        }
+                        else
+                        {
+                            Verify.AreEqual(1, comparisons, "Accepted replacement reuses its preflight position without a second comparison.");
+                            Verify.AreEqual("no exception", thrown);
+                            Verify.AreEqual(0, errors.Messages.Count, "Accepted replacement reports no comparer failure.");
+                            Verify.AreEqual("M Z", Flat(view), "Accepted replacement publishes the complete new flat list.");
+                            Verify.AreEqual("M(0) Z(0)", Tree(view), "Accepted replacement publishes the complete new tree.");
+                            Verify.IsNull(hierarchy.NodeFromItem(old));
+                            var replacementNode = hierarchy.NodeFromItem(replacement);
+                            Verify.IsNotNull(replacementNode);
+                            Verify.AreSame(replacement, replacementNode.Item);
+                            Verify.AreSame(otherNode, hierarchy.CollectionNodes[0]);
+                            Verify.AreSame(replacementNode, hierarchy.CollectionNodes[1]);
+                        }
+                    }
+
+                    list.Add(new TreeEmployee { Name = "Next" });
+                    Verify.AreEqual("M Next Z", Flat(view), $"Comparison {failOnComparison}: the next safe edit reads the actual source.");
+                    Verify.AreEqual("M(0) Next(0) Z(0)", Tree(view));
+                    Verify.IsNull(hierarchy.NodeFromItem(old));
+                    Verify.IsNotNull(hierarchy.NodeFromItem(replacement));
+                }
+            });
+        }
 
         [TestMethod]
         [TestProperty("Description", "Verifies a change that needs a recompute leaves the tree untouched when filter evaluation fails during planning, and later source changes recompute instead of reading stale indices.")]
@@ -2032,6 +2500,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         #region Helpers
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference CreateViewWithHeldNode(out ICollectionViewNode held)
+        {
+            var view = MakeTreeSource(MakeTree()).View;
+            held = (ICollectionViewNode)((ICollectionViewHierarchy)view).CollectionNodes[0];
+            Verify.AreEqual(2, held.Children.Count, "Ada's children.");
+            return new WeakReference(view);
+        }
+
         private static TreeEmployee NewFuzzEmployee(Random random, int id)
         {
             return new TreeEmployee { Id = id, Name = $"E{id}.{random.Next(1000)}", Score = random.Next(100) };
@@ -2071,7 +2548,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             private readonly ICollectionView _view;
             private readonly Dictionary<IObservableVector<object>, List<object>> _mirrors = new Dictionary<IObservableVector<object>, List<object>>();
-            private readonly List<string> _errors = new List<string>();
+            private readonly Dictionary<IObservableVector<object>, object> _owners = new Dictionary<IObservableVector<object>, object>();
             public int Resets;
 
             public ReplayChecker(ICollectionView view)
@@ -2081,23 +2558,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Rebase();
             }
 
-            // After a rule change (one Reset everywhere), nodes may be new: follow them again.
-            public void Rebase()
+            // Validate the old subscriptions before following new projections; never overwrite missing events.
+            public void Rebase(string context = "initial subscriptions")
             {
-                foreach (var vector in _mirrors.Keys.ToList())
-                {
-                    _mirrors[vector] = vector.ToList();
-                }
+                CheckMirrors(context);
                 FollowTree();
             }
 
-            private void Follow(IObservableVector<object> vector)
+            private void CheckMirrors(string context)
+            {
+                foreach (var pair in _mirrors)
+                {
+                    var actual = pair.Key.ToList();
+                    Verify.IsTrue(actual.SequenceEqual(pair.Value, ReferenceEqualityComparer.Instance),
+                        $"{context}: a vector's events replay to its contents ({pair.Value.Count} mirrored, {actual.Count} actual).");
+                }
+            }
+
+            private void Follow(IObservableVector<object> vector, object owner = null)
             {
                 if (vector == null || _mirrors.ContainsKey(vector))
                 {
                     return;
                 }
                 _mirrors[vector] = vector.ToList();
+                if (owner != null)
+                {
+                    _owners[vector] = owner;
+                }
                 vector.VectorChanged += OnVectorChanged;
             }
 
@@ -2141,7 +2629,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 while (stack.Count > 0)
                 {
                     var node = stack.Pop();
-                    Follow(node.Children);
+                    Follow(node.Children, node.Item);
                     foreach (var child in node.Children)
                     {
                         stack.Push((ICollectionViewNode)child);
@@ -2156,7 +2644,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Tree(_view), $"{context}: independently traversed nested input.");
                 Verify.IsTrue(expectedNodes.Select(n => n.Item).SequenceEqual(_view, ReferenceEqualityComparer.Instance),
                     $"{context}: ordinary ICollectionView is the complete shaped preorder, by object identity.");
-                // A node that left the tree (or every node, after a recompute) is no longer checked.
+                // Retired projections must replay their final change before their subscriptions are discarded.
+                CheckMirrors(context);
                 var reachable = new HashSet<object>(ReferenceEqualityComparer.Instance) { _view };
                 var roots = ((ICollectionViewHierarchy)_view).CollectionNodes;
                 if (roots != null)
@@ -2173,19 +2662,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         }
                     }
                 }
-                foreach (var stale in _mirrors.Keys.Where(v => !reachable.Contains(v)).ToList())
+                // Hidden source items can reappear using their retained Children vectors. Keep observing them;
+                // only retire an unreachable vector once its owner has actually left these nested fixtures.
+                var sourceItems = new HashSet<object>(DescendantsAndSelf(list.Cast<object>()), ReferenceEqualityComparer.Instance);
+                foreach (var stale in _mirrors.Keys.Where(v => !reachable.Contains(v) &&
+                    (!_owners.TryGetValue(v, out var owner) || !sourceItems.Contains(owner))).ToList())
                 {
                     stale.VectorChanged -= OnVectorChanged;
                     _mirrors.Remove(stale);
-                }
-
-                foreach (var pair in _mirrors)
-                {
-                    var actual = pair.Key.ToList();
-                    if (!actual.SequenceEqual(pair.Value))
-                    {
-                        Verify.Fail($"{context}: a vector's events do not replay to its contents ({pair.Value.Count} mirrored, {actual.Count} actual).");
-                    }
+                    _owners.Remove(stale);
                 }
 
                 var fresh = new CollectionViewSource { Source = new ObservableCollection<T>(list) };

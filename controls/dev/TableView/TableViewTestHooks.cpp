@@ -19,6 +19,7 @@ namespace
     std::atomic<bool> s_isAutomationListenerForced{ false };
     std::atomic<bool> s_isHighContrastForced{ false };
     std::atomic<uint32_t> s_rowHierarchyRestamps{ 0 };
+    std::atomic<uint32_t> s_rowItemExpansionLookups{ 0 };
 
     RowCellRebuiltEvent& EnsureEvent(std::atomic<RowCellRebuiltEvent*>& slot)
     {
@@ -180,6 +181,19 @@ uint32_t TableViewTestHooks::GetRowHierarchyRestampCount()
 void TableViewTestHooks::NoteRowHierarchyRestamp()
 {
     s_rowHierarchyRestamps.fetch_add(1, std::memory_order_relaxed);
+}
+
+uint32_t TableViewTestHooks::GetRowItemExpansionLookupCount()
+{
+    return s_rowItemExpansionLookups.load(std::memory_order_relaxed);
+}
+
+void TableViewTestHooks::NoteRowItemExpansionLookup()
+{
+    if (s_isAutomationListenerForced.load(std::memory_order_relaxed))
+    {
+        s_rowItemExpansionLookups.fetch_add(1, std::memory_order_relaxed);
+    }
 }
 
 void TableViewTestHooks::ExpandRowSubtree(winrt::IInspectable const& tableView, winrt::IInspectable const& row)

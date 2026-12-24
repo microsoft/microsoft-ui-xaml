@@ -440,12 +440,16 @@ catch (...)
 
 void TableView::PushSelectionProperties()
 {
-    // The properties are read-only to apps, so this is the only writer and there is no echo to
-    // suppress and nothing to re-assert against an observer writing back.
+    // Property observers can change the selection model while these properties are published.
     // Read the index once and derive the item from it: each SelectedIndexInternal() call builds an
     // IndexPath, and SelectedItemInternal() would read it again.
+    const auto version = m_selectionVersion;
     const int32_t index = SelectedIndexInternal();
     auto const item = SelectedItemForIndex(index);
+    if (m_selectionVersion != version)
+    {
+        return;
+    }
 
     // Only app property observers and bindings run from these writes; a throw from them is the app's.
     try
@@ -453,6 +457,11 @@ void TableView::PushSelectionProperties()
         if (SelectedIndex() != index)
         {
             SelectedIndex(index);
+        }
+
+        if (m_selectionVersion != version)
+        {
+            return;
         }
 
         if (!SameInspectableIdentity(SelectedItem(), item))

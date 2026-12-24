@@ -1190,6 +1190,7 @@ private:
         winrt::IInspectable GroupKey{ nullptr };
         bool Expand{ false };
         uint64_t BulkGeneration{ 0 };
+        uint64_t SourceGeneration{ 0 };
     };
     std::vector<HeldGroupRequest> m_groupRequestsDuringBulkExpansion;
 
@@ -1246,7 +1247,7 @@ private:
     bool DeferBulkExpansionIfBusy(bool expand, BulkExpansionAxis axis, uint64_t bulkGeneration);
     void ApplyBulkExpansion(bool expand, BulkExpansionAxis axis);
     void SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand);
-    void SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand, uint64_t bulkGeneration);
+    void SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand, uint64_t bulkGeneration, uint64_t sourceGeneration);
     static std::optional<winrt::hstring> ResolveGroupArgument(TableViewRowFlattener const& flattener, winrt::IInspectable const& argument);
     void SetRowExpansionByItem(winrt::IInspectable const& item, bool expand);
     void SetRowExpansionByItem(winrt::IInspectable const& item, bool expand, uint64_t generation, uint64_t bulkGeneration);

@@ -1628,6 +1628,116 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a group-key collapse held during bulk expansion cannot target a same-key group in a replacement source.")]
+        public void VerifyHeldGroupCollapseDoesNotCollapseReplacementSource()
+        {
+            TableView tableView = null;
+            var expansions = new List<string>();
+            var collapses = new List<string>();
+            var replaced = false;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => tableView.CollapseAllGroups());
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.GroupCollapsed += (sender, args) => collapses.Add(args.GroupKey as string);
+                tableView.GroupExpanding += (sender, args) =>
+                {
+                    expansions.Add(args.GroupKey as string);
+                    if (expansions.Count == 1)
+                    {
+                        Verify.AreEqual("Designer", args.GroupKey as string, "The first bulk callback holds the collapse.");
+                        tableView.CollapseGroup("Engineer");
+                    }
+                    else if (expansions.Count == 2)
+                    {
+                        Verify.AreEqual("Engineer", args.GroupKey as string, "A later callback replaces the source before held requests drain.");
+                        tableView.ItemsSource = MakeShapingView(new[]
+                        {
+                            new ShapedPerson("Replacement", "Engineer", "New"),
+                        }, "Role").View;
+                        replaced = true;
+                    }
+                };
+                tableView.ExpandAllGroups();
+            });
+            SettleLayout(tableView);
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(replaced, "The second expansion callback actually replaced ItemsSource.");
+                Verify.AreEqual("Designer,Engineer", string.Join(",", expansions), "The old bulk operation stops at replacement.");
+                Verify.AreEqual(0, collapses.Count, "The old held collapse must not raise an event on the replacement group.");
+                Verify.IsTrue(GetGroupInfoByKey(tableView, "Engineer").IsExpanded, "The replacement's same-key group keeps its default expanded state.");
+                VerifySequence(new[] { "#Engineer", "Replacement" }, GetProjectedLabels(tableView, includeCount: false),
+                    "The old request must not hide replacement data.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a group-key collapse posted from cell measure is dropped when ItemsSource is replaced before delivery.")]
+        public void VerifyLayoutDeferredGroupCollapseDoesNotCollapseReplacementSource()
+        {
+            TableView tableView = null;
+            LayoutActionColumn column = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                column = new LayoutActionColumn { Header = "L", Width = new GridLength(40) };
+                tableView.Columns.Add(column);
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+            var requested = false;
+            var collapses = 0;
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsGreaterThan(tableView.ActualWidth, 0.0, "The table has a nonzero layout slot.");
+                Verify.IsGreaterThan(tableView.ActualHeight, 0.0, "The table has a nonzero layout slot.");
+                var row = GetProjectedElements(tableView).OfType<TableViewRow>().First();
+                var content = GetCellContent(GetRowCell(row, tableView.Columns.Count - 1)) as LayoutActionGrid;
+                Verify.IsNotNull(content, "The generated action cell is realized before invalidating its cached measure.");
+                tableView.GroupCollapsed += (sender, args) => collapses++;
+                column.OnNextMeasure = () =>
+                {
+                    requested = true;
+                    tableView.CollapseGroup("Engineer");
+                };
+                try
+                {
+                    content.InvalidateMeasure();
+                    tableView.InvalidateMeasure();
+                    tableView.UpdateLayout();
+                    Verify.IsTrue(requested, "The collapse was requested from inside cell measure.");
+                    Verify.IsTrue(GetGroupInfoByKey(tableView, "Engineer").IsExpanded, "The layout request is still deferred.");
+                    tableView.ItemsSource = MakeShapingView(new[]
+                    {
+                        new ShapedPerson("Replacement", "Engineer", "New"),
+                    }, "Role").View;
+                }
+                finally
+                {
+                    column.OnNextMeasure = null;
+                }
+            });
+            SettleLayout(tableView);
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, collapses, "No deferred collapse event leaks to the replacement.");
+                Verify.IsTrue(GetGroupInfoByKey(tableView, "Engineer").IsExpanded);
+                VerifySequence(new[] { "#Engineer", "Replacement" }, GetProjectedLabels(tableView, includeCount: false),
+                    "The replacement's same-key group remains visible.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a GroupExpanding handler that lazily adds members to the group still ends with the group expanded and showing them.")]
         public void VerifyGroupExpandingHandlerCanLazyLoadItems()
         {

@@ -1448,7 +1448,7 @@ void TableView::ApplyBulkExpansion(bool expand, BulkExpansionAxis axis)
         // exception is the one that propagates.
         for (auto const& request : std::exchange(m_groupRequestsDuringBulkExpansion, {}))
         {
-            try { SetGroupExpansionByKey(request.GroupKey, request.Expand, request.BulkGeneration); } catch (...) {}
+            try { SetGroupExpansionByKey(request.GroupKey, request.Expand, request.BulkGeneration, request.SourceGeneration); } catch (...) {}
         }
     });
 
@@ -1563,7 +1563,7 @@ void TableView::ApplyBulkExpansion(bool expand, BulkExpansionAxis axis)
     // In the order they were made, each as if made now.
     for (auto const& request : std::exchange(m_groupRequestsDuringBulkExpansion, {}))
     {
-        SetGroupExpansionByKey(request.GroupKey, request.Expand, request.BulkGeneration);
+        SetGroupExpansionByKey(request.GroupKey, request.Expand, request.BulkGeneration, request.SourceGeneration);
     }
 }
 
@@ -1571,14 +1571,14 @@ void TableView::ApplyBulkExpansion(bool expand, BulkExpansionAxis axis)
 // O(groups).
 void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand)
 {
-    SetGroupExpansionByKey(groupKey, expand, m_groupBulkExpansionGeneration);
+    SetGroupExpansionByKey(groupKey, expand, m_groupBulkExpansionGeneration, m_rowMetadataGeneration);
 }
 
-void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand, uint64_t bulkGeneration)
+void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand, uint64_t bulkGeneration, uint64_t sourceGeneration)
 {
     auto const provider = m_tableViewSourceRowMetadata;
     auto const flattener = m_rowFlattener;
-    if (!provider || !flattener || !IsGroupedRowSource())
+    if (!provider || !flattener || !IsGroupedRowSource() || sourceGeneration != m_rowMetadataGeneration)
     {
         return;
     }
@@ -1588,11 +1588,11 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
     {
         if (auto const queue = DispatcherQueue())
         {
-            if (queue.TryEnqueue([weakThis = get_weak(), groupKey, expand, bulkGeneration]()
+            if (queue.TryEnqueue([weakThis = get_weak(), groupKey, expand, bulkGeneration, sourceGeneration]()
                 {
                     if (auto const strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
                     {
-                        strongThis->SetGroupExpansionByKey(groupKey, expand, bulkGeneration);
+                        strongThis->SetGroupExpansionByKey(groupKey, expand, bulkGeneration, sourceGeneration);
                     }
                 }))
             {
@@ -1610,7 +1610,7 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
     auto const expansionIdentity = provider->GetGroupExpansionIdentity(*groupIdentity);
     if (m_bulkExpansionRaisingExpanding > 0 && !expansionIdentity.empty() && !IsRaisingGroupExpanding(expansionIdentity))
     {
-        m_groupRequestsDuringBulkExpansion.push_back({ groupKey, expand, bulkGeneration });
+        m_groupRequestsDuringBulkExpansion.push_back({ groupKey, expand, bulkGeneration, sourceGeneration });
         return;
     }
     TableViewGroupExpansionInfo info{};
@@ -1619,7 +1619,7 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
         return;
     }
 
-    ApplyGroupExpansionByIdentity(expansionIdentity, expand, m_rowMetadataGeneration, BulkExpansionAxis::Groups, bulkGeneration);
+    ApplyGroupExpansionByIdentity(expansionIdentity, expand, sourceGeneration, BulkExpansionAxis::Groups, bulkGeneration);
 }
 
 // The group ExpandGroup/CollapseGroup name. A TableViewGroupInfo names its group by key path, which survives a view that

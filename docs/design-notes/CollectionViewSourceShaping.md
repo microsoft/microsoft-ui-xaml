@@ -888,6 +888,10 @@ Retained `Children` vectors announce their contents when a hidden context ancest
 Root, child-collection and path notifications contain and report application failures consistently, allowing
 the source's remaining listeners to run. Replacements that would temporarily remove a surviving context
 ancestor or re-parent surviving descendants use a complete plan before publishing the change.
+Custom-comparer placement is validated before admitting a hidden node and its context ancestors.
+Incremental insert, replacement and live move reuse the validated sibling position rather than invoking
+the comparer again after mutation. A failed admission leaves node lookup and retained `Children`
+consistent with the last published preorder; source-order tie breaking includes an insertion's index shift.
 
 An app view may continue to implement `ICollectionViewHierarchy` and supply `ICollectionViewNode` objects with
 provider-defined `Key` values. That extensibility contract is unchanged; the strict nested-input rules describe

@@ -302,10 +302,10 @@ namespace DirectUI::ShapingEngine
         UINT FlatIndexOf(NodeId id);
 
         // Incremental changes. Each publishes what it changes; the store then matches every event raised.
-        _Check_return_ HRESULT InsertNode(NodeId id, const HierarchyOutput& output);
+        _Check_return_ HRESULT InsertNode(NodeId id, const HierarchyOutput& output, UINT validatedPosition = UINT_MAX);
         _Check_return_ HRESULT RemoveNode(NodeId id, const HierarchyOutput& output);
         // The node's item, filter result or sort keys changed (same key and parent key).
-        _Check_return_ HRESULT UpdateNode(NodeId id, _In_opt_ IInspectable* pItem, bool isMatch, _In_opt_ const SortKeys* pKeys, const HierarchyOutput& output, bool isReplace = false);
+        _Check_return_ HRESULT UpdateNode(NodeId id, _In_opt_ IInspectable* pItem, bool isMatch, _In_opt_ const SortKeys* pKeys, const HierarchyOutput& output, bool isReplace = false, UINT validatedPosition = UINT_MAX);
 
         // Shifts the source indices for an insert (delta 1) or a remove (delta -1) at index.
         void ShiftSourceIndices(UINT index, int delta);
@@ -317,7 +317,7 @@ namespace DirectUI::ShapingEngine
         // Runs the CustomSort comparisons that placing a new item among its future siblings makes, before a change
         // publishes anything, so a comparer that fails for the item fails the change with nothing changed. replacing: a
         // node the item replaces, as if it were already removed.
-        _Check_return_ HRESULT CheckPlacement(_In_opt_ IInspectable* pItem, UINT sourceIndex, const NodeKey& key, const NodeKey& parentKey, const SortKeys& keys, NodeId replacing);
+        _Check_return_ HRESULT CheckPlacement(_In_opt_ IInspectable* pItem, UINT sourceIndex, const NodeKey& key, const NodeKey& parentKey, const SortKeys& keys, NodeId replacing, _Out_opt_ UINT* pPosition = nullptr);
 
         _Check_return_ HRESULT GetProjection(NodeId id, _Outptr_ xaml_data::ICollectionViewNode** ppNode);
         // The node object of a node, or its Children list, if one exists; null otherwise.
@@ -348,11 +348,11 @@ namespace DirectUI::ShapingEngine
         _Check_return_ HRESULT CompareWithKeys(NodeId id, const SortKeys& keys, NodeId other, _Out_ int* pResult);
         _Check_return_ HRESULT SortKept(std::vector<NodeId>& list);
         _Check_return_ HRESULT FindInsertPosition(NodeId id, const std::vector<NodeId>& list, _Out_ UINT* pPosition);
-        _Check_return_ HRESULT Attach(NodeId id, const HierarchyOutput& output);
+        _Check_return_ HRESULT Attach(NodeId id, const HierarchyOutput& output, UINT validatedPosition = UINT_MAX);
         _Check_return_ HRESULT Detach(NodeId id, const HierarchyOutput& output);
         // Detaches many kept roots in one pass, announced as one Reset of the roots (rows: their kept rows in total).
         _Check_return_ HRESULT DetachRoots(const std::vector<NodeId>& ids, UINT rows, const HierarchyOutput& output);
-        _Check_return_ HRESULT PromoteAncestors(NodeId child, const HierarchyOutput& output);
+        _Check_return_ HRESULT PromoteAncestors(NodeId child, const HierarchyOutput& output, UINT validatedPosition = UINT_MAX);
         _Check_return_ HRESULT DemoteAncestors(NodeId from, const HierarchyOutput& output);
         void AddMatches(NodeId from, int delta);
         void ReleaseProjection(NodeId id);

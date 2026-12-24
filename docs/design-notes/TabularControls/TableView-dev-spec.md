@@ -224,7 +224,7 @@ On recycle, `ItemsRepeater` re-points a row's `DataContext`, and cells update **
 
 Shaping is declared on the **data**, never on the control: apps sort, filter and group with `CollectionViewSource` and bind its `View`; `TableView` renders what the view publishes. A plain collection is shown through an internal `CollectionViewSource` view, so the column headers sort it through that view; the collection itself is never reordered.
 
-**Row identity** is the item's object identity; a tree row's expansion is keyed by its node's `ICollectionViewNode.Key`. Selection, and `Tab` re-entry into the body from outside the table, follow the item across a reshape. Focus already in the body stays at its row index (see [Keyboard navigation](#keyboard-navigation)). A null item or one object on two rows displays and sorts (a null item has a null key, which sorts first). Bad tree data never throws: the view makes a duplicate key's later node a root with a null `Key`, and breaks a cycle (see "Hierarchy (experimental)" in the [CollectionViewSource shaping note](../CollectionViewSourceShaping.md#hierarchy-experimental)).
+**Row identity** is the item's object identity; a tree row's expansion is keyed by its node's `ICollectionViewNode.Key`. Selection, and `Tab` re-entry into the body from outside the table, follow the item across a reshape. Focus already in the body stays at its row index (see [Keyboard navigation](#keyboard-navigation)). Flat input can contain null items or the same object on multiple rows (a null item has a null key, which sorts first). Built-in hierarchical input must be a strict tree: null items, duplicate item references (including one object under multiple parents), and cycles are rejected, not promoted to roots or silently dropped. Distinct objects with equal application IDs are allowed, but replacing an item with a new equal-ID object does not preserve its expansion intent (see "Hierarchy (experimental)" in the [CollectionViewSource shaping note](../CollectionViewSourceShaping.md#hierarchy-experimental)).
 
 **One sort axis in force.**
 
@@ -253,10 +253,14 @@ TableView has no hierarchy of its own: it shows the tree of a view whose `Collec
 
 Expansion requests carry both source and bulk-request generations; after application callbacks, a newer request
 supersedes the older operation. Explicit collapse of a hidden filter-context node updates the filter overlay.
+Group-key requests held during bulk expansion or deferred during layout retain their original source generation;
+they do not retarget a same-key group in replacement data.
 Filtering out a source object does not erase its expansion intent, and live sorting preserves descendant selection.
 Collapse rescues keyboard focus from Grid cells as well as Controls; later application focus cancels queued restoration.
 Existing virtual item peers receive expansion-state events without realizing their rows. The peer registry is weak,
 so a client-held peer can receive events after eviction from the bounded lookup cache without retaining the table.
+Each expansion-event capture or delivery pass shares one item-identity lookup per projection version rather than rescanning
+the rows for each retained peer. Selection property publication stops when an application observer changes selection.
 
 ### CollectionViewSource views
 
@@ -363,7 +367,8 @@ TableView has one data-shaping engine: the framework `CollectionViewSource` view
 
 The rows come from the view as follows (`TableViewRowFlattener`, TableView's one row flattener, in the role of WPF's
 `ItemContainerGenerator`: it turns the view into the flat row list of the single `ItemsRepeater` and never sorts,
-filters or groups; the view never flattens, because expansion state is per control and header rows are not items):
+filters or groups. A hierarchical view exposes the complete shaped pre-order; the flattener applies per-control
+expansion and adds header rows, which are not source items):
 
 - **Flat view:** the repeater is bound to the view itself, so a flat view's fine-grained `Add` / `Remove` / `Replace`
   reach the rows unchanged. After a header sort on a plain `ObservableCollection`, an `Add` arrives as one `Add` at
@@ -410,10 +415,10 @@ view's groups directly; there is no separate grouped or hierarchical source adap
 TableView V1 requires the CVS shaping API. Its own header sort on a plain collection works only because the internal
 view answers `ICollectionViewShaping`. That API is `Feature_ExperimentalApi`, which is compiled in for prerelease
 builds (`MUX_PRERELEASE`, the default for dev and test builds, so every test configuration has it) and compiled out
-of final-release builds. Only the CVS members are gated (`ICollectionViewSourceFeature_ExperimentalApi`); a
-CVS's `View` answers `ICollectionViewShaping` in every configuration, so TableView sorts either way. If the view
-interface is gated too, or the API does not ship, a header click on a plain collection degrades to raising `Sorting`
-only. TableView and the CVS shaping API therefore have to leave experimental together.
+of final-release builds. Both the CVS members (`ICollectionViewSourceFeature_ExperimentalApi`) and the built-in
+view's shaping interface are gated. Without that interface, a header click on a plain collection raises `Sorting`
+only; the application must perform the sort. TableView and the CVS shaping API therefore have to leave
+experimental together for built-in header sorting to be available in final-release builds.
 
 ### View consumption: known risks
 

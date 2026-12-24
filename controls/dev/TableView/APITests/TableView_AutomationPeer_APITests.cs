@@ -853,6 +853,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void VerifySelectedNullItemRemainsAccessibleAfterRealize()
         {
             TableView table = null;
+            AutomationPeer peer = null;
             var items = MakeNamedPeople(200);
             items[150] = null;
             items[180] = null;
@@ -868,17 +869,47 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 table.UpdateLayout();
                 Verify.IsNull(GetRowsRepeater(table).TryGetElement(150));
                 var probe = new ProviderPeerProbe();
-                var peer = probe.ToPeer(RequireSelectionProvider(table).GetSelection()[0]);
+                peer = probe.ToPeer(RequireSelectionProvider(table).GetSelection()[0]);
                 var provider = (ISelectionItemProvider)peer.GetPattern(PatternInterface.SelectionItem);
                 Verify.IsTrue(provider.IsSelected);
                 ((IVirtualizedItemProvider)peer.GetPattern(PatternInterface.VirtualizedItem)).Realize();
                 Verify.IsNotNull(GetRowsRepeater(table).TryGetElement(150));
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var probe = new ProviderPeerProbe();
+                var row = GetRowsRepeater(table).TryGetElement(150) as TableViewRow;
+                Verify.IsNotNull(row, "The null row remains realized after bring-into-view completion.");
                 var realized = probe.ToPeer(RequireSelectionProvider(table).GetSelection()[0]);
                 Verify.AreEqual(peer.GetName(), realized.GetName(), "Realization must not make null data unavailable.");
                 var realizedProvider = (ISelectionItemProvider)realized.GetPattern(PatternInterface.SelectionItem);
                 Verify.IsTrue(realizedProvider.IsSelected);
+                var grid = RequireGridProvider(table);
+                var cellProvider = grid.GetItem(150, 0);
+                Verify.IsNotNull(cellProvider, "A realized null data row is still a valid grid row.");
+                var cell = probe.ToPeer(cellProvider);
+                Verify.IsNotNull(cell);
+                Verify.IsNotNull(cell.GetName(), "Reading the null data cell's name must not report element-not-available.");
+                Verify.AreEqual(GetCellPeer(GetRowPeer(row), 0).GetName(), cell.GetName(), "Grid navigation and row children describe the same null data cell.");
+                var gridItem = cell.GetPattern(PatternInterface.GridItem) as IGridItemProvider;
+                Verify.IsNotNull(gridItem);
+                Verify.AreEqual(150, gridItem.Row);
+                Verify.AreEqual(0, gridItem.Column);
+                Verify.IsNotNull(gridItem.ContainingGrid);
+                Verify.AreSame(RequireTablePeer(table), probe.ToPeer(gridItem.ContainingGrid), "The null cell still belongs to its table.");
                 realizedProvider.RemoveFromSelection();
                 Verify.AreEqual(-1, table.SelectedIndex);
+                table.ItemsSource = TableViewTreeTestHelpers.MakeShapingView(TableViewShapingTestHelpers.MakeShapedPeople(), "Role").View;
+            });
+            SettleLayout(table);
+            RunOnUIThread.Execute(() =>
+            {
+                var header = new ProviderPeerProbe().ToPeer(RequireGridProvider(table).GetItem(0, 0));
+                Verify.IsNotNull(header, "Grid navigation still exposes the group header.");
+                Verify.AreEqual(AutomationControlType.Group, header.GetAutomationControlType(), "A header is not a null data row.");
+                table.Select(0);
+                Verify.AreEqual(-1, table.SelectedIndex, "A group header must not become a selected data row.");
             });
         }
 
@@ -6944,6 +6975,144 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     TableViewTestHooks.RowAutomationPropertyChanged -= handler;
                     TableViewTestHooks.SetAutomationListenerForced(false);
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies expansion lookup work is linear for client-held offscreen tree peers beyond the bounded cache, and only the changing peer raises a state event.")]
+        [TestProperty("data:Route", "{Selected, Enumerated}")]
+        public void VerifyHeldOffscreenTreePeersUseLinearExpansionLookup()
+        {
+            var route = ((string)TestContext.DataRow["Route"]).Trim();
+            const int changingIndex = 40;
+            const int firstRetainedIndex = 120;
+            const int unaffectedPeerCount = 80;
+            var roots = new List<TreeEmployee>();
+            var tableView = PlaceTreeTable(() =>
+            {
+                for (var index = 0; index < 240; index++)
+                {
+                    var root = new TreeEmployee { Id = index * 2, Name = $"Root{index:D3}" };
+                    root.Children.Add(new TreeEmployee { Id = index * 2 + 1, Name = $"Child{index:D3}" });
+                    roots.Add(root);
+                }
+                return roots;
+            });
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Height = 200;
+                tableView.Columns[0].DisplayMemberBinding = new Binding { Path = new PropertyPath("Name") };
+            });
+            SettleLayout(tableView);
+
+            var retained = new List<(int Index, AutomationPeer Peer, string Name, IExpandCollapseProvider Provider)>();
+            RunOnUIThread.Execute(() =>
+            {
+                var selection = RequireSelectionProvider(tableView);
+                var probe = new ProviderPeerProbe();
+                var container = RequireTablePeer(tableView).GetPattern(PatternInterface.ItemContainer) as IItemContainerProvider;
+                if (route == "Enumerated")
+                {
+                    Verify.IsNotNull(container);
+                }
+                foreach (var index in new[] { changingIndex }.Concat(Enumerable.Range(firstRetainedIndex, unaffectedPeerCount)))
+                {
+                    tableView.Select(route == "Selected" ? index : index - 1);
+                    var selected = selection.GetSelection();
+                    Verify.AreEqual(1, selected == null ? 0 : selected.Length);
+                    var rawProvider = selected[0];
+                    if (route == "Enumerated")
+                    {
+                        // Use the established next-item enumeration path, not property search.
+                        rawProvider = container.FindItemByProperty(rawProvider, null, null);
+                        Verify.IsNotNull(rawProvider);
+                    }
+                    var peer = probe.ToPeer(rawProvider);
+                    Verify.IsNotNull(peer);
+                    Verify.IsFalse(retained.Any(entry => ReferenceEquals(entry.Peer, peer)), "Each client holds a distinct row peer.");
+                    var provider = peer.GetPattern(PatternInterface.ExpandCollapse) as IExpandCollapseProvider;
+                    Verify.IsNotNull(provider);
+                    retained.Add((index, peer, peer.GetName(), provider));
+                }
+            });
+            RecycleMadeRows(tableView);
+
+            var events = new List<(AutomationPeer Peer, string Property)>();
+            EventHandler<object> handler = (sender, args) =>
+            {
+                var peer = sender as AutomationPeer;
+                if (retained.Any(entry => ReferenceEquals(entry.Peer, peer)))
+                {
+                    events.Add((peer, args as string));
+                }
+            };
+            uint lookupBefore = 0;
+            double offsetBefore = 0;
+            var offscreenPreparations = 0;
+            global::Windows.Foundation.TypedEventHandler<ItemsRepeater, ItemsRepeaterElementPreparedEventArgs> preparedHandler = (sender, args) =>
+            {
+                if (args.Index == changingIndex ||
+                    (args.Index >= firstRetainedIndex && args.Index <= firstRetainedIndex + unaffectedPeerCount))
+                {
+                    offscreenPreparations++;
+                }
+            };
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(240, GetProjectedCount(tableView), "All roots start collapsed.");
+                    Verify.AreEqual(unaffectedPeerCount + 1, retained.Count, "Client retention exceeds the 16-entry enumeration cache.");
+                    foreach (var entry in retained)
+                    {
+                        Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(entry.Index), "Every retained peer is offscreen before the toggle.");
+                        Verify.IsTrue(entry.Name.Contains(roots[entry.Index].Name), "The held peer names its own root.");
+                        Verify.AreEqual(ExpandCollapseState.Collapsed, entry.Provider.ExpandCollapseState);
+                    }
+                    offsetBefore = GetBodyScroller(tableView).VerticalOffset;
+                    TableViewTestHooks.SetAutomationListenerForced(true);
+                    TableViewTestHooks.RowAutomationPropertyChanged += handler;
+                    GetRowsRepeater(tableView).ElementPrepared += preparedHandler;
+                    lookupBefore = TableViewTestHooks.GetRowItemExpansionLookupCount();
+                    retained[0].Provider.Expand();
+                });
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() =>
+                {
+                    var projectedRowCount = GetProjectedCount(tableView);
+                    Verify.AreEqual(241, projectedRowCount, "Only the near-top root's child was inserted.");
+                    var lookupDelta = (long)TableViewTestHooks.GetRowItemExpansionLookupCount() - lookupBefore;
+                    var lookupBound = 4L * projectedRowCount + 8L * retained.Count;
+                    Verify.IsTrue(lookupDelta > 0, "The toggle exercised the cumulative expansion lookup instrumentation.");
+                    Verify.IsTrue(lookupDelta <= lookupBound,
+                        $"Capture and delivery must share linear identity lookup work: {lookupDelta} probes, bound {lookupBound}.");
+                    Verify.AreEqual(1, events.Count, "Index shifts must not produce state events on unaffected client-held peers.");
+                    if (events.Count == 1)
+                    {
+                        Verify.AreSame(retained[0].Peer, events[0].Peer);
+                        Verify.AreEqual("ExpandCollapseState", events[0].Property);
+                    }
+                    for (var index = 0; index < retained.Count; index++)
+                    {
+                        var entry = retained[index];
+                        Verify.AreEqual(entry.Name, entry.Peer.GetName(), "A client-held peer remains accessible after its index shifts.");
+                        Verify.AreEqual(index == 0 ? ExpandCollapseState.Expanded : ExpandCollapseState.Collapsed,
+                            entry.Provider.ExpandCollapseState, "Only the changing root expands.");
+                        Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(entry.Index + (index == 0 ? 0 : 1)),
+                            "Event delivery and peer reads must not realize retained offscreen roots.");
+                    }
+                    Verify.AreEqual(offsetBefore, GetBodyScroller(tableView).VerticalOffset, "The automation toggle must not scroll.");
+                    Verify.AreEqual(0, offscreenPreparations, "The toggle and peer queries must not even temporarily realize retained offscreen roots.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    TableViewTestHooks.RowAutomationPropertyChanged -= handler;
+                    TableViewTestHooks.SetAutomationListenerForced(false);
+                    GetRowsRepeater(tableView).ElementPrepared -= preparedHandler;
                 });
             }
         }
