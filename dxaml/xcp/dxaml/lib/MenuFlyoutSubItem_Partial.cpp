@@ -578,6 +578,24 @@ _In_ BOOLEAN isOpen)
         }
 
         IFC_RETURN(UpdateVisualState());
+
+        // This is where the sub menu opens and closes, so tell UI Automation clients here. The menu helper doesn't see
+        // the sub menu close with Left or Escape, because an item was picked, or together with the whole menu.
+        BOOLEAN isListener = FALSE;
+        IFC_RETURN(AutomationPeer::ListenerExistsHelper(xaml_automation_peers::AutomationEvents_PropertyChanged, &isListener));
+        if (isListener)
+        {
+            ctl::ComPtr<xaml_automation_peers::IAutomationPeer> spAutomationPeer;
+            IFC_RETURN(GetOrCreateAutomationPeer(&spAutomationPeer));
+
+            // The app can open or close the sub menu again while focus moves above. Then isOpen is out of date, so
+            // don't tell clients about it. The newer state is up to the call that set it.
+            IFC_RETURN(m_tpPopup->get_IsOpen(&isOpened));
+            if (spAutomationPeer && isOpened == isOpen)
+            {
+                IFC_RETURN(spAutomationPeer.Cast<MenuFlyoutSubItemAutomationPeer>()->RaiseExpandCollapseAutomationEvent(isOpen));
+            }
+        }
     }
 
     return S_OK;
@@ -1004,18 +1022,7 @@ _Check_return_ HRESULT
 MenuFlyoutSubItem::RaiseAutomationPeerExpandCollapseImpl(
     _In_ BOOLEAN isOpen)
 {
-    ctl::ComPtr<xaml_automation_peers::IAutomationPeer> spAutomationPeer;
-    BOOLEAN isListener = FALSE;
-
-    IFC_RETURN(AutomationPeer::ListenerExistsHelper(xaml_automation_peers::AutomationEvents_PropertyChanged, &isListener));
-    if (isListener)
-    {
-        IFC_RETURN(GetOrCreateAutomationPeer(&spAutomationPeer));
-        if (spAutomationPeer)
-        {
-            IFC_RETURN(spAutomationPeer.Cast<MenuFlyoutSubItemAutomationPeer>()->RaiseExpandCollapseAutomationEvent(isOpen));
-        }
-    }
+    // Telling UI Automation clients is up to SetIsOpen, which runs before the menu helper calls this.
     return S_OK;
 }
 
