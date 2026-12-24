@@ -11,8 +11,10 @@ plus two human area experts.
 1. **Intake (per PR, to `staging/agentic_signoff`)**: existing lightweight `main` checks plus two independent runs
    of the Cortex `winui-pr-review` workflow (primary and verifier). Both must approve; either can block.
    This applies to every PR into staging, agent- or human-authored: there is no human review at staging (humans
-   review at promotion). PRs must come from branches in this repository by members, collaborators or allowlisted
-   authors. Security-sensitive PRs also need the `security-signoff` label. Merges are squash-only.
+   review at promotion). PRs must come from branches in this repository by Microsoft employees (members or owners
+   of the `microsoft` GitHub organization; outside collaborators do not qualify) or by Microsoft automation accounts
+   listed in the `STAGING_AUTHOR_ALLOWLIST` repository variable. Security-sensitive PRs also need the
+   `security-signoff` label. Merges are squash-only.
    **Current setting:** the agent reviewers are a placeholder that approves immediately, and every PR also needs
    the human sign-off check `staging-human-signoff`: each login in the repository variable
    `STAGING_REQUIRED_SIGNOFFS` (a repository secret) must approve the PR's latest commit (a required login that

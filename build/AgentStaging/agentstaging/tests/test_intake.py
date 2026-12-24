@@ -56,12 +56,23 @@ class IntakeTests(unittest.TestCase):
         verdict = self.run_intake(make_pr(baseRef="main", authorAllowlisted=False, authorAssociation="CONTRIBUTOR"))
         self.assertEqual(verdict.conclusion, "failure")
         self.assertIn("Base branch", verdict.summary)
-        self.assertIn("not a repository member", verdict.summary)
+        self.assertIn("not a member of the microsoft organization", verdict.summary)
         self.assertEqual(verdict.summary.count("\n- ") + 1, 2)
 
     def test_human_pr_without_label_from_member_passes_without_human_review(self):
         verdict = self.run_intake(make_pr(labels=(), authorAllowlisted=False, authorAssociation="MEMBER"))
         self.assertEqual(verdict.conclusion, "success")
+
+    def test_only_org_members_and_owners_or_allowlisted_accounts_pass(self):
+        for association in ("MEMBER", "OWNER", "member"):
+            verdict = self.run_intake(make_pr(authorAllowlisted=False, authorAssociation=association))
+            self.assertEqual(verdict.conclusion, "success", association)
+        for association in ("COLLABORATOR", "CONTRIBUTOR", "NONE", ""):
+            verdict = self.run_intake(make_pr(authorAllowlisted=False, authorAssociation=association))
+            self.assertEqual(verdict.conclusion, "failure", association)
+            self.assertIn("Microsoft employees only", verdict.summary)
+        allowlisted = self.run_intake(make_pr(authorAllowlisted=True, authorAssociation="COLLABORATOR"))
+        self.assertEqual(allowlisted.conclusion, "success")
 
     def test_fork_pr_is_rejected(self):
         verdict = self.run_intake(make_pr(repo="microsoft/microsoft-ui-xaml", headRepo="someone/microsoft-ui-xaml"))
@@ -201,7 +212,7 @@ class IntakeTests(unittest.TestCase):
         verdict = self.run_intake(make_pr([file("a/Crypto.cpp")], title="todo", authorAllowlisted=False),
                                   banned=["todo"])
         self.assertEqual(verdict.conclusion, "failure")
-        for text in ("not a repository member", "Banned words", "security-signoff"):
+        for text in ("not a member of the microsoft organization", "Banned words", "security-signoff"):
             self.assertIn(text, verdict.summary)
 
 

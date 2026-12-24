@@ -5,7 +5,10 @@ How to land a change in `staging/agentic_signoff` and what happens after it merg
 
 ## Who can submit
 
-- Repository members and collaborators, from a branch **in this repository** (forks are rejected).
+- Microsoft employees only: members or owners of the `microsoft` GitHub organization, from a branch **in this
+  repository** (forks are rejected). Outside collaborators do not qualify; their contributions go to `main`.
+- Microsoft-owned automation accounts listed in the `STAGING_AUTHOR_ALLOWLIST` repository variable. The allowlist may
+  contain only such accounts, never outside collaborators or personal accounts.
 - Agents run under a team member's account and follow the same rules as people.
 
 ## Open the PR

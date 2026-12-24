@@ -12,7 +12,8 @@ from . import STAGING_BRANCH
 from .models import CheckVerdict, PipelineState
 
 CHECK_NAME = "staging-intake-policy"
-TRUSTED_ASSOCIATIONS = {"MEMBER", "OWNER", "COLLABORATOR"}
+# Microsoft employees only: members/owners of the microsoft organization. Outside collaborators don't qualify.
+TRUSTED_ASSOCIATIONS = {"MEMBER", "OWNER"}
 FIX_LABEL = "staging-fix"
 REVERT_LABEL = "revert"
 BYPASS_FREEZE_LABELS = {FIX_LABEL, REVERT_LABEL}
@@ -153,8 +154,9 @@ def evaluate_intake(pr: dict, policy: dict, state: PipelineState, banned_words: 
     if repo and (pr.get("headRepo") or "").lower() != repo.lower():
         failures.append("PRs into staging must come from a branch in this repository, not a fork.")
     if not (pr.get("authorAllowlisted") or str(pr.get("authorAssociation", "")).upper() in TRUSTED_ASSOCIATIONS):
-        failures.append(f"Author {pr.get('author')!r} is not a repository member, collaborator or allowlisted "
-                        "author; outside contributions go to main.")
+        failures.append(f"Author {pr.get('author')!r} is not a member of the microsoft organization (Microsoft "
+                        "employees only) or an allowlisted Microsoft automation account; outside contributions go "
+                        "to main.")
 
     if state.killSwitch:
         reason = f": {state.killSwitchReason}" if state.killSwitchReason else ""
