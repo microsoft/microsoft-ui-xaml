@@ -34,7 +34,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             ZoomFactorChangeByZoomFactorChange,
         }
 
-        private const int c_MaxWaitDuration = 5000;
+        // Upper limit of the waits for a named event (Loaded, ScrollCompleted, ZoomCompleted, ...). A wait ends as soon as the event is
+        // raised, so this only bounds the time a test hangs when it never is. CI machines regularly stall for 4 to 6 seconds, also in the
+        // middle of a view change that is progressing normally, so the limit must be well above the stall plus the view change.
+        private const int c_MaxWaitDuration = 30000;
         private const int c_MaxStockOffsetsChangeDuration = 1000;
         private const int c_MaxStockZoomFactorChangeDuration = 1000;
 
