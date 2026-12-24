@@ -10,6 +10,7 @@ set(_restore_source_root "${WINUI_BUILD_ARTIFACTS_DIR}/obj/${WINUI_FLAVOR}/src/X
 set(_restore_dest_root "${_compiler_artifacts}/obj/${_compiler_flavor}/src/XamlCompiler")
 
 set(_tasks_project "${CMAKE_CURRENT_SOURCE_DIR}/Tasks/Microsoft.UI.Xaml.Markup.Compiler.Tasks.csproj")
+set(_proxy_project "${CMAKE_CURRENT_SOURCE_DIR}/Exe/Microsoft.UI.Xaml.Markup.Compiler.ProxyTypes/Microsoft.UI.Xaml.Markup.Compiler.ProxyTypes.csproj")
 set(_tasks_dll "${_compiler_bin_root}/Product/Microsoft.UI.Xaml.Markup.Compiler/Microsoft.UI.Xaml.Markup.Compiler.Tasks.dll")
 set(_tasks_pdb "${_compiler_bin_root}/Symbols/Product/Microsoft.UI.Xaml.Markup.Compiler.Tasks.pdb")
 set(_exe_x64 "${_compiler_bin_root}/Product/Microsoft.UI.Xaml.Markup.Compiler.Executable/win-x64/XamlCompiler.exe")
@@ -35,7 +36,6 @@ set(_restore_inputs)
 foreach(_restore_entry IN ITEMS
     "Tasks|Microsoft.UI.Xaml.Markup.Compiler.Tasks.csproj"
     "Exe|Microsoft.UI.Xaml.Markup.Compiler.Executable.csproj"
-    "Exe/Microsoft.UI.Xaml.Markup.Compiler.ProxyTypes|Microsoft.UI.Xaml.Markup.Compiler.ProxyTypes.csproj"
 )
     string(REPLACE "|" ";" _entry_parts "${_restore_entry}")
     list(GET _entry_parts 0 _subpath)
@@ -74,6 +74,19 @@ add_custom_command(
     ${_restore_copy_commands}
     COMMAND
         WinUI::MSBuild
+        "${_proxy_project}"
+        /nologo
+        /verbosity:quiet
+        /nr:false
+        /t:Restore
+        "/p:RestoreSources="
+        "/p:Configuration=$<IF:$<CONFIG:chk>,Debug,Release>"
+        /p:Platform=AnyCPU
+        "/p:_BuildArch=${WINUI_BUILD_ARCH}"
+        "/p:ArtifactsRoot=${_compiler_artifacts}/"
+        "/p:CurrentEnvironmentSubDir=${_compiler_flavor}"
+    COMMAND
+        WinUI::MSBuild
         "${_tasks_project}"
         /nologo
         /verbosity:quiet
@@ -89,6 +102,7 @@ add_custom_command(
         "/p:ProductMinorVersion=${WINUI_ProductMinorVersion}"
         "/p:ProductPatchVersion=${WINUI_ProductPatchVersion}"
         "/p:ProductBuildVersion=${WINUI_ProductBuildVersion}"
+        "$<$<BOOL:${WINUI_IlcHostPackageRoot}>:/p:IlcHostPackagePath=${WINUI_IlcHostPackageRoot}>"
     DEPENDS
         WinUI::MSBuild
         WinUISourceLink
@@ -98,6 +112,7 @@ add_custom_command(
         ${_restore_inputs}
         ${_compiler_sources}
     WORKING_DIRECTORY "${WINUI_REPOSITORY_ROOT}"
+    COMMAND_EXPAND_LISTS
     VERBATIM
 )
 

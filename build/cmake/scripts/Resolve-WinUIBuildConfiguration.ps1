@@ -339,7 +339,10 @@ function Get-NetFxReferenceRoot($Assets, [string]$Target) {
     }
 
     $id = 'Microsoft.NETFramework.ReferenceAssemblies.net' + $framework.Version.ToString().Replace('.', '')
-    $pack = @($Assets.targets.PSObject.Properties[$Target].Value.PSObject.Properties | Where-Object { $_.Name.Split('/')[0] -eq $id })
+    $pack = @()
+    if ($Assets) {
+        $pack = @($Assets.targets.PSObject.Properties[$Target].Value.PSObject.Properties | Where-Object { $_.Name.Split('/')[0] -eq $id })
+    }
     if ($pack.Count -gt 1) { throw "Expected one $id in the $Target restore graph." }
     if ($pack.Count -eq 1) {
         $packageRoot = Get-RestoredPackageRoot $Assets $pack[0].Name
@@ -369,21 +372,25 @@ function Get-NetFxReferenceRoot($Assets, [string]$Target) {
 }
 
 $compilerContexts = @(
-    @{ Path = 'src\XamlCompiler\Tasks'; Target = '.NETStandard,Version=v2.0' },
-    @{ Path = 'src\XamlCompiler\Exe'; Target = 'net10.0' },
-    @{ Path = 'src\XamlCompiler\Exe\Microsoft.UI.Xaml.Markup.Compiler.ProxyTypes'; Target = '.NETFramework,Version=v4.7.2'; NetFx = $true }
+    @{ Path = 'src\XamlCompiler\Tasks'; Targets = @('netstandard2.0', '.NETStandard,Version=v2.0') },
+    @{ Path = 'src\XamlCompiler\Exe'; Targets = @('net10.0') }
 )
 foreach ($context in $compilerContexts) {
     $path = Join-Path $buildArtifacts "obj\$RestoreFlavor\$($context.Path)\project.assets.json"
     if (!(Test-Path -LiteralPath $path)) { throw "Missing NuGet restore output: $path. Run the existing restore first." }
     $assets = Read-JsonFile $path
-    if (!$assets.targets.PSObject.Properties[$context.Target]) {
-        throw "Missing target $($context.Target) in $path."
+    $matched = @($context.Targets | Where-Object { $assets.targets.PSObject.Properties[$_] })
+    if (!$matched.Count) {
+        throw "Missing target $($context.Targets -join ' or ') in $path."
     }
-    if ($context.NetFx) {
-        Add-PathValue NetFxReferenceRoot (Get-NetFxReferenceRoot $assets $context.Target)
+    if ($context.Path -eq 'src\XamlCompiler\Exe') {
+        $ilcKey = "runtime.win-$hostArchitecture.Microsoft.DotNet.ILCompiler/$(Get-Version Net10TargetingPackVersion)"
+        if ($assets.libraries.PSObject.Properties[$ilcKey]) {
+            Add-PathValue IlcHostPackageRoot (Get-RestoredPackageRoot $assets $ilcKey)
+        }
     }
 }
+Add-PathValue NetFxReferenceRoot (Get-NetFxReferenceRoot $null '.NETFramework,Version=v4.7.2')
 
 return [pscustomobject][ordered]@{
     Flavor = $flavor
