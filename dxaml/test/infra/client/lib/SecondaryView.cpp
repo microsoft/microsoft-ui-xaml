@@ -63,23 +63,33 @@ HRESULT SecondaryView::Close()
         auto dispatcher = WindowHelper::GetDispatcherForView(m_view);
 
         auto closedEvent = std::make_shared<Event>(L"OnClosed");
-        auto onClosed = wrl::Callback<wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>>([&closedEvent](IInspectable*, xaml::IWindowEventArgs*) {
+        auto onClosed = wrl::Callback<wf::ITypedEventHandler<wuc::CoreWindow*, wuc::CoreWindowEventArgs*>>([closedEvent](wuc::ICoreWindow*, wuc::ICoreWindowEventArgs*) {
             closedEvent->Set();
             return S_OK;
         });
 
-        wrl::ComPtr<xaml::IWindow> window;
-        EventRegistrationToken token = {};
+        // Use the Xaml window only on the view's own thread. If this thread dropped the last reference to it while the view
+        // shuts down, Xaml would queue the final release to a dispatcher that no longer runs, and the queued callback would
+        // show up as a leak. The Closed handler is on the CoreWindow, because Xaml allocates an adapter for a handler on its
+        // window, and that adapter leaks unless the handler is removed. A handler on the CoreWindow goes away with it.
         RunOnDispatcherThread(dispatcher, [&]
         {
-            window = WindowHelper::GetXamlWindow();
-            LogThrow_IfFailed(window->add_Closed(onClosed.Get(), &token));
+            wrl::ComPtr<wuc::ICoreWindowStatic> coreWindowStatics;
+            LogThrow_IfFailed(wf::GetActivationFactory(
+                wrl::Wrappers::HStringReference(RuntimeClass_Windows_UI_Core_CoreWindow).Get(),
+                &coreWindowStatics));
+
+            wrl::ComPtr<wuc::ICoreWindow> coreWindow;
+            LogThrow_IfFailed(coreWindowStatics->GetForCurrentThread(&coreWindow));
+
+            EventRegistrationToken token = {};
+            LogThrow_IfFailed(coreWindow->add_Closed(onClosed.Get(), &token));
             return S_OK;
         });
 
         RunOnDispatcherThread(dispatcher, [&]
         {
-            return window->Close();
+            return WindowHelper::GetXamlWindow()->Close();
         });
 
         // We can't use any sort of WaitForIdle events here as the window is closed, we can no longer
@@ -90,8 +100,6 @@ HRESULT SecondaryView::Close()
         {
             LOG_OUTPUT(L"Failed to wait for the closed event");
         }
-
-        window->remove_Closed(token);
     }
     COM_END
 }
