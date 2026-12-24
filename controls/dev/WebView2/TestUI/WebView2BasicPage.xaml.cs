@@ -881,8 +881,8 @@ namespace MUXControlsTestApp
             }
 
             // Do not process message if webview is not enabled or source is not validated. 
-            Status1.Text = string.Empty;
-            Status2.Text = string.Empty;
+            // Only messages that are shown in Status1 and Status2 may change them: a test that waits for the navigation reads
+            // Status2, and a page can still send focus or position messages after the navigation has completed.
             string webMessageAsString = string.Empty;
             string webMessageAsJson = string.Empty;
 
