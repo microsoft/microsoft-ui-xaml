@@ -38,6 +38,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyLabeledElementReportsLabelOnlyAtEffectivePosition)
             TEST_METHOD_PROPERTY(L"Description", L"An AppBarButton reports its label only at its effective label position: the CommandBar default position unless LabelPosition is Collapsed, and never for an empty label.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPrimaryAppBarButtonPeerExpandOpensFlyoutLikeTap)
+            TEST_METHOD_PROPERTY(L"Description", L"For a primary AppBarButton with a MenuFlyout, Expand opens the flyout like a tap: in the same place, and a tap on another button closes it. UI Automation clients are told that the button is Expanded, and Expand leaves a flyout alone that is open already.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

@@ -587,4 +587,117 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void AppBarButtonCoverageIntegrationTests::VerifyPrimaryAppBarButtonPeerExpandOpensFlyoutLikeTap()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ root = nullptr;
+        xaml_controls::AppBarButton^ neighbor = nullptr;
+        xaml_controls::AppBarButton^ button = nullptr;
+        xaml_controls::MenuFlyout^ menu = nullptr;
+        xaml_automation::Provider::IExpandCollapseProvider^ expandCollapse = nullptr;
+        auto opened = std::make_shared<Event>();
+        auto closed = std::make_shared<Event>();
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Opened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
+
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(900, 600));
+        RunOnUIThread([&]()
+        {
+            menu = CreateSubMenu();
+            openedRegistration.Attach(menu, [opened]() { opened->Set(); });
+            closedRegistration.Attach(menu, [closed]() { closed->Set(); });
+            neighbor = ref new xaml_controls::AppBarButton();
+            neighbor->Label = L"Plain";
+            button = ref new xaml_controls::AppBarButton();
+            button->Label = L"Options";
+            button->Flyout = menu;
+
+            auto commandBar = ref new xaml_controls::CommandBar();
+            commandBar->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            commandBar->VerticalAlignment = xaml::VerticalAlignment::Top;
+            commandBar->Width = 300;
+            commandBar->PrimaryCommands->Append(neighbor);
+            commandBar->PrimaryCommands->Append(button);
+            root = ref new xaml_controls::Grid();
+            root->Children->Append(commandBar);
+            TestServices::WindowHelper->WindowContent = root;
+
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(button);
+            expandCollapse = dynamic_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_NOT_NULL(expandCollapse);
+        auto hideOnExit = wil::scope_exit([menu]() { PopupsAndMenusTestHelpers::HideFlyoutNoThrow(menu); });
+
+        auto getMenuPosition = [&]()
+        {
+            wf::Point position = {};
+            RunOnUIThread([&]()
+            {
+                position = menu->Items->GetAt(0)->TransformToVisual(button)->TransformPoint(wf::Point(0, 0));
+                LOG_OUTPUT(L"Position of the first menu item, relative to the button: %f, %f", position.X, position.Y);
+            });
+            return position;
+        };
+
+        LOG_OUTPUT(L"A tap opens the flyout, and a tap on the other button closes it.");
+        TestServices::InputHelper->Tap(button);
+        opened->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        const wf::Point positionAfterTap = getMenuPosition();
+        TestServices::InputHelper->Tap(neighbor);
+        closed->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto notifications = std::make_shared<ExpandCollapseNotifications>();
+        wrl::ComPtr<ExpandCollapseStateRecorder> recorder;
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            auto manager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromWindow();
+            recorder.Attach(new ExpandCollapseStateRecorder(manager, notifications));
+            recorder->AttachEventHandler();
+        });
+        VERIFY_IS_NOT_NULL(recorder.Get());
+        auto removeHandlerOnExit = wil::scope_exit([&recorder]()
+        {
+            try
+            {
+                UIAutomationHelper::RunOnCorrectThreadForUIA([&]() { recorder->RemoveEventHandler(); });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: removing the property changed handler failed.");
+            }
+        });
+        notifications->Await(xaml_automation::ExpandCollapseState::Expanded);
+
+        LOG_OUTPUT(L"Expand does the same. An assert here means that it opens the flyout as a submenu, as if the button were in the overflow.");
+        RunOnUIThread([&]() { expandCollapse->Expand(); });
+        opened->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        const wf::Point positionAfterExpand = getMenuPosition();
+        VERIFY_ARE_EQUAL(positionAfterTap.X, positionAfterExpand.X, L"Expand should open the flyout in the same place as a tap.");
+        VERIFY_ARE_EQUAL(positionAfterTap.Y, positionAfterExpand.Y, L"Expand should open the flyout in the same place as a tap.");
+        VERIFY_IS_TRUE(notifications->awaitedArrived->WaitForNoThrow(std::chrono::milliseconds(5000)), L"After Expand, UI Automation clients should be told that the button is Expanded.");
+
+        // The other button doesn't take focus, so the flyout can't close just because it lost focus.
+        TestServices::InputHelper->Tap(neighbor);
+        VERIFY_IS_TRUE(closed->WaitForNoThrow(), L"A tap on the other button should close the flyout that Expand opened.");
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Expand leaves the flyout where the app has opened it.");
+        RunOnUIThread([&]() { menu->ShowAt(root, wf::Point(400, 300)); });
+        opened->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        const wf::Point positionFromApp = getMenuPosition();
+        RunOnUIThread([&]() { expandCollapse->Expand(); });
+        TestServices::WindowHelper->WaitForIdle();
+        const wf::Point positionAfterSecondExpand = getMenuPosition();
+        VERIFY_ARE_EQUAL(positionFromApp.X, positionAfterSecondExpand.X, L"Expand shouldn't move a flyout that is open already.");
+        VERIFY_ARE_EQUAL(positionFromApp.Y, positionAfterSecondExpand.Y, L"Expand shouldn't move a flyout that is open already.");
+
+        RunOnUIThread([&]() { expandCollapse = nullptr; });
+    }
+
 } } } } } }

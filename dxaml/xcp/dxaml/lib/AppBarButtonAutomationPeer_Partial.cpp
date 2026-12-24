@@ -165,7 +165,22 @@ _Check_return_ HRESULT AppBarButtonAutomationPeer::ExpandImpl()
 
     if (owner->m_menuHelper)
     {
-        IFC_RETURN(owner->m_menuHelper->OpenSubMenu());
+        BOOLEAN isOpen = FALSE;
+        BOOLEAN isInOverflow = FALSE;
+        IFC_RETURN(owner->get_IsSubMenuOpen(&isOpen));
+        IFC_RETURN(owner->get_IsInOverflow(&isInOverflow));
+
+        if (!isOpen)
+        {
+            // Open the flyout like a click does: as a submenu, which has no light dismiss of its own, only in the overflow.
+            IFC_RETURN(owner->OpenAssociatedFlyout());
+
+            if (!isInOverflow)
+            {
+                // In the overflow the menu helper has told UI Automation clients already.
+                IFC_RETURN(owner->RaiseAutomationPeerExpandCollapse(TRUE /* isOpen */));
+            }
+        }
     }
 
     return S_OK;
