@@ -306,6 +306,12 @@ namespace DirectUI
         virtual _Check_return_ HRESULT OnItemsChanged(
             _In_ wfc::IVectorChangedEventArgs* e);
 
+        virtual _Check_return_ HRESULT OnGroupingStateChanged(_Out_ bool* pPanelChanged)
+        {
+            *pPanelChanged = false;
+            return S_OK;
+        }
+
         virtual _Check_return_ HRESULT GetHeaderForGroupOverrideImpl(
             _Outptr_ xaml::IDependencyObject** returnValue);
 

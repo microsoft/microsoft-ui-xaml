@@ -66,6 +66,9 @@ private:
 
     _Check_return_ HRESULT EnsureItemCollection( _In_ CDependencyObject *pNamescopeOwner = nullptr, _In_ EnterParams *pParams = nullptr );
 
+public:
+    CItemsPresenter* GetItemsPresenterNoRef() const { return m_pItemsPresenter; }
+
 // CItemsControl public fields
 public:
 
