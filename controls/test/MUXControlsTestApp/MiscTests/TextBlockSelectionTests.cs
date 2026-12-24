@@ -3,7 +3,7 @@
 
 using System;
 using System.Runtime.InteropServices.WindowsRuntime;
-using System.Threading;
+using System.Threading.Tasks;
 
 using MUXControlsTestApp.Utilities;
 
@@ -13,6 +13,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Storage.Streams;
 
 using WEX.Logging.Interop;
 using WEX.TestExecution;
@@ -85,7 +86,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var (parent, text) = LoadFocusedTextBlock();
             double lineHeight = 0;
 
-            // The first layout after the TextBlock got focus is always drawn, because the render pass sees a new selection.
+            // The first render after the TextBlock got focus sees a new selection and always draws the text, so change the width twice.
             RunOnUIThread.Execute(() => parent.Width = 650);
             IdleSynchronizer.Wait();
 
@@ -145,28 +146,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static int CountRedPixels(FrameworkElement element, double top = 0)
         {
             RenderTargetBitmap bitmap = null;
-            byte[] pixels = null;
+            Task render = null;
+            Task<IBuffer> read = null;
             int firstPixel = 0;
-            using var completed = new AutoResetEvent(false);
 
             RunOnUIThread.Execute(() =>
             {
                 bitmap = new RenderTargetBitmap();
-                bitmap.RenderAsync(element).Completed = (operation, status) => completed.Set();
+                render = bitmap.RenderAsync(element).AsTask();
             });
-            Verify.IsTrue(completed.WaitOne(DefaultWaitTimeInMS), "Rendering the element must complete.");
+            Verify.IsTrue(render.Wait(DefaultWaitTimeInMS), "Rendering the element must complete.");
 
             RunOnUIThread.Execute(() =>
             {
                 firstPixel = (int)Math.Ceiling(top * bitmap.PixelHeight / element.ActualHeight) * bitmap.PixelWidth;
-                bitmap.GetPixelsAsync().Completed = (operation, status) =>
-                {
-                    pixels = operation.GetResults().ToArray();
-                    completed.Set();
-                };
+                read = bitmap.GetPixelsAsync().AsTask();
             });
-            Verify.IsTrue(completed.WaitOne(DefaultWaitTimeInMS), "Reading the pixels must complete.");
+            if (!read.Wait(DefaultWaitTimeInMS))
+            {
+                Verify.Fail("Reading the pixels must complete.");
+                return 0;
+            }
 
+            byte[] pixels = read.Result.ToArray();
             int count = 0;
             for (int i = firstPixel * 4; i < pixels.Length; i += 4)
             {
