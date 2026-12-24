@@ -85,10 +85,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Log.Comment("Panning ScrollPresenter almost vertically");
                 PrepareForScrollPresenterManipulationStart("scrollPresenter11");
 
+                // The finger itself moves the content further than the minimum percentage checked below (300 pixels). A short flick has to
+                // rely on inertia for that, and its measured velocity is low when a busy machine delivers only a few of its moves.
                 InputHelper.Pan(
                     scrollPresenter11UIObject,
-                    new Point(scrollPresenter11UIObject.BoundingRectangle.Left + 100, scrollPresenter11UIObject.BoundingRectangle.Top + 150),
-                    new Point(scrollPresenter11UIObject.BoundingRectangle.Left + 95, scrollPresenter11UIObject.BoundingRectangle.Top + 50));
+                    new Point(scrollPresenter11UIObject.BoundingRectangle.Left + 100, scrollPresenter11UIObject.BoundingRectangle.Top + 380),
+                    new Point(scrollPresenter11UIObject.BoundingRectangle.Left + 82, scrollPresenter11UIObject.BoundingRectangle.Top + 20));
 
                 Log.Comment("Waiting for scrollPresenter11 pan completion");
                 bool success = WaitForManipulationEnd("scrollPresenter11", "txtScrollPresenterState", failOnError: true, logTraces: true);

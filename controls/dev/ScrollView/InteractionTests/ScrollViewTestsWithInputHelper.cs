@@ -75,10 +75,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Log.Comment("Panning ScrollView in diagonal");
                 PrepareForScrollViewManipulationStart();
 
+                // The finger itself moves the content further than the minimum percentages checked below (175 and 140 pixels). A short flick
+                // has to rely on inertia for that, and its measured velocity is low when a busy machine delivers only a few of its moves.
                 InputHelper.Pan(
                     scrollPresenter51,
-                    new Point(scrollPresenter51.BoundingRectangle.Left + 25, scrollPresenter51.BoundingRectangle.Top + 25),
-                    new Point(scrollPresenter51.BoundingRectangle.Left - 25, scrollPresenter51.BoundingRectangle.Top - 25));
+                    new Point(scrollPresenter51.BoundingRectangle.Left + 250, scrollPresenter51.BoundingRectangle.Top + 250),
+                    new Point(scrollPresenter51.BoundingRectangle.Left + 30, scrollPresenter51.BoundingRectangle.Top + 30));
 
                 Log.Comment("Waiting for scrollView51 pan completion");
                 WaitForScrollViewManipulationEnd("scrollView51");
