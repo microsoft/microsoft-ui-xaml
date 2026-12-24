@@ -552,8 +552,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Scenario: automation peers of SelectorBarItems that have, respectively, AutomationProperties.Name and Text, only Text,
         //   only a Child whose string representation is known, a Child without one, and nothing.
         // Expected: the name falls back from AutomationProperties.Name to Text to the Child's string representation to the
-        //   localized SelectorBarItem control name; the localized control type is that same default name for every item and
-        //   differs from a plain ItemContainer's.
+        //   localized SelectorBarItem control name; the localized control type is the word for the role, for every item and for a
+        //   plain ItemContainer.
         // A failure means: screen readers announce a SelectorBarItem with the wrong or an empty name or control type.
         [TestMethod]
         [TestProperty("Description", "Verifies SelectorBarItemAutomationPeer name fallbacks and its localized control type.")]
@@ -594,13 +594,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 foreach (AutomationPeer peer in new AutomationPeer[] { namedPeer, textPeer, stringableChildPeer, plainChildPeer, barePeer })
                 {
-                    Verify.AreEqual(defaultName, peer.GetLocalizedControlType(), "Every SelectorBarItem uses the default name as localized control type.");
+                    Verify.AreEqual(GetWordForRole(AutomationControlType.ListItem), peer.GetLocalizedControlType(), "Every SelectorBarItem uses the word for its role as localized control type.");
                     Verify.AreEqual("Microsoft.UI.Xaml.Controls.SelectorBarItem", peer.GetClassName(), "The class name is the full runtime class name.");
                 }
 
                 string itemContainerControlType = GetPeer(itemContainer).GetLocalizedControlType();
                 Log.Comment("ItemContainer localized control type: " + itemContainerControlType);
-                Verify.AreNotEqual(itemContainerControlType, barePeer.GetLocalizedControlType(), "SelectorBarItem overrides the ItemContainer control type.");
+                Verify.AreEqual(GetWordForRole(AutomationControlType.ListItem), itemContainerControlType, "An ItemContainer uses the word for its role too.");
+
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
+        // Scenario: a SelectorBarItem and a plain ItemContainer, first as they are, then with a role that the app gives them, then
+        //   with the app's own AutomationProperties.LocalizedControlType.
+        // Expected: the localized control type is the framework's word for ListItem, then the one for the role from the app, and the
+        //   app's own text wins over both.
+        // A failure means: screen readers say a class name, for example "Recent, SelectorBarItem", instead of the word for the role.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the localized control type of SelectorBarItem and ItemContainer is the word for their role.")]
+        public void VerifyLocalizedControlTypeIsTheWordForTheRole()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var selectorBarItem = new SelectorBarItem() { Text = "Recent" };
+                var itemContainer = new ItemContainer();
+
+                var panel = new StackPanel();
+                panel.Children.Add(selectorBarItem);
+                panel.Children.Add(itemContainer);
+                Content = panel;
+                Content.UpdateLayout();
+
+                foreach (UIElement element in new UIElement[] { selectorBarItem, itemContainer })
+                {
+                    AutomationPeer peer = GetPeer(element);
+                    if (peer == null) { continue; } // GetPeer logged the failure.
+                    string className = peer.GetClassName();
+
+                    Verify.AreEqual(GetWordForRole(AutomationControlType.ListItem), peer.GetLocalizedControlType(), className + " uses the word for its role.");
+
+                    AutomationProperties.SetAutomationControlType(element, AutomationControlType.Button);
+                    Verify.AreEqual(GetWordForRole(AutomationControlType.Button), peer.GetLocalizedControlType(), className + " uses the word for the role from the app.");
+
+                    AutomationProperties.SetLocalizedControlType(element, "view");
+                    Verify.AreEqual("view", peer.GetLocalizedControlType(), className + " uses the text from the app.");
+                }
 
                 Content = null;
             });
@@ -704,6 +744,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(peer is SelectorBarItemAutomationPeer, "A SelectorBarItem creates a SelectorBarItemAutomationPeer.");
             }
             return peer;
+        }
+
+        // Returns the framework's word for the role, in the language of the app.
+        private static string GetWordForRole(AutomationControlType role)
+        {
+            var element = new Grid();
+            AutomationProperties.SetAutomationControlType(element, role);
+            string word = new FrameworkElementAutomationPeer(element).GetLocalizedControlType();
+            GC.KeepAlive(element);
+            Verify.IsFalse(string.IsNullOrEmpty(word), "The framework has a word for the role " + role + ".");
+            return word;
         }
 
         private static void WaitForEvent(string logComment, EventWaitHandle eventWaitHandle)

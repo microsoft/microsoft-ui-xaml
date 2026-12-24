@@ -17,6 +17,5 @@ public:
 
     // IAutomationPeerOverrides 
     winrt::hstring GetNameCore() override;
-    winrt::hstring GetLocalizedControlTypeCore() override;
     winrt::hstring GetClassNameCore() override;
 };

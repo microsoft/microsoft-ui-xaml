@@ -163,7 +163,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         //   then with CanUserSelect=UserCannotSelect; the peer's localized control type is read.
         // Expected: AddToSelection selects and RemoveFromSelection deselects (both idempotent); with UserCannotSelect the
         //   SelectionItem pattern is not offered, AddToSelection is refused, but RemoveFromSelection still deselects; the localized
-        //   control type is the ItemContainer default name and does not depend on AutomationProperties.Name.
+        //   control type is not the ItemContainer default name and does not depend on AutomationProperties.Name.
         // A failure means: UIA clients cannot add/remove an ItemContainer to/from the selection or see a wrong control type.
         [TestMethod]
         [TestProperty("Description", "Verifies ItemContainerAutomationPeer AddToSelection/RemoveFromSelection, the UserCannotSelect pattern refusal and LocalizedControlType.")]
@@ -206,7 +206,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 string localizedControlType = peer.GetLocalizedControlType();
                 Log.Comment("LocalizedControlType: " + localizedControlType);
                 Verify.IsFalse(string.IsNullOrEmpty(localizedControlType), "LocalizedControlType is not empty.");
-                Verify.AreEqual(localizedControlType, peer.GetName(), "A nameless, childless container is named with its localized control type.");
+                string defaultName = peer.GetName();
+                Verify.IsFalse(string.IsNullOrEmpty(defaultName), "A nameless, childless container still has a name (the localized default ItemContainer name).");
+                Verify.AreNotEqual(defaultName, localizedControlType, "The default name is not used as localized control type.");
                 Verify.AreEqual(AutomationControlType.ListItem, peer.GetAutomationControlType());
                 Verify.AreEqual("Microsoft.UI.Xaml.Controls.ItemContainer", peer.GetClassName(), "The class name is the full runtime class name.");
 
