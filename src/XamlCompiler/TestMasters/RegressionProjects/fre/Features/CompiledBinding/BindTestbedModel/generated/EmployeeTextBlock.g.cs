@@ -43,6 +43,7 @@ namespace BindTestbedModel
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj2;
 
             private EmployeeTextBlock_obj1_BindingsTracking bindingsTracking;
+            private global::BindTestbedModel.IEmployee cache_Employee = null;
 
             public EmployeeTextBlock_obj1_Bindings()
             {
@@ -169,7 +170,6 @@ namespace BindTestbedModel
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -191,6 +191,10 @@ namespace BindTestbedModel
                         {
                             bindings.Update_Employee(obj.Employee, DATA_CHANGED);
                         }
+                    }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::BindTestbedModel.EmployeeTextBlock.EmployeeProperty, tokenDPC_Employee);
                     }
                 }
                 private long tokenDPC_Employee = 0;
@@ -241,20 +245,24 @@ namespace BindTestbedModel
                             }
                         }
                     }
+                    else if (sender is global::BindTestbedModel.IEmployee source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Employee;
+                    }
                 }
-                private global::BindTestbedModel.IEmployee cache_Employee = null;
                 public void UpdateChildListeners_Employee(global::BindTestbedModel.IEmployee obj)
                 {
-                    if (obj != cache_Employee)
+                    EmployeeTextBlock_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Employee)
                     {
-                        if (cache_Employee != null)
+                        if (bindings.cache_Employee != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Employee).PropertyChanged -= PropertyChanged_Employee;
-                            cache_Employee = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Employee).PropertyChanged -= PropertyChanged_Employee;
+                            bindings.cache_Employee = null;
                         }
                         if (obj != null)
                         {
-                            cache_Employee = obj;
+                            bindings.cache_Employee = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Employee;
                         }
                     }

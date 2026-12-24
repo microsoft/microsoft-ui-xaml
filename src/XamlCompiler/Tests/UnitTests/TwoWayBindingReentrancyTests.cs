@@ -421,6 +421,8 @@ namespace LibManagedDll
 
         public string Title { get; set; }
 
+        public System.Collections.ObjectModel.ObservableCollection<TwoWayModel> Items { get; set; }
+
         private TwoWayModel _detail;
         public TwoWayModel Detail
         {
@@ -640,7 +642,7 @@ namespace LibManagedDll
             }
         }
 
-        private static void RunCompiledScenario(string innerXaml, string scenarioBody, string extraTypes = "")
+        internal static void RunCompiledScenario(string innerXaml, string scenarioBody, string extraTypes = "")
         {
             string generated = GenerateForScenario(innerXaml);
             string harness = $@"
@@ -670,10 +672,10 @@ public static class Harness
             }
         }
 
-        private static string GenerateForScenario(string innerXaml)
+        internal static string GenerateForScenario(string innerXaml, CodeGenLanguage language = CodeGenLanguage.CSharp)
         {
             var helper = new TwoWayBindingReentrancyTests { _testHelper = new TestHelper() };
-            return helper.GeneratePageCode(innerXaml, CodeGenLanguage.CSharp);
+            return helper.GeneratePageCode(innerXaml, language);
         }
 
         [TestMethod]

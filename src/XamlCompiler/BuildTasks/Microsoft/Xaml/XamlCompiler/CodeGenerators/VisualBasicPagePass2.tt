@@ -398,6 +398,11 @@ End Namespace
 <#+             {#>
 
             Private bindingsTracking As <#=Model.CodeInfo.ClassName.ShortName#>_obj<#=bindUniverse.RootElement.ConnectionId#>_BindingsTracking
+<#+                 // The sources with listeners are held here and not in the tracking object, because they keep that object alive.#>
+<#+                 foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.NeedsUpdateChildListeners && !(step is RootStep)))#>
+<#+                 {#>
+            Private cache_<#=step.CodeName#> As <#=step.ValueType#> = Nothing
+<#+                 }#>
 <#+             }#>
 <#+         if (bindUniverse.ElementsWithConnectCase.Where(e => e.BoundEventAssignments.Count > 0).Count() > 0)#>
 <#+             {#>
@@ -1065,7 +1070,6 @@ End Namespace
                         weakRefToBindingObj.TryGetTarget(bindingObject)
                         If bindingObject Is Nothing Then
                             weakRefToBindingObj = Nothing
-                            ReleaseAllListeners()
                         End If
                     End If
                     return bindingObject
@@ -1120,6 +1124,7 @@ End Namespace
 <#+                         if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED)
 <#+                         }#>
+<#+                     Output_RemoveHandlersFromSender(step);#>
                     End If
                 End Sub
 <#+                     }#>
@@ -1133,6 +1138,7 @@ End Namespace
 <#+                     if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED)
 <#+                     }#>
+<#+                     Output_RemoveHandlersFromSender(step);#>
                     End If
                 End Sub
 <#+                     }#>
@@ -1140,13 +1146,14 @@ End Namespace
 <#+                     if (step.IsTrackingSource && (step is PropertyStep || step is CastStep || step is RootStep) && step.ImplementsIObservableVector)#>
 <#+                     {#>
                 Public Sub VectorChanged_<#=step.CodeName#>(sender As Global.Windows.Foundation.Collections.IObservableVector(Of <#=step.ValueType.ItemType#>), e As Global.Windows.Foundation.Collections.IVectorChangedEventArgs)
-                    Dim bindings As <#=bindUniverse.BindingsClassName#> = Nothing
+                    Dim bindings As <#=bindUniverse.BindingsClassName#> = TryGetBindingObject()
                     If bindings IsNot Nothing Then
                         Dim obj As <#=step.ValueType#> = TryCast(sender, <#=step.ValueType#>)
 <#+                         Output_Update_TrackingSteps(step, bindUniverse);#>
 <#+                         if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED)
 <#+                         }#>
+<#+                     Output_RemoveHandlersFromSender(step);#>
                     End If
                 End Sub
 <#+                     }#>
@@ -1161,6 +1168,7 @@ End Namespace
 <#+                         if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED)
 <#+                         }#>
+<#+                     Output_RemoveHandlersFromSender(step);#>
                     End If
                 End Sub
 <#+                     }#>
@@ -1177,6 +1185,8 @@ End Namespace
 <#+                         if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED)
 <#+                         }#>
+                    Else
+                        sender.UnregisterPropertyChangedCallback(<#=child.OwnerType#>.<#=child.PropertyName#>Property, tokenDPC_<#=child.CodeName#>)
                     End If
                 End Sub
 <#+                     }#>
@@ -1198,6 +1208,7 @@ End Namespace
                             bindings.UpdateErrors_<#=step.CodeName#>(sender, propName)
 <#+                         Output_ApiInformationCall_Pop(step.ApiInformation, Indent.FourTabs);#>
                         End If
+<#+                     Output_RemoveHandlersFromSender(step);#>
                     End If
                 End Sub
 <#+                      }#>
@@ -1221,12 +1232,7 @@ End Namespace
 <#+     {#>
 <#+         if (step.NeedsUpdateChildListeners)#>
 <#+         {#>
-<#+             string cacheName = "bindings.dataRoot"; #>
-<#+                     if (!(step is RootStep))#>
-<#+                     {#>
-                Private cache_<#=step.CodeName#> As <#=step.ValueType#> = Nothing
-<#+                 cacheName="cache_" +step.CodeName;#>
-<#+                     }#>
+<#+             string cacheName = step is RootStep ? "bindings.dataRoot" : "bindings.cache_" + step.CodeName; #>
 <#+                     foreach (DependencyPropertyStep child in step.TrackingSteps.OfType<DependencyPropertyStep>())#>
 <#+                     {#>
                 Private tokenDPC_<#=child.CodeName#> As Long = 0
@@ -1234,37 +1240,12 @@ End Namespace
 <#+                     if (step.RequiresChildNotification)#>
 <#+                     {#>
                 Public Sub UpdateChildListeners_<#=step.CodeName#>(obj As <#=step.ValueType#>)
-<#+                 if (!(step is RootStep))#>
-<#+                 {#>
-                    If obj IsNot <#=cacheName#> Then
-                        If <#=cacheName#> IsNot Nothing Then
-<#+                 }#>
-<#+                 else#>
-<#+                 {#>
                     Dim bindings As <#=bindUniverse.BindingsClassName#> = TryGetBindingObject()
-                    If bindings IsNot Nothing Then
+                    If bindings IsNot Nothing<#=step is RootStep ? "" : " AndAlso obj IsNot " + cacheName#> Then
                         If <#=cacheName#> IsNot Nothing Then
-<#+                 }#>
-<#+                         if (step.ImplementsINPC)#>
-<#+                         {#>
-                            RemoveHandler DirectCast(<#=cacheName#>,<#=INPCInterfaceName(step)#>).PropertyChanged, AddressOf PropertyChanged_<#=step.CodeName#>
-<#+                         }#>
-<#+                         if (step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled)#>
-<#+                         {#>
-                            RemoveHandler DirectCast(<#=cacheName#>,<#=INDEIInterfaceName(step)#>).ErrorsChanged, AddressOf ErrorsChanged_<#=step.CodeName#>
-<#+                         }#>
-<#+                         if (step.ImplementsIObservableVector)#>
-<#+                         {#>
-                            RemoveHandler DirectCast(<#=cacheName#>, Global.Windows.Foundation.Collections.IObservableVector(Of <#=step.ValueType.ItemType#>)).VectorChanged, AddressOf VectorChanged_<#=step.CodeName#>
-<#+                         }#>
-<#+                         if (step.ImplementsIObservableMap)#>
-<#+                         {#>
-                            RemoveHandler DirectCast(<#=cacheName#>, Global.Windows.Foundation.Collections.IObservablemap(Of String, <#=step.ValueType.ItemType#>)).MapChanged, AddressOf MapChanged_<#=step.CodeName#>
-<#+                         }#>
-<#+                         else if (step.ImplementsINCC)#>
-<#+                         {#>
-                            RemoveHandler DirectCast(<#=cacheName#>, <#=INCCInterfaceName(step)#>).CollectionChanged, AddressOf CollectionChanged_<#=step.CodeName#>
-<#+                         }#>
+<#+                         PushIndent(Indent.OneTab);#>
+<#+                         Output_RemoveHandlers(step, cacheName);#>
+<#+                         PopIndent();#>
 <#+                         foreach (DependencyPropertyStep child in step.TrackingSteps.OfType<DependencyPropertyStep>())#>
 <#+                         {#>
                             <#=cacheName#>.UnregisterPropertyChangedCallback(<#=child.OwnerType#>.<#=child.PropertyName#>Property, tokenDPC_<#=child.CodeName#>)
@@ -1306,6 +1287,42 @@ End Namespace
 <#+             }#>
 <#+         }#>
 <#+     }#>
+
+<#+ // Once the bindings are gone, the sender of an event is the only way to its source.#>
+<#+ private void Output_RemoveHandlersFromSender(BindPathStep step)#>
+<#+ {#>
+                    Else
+                        Dim source As <#=step.ValueType#> = TryCast(sender, <#=step.ValueType#>)
+                        If source IsNot Nothing Then
+<#+     PushIndent(Indent.OneTab);#>
+<#+     Output_RemoveHandlers(step, "source");#>
+<#+     PopIndent();#>
+                        End If
+<#+ }#>
+
+<#+ private void Output_RemoveHandlers(BindPathStep step, string source)#>
+<#+ {#>
+<#+     if (step.ImplementsINPC)#>
+<#+     {#>
+                        RemoveHandler DirectCast(<#=source#>, <#=INPCInterfaceName(step)#>).PropertyChanged, AddressOf PropertyChanged_<#=step.CodeName#>
+<#+     }#>
+<#+     if (step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled)#>
+<#+     {#>
+                        RemoveHandler DirectCast(<#=source#>, <#=INDEIInterfaceName(step)#>).ErrorsChanged, AddressOf ErrorsChanged_<#=step.CodeName#>
+<#+     }#>
+<#+     if (step.ImplementsIObservableVector)#>
+<#+     {#>
+                        RemoveHandler DirectCast(<#=source#>, Global.Windows.Foundation.Collections.IObservableVector(Of <#=step.ValueType.ItemType#>)).VectorChanged, AddressOf VectorChanged_<#=step.CodeName#>
+<#+     }#>
+<#+     if (step.ImplementsIObservableMap)#>
+<#+     {#>
+                        RemoveHandler DirectCast(<#=source#>, Global.Windows.Foundation.Collections.IObservablemap(Of String, <#=step.ValueType.ItemType#>)).MapChanged, AddressOf MapChanged_<#=step.CodeName#>
+<#+     }#>
+<#+     else if (step.ImplementsINCC)#>
+<#+     {#>
+                        RemoveHandler DirectCast(<#=source#>, <#=INCCInterfaceName(step)#>).CollectionChanged, AddressOf CollectionChanged_<#=step.CodeName#>
+<#+     }#>
+<#+ }#>
 
 <#+ private void Output_RegisterTwoWayListeners(ConnectionIdElement element)#>
 <#+ {#>

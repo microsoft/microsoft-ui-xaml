@@ -173,6 +173,7 @@ namespace BindTestbed
             private int updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IntVal;
 
             private CastingTests_obj1_BindingsTracking bindingsTracking;
+            private global::BindTestbed.CastingTestsVM cache_DataContext_Cast_DataContext_To_CastingTestsVM = null;
 
             public CastingTests_obj1_Bindings()
             {
@@ -1394,7 +1395,6 @@ namespace BindTestbed
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -1417,6 +1417,10 @@ namespace BindTestbed
                             bindings.Update_DataContext(obj.DataContext, DATA_CHANGED);
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
+                    }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.DataContextProperty, tokenDPC_DataContext);
                     }
                 }
                 private long tokenDPC_DataContext = 0;
@@ -1568,20 +1572,24 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else if (sender is global::BindTestbed.CastingTestsVM source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_DataContext_Cast_DataContext_To_CastingTestsVM;
+                    }
                 }
-                private global::BindTestbed.CastingTestsVM cache_DataContext_Cast_DataContext_To_CastingTestsVM = null;
                 public void UpdateChildListeners_DataContext_Cast_DataContext_To_CastingTestsVM(global::BindTestbed.CastingTestsVM obj)
                 {
-                    if (obj != cache_DataContext_Cast_DataContext_To_CastingTestsVM)
+                    CastingTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_DataContext_Cast_DataContext_To_CastingTestsVM)
                     {
-                        if (cache_DataContext_Cast_DataContext_To_CastingTestsVM != null)
+                        if (bindings.cache_DataContext_Cast_DataContext_To_CastingTestsVM != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_DataContext_Cast_DataContext_To_CastingTestsVM).PropertyChanged -= PropertyChanged_DataContext_Cast_DataContext_To_CastingTestsVM;
-                            cache_DataContext_Cast_DataContext_To_CastingTestsVM = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_DataContext_Cast_DataContext_To_CastingTestsVM).PropertyChanged -= PropertyChanged_DataContext_Cast_DataContext_To_CastingTestsVM;
+                            bindings.cache_DataContext_Cast_DataContext_To_CastingTestsVM = null;
                         }
                         if (obj != null)
                         {
-                            cache_DataContext_Cast_DataContext_To_CastingTestsVM = obj;
+                            bindings.cache_DataContext_Cast_DataContext_To_CastingTestsVM = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_DataContext_Cast_DataContext_To_CastingTestsVM;
                         }
                     }

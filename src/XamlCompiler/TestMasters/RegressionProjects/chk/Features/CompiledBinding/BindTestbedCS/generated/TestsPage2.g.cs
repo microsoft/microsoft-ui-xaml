@@ -357,6 +357,17 @@ namespace BindTestbed
             private int updateNumber_Model_Employees_I0;
 
             private TestsPage2_obj1_BindingsTracking bindingsTracking;
+            private global::BindTestbedModel.DataModel cache_Model = null;
+            private global::Microsoft.UI.Xaml.Controls.TextBox cache_LocalTextBox = null;
+            private global::BindTestbedModel.EmployeeCollection cache_Model_Employees = null;
+            private global::BindTestbedModel.IEmployee cache_Model_Employees_I0 = null;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock cache_TextBlockWAttachedRow = null;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock cache_tbWithAttachedEmployee = null;
+            private global::BindTestbedModel.IEmployee cache_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee = null;
+            private global::Microsoft.UI.Xaml.UIElement cache_Grid1_Children_I0 = null;
+            private global::BindTestbedModel.EmployeeCollection cache_NiceEmployees = null;
+            private global::BindTestbedModel.IManager cache_NiceManager = null;
+            private global::Microsoft.UI.Xaml.Controls.Slider cache_OneTimeSlider3 = null;
 
             public TestsPage2_obj1_Bindings()
             {
@@ -1619,7 +1630,6 @@ namespace BindTestbed
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -1655,6 +1665,10 @@ namespace BindTestbed
                         {
                             bindings.UpdateFallback_Background(DATA_CHANGED);
                         }
+                    }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.BackgroundProperty, tokenDPC_Background);
                     }
                 }
                 private long tokenDPC_Background = 0;
@@ -1745,6 +1759,10 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else if (sender is global::BindTestbedModel.DataModel source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model;
+                    }
                 }
                 public void DependencyPropertyChanged_Model_IntPropertyDP(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
                 {
@@ -1757,22 +1775,26 @@ namespace BindTestbed
                             bindings.Update_Model_IntPropertyDP(obj.IntPropertyDP, DATA_CHANGED);
                         }
                     }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.IntPropertyDPProperty, tokenDPC_Model_IntPropertyDP);
+                    }
                 }
-                private global::BindTestbedModel.DataModel cache_Model = null;
                 private long tokenDPC_Model_IntPropertyDP = 0;
                 public void UpdateChildListeners_Model(global::BindTestbedModel.DataModel obj)
                 {
-                    if (obj != cache_Model)
+                    TestsPage2_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model)
                     {
-                        if (cache_Model != null)
+                        if (bindings.cache_Model != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Model).PropertyChanged -= PropertyChanged_Model;
-                            cache_Model.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.IntPropertyDPProperty, tokenDPC_Model_IntPropertyDP);
-                            cache_Model = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Model).PropertyChanged -= PropertyChanged_Model;
+                            bindings.cache_Model.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.IntPropertyDPProperty, tokenDPC_Model_IntPropertyDP);
+                            bindings.cache_Model = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model = obj;
+                            bindings.cache_Model = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Model;
                             tokenDPC_Model_IntPropertyDP = obj.RegisterPropertyChangedCallback(global::BindTestbedModel.DataModel.IntPropertyDPProperty, DependencyPropertyChanged_Model_IntPropertyDP);
                         }
@@ -1789,21 +1811,25 @@ namespace BindTestbed
                             bindings.Update_LocalTextBox_Text(obj.Text, DATA_CHANGED);
                         }
                     }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBox.TextProperty, tokenDPC_LocalTextBox_Text);
+                    }
                 }
-                private global::Microsoft.UI.Xaml.Controls.TextBox cache_LocalTextBox = null;
                 private long tokenDPC_LocalTextBox_Text = 0;
                 public void UpdateChildListeners_LocalTextBox(global::Microsoft.UI.Xaml.Controls.TextBox obj)
                 {
-                    if (obj != cache_LocalTextBox)
+                    TestsPage2_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_LocalTextBox)
                     {
-                        if (cache_LocalTextBox != null)
+                        if (bindings.cache_LocalTextBox != null)
                         {
-                            cache_LocalTextBox.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBox.TextProperty, tokenDPC_LocalTextBox_Text);
-                            cache_LocalTextBox = null;
+                            bindings.cache_LocalTextBox.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBox.TextProperty, tokenDPC_LocalTextBox_Text);
+                            bindings.cache_LocalTextBox = null;
                         }
                         if (obj != null)
                         {
-                            cache_LocalTextBox = obj;
+                            bindings.cache_LocalTextBox = obj;
                             tokenDPC_LocalTextBox_Text = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBox.TextProperty, DependencyPropertyChanged_LocalTextBox_Text);
                         }
                     }
@@ -1819,20 +1845,24 @@ namespace BindTestbed
                     bindings.Update_Model_Employees_I0(obj[0], DATA_CHANGED);
                 }
                     }
+                    else if (sender is global::BindTestbedModel.EmployeeCollection source)
+                    {
+                        ((global::System.Collections.Specialized.INotifyCollectionChanged)source).CollectionChanged -= CollectionChanged_Model_Employees;
+                    }
                 }
-                private global::BindTestbedModel.EmployeeCollection cache_Model_Employees = null;
                 public void UpdateChildListeners_Model_Employees(global::BindTestbedModel.EmployeeCollection obj)
                 {
-                    if (obj != cache_Model_Employees)
+                    TestsPage2_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model_Employees)
                     {
-                        if (cache_Model_Employees != null)
+                        if (bindings.cache_Model_Employees != null)
                         {
-                            ((global::System.Collections.Specialized.INotifyCollectionChanged)cache_Model_Employees).CollectionChanged -= CollectionChanged_Model_Employees;
-                            cache_Model_Employees = null;
+                            ((global::System.Collections.Specialized.INotifyCollectionChanged)bindings.cache_Model_Employees).CollectionChanged -= CollectionChanged_Model_Employees;
+                            bindings.cache_Model_Employees = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model_Employees = obj;
+                            bindings.cache_Model_Employees = obj;
                             ((global::System.Collections.Specialized.INotifyCollectionChanged)obj).CollectionChanged += CollectionChanged_Model_Employees;
                         }
                     }
@@ -1856,20 +1886,24 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else if (sender is global::BindTestbedModel.IEmployee source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model_Employees_I0;
+                    }
                 }
-                private global::BindTestbedModel.IEmployee cache_Model_Employees_I0 = null;
                 public void UpdateChildListeners_Model_Employees_I0(global::BindTestbedModel.IEmployee obj)
                 {
-                    if (obj != cache_Model_Employees_I0)
+                    TestsPage2_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model_Employees_I0)
                     {
-                        if (cache_Model_Employees_I0 != null)
+                        if (bindings.cache_Model_Employees_I0 != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Model_Employees_I0).PropertyChanged -= PropertyChanged_Model_Employees_I0;
-                            cache_Model_Employees_I0 = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Model_Employees_I0).PropertyChanged -= PropertyChanged_Model_Employees_I0;
+                            bindings.cache_Model_Employees_I0 = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model_Employees_I0 = obj;
+                            bindings.cache_Model_Employees_I0 = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Model_Employees_I0;
                         }
                     }
@@ -1885,21 +1919,25 @@ namespace BindTestbed
                             bindings.Update_TextBlockWAttachedRow_A_Microsoft_UI_Xaml_Controls_Grid_Row(global::Microsoft.UI.Xaml.Controls.Grid.GetRow(obj), DATA_CHANGED);
                         }
                     }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Grid.RowProperty, tokenDPC_TextBlockWAttachedRow_A_Microsoft_UI_Xaml_Controls_Grid_Row);
+                    }
                 }
-                private global::Microsoft.UI.Xaml.Controls.TextBlock cache_TextBlockWAttachedRow = null;
                 private long tokenDPC_TextBlockWAttachedRow_A_Microsoft_UI_Xaml_Controls_Grid_Row = 0;
                 public void UpdateChildListeners_TextBlockWAttachedRow(global::Microsoft.UI.Xaml.Controls.TextBlock obj)
                 {
-                    if (obj != cache_TextBlockWAttachedRow)
+                    TestsPage2_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_TextBlockWAttachedRow)
                     {
-                        if (cache_TextBlockWAttachedRow != null)
+                        if (bindings.cache_TextBlockWAttachedRow != null)
                         {
-                            cache_TextBlockWAttachedRow.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Grid.RowProperty, tokenDPC_TextBlockWAttachedRow_A_Microsoft_UI_Xaml_Controls_Grid_Row);
-                            cache_TextBlockWAttachedRow = null;
+                            bindings.cache_TextBlockWAttachedRow.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Grid.RowProperty, tokenDPC_TextBlockWAttachedRow_A_Microsoft_UI_Xaml_Controls_Grid_Row);
+                            bindings.cache_TextBlockWAttachedRow = null;
                         }
                         if (obj != null)
                         {
-                            cache_TextBlockWAttachedRow = obj;
+                            bindings.cache_TextBlockWAttachedRow = obj;
                             tokenDPC_TextBlockWAttachedRow_A_Microsoft_UI_Xaml_Controls_Grid_Row = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Grid.RowProperty, DependencyPropertyChanged_TextBlockWAttachedRow_A_Microsoft_UI_Xaml_Controls_Grid_Row);
                         }
                     }
@@ -1915,21 +1953,25 @@ namespace BindTestbed
                             bindings.Update_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee(global::BindTestbedModel.AttachedProperties.GetAttachedEmployee(obj), DATA_CHANGED);
                         }
                     }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::BindTestbedModel.AttachedProperties.AttachedEmployeeProperty, tokenDPC_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee);
+                    }
                 }
-                private global::Microsoft.UI.Xaml.Controls.TextBlock cache_tbWithAttachedEmployee = null;
                 private long tokenDPC_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee = 0;
                 public void UpdateChildListeners_tbWithAttachedEmployee(global::Microsoft.UI.Xaml.Controls.TextBlock obj)
                 {
-                    if (obj != cache_tbWithAttachedEmployee)
+                    TestsPage2_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_tbWithAttachedEmployee)
                     {
-                        if (cache_tbWithAttachedEmployee != null)
+                        if (bindings.cache_tbWithAttachedEmployee != null)
                         {
-                            cache_tbWithAttachedEmployee.UnregisterPropertyChangedCallback(global::BindTestbedModel.AttachedProperties.AttachedEmployeeProperty, tokenDPC_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee);
-                            cache_tbWithAttachedEmployee = null;
+                            bindings.cache_tbWithAttachedEmployee.UnregisterPropertyChangedCallback(global::BindTestbedModel.AttachedProperties.AttachedEmployeeProperty, tokenDPC_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee);
+                            bindings.cache_tbWithAttachedEmployee = null;
                         }
                         if (obj != null)
                         {
-                            cache_tbWithAttachedEmployee = obj;
+                            bindings.cache_tbWithAttachedEmployee = obj;
                             tokenDPC_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee = obj.RegisterPropertyChangedCallback(global::BindTestbedModel.AttachedProperties.AttachedEmployeeProperty, DependencyPropertyChanged_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee);
                         }
                     }
@@ -1965,20 +2007,24 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else if (sender is global::BindTestbedModel.IEmployee source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee;
+                    }
                 }
-                private global::BindTestbedModel.IEmployee cache_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee = null;
                 public void UpdateChildListeners_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee(global::BindTestbedModel.IEmployee obj)
                 {
-                    if (obj != cache_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee)
+                    TestsPage2_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee)
                     {
-                        if (cache_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee != null)
+                        if (bindings.cache_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee).PropertyChanged -= PropertyChanged_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee;
-                            cache_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee).PropertyChanged -= PropertyChanged_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee;
+                            bindings.cache_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee = null;
                         }
                         if (obj != null)
                         {
-                            cache_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee = obj;
+                            bindings.cache_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee;
                         }
                     }
@@ -1994,21 +2040,25 @@ namespace BindTestbed
                             bindings.Update_Grid1_Children_I0_Visibility(obj.Visibility, DATA_CHANGED);
                         }
                     }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.UIElement.VisibilityProperty, tokenDPC_Grid1_Children_I0_Visibility);
+                    }
                 }
-                private global::Microsoft.UI.Xaml.UIElement cache_Grid1_Children_I0 = null;
                 private long tokenDPC_Grid1_Children_I0_Visibility = 0;
                 public void UpdateChildListeners_Grid1_Children_I0(global::Microsoft.UI.Xaml.UIElement obj)
                 {
-                    if (obj != cache_Grid1_Children_I0)
+                    TestsPage2_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Grid1_Children_I0)
                     {
-                        if (cache_Grid1_Children_I0 != null)
+                        if (bindings.cache_Grid1_Children_I0 != null)
                         {
-                            cache_Grid1_Children_I0.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.UIElement.VisibilityProperty, tokenDPC_Grid1_Children_I0_Visibility);
-                            cache_Grid1_Children_I0 = null;
+                            bindings.cache_Grid1_Children_I0.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.UIElement.VisibilityProperty, tokenDPC_Grid1_Children_I0_Visibility);
+                            bindings.cache_Grid1_Children_I0 = null;
                         }
                         if (obj != null)
                         {
-                            cache_Grid1_Children_I0 = obj;
+                            bindings.cache_Grid1_Children_I0 = obj;
                             tokenDPC_Grid1_Children_I0_Visibility = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.UIElement.VisibilityProperty, DependencyPropertyChanged_Grid1_Children_I0_Visibility);
                         }
                     }
@@ -2020,20 +2070,24 @@ namespace BindTestbed
                     {
                         global::BindTestbedModel.EmployeeCollection obj = sender as global::BindTestbedModel.EmployeeCollection;
                     }
+                    else if (sender is global::BindTestbedModel.EmployeeCollection source)
+                    {
+                        ((global::System.Collections.Specialized.INotifyCollectionChanged)source).CollectionChanged -= CollectionChanged_NiceEmployees;
+                    }
                 }
-                private global::BindTestbedModel.EmployeeCollection cache_NiceEmployees = null;
                 public void UpdateChildListeners_NiceEmployees(global::BindTestbedModel.EmployeeCollection obj)
                 {
-                    if (obj != cache_NiceEmployees)
+                    TestsPage2_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_NiceEmployees)
                     {
-                        if (cache_NiceEmployees != null)
+                        if (bindings.cache_NiceEmployees != null)
                         {
-                            ((global::System.Collections.Specialized.INotifyCollectionChanged)cache_NiceEmployees).CollectionChanged -= CollectionChanged_NiceEmployees;
-                            cache_NiceEmployees = null;
+                            ((global::System.Collections.Specialized.INotifyCollectionChanged)bindings.cache_NiceEmployees).CollectionChanged -= CollectionChanged_NiceEmployees;
+                            bindings.cache_NiceEmployees = null;
                         }
                         if (obj != null)
                         {
-                            cache_NiceEmployees = obj;
+                            bindings.cache_NiceEmployees = obj;
                             ((global::System.Collections.Specialized.INotifyCollectionChanged)obj).CollectionChanged += CollectionChanged_NiceEmployees;
                         }
                     }
@@ -2069,20 +2123,24 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else if (sender is global::BindTestbedModel.IManager source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_NiceManager;
+                    }
                 }
-                private global::BindTestbedModel.IManager cache_NiceManager = null;
                 public void UpdateChildListeners_NiceManager(global::BindTestbedModel.IManager obj)
                 {
-                    if (obj != cache_NiceManager)
+                    TestsPage2_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_NiceManager)
                     {
-                        if (cache_NiceManager != null)
+                        if (bindings.cache_NiceManager != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_NiceManager).PropertyChanged -= PropertyChanged_NiceManager;
-                            cache_NiceManager = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_NiceManager).PropertyChanged -= PropertyChanged_NiceManager;
+                            bindings.cache_NiceManager = null;
                         }
                         if (obj != null)
                         {
-                            cache_NiceManager = obj;
+                            bindings.cache_NiceManager = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_NiceManager;
                         }
                     }
@@ -2098,21 +2156,25 @@ namespace BindTestbed
                             bindings.Update_OneTimeSlider3_Value(obj.Value, DATA_CHANGED);
                         }
                     }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Primitives.RangeBase.ValueProperty, tokenDPC_OneTimeSlider3_Value);
+                    }
                 }
-                private global::Microsoft.UI.Xaml.Controls.Slider cache_OneTimeSlider3 = null;
                 private long tokenDPC_OneTimeSlider3_Value = 0;
                 public void UpdateChildListeners_OneTimeSlider3(global::Microsoft.UI.Xaml.Controls.Slider obj)
                 {
-                    if (obj != cache_OneTimeSlider3)
+                    TestsPage2_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_OneTimeSlider3)
                     {
-                        if (cache_OneTimeSlider3 != null)
+                        if (bindings.cache_OneTimeSlider3 != null)
                         {
-                            cache_OneTimeSlider3.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Primitives.RangeBase.ValueProperty, tokenDPC_OneTimeSlider3_Value);
-                            cache_OneTimeSlider3 = null;
+                            bindings.cache_OneTimeSlider3.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Primitives.RangeBase.ValueProperty, tokenDPC_OneTimeSlider3_Value);
+                            bindings.cache_OneTimeSlider3 = null;
                         }
                         if (obj != null)
                         {
-                            cache_OneTimeSlider3 = obj;
+                            bindings.cache_OneTimeSlider3 = obj;
                             tokenDPC_OneTimeSlider3_Value = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Primitives.RangeBase.ValueProperty, DependencyPropertyChanged_OneTimeSlider3_Value);
                         }
                     }

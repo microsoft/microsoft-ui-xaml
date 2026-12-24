@@ -795,6 +795,10 @@ namespace BindTestbed
             private static bool isobj21ContentDisabled = false;
 
             private ListAndTemplateTests_obj1_BindingsTracking bindingsTracking;
+            private global::BindTestbedModel.DataModel cache_Model = null;
+            private global::BindTestbedModel.EmployeeCollection cache_Model_Employees = null;
+            private global::BindTestbedModel.IManager cache_Model_ManagerProp = null;
+            private global::BindTestbedModel.EmployeeCollection cache_Model_ManagerProp_ReportsOC = null;
 
             public ListAndTemplateTests_obj1_Bindings()
             {
@@ -1120,7 +1124,6 @@ namespace BindTestbed
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -1183,20 +1186,24 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else if (sender is global::BindTestbedModel.DataModel source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model;
+                    }
                 }
-                private global::BindTestbedModel.DataModel cache_Model = null;
                 public void UpdateChildListeners_Model(global::BindTestbedModel.DataModel obj)
                 {
-                    if (obj != cache_Model)
+                    ListAndTemplateTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model)
                     {
-                        if (cache_Model != null)
+                        if (bindings.cache_Model != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Model).PropertyChanged -= PropertyChanged_Model;
-                            cache_Model = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Model).PropertyChanged -= PropertyChanged_Model;
+                            bindings.cache_Model = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model = obj;
+                            bindings.cache_Model = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Model;
                         }
                     }
@@ -1208,20 +1215,24 @@ namespace BindTestbed
                     {
                         global::BindTestbedModel.EmployeeCollection obj = sender as global::BindTestbedModel.EmployeeCollection;
                     }
+                    else if (sender is global::BindTestbedModel.EmployeeCollection source)
+                    {
+                        ((global::System.Collections.Specialized.INotifyCollectionChanged)source).CollectionChanged -= CollectionChanged_Model_Employees;
+                    }
                 }
-                private global::BindTestbedModel.EmployeeCollection cache_Model_Employees = null;
                 public void UpdateChildListeners_Model_Employees(global::BindTestbedModel.EmployeeCollection obj)
                 {
-                    if (obj != cache_Model_Employees)
+                    ListAndTemplateTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model_Employees)
                     {
-                        if (cache_Model_Employees != null)
+                        if (bindings.cache_Model_Employees != null)
                         {
-                            ((global::System.Collections.Specialized.INotifyCollectionChanged)cache_Model_Employees).CollectionChanged -= CollectionChanged_Model_Employees;
-                            cache_Model_Employees = null;
+                            ((global::System.Collections.Specialized.INotifyCollectionChanged)bindings.cache_Model_Employees).CollectionChanged -= CollectionChanged_Model_Employees;
+                            bindings.cache_Model_Employees = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model_Employees = obj;
+                            bindings.cache_Model_Employees = obj;
                             ((global::System.Collections.Specialized.INotifyCollectionChanged)obj).CollectionChanged += CollectionChanged_Model_Employees;
                         }
                     }
@@ -1257,20 +1268,24 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else if (sender is global::BindTestbedModel.IManager source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model_ManagerProp;
+                    }
                 }
-                private global::BindTestbedModel.IManager cache_Model_ManagerProp = null;
                 public void UpdateChildListeners_Model_ManagerProp(global::BindTestbedModel.IManager obj)
                 {
-                    if (obj != cache_Model_ManagerProp)
+                    ListAndTemplateTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model_ManagerProp)
                     {
-                        if (cache_Model_ManagerProp != null)
+                        if (bindings.cache_Model_ManagerProp != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Model_ManagerProp).PropertyChanged -= PropertyChanged_Model_ManagerProp;
-                            cache_Model_ManagerProp = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Model_ManagerProp).PropertyChanged -= PropertyChanged_Model_ManagerProp;
+                            bindings.cache_Model_ManagerProp = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model_ManagerProp = obj;
+                            bindings.cache_Model_ManagerProp = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Model_ManagerProp;
                         }
                     }
@@ -1282,20 +1297,24 @@ namespace BindTestbed
                     {
                         global::BindTestbedModel.EmployeeCollection obj = sender as global::BindTestbedModel.EmployeeCollection;
                     }
+                    else if (sender is global::BindTestbedModel.EmployeeCollection source)
+                    {
+                        ((global::System.Collections.Specialized.INotifyCollectionChanged)source).CollectionChanged -= CollectionChanged_Model_ManagerProp_ReportsOC;
+                    }
                 }
-                private global::BindTestbedModel.EmployeeCollection cache_Model_ManagerProp_ReportsOC = null;
                 public void UpdateChildListeners_Model_ManagerProp_ReportsOC(global::BindTestbedModel.EmployeeCollection obj)
                 {
-                    if (obj != cache_Model_ManagerProp_ReportsOC)
+                    ListAndTemplateTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model_ManagerProp_ReportsOC)
                     {
-                        if (cache_Model_ManagerProp_ReportsOC != null)
+                        if (bindings.cache_Model_ManagerProp_ReportsOC != null)
                         {
-                            ((global::System.Collections.Specialized.INotifyCollectionChanged)cache_Model_ManagerProp_ReportsOC).CollectionChanged -= CollectionChanged_Model_ManagerProp_ReportsOC;
-                            cache_Model_ManagerProp_ReportsOC = null;
+                            ((global::System.Collections.Specialized.INotifyCollectionChanged)bindings.cache_Model_ManagerProp_ReportsOC).CollectionChanged -= CollectionChanged_Model_ManagerProp_ReportsOC;
+                            bindings.cache_Model_ManagerProp_ReportsOC = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model_ManagerProp_ReportsOC = obj;
+                            bindings.cache_Model_ManagerProp_ReportsOC = obj;
                             ((global::System.Collections.Specialized.INotifyCollectionChanged)obj).CollectionChanged += CollectionChanged_Model_ManagerProp_ReportsOC;
                         }
                     }

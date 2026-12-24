@@ -810,6 +810,20 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.RootElement.Conn
 
 this.Write("_BindingsTracking\r\n");
 
+                 // The sources with listeners are held here and not in the tracking object, because they keep that object alive.
+                 foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.NeedsUpdateChildListeners && !(step is RootStep)))
+                 {
+this.Write("            Private cache_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write(" As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
+
+this.Write(" = Nothing\r\n");
+
+                 }
              }
          if (bindUniverse.ElementsWithConnectCase.Where(e => e.BoundEventAssignments.Count > 0).Count() > 0)
              {
@@ -2016,7 +2030,6 @@ this.Write(@" = Nothing
                         weakRefToBindingObj.TryGetTarget(bindingObject)
                         If bindingObject Is Nothing Then
                             weakRefToBindingObj = Nothing
-                            ReleaseAllListeners()
                         End If
                     End If
                     return bindingObject
@@ -2110,6 +2123,7 @@ this.Write("                                Case Else\r\n                       
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED)\r\n");
 
                          }
+                     Output_RemoveHandlersFromSender(step);
 this.Write("                    End If\r\n                End Sub\r\n");
 
                      }
@@ -2143,6 +2157,7 @@ this.Write(")\r\n");
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED)\r\n");
 
                      }
+                     Output_RemoveHandlersFromSender(step);
 this.Write("                    End If\r\n                End Sub\r\n");
 
                      }
@@ -2161,8 +2176,8 @@ this.Write("), e As Global.Windows.Foundation.Collections.IVectorChangedEventArg
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
-this.Write(" = Nothing\r\n                    If bindings IsNot Nothing Then\r\n                 " +
-        "       Dim obj As ");
+this.Write(" = TryGetBindingObject()\r\n                    If bindings IsNot Nothing Then\r\n   " +
+        "                     Dim obj As ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
@@ -2177,6 +2192,7 @@ this.Write(")\r\n");
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED)\r\n");
 
                          }
+                     Output_RemoveHandlersFromSender(step);
 this.Write("                    End If\r\n                End Sub\r\n");
 
                      }
@@ -2211,6 +2227,7 @@ this.Write(")\r\n");
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED)\r\n");
 
                          }
+                     Output_RemoveHandlersFromSender(step);
 this.Write("                    End If\r\n                End Sub\r\n");
 
                      }
@@ -2250,7 +2267,20 @@ this.Write(")\r\n");
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED)\r\n");
 
                          }
-this.Write("                    End If\r\n                End Sub\r\n");
+this.Write("                    Else\r\n                        sender.UnregisterPropertyChange" +
+        "dCallback(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(child.OwnerType));
+
+this.Write(".");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(child.PropertyName));
+
+this.Write("Property, tokenDPC_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(child.CodeName));
+
+this.Write(")\r\n                    End If\r\n                End Sub\r\n");
 
                      }
                      if (step.IsTrackingSource && step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled)
@@ -2296,8 +2326,10 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
 this.Write("(sender, propName)\r\n");
 
                          Output_ApiInformationCall_Pop(step.ApiInformation, Indent.FourTabs);
-this.Write("                        End If\r\n                    End If\r\n                End S" +
-        "ub\r\n");
+this.Write("                        End If\r\n");
+
+                     Output_RemoveHandlersFromSender(step);
+this.Write("                    End If\r\n                End Sub\r\n");
 
                       }
                      // Register & unregister change notification generators 
@@ -2321,21 +2353,7 @@ this.Write("        End Class\r\n");
      {
          if (step.NeedsUpdateChildListeners)
          {
-             string cacheName = "bindings.dataRoot"; 
-                     if (!(step is RootStep))
-                     {
-this.Write("                Private cache_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
-
-this.Write(" As ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
-
-this.Write(" = Nothing\r\n");
-
-                 cacheName="cache_" +step.CodeName;
-                     }
+             string cacheName = step is RootStep ? "bindings.dataRoot" : "bindings.cache_" + step.CodeName; 
                      foreach (DependencyPropertyStep child in step.TrackingSteps.OfType<DependencyPropertyStep>())
                      {
 this.Write("                Private tokenDPC_");
@@ -2355,13 +2373,13 @@ this.Write("(obj As ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
-this.Write(")\r\n");
+this.Write(")\r\n                    Dim bindings As ");
 
-                 if (!(step is RootStep))
-                 {
-this.Write("                    If obj IsNot ");
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
+this.Write(" = TryGetBindingObject()\r\n                    If bindings IsNot Nothing");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step is RootStep ? "" : " AndAlso obj IsNot " + cacheName));
 
 this.Write(" Then\r\n                        If ");
 
@@ -2369,106 +2387,9 @@ this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
 
 this.Write(" IsNot Nothing Then\r\n");
 
-                 }
-                 else
-                 {
-this.Write("                    Dim bindings As ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
-
-this.Write(" = TryGetBindingObject()\r\n                    If bindings IsNot Nothing Then\r\n   " +
-        "                     If ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
-
-this.Write(" IsNot Nothing Then\r\n");
-
-                 }
-                         if (step.ImplementsINPC)
-                         {
-this.Write("                            RemoveHandler DirectCast(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
-
-this.Write(",");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(INPCInterfaceName(step)));
-
-this.Write(").PropertyChanged, AddressOf PropertyChanged_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
-
-this.Write("\r\n");
-
-                         }
-                         if (step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled)
-                         {
-this.Write("                            RemoveHandler DirectCast(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
-
-this.Write(",");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(INDEIInterfaceName(step)));
-
-this.Write(").ErrorsChanged, AddressOf ErrorsChanged_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
-
-this.Write("\r\n");
-
-                         }
-                         if (step.ImplementsIObservableVector)
-                         {
-this.Write("                            RemoveHandler DirectCast(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
-
-this.Write(", Global.Windows.Foundation.Collections.IObservableVector(Of ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType.ItemType));
-
-this.Write(")).VectorChanged, AddressOf VectorChanged_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
-
-this.Write("\r\n");
-
-                         }
-                         if (step.ImplementsIObservableMap)
-                         {
-this.Write("                            RemoveHandler DirectCast(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
-
-this.Write(", Global.Windows.Foundation.Collections.IObservablemap(Of String, ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType.ItemType));
-
-this.Write(")).MapChanged, AddressOf MapChanged_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
-
-this.Write("\r\n");
-
-                         }
-                         else if (step.ImplementsINCC)
-                         {
-this.Write("                            RemoveHandler DirectCast(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
-
-this.Write(", ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(INCCInterfaceName(step)));
-
-this.Write(").CollectionChanged, AddressOf CollectionChanged_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
-
-this.Write("\r\n");
-
-                         }
+                         PushIndent(Indent.OneTab);
+                         Output_RemoveHandlers(step, cacheName);
+                         PopIndent();
                          foreach (DependencyPropertyStep child in step.TrackingSteps.OfType<DependencyPropertyStep>())
                          {
 this.Write("                            ");
@@ -2602,6 +2523,113 @@ this.Write("                        End If\r\n                    End If\r\n    
              }
          }
      }
+ // Once the bindings are gone, the sender of an event is the only way to its source.
+ private void Output_RemoveHandlersFromSender(BindPathStep step)
+ {
+this.Write("                    Else\r\n                        Dim source As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
+
+this.Write(" = TryCast(sender, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
+
+this.Write(")\r\n                        If source IsNot Nothing Then\r\n");
+
+     PushIndent(Indent.OneTab);
+     Output_RemoveHandlers(step, "source");
+     PopIndent();
+this.Write("                        End If\r\n");
+
+ }
+ private void Output_RemoveHandlers(BindPathStep step, string source)
+ {
+     if (step.ImplementsINPC)
+     {
+this.Write("                        RemoveHandler DirectCast(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(source));
+
+this.Write(", ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(INPCInterfaceName(step)));
+
+this.Write(").PropertyChanged, AddressOf PropertyChanged_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write("\r\n");
+
+     }
+     if (step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled)
+     {
+this.Write("                        RemoveHandler DirectCast(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(source));
+
+this.Write(", ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(INDEIInterfaceName(step)));
+
+this.Write(").ErrorsChanged, AddressOf ErrorsChanged_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write("\r\n");
+
+     }
+     if (step.ImplementsIObservableVector)
+     {
+this.Write("                        RemoveHandler DirectCast(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(source));
+
+this.Write(", Global.Windows.Foundation.Collections.IObservableVector(Of ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType.ItemType));
+
+this.Write(")).VectorChanged, AddressOf VectorChanged_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write("\r\n");
+
+     }
+     if (step.ImplementsIObservableMap)
+     {
+this.Write("                        RemoveHandler DirectCast(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(source));
+
+this.Write(", Global.Windows.Foundation.Collections.IObservablemap(Of String, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType.ItemType));
+
+this.Write(")).MapChanged, AddressOf MapChanged_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write("\r\n");
+
+     }
+     else if (step.ImplementsINCC)
+     {
+this.Write("                        RemoveHandler DirectCast(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(source));
+
+this.Write(", ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(INCCInterfaceName(step)));
+
+this.Write(").CollectionChanged, AddressOf CollectionChanged_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write("\r\n");
+
+     }
+ }
  private void Output_RegisterTwoWayListeners(ConnectionIdElement element)
  {
 this.Write("        Public Sub RegisterTwoWayListener_");

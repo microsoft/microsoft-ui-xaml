@@ -621,6 +621,11 @@ namespace Conditionals
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
 
             private BindTests_obj1_BindingsTracking bindingsTracking;
+            private global::ConditionalControls.IObservableCollection cache_Model_Org_Employees = null;
+            private global::ConditionalControls.IObservableCollection cache_Model_4169577821_Org_4169577821_Employees_4169577821 = null;
+            private global::ConditionalControls.IObservableCollection cache_Model_2553856403_Org_2553856403_EmployeesV3_2553856403 = null;
+            private global::ConditionalControls.IEmployee cache_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403 = null;
+            private global::ConditionalControls.IEmployee cache_Model_1189802222_Org_1189802222_NullEmployee_1189802222 = null;
 
             public BindTests_obj1_Bindings()
             {
@@ -1790,7 +1795,6 @@ namespace Conditionals
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -1963,6 +1967,10 @@ namespace Conditionals
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else if (sender is global::Conditionals.BindTests source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_;
+                    }
                 }
                 public void UpdateChildListeners_(global::Conditionals.BindTests obj)
                 {
@@ -1992,20 +2000,24 @@ namespace Conditionals
                 }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else if (sender is global::ConditionalControls.IObservableCollection source)
+                    {
+                        ((global::System.Collections.Specialized.INotifyCollectionChanged)source).CollectionChanged -= CollectionChanged_Model_Org_Employees;
+                    }
                 }
-                private global::ConditionalControls.IObservableCollection cache_Model_Org_Employees = null;
                 public void UpdateChildListeners_Model_Org_Employees(global::ConditionalControls.IObservableCollection obj)
                 {
-                    if (obj != cache_Model_Org_Employees)
+                    BindTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model_Org_Employees)
                     {
-                        if (cache_Model_Org_Employees != null)
+                        if (bindings.cache_Model_Org_Employees != null)
                         {
-                            ((global::System.Collections.Specialized.INotifyCollectionChanged)cache_Model_Org_Employees).CollectionChanged -= CollectionChanged_Model_Org_Employees;
-                            cache_Model_Org_Employees = null;
+                            ((global::System.Collections.Specialized.INotifyCollectionChanged)bindings.cache_Model_Org_Employees).CollectionChanged -= CollectionChanged_Model_Org_Employees;
+                            bindings.cache_Model_Org_Employees = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model_Org_Employees = obj;
+                            bindings.cache_Model_Org_Employees = obj;
                             ((global::System.Collections.Specialized.INotifyCollectionChanged)obj).CollectionChanged += CollectionChanged_Model_Org_Employees;
                         }
                     }
@@ -2025,20 +2037,24 @@ namespace Conditionals
                 }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else if (sender is global::ConditionalControls.IObservableCollection source)
+                    {
+                        ((global::System.Collections.Specialized.INotifyCollectionChanged)source).CollectionChanged -= CollectionChanged_Model_4169577821_Org_4169577821_Employees_4169577821;
+                    }
                 }
-                private global::ConditionalControls.IObservableCollection cache_Model_4169577821_Org_4169577821_Employees_4169577821 = null;
                 public void UpdateChildListeners_Model_4169577821_Org_4169577821_Employees_4169577821(global::ConditionalControls.IObservableCollection obj)
                 {
-                    if (obj != cache_Model_4169577821_Org_4169577821_Employees_4169577821)
+                    BindTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model_4169577821_Org_4169577821_Employees_4169577821)
                     {
-                        if (cache_Model_4169577821_Org_4169577821_Employees_4169577821 != null)
+                        if (bindings.cache_Model_4169577821_Org_4169577821_Employees_4169577821 != null)
                         {
-                            ((global::System.Collections.Specialized.INotifyCollectionChanged)cache_Model_4169577821_Org_4169577821_Employees_4169577821).CollectionChanged -= CollectionChanged_Model_4169577821_Org_4169577821_Employees_4169577821;
-                            cache_Model_4169577821_Org_4169577821_Employees_4169577821 = null;
+                            ((global::System.Collections.Specialized.INotifyCollectionChanged)bindings.cache_Model_4169577821_Org_4169577821_Employees_4169577821).CollectionChanged -= CollectionChanged_Model_4169577821_Org_4169577821_Employees_4169577821;
+                            bindings.cache_Model_4169577821_Org_4169577821_Employees_4169577821 = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model_4169577821_Org_4169577821_Employees_4169577821 = obj;
+                            bindings.cache_Model_4169577821_Org_4169577821_Employees_4169577821 = obj;
                             ((global::System.Collections.Specialized.INotifyCollectionChanged)obj).CollectionChanged += CollectionChanged_Model_4169577821_Org_4169577821_Employees_4169577821;
                         }
                     }
@@ -2058,20 +2074,24 @@ namespace Conditionals
                 }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else if (sender is global::ConditionalControls.IObservableCollection source)
+                    {
+                        ((global::System.Collections.Specialized.INotifyCollectionChanged)source).CollectionChanged -= CollectionChanged_Model_2553856403_Org_2553856403_EmployeesV3_2553856403;
+                    }
                 }
-                private global::ConditionalControls.IObservableCollection cache_Model_2553856403_Org_2553856403_EmployeesV3_2553856403 = null;
                 public void UpdateChildListeners_Model_2553856403_Org_2553856403_EmployeesV3_2553856403(global::ConditionalControls.IObservableCollection obj)
                 {
-                    if (obj != cache_Model_2553856403_Org_2553856403_EmployeesV3_2553856403)
+                    BindTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model_2553856403_Org_2553856403_EmployeesV3_2553856403)
                     {
-                        if (cache_Model_2553856403_Org_2553856403_EmployeesV3_2553856403 != null)
+                        if (bindings.cache_Model_2553856403_Org_2553856403_EmployeesV3_2553856403 != null)
                         {
-                            ((global::System.Collections.Specialized.INotifyCollectionChanged)cache_Model_2553856403_Org_2553856403_EmployeesV3_2553856403).CollectionChanged -= CollectionChanged_Model_2553856403_Org_2553856403_EmployeesV3_2553856403;
-                            cache_Model_2553856403_Org_2553856403_EmployeesV3_2553856403 = null;
+                            ((global::System.Collections.Specialized.INotifyCollectionChanged)bindings.cache_Model_2553856403_Org_2553856403_EmployeesV3_2553856403).CollectionChanged -= CollectionChanged_Model_2553856403_Org_2553856403_EmployeesV3_2553856403;
+                            bindings.cache_Model_2553856403_Org_2553856403_EmployeesV3_2553856403 = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model_2553856403_Org_2553856403_EmployeesV3_2553856403 = obj;
+                            bindings.cache_Model_2553856403_Org_2553856403_EmployeesV3_2553856403 = obj;
                             ((global::System.Collections.Specialized.INotifyCollectionChanged)obj).CollectionChanged += CollectionChanged_Model_2553856403_Org_2553856403_EmployeesV3_2553856403;
                         }
                     }
@@ -2116,20 +2136,24 @@ namespace Conditionals
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else if (sender is global::ConditionalControls.IEmployee source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403;
+                    }
                 }
-                private global::ConditionalControls.IEmployee cache_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403 = null;
                 public void UpdateChildListeners_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403(global::ConditionalControls.IEmployee obj)
                 {
-                    if (obj != cache_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403)
+                    BindTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403)
                     {
-                        if (cache_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403 != null)
+                        if (bindings.cache_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403 != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403).PropertyChanged -= PropertyChanged_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403;
-                            cache_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403 = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403).PropertyChanged -= PropertyChanged_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403;
+                            bindings.cache_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403 = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403 = obj;
+                            bindings.cache_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403 = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Model_2553856403_Org_2553856403_EmployeeOfTheMonth_2553856403;
                         }
                     }
@@ -2180,20 +2204,24 @@ namespace Conditionals
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else if (sender is global::ConditionalControls.IEmployee source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model_1189802222_Org_1189802222_NullEmployee_1189802222;
+                    }
                 }
-                private global::ConditionalControls.IEmployee cache_Model_1189802222_Org_1189802222_NullEmployee_1189802222 = null;
                 public void UpdateChildListeners_Model_1189802222_Org_1189802222_NullEmployee_1189802222(global::ConditionalControls.IEmployee obj)
                 {
-                    if (obj != cache_Model_1189802222_Org_1189802222_NullEmployee_1189802222)
+                    BindTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model_1189802222_Org_1189802222_NullEmployee_1189802222)
                     {
-                        if (cache_Model_1189802222_Org_1189802222_NullEmployee_1189802222 != null)
+                        if (bindings.cache_Model_1189802222_Org_1189802222_NullEmployee_1189802222 != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Model_1189802222_Org_1189802222_NullEmployee_1189802222).PropertyChanged -= PropertyChanged_Model_1189802222_Org_1189802222_NullEmployee_1189802222;
-                            cache_Model_1189802222_Org_1189802222_NullEmployee_1189802222 = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Model_1189802222_Org_1189802222_NullEmployee_1189802222).PropertyChanged -= PropertyChanged_Model_1189802222_Org_1189802222_NullEmployee_1189802222;
+                            bindings.cache_Model_1189802222_Org_1189802222_NullEmployee_1189802222 = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model_1189802222_Org_1189802222_NullEmployee_1189802222 = obj;
+                            bindings.cache_Model_1189802222_Org_1189802222_NullEmployee_1189802222 = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Model_1189802222_Org_1189802222_NullEmployee_1189802222;
                         }
                     }

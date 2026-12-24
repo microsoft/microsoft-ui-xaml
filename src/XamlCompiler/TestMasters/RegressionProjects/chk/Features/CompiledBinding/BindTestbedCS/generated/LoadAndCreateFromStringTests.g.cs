@@ -352,7 +352,6 @@ namespace BindTestbed
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -394,6 +393,10 @@ namespace BindTestbed
                             }
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
+                    }
+                    else if (sender is global::BindTestbedModel.IEmployee source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_;
                     }
                 }
                 public void UpdateChildListeners_(global::BindTestbedModel.IEmployee obj)
@@ -599,6 +602,11 @@ namespace BindTestbed
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
 
             private LoadAndCreateFromStringTests_obj1_BindingsTracking bindingsTracking;
+            private global::BindTestbedModel.DataModel cache_Model = null;
+            private global::BindTestbedModel.NestedLoadModel cache_Model_NestedLoad = null;
+            private global::BindTestbedModel.Circle cache_test4 = null;
+            private global::BindTestbedModel.Diameter cache_test4_Diameter = null;
+            private global::Microsoft.UI.Xaml.Controls.TextBlock cache_innerMostNestedPanelStaticText = null;
 
             public LoadAndCreateFromStringTests_obj1_Bindings()
             {
@@ -2271,7 +2279,6 @@ namespace BindTestbed
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -2336,6 +2343,10 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else if (sender is global::BindTestbedModel.DataModel source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model;
+                    }
                 }
                 public void DependencyPropertyChanged_Model_StringPropertyDP(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
                 {
@@ -2349,22 +2360,26 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.StringPropertyDPProperty, tokenDPC_Model_StringPropertyDP);
+                    }
                 }
-                private global::BindTestbedModel.DataModel cache_Model = null;
                 private long tokenDPC_Model_StringPropertyDP = 0;
                 public void UpdateChildListeners_Model(global::BindTestbedModel.DataModel obj)
                 {
-                    if (obj != cache_Model)
+                    LoadAndCreateFromStringTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model)
                     {
-                        if (cache_Model != null)
+                        if (bindings.cache_Model != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Model).PropertyChanged -= PropertyChanged_Model;
-                            cache_Model.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.StringPropertyDPProperty, tokenDPC_Model_StringPropertyDP);
-                            cache_Model = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Model).PropertyChanged -= PropertyChanged_Model;
+                            bindings.cache_Model.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.StringPropertyDPProperty, tokenDPC_Model_StringPropertyDP);
+                            bindings.cache_Model = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model = obj;
+                            bindings.cache_Model = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Model;
                             tokenDPC_Model_StringPropertyDP = obj.RegisterPropertyChangedCallback(global::BindTestbedModel.DataModel.StringPropertyDPProperty, DependencyPropertyChanged_Model_StringPropertyDP);
                         }
@@ -2420,20 +2435,24 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else if (sender is global::BindTestbedModel.NestedLoadModel source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model_NestedLoad;
+                    }
                 }
-                private global::BindTestbedModel.NestedLoadModel cache_Model_NestedLoad = null;
                 public void UpdateChildListeners_Model_NestedLoad(global::BindTestbedModel.NestedLoadModel obj)
                 {
-                    if (obj != cache_Model_NestedLoad)
+                    LoadAndCreateFromStringTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model_NestedLoad)
                     {
-                        if (cache_Model_NestedLoad != null)
+                        if (bindings.cache_Model_NestedLoad != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Model_NestedLoad).PropertyChanged -= PropertyChanged_Model_NestedLoad;
-                            cache_Model_NestedLoad = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Model_NestedLoad).PropertyChanged -= PropertyChanged_Model_NestedLoad;
+                            bindings.cache_Model_NestedLoad = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model_NestedLoad = obj;
+                            bindings.cache_Model_NestedLoad = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Model_NestedLoad;
                         }
                     }
@@ -2470,20 +2489,24 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else if (sender is global::BindTestbedModel.Circle source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_test4;
+                    }
                 }
-                private global::BindTestbedModel.Circle cache_test4 = null;
                 public void UpdateChildListeners_test4(global::BindTestbedModel.Circle obj)
                 {
-                    if (obj != cache_test4)
+                    LoadAndCreateFromStringTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_test4)
                     {
-                        if (cache_test4 != null)
+                        if (bindings.cache_test4 != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_test4).PropertyChanged -= PropertyChanged_test4;
-                            cache_test4 = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_test4).PropertyChanged -= PropertyChanged_test4;
+                            bindings.cache_test4 = null;
                         }
                         if (obj != null)
                         {
-                            cache_test4 = obj;
+                            bindings.cache_test4 = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_test4;
                         }
                     }
@@ -2500,21 +2523,25 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.WidthProperty, tokenDPC_test4_Diameter_Width);
+                    }
                 }
-                private global::BindTestbedModel.Diameter cache_test4_Diameter = null;
                 private long tokenDPC_test4_Diameter_Width = 0;
                 public void UpdateChildListeners_test4_Diameter(global::BindTestbedModel.Diameter obj)
                 {
-                    if (obj != cache_test4_Diameter)
+                    LoadAndCreateFromStringTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_test4_Diameter)
                     {
-                        if (cache_test4_Diameter != null)
+                        if (bindings.cache_test4_Diameter != null)
                         {
-                            cache_test4_Diameter.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.WidthProperty, tokenDPC_test4_Diameter_Width);
-                            cache_test4_Diameter = null;
+                            bindings.cache_test4_Diameter.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.WidthProperty, tokenDPC_test4_Diameter_Width);
+                            bindings.cache_test4_Diameter = null;
                         }
                         if (obj != null)
                         {
-                            cache_test4_Diameter = obj;
+                            bindings.cache_test4_Diameter = obj;
                             tokenDPC_test4_Diameter_Width = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.FrameworkElement.WidthProperty, DependencyPropertyChanged_test4_Diameter_Width);
                         }
                     }
@@ -2535,21 +2562,25 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_innerMostNestedPanelStaticText_Text);
+                    }
                 }
-                private global::Microsoft.UI.Xaml.Controls.TextBlock cache_innerMostNestedPanelStaticText = null;
                 private long tokenDPC_innerMostNestedPanelStaticText_Text = 0;
                 public void UpdateChildListeners_innerMostNestedPanelStaticText(global::Microsoft.UI.Xaml.Controls.TextBlock obj)
                 {
-                    if (obj != cache_innerMostNestedPanelStaticText)
+                    LoadAndCreateFromStringTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_innerMostNestedPanelStaticText)
                     {
-                        if (cache_innerMostNestedPanelStaticText != null)
+                        if (bindings.cache_innerMostNestedPanelStaticText != null)
                         {
-                            cache_innerMostNestedPanelStaticText.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_innerMostNestedPanelStaticText_Text);
-                            cache_innerMostNestedPanelStaticText = null;
+                            bindings.cache_innerMostNestedPanelStaticText.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_innerMostNestedPanelStaticText_Text);
+                            bindings.cache_innerMostNestedPanelStaticText = null;
                         }
                         if (obj != null)
                         {
-                            cache_innerMostNestedPanelStaticText = obj;
+                            bindings.cache_innerMostNestedPanelStaticText = obj;
                             tokenDPC_innerMostNestedPanelStaticText_Text = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, DependencyPropertyChanged_innerMostNestedPanelStaticText_Text);
                         }
                     }

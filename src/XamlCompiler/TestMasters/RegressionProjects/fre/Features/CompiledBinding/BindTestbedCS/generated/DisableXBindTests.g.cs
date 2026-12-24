@@ -136,6 +136,9 @@ namespace BindTestbed
             private int updateNumber_DOModel;
 
             private DisableXBindTests_obj1_BindingsTracking bindingsTracking;
+            private global::BindTestbedModel.DataModel cache_Model = null;
+            private global::BindTestbedModel.DOModel cache_DOModel = null;
+            private global::BindTestbedModel.YangContainer cache_DOModel_YangObj = null;
 
             public DisableXBindTests_obj1_Bindings()
             {
@@ -548,7 +551,6 @@ namespace BindTestbed
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -602,20 +604,24 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else if (sender is global::BindTestbedModel.DataModel source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model;
+                    }
                 }
-                private global::BindTestbedModel.DataModel cache_Model = null;
                 public void UpdateChildListeners_Model(global::BindTestbedModel.DataModel obj)
                 {
-                    if (obj != cache_Model)
+                    DisableXBindTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model)
                     {
-                        if (cache_Model != null)
+                        if (bindings.cache_Model != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Model).PropertyChanged -= PropertyChanged_Model;
-                            cache_Model = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Model).PropertyChanged -= PropertyChanged_Model;
+                            bindings.cache_Model = null;
                         }
                         if (obj != null)
                         {
-                            cache_Model = obj;
+                            bindings.cache_Model = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Model;
                         }
                     }
@@ -632,21 +638,25 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::BindTestbedModel.DOModel.YinPropertyDPProperty, tokenDPC_DOModel_YinPropertyDP);
+                    }
                 }
-                private global::BindTestbedModel.DOModel cache_DOModel = null;
                 private long tokenDPC_DOModel_YinPropertyDP = 0;
                 public void UpdateChildListeners_DOModel(global::BindTestbedModel.DOModel obj)
                 {
-                    if (obj != cache_DOModel)
+                    DisableXBindTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_DOModel)
                     {
-                        if (cache_DOModel != null)
+                        if (bindings.cache_DOModel != null)
                         {
-                            cache_DOModel.UnregisterPropertyChangedCallback(global::BindTestbedModel.DOModel.YinPropertyDPProperty, tokenDPC_DOModel_YinPropertyDP);
-                            cache_DOModel = null;
+                            bindings.cache_DOModel.UnregisterPropertyChangedCallback(global::BindTestbedModel.DOModel.YinPropertyDPProperty, tokenDPC_DOModel_YinPropertyDP);
+                            bindings.cache_DOModel = null;
                         }
                         if (obj != null)
                         {
-                            cache_DOModel = obj;
+                            bindings.cache_DOModel = obj;
                             tokenDPC_DOModel_YinPropertyDP = obj.RegisterPropertyChangedCallback(global::BindTestbedModel.DOModel.YinPropertyDPProperty, DependencyPropertyChanged_DOModel_YinPropertyDP);
                         }
                     }
@@ -683,20 +693,24 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else if (sender is global::BindTestbedModel.YangContainer source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_DOModel_YangObj;
+                    }
                 }
-                private global::BindTestbedModel.YangContainer cache_DOModel_YangObj = null;
                 public void UpdateChildListeners_DOModel_YangObj(global::BindTestbedModel.YangContainer obj)
                 {
-                    if (obj != cache_DOModel_YangObj)
+                    DisableXBindTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_DOModel_YangObj)
                     {
-                        if (cache_DOModel_YangObj != null)
+                        if (bindings.cache_DOModel_YangObj != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_DOModel_YangObj).PropertyChanged -= PropertyChanged_DOModel_YangObj;
-                            cache_DOModel_YangObj = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_DOModel_YangObj).PropertyChanged -= PropertyChanged_DOModel_YangObj;
+                            bindings.cache_DOModel_YangObj = null;
                         }
                         if (obj != null)
                         {
-                            cache_DOModel_YangObj = obj;
+                            bindings.cache_DOModel_YangObj = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_DOModel_YangObj;
                         }
                     }

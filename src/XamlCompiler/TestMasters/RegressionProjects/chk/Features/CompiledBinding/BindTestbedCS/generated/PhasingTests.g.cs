@@ -95,6 +95,7 @@ namespace BindTestbed
             private static bool isobj19TagDisabled = false;
 
             private PhasingTests_obj3_BindingsTracking bindingsTracking;
+            private global::BindTestbed.MyInfo cache_Info = null;
 
             public PhasingTests_obj3_Bindings()
             {
@@ -708,7 +709,6 @@ namespace BindTestbed
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -778,6 +778,10 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else if (sender is global::BindTestbed.MyItem source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_;
+                    }
                 }
                 public void DependencyPropertyChanged_DPOnMyItem(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
                 {
@@ -789,6 +793,10 @@ namespace BindTestbed
                         {
                             bindings.Update_DPOnMyItem(obj.DPOnMyItem, DATA_CHANGED);
                         }
+                    }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::BindTestbed.MyItem.DPOnMyItemProperty, tokenDPC_DPOnMyItem);
                     }
                 }
                 private long tokenDPC_DPOnMyItem = 0;
@@ -841,20 +849,24 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else if (sender is global::BindTestbed.MyInfo source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Info;
+                    }
                 }
-                private global::BindTestbed.MyInfo cache_Info = null;
                 public void UpdateChildListeners_Info(global::BindTestbed.MyInfo obj)
                 {
-                    if (obj != cache_Info)
+                    PhasingTests_obj3_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Info)
                     {
-                        if (cache_Info != null)
+                        if (bindings.cache_Info != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Info).PropertyChanged -= PropertyChanged_Info;
-                            cache_Info = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Info).PropertyChanged -= PropertyChanged_Info;
+                            bindings.cache_Info = null;
                         }
                         if (obj != null)
                         {
-                            cache_Info = obj;
+                            bindings.cache_Info = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Info;
                         }
                     }
@@ -913,6 +925,7 @@ namespace BindTestbed
             private static bool isobj35TextDisabled = false;
 
             private PhasingTests_obj21_BindingsTracking bindingsTracking;
+            private global::BindTestbed.MyInfo cache_Info = null;
 
             public PhasingTests_obj21_Bindings()
             {
@@ -1429,7 +1442,6 @@ namespace BindTestbed
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -1499,6 +1511,10 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else if (sender is global::BindTestbed.MyItem source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_;
+                    }
                 }
                 public void DependencyPropertyChanged_DPOnMyItem(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
                 {
@@ -1510,6 +1526,10 @@ namespace BindTestbed
                         {
                             bindings.Update_DPOnMyItem(obj.DPOnMyItem, DATA_CHANGED);
                         }
+                    }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(global::BindTestbed.MyItem.DPOnMyItemProperty, tokenDPC_DPOnMyItem);
                     }
                 }
                 private long tokenDPC_DPOnMyItem = 0;
@@ -1562,20 +1582,24 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else if (sender is global::BindTestbed.MyInfo source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Info;
+                    }
                 }
-                private global::BindTestbed.MyInfo cache_Info = null;
                 public void UpdateChildListeners_Info(global::BindTestbed.MyInfo obj)
                 {
-                    if (obj != cache_Info)
+                    PhasingTests_obj21_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Info)
                     {
-                        if (cache_Info != null)
+                        if (bindings.cache_Info != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Info).PropertyChanged -= PropertyChanged_Info;
-                            cache_Info = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Info).PropertyChanged -= PropertyChanged_Info;
+                            bindings.cache_Info = null;
                         }
                         if (obj != null)
                         {
-                            cache_Info = obj;
+                            bindings.cache_Info = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Info;
                         }
                     }

@@ -52,6 +52,7 @@ namespace BindTestbed
             private TwoWayTargetUpdateState<global::System.Nullable<global::System.Boolean>> twoWayState_obj2_IsChecked;
 
             private LonelyStaticBinding_obj1_BindingsTracking bindingsTracking;
+            private global::BindTestbedModel.FakeSettings cache_BindTestbedModel_FakeSettings_Instance = null;
 
             public LonelyStaticBinding_obj1_Bindings()
             {
@@ -208,7 +209,6 @@ namespace BindTestbed
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -250,20 +250,24 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else if (sender is global::BindTestbedModel.FakeSettings source)
+                    {
+                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_BindTestbedModel_FakeSettings_Instance;
+                    }
                 }
-                private global::BindTestbedModel.FakeSettings cache_BindTestbedModel_FakeSettings_Instance = null;
                 public void UpdateChildListeners_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings obj)
                 {
-                    if (obj != cache_BindTestbedModel_FakeSettings_Instance)
+                    LonelyStaticBinding_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_BindTestbedModel_FakeSettings_Instance)
                     {
-                        if (cache_BindTestbedModel_FakeSettings_Instance != null)
+                        if (bindings.cache_BindTestbedModel_FakeSettings_Instance != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_BindTestbedModel_FakeSettings_Instance).PropertyChanged -= PropertyChanged_BindTestbedModel_FakeSettings_Instance;
-                            cache_BindTestbedModel_FakeSettings_Instance = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_BindTestbedModel_FakeSettings_Instance).PropertyChanged -= PropertyChanged_BindTestbedModel_FakeSettings_Instance;
+                            bindings.cache_BindTestbedModel_FakeSettings_Instance = null;
                         }
                         if (obj != null)
                         {
-                            cache_BindTestbedModel_FakeSettings_Instance = obj;
+                            bindings.cache_BindTestbedModel_FakeSettings_Instance = obj;
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_BindTestbedModel_FakeSettings_Instance;
                         }
                     }

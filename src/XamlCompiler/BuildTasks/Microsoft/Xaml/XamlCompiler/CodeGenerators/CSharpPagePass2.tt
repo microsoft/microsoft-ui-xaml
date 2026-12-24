@@ -541,6 +541,11 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             {#>
 
             private <#=bindUniverse.BindingsClassName#>Tracking bindingsTracking;
+<#+                 // The sources with listeners are held here and not in the tracking object, because they keep that object alive.#>
+<#+                 foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.NeedsUpdateChildListeners && !(step is RootStep)))#>
+<#+                 {#>
+            private <#=step.ValueType#> cache_<#=step.CodeName#> = null;
+<#+                 }#>
 <#+             }#>
 
             public <#=bindUniverse.BindingsClassName#>()
@@ -1238,7 +1243,6 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -1305,6 +1309,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                         bindings.CompleteUpdate(DATA_CHANGED);
 <#+                         }#>
                     }
+<#+                     Output_RemoveHandlersFromSender(step);#>
                 }
 <#+                     }#>
 <#+                     if (step.IsTrackingSource && (step is PropertyStep || step is CastStep || step is RootStep || step is RootNamedElementStep) && step.ImplementsINCC && !step.ImplementsIObservableVector && !step.ImplementsIObservableMap)#>
@@ -1320,6 +1325,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                         bindings.CompleteUpdate(DATA_CHANGED);
 <#+                     }#>
                     }
+<#+                     Output_RemoveHandlersFromSender(step);#>
                 }
 <#+                     }#>
 
@@ -1336,6 +1342,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                         bindings.CompleteUpdate(DATA_CHANGED);
 <#+                         }#>
                     }
+<#+                     Output_RemoveHandlersFromSender(step);#>
                 }
 <#+                     }#>
 
@@ -1352,6 +1359,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                         bindings.CompleteUpdate(DATA_CHANGED);
 <#+                         }#>
                     }
+<#+                     Output_RemoveHandlersFromSender(step);#>
                 }
 <#+                     }#>
 
@@ -1369,6 +1377,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                         if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED);
 <#+                         }#>
+                    }
+                    else
+                    {
+                        sender.UnregisterPropertyChangedCallback(<#=child.OwnerType#>.<#=child.PropertyName#>Property, tokenDPC_<#=child.CodeName#>);
                     }
                 }
 <#+                     }#>
@@ -1397,6 +1409,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                         Output_ApiInformationCall_Pop(step.ApiInformation, Indent.FourTabs);#>
                         }
                     }
+<#+                     Output_RemoveHandlersFromSender(step);#>
                 }
 <#+                      }#>
 <#+                     // Register & unregister change notification generators #>
@@ -1420,12 +1433,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+     {#>
 <#+         if (step.NeedsUpdateChildListeners)#>
 <#+         {#>
-<#+             string cacheName = "bindings.dataRoot"; #>
-<#+                     if (!(step is RootStep))#>
-<#+                     {#>
-                private <#=step.ValueType#> cache_<#=step.CodeName#> = null;
-<#+                 cacheName="cache_" +step.CodeName;#>
-<#+                     }#>
+<#+             string cacheName = step is RootStep ? "bindings.dataRoot" : "bindings.cache_" + step.CodeName; #>
 <#+                     foreach (DependencyPropertyStep child in step.TrackingSteps.OfType<DependencyPropertyStep>())#>
 <#+                     {#>
                 private long tokenDPC_<#=child.CodeName#> = 0;
@@ -1434,40 +1442,14 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     {#>
                 public void UpdateChildListeners_<#=step.CodeName#>(<#=step.ValueType#> obj)
                 {
-<#+                 if (!(step is RootStep))#>
-<#+                 {#>
-                    if (obj != <#=cacheName#>)
-                    {
-                        if (<#=cacheName#> != null)
-<#+                 }#>
-<#+                 else#>
-<#+                 {#>
                     <#=bindUniverse.BindingsClassName#> bindings = TryGetBindingObject();
-                    if (bindings != null)
+                    if (bindings != null<#=step is RootStep ? "" : " && obj != " + cacheName#>)
                     {
                         if (<#=cacheName#> != null)
-<#+                 }#>
                         {
-<#+                         if (step.ImplementsINPC)#>
-<#+                         {#>
-                            ((<#=INPCInterfaceName(step)#>)<#=cacheName#>).PropertyChanged -= PropertyChanged_<#=step.CodeName#>;
-<#+                         }#>
-<#+                         if (step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled)#>
-<#+                         {#>
-                            ((<#=INDEIInterfaceName(step)#>)<#=cacheName#>).ErrorsChanged -= ErrorsChanged_<#=step.CodeName#>;
-<#+                         }#>
-<#+                         if (step.ImplementsIObservableVector)#>
-<#+                         {#>
-                            ((global::Windows.Foundation.Collections.IObservableVector<<#=step.ValueType.ItemType#>>)<#=cacheName#>).VectorChanged -= VectorChanged_<#=step.CodeName#>;
-<#+                         }#>
-<#+                         if (step.ImplementsIObservableMap)#>
-<#+                         {#>
-                            ((global::Windows.Foundation.Collections.IObservableMap<string, <#=step.ValueType.ItemType#>>)<#=cacheName#>).MapChanged -= MapChanged_<#=step.CodeName#>;
-<#+                         }#>
-<#+                         else if (step.ImplementsINCC)#>
-<#+                         {#>
-                            ((<#=INCCInterfaceName(step)#>)<#=cacheName#>).CollectionChanged -= CollectionChanged_<#=step.CodeName#>;
-<#+                         }#>
+<#+                         PushIndent(Indent.OneTab);#>
+<#+                         Output_RemoveHandlers(step, cacheName);#>
+<#+                         PopIndent();#>
 <#+                         foreach (DependencyPropertyStep child in step.TrackingSteps.OfType<DependencyPropertyStep>())#>
 <#+                         {#>
                             <#=cacheName#>.UnregisterPropertyChangedCallback(<#=child.OwnerType#>.<#=child.PropertyName#>Property, tokenDPC_<#=child.CodeName#>);
@@ -1510,6 +1492,39 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     }#>
 <#+         }#>
 <#+     }#>
+
+<#+ // Once the bindings are gone, the sender of an event is the only way to its source.#>
+<#+ private void Output_RemoveHandlersFromSender(BindPathStep step)#>
+<#+ {#>
+                    else if (sender is <#=step.ValueType#> source)
+                    {
+<#+     Output_RemoveHandlers(step, "source");#>
+                    }
+<#+ }#>
+
+<#+ private void Output_RemoveHandlers(BindPathStep step, string source)#>
+<#+ {#>
+<#+     if (step.ImplementsINPC)#>
+<#+     {#>
+                        ((<#=INPCInterfaceName(step)#>)<#=source#>).PropertyChanged -= PropertyChanged_<#=step.CodeName#>;
+<#+     }#>
+<#+     if (step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled)#>
+<#+     {#>
+                        ((<#=INDEIInterfaceName(step)#>)<#=source#>).ErrorsChanged -= ErrorsChanged_<#=step.CodeName#>;
+<#+     }#>
+<#+     if (step.ImplementsIObservableVector)#>
+<#+     {#>
+                        ((global::Windows.Foundation.Collections.IObservableVector<<#=step.ValueType.ItemType#>>)<#=source#>).VectorChanged -= VectorChanged_<#=step.CodeName#>;
+<#+     }#>
+<#+     if (step.ImplementsIObservableMap)#>
+<#+     {#>
+                        ((global::Windows.Foundation.Collections.IObservableMap<string, <#=step.ValueType.ItemType#>>)<#=source#>).MapChanged -= MapChanged_<#=step.CodeName#>;
+<#+     }#>
+<#+     else if (step.ImplementsINCC)#>
+<#+     {#>
+                        ((<#=INCCInterfaceName(step)#>)<#=source#>).CollectionChanged -= CollectionChanged_<#=step.CodeName#>;
+<#+     }#>
+<#+ }#>
 
 <#+ private void Output_RegisterTwoWayListeners(ConnectionIdElement element)#>
 <#+ {#>
