@@ -71,6 +71,10 @@ set(
     _mrt_winmd
     "${_mrt_metadata}/Microsoft.Windows.ApplicationModel.Resources.winmd"
 )
+set(
+    _storage_winmd
+    "${_mrt_metadata}/Microsoft.Windows.Storage.winmd"
+)
 set(_ixp_manifest "${_ixp_root}/runtimes-framework/package.appxfragment")
 set(_registration_runner
     "${WINUI_REPOSITORY_ROOT}/build/cmake/scripts/Invoke-ProductMetadataRegistrations.ps1"
@@ -145,6 +149,7 @@ set(_required_inputs
     "${_text_metadata}"
     "${_webview_winmd}"
     "${_mrt_winmd}"
+    "${_storage_winmd}"
     "${_ixp_manifest}"
     "${_registration_runner}"
 )
@@ -341,8 +346,12 @@ foreach(_stage IN ITEMS public private)
     if(_stage STREQUAL "private")
         list(APPEND _items
             "${_mrt_winmd}|Microsoft.Windows.ApplicationModel.Resources.dll"
+            "${_storage_winmd}|Microsoft.WindowsAppRuntime.dll"
         )
-        list(APPEND _registration_inputs "${_mrt_winmd}")
+        list(APPEND _registration_inputs
+            "${_mrt_winmd}"
+            "${_storage_winmd}"
+        )
     endif()
     list(APPEND _items
         "${_text_metadata}|WinUIEdit.dll"

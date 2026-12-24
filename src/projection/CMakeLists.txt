@@ -62,6 +62,7 @@ set(_source_working "${_projection_root}/source-working")
 set(_source_state_root "${_projection_root}/source-state")
 set(_source_manifest "${_source_state_root}/manifest.txt")
 set(_source_state "${_source_state_root}/state.txt")
+set(_source_stamp "${_source_state_root}/stamp.txt")
 set(_source_sentinel "${_projection_sources}/InitalizeProjection.cs")
 set(_source_response
     "${CMAKE_CURRENT_BINARY_DIR}/ProductProjectionSources.rsp"
@@ -211,6 +212,7 @@ add_custom_command(
     OUTPUT
         "${_source_sentinel}"
         "${_source_manifest}"
+        "${_source_stamp}"
     COMMAND
         "${CMAKE_COMMAND}" -E rm -rf "${_source_working}"
     COMMAND
@@ -227,6 +229,8 @@ add_custom_command(
         "-DMANIFEST=${_source_manifest}"
         "-DSTATE=${_source_state}"
         -P "${WINUI_PUBLISH_GENERATED_SCRIPT}"
+    COMMAND
+        "${CMAKE_COMMAND}" -E touch "${_source_stamp}"
     DEPENDS
         ProductMetadata-public
         ProductProjectionSources-state
@@ -245,6 +249,7 @@ add_custom_target(
     DEPENDS
         "${_source_sentinel}"
         "${_source_manifest}"
+        "${_source_stamp}"
 )
 add_custom_target(ProductProjectionSources-inputs DEPENDS
     "${_source_response}"
@@ -584,6 +589,7 @@ winui_add_managed_assembly(ProductProjectionCompile
     FRE_OPTIONS ${_fre_options}
     INPUTS
         "${_source_manifest}"
+        "${_source_stamp}"
         "${_key_file}"
         "${_analysis_config}"
         "${_source_link}"

@@ -561,9 +561,26 @@ function(winui_add_source_revision)
     set(_output_directory "${WINUI_BUILD_ROOT}/Temp")
     set(_header "${_output_directory}/WinUISourceRevision.h")
     set(_source_link "${_output_directory}/WinUISourceLink.json")
+    set(_state "${_output_directory}/WinUISourceRevision.state")
     set(
         _script
         "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/scripts/GenerateSourceRevision.cmake"
+    )
+    set(
+        _state_script
+        "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/scripts/UpdateSourceRevisionState.cmake"
+    )
+
+    add_custom_target(WinUISourceRevisionState
+        COMMAND
+            "${CMAKE_COMMAND}"
+            "-DGIT_EXECUTABLE=$<TARGET_FILE:WinUI::Git>"
+            "-DREPOSITORY_ROOT=${WINUI_REPOSITORY_ROOT}"
+            "-DSTATE=${_state}"
+            -P "${_state_script}"
+        DEPENDS WinUI::Git "${_state_script}"
+        BYPRODUCTS "${_state}"
+        VERBATIM
     )
 
     add_custom_command(
@@ -575,7 +592,7 @@ function(winui_add_source_revision)
             "-DHEADER=${_header}"
             "-DSOURCE_LINK=${_source_link}"
             -P "${_script}"
-        DEPENDS WinUI::Git "${_script}" ${_git_inputs}
+        DEPENDS WinUI::Git "${_script}" "${_state}" ${_git_inputs}
         VERBATIM
     )
 
@@ -583,6 +600,7 @@ function(winui_add_source_revision)
         "${_header}"
         "${_source_link}"
     )
+    add_dependencies(WinUISourceRevisionHeader WinUISourceRevisionState)
     add_custom_target(WinUISourceLink)
     add_dependencies(WinUISourceLink WinUISourceRevisionHeader)
 
