@@ -153,6 +153,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Failure means: InfoBar::UpdateIconVisibility no longer picks the right IconStates state from IsIconVisible and
         //     IconSource, so the InfoBar would show the standard icon, a custom icon, or no icon at the wrong times.
         [TestMethod]
+        [TestProperty("BVT", "True")]
         public void VerifyIconVisibilityVisualStates()
         {
             var infoBar = CreateLoadedInfoBar();

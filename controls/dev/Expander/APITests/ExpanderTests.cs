@@ -23,6 +23,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     public class ExpanderTests : ApiTestBase
     {
         [TestMethod]
+        [TestProperty("BVT", "True")]
         public void ExpanderAutomationPeerTest()
         {
             RunOnUIThread.Execute(() =>

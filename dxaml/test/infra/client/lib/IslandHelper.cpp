@@ -346,10 +346,16 @@ HRESULT IslandHelper::GetIslandAndBridge(_In_ xaml::IFrameworkElement* element, 
         Throw::LastErrorIf(!::ResetEvent(pointerInputHandle));
 
         // Move the pointer and see if we get the pointerInputHandle signaled, meaning the input made its way into
-        // into XAML and everything is properly set up.
-        POINT ptPosition = coordinateTransformer->ComputeScreenCoordinates(element, { 0, 0 });
+        // XAML and everything is properly set up.
+        POINT ptPosition = {};
+        LONG offset = 0;
         bool pointerReady = false;
         for (int i = 0; i < 40; i++) {
+            // Recompute the client origin on each attempt in case the host window is still completing an
+            // asynchronous maximize/title-bar layout transition (e.g., UAP ApplicationFrameWindow shifting
+            // CoreWindow below the title bar on Win11).
+            POINT ptOrigin = coordinateTransformer->ComputeScreenCoordinates(element, { 0, 0 });
+
             // It is possible that there is a control of some kind in the upper left corner (0,0) of the window.  Some controls
             // have a hover state that persists in the dcomp tree, even after the pointer leaves the control.  In order to
             // keep predictability, we want to try to make sure that our "test" pointer moves don't move the control over anything
@@ -357,8 +363,8 @@ HRESULT IslandHelper::GetIslandAndBridge(_In_ xaml::IFrameworkElement* element, 
             // are able to resolve this check less than 4 attempts, we will just make this move around the 4x4 point box in the upper
             // left corner. No control should be this small if it expects user interaction.  However, we could still have an issue if
             // if a test puts (for example) a 2px padding on the the container that holds the control.
-            ptPosition.x +=  (i % 6 < 3 ? 1 : -1);
-            ptPosition.y += (i % 6 < 3 ? 1 : -1);
+            offset += (i % 6 < 3 ? 1 : -1);
+            ptPosition = { ptOrigin.x + offset, ptOrigin.y + offset };
             LogThrow_IfFailed(RpcSendMouseMoveInput(ptPosition));
             DWORD waitResult = ::WaitForSingleObject(pointerInputHandle, 30);
             if (waitResult == WAIT_OBJECT_0)

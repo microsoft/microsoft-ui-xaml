@@ -319,6 +319,37 @@ void CoreShutdownTests::FocusedTextBoxAtCoreShutdown()
     shutdownGuard.reset();
 }
 
+void CoreShutdownTests::PageOffThreadReleaseAfterCoreShutdown()
+{
+    TestServices::WindowHelper->InitializeXaml();
+
+    auto shutdownGuard = wil::scope_exit([]
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+    });
+
+    DWORD uiThreadId = 0;
+    xaml_controls::Page^ preservedPage = nullptr;
+
+    RunOnUIThread([&]
+    {
+        uiThreadId = GetCurrentThreadId();
+        preservedPage = ref new xaml_controls::Page();
+        preservedPage->Content = ref new xaml_controls::Grid();
+        TestServices::WindowHelper->WindowContent = preservedPage;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    VERIFY_ARE_NOT_EQUAL(uiThreadId, GetCurrentThreadId());
+
+    // Leave preservedPage in the live tree across core shutdown so Page::ArrangeOverride registers
+    // its layout-bounds callback and the test thread drops the final Page reference after teardown.
+    shutdownGuard.reset();
+
+    // Release the last Page reference off-thread after DXamlCore teardown.
+    preservedPage = nullptr;
+}
+
 // A DependencyObject that the app keeps past XAML shutdown is disconnected from the core during shutdown. Its
 // agile Dispatcher and DispatcherQueue properties stay readable from any thread and then report no dispatcher.
 void CoreShutdownTests::DisconnectedDependencyObjectHasNoDispatcher()

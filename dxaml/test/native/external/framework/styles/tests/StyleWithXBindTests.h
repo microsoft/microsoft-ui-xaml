@@ -35,6 +35,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(BasicXBind_Simulated)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Verify that changes to mutable Setter.Value are reflected by controls with applied Style")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(BasicXBindWithFaultIn_Simulated)

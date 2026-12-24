@@ -1005,6 +1005,235 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies that re-entering a cached Page whose ControlTemplate uses compiled StateTriggers does not leak prior deferred triggers while preserving binding and AdaptiveTrigger visual state evaluation.")]
+        public void VerifyCachedPageStateTriggersDoNotLeakOnReenter()
+        {
+            MUXControlsTestApp.TrackingStateTrigger.ResetTracking();
+            var staleTriggers = new Dictionary<string, WeakReference>();
+            var cleanupObjects = new Dictionary<string, WeakReference>();
+
+            try
+            {
+                RunCachedPageStateTriggerNavigationRounds(staleTriggers, cleanupObjects);
+
+                WaitAndGCWithRetries(cleanupObjects);
+                RunOnUIThread.Execute(() => CheckLeaks(cleanupObjects));
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+                MUXControlsTestApp.TrackingStateTrigger.ResetTracking();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void RunCachedPageStateTriggerNavigationRounds(
+            Dictionary<string, WeakReference> staleTriggers,
+            Dictionary<string, WeakReference> cleanupObjects)
+        {
+            Window window = null;
+            Frame frame = null;
+            MUXControlsTestApp.CachedStateTriggerLeakTestPage cachedPage = null;
+            double scale = 1.0;
+
+            try
+            {
+                var frameLoaded = new ManualResetEvent(false);
+                RunOnUIThread.Execute(() =>
+                {
+                    frame = new Frame() { ContentTransitions = new Microsoft.UI.Xaml.Media.Animation.TransitionCollection() };
+                    RoutedEventHandler onFrameLoaded = null;
+                    onFrameLoaded = (_, _) =>
+                    {
+                        frame.Loaded -= onFrameLoaded;
+                        frameLoaded.Set();
+                    };
+                    frame.Loaded += onFrameLoaded;
+                    window = new Window() { Content = frame };
+                    window.AppWindow.Resize(new global::Windows.Graphics.SizeInt32(900, 600));
+                    window.Activate();
+                });
+                Verify.IsTrue(frameLoaded.WaitOne(TimeSpan.FromSeconds(5)), "Expected dedicated test Window Frame to load.");
+
+                // Ensure the window starts above the 640 DIP AdaptiveTrigger threshold regardless of display DPI.
+                ResizeWindowAndWait(window, frame, targetDipWidth: 800, expectAtLeast: true, thresholdDip: 640, ref scale);
+
+                const int totalRounds = 6;
+                int priorTriggerCount = 0;
+
+                for (int round = 0; round < totalRounds; round++)
+                {
+                    bool expectedSpecial = (round % 2) == 0;
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsTrue(frame.Navigate(
+                            typeof(MUXControlsTestApp.CachedStateTriggerLeakTestPage),
+                            null,
+                            new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo()));
+                        var page = frame.Content as MUXControlsTestApp.CachedStateTriggerLeakTestPage;
+                        Verify.IsNotNull(page, "Expected CachedStateTriggerLeakTestPage.");
+                        if (cachedPage == null)
+                        {
+                            cachedPage = page;
+                        }
+                        else
+                        {
+                            Verify.AreSame(cachedPage, page, "Expected NavigationCacheMode=Required to reuse the cached Page.");
+                        }
+
+                        page.RowControl.IsSpecial = expectedSpecial;
+                        frame.UpdateLayout();
+
+                        string expectedStateText = expectedSpecial ? "Special" : "Regular";
+                        Verify.AreEqual(expectedStateText, cachedPage.RowControl.SpecialIndicatorText,
+                            string.Format("Round {0}: TrackingStateTrigger binding visual state mismatch.", round));
+                        Verify.AreEqual(expectedStateText, cachedPage.RowControl.BuiltInIndicatorText,
+                            string.Format("Round {0}: built-in StateTrigger binding visual state mismatch.", round));
+                        Verify.AreEqual("Wide", cachedPage.RowControl.AdaptiveIndicatorText,
+                            string.Format("Round {0}: AdaptiveTrigger visual state should be Wide above 640 DIP.", round));
+                    });
+
+                    var snapshot = MUXControlsTestApp.TrackingStateTrigger.SnapshotCreated();
+                    Verify.IsGreaterThan(snapshot.Length, priorTriggerCount,
+                        string.Format("Round {0}: expected a newly materialized TrackingStateTrigger instance.", round));
+
+                    if (round < totalRounds - 1)
+                    {
+                        for (int idx = priorTriggerCount; idx < snapshot.Length; idx++)
+                        {
+                            staleTriggers[string.Format("Round{0}_Trigger{1}", round, idx)] = snapshot[idx];
+                        }
+                    }
+                    else
+                    {
+                        for (int idx = priorTriggerCount; idx < snapshot.Length; idx++)
+                        {
+                            cleanupObjects[string.Format("FinalRound_Trigger{0}", idx)] = snapshot[idx];
+                        }
+                    }
+
+                    priorTriggerCount = snapshot.Length;
+
+                    if (round < totalRounds - 1)
+                    {
+                        RunOnUIThread.Execute(() =>
+                        {
+                            Verify.IsTrue(frame.Navigate(
+                                typeof(Page),
+                                null,
+                                new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo()));
+                            frame.UpdateLayout();
+                        });
+                    }
+                }
+
+                // After cached re-entry, cross the nonzero 640 DIP threshold down and back up to verify
+                // AdaptiveTrigger both deactivates and reactivates on the reused Page.
+                ResizeWindowAndWait(window, frame, targetDipWidth: 500, expectAtLeast: false, thresholdDip: 640, ref scale);
+                RunOnUIThread.Execute(() =>
+                {
+                    frame.UpdateLayout();
+                    Verify.AreEqual("Narrow", cachedPage.RowControl.AdaptiveIndicatorText,
+                        "AdaptiveTrigger should deactivate when resizing below 640 DIP after cached re-entry.");
+                });
+
+                ResizeWindowAndWait(window, frame, targetDipWidth: 800, expectAtLeast: true, thresholdDip: 640, ref scale);
+                RunOnUIThread.Execute(() =>
+                {
+                    frame.UpdateLayout();
+                    Verify.AreEqual("Wide", cachedPage.RowControl.AdaptiveIndicatorText,
+                        "AdaptiveTrigger should reactivate when resizing back above 640 DIP after cached re-entry.");
+                });
+
+                // While the cached Page is still live on the final visit, all deferred triggers from
+                // earlier visits must already be unreferenced and collectable.
+                WaitAndGCWithRetries(staleTriggers);
+                RunOnUIThread.Execute(() => CheckLeaks(staleTriggers));
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (cachedPage != null)
+                    {
+                        cleanupObjects["CachedPage"] = new WeakReference(cachedPage);
+                        cachedPage.NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Disabled;
+                    }
+                    if (frame != null)
+                    {
+                        frame.CacheSize = 0;
+                        frame.BackStack.Clear();
+                        frame.Content = null;
+                    }
+                    if (window != null)
+                    {
+                        window.Content = null;
+                        window.Close();
+                    }
+                    cachedPage = null;
+                    frame = null;
+                    window = null;
+                });
+            }
+        }
+
+        private static void ResizeWindowAndWait(
+            Window window,
+            Frame frame,
+            int targetDipWidth,
+            bool expectAtLeast,
+            double thresholdDip,
+            ref double scale)
+        {
+            var resized = new ManualResetEvent(false);
+            SizeChangedEventHandler onSizeChanged = null;
+            double currentScale = scale;
+
+            RunOnUIThread.Execute(() =>
+            {
+                currentScale = frame.XamlRoot != null ? frame.XamlRoot.RasterizationScale : 1.0;
+                double currentWidth = frame.XamlRoot != null ? frame.XamlRoot.Size.Width : frame.ActualWidth;
+                if (expectAtLeast ? currentWidth >= thresholdDip : currentWidth < thresholdDip)
+                {
+                    resized.Set();
+                    return;
+                }
+
+                onSizeChanged = (_, _) =>
+                {
+                    double w = frame.XamlRoot != null ? frame.XamlRoot.Size.Width : frame.ActualWidth;
+                    if (expectAtLeast ? w >= thresholdDip : w < thresholdDip)
+                    {
+                        resized.Set();
+                    }
+                };
+                frame.SizeChanged += onSizeChanged;
+
+                int physicalWidth = (int)Math.Ceiling(targetDipWidth * currentScale);
+                int physicalHeight = (int)Math.Ceiling(600 * currentScale);
+                window.AppWindow.Resize(new global::Windows.Graphics.SizeInt32(physicalWidth, physicalHeight));
+            });
+            scale = currentScale;
+
+            try
+            {
+                Verify.IsTrue(resized.WaitOne(TimeSpan.FromSeconds(5)),
+                    string.Format("Timed out resizing test window across {0} DIP threshold (target={1} DIP).", thresholdDip, targetDipWidth));
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (onSizeChanged != null)
+                    {
+                        frame.SizeChanged -= onSizeChanged;
+                    }
+                });
+            }
+        }
+
+        [TestMethod]
         public void VerifyTreeViewHasNoLeak()
         {
             var objects = new Dictionary<string, WeakReference>();

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "group": "@microsoft/tm-winui",
+  "namedContact": "neerajmsgithub",
+  "accountable": "neerajmsgithub",
+  "timezone": "Asia/Kolkata",
+  "roles": {
+    "pipelineOwner": "@microsoft/tm-winui",
+    "operator": "@microsoft/tm-winui",
+    "killSwitchOwner": "@microsoft/tm-winui",
+    "metricsOwner": "weekly-pipeline-owner",
+    "viewer": "@microsoft/tm-winui"
+  },
+  "schedules": {
+    "syncFromMainIst": "03:00",
+    "promotionIst": "08:00",
+    "validationIntervalHours": 6
+  },
+  "failurePolicy": {
+    "bvtAttempts": 3,
+    "consecutiveFailuresToStall": 3,
+    "infraFailureAction": "notify",
+    "createAdoTaskOnFailure": false,
+    "revertApprovalRequired": true
+  },
+  "phase": 0,
+  "rotation": [
+    {
+      "start": "2026-12-14",
+      "owner": "neerajmsgithub"
+    }
+  ]
+}

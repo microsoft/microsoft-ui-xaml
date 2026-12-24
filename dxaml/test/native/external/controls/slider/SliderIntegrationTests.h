@@ -38,6 +38,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(IsRangeValueKeptBetweenMaxAndMin)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the actual value is kept between previously set max and min values.")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ValidateUIETreeHorizontal)

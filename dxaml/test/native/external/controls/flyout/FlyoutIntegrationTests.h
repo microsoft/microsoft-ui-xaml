@@ -256,6 +256,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(ValidateHideInOpeningCancelsOpening)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that calling Hide() when opening a flyout cancels the opening.")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ValidatePressAndHoldOnlyOpensOnce)

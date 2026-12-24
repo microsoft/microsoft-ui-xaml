@@ -108,6 +108,194 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // Scenario: open Menu 2 (whose first item is a submenu-owning MenuFlyoutSubItem and second item is an empty
+        //     MenuFlyoutSubItem) and press Left on each item.
+        // Expected: Left on both a populated and an empty MenuFlyoutSubItem switches to Menu 1 without throwing.
+        // Failure means: MenuBarItem::OnPresenterKeyDown suppresses Left on submenu items or indexes Items[0] on empty submenus.
+        [TestMethod]
+        public void LeftArrowOnSubMenuItemSwitchesToPreviousTopLevelMenu()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                var menu2 = FindElement.ById<Button>("Menu2Item");
+                menu2.Invoke();
+                Wait.ForIdle();
+                var subItem = FindElement.ByName("Menu 2 sub");
+                Verify.IsTrue(subItem.HasKeyboardFocus, "Menu 2 sub should have keyboard focus when Menu 2 opens.");
+
+                Log.Comment("Left on a submenu-owning item in a top-level menu switches to the previous top-level menu.");
+                KeyboardHelper.PressKey(Key.Left);
+                VerifyElement.Found("Menu 1 leaf", FindBy.Name);
+                VerifyElement.NotFound("Menu 2 sub", FindBy.Name);
+
+                Log.Comment("Left on an empty submenu-owning item switches to the previous top-level menu without throwing.");
+                KeyboardHelper.PressKey(Key.Right);
+                VerifyElement.Found("Menu 2 sub", FindBy.Name);
+                KeyboardHelper.PressKey(Key.Down);
+                var emptySub = FindElement.ByName("Empty sub");
+                Verify.IsTrue(emptySub.HasKeyboardFocus, "Empty sub should have keyboard focus after pressing Down.");
+                KeyboardHelper.PressKey(Key.Left);
+                VerifyElement.Found("Menu 1 leaf", FindBy.Name);
+                VerifyElement.NotFound("Empty sub", FindBy.Name);
+
+                KeyboardHelper.PressKey(Key.Escape);
+            }
+        }
+
+        // Scenario: open submenus at depth 1 and depth 2 (and a SplitMenuFlyoutItem submenu) inside a MenuBarItem, then
+        //     navigate with Left and Right arrows.
+        // Expected: Right opens a submenu; Left inside a submenu closes only that submenu and returns focus to its owner;
+        //     Right on a leaf item inside a submenu at any depth closes the menu tree and opens the next top-level menu
+        //     (wrapping from the last menu to the first).
+        // Failure means: sub-presenters do not forward unhandled horizontal arrows to MenuBarItem or submenu owners overwrite Handled.
+        [TestMethod]
+        public void RightAndLeftArrowNavigationInsideSubMenus()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                var menu2 = FindElement.ById<Button>("Menu2Item");
+                menu2.Invoke();
+                Wait.ForIdle();
+                Verify.IsTrue(FindElement.ByName("Menu 2 sub").HasKeyboardFocus, "Menu 2 sub should be focused.");
+
+                Log.Comment("Right opens the submenu; Left closes it and returns focus to the parent item.");
+                KeyboardHelper.PressKey(Key.Right);
+                Verify.IsTrue(FindElement.ByName("Sub leaf").HasKeyboardFocus, "Sub leaf should be focused inside the submenu.");
+
+                KeyboardHelper.PressKey(Key.Left);
+                VerifyElement.NotFound("Sub leaf", FindBy.Name);
+                Verify.IsTrue(FindElement.ByName("Menu 2 sub").HasKeyboardFocus, "Focus should return to Menu 2 sub.");
+
+                Log.Comment("A second Left from the parent submenu item switches to the previous top-level menu.");
+                KeyboardHelper.PressKey(Key.Left);
+                VerifyElement.Found("Menu 1 leaf", FindBy.Name);
+                VerifyElement.NotFound("Menu 2 sub", FindBy.Name);
+
+                Log.Comment("Right from a leaf item inside a submenu advances to the next top-level menu.");
+                KeyboardHelper.PressKey(Key.Right);
+                VerifyElement.Found("Menu 2 sub", FindBy.Name);
+                KeyboardHelper.PressKey(Key.Right);
+                Verify.IsTrue(FindElement.ByName("Sub leaf").HasKeyboardFocus, "Sub leaf should be focused.");
+                KeyboardHelper.PressKey(Key.Right);
+                VerifyElement.Found("Menu 3 sub", FindBy.Name);
+                VerifyElement.NotFound("Sub leaf", FindBy.Name);
+
+                Log.Comment("Right from a leaf item inside the last menu's submenu wraps to the first top-level menu.");
+                KeyboardHelper.PressKey(Key.Right);
+                Verify.IsTrue(FindElement.ByName("Menu 3 sub leaf").HasKeyboardFocus, "Menu 3 sub leaf should be focused.");
+                KeyboardHelper.PressKey(Key.Right);
+                VerifyElement.Found("Menu 1 leaf", FindBy.Name);
+                VerifyElement.NotFound("Menu 3 sub leaf", FindBy.Name);
+
+                Log.Comment("Left from a nested submenu returns to level 1 and keeps level-1 Right navigation working.");
+                KeyboardHelper.PressKey(Key.Right);
+                VerifyElement.Found("Menu 2 sub", FindBy.Name);
+                KeyboardHelper.PressKey(Key.Right);
+                VerifyElement.Found("Sub leaf", FindBy.Name);
+                KeyboardHelper.PressKey(Key.Down);
+                KeyboardHelper.PressKey(Key.Right);
+                Verify.IsTrue(FindElement.ByName("Nested leaf").HasKeyboardFocus, "Nested leaf should be focused.");
+                KeyboardHelper.PressKey(Key.Left);
+                VerifyElement.NotFound("Nested leaf", FindBy.Name);
+                Verify.IsTrue(FindElement.ByName("Nested sub").HasKeyboardFocus, "Focus should return to Nested sub at level 1.");
+                KeyboardHelper.PressKey(Key.Up);
+                Verify.IsTrue(FindElement.ByName("Sub leaf").HasKeyboardFocus, "Sub leaf should be focused after returning to level 1.");
+                KeyboardHelper.PressKey(Key.Right);
+                VerifyElement.Found("Menu 3 sub", FindBy.Name);
+                VerifyElement.NotFound("Sub leaf", FindBy.Name);
+
+                Log.Comment("Right directly from a leaf item inside a depth-2 nested submenu advances to Menu 3.");
+                KeyboardHelper.PressKey(Key.Left);
+                VerifyElement.Found("Menu 2 sub", FindBy.Name);
+                KeyboardHelper.PressKey(Key.Right);
+                VerifyElement.Found("Sub leaf", FindBy.Name);
+                KeyboardHelper.PressKey(Key.Down);
+                KeyboardHelper.PressKey(Key.Right);
+                Verify.IsTrue(FindElement.ByName("Nested leaf").HasKeyboardFocus, "Nested leaf should be focused.");
+                KeyboardHelper.PressKey(Key.Right);
+                VerifyElement.Found("Menu 3 sub", FindBy.Name);
+                VerifyElement.NotFound("Nested leaf", FindBy.Name);
+                VerifyElement.NotFound("Sub leaf", FindBy.Name);
+
+                KeyboardHelper.PressKey(Key.Escape);
+            }
+        }
+
+        // Scenario: open Menu 1 and press Right on the D-pad of a gamepad.
+        // Expected: Menu 2 opens instead, like with the Right arrow key.
+        // Failure means: MenuBarItem::OnPresenterKeyDown ignores gamepad keys in a top-level menu.
+        [TestMethod]
+        public void GamepadDPadSwitchesOpenTopLevelMenus()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                FindElement.ById<Button>("Menu1Item").Invoke();
+                Wait.ForIdle();
+                VerifyElement.Found("Menu 1 leaf", FindBy.Name);
+
+                GamepadHelper.PressButton(null, GamepadButton.DPadRight);
+                VerifyElement.Found("Menu 2 sub", FindBy.Name);
+                VerifyElement.NotFound("Menu 1 leaf", FindBy.Name);
+
+                KeyboardHelper.PressKey(Key.Escape);
+            }
+        }
+
+        // Scenario: open the submenu of Menu 2, where the page tries to move focus from the leaf item to a button outside the
+        //     menu and the button cancels the move. Then press Right.
+        // Expected: the leaf item keeps focus, and Right closes the menu tree and opens the next top-level menu.
+        // Failure means: MenuBarItem::OnGettingFocus stops listening to an open submenu when a focus move out of it is canceled.
+        [TestMethod]
+        public void RightArrowSwitchesMenusAfterCanceledFocusMoveOutOfSubMenu()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                FindElement.ById<CheckBox>("CancelFocusMoveCheckBox").Check();
+                Wait.ForIdle();
+
+                FindElement.ById<Button>("Menu2Item").Invoke();
+                Wait.ForIdle();
+                KeyboardHelper.PressKey(Key.Right);
+                Verify.AreEqual("Canceled", FindElement.ById<TextBlock>("FocusMoveStatus").DocumentText, "The focus move out of the submenu should be canceled.");
+                Verify.IsTrue(FindElement.ByName("Sub leaf").HasKeyboardFocus, "Sub leaf should keep focus.");
+
+                KeyboardHelper.PressKey(Key.Right);
+                VerifyElement.Found("Menu 3 sub", FindBy.Name);
+                VerifyElement.NotFound("Sub leaf", FindBy.Name);
+
+                KeyboardHelper.PressKey(Key.Escape);
+            }
+        }
+
+        // Scenario: navigate to a SplitMenuFlyoutItem inside a MenuBarItem, open its submenu via Right on its secondary button,
+        //     and press Right from its leaf item.
+        // Expected: Right on the secondary button opens the split submenu instead of switching top-level menus, and Right on
+        //     the leaf inside the split submenu advances to Menu 3.
+        // Failure means: SplitMenuFlyoutItem::OnKeyDown overwrites Handled after opening its submenu or its sub-presenter is not tracked.
+        [TestMethod]
+        public void SplitMenuFlyoutItemSubMenuNavigationInMenuBar()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                var menu2 = FindElement.ById<Button>("Menu2Item");
+                menu2.Invoke();
+                Wait.ForIdle();
+                VerifyElement.Found("Menu 2 sub", FindBy.Name);
+
+                KeyboardHelper.PressKey(Key.Down);
+                KeyboardHelper.PressKey(Key.Down);
+                KeyboardHelper.PressKey(Key.Right);
+                KeyboardHelper.PressKey(Key.Right);
+                Verify.IsTrue(FindElement.ByName("Split leaf").HasKeyboardFocus, "Right on SplitMenuFlyoutItem secondary button should open its submenu.");
+
+                KeyboardHelper.PressKey(Key.Right);
+                VerifyElement.Found("Menu 3 sub", FindBy.Name);
+                VerifyElement.NotFound("Split leaf", FindBy.Name);
+
+                KeyboardHelper.PressKey(Key.Escape);
+            }
+        }
+
         // Returns the AutomationId of the menu bar item that has keyboard focus, or "none".
         private static string GetFocusedItemId(Button[] items)
         {
