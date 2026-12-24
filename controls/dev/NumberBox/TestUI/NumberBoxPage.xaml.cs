@@ -172,6 +172,7 @@ namespace MUXControlsTestApp
             {
                 var demoHeader = new TextBlock();
                 demoHeader.SetValue(AutomationProperties.NameProperty, "NumberBoxHeaderClippingDemoHeader");
+                demoHeader.SetValue(AutomationProperties.AutomationIdProperty, "NumberBoxHeaderClippingDemoHeader");
                 demoHeader.Text = "Test header";
                 HeaderTestingNumberBox.Header = demoHeader;
             }
