@@ -33,6 +33,12 @@ HRESULT DirectUI::MenuFlyoutItemGenerated::QueryInterfaceImpl(_In_ REFIID iid, _
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItem*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::MenuFlyoutItemBase::QueryInterfaceImpl(iid, ppObject));
@@ -97,6 +103,15 @@ _Check_return_ HRESULT DirectUI::MenuFlyoutItemGenerated::get_PreventDismissOnPo
 _Check_return_ HRESULT DirectUI::MenuFlyoutItemGenerated::put_PreventDismissOnPointer(BOOLEAN value)
 {
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutItem_PreventDismissOnPointer, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutItemGenerated::get_StaysOpenOnClick(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutItem_StaysOpenOnClick, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutItemGenerated::put_StaysOpenOnClick(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutItem_StaysOpenOnClick, value));
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::get_TemplateSettings(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IMenuFlyoutItemTemplateSettings** ppValue)
 {
@@ -244,6 +259,12 @@ HRESULT DirectUI::MenuFlyoutItemFactory::QueryInterfaceImpl(_In_ REFIID iid, _Ou
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
     else
     {
         RRETURN(ctl::BetterAggregableCoreObjectActivationFactory::QueryInterfaceImpl(iid, ppObject));
@@ -302,6 +323,10 @@ IFACEMETHODIMP DirectUI::MenuFlyoutItemFactory::get_KeyboardAcceleratorTextOverr
 }
 
 
+IFACEMETHODIMP DirectUI::MenuFlyoutItemFactory::get_StaysOpenOnClickProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutItem_StaysOpenOnClick, ppValue));
+}
 
 // Attached properties.
 

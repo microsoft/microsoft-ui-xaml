@@ -122,6 +122,7 @@ namespace Microsoft.UI.Xaml.Controls
     [ContentProperty("Text")]
     [FrameworkTypePattern]
     [Guids(ClassGuid = "d39d96d6-cc5d-4df8-85f5-b4f353f1f6e8")]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     public class MenuFlyoutItem
      : Microsoft.UI.Xaml.Controls.MenuFlyoutItemBase
     {
@@ -166,6 +167,13 @@ namespace Microsoft.UI.Xaml.Controls
         }
 
         internal Windows.Foundation.Boolean PreventDismissOnPointer
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public Windows.Foundation.Boolean StaysOpenOnClick
         {
             get;
             set;
