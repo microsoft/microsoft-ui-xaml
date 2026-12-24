@@ -164,6 +164,9 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
 
                 model.SetErrors("Name");
                 Verify.AreEqual(0, items.Items.Count);
+                model.SetErrors("Name", "d");
+                Verify.AreEqual(1, items.Items.Count);
+                Verify.AreEqual(1, listener.Changes.Count);
                 empty.VectorChanged -= listener.OnVectorChanged;
             });
         }
@@ -1498,24 +1501,24 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
             {
                 var text = (TextBlock)panel.Children[1];
                 var items = (ItemsControl)panel.Children[2];
-                Verify.AreEqual("", text.Text);
-                Verify.AreEqual(0, items.Items.Count);
+                var source = new CollectionViewSource();
+                BindingOperations.SetBinding(source, CollectionViewSource.SourceProperty, new Binding { Source = panel.Children[0], Path = new PropertyPath("(Validation.Errors)") });
 
-                model.SetErrors("Name", "a");
-                Verify.AreEqual("a", text.Text);
-                Verify.AreEqual(1, items.Items.Count);
+                void VerifyFollows(params string[] errors)
+                {
+                    model.SetErrors("Name", errors);
+                    Verify.AreEqual(errors.FirstOrDefault() ?? "", text.Text);
+                    Verify.AreEqual(errors.Length, items.Items.Count);
+                    Verify.AreEqual(errors.Length, source.View.Count);
+                }
 
-                model.SetErrors("Name", "a", "b");
-                Verify.AreEqual("a", text.Text);
-                Verify.AreEqual(2, items.Items.Count);
-
-                model.SetErrors("Name", "b");
-                Verify.AreEqual("b", text.Text);
-                Verify.AreEqual(1, items.Items.Count);
-
-                model.SetErrors("Name");
-                Verify.AreEqual("", text.Text);
-                Verify.AreEqual(0, items.Items.Count);
+                VerifyFollows();
+                VerifyFollows("a");
+                VerifyFollows("a", "b");
+                VerifyFollows("b");
+                VerifyFollows("b", "c");
+                VerifyFollows();
+                VerifyFollows("d");
             });
         }
 
@@ -1729,17 +1732,129 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
             TestServices.WindowHelper.WaitForIdle();
             UIExecutor.Execute(() => longLivedBox.DataContext = null);
 
-            for (int i = 0; i < 10 && (Exists(box) || Exists(shortLivedModel)); i++)
-            {
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                TestServices.WindowHelper.WaitForIdle();
-            }
+            CollectGarbageWhileAnyExists(new List<WeakReference> { box, shortLivedModel });
+            TestServices.WindowHelper.WaitForIdle();
 
             Verify.IsFalse(Exists(box));
             Verify.IsFalse(Exists(shortLivedModel));
+            Verify.AreEqual(0, model.Subscribers);
             UIExecutor.Execute(() => model.SetErrors("Name", "after"));
             GC.KeepAlive(longLivedBox);
+        }
+
+        [TestMethod]
+        [Description("An element with an error is not kept alive by its error visual, or by an error that refers to it.")]
+        public void ErrorsAndTheirVisualsDoNotLeak()
+        {
+            StackPanel panel = null;
+            WeakReference shown = null;
+            WeakReference shownWithOwner = null;
+            WeakReference hiddenWithOwner = null;
+            UIExecutor.Execute(() =>
+            {
+                // The error visuals are in the ScrollViewer, which stays.
+                panel = new StackPanel();
+                TestServices.WindowHelper.WindowContent = new ScrollViewer { Content = panel };
+                shown = AddBoxWithVisual(panel, hasOwner: false);
+                shownWithOwner = AddBoxWithVisual(panel, hasOwner: true);
+                hiddenWithOwner = AddBoxWithVisual(new StackPanel(), hasOwner: true);
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            // Nothing in this test refers to the boxes now, so this also shows that Exists finds elements that only the framework has.
+            CollectGarbageWhileAnyExists(new List<WeakReference> { hiddenWithOwner });
+            Verify.IsFalse(Exists(hiddenWithOwner));
+            Verify.IsTrue(Exists(shown));
+            Verify.IsTrue(Exists(shownWithOwner));
+
+            UIExecutor.Execute(() =>
+            {
+                VerifyVisualIsShown(shown);
+                VerifyVisualIsShown(shownWithOwner);
+                panel.Children.Clear();
+            });
+            CollectGarbageWhileAnyExists(new List<WeakReference> { shown, shownWithOwner });
+            Verify.IsFalse(Exists(shown));
+            Verify.IsFalse(Exists(shownWithOwner));
+            GC.KeepAlive(panel);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference AddBoxWithVisual(StackPanel panel, bool hasOwner)
+        {
+            var model = new Model();
+            var box = Bind(new TextBox(), TextBox.TextProperty, model, "Name");
+            Validation.SetErrorTemplate(box, ErrorWithVisual.Template);
+            model.SetErrors("Name", new ErrorWithVisual { Owner = hasOwner ? box : null });
+            panel.Children.Add(box);
+            return new WeakReference(box);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void VerifyVisualIsShown(WeakReference box)
+        {
+            var element = (TextBox)box.Target;
+            VerifyCovers(((ErrorWithVisual)Validation.GetErrors(element)[0].ErrorContent).Visual, element);
+        }
+
+        [TestMethod]
+        [Description("A value that reports its own errors is not kept alive after it is replaced, and does not keep the element alive.")]
+        public void ValuesWithErrorsDoNotLeak()
+        {
+            var model = new Model();
+            var newValue = CreateModel("", "new");
+            WeakReference oldValue = null;
+            WeakReference element = null;
+            UIExecutor.Execute(() =>
+            {
+                element = BindToReplacedChild(model, newValue, out oldValue);
+                Verify.AreEqual(1, newValue.Subscribers);
+            });
+            CollectGarbageWhileAnyExists(new List<WeakReference> { oldValue, element });
+            TestServices.WindowHelper.WaitForIdle();
+            Verify.IsFalse(Exists(oldValue));
+            Verify.IsFalse(Exists(element));
+            Verify.AreEqual(0, newValue.Subscribers);
+            GC.KeepAlive(model);
+        }
+
+        // Keeps the element, so that only the old value can be collected.
+        [TestMethod]
+        [Description("A value that reports its own errors is not kept alive by an element that now has another value.")]
+        public void ReplacedValuesWithErrorsDoNotLeak()
+        {
+            var model = new Model();
+            var target = new Border[1];
+            WeakReference oldValue = null;
+            UIExecutor.Execute(() =>
+            {
+                target[0] = new Border();
+                oldValue = BindToNewChild(target[0], model);
+                model.Child = CreateModel("", "new");
+                VerifyErrors(target[0], "new");
+            });
+            CollectGarbageWhileAnyExists(new List<WeakReference> { oldValue });
+            Verify.IsFalse(Exists(oldValue));
+            GC.KeepAlive(target);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference BindToReplacedChild(Model model, Model newValue, out WeakReference oldValue)
+        {
+            var target = new Border();
+            oldValue = BindToNewChild(target, model);
+            model.Child = newValue;
+            VerifyErrors(target, "new");
+            return new WeakReference(target);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference BindToNewChild(Border target, Model model)
+        {
+            model.Child = CreateModel("", "old");
+            Bind(target, FrameworkElement.TagProperty, model, "Child");
+            VerifyErrors(target, "old");
+            return new WeakReference(model.Child);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -1877,6 +1992,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
         private class ErrorWithVisual
         {
             public Border Visual { get; } = new Border();
+            public object Owner { get; set; }
 
             public static ControlTemplate Template => (ControlTemplate)XamlReader.Load(
                 $"<ControlTemplate {Xmlns}><ContentPresenter Content='{{Binding [0].ErrorContent.Visual}}' HorizontalContentAlignment='Stretch' VerticalContentAlignment='Stretch' /></ControlTemplate>");

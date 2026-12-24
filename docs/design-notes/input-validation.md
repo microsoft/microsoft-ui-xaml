@@ -14,7 +14,7 @@ If the source implements `INotifyDataErrorInfo` and has errors for `Name`, then 
 
 | Member | Description |
 |---|---|
-| `Validation.HasError`, `Validation.Errors` | Read-only attached properties. `Errors` is empty, never null, when there are no errors. As in WPF, all elements of a thread without errors have the same empty object. It never changes, so it accepts `VectorChanged` handlers but does not keep them. |
+| `Validation.HasError`, `Validation.Errors` | Read-only attached properties. `Errors` is empty, never null, when there are no errors. As in WPF, all elements of a thread without errors have the same empty object. It never changes, so it accepts `VectorChanged` handlers but does not keep them. With the first error, `Errors` becomes another object: to see that, watch the property or use `AddErrorHandler`. |
 | `Validation.ErrorTemplate` | The `ControlTemplate` to show over an element with errors. Null shows nothing. |
 | `Validation.AddErrorHandler`, `RemoveErrorHandler` | Handlers for the error event, which bubbles. |
 | `Binding.ValidatesOnNotifyDataErrors` | Report `INotifyDataErrorInfo` errors. True by default, but the app has to turn the feature on. |
@@ -115,7 +115,7 @@ private because the XAML compiler generates different code for `{x:Bind}` as soo
 |---|---|
 | Always on | The app opts in. |
 | `Validation.ErrorEvent`, `Validation.Error="..."` in markup, and `handledEventsToo` | Use `AddErrorHandler`. |
-| `RemoveErrorHandler` accepts an equal delegate | It needs the same delegate object, as `UIElement.RemoveHandler` does. Keep it in a variable: C# creates a new one each time that a method name is used. |
+| `RemoveErrorHandler` accepts an equal delegate | It needs the same delegate object, as `UIElement.RemoveHandler` does. Keep it in a variable: C# creates a new one each time that a method name is used. A handler that is not removed keeps its owner alive as long as the element. |
 | `ValidationError.Exception` is the exception that was thrown | It is an `HRESULT`. .NET apps see a new exception of the matching type, without the original message, which is in `ErrorContent`. |
 | If a handler of the error event changes the model's errors during an update, the element can get duplicated or outdated errors | It has the model's latest errors. |
 | If a handler of the error event sets a new value while the binding is being updated, WPF can overwrite it, or not pass it on to the source | The handler's value stays, in both the target and the source. |
