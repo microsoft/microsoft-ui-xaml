@@ -2023,8 +2023,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void VerifyRowSelectionUsesThemeSpecificOutlineStates()
         {
             TableView tableView = null;
+            TableViewRow selectedRow = null;
             bool highContrast = false;
-            var enabledChanged = new AutoResetEvent(false);
             RunOnUIThread.Execute(() =>
             {
                 highContrast = new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast;
@@ -2042,20 +2042,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     GetCurrentVisualState(row, "CommonStates"), "Real selection must choose the correct theme's state.");
                 var outline = (Border)row.FindVisualChildByName("PART_SelectionIndicator");
                 Verify.AreEqual(1.0, outline.Opacity);
-                // IsEnabledChanged is raised asynchronously; the row's own handler was attached first.
-                row.IsEnabledChanged += (s, e) => enabledChanged.Set();
-                row.IsEnabled = false;
+                selectedRow = row;
             });
-            Verify.IsTrue(enabledChanged.WaitOne(TimeSpan.FromSeconds(5)), "IsEnabledChanged must be raised.");
-            IdleSynchronizer.Wait();
+            SetIsEnabledAndWait(selectedRow, false);
             RunOnUIThread.Execute(() =>
             {
                 var row = GetRealizedRows(tableView).First();
                 Verify.AreEqual("SelectedDisabled", GetCurrentVisualState(row, "CommonStates"));
-                row.IsEnabled = true;
             });
-            Verify.IsTrue(enabledChanged.WaitOne(TimeSpan.FromSeconds(5)), "IsEnabledChanged must be raised.");
-            IdleSynchronizer.Wait();
+            SetIsEnabledAndWait(selectedRow, true);
             RunOnUIThread.Execute(() =>
             {
                 var row = GetRealizedRows(tableView).First();
@@ -6550,7 +6545,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var disabled = Color.FromArgb(0xFF, 0x20, 0x40, 0x60);
             TableView tableView = null;
             TableViewColumnHeader header = null;
-            var enabledChanged = new AutoResetEvent(false);
+            using var enabledChanged = new AutoResetEvent(false);
 
             RunOnUIThread.Execute(() =>
             {
@@ -6574,7 +6569,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsTrue(VisualStateManager.GoToState(header, "PointerOver", false), "PointerOver must exist.");
                     Verify.IsTrue(VisualStateManager.GoToState(header, "HighContrastPointerOver", false), "HighContrastPointerOver must exist.");
                     // IsEnabledChanged is raised asynchronously; the header's own handler was attached first.
-                    header.IsEnabledChanged += (s, e) => enabledChanged.Set();
+                    header.IsEnabledChanged += (s, e) =>
+                    {
+                        try { enabledChanged.Set(); } catch (ObjectDisposedException) { }
+                    };
                     header.IsEnabled = false;
                 });
                 Verify.IsTrue(enabledChanged.WaitOne(TimeSpan.FromSeconds(5)), "IsEnabledChanged must be raised.");

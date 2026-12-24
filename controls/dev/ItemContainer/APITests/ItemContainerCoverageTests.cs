@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using MUXControlsTestApp.Utilities;
+using System;
 using System.Threading;
 
 using WEX.TestExecution;
@@ -31,7 +32,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void VerifyIsEnabledChangesUpdateDisabledAndCombinedStates()
         {
             ItemContainer itemContainer = null;
-            var enabledChanged = new AutoResetEvent(false);
+            using var enabledChanged = new AutoResetEvent(false);
 
             RunOnUIThread.Execute(() =>
             {
@@ -55,7 +56,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 Log.Comment("Disabling the unselected ItemContainer.");
                 // IsEnabledChanged is raised asynchronously; the container's own handler was attached first.
-                itemContainer.IsEnabledChanged += (sender, args) => enabledChanged.Set();
+                itemContainer.IsEnabledChanged += (sender, args) =>
+                {
+                    try { enabledChanged.Set(); } catch (ObjectDisposedException) { }
+                };
                 itemContainer.IsEnabled = false;
             });
             Verify.IsTrue(enabledChanged.WaitOne(DefaultWaitTimeInMS), "IsEnabledChanged must be raised.");

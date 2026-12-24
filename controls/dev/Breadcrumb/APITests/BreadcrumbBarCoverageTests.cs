@@ -360,7 +360,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void VerifyDropDownItemDisabledVisualState()
         {
             BreadcrumbBar breadcrumb = null;
-            var enabledChanged = new AutoResetEvent(false);
+            using var enabledChanged = new AutoResetEvent(false);
 
             RunOnUI(() =>
             {
@@ -415,7 +415,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                     // Drop-down items update their state from IsEnabledChanged, which XAML raises asynchronously, so the
                     // result is checked in a later step after that event. The item's own handler was attached first.
-                    target.IsEnabledChanged += (sender, args) => enabledChanged.Set();
+                    target.IsEnabledChanged += (sender, args) =>
+                    {
+                        try { enabledChanged.Set(); } catch (ObjectDisposedException) { }
+                    };
                     target.IsEnabled = false;
                 });
 
