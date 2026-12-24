@@ -24,7 +24,17 @@ winrt::hstring ItemContainerAutomationPeer::GetNameCore()
     {
         if (auto itemContainer = Owner().try_as<winrt::ItemContainer>())
         {
-            returnHString = SharedHelpers::TryGetStringRepresentationFromObject(itemContainer.Child());
+            if (auto const child = itemContainer.Child())
+            {
+                // As for a ListViewItem: the child's automation name, then its text. Asking the child's peer would create one per item.
+                returnHString = winrt::AutomationProperties::GetName(child);
+
+                if (returnHString.empty())
+                {
+                    auto const textBlock = child.try_as<winrt::TextBlock>();
+                    returnHString = textBlock ? textBlock.Text() : SharedHelpers::TryGetStringRepresentationFromObject(child);
+                }
+            }
         }
     }
 
