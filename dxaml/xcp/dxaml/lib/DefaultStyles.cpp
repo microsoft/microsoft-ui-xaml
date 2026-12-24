@@ -402,10 +402,7 @@ _Check_return_ HRESULT StyleCache::GetAppStyles(_Outptr_result_maybenull_ Resour
         IFC(m_resourceHelper.GetResourceUriPath(NULL, L"themes/generic.xaml", &strResourceUri));
 
         IFC(LoadStylesFromResourceUri(strResourceUri, &m_pAppStyles, &fResourceLocated));
-        if (!fResourceLocated)
-        {
-            m_fLoadedAppStyles = TRUE;
-        }
+        m_fLoadedAppStyles = TRUE;
     }
 
     *ppStyles = m_pAppStyles;
