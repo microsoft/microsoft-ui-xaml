@@ -49,7 +49,7 @@ _Check_return_ HRESULT CalendarViewItemAutomationPeer::InvokeImpl()
     ctl::ComPtr<xaml::IUIElement> spOwner;
     IFC_RETURN(get_Owner(&spOwner));
     
-    CalendarView *pParent = spOwner.Cast<CalendarViewItem>()->GetParentCalendarView();
+    auto pParent = spOwner.Cast<CalendarViewItem>()->GetParentCalendarView();
     IFCPTR_RETURN(pParent);
     IFC_RETURN(pParent->OnSelectMonthYearItem(spOwner.Cast<CalendarViewItem>(), xaml::FocusState::FocusState_Keyboard));
 
@@ -67,7 +67,7 @@ _Check_return_ HRESULT CalendarViewItemAutomationPeer::get_ColumnImpl(_Out_ INT*
     wf::DateTime date;
     IFC_RETURN(spOwner.Cast<CalendarViewItem>()->GetDate(&date));
 
-    CalendarView *pParent = spOwner.Cast<CalendarViewItem>()->GetParentCalendarView();
+    auto pParent = spOwner.Cast<CalendarViewItem>()->GetParentCalendarView();
     IFCPTR_RETURN(pParent);
 
     ctl::ComPtr<CalendarViewGeneratorHost> spHost;
@@ -104,7 +104,7 @@ _Check_return_ HRESULT CalendarViewItemAutomationPeer::get_RowImpl(_Out_ INT* pV
     wf::DateTime date;
     IFC_RETURN(spOwner.Cast<CalendarViewItem>()->GetDate(&date));
 
-    CalendarView *pParent = spOwner.Cast<CalendarViewItem>()->GetParentCalendarView();
+    auto pParent = spOwner.Cast<CalendarViewItem>()->GetParentCalendarView();
     IFCPTR_RETURN(pParent);
 
     ctl::ComPtr<CalendarViewGeneratorHost> spHost;
@@ -144,7 +144,7 @@ _Check_return_ HRESULT CalendarViewItemAutomationPeer::GetRowHeaderItemsImpl(_Ou
     IFC_RETURN(get_Owner(&spOwner));
 
     CalendarViewItem* item = spOwner.Cast<CalendarViewItem>();
-    CalendarView *pParent = item->GetParentCalendarView();
+    auto pParent = item->GetParentCalendarView();
     IFCPTR_RETURN(pParent);
 
     wf::DateTime itemDate;

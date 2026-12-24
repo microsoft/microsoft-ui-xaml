@@ -299,15 +299,20 @@ _Check_return_ HRESULT CalendarViewBaseItem::EnterImpl(
 
 void CalendarViewBaseItem::SetParentCalendarView(_In_opt_ CalendarView* pCalendarView)
 {
-    m_pParentCalendarView = pCalendarView;
     CCalendarViewBaseItemChrome* pChrome = static_cast<CCalendarViewBaseItemChrome*>(GetHandle());
 
     pChrome->SetOwner(pCalendarView ? static_cast<CCalendarView*>(pCalendarView->GetHandle()) : nullptr);
 }
 
-CalendarView* CalendarViewBaseItem::GetParentCalendarView()
+ctl::ComPtr<CalendarView> CalendarViewBaseItem::GetParentCalendarView()
 {
-    return m_pParentCalendarView;
+    // An app can keep an item longer than its calendar, so ask the chrome, which holds the calendar weakly.
+    ctl::ComPtr<DependencyObject> calendarView;
+    if (auto owner = static_cast<CCalendarViewBaseItemChrome*>(GetHandle())->GetOwner())
+    {
+        IGNOREHR(DXamlCore::GetCurrent()->TryGetPeer(owner, &calendarView));
+    }
+    return calendarView.Cast<CalendarView>();
 }
 
 _Check_return_ HRESULT CalendarViewBaseItem::UpdateMainText(_In_ HSTRING mainText)
