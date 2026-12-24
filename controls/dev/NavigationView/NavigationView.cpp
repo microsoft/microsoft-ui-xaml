@@ -4831,12 +4831,6 @@ void NavigationView::PromoteOverflowItemToPrimary(
         }
     };
 
-    // The bar shows the children of an item in a flyout, which is closed. So collapse the item before it moves there.
-    if (auto const container = NavigationViewItemBaseOrSettingsContentFromData(itemBeingMoved).try_as<winrt::NavigationViewItem>())
-    {
-        container.IsExpanded(false);
-    }
-
     // Re-resolve the item before indexing m_attachedData in case a prior callback mutated MenuItemsSource.
     selectedOverflowItemIndex = m_topDataProvider.IndexOf(itemBeingMoved);
     if (ownershipLost() || selectedOverflowItemIndex == s_itemNotFound || m_topDataProvider.IsItemInPrimaryList(selectedOverflowItemIndex))
