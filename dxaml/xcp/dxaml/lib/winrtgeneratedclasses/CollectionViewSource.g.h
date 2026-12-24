@@ -26,7 +26,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Data::ICollectionViewSourceFeature_ExperimentalApi, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Data::ICollectionViewSourceFeature_ExperimentalApi, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_Culture)(_Out_ HSTRING* pValue) override { return This()->get_Culture(pValue); }
         IFACEMETHOD(put_Culture)(_In_opt_ HSTRING value) override { return This()->put_Culture(value); }
         IFACEMETHOD(get_CustomSort)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Data::ICollectionViewComparer** ppValue) override { return This()->get_CustomSort(ppValue); }

@@ -538,6 +538,9 @@ _Check_return_ HRESULT PropertyGroupDescription::OnPropertyChanged2(_In_ const P
     case KnownPropertyIndex::PropertyGroupDescription_Converter:
         IFC_RETURN(OnPropertiesChanged({ L"Converter" }));
         break;
+
+    default:
+        break;
     }
 
     return S_OK;

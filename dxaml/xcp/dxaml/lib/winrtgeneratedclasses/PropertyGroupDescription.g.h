@@ -28,7 +28,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Data::IPropertyGroupDescription, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Data::IPropertyGroupDescription, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_Converter)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Data::IValueConverter** ppValue) override { return This()->get_Converter(ppValue); }
         IFACEMETHOD(put_Converter)(_In_opt_ ABI::Microsoft::UI::Xaml::Data::IValueConverter* pValue) override { return This()->put_Converter(pValue); }
         IFACEMETHOD(get_PropertyName)(_Out_ HSTRING* pValue) override { return This()->get_PropertyName(pValue); }
