@@ -245,7 +245,13 @@ void TitleBar::UpdateDragRegionAfterLayout()
             if (const auto strongThis = weakThis.get())
             {
                 const auto titleBar = winrt::get_self<TitleBar>(strongThis);
-                titleBar->UpdateDragRegion();
+
+                // A TitleBar that has been removed can stay in memory and still get here. The regions belong to the
+                // window, so it must not overwrite the ones of the TitleBar that replaced it.
+                if (titleBar->IsLoaded())
+                {
+                    titleBar->UpdateDragRegion();
+                }
 
                 // This releases the lambda, so it has to come last.
                 titleBar->m_paddingLayoutUpdatedRevoker.revoke();

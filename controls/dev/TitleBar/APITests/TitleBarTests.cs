@@ -675,6 +675,72 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: a TitleBar is removed and replaced by another one, as when navigating between pages that each have their
+        //           own, while the removed one is kept in memory; then the window is resized.
+        // Expected: the passthrough (clickable) region still matches the back button of the new TitleBar.
+        // A failure means: the removed TitleBar overwrites the regions of the window, so clicking the new back button drags
+        //                  the window.
+        [TestMethod]
+        public void VerifyRemovedTitleBarKeepsRegionsOfNewTitleBar()
+        {
+            Func<TitleBar> createTitleBar = () => new TitleBar()
+            {
+                RightHeader = new Button() { Content = "Right" },
+            };
+
+            using (var host = new TitleBarWindowHost(createTitleBar))
+            {
+                TitleBar newTitleBar = null;
+                FrameworkElement backButton = null;
+                var oldUnloaded = new AutoResetEvent(false);
+                var newLoaded = new AutoResetEvent(false);
+                var xamlRootChanged = new AutoResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    // The fixed width keeps the region of the new TitleBar the same when the window is resized, so it
+                    // doesn't set the region again and can't hide a change made by the removed one.
+                    newTitleBar = new TitleBar()
+                    {
+                        Width = 400,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        IsBackButtonVisible = true,
+                    };
+                    host.TitleBar.Unloaded += (sender, args) => oldUnloaded.Set();
+                    newTitleBar.Loaded += (sender, args) => newLoaded.Set();
+
+                    var root = (Grid)host.Window.Content;
+                    root.Children.Remove(host.TitleBar);
+                    root.Children.Add(newTitleBar);
+                    host.Window.SetTitleBar(newTitleBar);
+                });
+                Verify.IsTrue(oldUnloaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the old TitleBar to unload");
+                Verify.IsTrue(newLoaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the new TitleBar to load");
+                RunOnUIThread.Execute(() => newTitleBar.UpdateLayout());
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    backButton = GetTemplatePart(newTitleBar, "PART_BackButton");
+                    newTitleBar.RecomputeDragRegions();
+                    VerifyRegionRects(host.GetRegionRects(NonClientRegionKind.Passthrough), backButton);
+
+                    newTitleBar.XamlRoot.Changed += (sender, args) => xamlRootChanged.Set();
+                    var size = host.Window.AppWindow.Size;
+                    host.Window.AppWindow.Resize(new SizeInt32(size.Width - 60, size.Height - 40));
+                });
+                Verify.IsTrue(xamlRootChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for XamlRoot.Changed");
+                RunOnUIThread.Execute(() => newTitleBar.UpdateLayout());
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsFalse(host.TitleBar.IsLoaded, "The old TitleBar is still in memory, but not loaded");
+                    VerifyRegionRects(host.GetRegionRects(NonClientRegionKind.Passthrough), backButton);
+                });
+            }
+        }
+
         // Scenario: go to full screen and back, then minimize the window, change Title and restore the window.
         // Expected: after each change the padding columns match the caption insets and the region of the right header
         //           matches its bounds. The insets aren't usable while the window is minimized, so that must not fail.
