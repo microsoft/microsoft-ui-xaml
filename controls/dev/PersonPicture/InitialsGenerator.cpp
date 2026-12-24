@@ -164,8 +164,14 @@ std::wstring InitialsGenerator::GetFirstFullCharacter(const std::wstring &str)
     }
 
     // Combining characters begin only after the first character, so we should start
-    // looking 1 after the start character.
+    // looking 1 after the start character (or 2 for a surrogate pair).
     unsigned int index = start + 1;
+    if ((start + 1 < str.size()) &&
+        (str.at(start) >= 0xD800) && (str.at(start) <= 0xDBFF) &&
+        (str.at(start + 1) >= 0xDC00) && (str.at(start + 1) <= 0xDFFF))
+    {
+        index = start + 2;
+    }
 
     while (index < str.size())
     {
