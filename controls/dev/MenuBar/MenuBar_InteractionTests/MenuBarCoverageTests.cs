@@ -22,6 +22,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     [TestClass]
     public class MenuBarCoverageTests
     {
+        private static readonly TimeSpan EventTimeout = TimeSpan.FromSeconds(5);
+
         [ClassInitialize]
         [TestProperty("RunAs", "User")]
         [TestProperty("Classification", "Integration")]
@@ -294,6 +296,68 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 KeyboardHelper.PressKey(Key.Escape);
             }
+        }
+
+        // Scenario: a UI Automation client listens to Menu 1 while its menu opens and closes: with Enter and Escape, through the
+        //     ExpandCollapse pattern, and with a click and a second click.
+        // Expected: each time the client is told about the new ExpandCollapseState, and the item already reports it.
+        // Failure means: MenuBarItem doesn't raise the property change, so a screen reader can't say that its menu opened or closed.
+        [TestMethod]
+        public void OpeningAndClosingMenuRaisesExpandCollapseStateChange()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                var menu1 = FindElement.ById<Button>("Menu1Item");
+                var pattern = new ExpandCollapseImplementation(menu1);
+                FocusHelper.SetFocus(menu1);
+
+                VerifyStateChange(pattern, ExpandCollapseState.Expanded, "Enter", () => KeyboardHelper.PressKey(Key.Enter));
+                VerifyStateChange(pattern, ExpandCollapseState.Collapsed, "Escape", () => KeyboardHelper.PressKey(Key.Escape));
+
+                VerifyStateChange(pattern, ExpandCollapseState.Expanded, "Expand", pattern.Expand);
+                VerifyStateChange(pattern, ExpandCollapseState.Collapsed, "Collapse", pattern.Collapse);
+
+                VerifyStateChange(pattern, ExpandCollapseState.Expanded, "a click", () => InputHelper.LeftClick(menu1));
+                VerifyStateChange(pattern, ExpandCollapseState.Collapsed, "a second click", () => InputHelper.LeftClick(menu1));
+            }
+        }
+
+        // Scenario: a UI Automation client listens to Menu 1 and Menu 2. Menu 1 is open, then Right moves on to Menu 2.
+        // Expected: the client is told that Menu 1 is collapsed and that Menu 2 is expanded.
+        // Failure means: MenuBarItem doesn't raise the property change when one open menu replaces another.
+        [TestMethod]
+        public void MovingToNextOpenMenuRaisesExpandCollapseStateChangeOnBothItems()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                var menu1 = new ExpandCollapseImplementation(FindElement.ById("Menu1Item"));
+                var menu2 = new ExpandCollapseImplementation(FindElement.ById("Menu2Item"));
+                menu1.Expand();
+                Wait.ForIdle();
+
+                using (var menu1Collapsed = menu1.GetCollapsedWaiter())
+                using (var menu2Expanded = menu2.GetExpandedWaiter())
+                {
+                    KeyboardHelper.PressKey(Key.Right);
+                    Verify.IsTrue(menu1Collapsed.TryWait(EventTimeout), "After Right, UI Automation clients should be told that Menu 1 is Collapsed.");
+                    Verify.IsTrue(menu2Expanded.TryWait(EventTimeout), "After Right, UI Automation clients should be told that Menu 2 is Expanded.");
+                }
+
+                KeyboardHelper.PressKey(Key.Escape);
+            }
+        }
+
+        // Runs the action and checks that UI Automation clients are told about the new state. Like a screen reader, the filter
+        // reads the state when the event arrives, so an event that is raised before the state has changed doesn't count.
+        private static void VerifyStateChange(ExpandCollapseImplementation item, ExpandCollapseState newState, string trigger, Action action)
+        {
+            using (var waiter = newState == ExpandCollapseState.Expanded ? item.GetExpandedWaiter() : item.GetCollapsedWaiter())
+            {
+                waiter.AddFilter(args => item.ExpandCollapseState == newState);
+                action();
+                Verify.IsTrue(waiter.TryWait(EventTimeout), $"After {trigger}, UI Automation clients should be told that the menu is {newState}.");
+            }
+            Wait.ForIdle();
         }
 
         // Returns the AutomationId of the menu bar item that has keyboard focus, or "none".

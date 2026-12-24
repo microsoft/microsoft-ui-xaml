@@ -496,6 +496,11 @@ void MenuBarItem::OnFlyoutClosed( winrt::IInspectable const& sender, winrt::IIns
     }
 
     UpdateVisualStates();
+
+    if (winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
+    {
+        SharedHelpers::RaiseAutomationPropertyChangedEvent(*this, winrt::ExpandCollapseState::Expanded, winrt::ExpandCollapseState::Collapsed);
+    }
 }
 
 void MenuBarItem::OnFlyoutOpening( winrt::IInspectable const& sender, winrt::IInspectable const& args)
@@ -520,6 +525,12 @@ void MenuBarItem::OnFlyoutOpening( winrt::IInspectable const& sender, winrt::IIn
     }
 
     UpdateVisualStates();
+
+    // Not in OnFlyoutOpened: by then focus, and a screen reader with it, has moved into the menu.
+    if (winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
+    {
+        SharedHelpers::RaiseAutomationPropertyChangedEvent(*this, winrt::ExpandCollapseState::Collapsed, winrt::ExpandCollapseState::Expanded);
+    }
 }
 
 void MenuBarItem::OnFlyoutOpened(winrt::IInspectable const& /*sender*/, winrt::IInspectable const& /*args*/)
