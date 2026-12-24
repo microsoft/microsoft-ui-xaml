@@ -254,6 +254,9 @@ namespace DirectUI
         };
         WindowPlacement m_windowPlacement;
         PlacementState m_placementState = PlacementState::NotStarted;
+        // Native placement can reenter visibility messages. Publish only the
+        // settled effective state after Window.Activate finishes that sequence.
+        bool m_bInitialPlacementVisibilityPending = false;
 
         // --------------------------------------------------
         // Window sizing support

@@ -707,13 +707,16 @@ _Check_return_ HRESULT DesktopWindowImpl::ActivateImpl()
         m_placementState == PlacementState::NotStarted;
     auto initialPlacementGuard = wil::scope_exit([&]()
     {
-        if (applyInitialPlacement &&
-            (m_placementState == PlacementState::ApplyingInitialPlacement ||
-             m_placementState == PlacementState::InitialPlacementAttempted))
+        if (applyInitialPlacement)
         {
-            // Reset an incomplete attempt after an error or an early return, such as a callback closing
-            // the window. If the window is still open, a later call can try initial placement again.
-            m_placementState = PlacementState::NotStarted;
+            m_bInitialPlacementVisibilityPending = false;
+            if (m_placementState == PlacementState::ApplyingInitialPlacement ||
+                m_placementState == PlacementState::InitialPlacementAttempted)
+            {
+                // Reset an incomplete attempt after an error or an early return, such as a callback closing
+                // the window. If the window is still open, a later call can try initial placement again.
+                m_placementState = PlacementState::NotStarted;
+            }
         }
     });
 
@@ -721,6 +724,7 @@ _Check_return_ HRESULT DesktopWindowImpl::ActivateImpl()
     {
         // Native activation also occurs through AppWindow.Show. Only Window.Activate opts into saving.
         // A nested Activate must not apply initial placement again or enable saving before this call finishes.
+        m_bInitialPlacementVisibilityPending = true;
         m_placementState = PlacementState::ApplyingInitialPlacement;
         IFC_RETURN(ApplyInitialWindowPlacement());
 
@@ -757,6 +761,12 @@ _Check_return_ HRESULT DesktopWindowImpl::ActivateImpl()
     {
         m_placementState = PlacementState::SavingDisabledForPresenter;
         RefreshWindowPlacementEligibility();
+
+        // WM_ACTIVATE and WM_WINDOWPOSCHANGED can occur while saved placement
+        // is restoring. Reconcile once, after the final ShowWindow state, so
+        // applications observe only the settled effective visibility.
+        m_bInitialPlacementVisibilityPending = false;
+        IFC_RETURN(UpdateWindowVisibility());
     }
 
     return S_OK;
@@ -2010,17 +2020,16 @@ _Check_return_ HRESULT DesktopWindowImpl::UpdateWindowVisibility()
 
     // Applying a saved PlacementId can briefly show and hide the HWND while
     // Win32 restores its placement. Those are intermediate native states, not
-    // application-visible transitions. Suppress them until the first activation
-    // has settled; that activation publishes the final effective state.
-    if (m_placementState == PlacementState::ApplyingInitialPlacement &&
-        m_bInitialWindowActivation)
+    // application-visible transitions. Suppress every visibility update until
+    // ActivateImpl has shown the final window state and reconciles it once.
+    if (m_bInitialPlacementVisibilityPending)
     {
         return S_OK;
     }
 
     // Match Window.Visible exactly: a minimized window is not effectively
     // visible even if its native WS_VISIBLE bit remains set.
-    const BOOLEAN isVisible = !::IsIconic(m_hwnd.get()) && ::IsWindowVisible(m_hwnd.get());
+    const bool isVisible = !::IsIconic(m_hwnd.get()) && ::IsWindowVisible(m_hwnd.get());
     if (isVisible == m_bWindowVisible)
     {
         return S_OK;
