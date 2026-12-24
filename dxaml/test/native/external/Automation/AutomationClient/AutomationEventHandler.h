@@ -141,20 +141,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
         }
 
-        void Init(StructureChangeType eventType)
+        // If senderNamePrefix is set, only events whose sender has a name that starts with it are counted. The sender of
+        // ChildAdded is the new child, and the sender of all other events is the parent.
+        void Init(StructureChangeType eventType, const std::wstring& senderNamePrefix = std::wstring())
         {
             m_spEvent->Reset();
+            m_hrForHandler = S_OK;
             m_EventType = eventType;
+            m_senderNamePrefix = senderNamePrefix;
         }
 
         HRESULT STDMETHODCALLTYPE HandleStructureChangedEvent(
-            __RPC__in_opt IUIAutomationElement* /*sender*/,
+            __RPC__in_opt IUIAutomationElement* sender,
             enum StructureChangeType eventType,
             __RPC__in SAFEARRAY* runtimeId)
         {
-            m_hrForHandler = E_UNEXPECTED;
+            HRESULT hr = E_UNEXPECTED;
 
-            if (eventType == m_EventType)
+            if (eventType == m_EventType && IsCountedSender(sender))
             {
                 // According to the documentation, the runtime IDs correspond to the child elements
                 // of the provider node where the tree change occurred. This parameter is used only
@@ -163,13 +167,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 if (m_EventType != StructureChangeType::StructureChangeType_ChildRemoved
                     || runtimeId != nullptr)
                 {
-                    m_hrForHandler = S_OK;
+                    hr = S_OK;
                 }
 
+                // Only events of the expected type decide the result. Events of other types can arrive before or after
+                // the expected one.
+                m_hrForHandler = hr;
                 m_spEvent->Set();
             }
 
-            return m_hrForHandler;
+            return hr;
         }
 
         void AttachEventHandler()
@@ -200,8 +207,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
 
     private:
+        bool IsCountedSender(_In_opt_ IUIAutomationElement* sender) const
+        {
+            if (m_senderNamePrefix.empty())
+            {
+                return true;
+            }
+
+            wil::unique_bstr name;
+            return sender != nullptr
+                && SUCCEEDED(sender->get_CurrentName(&name))
+                && name
+                && std::wstring(name.get()).compare(0, m_senderNamePrefix.size(), m_senderNamePrefix) == 0;
+        }
+
         bool m_fStructureChangedEventHandlerEnabled;
         StructureChangeType m_EventType;
+        std::wstring m_senderNamePrefix;
     };
 
     // Basic Implementation of Property Changed EventHandler. This handler can handle all of the generic UIA Property change events.
