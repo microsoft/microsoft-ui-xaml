@@ -1361,6 +1361,131 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             CloseFlyout(flyout);
         }
 
+        // Scenario: a CommandBarFlyout that was shown once and is closed shares the MenuFlyout of its secondary command with the
+        //     app. The app shows the menu for a button of its own, and its Opened handler, which was attached first, releases
+        //     the last reference to the flyout.
+        // Expected: the flyout is destroyed right there, and the menu opens as usual.
+        // Failure means: CommandBarFlyout's own Opened handler, which is still called for this event, uses the destroyed
+        //     flyout. The test app then crashes.
+        [TestMethod]
+        public void VerifyMenuOpenedHandlerCanReleaseClosedFlyout()
+        {
+            VerifyMenuHandlerCanReleaseClosedFlyout(releaseInClick: false);
+        }
+
+        // Same as VerifyMenuOpenedHandlerCanReleaseClosedFlyout, but the app releases the flyout in the Click handler of the
+        // menu item.
+        [TestMethod]
+        public void VerifyMenuItemClickHandlerCanReleaseClosedFlyout()
+        {
+            VerifyMenuHandlerCanReleaseClosedFlyout(releaseInClick: true);
+        }
+
+        private void VerifyMenuHandlerCanReleaseClosedFlyout(bool releaseInClick)
+        {
+            Button target = null;
+            AppBarButton menuButton = null;
+            MenuFlyout menu = null;
+            MenuFlyoutItem item = null;
+            IntPtr flyoutReference = IntPtr.Zero;
+            int remainingReferences = -1;
+            Action releaseFlyout = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                item = new MenuFlyoutItem() { Text = "Item" };
+                menu = new MenuFlyout();
+                menu.Items.Add(item);
+
+                releaseFlyout = () =>
+                {
+                    if (flyoutReference == IntPtr.Zero)
+                    {
+                        return;
+                    }
+                    remainingReferences = global::System.Runtime.InteropServices.Marshal.Release(flyoutReference);
+                    flyoutReference = IntPtr.Zero;
+                };
+                if (releaseInClick)
+                {
+                    item.Click += (s, a) => releaseFlyout();
+                }
+                else
+                {
+                    menu.Opened += (s, a) => releaseFlyout();
+                }
+
+                menuButton = new AppBarButton() { Label = "Menu", Flyout = menu };
+                target = new Button() { Content = "Click for flyout" };
+                Content = target;
+                Content.UpdateLayout();
+            });
+
+            flyoutReference = ShowAndCloseNewFlyout(menuButton, target);
+            try
+            {
+                WaitUntilOnlyReference(flyoutReference);
+
+                ShowFlyout(menu, target, FlyoutShowMode.Standard);
+                if (releaseInClick)
+                {
+                    RunOnUIThread.Execute(() => InvokeMenuItem(item));
+                    IdleSynchronizer.Wait();
+                }
+
+                Verify.AreEqual(0, remainingReferences, "The app's handler released the last reference to the flyout.");
+                EnsureFlyoutIsClosed(menu);
+            }
+            finally
+            {
+                // Does nothing unless the test failed before its handler was called.
+                RunOnUIThread.Execute(releaseFlyout);
+            }
+        }
+
+        // Returns a reference to the native flyout. The managed wrapper stays behind in this method, so that it can be collected.
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private IntPtr ShowAndCloseNewFlyout(AppBarButton secondaryCommand, FrameworkElement target)
+        {
+            CommandBarFlyout flyout = null;
+            IntPtr reference = IntPtr.Zero;
+
+            RunOnUIThread.Execute(() =>
+            {
+                flyout = new CommandBarFlyout() { Placement = FlyoutPlacementMode.Right };
+                flyout.PrimaryCommands.Add(new AppBarButton() { Icon = new SymbolIcon(Symbol.Cut) });
+                flyout.SecondaryCommands.Add(secondaryCommand);
+            });
+            ShowFlyout(flyout, target, FlyoutShowMode.Standard);
+            CloseFlyout(flyout);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var iidIUnknown = new Guid("00000000-0000-0000-C000-000000000046");
+                int hr = ((WinRT.IWinRTObject)flyout).NativeObject.TryAs(iidIUnknown, out reference);
+                Verify.AreEqual(0, hr, "IUnknown of the flyout");
+            });
+            return reference;
+        }
+
+        // Collects garbage until nothing but the given reference keeps the native object alive.
+        private static void WaitUntilOnlyReference(IntPtr reference)
+        {
+            int references = 0;
+            for (int attempt = 0; attempt < 20 && references != 1; attempt++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    global::System.Runtime.InteropServices.Marshal.AddRef(reference);
+                    references = global::System.Runtime.InteropServices.Marshal.Release(reference);
+                });
+            }
+            Verify.AreEqual(1, references, "Precondition: only the test holds the flyout.");
+        }
+
         private static ControlTemplate CreateTemplateWithFixedOverflowSize(double width, double height)
         {
             return (ControlTemplate)XamlReader.Load(string.Format(CultureInfo.InvariantCulture,
