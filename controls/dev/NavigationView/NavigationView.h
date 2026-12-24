@@ -154,7 +154,13 @@ private:
     void ShowHideChildrenItemsRepeater(const winrt::NavigationViewItem& nvi);
     winrt::NavigationViewItem FindLowestLevelContainerToDisplaySelectionIndicator();
     void UpdateIsChildSelectedForIndexPath(const winrt::IndexPath& ip, bool isChildSelected);
-    void UpdateIsChildSelectedForPreparedContainer(const winrt::NavigationViewItem& nvi);
+    struct PreparedContainerSelectionState
+    {
+        bool isSelected{ false };
+        bool isChildSelected{ false };
+    };
+    PreparedContainerSelectionState ComputePreparedContainerSelectionState(const winrt::NavigationViewItem& nvi, const winrt::ItemsRepeater& ir, int preparedIndex, bool checkSelectedItem = true);
+    void SyncIsSelectedAfterPhasing(const winrt::NavigationViewItem& nvi);
     bool IsContainerInMenuItemsTree(const winrt::NavigationViewItemBase& nvib);
     void UpdateIsChildSelected(const winrt::IndexPath& prevIP, const winrt::IndexPath& nextIP);
     void RaiseExpandingEvent(const winrt::NavigationViewItemBase& container);

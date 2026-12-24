@@ -19,10 +19,12 @@ namespace TextCoverageTestHelpers {
         return reinterpret_cast<uintptr_t>(identity.Get());
     }
 
-    // Keyboard and pointer focus checks need the test window in the foreground.
+    // Keyboard and pointer focus checks need the test window in the foreground. IsFocusedWindow alone always reports true
+    // when hosted in WPF (XamlIslandRoot), so the foreground window is checked as well.
     inline void EnsureForegroundWindow()
     {
-        if (!test_infra::TestServices::Utilities->IsOneCore && !test_infra::TestServices::WindowHelper->IsFocusedWindow)
+        if (!test_infra::TestServices::Utilities->IsOneCore
+            && (!test_infra::TestServices::WindowHelper->IsForegroundWindow || !test_infra::TestServices::WindowHelper->IsFocusedWindow))
         {
             test_infra::TestServices::WindowHelper->RestoreForegroundWindow();
             test_infra::TestServices::WindowHelper->WaitForIdle();

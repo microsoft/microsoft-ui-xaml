@@ -28,6 +28,15 @@
   <PropertyGroup>
     <PackageCertificateKeyFile>$(ProjectRoot)\build\WinUITest.pfx</PackageCertificateKeyFile>
     <AppxPackageDir>$(ArtifactsBinDir)Samples\</AppxPackageDir>
+    <!--
+      eng\configuration.props sets DebugType=Full (legacy Windows PDBs) globally.
+      When .NET 10 ILLink trims an assembly with a legacy Windows PDB, Mono.Cecil invokes
+      NativePdbWriter -> COM ISymUnmanagedWriter2.Close(), which intermittently crashes
+      with 0xC0000005 / 0xC0000374 on Windows Server 2025 containers. Use portable PDBs
+      for SDK-style managed sample projects so ILLink uses the managed PortablePdbWriter
+      (matching MUXControlsTestApp and src\projection\private\Microsoft.WinUI.csproj).
+    -->
+    <DebugType Condition="'$(UsingMicrosoftNETSdk)' == 'true'">portable</DebugType>
   </PropertyGroup>
 
   <!--

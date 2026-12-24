@@ -45,6 +45,7 @@ public:
 
     void MoveAllItemsToPrimaryList();
     std::vector<int> ConvertPrimaryIndexToIndex(std::vector<int> const& indexesInPrimary);
+    int ConvertIndexToOriginalIndex(int index, NavigationViewSplitVectorID vectorID);
     int ConvertOriginalIndexToIndex(int originalIndex);
     void MoveItemsOutOfPrimaryList(std::vector<int> const& indexes);
     void MoveItemsToPrimaryList(std::vector<int> const& indexes);

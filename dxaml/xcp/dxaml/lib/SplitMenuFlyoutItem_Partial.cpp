@@ -407,7 +407,10 @@ SplitMenuFlyoutItem::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* args)
     // Similar to MenuFlyoutSubItem, we want to allow MenuHelper
     // to process the event even when external navigation takes place.
     IFC(m_menuHelper->OnKeyDown(args));
-    IFC(args->put_Handled(!!shouldHandleEvent));
+    if (shouldHandleEvent)
+    {
+        IFC(args->put_Handled(TRUE));
+    }
 
 Cleanup:
     RRETURN(hr);

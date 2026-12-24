@@ -15,6 +15,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Markup;
@@ -4762,6 +4763,147 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() => navView.SelectedItem = null);
                 IdleSynchronizer.Wait();
                 Verify.IsFalse(ItemHasSelectionIndicator(navView, "Parent"), "Parent indicator should hide when selection is subsequently cleared.");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a selection made from an indicator's Opacity callback, as the selection animation starts or ends, keeps the only visible selection indicator.")]
+        public void VerifyIndicatorOpacityCallbackSelectionSurvivesSelectionAnimation()
+        {
+            if (!new UISettings().AnimationsEnabled)
+            {
+                Log.Result(TestResult.Skipped, "Selection indicator animations must be enabled to exercise their callbacks.");
+                return;
+            }
+
+            foreach (var (fromIncoming, clearsSelection) in new[] { (true, false), (true, true), (false, false), (false, true) })
+            {
+                Log.Comment($"FromIncoming={fromIncoming}, ClearsSelection={clearsSelection}");
+                var items = new ObservableCollection<Category> { NewCategory("First"), NewCategory("Second"), NewCategory("Third") };
+                var navView = SetupDataBoundNavigationView(items);
+                var redirectedItem = clearsSelection ? null : items[2];
+                Rectangle firstIndicator = null;
+                Rectangle secondIndicator = null;
+                Visual firstVisual = null;
+                Visual secondVisual = null;
+                bool redirected = false;
+
+                RunOnUIThread.Execute(() => navView.SelectedItem = items[0]);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    firstIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(navView.ContainerFromMenuItem(items[0]), "SelectionIndicator");
+                    secondIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(navView.ContainerFromMenuItem(items[1]), "SelectionIndicator");
+                    firstVisual = ElementCompositionPreview.GetElementVisual(firstIndicator);
+                    secondVisual = ElementCompositionPreview.GetElementVisual(secondIndicator);
+
+                    // The incoming indicator is lit when the animation starts, and the outgoing one is hidden when it ends.
+                    var indicator = fromIncoming ? secondIndicator : firstIndicator;
+                    indicator.RegisterPropertyChangedCallback(UIElement.OpacityProperty, (sender, dp) =>
+                    {
+                        if (!redirected && indicator.Opacity == (fromIncoming ? 1.0 : 0.0))
+                        {
+                            redirected = true;
+                            navView.SelectedItem = redirectedItem;
+                        }
+                    });
+                    navView.SelectedItem = items[1];
+                });
+
+                WaitForNoSelectionIndicator(navView, "First", "The first item should lose its selection indicator.");
+                WaitForNoSelectionIndicator(navView, "Second", "The item selected before the redirect should not keep its selection indicator.");
+                Verify.AreEqual(!clearsSelection, ItemHasSelectionIndicator(navView, "Third"), "Only the redirected selection should show an indicator.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(redirected, "The indicator's Opacity callback should have run.");
+                    Verify.AreEqual(redirectedItem, navView.SelectedItem);
+                    // XAML and the animation share the composition visual, so a leftover value there is visible even when UIElement.Opacity is 0.
+                    Verify.AreEqual(0.0f, firstVisual.Opacity);
+                    Verify.AreEqual(0.0f, secondVisual.Opacity);
+
+                    navView.SelectedItem = null;
+                });
+                IdleSynchronizer.Wait();
+                Verify.IsFalse(ItemHasSelectionIndicator(navView, "Third"), "The redirected item's indicator should still be tracked and hide with the selection.");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a selection indicator stays lit when the selection changes during its animation and the new selection shows the same indicator.")]
+        public void VerifySharedSelectionIndicatorStaysLitDuringAnimation()
+        {
+            if (!new UISettings().AnimationsEnabled)
+            {
+                Log.Result(TestResult.Skipped, "Selection indicator animations must be enabled to change the selection during one.");
+                return;
+            }
+
+            // A collapsed parent shows the indicator for itself and for its children.
+            foreach (var (selectsParent, fromOpacityCallback) in new[] { (false, false), (true, false), (false, true), (true, true) })
+            {
+                Log.Comment($"SelectsParent={selectsParent}, FromOpacityCallback={fromOpacityCallback}");
+                var navView = SetupNavigationView(NavigationViewPaneDisplayMode.Left);
+                NavigationViewItem parent = null;
+                NavigationViewItem other = null;
+                Rectangle parentIndicator = null;
+                bool changedAgain = false;
+                bool wasHidden = false;
+                var animationEnded = new ManualResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    parent = (NavigationViewItem)navView.MenuItems[0];
+                    parent.MenuItems.Add(new NavigationViewItem { Content = "First child" });
+                    parent.MenuItems.Add(new NavigationViewItem { Content = "Second child" });
+                    other = (NavigationViewItem)navView.MenuItems[1];
+                    navView.SelectedItem = other;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    void ChangeSelectionAgain()
+                    {
+                        changedAgain = true;
+                        navView.SelectedItem = selectsParent ? parent : parent.MenuItems[1];
+                    }
+
+                    parentIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(parent, "SelectionIndicator");
+                    parentIndicator.RegisterPropertyChangedCallback(UIElement.OpacityProperty, (sender, dp) =>
+                    {
+                        wasHidden |= changedAgain && parentIndicator.Opacity == 0.0;
+                        if (fromOpacityCallback && !changedAgain && parentIndicator.Opacity == 1.0)
+                        {
+                            ChangeSelectionAgain();
+                        }
+                    });
+
+                    var otherIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(other, "SelectionIndicator");
+                    otherIndicator.RegisterPropertyChangedCallback(UIElement.OpacityProperty, (sender, dp) =>
+                    {
+                        if (otherIndicator.Opacity == 0.0)
+                        {
+                            animationEnded.Set();
+                        }
+                    });
+
+                    navView.SelectedItem = parent.MenuItems[0];
+                    Verify.AreEqual(1.0, otherIndicator.Opacity, "The previous indicator stays lit while the animation runs.");
+                    if (!fromOpacityCallback)
+                    {
+                        ChangeSelectionAgain();
+                    }
+                });
+
+                Verify.IsTrue(animationEnded.WaitOne(TimeSpan.FromSeconds(5)), "The previous indicator should be hidden when the animation ends.");
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(changedAgain, "The selection should have changed during the animation.");
+                    Verify.IsFalse(wasHidden, "The parent's indicator should stay lit while the selection moves on.");
+                    Verify.AreEqual(1.0, parentIndicator.Opacity);
+                });
             }
         }
 
@@ -9608,17 +9750,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             WaitForSelectionIndicatorAnimation();
             CheckCollapsedDataBoundParent(navView, topLevelItems, parentCategory, childCategory, "Left, collapsed parent of selected child", failures);
 
-            var isFirstSwitchToTop = true;
             foreach (var mode in new[] { NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left })
             {
                 RunOnUIThread.Execute(() => navView.PaneDisplayMode = mode);
                 WaitForSelectionIndicatorAnimation();
-                // Known gap (pre-existing, verified on main 866ba81a1 + this test): on the first switch to Top after a data-bound child of a collapsed parent
-                // is selected, no pill is shown until the next switch or selection. See the "Known gap" notes in the #9812 PR
-                // (https://github.com/microsoft/microsoft-ui-xaml/pull/12328). IsChildSelected and the hidden child are still checked.
-                var checkPill = !(mode == NavigationViewPaneDisplayMode.Top && isFirstSwitchToTop);
-                isFirstSwitchToTop &= mode != NavigationViewPaneDisplayMode.Top;
-                CheckCollapsedDataBoundParent(navView, topLevelItems, parentCategory, childCategory, $"after switching to {mode}", failures, checkPill);
+                CheckCollapsedDataBoundParent(navView, topLevelItems, parentCategory, childCategory, $"after switching to {mode}", failures);
             }
 
             foreach (var failure in failures)
@@ -9627,6 +9763,428 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
 
             Verify.AreEqual(0, failures.Count, "A collapsed data-bound parent should keep showing the selection indicator for its selected child");
+        }
+
+        [TestMethod]
+        public void VerifyDataBoundSelectedItemIsPreservedAcrossPaneDisplayModeSwitches()
+        {
+            var failures = new List<string>();
+            NavigationView navView = null;
+            ObservableCollection<Category> categories = null;
+            var allItems = new List<object>();
+            var loadedEvent = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                categories = new ObservableCollection<Category> {
+                    new Category("Menu 0", "Menu0", "Icon", null, true),
+                    new Category("Menu 1", "Menu1", "Icon", null, true),
+                    new Category("Menu 2", "Menu2", "Icon", null, true),
+                    new Category("Menu 3", "Menu3", "Icon", null, true)
+                };
+                allItems.AddRange(categories);
+
+                navView = new NavigationView {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+                    IsSettingsVisible = false,
+                    Width = 800,
+                    Height = 460,
+                    Content = new Grid { Height = 600 },
+                    MenuItemsSource = categories,
+                    MenuItemTemplate = (DataTemplate)XamlReader.Load(@"
+<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+  <NavigationViewItem Content='{Binding Content}'/>
+</DataTemplate>")
+                };
+                navView.Loaded += (sender, args) => loadedEvent.Set();
+                Content = navView;
+            });
+
+            loadedEvent.WaitOne();
+            WaitForSelectionIndicatorAnimation();
+
+            RunOnUIThread.Execute(() => navView.SelectedItem = categories[1]);
+            WaitForSelectionIndicatorAnimation();
+
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left })
+            {
+                RunOnUIThread.Execute(() => navView.PaneDisplayMode = mode);
+                WaitForSelectionIndicatorAnimation();
+                CheckSelectionIndicator(navView, allItems, categories[1], $"selected item after switching to {mode}", failures);
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (var item in categories)
+                    {
+                        var container = navView.ContainerFromMenuItem(item) as NavigationViewItem;
+                        bool expectedSelected = ReferenceEquals(item, categories[1]);
+                        if (container == null || container.IsSelected != expectedSelected)
+                        {
+                            failures.Add($"mode={mode}: {item.Content}.IsSelected={container?.IsSelected}, expected {expectedSelected}");
+                        }
+                    }
+                });
+            }
+
+            // Clearing SelectedItem and switching modes must not leave stale IsSelected on recycled containers.
+            RunOnUIThread.Execute(() => navView.SelectedItem = null);
+            WaitForSelectionIndicatorAnimation();
+            RunOnUIThread.Execute(() => navView.PaneDisplayMode = NavigationViewPaneDisplayMode.Top);
+            WaitForSelectionIndicatorAnimation();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(navView.SelectedItem, "SelectedItem remains null after switching to Top");
+                foreach (var item in categories)
+                {
+                    if (navView.ContainerFromMenuItem(item) is NavigationViewItem container && container.IsSelected)
+                    {
+                        failures.Add($"cleared selection in Top: {item.Content} retained stale IsSelected=True");
+                    }
+                }
+            });
+
+            // Explicit TwoWay {Binding} on IsSelected must survive mode switches without mutating the selected item's VM flag.
+            var boundLoadedEvent = new ManualResetEvent(false);
+            ObservableCollection<Category> boundCategories = null;
+            NavigationView boundNavView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                boundCategories = new ObservableCollection<Category> {
+                    new Category("Bound 0", "B0", "Icon", null, false),
+                    new Category("Bound 1", "B1", "Icon", null, false)
+                };
+                boundNavView = new NavigationView {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+                    IsSettingsVisible = false,
+                    Width = 800,
+                    Height = 460,
+                    Content = new Grid { Height = 600 },
+                    MenuItemsSource = boundCategories,
+                    MenuItemTemplate = (DataTemplate)XamlReader.Load(@"
+<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+  <NavigationViewItem Content='{Binding Content}' IsSelected='{Binding SelectsOnInvoked, Mode=TwoWay}'/>
+</DataTemplate>")
+                };
+                boundNavView.Loaded += (sender, args) => boundLoadedEvent.Set();
+                Content = boundNavView;
+            });
+
+            boundLoadedEvent.WaitOne();
+            WaitForSelectionIndicatorAnimation();
+
+            RunOnUIThread.Execute(() => boundNavView.SelectedItem = boundCategories[1]);
+            WaitForSelectionIndicatorAnimation();
+
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left })
+            {
+                RunOnUIThread.Execute(() => boundNavView.PaneDisplayMode = mode);
+                WaitForSelectionIndicatorAnimation();
+                RunOnUIThread.Execute(() =>
+                {
+                    var selectedContainer = boundNavView.ContainerFromMenuItem(boundCategories[1]) as NavigationViewItem;
+                    if (selectedContainer == null || selectedContainer.GetBindingExpression(NavigationViewItemBase.IsSelectedProperty) == null)
+                    {
+                        failures.Add($"TwoWay mode={mode}: IsSelected BindingExpression was lost");
+                    }
+                    if (!boundCategories[1].SelectsOnInvoked)
+                    {
+                        failures.Add($"TwoWay mode={mode}: selected item VM flag was clobbered");
+                    }
+                });
+            }
+
+            // Boxed value-type source (List<int>) must keep IsSelected == true across Left -> LeftCompact -> Top switches.
+            var intLoadedEvent = new ManualResetEvent(false);
+            NavigationView intNavView = null;
+            var intItems = new List<int> { 42 };
+            RunOnUIThread.Execute(() =>
+            {
+                intNavView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+                    IsSettingsVisible = false,
+                    Width = 800,
+                    Height = 460,
+                    MenuItemsSource = intItems
+                };
+                intNavView.Loaded += (sender, args) => intLoadedEvent.Set();
+                Content = intNavView;
+            });
+            intLoadedEvent.WaitOne();
+            WaitForSelectionIndicatorAnimation();
+
+            RunOnUIThread.Execute(() => intNavView.SelectedItem = 42);
+            WaitForSelectionIndicatorAnimation();
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.LeftCompact, NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left })
+            {
+                RunOnUIThread.Execute(() => intNavView.PaneDisplayMode = mode);
+                WaitForSelectionIndicatorAnimation();
+                RunOnUIThread.Execute(() =>
+                {
+                    var container = intNavView.ContainerFromMenuItem(42) as NavigationViewItem;
+                    if (container == null || !container.IsSelected)
+                    {
+                        failures.Add($"List<int> mode={mode}: boxed int container lost IsSelected");
+                    }
+                });
+            }
+
+            // Duplicate object reference in Top mode: only the selected occurrence (index 0) must get IsSelected == true.
+            var dupLoadedEvent = new ManualResetEvent(false);
+            NavigationView dupNavView = null;
+            Category sharedCat = null;
+            RunOnUIThread.Execute(() =>
+            {
+                sharedCat = new Category("Shared", "S", "Icon", null, true);
+                var dupSource = new ObservableCollection<Category>
+                {
+                    sharedCat,
+                    new Category("Other", "O", "Icon", null, true),
+                    sharedCat
+                };
+                dupNavView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+                    IsSettingsVisible = false,
+                    Width = 800,
+                    Height = 460,
+                    MenuItemsSource = dupSource,
+                    MenuItemTemplate = (DataTemplate)XamlReader.Load(@"
+<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+  <NavigationViewItem Content='{Binding Content}'/>
+</DataTemplate>")
+                };
+                dupNavView.Loaded += (sender, args) => dupLoadedEvent.Set();
+                Content = dupNavView;
+            });
+            dupLoadedEvent.WaitOne();
+            WaitForSelectionIndicatorAnimation();
+
+            RunOnUIThread.Execute(() => dupNavView.SelectedItem = sharedCat);
+            WaitForSelectionIndicatorAnimation();
+            RunOnUIThread.Execute(() => dupNavView.PaneDisplayMode = NavigationViewPaneDisplayMode.Top);
+            WaitForSelectionIndicatorAnimation();
+            RunOnUIThread.Execute(() =>
+            {
+                var primaryRepeater = VisualTreeUtils.FindVisualChildByName(dupNavView, "TopNavMenuItemsHost") as ItemsRepeater;
+                Verify.IsNotNull(primaryRepeater);
+                var first = primaryRepeater.TryGetElement(0) as NavigationViewItem;
+                var third = primaryRepeater.TryGetElement(2) as NavigationViewItem;
+                if (first == null || !first.IsSelected)
+                {
+                    failures.Add("Duplicate Top mode: occurrence 0 must be IsSelected=True");
+                }
+                if (third == null || third.IsSelected)
+                {
+                    failures.Add("Duplicate Top mode: occurrence 2 must remain IsSelected=False");
+                }
+            });
+
+            foreach (var failure in failures)
+            {
+                Log.Error(failure);
+            }
+
+            Verify.AreEqual(0, failures.Count, "Data-bound IsSelected state and explicit bindings should stay accurate across PaneDisplayMode switches");
+        }
+
+        private NavigationView SetupCompiledTemplateNavigationView(string templateKey, ObservableCollection<CompiledTemplateItem> items)
+        {
+            return SetupCompiledTemplateNavigationViews(templateKey, items)[0];
+        }
+
+        private NavigationView[] SetupCompiledTemplateNavigationViews(string templateKey, params ObservableCollection<CompiledTemplateItem>[] itemsSources)
+        {
+            NavigationView[] navViews = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var page = new MUXControlsTestApp.NavigationViewCompiledTemplatesPage();
+                var panel = new StackPanel { Orientation = Orientation.Horizontal };
+                navViews = Array.ConvertAll(itemsSources, items => new NavigationView {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+                    IsSettingsVisible = false,
+                    Width = 800.0 / itemsSources.Length,
+                    Height = 460,
+                    Content = new Grid { Height = 600 },
+                    MenuItemsSource = items,
+                    MenuItemTemplate = (DataTemplate)page.Resources[templateKey]
+                });
+                foreach (var navView in navViews)
+                {
+                    panel.Children.Add(navView);
+                }
+                page.Content = panel;
+                Content = page;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            return navViews;
+        }
+
+        [TestMethod]
+        public void VerifyCollapsedCompiledTemplateParentShowsSelectionIndicatorInReusedChildContainer()
+        {
+            // #12411 with the {x:Bind} template from the issue, with and without x:Phase. The inserted item reuses the parent's container.
+            // That releases the container of the selected child, which still has IsSelected=true, and the parent reuses it. With x:Phase
+            // the container is released in a later phase, so the parent reuses it two switches later.
+            foreach (var templateKey in new[] { "UnboundIsSelectedTemplate", "PhasedUnboundIsSelectedTemplate" })
+            {
+                var childItem = new CompiledTemplateItem("Child");
+                var parentItem = new CompiledTemplateItem("Parent", childItem);
+                var insertedItem = new CompiledTemplateItem("Inserted");
+                var items = new ObservableCollection<CompiledTemplateItem> { parentItem };
+                var navView = SetupCompiledTemplateNavigationView(templateKey, items);
+                var failures = new List<string>();
+                NavigationViewItem childContainer = null;
+                bool isChildContainerReused = false;
+
+                RunOnUIThread.Execute(() => ((NavigationViewItem)navView.ContainerFromMenuItem(parentItem)).IsExpanded = true);
+                WaitForSelectionIndicatorAnimation();
+                RunOnUIThread.Execute(() =>
+                {
+                    navView.SelectedItem = childItem;
+                    childContainer = navView.ContainerFromMenuItem(childItem) as NavigationViewItem;
+                });
+                WaitForSelectionIndicatorAnimation();
+                RunOnUIThread.Execute(() => ((NavigationViewItem)navView.ContainerFromMenuItem(parentItem)).IsExpanded = false);
+                WaitForSelectionIndicatorAnimation();
+
+                foreach (var mode in new[] { NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top })
+                {
+                    var step = $"{templateKey}, after the switch to {mode}";
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (!items.Contains(insertedItem))
+                        {
+                            items.Insert(0, insertedItem);
+                        }
+                        navView.PaneDisplayMode = mode;
+                    });
+                    WaitForSelectionIndicatorAnimation();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var parentContainer = navView.ContainerFromMenuItem(parentItem) as NavigationViewItem;
+                        Verify.IsNotNull(parentContainer, $"{step}: Precondition: the parent is realized.");
+                        Verify.AreEqual(false, parentContainer?.IsSelected, $"{step}: The parent should not keep IsSelected from the child.");
+                        Verify.AreEqual(true, parentContainer?.IsChildSelected, $"{step}: The parent has the selected child.");
+                        isChildContainerReused |= parentContainer == childContainer;
+                    });
+                    CheckSelectionIndicator(navView, new List<object> { insertedItem, parentItem }, childItem, step, failures, parentItem);
+                }
+
+                foreach (var failure in failures)
+                {
+                    Log.Error(failure);
+                }
+
+                Verify.IsTrue(isChildContainerReused, $"{templateKey}: Precondition: the parent reuses the child's container.");
+                Verify.AreEqual(0, failures.Count, $"{templateKey}: The collapsed parent should show the selection indicator for its selected child");
+            }
+        }
+
+        [TestMethod]
+        public void VerifyReusedCompiledTemplateContainerKeepsIsSelectedOnlyIfBound()
+        {
+            // A removed selected item leaves IsSelected=true on its container, and the next item reuses that container. If the template
+            // doesn't bind IsSelected, the old value must go. If it binds it TwoWay, the new item's value must win, also when it is
+            // equal to the old one or when x:Phase sets it only after the container is prepared, and neither item may be written to.
+            // The same goes for a TwoWay {Binding} that the app adds between two phases, for example in a Loaded handler.
+            foreach (var (templateKey, newItemIsSelected, bindInCode) in new[] {
+                ("UnboundIsSelectedTemplate", false, false),
+                ("PhasedUnboundIsSelectedTemplate", false, false),
+                ("PhasedUnboundIsSelectedTemplate", true, true),
+                ("TwoWayIsSelectedTemplate", true, false),
+                ("TwoWayIsSelectedTemplate", false, false),
+                ("PhasedTwoWayIsSelectedTemplate", true, false) })
+            {
+                var step = $"{templateKey}, new item IsSelected={newItemIsSelected}, bindInCode={bindInCode}";
+                var isBound = !templateKey.Contains("Unbound");
+                var removedItem = new CompiledTemplateItem("Removed");
+                var newItem = new CompiledTemplateItem("New") { IsSelected = newItemIsSelected };
+                var items = new ObservableCollection<CompiledTemplateItem> { new CompiledTemplateItem("Other"), removedItem };
+                var navView = SetupCompiledTemplateNavigationView(templateKey, items);
+                NavigationViewItem container = null;
+                int itemWrites = 0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    navView.SelectedItem = removedItem;
+                    container = navView.ContainerFromMenuItem(removedItem) as NavigationViewItem;
+                    Verify.AreEqual(isBound, removedItem.IsSelected, $"{step}: Precondition: only the TwoWay binding updates the selected item.");
+                    removedItem.PropertyChanged += (sender, args) => itemWrites++;
+                    newItem.PropertyChanged += (sender, args) => itemWrites++;
+
+                    items.RemoveAt(1);
+                    items.Add(newItem);
+                    Verify.IsNull(navView.SelectedItem, $"{step}: Precondition: removing the selected item clears the selection.");
+
+                    if (bindInCode)
+                    {
+                        Content.UpdateLayout();
+                        container.SetBinding(NavigationViewItemBase.IsSelectedProperty,
+                            new Binding { Source = newItem, Path = new PropertyPath("IsSelected"), Mode = BindingMode.TwoWay });
+                    }
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNotNull(container, $"{step}: Precondition: the removed item was realized.");
+                    Verify.AreEqual(container, navView.ContainerFromMenuItem(newItem), $"{step}: Precondition: the new item reuses the container.");
+                    Verify.AreEqual(newItemIsSelected, container?.IsSelected, $"{step}: IsSelected of the reused container.");
+                    Verify.AreEqual(0, itemWrites, $"{step}: No item's IsSelected should be changed.");
+                });
+            }
+        }
+
+        [TestMethod]
+        public void VerifyPhasedContainerReusedByOtherNavigationViewKeepsIsSelected()
+        {
+            // Two NavigationViews with the same template also share its recycled containers. The first one prepares a container that still
+            // has IsSelected=true from a removed item, and will reset it after the phases. Before that, the second one reuses the container
+            // for its selected item. IsSelected is right for that item, so it must stay.
+            var removedItem = new CompiledTemplateItem("Removed");
+            var newItem = new CompiledTemplateItem("New");
+            var selectedItem = new CompiledTemplateItem("Selected");
+            var items = new ObservableCollection<CompiledTemplateItem> { new CompiledTemplateItem("Other"), removedItem };
+            var otherItems = new ObservableCollection<CompiledTemplateItem> { selectedItem };
+            var navViews = SetupCompiledTemplateNavigationViews("PhasedUnboundIsSelectedTemplate", items, otherItems);
+            NavigationViewItem container = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                navViews[0].SelectedItem = removedItem;
+                navViews[1].SelectedItem = selectedItem;
+            });
+            // The first switch to Top loads the repeater there, which sets IsSelected again. The switch below must not do that.
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left })
+            {
+                RunOnUIThread.Execute(() => navViews[1].PaneDisplayMode = mode);
+                WaitForSelectionIndicatorAnimation();
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                container = navViews[0].ContainerFromMenuItem(removedItem) as NavigationViewItem;
+                items.RemoveAt(1);
+                items.Add(newItem);
+                Content.UpdateLayout();
+                Verify.IsNotNull(container, "Precondition: the removed item was realized.");
+                Verify.AreEqual(container, navViews[0].ContainerFromMenuItem(newItem), "Precondition: the new item reuses the container.");
+
+                // The container that is recycled first is reused first. The switch lets the second NavigationView get a new container.
+                items.RemoveAt(1);
+                navViews[1].PaneDisplayMode = NavigationViewPaneDisplayMode.Top;
+                Content.UpdateLayout();
+                Verify.AreEqual(container, navViews[1].ContainerFromMenuItem(selectedItem), "Precondition: the other NavigationView reuses the container.");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(true, container?.IsSelected, "The container of the selected item should stay selected.");
+                Verify.AreEqual(selectedItem, navViews[1].SelectedItem, "The second NavigationView should keep its selected item.");
+            });
         }
 
         [TestMethod]
@@ -10489,19 +11047,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.AreEqual(0, failures.Count, "Only the selected item should show the selection indicator");
         }
 
-        private static void CheckCollapsedDataBoundParent(NavigationView navView, List<object> topLevelItems, object parentItem, object childItem, string step, List<string> failures, bool checkPill = true)
+        private static void CheckCollapsedDataBoundParent(NavigationView navView, List<object> topLevelItems, object parentItem, object childItem, string step, List<string> failures)
         {
-            if (checkPill)
-            {
-                CheckSelectionIndicator(navView, topLevelItems, childItem, step, failures, parentItem);
-            }
+            CheckSelectionIndicator(navView, topLevelItems, childItem, step, failures, parentItem);
             RunOnUIThread.Execute(() =>
             {
                 foreach (var item in topLevelItems)
                 {
-                    if (navView.ContainerFromMenuItem(item) is NavigationViewItem container && container.IsChildSelected != (item == parentItem))
+                    if (navView.ContainerFromMenuItem(item) is NavigationViewItem container)
                     {
-                        failures.Add($"{step}: container for {((Category)item).Content} has IsChildSelected={container.IsChildSelected}");
+                        if (container.IsChildSelected != (item == parentItem))
+                        {
+                            failures.Add($"{step}: container for {((Category)item).Content} has IsChildSelected={container.IsChildSelected}");
+                        }
+                        if (container.IsSelected)
+                        {
+                            failures.Add($"{step}: container for {((Category)item).Content} has stale IsSelected=True while a child is selected");
+                        }
                     }
                 }
             });
@@ -11096,6 +11658,78 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyPreparedContainerMatchesSelectionRedirectedByItemsSourceReads()
+        {
+            // Preparing C's container reads the selected item through the app's collection. The first read selects C and the next
+            // read selects B, so C must not end up selected from a result that a read made outdated.
+            var itemA = NewCategory("A");
+            var itemB = NewCategory("B");
+            var itemC = NewCategory("C");
+            var items = new GetAtHookCollection { itemA, itemB };
+            NavigationView navView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView = new NavigationView {
+                    // In Top the repeater reads its own list, so the hook runs when the SelectionModel reads the selected item.
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    Width = 800,
+                    Height = 460,
+                    MenuItemsSource = items,
+                    // Without a SelectionIndicator no selection animation starts from inside the measure pass.
+                    MenuItemTemplate = (DataTemplate)XamlReader.Load(@"
+<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+  <NavigationViewItem Content='{Binding Content}'>
+    <NavigationViewItem.Template>
+      <ControlTemplate TargetType='NavigationViewItem'>
+        <ContentPresenter/>
+      </ControlTemplate>
+    </NavigationViewItem.Template>
+  </NavigationViewItem>
+</DataTemplate>")
+                };
+                Content = navView;
+                Content.UpdateLayout();
+                navView.SelectedItem = itemA;
+            });
+            DrainLowPriorityDispatcherWork(navView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                int redirects = 0;
+                void RedirectOncePrepared()
+                {
+                    if (redirects < 2 && navView.ContainerFromMenuItem(itemC) != null)
+                    {
+                        redirects++;
+                        navView.SelectedItem = redirects == 1 ? itemC : itemB;
+                    }
+                    items.GetAtHook = RedirectOncePrepared;
+                }
+
+                items.Add(itemC);
+                items.GetAtHook = RedirectOncePrepared;
+                navView.UpdateLayout();
+                items.GetAtHook = null;
+
+                Verify.IsTrue(redirects > 0, "Precondition: a read made while preparing C's container changed the selection.");
+                foreach (var item in items)
+                {
+                    var container = navView.ContainerFromMenuItem(item) as NavigationViewItem;
+                    Verify.AreEqual(item == navView.SelectedItem, container?.IsSelected, $"IsSelected of {item.Content}, SelectedItem is {(navView.SelectedItem as Category)?.Content}.");
+                }
+
+                // The container's IsSelected handler must be attached in any case.
+                if (navView.ContainerFromMenuItem(itemC) is NavigationViewItem containerC)
+                {
+                    containerC.IsSelected = !containerC.IsSelected;
+                    Verify.AreEqual(containerC.IsSelected ? itemC : null, navView.SelectedItem, "Changing C's IsSelected should update SelectedItem.");
+                }
+            });
+        }
+
+        [TestMethod]
         public void VerifySelectingBoxedValueItemFromTopOverflowKeepsSelection()
         {
             // A C# List<int> item is a new boxed object on every read. Selecting one from the Top overflow sets SelectedItem
@@ -11404,6 +12038,83 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Verify.IsFalse(ItemHasSelectionIndicator(navView, content), $"No selection indicator should be lit on {content} after toggling the parent.");
             }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that realizing a selected child container after Low-priority SelectionChanged fallback has already completed moves the selection indicator to the child without raising a duplicate SelectionChanged event.")]
+        public void VerifyExpandingCollapsedParentAfterDeferredSelectionMovesIndicatorToChild()
+        {
+            var (navView, parentItem, childItem, _) = SetupDataBoundHierarchyNavigationView();
+            NavigationViewItem parentContainer = null;
+            int selectionChangedCount = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                parentContainer = (NavigationViewItem)navView.ContainerFromMenuItem(parentItem);
+                Verify.IsNotNull(parentContainer);
+                Verify.IsFalse(parentContainer.IsExpanded, "Precondition: parent starts collapsed.");
+                Verify.IsNull(navView.ContainerFromMenuItem(childItem), "Precondition: child starts unrealized.");
+
+                navView.SelectionChanged += (sender, args) => selectionChangedCount++;
+                navView.SelectedItem = childItem;
+                Verify.AreEqual(0, selectionChangedCount, "Selecting an unrealized collapsed child should defer SelectionChanged.");
+            });
+            // Let the Low-priority deferred SelectionChanged fallback complete while the parent is collapsed.
+            DrainLowPriorityDispatcherWork(navView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(childItem, navView.SelectedItem);
+                Verify.AreEqual(1, selectionChangedCount, "Deferred SelectionChanged should fire once for the collapsed child.");
+            });
+            Verify.IsTrue(ItemHasSelectionIndicator(navView, "Parent"), "Selection indicator should be on the collapsed parent after deferred fallback.");
+
+            // Expand and collapse once so StackLayout's ElementManager tracks the child container, then wait for the
+            // child's indicator to clear while collapsed before resetting MenuItemsSource so a recycled container
+            // cannot carry an already-lit indicator into the final expansion.
+            RunOnUIThread.Execute(() =>
+            {
+                parentContainer.IsExpanded = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                parentContainer.IsExpanded = false;
+            });
+            IdleSynchronizer.Wait();
+            WaitForNoSelectionIndicator(navView, "Child", "Child selection indicator should clear after collapsing parent.");
+            Verify.IsTrue(ItemHasSelectionIndicator(navView, "Parent"), "Selection indicator should return to the collapsed parent.");
+
+            RunOnUIThread.Execute(() =>
+            {
+                parentItem.Children = new ObservableCollection<Category> { childItem };
+                parentContainer.MenuItemsSource = parentItem.Children;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(navView.ContainerFromMenuItem(childItem), "Child container should be unrealized before final expand.");
+            });
+            Verify.IsTrue(ItemHasSelectionIndicator(navView, "Parent"), "Selection indicator should remain on the collapsed parent before final expand.");
+
+            // Now expand with m_isSelectionChangedPending == false and no realized child container:
+            // ShowHideChildrenItemsRepeater cannot light the child, so only OnSelectedItemLayoutUpdated can move the indicator.
+            RunOnUIThread.Execute(() =>
+            {
+                parentContainer.IsExpanded = true;
+            });
+            DrainLowPriorityDispatcherWork(navView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(childItem, navView.SelectedItem);
+                Verify.AreEqual(1, selectionChangedCount, "Realizing the selected child after deferred SelectionChanged must not raise a duplicate SelectionChanged.");
+                Verify.IsNotNull(navView.ContainerFromMenuItem(childItem), "Child container should be realized after expand.");
+            });
+            Verify.IsTrue(ItemHasSelectionIndicator(navView, "Child"), "Selection indicator should move onto the newly realized child.");
+            WaitForNoSelectionIndicator(navView, "Parent", "Parent selection indicator should clear once the child indicator animation finishes.");
         }
 
         // IdleSynchronizer does not wait for Low priority work such as NavigationView's deferred SelectionChanged.

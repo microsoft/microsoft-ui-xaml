@@ -79,11 +79,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                     RunOnUIThread.Execute(() =>
                     {
+                        // Layout rounding is turned off so that the expected sizes hold at any display scale: at 125% the
+                        // rounded 150-DIP desired width is 150.4 DIPs, which the 2.5 stretch ratio would turn into 376 DIPs.
                         var child = new Border
                         {
                             HorizontalAlignment = arrangeCase.HorizontalAlignment,
                             VerticalAlignment = arrangeCase.VerticalAlignment,
-                            Child = new Rectangle { Width = arrangeCase.InnerWidth, Height = 60 },
+                            UseLayoutRounding = false,
+                            Child = new Rectangle { Width = arrangeCase.InnerWidth, Height = 60, UseLayoutRounding = false },
                         };
                         var parallaxView = new ParallaxView
                         {
@@ -91,6 +94,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             Height = 100,
                             HorizontalAlignment = HorizontalAlignment.Left,
                             VerticalAlignment = VerticalAlignment.Top,
+                            UseLayoutRounding = false,
                             HorizontalShift = arrangeCase.HorizontalShift,
                             VerticalShift = arrangeCase.VerticalShift,
                             Child = child,

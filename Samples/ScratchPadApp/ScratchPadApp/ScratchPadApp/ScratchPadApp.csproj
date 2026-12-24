@@ -19,7 +19,7 @@
       AppTestAutomationHelpers
     </CSWinRTIncludes>
 
-    <DebugType>full</DebugType>
+    <DebugType>portable</DebugType>
     <DebugSymbols>true</DebugSymbols>
 
     <PublishProfile>win-$(Platform).pubxml</PublishProfile>

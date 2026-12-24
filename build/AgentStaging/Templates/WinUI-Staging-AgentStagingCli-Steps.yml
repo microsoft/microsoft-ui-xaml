@@ -1,0 +1,111 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+# Agentic staging: prepares Python 3.12 (agentstaging needs only the standard library), fetches the Gatekeeper App
+# token and the state store token, then runs `python -m agentstaging ...` scripts with the staging env.
+# The state store is $(AgentStagingStore): an adogit:// store (private Azure Repos repository) uses the job's
+# System.AccessToken; an azuretable: store gets an Azure Storage token through service connection AgentStaging-Azure
+# (removed in phase 2, see docs\agent-staging\pipelines.md).
+# Scripts run with PowerShell 7. Needs variable group AgentStaging-Secrets.
+parameters:
+  # Each entry: { displayName: string, script: string (pwsh) }. Scripts run from the repository root.
+  scripts: []
+  # Extra env for every script (for example CORTEX_RANKED_FILE).
+  extraEnv: {}
+  needsGatekeeper: true
+  needsStore: true
+  needsTeams: true
+  condition: succeeded()
+  azureServiceConnection: 'AgentStaging-Azure'
+  # Branch to run the agentstaging tools and config from. Empty: the checked-out commit. Probe sets it because it
+  # checks out an older commit whose tools may not read the current state store.
+  toolsRef: ''
+
+steps:
+- task: UsePythonVersion@0
+  displayName: 'Use Python 3.12'
+  condition: ${{ parameters.condition }}
+  inputs:
+    versionSpec: '3.12'
+
+- ${{ if eq(parameters.needsStore, true) }}:
+  # Only for an azuretable: store. The condition fails safe: if it can't see the store value the step runs, and the
+  # script still skips an adogit:// store, so the Azure store keeps working until AgentStagingStore is switched.
+  - task: AzureCLI@2
+    displayName: 'Get state store token'
+    condition: and(${{ parameters.condition }}, not(startsWith(variables['AgentStagingStore'], 'adogit:')))
+    env:
+      AGENT_STAGING_STORE: $(AgentStagingStore)
+    inputs:
+      azureSubscription: ${{ parameters.azureServiceConnection }}
+      scriptType: pscore
+      scriptLocation: inlineScript
+      inlineScript: |
+        if (-not "$env:AGENT_STAGING_STORE".StartsWith('azuretable:')) {
+          Write-Host 'The state store is not an Azure table; no storage token needed.'
+          exit 0
+        }
+        $token = az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv
+        if (-not $token) { throw 'Could not get a storage access token.' }
+        Write-Host "##vso[task.setvariable variable=AGENT_STAGING_STORE_TOKEN;issecret=true]$token"
+
+- ${{ if eq(parameters.needsGatekeeper, true) }}:
+  - pwsh: |
+      & build/AgentStaging/scripts/Get-GatekeeperToken.ps1 -AppId $env:GATEKEEPER_APP_ID -PrivateKeyPem $env:GATEKEEPER_PRIVATE_KEY -SetPipelineVariable
+    displayName: 'Get Gatekeeper App token'
+    condition: ${{ parameters.condition }}
+    workingDirectory: $(Build.SourcesDirectory)
+    env:
+      GATEKEEPER_APP_ID: $(GATEKEEPER_APP_ID)
+      GATEKEEPER_PRIVATE_KEY: $(GATEKEEPER_PRIVATE_KEY)
+
+- ${{ if ne(parameters.toolsRef, '') }}:
+  - pwsh: |
+      $root = Join-Path '$(Agent.TempDirectory)' 'agentstaging-tools'
+      git fetch --quiet --no-tags origin '${{ parameters.toolsRef }}'
+      if ($LASTEXITCODE -ne 0) { throw 'Could not fetch ${{ parameters.toolsRef }} for the agentstaging tools.' }
+      Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
+      New-Item -ItemType Directory -Force $root | Out-Null
+      $tarFile = Join-Path '$(Agent.TempDirectory)' 'agentstaging-tools.tar'
+      git archive --format=tar -o $tarFile FETCH_HEAD build/AgentStaging .github
+      if ($LASTEXITCODE -ne 0) { throw 'Could not archive the agentstaging tools.' }
+      tar -x -f $tarFile -C $root
+      if ($LASTEXITCODE -ne 0) { throw 'Could not extract the agentstaging tools.' }
+      Write-Host "agentstaging tools from ${{ parameters.toolsRef }} at $(git rev-parse FETCH_HEAD)"
+      Write-Host "##vso[task.setvariable variable=AgentStagingToolsPath]$root/build/AgentStaging"
+    displayName: 'Use agentstaging tools from ${{ parameters.toolsRef }}'
+    condition: ${{ parameters.condition }}
+    workingDirectory: $(Build.SourcesDirectory)
+
+- ${{ each item in parameters.scripts }}:
+  - pwsh: ${{ item.script }}
+    displayName: ${{ item.displayName }}
+    condition: ${{ parameters.condition }}
+    workingDirectory: $(Build.SourcesDirectory)
+    env:
+      ${{ if ne(parameters.toolsRef, '') }}:
+        PYTHONPATH: $(AgentStagingToolsPath)
+      ${{ else }}:
+        PYTHONPATH: $(Build.SourcesDirectory)/build/AgentStaging
+      ${{ each pair in parameters.extraEnv }}:
+        ${{ pair.key }}: ${{ pair.value }}
+      # Also the adogit:// state store's credential.
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      # Commit identity for sync merges and revert commits (build agents have none).
+      STAGING_GIT_NAME: $(STAGING_GIT_NAME)
+      STAGING_GIT_EMAIL: $(STAGING_GIT_EMAIL)
+      ${{ if eq(parameters.needsTeams, true) }}:
+        TEAMS_WEBHOOK_URL: $(TEAMS_WEBHOOK_URL)
+      ${{ if eq(parameters.needsGatekeeper, true) }}:
+        GATEKEEPER_TOKEN: $(GATEKEEPER_TOKEN)
+      ${{ if eq(parameters.needsStore, true) }}:
+        AGENT_STAGING_STORE: $(AgentStagingStore)
+        AGENT_STAGING_STORE_TOKEN: $(AGENT_STAGING_STORE_TOKEN)
+        STAGING_VALIDATION_PIPELINE_ID: $(STAGING_VALIDATION_PIPELINE_ID)
+        STAGING_SYNC_PIPELINE_ID: $(STAGING_SYNC_PIPELINE_ID)
+        STAGING_PROMOTION_PIPELINE_ID: $(STAGING_PROMOTION_PIPELINE_ID)
+        STAGING_CULPRIT_PIPELINE_ID: $(STAGING_CULPRIT_PIPELINE_ID)
+        STAGING_REVERT_PIPELINE_ID: $(STAGING_REVERT_PIPELINE_ID)
+        ADO_DEFAULT_ASSIGNEE: $(ADO_DEFAULT_ASSIGNEE)
+        ADO_AREA_PATH: $(ADO_AREA_PATH)
+        WINUI_PR_PIPELINE_ID: $(WINUI_PR_PIPELINE_ID)
+        MAIN_STATUS_PIPELINE_ID: $(MAIN_STATUS_PIPELINE_ID)

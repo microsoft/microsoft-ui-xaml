@@ -4250,6 +4250,16 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
 
             mainPanelLoadedEvent->WaitForDefault();
             TestServices::WindowHelper->WaitForIdle();
+
+            auto abovePopupOpenedEvent = std::make_shared<Event>();
+            auto belowPopupOpenedEvent = std::make_shared<Event>();
+            auto abovePopupLoadedEvent = std::make_shared<Event>();
+            auto belowPopupLoadedEvent = std::make_shared<Event>();
+            auto abovePopupOpenedRegistration = CreateSafeEventRegistration(Primitives::Popup, Opened);
+            auto belowPopupOpenedRegistration = CreateSafeEventRegistration(Primitives::Popup, Opened);
+            auto abovePopupLoadedRegistration = CreateSafeEventRegistration(Shapes::Rectangle, Loaded);
+            auto belowPopupLoadedRegistration = CreateSafeEventRegistration(Shapes::Rectangle, Loaded);
+
             RunOnUIThread([&]()
                 {
                     // We need to set the target and open the popups after we have completed a frame so that the popup is
@@ -4258,15 +4268,69 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
 
                     auto abovePopup = dynamic_cast<Primitives::Popup^>(mainPanel->FindName(L"AbovePopup"));
                     VERIFY_IS_NOT_NULL(abovePopup);
+                    abovePopupOpenedRegistration.Attach(abovePopup, ref new wf::EventHandler<Platform::Object^>([abovePopupOpenedEvent](Platform::Object^, Platform::Object^)
+                        {
+                            abovePopupOpenedEvent->Set();
+                        }));
+                    abovePopupLoadedRegistration.Attach(abovePopupDragSource, ref new RoutedEventHandler([abovePopupLoadedEvent](Platform::Object^, RoutedEventArgs^)
+                        {
+                            abovePopupLoadedEvent->Set();
+                        }));
                     abovePopup->PlacementTarget = mainStackPanel;
                     abovePopup->IsOpen = true;
 
                     auto belowPopup = dynamic_cast<Primitives::Popup^>(mainPanel->FindName(L"BelowPopup"));
                     VERIFY_IS_NOT_NULL(belowPopup);
+                    belowPopupOpenedRegistration.Attach(belowPopup, ref new wf::EventHandler<Platform::Object^>([belowPopupOpenedEvent](Platform::Object^, Platform::Object^)
+                        {
+                            belowPopupOpenedEvent->Set();
+                        }));
+                    belowPopupLoadedRegistration.Attach(belowPopupDragSource, ref new RoutedEventHandler([belowPopupLoadedEvent](Platform::Object^, RoutedEventArgs^)
+                        {
+                            belowPopupLoadedEvent->Set();
+                        }));
                     belowPopup->PlacementTarget = mainStackPanel;
                     belowPopup->IsOpen = true;
                 });
+            abovePopupOpenedEvent->WaitForDefault();
+            belowPopupOpenedEvent->WaitForDefault();
+            abovePopupLoadedEvent->WaitForDefault();
+            belowPopupLoadedEvent->WaitForDefault();
             TestServices::WindowHelper->WaitForIdle();
+            TestServices::WindowHelper->SynchronouslyTickUIThread(2);
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Windowed popups create separate top-level HWNDs whose hit-test registration can lag behind Opened/Loaded.
+            // Probe pointer delivery onto each popup drag source before starting the drag assertions.
+            auto waitForPopupInputReady = [](FrameworkElement^ element)
+                {
+                    auto pointerReadyEvent = std::make_shared<Event>();
+                    auto pointerEnteredRegistration = CreateSafeEventRegistrationForHandledEvents(UIElement, PointerEnteredEvent);
+                    auto pointerMovedRegistration = CreateSafeEventRegistrationForHandledEvents(UIElement, PointerMovedEvent);
+                    RunOnUIThread([&]()
+                        {
+                            auto handler = ref new PointerEventHandler([pointerReadyEvent](Platform::Object^, PointerRoutedEventArgs^)
+                                {
+                                    pointerReadyEvent->Set();
+                                });
+                            pointerEnteredRegistration.Attach(element, handler);
+                            pointerMovedRegistration.Attach(element, handler);
+                        });
+
+                    auto center = GetCenterPoint(element);
+                    bool ready = false;
+                    for (int attempt = 0; attempt < 20 && !ready; ++attempt)
+                    {
+                        auto probe = center;
+                        probe.X += (attempt % 2 == 0) ? -1.0f : 1.0f;
+                        TestServices::InputHelper->MoveMouse(probe);
+                        ready = pointerReadyEvent->WaitForNoThrow(std::chrono::milliseconds(100));
+                    }
+                    VERIFY_IS_TRUE(ready, L"Windowed popup drag source should receive pointer input before starting drag.");
+                    TestServices::WindowHelper->WaitForIdle();
+                };
+            waitForPopupInputReady(abovePopupDragSource);
+            waitForPopupInputReady(belowPopupDragSource);
 
             LOG_OUTPUT(L"***** Test Drag Within a Popup *****");
             TestDragDropBetweenElements(abovePopupDragSource, abovePopupDropTarget);
@@ -4831,6 +4895,10 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             TestServices::InputHelper->MouseButtonUp(targetPoint, MouseButton::Left);
             VERIFY_IS_TRUE(gotStartedEvent);
             VERIFY_IS_TRUE(gotEnteredEvent);
+
+            // The drop arrives after the mouse up. Wait for it, or it can reach the handlers of the next drag onto this target.
+            LOG_OUTPUT(L"Waiting for Drop Event");
+            targetHelper.DropEvent->WaitForDefault();
             TestServices::WindowHelper->WaitForIdle();
         }
 
