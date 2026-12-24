@@ -7,6 +7,7 @@
 #include "InkToolbarStrokeWidthSliderAutomationPeer.h"
 
 #include <algorithm>
+#include <clocale>
 #include <cmath>
 #include <string>
 
@@ -14,6 +15,28 @@
 #include "Utils.h"
 
 #include "InkToolbarStrokeWidthSliderAutomationPeer.properties.cpp"
+
+namespace
+{
+    // The decimal symbol of the thread's locale: the user's regional format, unless the app sets another one.
+    std::wstring GetDecimalSymbol()
+    {
+        const LCID locale = GetThreadLocale();
+        DWORD digitSubstitution = 1;
+        GetLocaleInfoW(locale, LOCALE_IDIGITSUBSTITUTION | LOCALE_RETURN_NUMBER,
+            reinterpret_cast<LPWSTR>(&digitSubstitution), sizeof(digitSubstitution) / sizeof(WCHAR));
+
+        // A format with digits of its own has a symbol for those digits. Between the digits 0 to 9 it can mean
+        // something else (Persian 1/5 is read as one fifth), so the '.' stays there.
+        WCHAR symbol[4];
+        if (digitSubstitution == 1 && GetLocaleInfoW(locale, LOCALE_SDECIMAL, symbol, ARRAYSIZE(symbol)) > 1)
+        {
+            return symbol;
+        }
+
+        return L".";
+    }
+}
 
 InkToolbarStrokeWidthSliderAutomationPeer::InkToolbarStrokeWidthSliderAutomationPeer(winrt::InkToolbarStrokeWidthSlider const& owner)
     : ReferenceTracker(owner)
@@ -87,7 +110,15 @@ void InkToolbarStrokeWidthSliderAutomationPeer::SetValue(winrt::hstring const& v
     double parsed = 0.0;
     try
     {
-        parsed = std::stod(winrt::to_string(value));
+        // Read the decimal symbol that Value writes. It doesn't become a plain '.', because std::stod reads the
+        // decimal point of the C runtime's locale. A '.' is still read in every regional format.
+        std::wstring text{ value };
+        const auto decimalSymbol = GetDecimalSymbol();
+        if (const auto position = text.find(decimalSymbol); position != std::wstring::npos)
+        {
+            text.replace(position, decimalSymbol.size(), winrt::to_hstring(localeconv()->decimal_point));
+        }
+        parsed = std::stod(winrt::to_string(text));
     }
     catch (...)
     {
@@ -120,6 +151,10 @@ winrt::hstring InkToolbarStrokeWidthSliderAutomationPeer::ValueToString(double v
     if (!text.empty() && text.back() == L'.')
     {
         text.pop_back();
+    }
+    if (const auto position = text.find(L'.'); position != std::wstring::npos)
+    {
+        text.replace(position, 1, GetDecimalSymbol());
     }
     return winrt::hstring{ text };
 }

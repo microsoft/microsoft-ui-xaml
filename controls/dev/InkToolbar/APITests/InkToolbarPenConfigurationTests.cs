@@ -1149,6 +1149,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             RunOnUIThread.Execute(() =>
             {
+                using var english = new ThreadLocaleScope("en-US");
                 var slider = new InkToolbarStrokeWidthSlider { Minimum = 0.5, Maximum = 9, Value = 2.5 };
                 AutomationProperties.SetName(slider, "Size");
                 Content = slider;
@@ -1209,6 +1210,49 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
                 Verify.AreEqual(Inv("Pen Size, Minimum {0}, maximum {1}", pen.MinStrokeWidth, pen.MaxStrokeWidth), penPeer.GetName(),
                     "The pen flyout's size slider should be named with the pen's range.");
+                Content = null;
+            });
+        }
+
+        // The size slider's peer writes and reads widths with the decimal symbol of the thread's regional format.
+        // SetValue still reads a '.', and a format with digits of its own, like the Persian one, keeps the '.'.
+        [TestMethod]
+        public void StrokeWidthSliderPeerUsesTheDecimalSymbolOfTheRegionalFormat()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var slider = new InkToolbarStrokeWidthSlider { Minimum = 0.5, Maximum = 9, Value = 1.5 };
+                AutomationProperties.SetName(slider, "Size");
+                Content = slider;
+                Content.UpdateLayout();
+
+                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(slider);
+                var value = peer?.GetPattern(PatternInterface.Value) as IValueProvider;
+                Verify.IsNotNull(value, "The size slider peer should expose Value.");
+                if (value == null)
+                {
+                    return;
+                }
+
+                using (new ThreadLocaleScope("de-DE"))
+                {
+                    Verify.AreEqual("1,5", value.Value, "A German format should announce the width with a comma.");
+                    Verify.AreEqual("Size, Minimum 0,5, maximum 9", peer.GetName(), "The range in the name should have the comma too.");
+
+                    foreach (var text in new[] { "2,5", "2.5" })
+                    {
+                        slider.Value = 1.5;
+                        value.SetValue(text);
+                        Verify.AreEqual(2.5, slider.Value, Inv("SetValue('{0}') should set 2.5 with a German format.", text));
+                    }
+                }
+
+                using (new ThreadLocaleScope("fa-IR"))
+                {
+                    Verify.AreEqual("2.5", value.Value, "A Persian format should keep the '.' in the width.");
+                    Verify.AreEqual("Size, Minimum 0.5, maximum 9", peer.GetName(), "A Persian format should keep the '.' in the range.");
+                }
+
                 Content = null;
             });
         }
@@ -1617,6 +1661,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
             }
             return false;
+        }
+
+        // Gives the calling thread the regional format of a locale, and its own one back when disposed. The settings of
+        // the Windows user stay as they are.
+        private sealed class ThreadLocaleScope : IDisposable
+        {
+            private readonly uint _previousLocale = GetThreadLocale();
+
+            public ThreadLocaleScope(string localeName)
+            {
+                Verify.IsTrue(SetThreadLocale(LocaleNameToLCID(localeName, 0)), Inv("The thread should take the locale {0}.", localeName));
+            }
+
+            public void Dispose()
+            {
+                SetThreadLocale(_previousLocale);
+            }
+
+            [DllImport("kernel32.dll")]
+            private static extern uint GetThreadLocale();
+
+            [DllImport("kernel32.dll")]
+            private static extern bool SetThreadLocale(uint locale);
+
+            [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+            private static extern uint LocaleNameToLCID(string localeName, uint flags);
         }
 
         // Turns Windows high contrast on/off for the session. Call from the test thread only.
