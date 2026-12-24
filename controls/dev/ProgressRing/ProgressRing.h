@@ -47,6 +47,7 @@ private:
     void UpdateStates();
     void ApplyTemplateSettings();
     void UpdateLottieProgress();
+    void RaiseValuePropertyChangedEvent(double oldValue);
 
     void CoerceMinimum();
     void CoerceMaximum();
