@@ -37,6 +37,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             TestCleanupHelper.Cleanup();
         }
 
+        // The map's web page adds its content some time after the map element itself has appeared, so wait until the first
+        // element, the interactive map, is there.
+        private static UICollection<UIObject> WaitForMapContents(UIObject map)
+        {
+            UICollection<UIObject> elements = null;
+            Wait.RetryUntilEvalFuncSuccessOrTimeout(
+                () =>
+                {
+                    var descendants = map.Descendants;
+                    elements = descendants.Count > 0 ? descendants[0].Descendants : null;
+                    return elements != null && elements.Count > 0;
+                },
+                retryTimoutByMilliseconds: 5000
+            );
+            Verify.IsNotNull(elements, "The map should have content.");
+            return elements;
+        }
+
         [TestMethod]
         [TestProperty("TestPass:MinOSVer", WindowsOSVersion._19H1)]
         public void AddMultipleElementsOnMap()
@@ -51,7 +69,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 );
 
                 // Get map contents
-                var elements = map.Descendants[0].Descendants;
+                var elements = WaitForMapContents(map);
 
                 //Verify that the interactive map is the only element
                 Verify.AreEqual(1, elements.Count);
@@ -100,7 +118,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 );
 
                 // Get map contents
-                var elements = map.Descendants[0].Descendants;
+                var elements = WaitForMapContents(map);
 
                 // Add a layer
                 var addLayerButton = FindElement.ByName<Button>("Add Layer");
