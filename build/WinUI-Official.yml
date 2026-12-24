@@ -48,6 +48,8 @@ extends:
   parameters:
     featureFlags:
       EnableCDPxPAT: false
+      networkisolation:
+        policy: DefaultDeny,CFSClean,CFSClean2,CFSClean3
       WindowsHostVersion:
         Version: 2022
         Network: KS3
