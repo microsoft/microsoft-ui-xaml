@@ -906,15 +906,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.IsTrue(sawKeyFrameAnimation, "ScrollAnimationStarting must have provided a Vector3KeyFrameAnimation.");
                 Verify.AreEqual(0.0, scrollView.VerticalOffset, "Animated ScrollTo(0, 0) must reach offset 0.");
                 Verify.AreEqual(ScrollingInteractionState.Idle, scrollView.State);
-                // Header + spacing + padding = 52 DIP, leaving 514 DIP for items; items 0..6 start at 0..468 DIP.
+                // Header + spacing + padding = 64 DIP, leaving 502 DIP for items; items 0..6 start at 0..468 DIP.
                 for (int i = 0; i <= 6; i++)
                 {
                     Verify.IsNotNull(repeater.TryGetElement(i), $"Visible item {i} must be realized at offset 0.");
                 }
                 // Extent must stay bounded by the pre-scroll height rather than spiking via the 60-measure shortcut.
                 Verify.IsLessThanOrEqual(maxExtentDuringTopScroll, preScrollExtent + 0.5, $"Extent must not spike above pre-scroll height {preScrollExtent} (observed {maxExtentDuringTopScroll}).");
-                // LayoutUpdated ends each layout pass. An item is cleared at every second change of direction of the layout origin, and the
-                // repeater stops after 14 changes. Without the fix an item is cleared about 20 times.
+                // Counted between two LayoutUpdated events. The item at the edge is cleared at every second change of direction of the layout
+                // origin, and the repeater stops after 14 changes. Without the fix the item is cleared about 20 times.
                 Verify.IsLessThanOrEqual(maxSameItemClearsInLayoutPass, 10, $"Same item must not oscillate prepare/clear in one layout pass (observed {maxSameItemClearsInLayoutPass} clears).");
                 // The totals depend on how many frames and queued passes hit the offsets where an item flips, so they are only logged.
                 Log.Comment($"Prepared {preparedCountDuringTopScroll} and cleared {clearingCountDuringTopScroll} items during scroll-to-top.");
@@ -1071,7 +1071,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         //           realization rectangle, but it also moves its origin, and the scroller does not follow. The repeater learns that once from
         //           LayoutUpdated and once from EffectiveViewportChanged.
         // Expected: an origin that settles gets to its end. One that moves back and forth without an end is stopped. After that all visible items
-        //           exist, the realization rectangle is small, and the repeater is idle.
+        //           exist, the realization rectangle is small, and the repeater gets idle with all visible items as scroll anchor candidates.
         // A failure means: a layout cycle error, blank space where items should be, far too many realized items, or an app that is never idle.
         [TestMethod]
         [TestProperty("Description", "Verifies that all visible items are realized after the layout origin has moved back and forth.")]
@@ -1113,17 +1113,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                     double GetTop(int index) => firstItemTop + index * itemHeight;
 
-                    void VerifyVisibleItemsAreRealized(string when)
+                    void VerifyVisibleItems(string expectation, Func<UIElement, bool> isAsExpected)
                     {
                         // Without viewport events, an inset repeater keeps the rectangle from before the last move of its origin, unless it was stopped.
                         bool isStopped = getOrigin(measures + 1, windowTop) != origin;
                         if (name != farAway && (inset == 0.0 || raiseViewportEvents || isStopped))
                         {
                             double visibleTop = origin - inset;
-                            var missingItems = Enumerable.Range(0, itemCount).Where(i =>
-                                GetTop(i) < visibleTop + 300.0 && GetTop(i) + itemHeight > visibleTop && repeater.TryGetElement(i) == null).ToList();
-                            Verify.AreEqual(0, missingItems.Count,
-                                $"All items from {visibleTop} to {visibleTop + 300.0} must be realized {when}, but {string.Join(", ", missingItems)} are missing " +
+                            var otherItems = Enumerable.Range(0, itemCount).Where(i =>
+                                GetTop(i) < visibleTop + 300.0 && GetTop(i) + itemHeight > visibleTop && !isAsExpected(repeater.TryGetElement(i))).ToList();
+                            Verify.AreEqual(0, otherItems.Count,
+                                $"All items from {visibleTop} to {visibleTop + 300.0} must {expectation}, but {string.Join(", ", otherItems)} do not " +
                                 $"({name}, raiseViewportEvents={raiseViewportEvents}, inset={inset}, {measures} measures).");
                         }
                     }
@@ -1192,11 +1192,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         {
                             Verify.AreEqual(end.Value, origin, $"An origin that settles must get to its end ({variant}).");
                         }
-                        VerifyVisibleItemsAreRealized("after the layout pass");
+                        VerifyVisibleItems("exist after the layout pass", item => item != null);
                         lastMovingMeasure = int.MaxValue;
                     });
 
-                    // The repeater queues work that measures again, for example to register scroll anchors. That happens at the same viewport.
+                    // The repeater queues work that can measure again at the same viewport, and that registers the scroll anchor candidates.
                     bool isIdle = false;
                     int measuresAfterLayout = measures;
                     for (int round = 0; round < 5 && !isIdle; round++)
@@ -1207,17 +1207,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     }
                     Verify.IsTrue(isIdle, $"The repeater must get idle ({name}, raiseViewportEvents={raiseViewportEvents}, inset={inset}, " +
                         $"{measures - measuresAfterLayout} more measures after the layout pass).");
-                    RunOnUIThread.Execute(() => VerifyVisibleItemsAreRealized("when the repeater is idle"));
+                    RunOnUIThread.Execute(() => VerifyVisibleItems("be scroll anchor candidates", item => item != null && item.CanBeScrollAnchor));
                 }
             }
         }
 
         // Scenario: a repeater at the top of its ScrollPresenter or 20 DIPs below it stays at the same offset. In 20 separate layout passes its layout
-        //           origin moves by 40 DIPs, in turn up and down.
-        // Expected: every pass measures again because the scroller does not follow, the last one too.
-        // A failure means: the changes of direction add up over the layout passes, so the repeater stops measuring although nothing cycles.
+        //           origin moves by 40 DIPs, in turn up and down, and then in 20 passes by half a DIP.
+        // Expected: every pass with a large move measures again because the scroller does not follow, the last one too. The small moves are tolerated.
+        // A failure means: the changes of direction add up over the layout passes, so the repeater stops measuring although nothing cycles. Or
+        //                  small moves cause measures that they did not cause before, which can become a layout cycle of its own.
         [TestMethod]
-        [TestProperty("Description", "Verifies that opposite moves of the layout origin in many separate layout passes all get their follow-up measure.")]
+        [TestProperty("Description", "Verifies that opposite moves of the layout origin in separate layout passes get a follow-up measure if they are larger than 1 DIP.")]
         public void OppositeOriginMovesInSeparateLayoutPassesAllGetFollowUpMeasure()
         {
             RunOnUIThread.Execute(() =>
@@ -1247,14 +1248,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel };
                     Content.UpdateLayout();
 
-                    for (int pass = 1; pass <= 20; pass++)
+                    foreach (double distance in new[] { 40.0, 0.5 })
                     {
-                        measures = 0;
-                        origin = pass % 2 == 1 ? -40.0 : 0.0;
-                        repeater.InvalidateMeasure();
-                        Content.UpdateLayout();
-                        Verify.IsGreaterThanOrEqual(measures, 2,
-                            $"Layout pass {pass} must measure again after the origin has moved to {origin} (inset={inset}, observed {measures} measures).");
+                        for (int pass = 1; pass <= 20; pass++)
+                        {
+                            measures = 0;
+                            origin = pass % 2 == 1 ? -distance : 0.0;
+                            repeater.InvalidateMeasure();
+                            Content.UpdateLayout();
+                            Verify.AreEqual(distance > 1.0, measures > 1,
+                                $"Only a move of more than 1 DIP must be followed by another measure (move to {origin} in pass {pass}, inset={inset}, {measures} measures).");
+                        }
                     }
                 }
             });

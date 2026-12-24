@@ -152,7 +152,7 @@ winrt::Rect ViewportManager::GetLayoutRealizationWindow() const
     if (m_originDirectionChangeCount > MaximumOriginDirectionChangeCount &&
         SharedHelpers::DoRectsIntersect(m_lastLayoutRealizationWindow, realizationWindow))
     {
-        // This is the last measure pass of a layout cycle. It also keeps the items of the pass before, because the layout origin can move back.
+        // In a layout cycle, also keep the items of the last measure pass, because the layout origin can move back there.
         realizationWindow = winrt::RectHelper::Union(m_lastLayoutRealizationWindow, realizationWindow);
     }
 
@@ -655,8 +655,8 @@ void ViewportManager::OnLayoutUpdated(winrt::IInspectable const& sender, winrt::
     // We were expecting a viewport shift but we never got one and we are not going to in this
     // layout pass. We likely will never get this shift, so lets assume that we are never going to get it and
     // adjust our expected shift to track that. One case where this can happen is when there is no scroller
-    // that can scroll in the direction where the shift is expected.
-    if (m_pendingViewportShift.X != 0.0f || m_pendingViewportShift.Y != 0.0f)
+    // that can scroll in the direction where the shift is expected. Like in SetLayoutExtent, shifts up to 1 pixel do not count.
+    if (std::abs(m_pendingViewportShift.X) > 1.f || std::abs(m_pendingViewportShift.Y) > 1.f)
     {
         ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
             GetLayoutId().data(), L"Layout Updated with pending shift - invalidating measure",
@@ -817,7 +817,12 @@ void ViewportManager::OnCacheBuildActionCompleted()
 {
     if (!m_cacheBuildActionOutstanding)
     {
-        // OnLayoutSettled dropped this work.
+        // OnLayoutSettled dropped this measure pass. Still register the elements that wait for it as scroll anchor candidates.
+        if (HasScroller() && !m_skipScrollAnchorRegistrationsDuringNextMeasurePass && !m_skipScrollAnchorRegistrationsDuringNextArrangePass)
+        {
+            RegisterPreparedAndArrangedElementsAsScrollAnchorCandidates();
+        }
+
         return;
     }
 
@@ -1271,7 +1276,7 @@ void ViewportManager::OnLayoutSettled()
 {
     if (m_originDirectionChangeCount > MaximumOriginDirectionChangeCount)
     {
-        // The queued work would only start the same cycle again. The cache buffer continues to grow with the next layout pass.
+        // Drop the queued measure pass. It would only start the same cycle again. The cache buffer continues to grow with the next layout pass.
         m_cacheBuildActionOutstanding = false;
     }
 
