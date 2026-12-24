@@ -585,8 +585,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     GetScrollPresenterView(out actualHorizontalOffset, out actualVerticalOffset, out actualZoomFactor);
 
                     //Up. Change focus. Scroll.
+                    // Button 1 is at the top of the content. ScrollView moves the focus to it when it is entirely within one viewport height
+                    // above the current view, that is when the offset is smaller than or equal to the viewport height. The previous
+                    // animated scroll lands within a rounding error of that limit: below it, exactly on it, or above it.
                     expectedVerticalOffset = 0;
-                    PressGamepadButtonAndVerifyOffsetAndFocus(GamepadButton.LeftTrigger, actualVerticalOffset < scrollAmountForGamepadTrigger ? "Button 1" : "Button 2", expectedHorizontalOffset, expectedVerticalOffset, expectedViewChangeCount);
+                    PressGamepadButtonAndVerifyOffsetAndFocus(GamepadButton.LeftTrigger, actualVerticalOffset <= scrollAmountForGamepadTrigger ? "Button 1" : "Button 2", expectedHorizontalOffset, expectedVerticalOffset, expectedViewChangeCount);
                 }
             }
         }
