@@ -151,6 +151,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "The peer reports the full class name of RatingControl, as the peers of the other controls do.")]
+        public void CheckRatingPeerClassName()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl();
+                Content = rating;
+                Content.UpdateLayout();
+
+                Verify.AreEqual("Microsoft.UI.Xaml.Controls.RatingControl",
+                    FrameworkElementAutomationPeer.CreatePeerForElement(rating).GetClassName(),
+                    "UI Automation must get the class name of RatingControl.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Changing FontFamily on a loaded font-glyph RatingControl re-styles every background and foreground glyph with the new font, keeping the glyphs and the item count; image items keep their count and image.")]
         public void CheckRatingFontFamilyChangeRestylesStampedItems()
         {

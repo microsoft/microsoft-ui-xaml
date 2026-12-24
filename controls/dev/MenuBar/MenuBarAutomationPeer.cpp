@@ -17,3 +17,8 @@ winrt::AutomationControlType MenuBarAutomationPeer::GetAutomationControlTypeCore
 {
     return winrt::AutomationControlType::MenuBar;
 }
+
+winrt::hstring MenuBarAutomationPeer::GetClassNameCore()
+{
+    return winrt::hstring_name_of<winrt::MenuBar>();
+}

@@ -108,6 +108,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void PeerReportsNavigationViewClassName()
+        {
+            RunFixtureAction(() =>
+            {
+                var nav = CreateNavigationView();
+                Show(nav);
+
+                Verify.AreEqual("Microsoft.UI.Xaml.Controls.NavigationView",
+                    FrameworkElementAutomationPeer.CreatePeerForElement(nav).GetClassName(),
+                    "UI Automation must get the class name of NavigationView.");
+                Verify.AreEqual(nameof(AppNavigationViewPeer), new AppNavigationViewPeer(nav).GetClassName(),
+                    "A peer that an app derives keeps its own class name.");
+            });
+        }
+
+        private sealed partial class AppNavigationViewPeer : NavigationViewAutomationPeer
+        {
+            public AppNavigationViewPeer(NavigationView owner) : base(owner) { }
+
+            protected override string GetClassNameCore() => nameof(AppNavigationViewPeer);
+        }
+
+        [TestMethod]
         public void PeerInvocationDistinguishesItemFromSettings()
         {
             foreach (var mode in new[] { NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top })
