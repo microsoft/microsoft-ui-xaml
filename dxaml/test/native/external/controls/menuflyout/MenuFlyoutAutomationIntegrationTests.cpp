@@ -957,6 +957,48 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             return menuFlyout;
         }
+
+        // Collapses an item whose submenu was never open. Nothing may happen, and the submenu must still open after that.
+        void VerifyCollapseBeforeFirstOpen(xaml_controls::MenuFlyout^ menuFlyout, unsigned int itemIndex)
+        {
+            xaml_controls::Canvas^ rootPanel = SetupRootPanelForSubMenuTest();
+            xaml_controls::Button^ button1 = nullptr;
+            RunOnUIThread([&]() { button1 = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"button1")); });
+            ShowMenuFlyout(menuFlyout, button1, -50, 50);
+
+            xaml_automation::Provider::IExpandCollapseProvider^ expandCollapse = nullptr;
+            RunOnUIThread([&]()
+            {
+                auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(menuFlyout->Items->GetAt(itemIndex));
+                expandCollapse = safe_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse));
+
+                LOG_OUTPUT(L"Collapse before the submenu was ever open. A crash here means that the popup of the submenu was used before it existed.");
+                expandCollapse->Collapse();
+                VERIFY_ARE_EQUAL(xaml_automation::ExpandCollapseState::Collapsed, expandCollapse->ExpandCollapseState);
+
+                expandCollapse->Expand();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(xaml_automation::ExpandCollapseState::Expanded, expandCollapse->ExpandCollapseState);
+                expandCollapse = nullptr;
+            });
+            FlyoutHelper::HideFlyout(menuFlyout);
+        }
+    }
+
+    void MenuFlyoutAutomationIntegrationTests::VerifyCollapseBeforeSubMenuWasOpen()
+    {
+        TestCleanupWrapper cleanup;
+        VerifyCollapseBeforeFirstOpen(CreateMenuFlyoutFromXaml(), 5 /* subItem1 */);
+    }
+
+    void MenuFlyoutAutomationIntegrationTests::VerifyCollapseBeforeSubMenuOfSplitItemWasOpen()
+    {
+        TestCleanupWrapper cleanup;
+        VerifyCollapseBeforeFirstOpen(CreateMenuFlyoutWithSplitItem(), 1 /* splitItem */);
     }
 
     void MenuFlyoutAutomationIntegrationTests::VerifySplitMenuItemPeerInvokeAndExpandCollapseProviders()

@@ -1068,7 +1068,8 @@ SplitMenuFlyoutItem::SetIsOpen(_In_ BOOLEAN isOpen)
     BOOLEAN isOpened = FALSE;
     BOOLEAN focusUpdated = FALSE;
 
-    IFC_RETURN(m_tpPopup->get_IsOpen(&isOpened))
+    // There is no popup before the sub menu opens for the first time. get_IsOpen reports that as closed.
+    IFC_RETURN(get_IsOpen(&isOpened));
 
     if (isOpen != isOpened)
     {
