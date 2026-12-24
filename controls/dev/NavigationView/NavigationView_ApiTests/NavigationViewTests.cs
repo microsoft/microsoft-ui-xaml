@@ -2964,7 +2964,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
             IdleSynchronizer.Wait();
 
-            // The first item is not in the bar yet and has no known width, so the bar is measured again. The second one moves at once.
+            // Once with the last item of the menu, and once with the first one.
             bool IsInBar(NavigationViewItem item) => object.ReferenceEquals(primaryRepeater, VisualTreeHelper.GetParent(item));
             foreach (bool selectLastItem in new[] { true, false })
             {
@@ -2999,13 +2999,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
-        // Scenario: the user clicks a parent in the overflow menu, and a handler of the app selects its child.
-        // Expected: the menu stays open and shows the child, as without the handler. The parent moves into the bar when the menu closes, and
-        // it is collapsed there.
+        // Scenario: the user clicks or expands a parent in the overflow menu, and the app selects its child, in a handler or a moment later.
+        // Expected: the menu stays open and shows the child. The parent moves into the bar when the menu closes, and it is collapsed there.
         [TestMethod]
-        public void VerifyOverflowMenuStaysOpenWhenAHandlerSelectsTheChildOfTheInvokedItem()
+        public void VerifyOverflowMenuStaysOpenWhenTheAppSelectsAChildInIt()
         {
-            foreach (bool selectInItemInvoked in new[] { true, false })
+            foreach (string selectIn in new[] { "ItemInvoked", "SelectionChanged", "Expanding", "no handler" })
             {
                 NavigationView navView = null;
                 ItemsRepeater primaryRepeater = null;
@@ -3030,25 +3029,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     child = new NavigationViewItem { Content = "Child" };
                     parent = (NavigationViewItem)navView.MenuItems[5];
                     parent.MenuItems.Add(child);
-                    if (selectInItemInvoked)
+                    switch (selectIn)
                     {
-                        navView.ItemInvoked += (_, args) =>
-                        {
-                            if (object.ReferenceEquals(args.InvokedItemContainer, parent))
-                            {
-                                navView.SelectedItem = child;
-                            }
-                        };
-                    }
-                    else
-                    {
-                        navView.SelectionChanged += (_, args) =>
-                        {
-                            if (object.ReferenceEquals(args.SelectedItem, parent))
-                            {
-                                navView.SelectedItem = child;
-                            }
-                        };
+                        case "ItemInvoked": navView.ItemInvoked += (_, _) => navView.SelectedItem = child; break;
+                        case "SelectionChanged": navView.SelectionChanged += (_, _) => navView.SelectedItem = child; break;
+                        case "Expanding": navView.Expanding += (_, _) => navView.SelectedItem = child; break;
                     }
                     Content = navView;
                     Content.UpdateLayout();
@@ -3058,26 +3043,40 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
                 IdleSynchronizer.Wait();
 
-                RunOnUIThread.Execute(() => ((IInvokeProvider)FrameworkElementAutomationPeer.CreatePeerForElement(parent)).Invoke());
+                RunOnUIThread.Execute(() =>
+                {
+                    if (selectIn == "Expanding")
+                    {
+                        parent.IsExpanded = true;
+                    }
+                    else
+                    {
+                        ((IInvokeProvider)FrameworkElementAutomationPeer.CreatePeerForElement(parent)).Invoke();
+                    }
+                });
                 DrainLowPriorityDispatcherQueue();
-                IdleSynchronizer.Wait();
+
+                if (selectIn == "no handler")
+                {
+                    RunOnUIThread.Execute(() => navView.SelectedItem = child);
+                    DrainLowPriorityDispatcherQueue();
+                }
 
                 RunOnUIThread.Execute(() =>
                 {
-                    Verify.AreSame(child, navView.SelectedItem, $"The handler should win (selectInItemInvoked={selectInItemInvoked}).");
-                    Verify.IsTrue(overflowButton.Flyout.IsOpen, $"The overflow menu should stay open (selectInItemInvoked={selectInItemInvoked}).");
-                    Verify.IsTrue(parent.IsExpanded, $"The menu should show the child (selectInItemInvoked={selectInItemInvoked}).");
-                    Verify.IsNotNull(VisualTreeHelper.GetParent(child), $"The child should be in the menu (selectInItemInvoked={selectInItemInvoked}).");
+                    Verify.AreSame(child, navView.SelectedItem, $"The child should be selected ({selectIn}).");
+                    Verify.IsTrue(overflowButton.Flyout.IsOpen, $"The overflow menu should stay open ({selectIn}).");
+                    Verify.IsTrue(parent.IsExpanded, $"The menu should show the child ({selectIn}).");
+                    Verify.IsNotNull(VisualTreeHelper.GetParent(child), $"The child should be in the menu ({selectIn}).");
                     overflowButton.Flyout.Hide();
                 });
                 DrainLowPriorityDispatcherQueue();
-                IdleSynchronizer.Wait();
 
                 RunOnUIThread.Execute(() =>
                 {
-                    Verify.AreSame(child, navView.SelectedItem, $"The child should stay selected (selectInItemInvoked={selectInItemInvoked}).");
-                    Verify.AreSame(primaryRepeater, VisualTreeHelper.GetParent(parent), $"The parent should be in the bar now (selectInItemInvoked={selectInItemInvoked}).");
-                    Verify.IsFalse(parent.IsExpanded, $"The parent should be collapsed in the bar (selectInItemInvoked={selectInItemInvoked}).");
+                    Verify.AreSame(child, navView.SelectedItem, $"The child should stay selected ({selectIn}).");
+                    Verify.AreSame(primaryRepeater, VisualTreeHelper.GetParent(parent), $"The parent should be in the bar now ({selectIn}).");
+                    Verify.IsFalse(parent.IsExpanded, $"The parent should be collapsed in the bar ({selectIn}).");
                 });
             }
         }

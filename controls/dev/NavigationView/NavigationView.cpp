@@ -816,7 +816,6 @@ void NavigationView::UpdateLeftRepeaterItemSource(const winrt::IInspectable& ite
 void NavigationView::UpdateTopNavRepeatersItemSource(const winrt::IInspectable& items)
 {
     ++m_topDataProviderChangeGeneration;
-    m_invokedOverflowParentIndex = s_itemNotFound;
 
     // Change data source and setup vectors
     m_topDataProvider.SetDataSource(items);
@@ -1127,19 +1126,6 @@ void NavigationView::RaiseItemInvokedForNavigationViewItem(const winrt::Navigati
 void NavigationView::OnNavigationViewItemInvoked(const winrt::NavigationViewItem& nvi)
 {
     m_shouldRaiseItemInvokedAfterSelection = true;
-
-    if (IsTopNavigationView() && DoesNavigationViewItemHaveChildren(nvi))
-    {
-        const auto ip = GetIndexPathForContainer(nvi);
-        if (ip.GetSize() > 1 && ip.GetAt(0) == c_mainMenuBlockIndex && !m_topDataProvider.IsItemInPrimaryList(ip.GetAt(1)))
-        {
-            m_invokedOverflowParentIndex = ip.GetAt(1);
-        }
-    }
-    auto resetInvokedOverflowParent = gsl::finally([this]()
-    {
-        m_invokedOverflowParentIndex = s_itemNotFound;
-    });
 
     const bool updateSelection = m_selectionModel && nvi.SelectsOnInvoked();
     if (updateSelection)
@@ -3968,7 +3954,6 @@ winrt::DependencyObject NavigationView::ContainerFromMenuItem(winrt::IInspectabl
 void NavigationView::OnTopNavDataSourceChanged(winrt::NotifyCollectionChangedEventArgs const& args)
 {
     ++m_topDataProviderChangeGeneration;
-    m_invokedOverflowParentIndex = s_itemNotFound;
 
     CloseTopNavigationViewFlyout();
 
@@ -4194,15 +4179,10 @@ void NavigationView::OnSelectedItemPropertyChanged(winrt::DependencyPropertyChan
                 UnselectPrevItem(oldItem, SelectedItem());
                 return;
             }
-            if (IsInvokedInOpenOverflowMenu(overflowIndex))
+            // An item that stays in the open menu moves when the menu closes. One that was selected before does not have to move any more.
+            m_moveTopNavOverflowItemOnFlyoutClose = IsParentInOpenOverflowMenu(overflowIndex);
+            if (!m_moveTopNavOverflowItemOnFlyoutClose && overflowIndex != s_itemNotFound && !m_topDataProvider.IsItemInPrimaryList(overflowIndex))
             {
-                m_moveTopNavOverflowItemOnFlyoutClose = true;
-            }
-            else if (overflowIndex != s_itemNotFound && !m_topDataProvider.IsItemInPrimaryList(overflowIndex))
-            {
-                // Cancel any earlier deferred overflow-parent move before dismissing the flyout for this API selection.
-                m_moveTopNavOverflowItemOnFlyoutClose = false;
-
                 if (IsTopNavRepeaterLayoutInProgress())
                 {
                     QueueDeferredOverflowPromotion(newItem);
@@ -4280,7 +4260,7 @@ void NavigationView::OnSelectedItemPropertyChanged(winrt::DependencyPropertyChan
         {
             const auto postSyncGeneration = m_selectionChangeGeneration;
             int postSyncIndex = GetTopLevelIndexForItem(newItem);
-            if (IsInvokedInOpenOverflowMenu(postSyncIndex))
+            if (IsParentInOpenOverflowMenu(postSyncIndex))
             {
                 m_moveTopNavOverflowItemOnFlyoutClose = true;
             }
@@ -4400,17 +4380,16 @@ void NavigationView::CloseTopNavigationViewFlyout()
     }
 }
 
-// Returns True while the handlers for an item in the overflow menu run that was invoked there and has children. The menu stays open to show
-// the children. So if a handler selects the item or one of the children, the item moves into the bar when the menu closes.
-bool NavigationView::IsInvokedInOpenOverflowMenu(int topLevelIndex)
+// Returns true if the item has children and is in the overflow menu, and the menu is open. The menu stays open to show the children then,
+// and the item moves into the bar when the menu closes.
+bool NavigationView::IsParentInOpenOverflowMenu(int topLevelIndex)
 {
-    if (topLevelIndex != s_itemNotFound && topLevelIndex == m_invokedOverflowParentIndex)
+    auto const button = m_topNavOverflowButton.get();
+    auto const flyout = button ? button.Flyout() : nullptr;
+    if (flyout && flyout.IsOpen())
     {
-        if (auto const button = m_topNavOverflowButton.get())
-        {
-            auto const flyout = button.Flyout();
-            return flyout && flyout.IsOpen();
-        }
+        auto const container = GetContainerForIndex(topLevelIndex, false /*inFooter*/).try_as<winrt::NavigationViewItem>();
+        return container && !m_topDataProvider.IsItemInPrimaryList(topLevelIndex) && DoesNavigationViewItemHaveChildren(container);
     }
     return false;
 }

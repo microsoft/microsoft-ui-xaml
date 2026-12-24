@@ -183,7 +183,7 @@ private:
     void ChangeSelectStatusForItem(winrt::IInspectable const& item, bool selected);
     void UnselectPrevItem(winrt::IInspectable const& prevItem, winrt::IInspectable const& nextItem);
     void CloseTopNavigationViewFlyout();
-    bool IsInvokedInOpenOverflowMenu(int topLevelIndex);
+    bool IsParentInOpenOverflowMenu(int topLevelIndex);
     void UpdateVisualState(bool useTransitions = false);
     void UpdateVisualStateForOverflowButton();
     void UpdateLeftNavigationOnlyVisualState(bool useTransitions);
@@ -553,8 +553,6 @@ private:
     bool m_isOpenPaneForInteraction{ false };
 
     bool m_moveTopNavOverflowItemOnFlyoutClose{ false };
-    // Set while the handlers for an invoked parent in the overflow menu run. The menu shows the children of the parent then.
-    int m_invokedOverflowParentIndex{ -1 };
     winrt::IInspectable m_deferredOverflowParentSelectionItem{ nullptr };
     bool m_isTopNavMeasureInProgress{ false };
     bool m_isDeferredOverflowPromotionQueued{ false };
