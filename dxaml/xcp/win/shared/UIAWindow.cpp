@@ -2102,8 +2102,9 @@ CONTROLTYPEID CUIAWindow::ConvertEnumToId(_In_ UIAXcp::APAutomationControlType e
         case UIAXcp::ACTListItem:
             return m_pUIAIds->ListItem_ControlType;
         case UIAXcp::ACTList:
-        case UIAXcp::ACTFlipView:
             return m_pUIAIds->List_ControlType;
+        case UIAXcp::ACTFlipView:
+            return (CONTROLTYPEID)0;
         case UIAXcp::ACTMenu:
             return m_pUIAIds->Menu_ControlType;
         case UIAXcp::ACTMenuBar:
@@ -2229,6 +2230,9 @@ PROPERTYID CUIAWindow::ConvertEnumToId(_In_ UIAXcp::APAutomationProperties eProp
         case UIAXcp::APAccessibilityViewProperty:
         case UIAXcp::APAnnotationsProperty:
         case UIAXcp::APEmptyProperty:
+        case UIAXcp::APLandmarkTypeProperty:
+        case UIAXcp::APLocalizedLandmarkTypeProperty:
+        case UIAXcp::APHeadingLevelProperty:
             return (PROPERTYID)0;
         case UIAXcp::APAnnotationTypeIdProperty:
             return m_pUIAIds->Annotation_AnnotationTypeId_Property;
@@ -2380,10 +2384,6 @@ PROPERTYID CUIAWindow::ConvertEnumToId(_In_ UIAXcp::APAutomationProperties eProp
             return m_pUIAIds->SizeOfSet_Property;
         case UIAXcp::APLevelProperty:
             return m_pUIAIds->Level_Property;
-        case UIAXcp::APLandmarkTypeProperty:
-            return m_pUIAIds->LandmarkType_Property;
-        case UIAXcp::APLocalizedLandmarkTypeProperty:
-            return m_pUIAIds->LocalizedLandmarkType_Property;
         case UIAXcp::APIsPeripheralProperty:
             return m_pUIAIds->IsPeripheral_Property;
         case UIAXcp::APIsDataValidForFormProperty:
@@ -2394,8 +2394,6 @@ PROPERTYID CUIAWindow::ConvertEnumToId(_In_ UIAXcp::APAutomationProperties eProp
             return m_pUIAIds->DescribedBy_Property;
         case UIAXcp::APCultureProperty:
             return m_pUIAIds->Culture_Property;
-        case UIAXcp::APHeadingLevelProperty:
-            return m_pUIAIds->HeadingLevel_Property;
         case UIAXcp::APIsDialogProperty:
             return m_pUIAIds->IsDialog_Property;
     }
