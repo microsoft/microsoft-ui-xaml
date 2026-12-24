@@ -580,7 +580,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
             UIObject selectAllButton = null; 
             var selectAllCondition = UICondition.CreateFromName("Select All");
-            topLevelWindow.Descendants.TryFind(selectAllCondition, out selectAllButton);
+
+            // The click returns before the context menu is open, so wait until its entry shows up.
+            Wait.RetryUntilEvalFuncSuccessOrTimeout(
+                () => topLevelWindow.Descendants.TryFind(selectAllCondition, out selectAllButton),
+                retryTimoutByMilliseconds: 5000);
 
             Verify.IsNotNull(selectAllButton);
         }
