@@ -367,10 +367,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         private static void WaitForTextBoxValue(Edit textbox, string expectedValue, bool match = true)
         {
-            // if value is empty, wait for it
-            if (textbox.Value == string.Empty)
+            // Listen before reading the value: a change between the read and the start of the waiter would be missed.
+            using (var waiter = new ValueChangedEventWaiter(textbox, expectedValue))
             {
-                using (var waiter = new ValueChangedEventWaiter(textbox, expectedValue))
+                // if value is empty, wait for it
+                if (textbox.Value == string.Empty)
                 {
                     waiter.Wait();
                 }
@@ -394,10 +395,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         private static void WaitForNonEmptyTextBoxValue(Edit textbox)
         {
-            // Wait for textbox to have any non-empty value
-            if (textbox.Value == string.Empty)
+            // Wait for textbox to have any non-empty value. Listen before reading it, so that no change is missed.
+            using (var waiter = new ValueChangedEventWaiter(textbox))
             {
-                using (var waiter = new ValueChangedEventWaiter(textbox))
+                if (textbox.Value == string.Empty)
                 {
                     waiter.Wait();
                 }
