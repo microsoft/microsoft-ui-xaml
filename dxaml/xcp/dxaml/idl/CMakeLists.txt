@@ -384,18 +384,7 @@ set(_abi_contracts
     "${WINUI_REPOSITORY_ROOT}/dxaml/msbuild/buildsettings/MIDLOle.props"
     "${_abi_winrt_source}/Directory.Build.props"
 )
-set(_abi_tools
-    WinUI::Midl
-    "${WINUI_WINDOWS_SDK_BIN_X64}/midlc.exe"
-    "${WINUI_WINDOWS_SDK_BIN_X64}/midlrt.exe"
-    "${WINUI_WINDOWS_SDK_BIN_X64}/midlrtmd.dll"
-    "${WINUI_MIDL_CPP_EXECUTABLE}"
-    "${WINUI_MSVC_BIN}/c1.dll"
-    "${WINUI_MSVC_BIN}/msvcp140.dll"
-    "${WINUI_MSVC_BIN}/vcruntime140.dll"
-    "${WINUI_MSVC_BIN}/vcruntime140_1.dll"
-    "${WINUI_MSVC_BIN}/1033/clui.dll"
-)
+winui_get_midl_tool_files(_abi_tools)
 
 set(_abi_common_definitions
     _STL140_

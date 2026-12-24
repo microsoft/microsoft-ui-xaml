@@ -202,9 +202,11 @@ function(winui_get_midl_tool_files output)
         "${WINUI_MSVC_BIN}/c1.dll"
         "${WINUI_MSVC_BIN}/msvcp140.dll"
         "${WINUI_MSVC_BIN}/vcruntime140.dll"
-        "${WINUI_MSVC_BIN}/vcruntime140_1.dll"
         "${WINUI_MSVC_BIN}/1033/clui.dll"
     )
+    if(EXISTS "${WINUI_MSVC_BIN}/vcruntime140_1.dll")
+        list(APPEND _files "${WINUI_MSVC_BIN}/vcruntime140_1.dll")
+    endif()
     foreach(_file IN LISTS _files)
         if(NOT EXISTS "${_file}")
             message(FATAL_ERROR "Required MIDL tool file is missing: ${_file}")

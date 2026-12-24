@@ -140,88 +140,112 @@ add_custom_command(
 )
 add_custom_target(ProductGenXbf DEPENDS "${_product_genxbf_dll}")
 add_dependencies(ProductGenXbf GenXbf)
+set(_host_genxbf_dll "${_product_genxbf_dll}")
 set(_product_genxbf_dlls "${_product_genxbf_dll}")
 
-if(NOT WINUI_NATIVE_ARCH STREQUAL WINUI_BuildHostArchitecture)
+set(_extra_genxbf_arches)
+if(NOT _winui_xcp_standalone)
+    if(NOT WINUI_NATIVE_ARCH STREQUAL WINUI_BuildHostArchitecture)
+        list(APPEND _extra_genxbf_arches "${WINUI_BuildHostArchitecture}")
+    endif()
+    if(NOT WINUI_NATIVE_ARCH STREQUAL "x64" AND NOT "x64" IN_LIST _extra_genxbf_arches)
+        list(APPEND _extra_genxbf_arches x64)
+    endif()
+endif()
+
+if(_extra_genxbf_arches)
     include(ExternalProject)
     include(WinUIHostTools)
-    winui_get_host_tool_environment(_winui_host_environment)
 
-    # ExternalProject's directory options cannot contain generator expressions.
-    set(_winui_host_build_root
-        "${WINUI_BUILD_ROOT}/host/GenXbf-${WINUI_BuildHostArchitecture}"
-    )
-    set(_winui_host_build "${_winui_host_build_root}/$<CONFIG>")
     if(WINUI_IS_MULTI_CONFIG)
-        set(_winui_host_config_args
+        set(_winui_subbuild_config_args
             "-DCMAKE_CONFIGURATION_TYPES=$<CONFIG>"
         )
     else()
-        set(_winui_host_config_args "-DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}")
+        set(_winui_subbuild_config_args "-DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}")
     endif()
-    set(_winui_host_generator_args)
-    if(CMAKE_GENERATOR MATCHES "^Visual Studio ")
-        set(_winui_host_generator_args
-            -A "${WINUI_BuildHostArchitecture}"
-            "-DCMAKE_GENERATOR_INSTANCE=${CMAKE_GENERATOR_INSTANCE}"
+
+    foreach(_extra_arch IN LISTS _extra_genxbf_arches)
+        winui_get_host_tool_environment(_winui_subbuild_environment "${_extra_arch}")
+
+        # ExternalProject's directory options cannot contain generator expressions.
+        set(_winui_subbuild_root
+            "${WINUI_BUILD_ROOT}/host/GenXbf-${_extra_arch}"
         )
-        if(CMAKE_GENERATOR_TOOLSET)
-            list(APPEND _winui_host_generator_args -T "${CMAKE_GENERATOR_TOOLSET}")
-        endif()
-    else()
-        set(_winui_host_make_program "${CMAKE_MAKE_PROGRAM}")
-        if(CMAKE_GENERATOR STREQUAL "NMake Makefiles")
-            set(_winui_host_make_program
-                "${WINUI_VC_TOOLS_ROOT}/bin/Host${WINUI_BuildHostArchitecture}/${WINUI_BuildHostArchitecture}/nmake.exe"
+        set(_winui_subbuild "${_winui_subbuild_root}/$<CONFIG>")
+        set(_winui_subbuild_generator_args)
+        if(CMAKE_GENERATOR MATCHES "^Visual Studio ")
+            set(_winui_subbuild_generator_args
+                -A "${_extra_arch}"
+                "-DCMAKE_GENERATOR_INSTANCE=${CMAKE_GENERATOR_INSTANCE}"
+            )
+            if(CMAKE_GENERATOR_TOOLSET)
+                list(APPEND _winui_subbuild_generator_args -T "${CMAKE_GENERATOR_TOOLSET}")
+            endif()
+        else()
+            set(_winui_subbuild_make_program "${CMAKE_MAKE_PROGRAM}")
+            if(CMAKE_GENERATOR STREQUAL "NMake Makefiles")
+                set(_winui_subbuild_make_program
+                    "${WINUI_VC_TOOLS_ROOT}/bin/Host${WINUI_BuildHostArchitecture}/${_extra_arch}/nmake.exe"
+                )
+                if(NOT EXISTS "${_winui_subbuild_make_program}")
+                    set(_winui_subbuild_make_program
+                        "${WINUI_VC_TOOLS_ROOT}/bin/Hostx64/${_extra_arch}/nmake.exe"
+                    )
+                endif()
+            endif()
+            set(_winui_subbuild_generator_args
+                "-DCMAKE_MAKE_PROGRAM=${_winui_subbuild_make_program}"
             )
         endif()
-        set(_winui_host_generator_args
-            "-DCMAKE_MAKE_PROGRAM=${_winui_host_make_program}"
+
+        set(_extra_genxbf_dll
+            "${_product_genxbf_root}/${_extra_arch}/GenXbf.dll"
         )
-    endif()
-    set(_product_genxbf_dll
-        "${_product_genxbf_root}/${WINUI_BuildHostArchitecture}/GenXbf.dll"
-    )
-    set(_winui_host_genxbf_dll
-        "${_winui_host_build}/$<CONFIG>/product/tools/GenXbf/${WINUI_BuildHostArchitecture}/GenXbf.dll"
-    )
-    ExternalProject_Add(HostGenXbf
-        SOURCE_DIR "${WINUI_REPOSITORY_ROOT}/dxaml/xcp"
-        BINARY_DIR "${_winui_host_build_root}"
-        PREFIX "${WINUI_BUILD_ROOT}/host/GenXbf-prefix"
-        LIST_SEPARATOR "|"
-        DOWNLOAD_COMMAND ""
-        CONFIGURE_COMMAND
-            "${CMAKE_COMMAND}" -E env ${_winui_host_environment}
-            "${CMAKE_COMMAND}"
-            -S <SOURCE_DIR> -B "${_winui_host_build}" -G "${CMAKE_GENERATOR}"
-            ${_winui_host_generator_args}
-            ${_winui_host_config_args}
-            "-DWINUI_RESTORE_FLAVOR=${WINUI_FLAVOR}"
-        BUILD_COMMAND
-            "${CMAKE_COMMAND}" -E env ${_winui_host_environment}
-            "${CMAKE_COMMAND}" --build "${_winui_host_build}"
-            --config $<CONFIG> --target ProductGenXbf
-        COMMAND
-            "${CMAKE_COMMAND}"
-            "-DSOURCE=${_winui_host_genxbf_dll}"
-            "-DDESTINATION=${_product_genxbf_dll}"
-            -P "${WINUI_COPY_FILE_SCRIPT}"
-        BUILD_BYPRODUCTS "${_product_genxbf_dll}"
-        BUILD_ALWAYS TRUE
-        INSTALL_COMMAND ""
-        USES_TERMINAL_CONFIGURE TRUE
-        USES_TERMINAL_BUILD TRUE
-    )
-    add_dependencies(ProductGenXbf HostGenXbf)
-    list(APPEND _product_genxbf_dlls "${_product_genxbf_dll}")
+        set(_winui_subbuild_genxbf_dll
+            "${_winui_subbuild}/$<CONFIG>/product/tools/GenXbf/${_extra_arch}/GenXbf.dll"
+        )
+        ExternalProject_Add("GenXbf-${_extra_arch}"
+            SOURCE_DIR "${WINUI_REPOSITORY_ROOT}/dxaml/xcp"
+            BINARY_DIR "${_winui_subbuild_root}"
+            PREFIX "${WINUI_BUILD_ROOT}/host/GenXbf-${_extra_arch}-prefix"
+            LIST_SEPARATOR "|"
+            DOWNLOAD_COMMAND ""
+            CONFIGURE_COMMAND
+                "${CMAKE_COMMAND}" -E env ${_winui_subbuild_environment}
+                "${CMAKE_COMMAND}"
+                -S <SOURCE_DIR> -B "${_winui_subbuild}" -G "${CMAKE_GENERATOR}"
+                ${_winui_subbuild_generator_args}
+                ${_winui_subbuild_config_args}
+                "-DWINUI_RESTORE_FLAVOR=${WINUI_FLAVOR}"
+            BUILD_COMMAND
+                "${CMAKE_COMMAND}" -E env ${_winui_subbuild_environment}
+                "${CMAKE_COMMAND}" --build "${_winui_subbuild}"
+                --config $<CONFIG> --target ProductGenXbf
+            COMMAND
+                "${CMAKE_COMMAND}"
+                "-DSOURCE=${_winui_subbuild_genxbf_dll}"
+                "-DDESTINATION=${_extra_genxbf_dll}"
+                -P "${WINUI_COPY_FILE_SCRIPT}"
+            BUILD_BYPRODUCTS "${_extra_genxbf_dll}"
+            BUILD_ALWAYS TRUE
+            INSTALL_COMMAND ""
+            USES_TERMINAL_CONFIGURE TRUE
+            USES_TERMINAL_BUILD TRUE
+        )
+        add_dependencies(ProductGenXbf "GenXbf-${_extra_arch}")
+        list(APPEND _product_genxbf_dlls "${_extra_genxbf_dll}")
+        if(_extra_arch STREQUAL WINUI_BuildHostArchitecture)
+            set(_host_genxbf_dll "${_extra_genxbf_dll}")
+        endif()
+    endforeach()
 endif()
 
 set_property(TARGET ProductGenXbf PROPERTY
     WINUI_GENXBF_ROOT "${_product_genxbf_root}"
 )
 set_property(TARGET ProductGenXbf PROPERTY
-    WINUI_GENXBF_DLL "${_product_genxbf_dll}"
+    WINUI_GENXBF_DLL "${_host_genxbf_dll}"
 )
 set_property(TARGET ProductGenXbf PROPERTY
     WINUI_GENXBF_DLLS "${_product_genxbf_dlls}"

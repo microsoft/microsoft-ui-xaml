@@ -5,21 +5,36 @@ include_guard(GLOBAL)
 
 function(winui_get_host_tool_environment output)
     set(_host "${WINUI_BuildHostArchitecture}")
-    set(_build_arch "${_host}")
-    if(_host STREQUAL "x64")
-        set(_build_arch amd64)
-    elseif(_host STREQUAL "arm64")
-        set(_build_arch ARM64)
-    else()
-        message(FATAL_ERROR "Unsupported build host architecture: ${_host}")
+    set(_target "${_host}")
+    if(ARGC GREATER 1)
+        set(_target "${ARGV1}")
+    endif()
+    if(ARGC GREATER 2)
+        message(FATAL_ERROR "winui_get_host_tool_environment accepts at most two arguments.")
     endif()
 
-    set(_bin "${WINUI_VC_TOOLS_ROOT}/bin/Host${_host}/${_host}")
+    if(_target STREQUAL "x64")
+        set(_build_arch amd64)
+        set(_sdk_lib_root "${WINUI_X64WindowsSdkLibraryRoot}")
+    elseif(_target STREQUAL "arm64")
+        set(_build_arch ARM64)
+        set(_sdk_lib_root "${WINUI_HostWindowsSdkLibraryRoot}")
+    else()
+        message(FATAL_ERROR "Unsupported GenXbf target architecture: ${_target}")
+    endif()
+
+    set(_vscmd_host "${_host}")
+    set(_bin "${WINUI_VC_TOOLS_ROOT}/bin/Host${_vscmd_host}/${_target}")
+    if(NOT EXISTS "${_bin}/cl.exe" AND _host STREQUAL "arm64" AND EXISTS "${WINUI_VC_TOOLS_ROOT}/bin/Hostx64/${_target}/cl.exe")
+        set(_vscmd_host x64)
+        set(_bin "${WINUI_VC_TOOLS_ROOT}/bin/Hostx64/${_target}")
+    endif()
+
     set(_libraries
-        "${WINUI_HostWindowsSdkLibraryRoot}/ucrt/${_host}"
-        "${WINUI_HostWindowsSdkLibraryRoot}/um/${_host}"
-        "${WINUI_VC_TOOLS_ROOT}/ATLMFC/lib/${_host}"
-        "${WINUI_VC_TOOLS_ROOT}/lib/${_host}"
+        "${_sdk_lib_root}/ucrt/${_target}"
+        "${_sdk_lib_root}/um/${_target}"
+        "${WINUI_VC_TOOLS_ROOT}/ATLMFC/lib/${_target}"
+        "${WINUI_VC_TOOLS_ROOT}/lib/${_target}"
     )
     foreach(_path IN ITEMS
         "${_bin}/cl.exe"
@@ -45,11 +60,11 @@ function(winui_get_host_tool_environment output)
     set("${output}"
         --modify "PATH=path_list_prepend:${_bin}"
         "_BuildArch=${_build_arch}"
-        "Platform=${_host}"
-        "VSCMD_ARG_HOST_ARCH=${_host}"
-        "VSCMD_ARG_TGT_ARCH=${_host}"
-        "_WindowsSdkArch=${_host}"
-        "_WindowsSdkArchRoot=${WINUI_HostWindowsSdkLibraryRoot}"
+        "Platform=${_target}"
+        "VSCMD_ARG_HOST_ARCH=${_vscmd_host}"
+        "VSCMD_ARG_TGT_ARCH=${_target}"
+        "_WindowsSdkArch=${_target}"
+        "_WindowsSdkArchRoot=${_sdk_lib_root}"
         "LIB=${_libraries}"
         "LIBPATH=${_libraries}"
         "CMAKE_TOOLCHAIN_FILE=${_toolchain}"

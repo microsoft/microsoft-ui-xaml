@@ -139,10 +139,12 @@ For Visual Studio generators, also pass `-T ClangCL`.
   logs and `/WX` on product code.
 * `init` selects VS instance (and its tools), independently of CMake
   - Use a separate build tree when changing the toolchain.
-* MSBuild loads a host-architecture `GenXbf.dll` to compile `.xaml` to `.xbf`
-  - In cross-builds, a CMake `ExternalProject` builds that DLL using host tools
-  - Avoids `init` re-run
-  - Build layouts and NuGet packages retain both host and target variants.
+* `XamlCompiler.exe` loads a native `GenXbf.dll` to compile `.xaml` -> `.xbf`
+  - Cross-builds use `ExternalProject` to build host `GenXbf.dll` without
+    re-running `init`
+  - `init` standardizes on x64 MSBuild even on ARM64 hosts for uniform host
+    tooling in pipelines, so non-x64 builds also cross-build `x64\GenXbf.dll`
+  - Build layouts and NuGet packages retain target, host, and `x64` variants
 
 # Known Issues
 

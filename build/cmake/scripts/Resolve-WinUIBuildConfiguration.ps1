@@ -260,6 +260,7 @@ $hostArchitecture = switch ([Runtime.InteropServices.RuntimeInformation]::OSArch
 $msbuildArchitecture = if ($hostArchitecture -eq 'x64') { 'amd64' } else { 'arm64' }
 Add-Value BuildHostArchitecture $hostArchitecture
 Add-PathValue HostWindowsSdkLibraryRoot "$(Get-ConfigPackageRoot "packages.$hostArchitecture.config" "Microsoft.Windows.SDK.cpp.$hostArchitecture")\c"
+Add-PathValue X64WindowsSdkLibraryRoot "$(Get-ConfigPackageRoot 'packages.x64.config' 'Microsoft.Windows.SDK.cpp.x64')\c"
 if (!$env:VSINSTALLDIR -or !$env:VCToolsInstallDir -or !$env:VCToolsRedistDir) {
     throw 'VSINSTALLDIR, VCToolsInstallDir, and VCToolsRedistDir must come from init.cmd/init.ps1.'
 }
