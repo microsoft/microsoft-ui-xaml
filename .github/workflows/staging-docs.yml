@@ -1,0 +1,25 @@
+# Copy of docs.yml for PRs into the agentic staging branch (docs/** changes only).
+
+name: Staging Validate doc links
+
+on:
+  pull_request:
+    branches: [staging/agentic_signoff]
+    paths:
+      - "docs/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Check links
+        run: npx --yes unbroken -d external -e .unbroken_exclusions
+        working-directory: docs
+        timeout-minutes: 10
