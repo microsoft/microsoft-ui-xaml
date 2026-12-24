@@ -54,6 +54,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Next to a plain child, these do not change the size of the capture: a child with a Translation with Z in a parent that is collapsed after layout, and an open Popup whose plain child has such a child.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(RenderAsyncLeavesOutBoundsOfLiftedChildBelowPerspective)
+        TEST_METHOD_PROPERTY(L"Description", L"A child with a Translation with Z below a PerspectiveTransform3D is drawn smaller on top of a plain sibling. It is in the picture, but only the sibling sets the size of the capture.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(RenderAsyncIncludesLiftedChildOutsideRightToLeftParent)
         TEST_METHOD_PROPERTY(L"Description", L"A right-to-left Canvas with a child that has a Translation with Z and sticks out on the right is captured whole, with the child in place.")
     END_TEST_METHOD()

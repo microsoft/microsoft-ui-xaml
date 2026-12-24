@@ -480,6 +480,30 @@ void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIgnoresLiftedChildrenT
     }, 100, 60, { { 50, 30, c_red } });
 }
 
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncLeavesOutBoundsOfLiftedChildBelowPerspective()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]()
+    {
+        auto canvas = ref new xaml_controls::Canvas();
+        auto sibling = CreateBorder(120, 120, Microsoft::UI::Colors::Lime, c_flat);
+        xaml_controls::Canvas::SetLeft(sibling, 40);
+        xaml_controls::Canvas::SetTop(sibling, 40);
+        canvas->Children->Append(sibling);
+
+        // Drawn at half its size around the center of the panel, from 50 to 150, so the sibling is the whole picture.
+        auto panel = ref new xaml_controls::Canvas();
+        panel->Width = 200;
+        panel->Height = 200;
+        auto perspective = ref new xaml_media::Media3D::PerspectiveTransform3D();
+        perspective->Depth = 500;
+        panel->Transform3D = perspective;
+        panel->Children->Append(CreateBorder(200, 200, Microsoft::UI::Colors::Red, float3(0, 0, -500)));
+        canvas->Children->Append(panel);
+        return canvas;
+    }, 120, 120, { { 4, 4, c_lime }, { 115, 115, c_lime }, { 14, 14, c_red }, { 105, 105, c_red } });
+}
+
 void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIncludesLiftedChildOutsideRightToLeftParent()
 {
     TestCleanupWrapper cleanup;
