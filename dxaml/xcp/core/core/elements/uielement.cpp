@@ -14121,11 +14121,15 @@ _Check_return_ HRESULT CUIElement::GetInnerBoundsWith3DDescendants(_Out_ XRECTF_
                 && !child->OfTypeByIndex<KnownTypeIndex::Popup>()
                 && !child->IsHiddenForLayoutTransition())
             {
-                // Only a Z translation keeps the bounds flat. With any other 3D transform or a projection, the Z of a
+                // Z translation and Z scale keep the bounds flat. With another 3D transform or a projection, the Z of a
                 // descendant also changes its X and Y, so leave out the branch like GetInnerBounds does.
                 CMILMatrix4x4 localTransform4x4 = child->GetLocalTransform4x4();
+                localTransform4x4.SetM33(1);
                 localTransform4x4.SetM43(0);
-                if (!localTransform4x4.Is2D())
+
+                // Before the first frame, the matrix of a Transform3D can be out of date. HasDepth is not.
+                const xref_ptr<CTransform3D> transform3D = child->GetTransform3D();
+                if (!localTransform4x4.Is2D() || (transform3D != nullptr && transform3D->HasDepth()))
                 {
                     continue;
                 }

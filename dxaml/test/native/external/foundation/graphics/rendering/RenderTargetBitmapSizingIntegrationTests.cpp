@@ -216,6 +216,29 @@ namespace
         return canvas;
     }
 
+    // UI thread. A lime Border of 120x120 at (40, 40).
+    xaml_controls::Border^ CreatePlainSibling()
+    {
+        auto sibling = CreateBorder(120, 120, Microsoft::UI::Colors::Lime, c_flat);
+        xaml_controls::Canvas::SetLeft(sibling, 40);
+        xaml_controls::Canvas::SetTop(sibling, 40);
+        return sibling;
+    }
+
+    // UI thread. A panel of 200x200 with a perspective and a red child of the same size. The Z of the child makes it half as
+    // large around the center of the panel, from 50 to 150, which is inside the plain sibling.
+    xaml_controls::Canvas^ CreatePerspectivePanel()
+    {
+        auto panel = ref new xaml_controls::Canvas();
+        panel->Width = 200;
+        panel->Height = 200;
+        auto perspective = ref new xaml_media::Media3D::PerspectiveTransform3D();
+        perspective->Depth = 500;
+        panel->Transform3D = perspective;
+        panel->Children->Append(CreateBorder(200, 200, Microsoft::UI::Colors::Red, float3(0, 0, -500)));
+        return panel;
+    }
+
     // UI thread. Four 50x40 cells: red, lime / blue, yellow.
     xaml_controls::Grid^ CreateTwoByTwoGrid(float3 topRowTranslation, float3 bottomRowTranslation)
     {
@@ -486,22 +509,56 @@ void RenderTargetBitmapSizingIntegrationTests::RenderAsyncLeavesOutBoundsOfLifte
     VerifyCapture([]()
     {
         auto canvas = ref new xaml_controls::Canvas();
-        auto sibling = CreateBorder(120, 120, Microsoft::UI::Colors::Lime, c_flat);
-        xaml_controls::Canvas::SetLeft(sibling, 40);
-        xaml_controls::Canvas::SetTop(sibling, 40);
-        canvas->Children->Append(sibling);
-
-        // Drawn at half its size around the center of the panel, from 50 to 150, so the sibling is the whole picture.
-        auto panel = ref new xaml_controls::Canvas();
-        panel->Width = 200;
-        panel->Height = 200;
-        auto perspective = ref new xaml_media::Media3D::PerspectiveTransform3D();
-        perspective->Depth = 500;
-        panel->Transform3D = perspective;
-        panel->Children->Append(CreateBorder(200, 200, Microsoft::UI::Colors::Red, float3(0, 0, -500)));
-        canvas->Children->Append(panel);
+        canvas->Children->Append(CreatePlainSibling());
+        canvas->Children->Append(CreatePerspectivePanel());
         return canvas;
     }, 120, 120, { { 4, 4, c_lime }, { 115, 115, c_lime }, { 14, 14, c_red }, { 105, 105, c_red } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncLeavesOutBoundsBelowPerspectiveBeforeItsFirstFrame()
+{
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
+    auto state = std::make_shared<BitmapState>();
+    auto release = wil::scope_exit([state]() { ReleaseBitmapState(state); });
+    xaml_controls::Canvas^ canvas = nullptr;
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+    {
+        canvas = ref new xaml_controls::Canvas();
+        canvas->Children->Append(CreatePlainSibling());
+        TestServices::WindowHelper->WindowContent = canvas;
+    }));
+    TestServices::WindowHelper->WaitForIdle();
+
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+    {
+        state->bitmap = ref new xaml_imaging::RenderTargetBitmap();
+        canvas->Children->Append(CreatePerspectivePanel());
+        StartRender(state, canvas);
+    }));
+    VERIFY_IS_TRUE(WaitFor(state->renderDone, L"RenderAsync"));
+    VERIFY_ARE_EQUAL(S_OK, static_cast<HRESULT>(state->renderHr));
+
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+    {
+        LOG_OUTPUT(L"Captured %d x %d, expected 120 x 120", state->bitmap->PixelWidth, state->bitmap->PixelHeight);
+        VERIFY_ARE_EQUAL(120, state->bitmap->PixelWidth);
+        VERIFY_ARE_EQUAL(120, state->bitmap->PixelHeight);
+    }));
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIncludesLiftedChildWithZScale()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]()
+    {
+        auto grid = ref new xaml_controls::Grid();
+        auto child = CreateBorder(40, 30, Microsoft::UI::Colors::Red, c_lifted);
+        child->Scale = float3(2, 2, 2);
+        grid->Children->Append(child);
+        return grid;
+    }, 80, 60, { { 2, 2, c_red }, { 77, 57, c_red } });
 }
 
 void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIncludesLiftedChildOutsideRightToLeftParent()

@@ -58,6 +58,14 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"A child with a Translation with Z below a PerspectiveTransform3D is drawn smaller on top of a plain sibling. It is in the picture, but only the sibling sets the size of the capture.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(RenderAsyncLeavesOutBoundsBelowPerspectiveBeforeItsFirstFrame)
+        TEST_METHOD_PROPERTY(L"Description", L"The same when the panel with the PerspectiveTransform3D is added right before RenderAsync, so it was never rendered.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(RenderAsyncIncludesLiftedChildWithZScale)
+        TEST_METHOD_PROPERTY(L"Description", L"A child with a Translation with Z and the same Scale for X, Y and Z, as in a hover effect, is captured at its scaled size.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(RenderAsyncIncludesLiftedChildOutsideRightToLeftParent)
         TEST_METHOD_PROPERTY(L"Description", L"A right-to-left Canvas with a child that has a Translation with Z and sticks out on the right is captured whole, with the child in place.")
     END_TEST_METHOD()

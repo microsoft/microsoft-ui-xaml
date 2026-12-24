@@ -2446,7 +2446,7 @@ public:
         _Out_ XRECTF_RB* pBounds
         );
 
-    // GetInnerBounds leaves out the descendants with 3D depth. This also includes them if their depth is only a Z translation.
+    // GetInnerBounds leaves out the descendants with 3D depth. This also includes them if their depth is only a Z translation or Z scale.
     _Check_return_ HRESULT GetInnerBoundsWith3DDescendants(
         _Out_ XRECTF_RB* pBounds
         );
