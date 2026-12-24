@@ -3584,11 +3584,61 @@ namespace Microsoft.UI.Xaml
             set;
         }
 
+        // Experimental top-level window properties (WPF Window parity).
+        // Private backing DependencyProperties allow setting in XAML markup via CWindow::SetValue.
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DependencyPropertyModifier(Modifier.Private)]
+        public Windows.Foundation.Boolean ShowInTaskbar
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DependencyPropertyModifier(Modifier.Private)]
+        public Windows.Foundation.Boolean Topmost
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DependencyPropertyModifier(Modifier.Private)]
+        public Windows.Foundation.Boolean ShowActivated
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DependencyPropertyModifier(Modifier.Private)]
+        public Microsoft.UI.Xaml.WindowStyle WindowStyle
+        {
+            get;
+            set;
+        }
+
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
 
         public void SetTitleBar([Optional] Microsoft.UI.Xaml.UIElement titleBar)
         {
         }
+    }
+
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [DXamlIdlGroup("coretypes2")]
+    [TypeTable(IsExcludedFromCore = true)]
+    public enum WindowStyle
+    {
+        None = 0,
+        SingleBorderWindow = 1,
+        ThreeDBorderWindow = 2,
+        ToolWindow = 3,
     }
 
     [CodeGen(partial: true)]

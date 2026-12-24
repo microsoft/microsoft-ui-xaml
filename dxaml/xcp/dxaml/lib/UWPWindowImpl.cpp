@@ -447,6 +447,62 @@ _Check_return_ HRESULT UWPWindowImpl::put_PlacementIdImpl(_In_opt_ HSTRING /*val
     return ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP);
 }
 
+_Check_return_ HRESULT UWPWindowImpl::get_ShowInTaskbarImpl(_Out_ BOOLEAN* /*pValue*/)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::put_ShowInTaskbarImpl(_In_ BOOLEAN /*value*/)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::get_TopmostImpl(_Out_ BOOLEAN* /*pValue*/)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::put_TopmostImpl(_In_ BOOLEAN /*value*/)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::get_ShowActivatedImpl(_Out_ BOOLEAN* /*pValue*/)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::put_ShowActivatedImpl(_In_ BOOLEAN /*value*/)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::get_WindowStyleImpl(_Out_ xaml::WindowStyle* /*pValue*/)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::put_WindowStyleImpl(_In_ xaml::WindowStyle /*value*/)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
 _Check_return_ HRESULT UWPWindowImpl::ActivateImpl()
 {
     HRESULT hr = S_OK;

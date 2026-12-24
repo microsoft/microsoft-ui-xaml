@@ -523,6 +523,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Window size constraint setters constrain maximized windows without restoring them, and do not resize minimized windows.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        // Top-level Window parity tests (ShowInTaskbar, Topmost, ShowActivated, WindowStyle)
+        BEGIN_TEST_METHOD(TopLevelWindowDefaultsAndRoundTrip)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates defaults, pre/post-Activate round-trip, and E_INVALIDARG validation for ShowInTaskbar, Topmost, ShowActivated, and WindowStyle.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TopLevelWindowStyleWin32AndPresenterState)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Win32 WS_EX_TOOLWINDOW and OverlappedPresenter border/titlebar/min/max state transitions and clean restoration across WindowStyle values.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TopLevelWindowTopmostAndPresenterSwap)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.Topmost syncing OverlappedPresenter.IsAlwaysOnTop and WS_EX_TOPMOST, including re-application after presenter swap.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TopLevelWindowShowInTaskbarSync)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.ShowInTaskbar syncing AppWindow.IsShownInSwitchers, including across ToolWindow style transitions.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TopLevelWindowShowActivatedPreservesForeground)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that ShowActivated=false shows a hidden window without stealing foreground focus, while subsequent Activate on an already-visible window activates it.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TopLevelWindowPropertiesInMarkup)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates setting ShowInTaskbar, Topmost, ShowActivated, and WindowStyle in XAML markup via literals and StaticResource/ThemeResource, and rejecting wrong types.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TopLevelWindowClosedLifecycle)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates reading top-level Window properties inside Closed succeeds and accessing them after Close completes fails with E_INVALID_OPERATION.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
 #endif // MUX_PRERELEASE
 
         BEGIN_TEST_METHOD(ContentSetInMarkupIsReleasedWhenCleared)

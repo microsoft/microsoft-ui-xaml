@@ -34,6 +34,14 @@ namespace DirectUI
             virtual _Check_return_ HRESULT put_TitleImpl(_In_opt_ HSTRING value) = 0;
             virtual _Check_return_ HRESULT get_PlacementIdImpl(_Out_ HSTRING* value) = 0;
             virtual _Check_return_ HRESULT put_PlacementIdImpl(_In_opt_ HSTRING value) = 0;
+            virtual _Check_return_ HRESULT get_ShowInTaskbarImpl(_Out_ BOOLEAN* pValue) = 0;
+            virtual _Check_return_ HRESULT put_ShowInTaskbarImpl(_In_ BOOLEAN value) = 0;
+            virtual _Check_return_ HRESULT get_TopmostImpl(_Out_ BOOLEAN* pValue) = 0;
+            virtual _Check_return_ HRESULT put_TopmostImpl(_In_ BOOLEAN value) = 0;
+            virtual _Check_return_ HRESULT get_ShowActivatedImpl(_Out_ BOOLEAN* pValue) = 0;
+            virtual _Check_return_ HRESULT put_ShowActivatedImpl(_In_ BOOLEAN value) = 0;
+            virtual _Check_return_ HRESULT get_WindowStyleImpl(_Out_ xaml::WindowStyle* pValue) = 0;
+            virtual _Check_return_ HRESULT put_WindowStyleImpl(_In_ xaml::WindowStyle value) = 0;
             IFACEMETHOD(add_Activated)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)  = 0;
             IFACEMETHOD(remove_Activated)(EventRegistrationToken tToken) = 0;
             IFACEMETHOD(add_Closed)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) = 0;
