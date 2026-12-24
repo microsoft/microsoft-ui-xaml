@@ -579,7 +579,7 @@ void NavigationViewItem::UpdateVisualStateForClosedCompact()
         bool isRootLevelItem = IsTopLevelItem();
         if (!isRootLevelItem && m_isClosedCompact && !IsInNavigationViewOwnedRepeater())
         {
-            if (auto const nvImpl = winrt::get_self<NavigationView>(GetNavigationView()))
+            if (auto const nvImpl = TryGetSelf<NavigationView>(GetNavigationView()))
             {
                 isRootLevelItem = nvImpl->IsInLeftPaneFooterOrCustomContent(*this);
             }
