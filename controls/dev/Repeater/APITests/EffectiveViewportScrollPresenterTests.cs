@@ -1084,7 +1084,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             const int maximumMeasures = 40;
             const string farAway = "far away and back without an end";
             var threePositions = new[] { -40.0, 40.0, 0.0 };
-            var smallSteps = new[] { -3.0, -2.0, -1.0, 0.0 };
+            var smallSteps = new[] { -6.0, -4.0, -2.0, 0.0 };
 
             // -65, 60, -55, 50 and so on until -5: the direction changes twelve times.
             Func<int, double> getSettlingOrigin = measure => (measure % 2 == 1 ? -1.0 : 1.0) * (70.0 - 5.0 * measure);

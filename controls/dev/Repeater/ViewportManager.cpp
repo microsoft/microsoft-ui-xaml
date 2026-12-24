@@ -817,12 +817,7 @@ void ViewportManager::OnCacheBuildActionCompleted()
 {
     if (!m_cacheBuildActionOutstanding)
     {
-        // OnLayoutSettled dropped this measure pass. Still register the elements that wait for it as scroll anchor candidates.
-        if (HasScroller() && !m_skipScrollAnchorRegistrationsDuringNextMeasurePass && !m_skipScrollAnchorRegistrationsDuringNextArrangePass)
-        {
-            RegisterPreparedAndArrangedElementsAsScrollAnchorCandidates();
-        }
-
+        // OnLayoutSettled dropped this measure pass.
         return;
     }
 
@@ -1278,6 +1273,9 @@ void ViewportManager::OnLayoutSettled()
     {
         // Drop the queued measure pass. It would only start the same cycle again. The cache buffer continues to grow with the next layout pass.
         m_cacheBuildActionOutstanding = false;
+
+        // That pass would have registered the elements that were arranged last.
+        RegisterPreparedAndArrangedElementsAsScrollAnchorCandidates();
     }
 
     ResetOriginDirectionChanges();
