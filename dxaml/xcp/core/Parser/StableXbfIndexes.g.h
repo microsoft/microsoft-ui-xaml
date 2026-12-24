@@ -3500,6 +3500,11 @@ namespace Parser
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        ToolTipService_BetweenShowDelay = 2492,
+        ToolTipService_InitialShowDelay = 2493,
+        ToolTipService_IsEnabled = 2494,
+        ToolTipService_ShowDuration = 2495,
+        ToolTipService_ShowOnDisabled = 2496,
     };
 
     enum class StableEventIndex: UINT16
@@ -3849,6 +3854,6 @@ namespace Parser
     };
 
     static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::CollectionViewStringComparison) + 1;
-    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::CollectionViewSource_Culture) + 1;
+    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::ToolTipService_ShowOnDisabled) + 1;
     static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::GroupDescription_PropertyChanged) + 1;
 }

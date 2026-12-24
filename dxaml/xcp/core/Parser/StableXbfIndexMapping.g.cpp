@@ -4514,6 +4514,11 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::ToolTipService_BetweenShowDelay,
+        KnownPropertyIndex::ToolTipService_InitialShowDelay,
+        KnownPropertyIndex::ToolTipService_IsEnabled,
+        KnownPropertyIndex::ToolTipService_ShowDuration,
+        KnownPropertyIndex::ToolTipService_ShowOnDisabled,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -4571,10 +4576,15 @@ namespace Parser
         StableXbfPropertyIndex::TextOptions_TextFormattingMode,
         StableXbfPropertyIndex::TextOptions_TextHintingMode,
         StableXbfPropertyIndex::TextOptions_TextRenderingMode,
+        StableXbfPropertyIndex::ToolTipService_BetweenShowDelay,
+        StableXbfPropertyIndex::ToolTipService_InitialShowDelay,
+        StableXbfPropertyIndex::ToolTipService_IsEnabled,
         StableXbfPropertyIndex::ToolTipService_KeyboardAcceleratorToolTip,
         StableXbfPropertyIndex::ToolTipService_KeyboardAcceleratorToolTipObject,
         StableXbfPropertyIndex::ToolTipService_Placement,
         StableXbfPropertyIndex::ToolTipService_PlacementTarget,
+        StableXbfPropertyIndex::ToolTipService_ShowDuration,
+        StableXbfPropertyIndex::ToolTipService_ShowOnDisabled,
         StableXbfPropertyIndex::ToolTipService_ToolTip,
         StableXbfPropertyIndex::ToolTipService_ToolTipObject,
         StableXbfPropertyIndex::Typography_AnnotationAlternates,

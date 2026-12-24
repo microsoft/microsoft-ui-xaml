@@ -561,6 +561,22 @@ CDependencyProperty::GetDefaultValue(
         defaultValue->Set(xaml_primitives::PlacementMode_Top, typeIndex);
         return S_OK;
 
+    case KnownPropertyIndex::ToolTipService_InitialShowDelay:
+        defaultValue->SetSigned(1000);
+        return S_OK;
+
+    case KnownPropertyIndex::ToolTipService_ShowDuration:
+        defaultValue->SetSigned(INT_MAX);
+        return S_OK;
+
+    case KnownPropertyIndex::ToolTipService_BetweenShowDelay:
+        defaultValue->SetSigned(200);
+        return S_OK;
+
+    case KnownPropertyIndex::ToolTipService_IsEnabled:
+        defaultValue->SetBool(TRUE);
+        return S_OK;
+
     case KnownPropertyIndex::FlyoutBase_ShowMode:
         defaultValue->Set(xaml_primitives::FlyoutShowMode_Standard, typeIndex);
         return S_OK;

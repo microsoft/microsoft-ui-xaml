@@ -898,4 +898,419 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     }
 
+    void ToolTipServiceCoverageIntegrationTests::VerifyWpfParityAttachedPropertyDefaultsValidationAndClearValue()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            auto button = ref new xaml_controls::Button();
+
+            // Static DependencyProperty accessors must be exposed.
+            VERIFY_IS_NOT_NULL(xaml_controls::ToolTipService::InitialShowDelayProperty);
+            VERIFY_IS_NOT_NULL(xaml_controls::ToolTipService::ShowDurationProperty);
+            VERIFY_IS_NOT_NULL(xaml_controls::ToolTipService::BetweenShowDelayProperty);
+            VERIFY_IS_NOT_NULL(xaml_controls::ToolTipService::IsEnabledProperty);
+            VERIFY_IS_NOT_NULL(xaml_controls::ToolTipService::ShowOnDisabledProperty);
+
+            // Default values via typed getters and DependencyObject.GetValue.
+            VERIFY_ARE_EQUAL(1000, xaml_controls::ToolTipService::GetInitialShowDelay(button));
+            VERIFY_ARE_EQUAL(INT_MAX, xaml_controls::ToolTipService::GetShowDuration(button));
+            VERIFY_ARE_EQUAL(200, xaml_controls::ToolTipService::GetBetweenShowDelay(button));
+            VERIFY_IS_TRUE(xaml_controls::ToolTipService::GetIsEnabled(button));
+            VERIFY_IS_FALSE(xaml_controls::ToolTipService::GetShowOnDisabled(button));
+
+            VERIFY_ARE_EQUAL(1000, safe_cast<int>(button->GetValue(xaml_controls::ToolTipService::InitialShowDelayProperty)));
+            VERIFY_ARE_EQUAL(INT_MAX, safe_cast<int>(button->GetValue(xaml_controls::ToolTipService::ShowDurationProperty)));
+            VERIFY_ARE_EQUAL(200, safe_cast<int>(button->GetValue(xaml_controls::ToolTipService::BetweenShowDelayProperty)));
+            VERIFY_IS_TRUE(safe_cast<bool>(button->GetValue(xaml_controls::ToolTipService::IsEnabledProperty)));
+            VERIFY_IS_FALSE(safe_cast<bool>(button->GetValue(xaml_controls::ToolTipService::ShowOnDisabledProperty)));
+
+            // Valid values including 0 must succeed.
+            xaml_controls::ToolTipService::SetInitialShowDelay(button, 0);
+            xaml_controls::ToolTipService::SetShowDuration(button, 0);
+            xaml_controls::ToolTipService::SetBetweenShowDelay(button, 0);
+            VERIFY_ARE_EQUAL(0, xaml_controls::ToolTipService::GetInitialShowDelay(button));
+            VERIFY_ARE_EQUAL(0, xaml_controls::ToolTipService::GetShowDuration(button));
+            VERIFY_ARE_EQUAL(0, xaml_controls::ToolTipService::GetBetweenShowDelay(button));
+
+            xaml_controls::ToolTipService::SetInitialShowDelay(button, 250);
+            xaml_controls::ToolTipService::SetShowDuration(button, 3000);
+            xaml_controls::ToolTipService::SetBetweenShowDelay(button, 450);
+            xaml_controls::ToolTipService::SetIsEnabled(button, false);
+            xaml_controls::ToolTipService::SetShowOnDisabled(button, true);
+
+            // Negative values must fail with E_INVALIDARG via both typed setters and boxed SetValue, preserving prior values.
+            auto isInvalidArg = [](Platform::Exception^ e) { return e->HResult == E_INVALIDARG; };
+
+            VERIFY_THROWS_SPECIFIC_WINRT(xaml_controls::ToolTipService::SetInitialShowDelay(button, -1), Platform::Exception^, isInvalidArg);
+            VERIFY_THROWS_SPECIFIC_WINRT(xaml_controls::ToolTipService::SetInitialShowDelay(button, INT_MIN), Platform::Exception^, isInvalidArg);
+            VERIFY_THROWS_SPECIFIC_WINRT(button->SetValue(xaml_controls::ToolTipService::InitialShowDelayProperty, ref new Platform::Box<int>(-1)), Platform::Exception^, isInvalidArg);
+
+            VERIFY_THROWS_SPECIFIC_WINRT(xaml_controls::ToolTipService::SetShowDuration(button, -1), Platform::Exception^, isInvalidArg);
+            VERIFY_THROWS_SPECIFIC_WINRT(xaml_controls::ToolTipService::SetShowDuration(button, INT_MIN), Platform::Exception^, isInvalidArg);
+            VERIFY_THROWS_SPECIFIC_WINRT(button->SetValue(xaml_controls::ToolTipService::ShowDurationProperty, ref new Platform::Box<int>(-5)), Platform::Exception^, isInvalidArg);
+
+            VERIFY_THROWS_SPECIFIC_WINRT(xaml_controls::ToolTipService::SetBetweenShowDelay(button, -1), Platform::Exception^, isInvalidArg);
+            VERIFY_THROWS_SPECIFIC_WINRT(xaml_controls::ToolTipService::SetBetweenShowDelay(button, INT_MIN), Platform::Exception^, isInvalidArg);
+            VERIFY_THROWS_SPECIFIC_WINRT(button->SetValue(xaml_controls::ToolTipService::BetweenShowDelayProperty, ref new Platform::Box<int>(-10)), Platform::Exception^, isInvalidArg);
+
+            VERIFY_ARE_EQUAL(250, xaml_controls::ToolTipService::GetInitialShowDelay(button));
+            VERIFY_ARE_EQUAL(3000, xaml_controls::ToolTipService::GetShowDuration(button));
+            VERIFY_ARE_EQUAL(450, xaml_controls::ToolTipService::GetBetweenShowDelay(button));
+            VERIFY_IS_FALSE(xaml_controls::ToolTipService::GetIsEnabled(button));
+            VERIFY_IS_TRUE(xaml_controls::ToolTipService::GetShowOnDisabled(button));
+
+            // ClearValue must restore all defaults.
+            button->ClearValue(xaml_controls::ToolTipService::InitialShowDelayProperty);
+            button->ClearValue(xaml_controls::ToolTipService::ShowDurationProperty);
+            button->ClearValue(xaml_controls::ToolTipService::BetweenShowDelayProperty);
+            button->ClearValue(xaml_controls::ToolTipService::IsEnabledProperty);
+            button->ClearValue(xaml_controls::ToolTipService::ShowOnDisabledProperty);
+
+            VERIFY_ARE_EQUAL(1000, xaml_controls::ToolTipService::GetInitialShowDelay(button));
+            VERIFY_ARE_EQUAL(INT_MAX, xaml_controls::ToolTipService::GetShowDuration(button));
+            VERIFY_ARE_EQUAL(200, xaml_controls::ToolTipService::GetBetweenShowDelay(button));
+            VERIFY_IS_TRUE(xaml_controls::ToolTipService::GetIsEnabled(button));
+            VERIFY_IS_FALSE(xaml_controls::ToolTipService::GetShowOnDisabled(button));
+        });
+    }
+
+    void ToolTipServiceCoverageIntegrationTests::VerifyIsEnabledSuppressesAndClosesAutomaticToolTip()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Button^ lead = nullptr;
+        xaml_controls::Button^ target = nullptr;
+        xaml_controls::ToolTip^ tip = nullptr;
+        ToolTipEvents tipEvents;
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+            root->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            root->VerticalAlignment = xaml::VerticalAlignment::Top;
+            root->Margin = xaml::Thickness{ 40, 80, 0, 0 };
+            root->Spacing = 20;
+
+            lead = ref new xaml_controls::Button();
+            lead->Content = L"Lead";
+            lead->Width = 120;
+            lead->Height = 40;
+
+            target = ref new xaml_controls::Button();
+            target->Content = L"Target";
+            target->Width = 120;
+            target->Height = 40;
+
+            tip = ref new xaml_controls::ToolTip();
+            tip->Content = L"Controlled tip";
+            xaml_controls::ToolTipService::SetToolTip(target, tip);
+            xaml_controls::ToolTipService::SetInitialShowDelay(target, 100);
+            xaml_controls::ToolTipService::SetIsEnabled(target, false);
+
+            root->Children->Append(lead);
+            root->Children->Append(target);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+
+        tipEvents.Attach(tip);
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+
+        LOG_OUTPUT(L"With ToolTipService.IsEnabled=False, mouse hover does not open the tooltip.");
+        TestServices::InputHelper->MoveMouse(target);
+        VERIFY_IS_FALSE(tipEvents.opened->WaitForNoThrow(std::chrono::milliseconds(600)));
+        VERIFY_ARE_EQUAL(0u, OpenPopupCount());
+
+        LOG_OUTPUT(L"With ToolTipService.IsEnabled=False, keyboard focus does not open the tooltip.");
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        FocusTestHelper::EnsureFocus(lead, xaml::FocusState::Keyboard);
+        TestServices::KeyboardHelper->Tab();
+        VERIFY_IS_FALSE(tipEvents.opened->WaitForNoThrow(std::chrono::milliseconds(600)));
+        VERIFY_ARE_EQUAL(0u, OpenPopupCount());
+
+        LOG_OUTPUT(L"Enabling ToolTipService.IsEnabled allows hover to open the tooltip.");
+        RunOnUIThread([&]() { xaml_controls::ToolTipService::SetIsEnabled(target, true); });
+        TestServices::InputHelper->MoveMouse(target);
+        tipEvents.opened->WaitForDefault();
+        VERIFY_ARE_EQUAL(1u, OpenPopupCount());
+
+        LOG_OUTPUT(L"Toggling ToolTipService.IsEnabled=False while open immediately closes the tooltip.");
+        tipEvents.closed->Reset();
+        RunOnUIThread([&]() { xaml_controls::ToolTipService::SetIsEnabled(target, false); });
+        tipEvents.closed->WaitForDefault();
+        VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+
+        LOG_OUTPUT(L"Toggling ToolTipService.IsEnabled=False while pending cancels the opening timer.");
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        TestServices::WindowHelper->WaitForIdle();
+        tipEvents.opened->Reset();
+        RunOnUIThread([&]()
+        {
+            xaml_controls::ToolTipService::SetBetweenShowDelay(target, 0);
+            xaml_controls::ToolTipService::SetInitialShowDelay(target, 800);
+            xaml_controls::ToolTipService::SetIsEnabled(target, true);
+        });
+        Sleep(250); // Ensure outside any prior BetweenShowDelay window.
+        TestServices::InputHelper->MoveMouse(target);
+        Sleep(150);
+        RunOnUIThread([&]() { xaml_controls::ToolTipService::SetIsEnabled(target, false); });
+        VERIFY_IS_FALSE(tipEvents.opened->WaitForNoThrow(std::chrono::milliseconds(1000)));
+        VERIFY_ARE_EQUAL(0u, OpenPopupCount());
+    }
+
+    void ToolTipServiceCoverageIntegrationTests::VerifyInitialShowDelayAndShowDurationControlTiming()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Button^ fastButton = nullptr;
+        xaml_controls::Button^ slowButton = nullptr;
+        xaml_controls::ToolTip^ fastTip = nullptr;
+        xaml_controls::ToolTip^ slowTip = nullptr;
+        ToolTipEvents fastEvents;
+        ToolTipEvents slowEvents;
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+            root->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            root->VerticalAlignment = xaml::VerticalAlignment::Top;
+            root->Margin = xaml::Thickness{ 40, 80, 0, 0 };
+            root->Spacing = 30;
+
+            fastButton = ref new xaml_controls::Button();
+            fastButton->Content = L"Fast";
+            fastButton->Width = 140;
+            fastButton->Height = 40;
+            fastTip = ref new xaml_controls::ToolTip();
+            fastTip->Content = L"Fast tip";
+            xaml_controls::ToolTipService::SetToolTip(fastButton, fastTip);
+            xaml_controls::ToolTipService::SetInitialShowDelay(fastButton, 80);
+            xaml_controls::ToolTipService::SetShowDuration(fastButton, 350);
+            xaml_controls::ToolTipService::SetBetweenShowDelay(fastButton, 0);
+
+            slowButton = ref new xaml_controls::Button();
+            slowButton->Content = L"Slow";
+            slowButton->Width = 140;
+            slowButton->Height = 40;
+            slowTip = ref new xaml_controls::ToolTip();
+            slowTip->Content = L"Slow tip";
+            xaml_controls::ToolTipService::SetToolTip(slowButton, slowTip);
+            xaml_controls::ToolTipService::SetInitialShowDelay(slowButton, 1400);
+
+            root->Children->Append(fastButton);
+            root->Children->Append(slowButton);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+
+        fastEvents.Attach(fastTip);
+        slowEvents.Attach(slowTip);
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        Sleep(250);
+
+        LOG_OUTPUT(L"Fast button opens quickly (InitialShowDelay=80) and auto-closes (ShowDuration=350) while mouse stays over it.");
+        TestServices::InputHelper->MoveMouse(fastButton);
+        VERIFY_IS_TRUE(fastEvents.opened->WaitForNoThrow(std::chrono::milliseconds(600)));
+        VERIFY_IS_TRUE(fastEvents.closed->WaitForNoThrow(std::chrono::milliseconds(1200)));
+        VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+
+        LOG_OUTPUT(L"Slow button (InitialShowDelay=1400) does not open within 500ms, then opens after delay and stays open with unset ShowDuration.");
+        TestServices::InputHelper->MoveMouse(slowButton);
+        VERIFY_IS_FALSE(slowEvents.opened->WaitForNoThrow(std::chrono::milliseconds(500)));
+        VERIFY_IS_TRUE(slowEvents.opened->WaitForNoThrow(std::chrono::milliseconds(2000)));
+        // Unset ShowDuration must preserve safe-zone behavior without premature auto-close.
+        VERIFY_IS_FALSE(slowEvents.closed->WaitForNoThrow(std::chrono::milliseconds(1200)));
+        VERIFY_ARE_EQUAL(1u, OpenPopupCount());
+
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        slowEvents.closed->WaitForDefault();
+        VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+    }
+
+    void ToolTipServiceCoverageIntegrationTests::VerifyBetweenShowDelayControlsReshowWindow()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Button^ buttonA = nullptr;
+        xaml_controls::Button^ buttonB = nullptr;
+        xaml_controls::ToolTip^ tipA = nullptr;
+        xaml_controls::ToolTip^ tipB = nullptr;
+        ToolTipEvents eventsA;
+        ToolTipEvents eventsB;
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+            root->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            root->VerticalAlignment = xaml::VerticalAlignment::Top;
+            root->Margin = xaml::Thickness{ 40, 80, 0, 0 };
+            root->Spacing = 40;
+
+            buttonA = ref new xaml_controls::Button();
+            buttonA->Content = L"Button A";
+            buttonA->Width = 140;
+            buttonA->Height = 40;
+            tipA = ref new xaml_controls::ToolTip();
+            tipA->Content = L"Tip A";
+            xaml_controls::ToolTipService::SetToolTip(buttonA, tipA);
+            xaml_controls::ToolTipService::SetInitialShowDelay(buttonA, 50);
+            xaml_controls::ToolTipService::SetBetweenShowDelay(buttonA, 3000);
+
+            buttonB = ref new xaml_controls::Button();
+            buttonB->Content = L"Button B";
+            buttonB->Width = 140;
+            buttonB->Height = 40;
+            tipB = ref new xaml_controls::ToolTip();
+            tipB->Content = L"Tip B";
+            xaml_controls::ToolTipService::SetToolTip(buttonB, tipB);
+            xaml_controls::ToolTipService::SetInitialShowDelay(buttonB, 1800);
+
+            root->Children->Append(buttonA);
+            root->Children->Append(buttonB);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+
+        eventsA.Attach(tipA);
+        eventsB.Attach(tipB);
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+
+        LOG_OUTPUT(L"Open Tip A, close it, then move to Button B within BetweenShowDelay=3000 -> Tip B reshows immediately.");
+        TestServices::InputHelper->MoveMouse(buttonA);
+        eventsA.opened->WaitForDefault();
+
+        eventsA.closed->Reset();
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        eventsA.closed->WaitForDefault();
+
+        eventsB.opened->Reset();
+        TestServices::InputHelper->MoveMouse(buttonB);
+        VERIFY_IS_TRUE(eventsB.opened->WaitForNoThrow(std::chrono::milliseconds(600)));
+
+        eventsB.closed->Reset();
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        eventsB.closed->WaitForDefault();
+
+        LOG_OUTPUT(L"With BetweenShowDelay=0 on Button A, moving to Button B waits for Button B's full InitialShowDelay=1800.");
+        RunOnUIThread([&]() { xaml_controls::ToolTipService::SetBetweenShowDelay(buttonA, 0); });
+        eventsA.opened->Reset();
+        TestServices::InputHelper->MoveMouse(buttonA);
+        eventsA.opened->WaitForDefault();
+
+        eventsA.closed->Reset();
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        eventsA.closed->WaitForDefault();
+
+        eventsB.opened->Reset();
+        TestServices::InputHelper->MoveMouse(buttonB);
+        VERIFY_IS_FALSE(eventsB.opened->WaitForNoThrow(std::chrono::milliseconds(500)));
+        VERIFY_IS_TRUE(eventsB.opened->WaitForNoThrow(std::chrono::milliseconds(2500)));
+
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        eventsB.closed->Reset();
+        eventsB.closed->WaitForDefault();
+        VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+    }
+
+    void ToolTipServiceCoverageIntegrationTests::VerifyShowOnDisabledShowsToolTipOnDisabledControlWithoutEnablingClicks()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Button^ disabledDefaultButton = nullptr;
+        xaml_controls::Button^ disabledShowButton = nullptr;
+        xaml_controls::ToolTip^ defaultTip = nullptr;
+        xaml_controls::ToolTip^ showTip = nullptr;
+        ToolTipEvents defaultEvents;
+        ToolTipEvents showEvents;
+        auto clickCount = std::make_shared<std::atomic<int>>(0);
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+            root->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            root->VerticalAlignment = xaml::VerticalAlignment::Top;
+            root->Margin = xaml::Thickness{ 40, 80, 0, 0 };
+            root->Spacing = 40;
+
+            disabledDefaultButton = ref new xaml_controls::Button();
+            disabledDefaultButton->Content = L"Disabled Default";
+            disabledDefaultButton->Width = 180;
+            disabledDefaultButton->Height = 40;
+            disabledDefaultButton->IsEnabled = false;
+            defaultTip = ref new xaml_controls::ToolTip();
+            defaultTip->Content = L"Should not show";
+            xaml_controls::ToolTipService::SetToolTip(disabledDefaultButton, defaultTip);
+            xaml_controls::ToolTipService::SetInitialShowDelay(disabledDefaultButton, 80);
+
+            disabledShowButton = ref new xaml_controls::Button();
+            disabledShowButton->Content = L"Disabled ShowOnDisabled";
+            disabledShowButton->Width = 200;
+            disabledShowButton->Height = 40;
+            disabledShowButton->IsEnabled = false;
+            disabledShowButton->Click += ref new xaml::RoutedEventHandler([clickCount](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                ++*clickCount;
+            });
+            showTip = ref new xaml_controls::ToolTip();
+            showTip->Content = L"Shown on disabled";
+            xaml_controls::ToolTipService::SetToolTip(disabledShowButton, showTip);
+            xaml_controls::ToolTipService::SetInitialShowDelay(disabledShowButton, 80);
+            xaml_controls::ToolTipService::SetShowOnDisabled(disabledShowButton, true);
+
+            root->Children->Append(disabledDefaultButton);
+            root->Children->Append(disabledShowButton);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+
+        defaultEvents.Attach(defaultTip);
+        showEvents.Attach(showTip);
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+
+        LOG_OUTPUT(L"Disabled button with ShowOnDisabled=False (default) does not open its tooltip.");
+        TestServices::InputHelper->MoveMouse(disabledDefaultButton);
+        VERIFY_IS_FALSE(defaultEvents.opened->WaitForNoThrow(std::chrono::milliseconds(500)));
+        VERIFY_ARE_EQUAL(0u, OpenPopupCount());
+
+        LOG_OUTPUT(L"Disabled button with ShowOnDisabled=True opens its tooltip on hover.");
+        TestServices::InputHelper->MoveMouse(disabledShowButton);
+        VERIFY_IS_TRUE(showEvents.opened->WaitForNoThrow(std::chrono::milliseconds(1000)));
+        VERIFY_ARE_EQUAL(1u, OpenPopupCount());
+
+        LOG_OUTPUT(L"Clicking the disabled button must not raise Click.");
+        TestServices::InputHelper->LeftMouseClick(disabledShowButton);
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(0, clickCount->load());
+
+        LOG_OUTPUT(L"Moving mouse away from the disabled button closes its tooltip.");
+        showEvents.closed->Reset();
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        showEvents.closed->WaitForDefault();
+        VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+
+        LOG_OUTPUT(L"Toggling ShowOnDisabled=False while open immediately closes the disabled button's tooltip.");
+        showEvents.opened->Reset();
+        TestServices::InputHelper->MoveMouse(disabledShowButton);
+        VERIFY_IS_TRUE(showEvents.opened->WaitForNoThrow(std::chrono::milliseconds(1000)));
+        showEvents.closed->Reset();
+        RunOnUIThread([&]() { xaml_controls::ToolTipService::SetShowOnDisabled(disabledShowButton, false); });
+        showEvents.closed->WaitForDefault();
+        VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+
+        LOG_OUTPUT(L"ToolTipService.IsEnabled=False overrides ShowOnDisabled=True.");
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        TestServices::WindowHelper->WaitForIdle();
+        showEvents.opened->Reset();
+        RunOnUIThread([&]()
+        {
+            xaml_controls::ToolTipService::SetShowOnDisabled(disabledShowButton, true);
+            xaml_controls::ToolTipService::SetIsEnabled(disabledShowButton, false);
+        });
+        TestServices::InputHelper->MoveMouse(disabledShowButton);
+        VERIFY_IS_FALSE(showEvents.opened->WaitForNoThrow(std::chrono::milliseconds(500)));
+        VERIFY_ARE_EQUAL(0u, OpenPopupCount());
+    }
+
 } } } } } }
