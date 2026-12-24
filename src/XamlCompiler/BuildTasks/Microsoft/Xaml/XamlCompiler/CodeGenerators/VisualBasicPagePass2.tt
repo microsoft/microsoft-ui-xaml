@@ -398,6 +398,10 @@ End Namespace
 <#+             {#>
 
             Private bindingsTracking As <#=Model.CodeInfo.ClassName.ShortName#>_obj<#=bindUniverse.RootElement.ConnectionId#>_BindingsTracking
+<#+                 if (bindUniverse.BindPathSteps.Values.Any(step => CanOutliveBindings(step, bindUniverse)))#>
+<#+                 {#>
+            Private bindingsCleanup As <#=bindUniverse.BindingsClassName#>Cleanup
+<#+                 }#>
 <#+                 // The sources with listeners are held here and not in the tracking object, because they keep that object alive.#>
 <#+                 foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.NeedsUpdateChildListeners && !(step is RootStep)))#>
 <#+                 {#>
@@ -493,6 +497,10 @@ End Namespace
 <#+             if (bindUniverse.NeedsBindingsTracking)#>
 <#+             {#>
                 Me.bindingsTracking = New <#=bindUniverse.BindingsClassName#>Tracking(Me)
+<#+                 if (bindUniverse.BindPathSteps.Values.Any(step => CanOutliveBindings(step, bindUniverse)))#>
+<#+                 {#>
+                Me.bindingsCleanup = New <#=bindUniverse.BindingsClassName#>Cleanup(Me.bindingsTracking.WeakRefToThis)
+<#+                 }#>
 <#+             }#>
             End Sub
             
@@ -1054,15 +1062,75 @@ End Namespace
 <#+ } #>
 <#+             if (bindUniverse.NeedsBindingsTracking)#>
 <#+             {#>
+<#+                 var releasableSteps = bindUniverse.BindPathSteps.Values.Where(step => CanOutliveBindings(step, bindUniverse)).ToList();#>
+<#+                 if (releasableSteps.Any())#>
+<#+                 {#>
+<#+                     // Only the bindings hold this object, so its finalizer runs once they are gone. A finalizer on the bindings would keep the whole page alive for longer.#>
+<#+                     // The tracking object is still alive then if a source has outlived the bindings. Otherwise there is nothing to do.#>
+
+            <#=GeneratedCodeAttribute#>
+            <#=DebuggerNonUserCodeAttribute#>
+            Private NotInheritable Class <#=bindUniverse.BindingsClassName#>Cleanup
+                Private ReadOnly weakRefToTracking As Global.System.WeakReference(Of <#=bindUniverse.BindingsClassName#>Tracking)
+
+                Public Sub New(weakRefToTracking As Global.System.WeakReference(Of <#=bindUniverse.BindingsClassName#>Tracking))
+                    Me.weakRefToTracking = weakRefToTracking
+                End Sub
+
+                Protected Overrides Sub Finalize()
+                    Dim tracking As <#=bindUniverse.BindingsClassName#>Tracking = Nothing
+                    If weakRefToTracking.TryGetTarget(tracking) Then
+                        tracking.QueueReleaseOfRemainingListeners()
+                    End If
+                End Sub
+            End Class
+<#+                 }#>
 
             <#=GeneratedCodeAttribute#>
             <#=DebuggerNonUserCodeAttribute#>
             Private Class <#=bindUniverse.BindingsClassName#>Tracking
                 Private weakRefToBindingObj As Global.System.WeakReference(Of <#=bindUniverse.BindingsClassName#>) = Nothing
+<#+                 if (releasableSteps.Any())#>
+<#+                 {#>
+                Private ReadOnly dispatcherQueue As Global.Microsoft.UI.Dispatching.DispatcherQueue = Global.Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()
+<#+                 }#>
+<#+                 foreach (BindPathStep step in releasableSteps)#>
+<#+                 {#>
+                Private source_<#=step.CodeName#> As New Global.System.WeakReference(Of <#=step.ValueType#>)(Nothing)
+<#+                 }#>
 
                 Public Sub New(obj As <#=bindUniverse.BindingsClassName#>)
                     weakRefToBindingObj = New Global.System.WeakReference(Of <#=bindUniverse.BindingsClassName#>)(obj)
+<#+                 if (releasableSteps.Any())#>
+<#+                 {#>
+                    WeakRefToThis = New Global.System.WeakReference(Of <#=bindUniverse.BindingsClassName#>Tracking)(Me)
+<#+                 }#>
                 End Sub
+<#+                 if (releasableSteps.Any())#>
+<#+                 {#>
+<#+                     // This has to be held here too, because it could be finalized before the cleanup object otherwise.#>
+
+                Public ReadOnly Property WeakRefToThis As Global.System.WeakReference(Of <#=bindUniverse.BindingsClassName#>Tracking)
+
+                Public Sub QueueReleaseOfRemainingListeners()
+                    Try
+                        If dispatcherQueue IsNot Nothing Then
+                            dispatcherQueue.TryEnqueue(AddressOf ReleaseRemainingListeners)
+                        End If
+                    Catch ex As Global.System.Exception
+<#+                     // The thread is shutting down, and an exception in a finalizer would end the process.#>
+                    End Try
+                End Sub
+
+                Private Sub ReleaseRemainingListeners()
+<#+                     foreach (BindPathStep step in releasableSteps)#>
+<#+                     {#>
+<#+                         Output_ApiInformationCall_Push(step.ApiInformation, Indent.TwoTabs); #>
+                    ReleaseListeners_<#=step.CodeName#>()
+<#+                         Output_ApiInformationCall_Pop(step.ApiInformation, Indent.TwoTabs); #>
+<#+                     }#>
+                End Sub
+<#+                 }#>
 
                 Private Function TryGetBindingObject() As <#=bindUniverse.BindingsClassName#>
                     Dim bindingObject As <#=bindUniverse.BindingsClassName#> = Nothing
@@ -1124,7 +1192,7 @@ End Namespace
 <#+                         if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED)
 <#+                         }#>
-<#+                     Output_RemoveHandlersFromSender(step);#>
+<#+                     Output_ReleaseListenersCall(step, bindUniverse);#>
                     End If
                 End Sub
 <#+                     }#>
@@ -1138,7 +1206,7 @@ End Namespace
 <#+                     if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED)
 <#+                     }#>
-<#+                     Output_RemoveHandlersFromSender(step);#>
+<#+                     Output_ReleaseListenersCall(step, bindUniverse);#>
                     End If
                 End Sub
 <#+                     }#>
@@ -1153,7 +1221,7 @@ End Namespace
 <#+                         if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED)
 <#+                         }#>
-<#+                     Output_RemoveHandlersFromSender(step);#>
+<#+                     Output_ReleaseListenersCall(step, bindUniverse);#>
                     End If
                 End Sub
 <#+                     }#>
@@ -1168,7 +1236,7 @@ End Namespace
 <#+                         if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED)
 <#+                         }#>
-<#+                     Output_RemoveHandlersFromSender(step);#>
+<#+                     Output_ReleaseListenersCall(step, bindUniverse);#>
                     End If
                 End Sub
 <#+                     }#>
@@ -1185,8 +1253,7 @@ End Namespace
 <#+                         if (bindUniverse.NeedsCompleteUpdate) { #>
                         bindings.CompleteUpdate(DATA_CHANGED)
 <#+                         }#>
-                    Else
-                        sender.UnregisterPropertyChangedCallback(<#=child.OwnerType#>.<#=child.PropertyName#>Property, tokenDPC_<#=child.CodeName#>)
+<#+                     Output_ReleaseListenersCall(step, bindUniverse);#>
                     End If
                 End Sub
 <#+                     }#>
@@ -1208,12 +1275,16 @@ End Namespace
                             bindings.UpdateErrors_<#=step.CodeName#>(sender, propName)
 <#+                         Output_ApiInformationCall_Pop(step.ApiInformation, Indent.FourTabs);#>
                         End If
-<#+                     Output_RemoveHandlersFromSender(step);#>
+<#+                     Output_ReleaseListenersCall(step, bindUniverse);#>
                     End If
                 End Sub
 <#+                      }#>
 <#+                     // Register & unregister change notification generators #>
 <#+                     Output_UpdateChildListeners(step, bindUniverse);#>
+<#+                     if (CanOutliveBindings(step, bindUniverse))#>
+<#+                     {#>
+<#+                         Output_ReleaseListeners(step);#>
+<#+                     }#>
 <#+                 }#>
 <#+                 foreach (var e in bindUniverse.BoundElements.Where(e => e.TwoWayBindAssignments.Any())) { #>
 <#+                     PushIndent(Indent.TwoTabs); #>
@@ -1246,17 +1317,22 @@ End Namespace
 <#+                         PushIndent(Indent.OneTab);#>
 <#+                         Output_RemoveHandlers(step, cacheName);#>
 <#+                         PopIndent();#>
-<#+                         foreach (DependencyPropertyStep child in step.TrackingSteps.OfType<DependencyPropertyStep>())#>
-<#+                         {#>
-                            <#=cacheName#>.UnregisterPropertyChangedCallback(<#=child.OwnerType#>.<#=child.PropertyName#>Property, tokenDPC_<#=child.CodeName#>)
-<#+                         }#>
+<#+                         Output_UnregisterCallbacks(step, cacheName);#>
 <#+                     if (!(step is RootStep))#>
 <#+                     {#>
                             <#=cacheName#> = Nothing
 <#+                     }#>
+<#+                     if (CanOutliveBindings(step, bindUniverse))#>
+<#+                     {#>
+                            source_<#=step.CodeName#>.SetTarget(Nothing)
+<#+                     }#>
                         End If
                         If obj IsNot Nothing Then
                             <#=cacheName#> = obj
+<#+                     if (CanOutliveBindings(step, bindUniverse))#>
+<#+                     {#>
+                            source_<#=step.CodeName#>.SetTarget(obj)
+<#+                     }#>
 <#+                     if (step.ImplementsINPC)#>
 <#+                     {#>
                             AddHandler DirectCast(obj, <#=INPCInterfaceName(step)#>).PropertyChanged, AddressOf PropertyChanged_<#=step.CodeName#>
@@ -1288,16 +1364,39 @@ End Namespace
 <#+         }#>
 <#+     }#>
 
-<#+ // Once the bindings are gone, the sender of an event is the only way to its source.#>
-<#+ private void Output_RemoveHandlersFromSender(BindPathStep step)#>
+<#+ private void Output_ReleaseListenersCall(BindPathStep step, BindUniverse bindUniverse)#>
 <#+ {#>
+<#+     if (CanOutliveBindings(step, bindUniverse))#>
+<#+     {#>
                     Else
-                        Dim source As <#=step.ValueType#> = TryCast(sender, <#=step.ValueType#>)
-                        If source IsNot Nothing Then
+                        ReleaseListeners_<#=step.CodeName#>()
+<#+     }#>
+<#+ }#>
+
+<#+ // Only used once the bindings are gone. An event of the source and the queued release can both get here, even on different threads,#>
+<#+ // so the first one takes the reference. An exception must not end the app or keep the other sources from being released.#>
+<#+ private void Output_ReleaseListeners(BindPathStep step)#>
+<#+ {#>
+                Private Sub ReleaseListeners_<#=step.CodeName#>()
+<#+     // Callbacks can only be removed on the thread of their object, so on another thread this is left to the queued release.#>
+<#+     if (step.TrackingSteps.OfType<DependencyPropertyStep>().Any())#>
+<#+     {#>
+                    If dispatcherQueue IsNot Nothing AndAlso Not dispatcherQueue.HasThreadAccess Then
+                        Return
+                    End If
+<#+     }#>
+                    Dim weakRefToSource As Global.System.WeakReference(Of <#=step.ValueType#>) = Global.System.Threading.Interlocked.Exchange(source_<#=step.CodeName#>, Nothing)
+                    Try
+                        Dim source As <#=step.ValueType#> = Nothing
+                        If weakRefToSource IsNot Nothing AndAlso weakRefToSource.TryGetTarget(source) Then
 <#+     PushIndent(Indent.OneTab);#>
 <#+     Output_RemoveHandlers(step, "source");#>
 <#+     PopIndent();#>
+<#+     Output_UnregisterCallbacks(step, "source");#>
                         End If
+                    Catch ex As Global.System.Exception
+                    End Try
+                End Sub
 <#+ }#>
 
 <#+ private void Output_RemoveHandlers(BindPathStep step, string source)#>
@@ -1321,6 +1420,14 @@ End Namespace
 <#+     else if (step.ImplementsINCC)#>
 <#+     {#>
                         RemoveHandler DirectCast(<#=source#>, <#=INCCInterfaceName(step)#>).CollectionChanged, AddressOf CollectionChanged_<#=step.CodeName#>
+<#+     }#>
+<#+ }#>
+
+<#+ private void Output_UnregisterCallbacks(BindPathStep step, string source)#>
+<#+ {#>
+<#+     foreach (DependencyPropertyStep child in step.TrackingSteps.OfType<DependencyPropertyStep>())#>
+<#+     {#>
+                            <#=source#>.UnregisterPropertyChangedCallback(<#=child.OwnerType#>.<#=child.PropertyName#>Property, tokenDPC_<#=child.CodeName#>)
 <#+     }#>
 <#+ }#>
 

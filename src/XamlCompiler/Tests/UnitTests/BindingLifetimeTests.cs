@@ -23,6 +23,7 @@ namespace LibManagedDll
         private TextBox SourceBox;
         public void UpdateBindings() => Bindings.Update();
         public void StopTracking() => Bindings.StopTracking();
+        public bool HasPropertyChangedHandlers => PropertyChanged != null;
         public void OnLostFocus(object sender, RoutedEventArgs e) { }
     }
 }
@@ -52,6 +53,22 @@ public static class Lifetime
             throw new Exception(name + "" is still alive"");
     }
 
+    // Does what the UI thread does after a collection, and returns how much there was to do.
+    public static int CollectAndDrain()
+    {
+        Collect();
+        var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        int count = queue.Count;
+        queue.Drain();
+        Collect();
+        return count;
+    }
+
+    public static WeakReference TrackingOf(object bindings)
+    {
+        return new WeakReference(bindings.GetType().GetField(""bindingsTracking"", PrivateInstance).GetValue(bindings));
+    }
+
     public static void AssertListeners(int expected, object source, string when)
     {
         int count = 0;
@@ -76,6 +93,24 @@ public static class Lifetime
     }
 }
 ";
+
+        private const string TemplateFactory = @"
+public static class TemplateFactory
+{
+    // The template is recycled once: it shows the first item, and then the second one.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    public static WeakReference Create(object first, object second, bool isTextBox = false)
+    {
+        var root = new StackPanel();
+        var bindings = ((IComponentConnector)new TwoWayEnumBindingPage()).GetBindingConnector(3, root);
+        bindings.Connect(3, root);
+        if (isTextBox) { bindings.Connect(4, new TextBox()); bindings.Connect(5, new TextBox()); }
+        else bindings.Connect(4, new ContentControl());
+        root.RaiseDataContextChanged(first);
+        root.RaiseDataContextChanged(second);
+        return new WeakReference(bindings);
+    }
+}";
 
         private const string Template = @"<ContentControl>
             <ContentControl.ContentTemplate>
@@ -190,27 +225,192 @@ public static class PageFactory
                 string.Format(Template, itemType, $"<ContentControl Content='{binding}'/>"),
                 $@"
                 var item = new {itemType}();
-                WeakReference bindings = TemplateFactory.Create(item);
+                WeakReference bindings = TemplateFactory.Create(new {itemType}(), item);
                 Lifetime.AssertListeners(1, item, ""while the template is used"");
                 Lifetime.AssertCollected(bindings, ""The bindings object"");
 
                 {change}
                 Lifetime.AssertListeners(0, item, ""after the template is gone"");
                 GC.KeepAlive(item);",
+                LifetimeHelpers + TemplateFactory);
+        }
+
+        [TestMethod]
+        public void SilentLongLivedSources_LoseTheirListenersOnceBindingsAreGone()
+        {
+            TwoWayBindingReentrancyTests.RunCompiledScenario(
+                @"<StackPanel>
+                    <TextBox x:Name='SourceBox'/>
+                    <TextBox Text='{x:Bind SourceBox.Text, Mode=OneWay}'/>
+                    <TextBox Text='{x:Bind Model.Detail.Name, Mode=OneWay}'/>
+                </StackPanel>",
+                @"
+                var model = new TwoWayModel { Detail = new TwoWayModel { Name = ""A"" } };
+                var box = new TextBox();
+                var trackings = new System.Collections.Generic.List<WeakReference>();
+                for (int i = 0; i < 20; i++)
+                    trackings.Add(PageFactory.Create(model, box, restart: i % 2 == 0));
+                Lifetime.AssertListeners(20, model, ""before the pages are gone"");
+
+                // None of the sources raises an event.
+                Lifetime.CollectAndDrain();
+                Lifetime.AssertListeners(0, model, ""on the model"");
+                Lifetime.AssertListeners(0, model.Detail, ""on the detail"");
+                Lifetime.AssertListeners(0, box, ""on the element"");
+                foreach (WeakReference tracking in trackings)
+                    Lifetime.AssertCollected(tracking, ""A tracking object"");
+                GC.KeepAlive(model);
+                GC.KeepAlive(box);",
                 LifetimeHelpers + @"
-public static class TemplateFactory
+public static class PageFactory
 {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    public static WeakReference Create(object item)
+    public static WeakReference Create(TwoWayModel model, TextBox box, bool restart)
     {
-        var root = new StackPanel();
-        var bindings = ((IComponentConnector)new TwoWayEnumBindingPage()).GetBindingConnector(3, root);
-        bindings.Connect(3, root);
-        bindings.Connect(4, new ContentControl());
-        root.RaiseDataContextChanged(item);
-        return new WeakReference(bindings);
+        var page = new TwoWayEnumBindingPage { Model = model };
+        ((IComponentConnector)page).Connect(2, box);
+        var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+        bindings.Connect(2, box);
+        bindings.Connect(3, new TextBox());
+        bindings.Connect(4, new TextBox());
+        page.RaiseLoading();
+        if (restart)
+        {
+            page.StopTracking();
+            page.UpdateBindings();
+        }
+        return Lifetime.TrackingOf(bindings);
     }
 }");
+        }
+
+        [TestMethod]
+        [DataRow("TwoWayModel", "{x:Bind Name, Mode=OneWay}")]
+        [DataRow("CustomStructHost", "{x:Bind Width, Mode=OneWay}")]
+        public void SilentTemplateItem_LosesItsListenerOnceBindingsAreGone(string itemType, string binding)
+        {
+            TwoWayBindingReentrancyTests.RunCompiledScenario(
+                string.Format(Template, itemType, $"<ContentControl Content='{binding}'/>"),
+                $@"
+                var first = new {itemType}();
+                var second = new {itemType}();
+                TemplateFactory.Create(first, second);
+                Lifetime.AssertListeners(0, first, ""on the replaced item"");
+                Lifetime.AssertListeners(1, second, ""while the template is used"");
+
+                Lifetime.CollectAndDrain();
+                Lifetime.AssertListeners(0, second, ""after the template is gone"");
+                GC.KeepAlive(second);",
+                LifetimeHelpers + TemplateFactory);
+        }
+
+        [TestMethod]
+        public void SourcesThatDieWithTheBindings_NeedNoCleanup()
+        {
+            TwoWayBindingReentrancyTests.RunCompiledScenario(
+                string.Format(Template, "TwoWayModel", "<ContentControl Content='{x:Bind Name, Mode=OneWay}'/>"),
+                @"
+                ItemFactory.Create();
+                int count = Lifetime.CollectAndDrain();
+                if (count != 0)
+                    throw new Exception($""Expected no work for the UI thread, got {count}"");",
+                LifetimeHelpers + TemplateFactory + @"
+public static class ItemFactory
+{
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    public static void Create() => TemplateFactory.Create(new TwoWayModel(), new TwoWayModel());
+}");
+        }
+
+        [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void CleanupFailure_OnlyAffectsItsSource(bool isShutDown)
+        {
+            TwoWayBindingReentrancyTests.RunCompiledScenario(
+                string.Format(Template, "TwoWayModel", "<TextBox Text='{x:Bind Name, Mode=OneWay}'/><TextBox Text='{x:Bind Detail.Name, Mode=OneWay}'/>"),
+                $@"
+                bool isShutDown = {(isShutDown ? "true" : "false")};
+                var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                var item = new TwoWayModel {{ Detail = new TwoWayModel() }};
+                TemplateFactory.Create(new TwoWayModel(), item, isTextBox: true);
+
+                int removeAttempts = 0;
+                item.RemovingHandler = () => {{ removeAttempts++; throw new InvalidOperationException(""Simulated failure""); }};
+                queue.IsShutDown = isShutDown;
+                Lifetime.CollectAndDrain();
+
+                if (queue.Attempts != 1 || removeAttempts != (isShutDown ? 0 : 1))
+                    throw new Exception($""Unexpected attempts: {{queue.Attempts}} to queue, {{removeAttempts}} to remove"");
+                Lifetime.AssertListeners(isShutDown ? 1 : 0, item.Detail, ""on the other source"");",
+                LifetimeHelpers + TemplateFactory);
+        }
+
+        [TestMethod]
+        [DataRow("item")]
+        [DataRow("null")]
+        public void EventBeforeTheQueuedCleanup_RemovesTheHandlerOnce(string sender)
+        {
+            TwoWayBindingReentrancyTests.RunCompiledScenario(
+                string.Format(Template, "TwoWayModel", "<ContentControl Content='{x:Bind Name, Mode=OneWay}'/>"),
+                $@"
+                var item = new TwoWayModel();
+                TemplateFactory.Create(new TwoWayModel(), item);
+                int removed = 0;
+                item.RemovingHandler = () => removed++;
+
+                Lifetime.Collect();
+                item.RaiseNameChanged({sender});
+                Lifetime.AssertListeners(0, item, ""after the event"");
+                int count = Lifetime.CollectAndDrain();
+                if (count != 1 || removed != 1)
+                    throw new Exception($""The handler was removed {{removed}} times, with {{count}} queued release(s)"");
+                GC.KeepAlive(item);",
+                LifetimeHelpers + TemplateFactory);
+        }
+
+        [TestMethod]
+        public void EventOnAnotherThreadBeforeTheQueuedCleanup_CallbacksAreRemovedOnTheirThread()
+        {
+            // The item has both kinds of listeners: a handler of PropertyChanged, which any thread can raise, and a callback.
+            TwoWayBindingReentrancyTests.RunCompiledScenario(
+                string.Format(Template, "TwoWayEnumBindingPage", "<TextBox Text='{x:Bind InpcText, Mode=OneWay}'/><TextBox Text='{x:Bind Code, Mode=OneWay}'/>"),
+                @"
+                var item = new TwoWayEnumBindingPage();
+                TemplateFactory.Create(new TwoWayEnumBindingPage(), item, isTextBox: true);
+                Lifetime.AssertListeners(1, item, ""while the template is in use"");
+                if (!item.HasPropertyChangedHandlers)
+                    throw new Exception(""The item has no PropertyChanged handler"");
+
+                Lifetime.Collect();
+                var thread = new System.Threading.Thread(() => item.InpcText = ""B"");
+                thread.Start();
+                thread.Join();
+                Lifetime.CollectAndDrain();
+
+                Lifetime.AssertListeners(0, item, ""after the template is gone"");
+                if (item.HasPropertyChangedHandlers)
+                    throw new Exception(""The item still has a PropertyChanged handler"");",
+                LifetimeHelpers + TemplateFactory);
+        }
+
+        [TestMethod]
+        public void SourceReplacedWhileItGetsItsListener_NewSourceLosesItsListenerToo()
+        {
+            TwoWayBindingReentrancyTests.RunCompiledScenario(
+                string.Format(Template, "TwoWayModel", "<TextBox Text='{x:Bind Detail.Name, Mode=OneWay}'/>"),
+                @"
+                var first = new TwoWayModel();
+                var second = new TwoWayModel();
+                var item = new TwoWayModel { Detail = first };
+                first.HandlerAdded = () => { first.HandlerAdded = null; item.Detail = second; };
+                TemplateFactory.Create(new TwoWayModel(), item, isTextBox: true);
+                Lifetime.AssertListeners(1, second, ""on the new source"");
+
+                Lifetime.CollectAndDrain();
+                Lifetime.AssertListeners(0, first, ""on the replaced source"");
+                Lifetime.AssertListeners(0, second, ""after the template is gone"");",
+                LifetimeHelpers + TemplateFactory);
         }
 
         [TestMethod]
@@ -306,9 +506,10 @@ public static class PageFactory
                 var page = new TwoWayEnumBindingPage();
                 WeakReference detail = PageFactory.Connect(page);
 
-                Lifetime.Collect();
+                Lifetime.CollectAndDrain();
                 if (!detail.IsAlive)
                     throw new Exception(""The source is gone while its bindings are in use"");
+                Lifetime.AssertListeners(1, detail.Target, ""while the bindings are in use"");
                 GC.KeepAlive(page);",
                 LifetimeHelpers + @"
 public static class PageFactory
@@ -328,9 +529,9 @@ public static class PageFactory
         }
 
         [TestMethod]
-        [DataRow(CodeGenLanguage.CSharp, @"private class \w+_BindingsTracking\b", @"private [\w.:]+ cache_(\w+) = null;", @"else if \(sender is [\w.:]+ source\)\s*\{\s*\(\([\w.:]+\)source\)\.PropertyChanged -= PropertyChanged_Model_Detail;", @"else\s*\{\s*sender\.UnregisterPropertyChangedCallback\([\w.:]+\.TextProperty, tokenDPC_SourceBox_Text\);")]
-        [DataRow(CodeGenLanguage.VisualBasic, @"Private Class \w+_BindingsTracking\b", @"Private cache_(\w+) As [\w.]+ = Nothing", @"Else\s*Dim source As [\w.]+ = TryCast\(sender, [\w.]+\)\s*If source IsNot Nothing Then\s*RemoveHandler DirectCast\(source, [\w.]+\)\.PropertyChanged, AddressOf PropertyChanged_Model_Detail\s", @"Else\s*sender\.UnregisterPropertyChangedCallback\([\w.]+\.TextProperty, tokenDPC_SourceBox_Text\)")]
-        public void GeneratedTrackingObject_HasNoStrongSources(object language, string trackingClass, string sourceField, string removesHandler, string removesCallback)
+        [DataRow(CodeGenLanguage.CSharp, @"private class \w+_BindingsTracking\b", @"private [\w.:]+ cache_(\w+) = null;", @"else\s*\{\s*ReleaseListeners_Model_Detail\(\);", @"else\s*\{\s*ReleaseListeners_SourceBox\(\);", @"private global::System\.WeakReference<[\w.:]+> source_(\w+) =")]
+        [DataRow(CodeGenLanguage.VisualBasic, @"Private Class \w+_BindingsTracking\b", @"Private cache_(\w+) As [\w.]+ = Nothing", @"Else\s*ReleaseListeners_Model_Detail\(\)", @"Else\s*ReleaseListeners_SourceBox\(\)", @"Private source_(\w+) As New Global\.System\.WeakReference\(Of [\w.]+\)")]
+        public void GeneratedTrackingObject_HasNoStrongSources(object language, string trackingClass, string sourceField, string removesHandler, string removesCallback, string weakSourceField)
         {
             string code = TwoWayBindingReentrancyTests.GenerateForScenario(
                 @"<StackPanel>
@@ -347,6 +548,7 @@ public static class PageFactory
 
             Assert.AreEqual(3, Regex.Matches(bindingsPart, sourceField).Count, $"The bindings object has to hold the sources:{Environment.NewLine}{code}");
             Assert.AreEqual(0, Regex.Matches(trackingPart, sourceField).Count, $"The tracking object must not hold any source:{Environment.NewLine}{code}");
+            Assert.AreEqual(3, Regex.Matches(trackingPart, weakSourceField).Count, $"The tracking object needs a weak reference to each source, but not to the page:{Environment.NewLine}{code}");
             Assert.IsTrue(Regex.IsMatch(trackingPart, removesHandler), $"The handler has to be removed when the bindings are gone:{Environment.NewLine}{code}");
             Assert.IsTrue(Regex.IsMatch(trackingPart, removesCallback), $"The callback has to be removed when the bindings are gone:{Environment.NewLine}{code}");
         }

@@ -9,5 +9,6 @@
         <local:OwnedTextBox x:Name="SourceBox" />
         <TextBlock x:Name="ElementTarget" Text="{x:Bind SourceBox.Text, Mode=OneWay}" />
         <TextBlock x:Name="ModelTarget" Text="{x:Bind SharedModel.Title, Mode=OneWay}" />
+        <TextBlock x:Name="SharedBoxTarget" Text="{x:Bind SharedBox.Text, Mode=OneWay}" />
     </StackPanel>
 </Page>

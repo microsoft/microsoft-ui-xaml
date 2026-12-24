@@ -85,10 +85,12 @@ namespace BindTestbed
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
 
             private Templates_obj4_BindingsTracking bindingsTracking;
+            private Templates_obj4_BindingsCleanup bindingsCleanup;
 
             public Templates_obj4_Bindings()
             {
                 this.bindingsTracking = new Templates_obj4_BindingsTracking(this);
+                this.bindingsCleanup = new Templates_obj4_BindingsCleanup(this.bindingsTracking.WeakRefToThis);
             }
 
             public void Disable(int lineNumber, int columnNumber)
@@ -304,13 +306,55 @@ namespace BindTestbed
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private sealed class Templates_obj4_BindingsCleanup
+            {
+                private readonly global::System.WeakReference<Templates_obj4_BindingsTracking> weakRefToTracking;
+
+                public Templates_obj4_BindingsCleanup(global::System.WeakReference<Templates_obj4_BindingsTracking> weakRefToTracking)
+                {
+                    this.weakRefToTracking = weakRefToTracking;
+                }
+
+                ~Templates_obj4_BindingsCleanup()
+                {
+                    Templates_obj4_BindingsTracking tracking;
+                    if (weakRefToTracking.TryGetTarget(out tracking))
+                    {
+                        tracking.QueueReleaseOfRemainingListeners();
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
             private class Templates_obj4_BindingsTracking
             {
                 private global::System.WeakReference<Templates_obj4_Bindings> weakRefToBindingObj; 
+                private readonly global::Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                private global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.Button> source_ = new global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.Button>(null);
 
                 public Templates_obj4_BindingsTracking(Templates_obj4_Bindings obj)
                 {
                     weakRefToBindingObj = new global::System.WeakReference<Templates_obj4_Bindings>(obj);
+                    WeakRefToThis = new global::System.WeakReference<Templates_obj4_BindingsTracking>(this);
+                }
+
+                public global::System.WeakReference<Templates_obj4_BindingsTracking> WeakRefToThis { get; }
+
+                public void QueueReleaseOfRemainingListeners()
+                {
+                    try
+                    {
+                        dispatcherQueue?.TryEnqueue(ReleaseRemainingListeners);
+                    }
+                    catch (global::System.Exception)
+                    {
+                    }
+                }
+
+                private void ReleaseRemainingListeners()
+                {
+                    ReleaseListeners_();
                 }
 
                 public Templates_obj4_Bindings TryGetBindingObject()
@@ -346,7 +390,7 @@ namespace BindTestbed
                     }
                     else
                     {
-                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.ContentControl.ContentProperty, tokenDPC_Content);
+                        ReleaseListeners_();
                     }
                 }
                 public void DependencyPropertyChanged_IsEnabled(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
@@ -363,7 +407,7 @@ namespace BindTestbed
                     }
                     else
                     {
-                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.IsEnabledProperty, tokenDPC_IsEnabled);
+                        ReleaseListeners_();
                     }
                 }
                 private long tokenDPC_Content = 0;
@@ -377,13 +421,35 @@ namespace BindTestbed
                         {
                             bindings.dataRoot.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.ContentControl.ContentProperty, tokenDPC_Content);
                             bindings.dataRoot.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.IsEnabledProperty, tokenDPC_IsEnabled);
+                            source_.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.dataRoot = obj;
+                            source_.SetTarget(obj);
                             tokenDPC_Content = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.ContentControl.ContentProperty, DependencyPropertyChanged_Content);
                             tokenDPC_IsEnabled = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.IsEnabledProperty, DependencyPropertyChanged_IsEnabled);
                         }
+                    }
+                }
+                private void ReleaseListeners_()
+                {
+                    if (dispatcherQueue != null && !dispatcherQueue.HasThreadAccess)
+                    {
+                        return;
+                    }
+                    global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.Button> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_, null);
+                    try
+                    {
+                        global::Microsoft.UI.Xaml.Controls.Button source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            source.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.ContentControl.ContentProperty, tokenDPC_Content);
+                            source.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.IsEnabledProperty, tokenDPC_IsEnabled);
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
             }
@@ -422,11 +488,13 @@ namespace BindTestbed
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
 
             private Templates_obj3_BindingsTracking bindingsTracking;
+            private Templates_obj3_BindingsCleanup bindingsCleanup;
             private global::Microsoft.UI.Xaml.Controls.TextBlock cache_namedTextBlock = null;
 
             public Templates_obj3_Bindings()
             {
                 this.bindingsTracking = new Templates_obj3_BindingsTracking(this);
+                this.bindingsCleanup = new Templates_obj3_BindingsCleanup(this.bindingsTracking.WeakRefToThis);
             }
 
             public void Disable(int lineNumber, int columnNumber)
@@ -736,13 +804,57 @@ namespace BindTestbed
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private sealed class Templates_obj3_BindingsCleanup
+            {
+                private readonly global::System.WeakReference<Templates_obj3_BindingsTracking> weakRefToTracking;
+
+                public Templates_obj3_BindingsCleanup(global::System.WeakReference<Templates_obj3_BindingsTracking> weakRefToTracking)
+                {
+                    this.weakRefToTracking = weakRefToTracking;
+                }
+
+                ~Templates_obj3_BindingsCleanup()
+                {
+                    Templates_obj3_BindingsTracking tracking;
+                    if (weakRefToTracking.TryGetTarget(out tracking))
+                    {
+                        tracking.QueueReleaseOfRemainingListeners();
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
             private class Templates_obj3_BindingsTracking
             {
                 private global::System.WeakReference<Templates_obj3_Bindings> weakRefToBindingObj; 
+                private readonly global::Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                private global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.Button> source_ = new global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.Button>(null);
+                private global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock> source_namedTextBlock = new global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock>(null);
 
                 public Templates_obj3_BindingsTracking(Templates_obj3_Bindings obj)
                 {
                     weakRefToBindingObj = new global::System.WeakReference<Templates_obj3_Bindings>(obj);
+                    WeakRefToThis = new global::System.WeakReference<Templates_obj3_BindingsTracking>(this);
+                }
+
+                public global::System.WeakReference<Templates_obj3_BindingsTracking> WeakRefToThis { get; }
+
+                public void QueueReleaseOfRemainingListeners()
+                {
+                    try
+                    {
+                        dispatcherQueue?.TryEnqueue(ReleaseRemainingListeners);
+                    }
+                    catch (global::System.Exception)
+                    {
+                    }
+                }
+
+                private void ReleaseRemainingListeners()
+                {
+                    ReleaseListeners_();
+                    ReleaseListeners_namedTextBlock();
                 }
 
                 public Templates_obj3_Bindings TryGetBindingObject()
@@ -779,7 +891,7 @@ namespace BindTestbed
                     }
                     else
                     {
-                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.BorderBrushProperty, tokenDPC_BorderBrush);
+                        ReleaseListeners_();
                     }
                 }
                 public void DependencyPropertyChanged_BorderThickness(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
@@ -796,7 +908,7 @@ namespace BindTestbed
                     }
                     else
                     {
-                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.BorderThicknessProperty, tokenDPC_BorderThickness);
+                        ReleaseListeners_();
                     }
                 }
                 public void DependencyPropertyChanged_Content(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
@@ -813,7 +925,7 @@ namespace BindTestbed
                     }
                     else
                     {
-                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.ContentControl.ContentProperty, tokenDPC_Content);
+                        ReleaseListeners_();
                     }
                 }
                 public void DependencyPropertyChanged_Foreground(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
@@ -830,7 +942,7 @@ namespace BindTestbed
                     }
                     else
                     {
-                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.ForegroundProperty, tokenDPC_Foreground);
+                        ReleaseListeners_();
                     }
                 }
                 public void DependencyPropertyChanged_IsEnabled(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
@@ -847,7 +959,7 @@ namespace BindTestbed
                     }
                     else
                     {
-                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.IsEnabledProperty, tokenDPC_IsEnabled);
+                        ReleaseListeners_();
                     }
                 }
                 private long tokenDPC_BorderBrush = 0;
@@ -867,16 +979,41 @@ namespace BindTestbed
                             bindings.dataRoot.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.ContentControl.ContentProperty, tokenDPC_Content);
                             bindings.dataRoot.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.ForegroundProperty, tokenDPC_Foreground);
                             bindings.dataRoot.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.IsEnabledProperty, tokenDPC_IsEnabled);
+                            source_.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.dataRoot = obj;
+                            source_.SetTarget(obj);
                             tokenDPC_BorderBrush = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.BorderBrushProperty, DependencyPropertyChanged_BorderBrush);
                             tokenDPC_BorderThickness = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.BorderThicknessProperty, DependencyPropertyChanged_BorderThickness);
                             tokenDPC_Content = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.ContentControl.ContentProperty, DependencyPropertyChanged_Content);
                             tokenDPC_Foreground = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.ForegroundProperty, DependencyPropertyChanged_Foreground);
                             tokenDPC_IsEnabled = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.IsEnabledProperty, DependencyPropertyChanged_IsEnabled);
                         }
+                    }
+                }
+                private void ReleaseListeners_()
+                {
+                    if (dispatcherQueue != null && !dispatcherQueue.HasThreadAccess)
+                    {
+                        return;
+                    }
+                    global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.Button> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_, null);
+                    try
+                    {
+                        global::Microsoft.UI.Xaml.Controls.Button source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            source.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.BorderBrushProperty, tokenDPC_BorderBrush);
+                            source.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.BorderThicknessProperty, tokenDPC_BorderThickness);
+                            source.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.ContentControl.ContentProperty, tokenDPC_Content);
+                            source.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.ForegroundProperty, tokenDPC_Foreground);
+                            source.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.Control.IsEnabledProperty, tokenDPC_IsEnabled);
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void DependencyPropertyChanged_namedTextBlock_Text(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
@@ -893,7 +1030,7 @@ namespace BindTestbed
                     }
                     else
                     {
-                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_namedTextBlock_Text);
+                        ReleaseListeners_namedTextBlock();
                     }
                 }
                 private long tokenDPC_namedTextBlock_Text = 0;
@@ -906,12 +1043,33 @@ namespace BindTestbed
                         {
                             bindings.cache_namedTextBlock.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_namedTextBlock_Text);
                             bindings.cache_namedTextBlock = null;
+                            source_namedTextBlock.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.cache_namedTextBlock = obj;
+                            source_namedTextBlock.SetTarget(obj);
                             tokenDPC_namedTextBlock_Text = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, DependencyPropertyChanged_namedTextBlock_Text);
                         }
+                    }
+                }
+                private void ReleaseListeners_namedTextBlock()
+                {
+                    if (dispatcherQueue != null && !dispatcherQueue.HasThreadAccess)
+                    {
+                        return;
+                    }
+                    global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_namedTextBlock, null);
+                    try
+                    {
+                        global::Microsoft.UI.Xaml.Controls.TextBlock source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            source.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_namedTextBlock_Text);
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
             }
@@ -954,12 +1112,14 @@ namespace BindTestbed
             private TwoWayTargetUpdateState<global::System.String> twoWayState_obj24_Text;
 
             private Templates_obj21_BindingsTracking bindingsTracking;
+            private Templates_obj21_BindingsCleanup bindingsCleanup;
             private global::Microsoft.UI.Xaml.Controls.TextBlock cache_outOfScopeBlock = null;
             private global::Microsoft.UI.Xaml.Controls.TextBlock cache_forwardReference = null;
 
             public Templates_obj21_Bindings()
             {
                 this.bindingsTracking = new Templates_obj21_BindingsTracking(this);
+                this.bindingsCleanup = new Templates_obj21_BindingsCleanup(this.bindingsTracking.WeakRefToThis);
             }
 
             public void Disable(int lineNumber, int columnNumber)
@@ -1253,13 +1413,57 @@ namespace BindTestbed
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private sealed class Templates_obj21_BindingsCleanup
+            {
+                private readonly global::System.WeakReference<Templates_obj21_BindingsTracking> weakRefToTracking;
+
+                public Templates_obj21_BindingsCleanup(global::System.WeakReference<Templates_obj21_BindingsTracking> weakRefToTracking)
+                {
+                    this.weakRefToTracking = weakRefToTracking;
+                }
+
+                ~Templates_obj21_BindingsCleanup()
+                {
+                    Templates_obj21_BindingsTracking tracking;
+                    if (weakRefToTracking.TryGetTarget(out tracking))
+                    {
+                        tracking.QueueReleaseOfRemainingListeners();
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
             private class Templates_obj21_BindingsTracking
             {
                 private global::System.WeakReference<Templates_obj21_Bindings> weakRefToBindingObj; 
+                private readonly global::Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                private global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock> source_outOfScopeBlock = new global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock>(null);
+                private global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock> source_forwardReference = new global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock>(null);
 
                 public Templates_obj21_BindingsTracking(Templates_obj21_Bindings obj)
                 {
                     weakRefToBindingObj = new global::System.WeakReference<Templates_obj21_Bindings>(obj);
+                    WeakRefToThis = new global::System.WeakReference<Templates_obj21_BindingsTracking>(this);
+                }
+
+                public global::System.WeakReference<Templates_obj21_BindingsTracking> WeakRefToThis { get; }
+
+                public void QueueReleaseOfRemainingListeners()
+                {
+                    try
+                    {
+                        dispatcherQueue?.TryEnqueue(ReleaseRemainingListeners);
+                    }
+                    catch (global::System.Exception)
+                    {
+                    }
+                }
+
+                private void ReleaseRemainingListeners()
+                {
+                    ReleaseListeners_outOfScopeBlock();
+                    ReleaseListeners_forwardReference();
                 }
 
                 public Templates_obj21_Bindings TryGetBindingObject()
@@ -1295,7 +1499,7 @@ namespace BindTestbed
                     }
                     else
                     {
-                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_outOfScopeBlock_Text);
+                        ReleaseListeners_outOfScopeBlock();
                     }
                 }
                 private long tokenDPC_outOfScopeBlock_Text = 0;
@@ -1308,12 +1512,33 @@ namespace BindTestbed
                         {
                             bindings.cache_outOfScopeBlock.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_outOfScopeBlock_Text);
                             bindings.cache_outOfScopeBlock = null;
+                            source_outOfScopeBlock.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.cache_outOfScopeBlock = obj;
+                            source_outOfScopeBlock.SetTarget(obj);
                             tokenDPC_outOfScopeBlock_Text = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, DependencyPropertyChanged_outOfScopeBlock_Text);
                         }
+                    }
+                }
+                private void ReleaseListeners_outOfScopeBlock()
+                {
+                    if (dispatcherQueue != null && !dispatcherQueue.HasThreadAccess)
+                    {
+                        return;
+                    }
+                    global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_outOfScopeBlock, null);
+                    try
+                    {
+                        global::Microsoft.UI.Xaml.Controls.TextBlock source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            source.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_outOfScopeBlock_Text);
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void DependencyPropertyChanged_forwardReference_Text(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
@@ -1329,7 +1554,7 @@ namespace BindTestbed
                     }
                     else
                     {
-                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_forwardReference_Text);
+                        ReleaseListeners_forwardReference();
                     }
                 }
                 private long tokenDPC_forwardReference_Text = 0;
@@ -1342,12 +1567,33 @@ namespace BindTestbed
                         {
                             bindings.cache_forwardReference.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_forwardReference_Text);
                             bindings.cache_forwardReference = null;
+                            source_forwardReference.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.cache_forwardReference = obj;
+                            source_forwardReference.SetTarget(obj);
                             tokenDPC_forwardReference_Text = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, DependencyPropertyChanged_forwardReference_Text);
                         }
+                    }
+                }
+                private void ReleaseListeners_forwardReference()
+                {
+                    if (dispatcherQueue != null && !dispatcherQueue.HasThreadAccess)
+                    {
+                        return;
+                    }
+                    global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_forwardReference, null);
+                    try
+                    {
+                        global::Microsoft.UI.Xaml.Controls.TextBlock source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            source.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_forwardReference_Text);
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void RegisterTwoWayListener_24(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)
@@ -1389,11 +1635,13 @@ namespace BindTestbed
             private static bool isobj20TextDisabled = false;
 
             private Templates_obj18_BindingsTracking bindingsTracking;
+            private Templates_obj18_BindingsCleanup bindingsCleanup;
             private global::Microsoft.UI.Xaml.Controls.TextBlock cache_outOfScopeBlock = null;
 
             public Templates_obj18_Bindings()
             {
                 this.bindingsTracking = new Templates_obj18_BindingsTracking(this);
+                this.bindingsCleanup = new Templates_obj18_BindingsCleanup(this.bindingsTracking.WeakRefToThis);
             }
 
             public void Disable(int lineNumber, int columnNumber)
@@ -1627,13 +1875,55 @@ namespace BindTestbed
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private sealed class Templates_obj18_BindingsCleanup
+            {
+                private readonly global::System.WeakReference<Templates_obj18_BindingsTracking> weakRefToTracking;
+
+                public Templates_obj18_BindingsCleanup(global::System.WeakReference<Templates_obj18_BindingsTracking> weakRefToTracking)
+                {
+                    this.weakRefToTracking = weakRefToTracking;
+                }
+
+                ~Templates_obj18_BindingsCleanup()
+                {
+                    Templates_obj18_BindingsTracking tracking;
+                    if (weakRefToTracking.TryGetTarget(out tracking))
+                    {
+                        tracking.QueueReleaseOfRemainingListeners();
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
             private class Templates_obj18_BindingsTracking
             {
                 private global::System.WeakReference<Templates_obj18_Bindings> weakRefToBindingObj; 
+                private readonly global::Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                private global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock> source_outOfScopeBlock = new global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock>(null);
 
                 public Templates_obj18_BindingsTracking(Templates_obj18_Bindings obj)
                 {
                     weakRefToBindingObj = new global::System.WeakReference<Templates_obj18_Bindings>(obj);
+                    WeakRefToThis = new global::System.WeakReference<Templates_obj18_BindingsTracking>(this);
+                }
+
+                public global::System.WeakReference<Templates_obj18_BindingsTracking> WeakRefToThis { get; }
+
+                public void QueueReleaseOfRemainingListeners()
+                {
+                    try
+                    {
+                        dispatcherQueue?.TryEnqueue(ReleaseRemainingListeners);
+                    }
+                    catch (global::System.Exception)
+                    {
+                    }
+                }
+
+                private void ReleaseRemainingListeners()
+                {
+                    ReleaseListeners_outOfScopeBlock();
                 }
 
                 public Templates_obj18_Bindings TryGetBindingObject()
@@ -1668,7 +1958,7 @@ namespace BindTestbed
                     }
                     else
                     {
-                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_outOfScopeBlock_Text);
+                        ReleaseListeners_outOfScopeBlock();
                     }
                 }
                 private long tokenDPC_outOfScopeBlock_Text = 0;
@@ -1681,12 +1971,33 @@ namespace BindTestbed
                         {
                             bindings.cache_outOfScopeBlock.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_outOfScopeBlock_Text);
                             bindings.cache_outOfScopeBlock = null;
+                            source_outOfScopeBlock.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.cache_outOfScopeBlock = obj;
+                            source_outOfScopeBlock.SetTarget(obj);
                             tokenDPC_outOfScopeBlock_Text = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, DependencyPropertyChanged_outOfScopeBlock_Text);
                         }
+                    }
+                }
+                private void ReleaseListeners_outOfScopeBlock()
+                {
+                    if (dispatcherQueue != null && !dispatcherQueue.HasThreadAccess)
+                    {
+                        return;
+                    }
+                    global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_outOfScopeBlock, null);
+                    try
+                    {
+                        global::Microsoft.UI.Xaml.Controls.TextBlock source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            source.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_outOfScopeBlock_Text);
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
             }
@@ -1727,11 +2038,13 @@ namespace BindTestbed
             private static bool isobj16TextDisabled = false;
 
             private Templates_obj12_BindingsTracking bindingsTracking;
+            private Templates_obj12_BindingsCleanup bindingsCleanup;
             private global::Microsoft.UI.Xaml.Controls.TextBlock cache_namedTextBlock = null;
 
             public Templates_obj12_Bindings()
             {
                 this.bindingsTracking = new Templates_obj12_BindingsTracking(this);
+                this.bindingsCleanup = new Templates_obj12_BindingsCleanup(this.bindingsTracking.WeakRefToThis);
             }
 
             public void Disable(int lineNumber, int columnNumber)
@@ -2094,13 +2407,57 @@ namespace BindTestbed
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private sealed class Templates_obj12_BindingsCleanup
+            {
+                private readonly global::System.WeakReference<Templates_obj12_BindingsTracking> weakRefToTracking;
+
+                public Templates_obj12_BindingsCleanup(global::System.WeakReference<Templates_obj12_BindingsTracking> weakRefToTracking)
+                {
+                    this.weakRefToTracking = weakRefToTracking;
+                }
+
+                ~Templates_obj12_BindingsCleanup()
+                {
+                    Templates_obj12_BindingsTracking tracking;
+                    if (weakRefToTracking.TryGetTarget(out tracking))
+                    {
+                        tracking.QueueReleaseOfRemainingListeners();
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
             private class Templates_obj12_BindingsTracking
             {
                 private global::System.WeakReference<Templates_obj12_Bindings> weakRefToBindingObj; 
+                private readonly global::Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                private global::System.WeakReference<global::BindTestbedModel.IEmployee> source_ = new global::System.WeakReference<global::BindTestbedModel.IEmployee>(null);
+                private global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock> source_namedTextBlock = new global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock>(null);
 
                 public Templates_obj12_BindingsTracking(Templates_obj12_Bindings obj)
                 {
                     weakRefToBindingObj = new global::System.WeakReference<Templates_obj12_Bindings>(obj);
+                    WeakRefToThis = new global::System.WeakReference<Templates_obj12_BindingsTracking>(this);
+                }
+
+                public global::System.WeakReference<Templates_obj12_BindingsTracking> WeakRefToThis { get; }
+
+                public void QueueReleaseOfRemainingListeners()
+                {
+                    try
+                    {
+                        dispatcherQueue?.TryEnqueue(ReleaseRemainingListeners);
+                    }
+                    catch (global::System.Exception)
+                    {
+                    }
+                }
+
+                private void ReleaseRemainingListeners()
+                {
+                    ReleaseListeners_();
+                    ReleaseListeners_namedTextBlock();
                 }
 
                 public Templates_obj12_Bindings TryGetBindingObject()
@@ -2163,9 +2520,9 @@ namespace BindTestbed
                             }
                         }
                     }
-                    else if (sender is global::BindTestbedModel.IEmployee source)
+                    else
                     {
-                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_;
+                        ReleaseListeners_();
                     }
                 }
                 public void UpdateChildListeners_(global::BindTestbedModel.IEmployee obj)
@@ -2176,12 +2533,29 @@ namespace BindTestbed
                         if (bindings.dataRoot != null)
                         {
                             ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
+                            source_.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.dataRoot = obj;
+                            source_.SetTarget(obj);
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
                         }
+                    }
+                }
+                private void ReleaseListeners_()
+                {
+                    global::System.WeakReference<global::BindTestbedModel.IEmployee> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_, null);
+                    try
+                    {
+                        global::BindTestbedModel.IEmployee source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_;
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void DependencyPropertyChanged_namedTextBlock_Text(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
@@ -2197,7 +2571,7 @@ namespace BindTestbed
                     }
                     else
                     {
-                        sender.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_namedTextBlock_Text);
+                        ReleaseListeners_namedTextBlock();
                     }
                 }
                 private long tokenDPC_namedTextBlock_Text = 0;
@@ -2210,12 +2584,33 @@ namespace BindTestbed
                         {
                             bindings.cache_namedTextBlock.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_namedTextBlock_Text);
                             bindings.cache_namedTextBlock = null;
+                            source_namedTextBlock.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.cache_namedTextBlock = obj;
+                            source_namedTextBlock.SetTarget(obj);
                             tokenDPC_namedTextBlock_Text = obj.RegisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, DependencyPropertyChanged_namedTextBlock_Text);
                         }
+                    }
+                }
+                private void ReleaseListeners_namedTextBlock()
+                {
+                    if (dispatcherQueue != null && !dispatcherQueue.HasThreadAccess)
+                    {
+                        return;
+                    }
+                    global::System.WeakReference<global::Microsoft.UI.Xaml.Controls.TextBlock> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_namedTextBlock, null);
+                    try
+                    {
+                        global::Microsoft.UI.Xaml.Controls.TextBlock source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            source.UnregisterPropertyChangedCallback(global::Microsoft.UI.Xaml.Controls.TextBlock.TextProperty, tokenDPC_namedTextBlock_Text);
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
             }
@@ -2252,10 +2647,12 @@ namespace BindTestbed
             private TwoWayTargetUpdateState<global::System.String> twoWayState_obj26_Text;
 
             private Templates_obj26_BindingsTracking bindingsTracking;
+            private Templates_obj26_BindingsCleanup bindingsCleanup;
 
             public Templates_obj26_Bindings()
             {
                 this.bindingsTracking = new Templates_obj26_BindingsTracking(this);
+                this.bindingsCleanup = new Templates_obj26_BindingsCleanup(this.bindingsTracking.WeakRefToThis);
             }
 
             public void Disable(int lineNumber, int columnNumber)
@@ -2459,13 +2856,55 @@ namespace BindTestbed
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private sealed class Templates_obj26_BindingsCleanup
+            {
+                private readonly global::System.WeakReference<Templates_obj26_BindingsTracking> weakRefToTracking;
+
+                public Templates_obj26_BindingsCleanup(global::System.WeakReference<Templates_obj26_BindingsTracking> weakRefToTracking)
+                {
+                    this.weakRefToTracking = weakRefToTracking;
+                }
+
+                ~Templates_obj26_BindingsCleanup()
+                {
+                    Templates_obj26_BindingsTracking tracking;
+                    if (weakRefToTracking.TryGetTarget(out tracking))
+                    {
+                        tracking.QueueReleaseOfRemainingListeners();
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
             private class Templates_obj26_BindingsTracking
             {
                 private global::System.WeakReference<Templates_obj26_Bindings> weakRefToBindingObj; 
+                private readonly global::Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                private global::System.WeakReference<global::BindTestbedModel.IEmployee> source_ = new global::System.WeakReference<global::BindTestbedModel.IEmployee>(null);
 
                 public Templates_obj26_BindingsTracking(Templates_obj26_Bindings obj)
                 {
                     weakRefToBindingObj = new global::System.WeakReference<Templates_obj26_Bindings>(obj);
+                    WeakRefToThis = new global::System.WeakReference<Templates_obj26_BindingsTracking>(this);
+                }
+
+                public global::System.WeakReference<Templates_obj26_BindingsTracking> WeakRefToThis { get; }
+
+                public void QueueReleaseOfRemainingListeners()
+                {
+                    try
+                    {
+                        dispatcherQueue?.TryEnqueue(ReleaseRemainingListeners);
+                    }
+                    catch (global::System.Exception)
+                    {
+                    }
+                }
+
+                private void ReleaseRemainingListeners()
+                {
+                    ReleaseListeners_();
                 }
 
                 public Templates_obj26_Bindings TryGetBindingObject()
@@ -2518,9 +2957,9 @@ namespace BindTestbed
                             }
                         }
                     }
-                    else if (sender is global::BindTestbedModel.IEmployee source)
+                    else
                     {
-                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_;
+                        ReleaseListeners_();
                     }
                 }
                 public void UpdateChildListeners_(global::BindTestbedModel.IEmployee obj)
@@ -2531,12 +2970,29 @@ namespace BindTestbed
                         if (bindings.dataRoot != null)
                         {
                             ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
+                            source_.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.dataRoot = obj;
+                            source_.SetTarget(obj);
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
                         }
+                    }
+                }
+                private void ReleaseListeners_()
+                {
+                    global::System.WeakReference<global::BindTestbedModel.IEmployee> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_, null);
+                    try
+                    {
+                        global::BindTestbedModel.IEmployee source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_;
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void RegisterTwoWayListener_26(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)

@@ -93,6 +93,7 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj40;
 
             private FunctionTests_obj1_BindingsTracking bindingsTracking;
+            private FunctionTests_obj1_BindingsCleanup bindingsCleanup;
             private global::BindTestbedModel.DataModel cache_Model = null;
             private global::BindTestbedModel.IEmployee cache_Model_NullEmployee = null;
             private global::BindTestbedModel.EmployeeCollection cache_Model_Employees = null;
@@ -102,6 +103,7 @@ namespace BindTestbed
             public FunctionTests_obj1_Bindings()
             {
                 this.bindingsTracking = new FunctionTests_obj1_BindingsTracking(this);
+                this.bindingsCleanup = new FunctionTests_obj1_BindingsCleanup(this.bindingsTracking.WeakRefToThis);
             }
 
             // IComponentConnector
@@ -1678,13 +1680,63 @@ namespace BindTestbed
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private sealed class FunctionTests_obj1_BindingsCleanup
+            {
+                private readonly global::System.WeakReference<FunctionTests_obj1_BindingsTracking> weakRefToTracking;
+
+                public FunctionTests_obj1_BindingsCleanup(global::System.WeakReference<FunctionTests_obj1_BindingsTracking> weakRefToTracking)
+                {
+                    this.weakRefToTracking = weakRefToTracking;
+                }
+
+                ~FunctionTests_obj1_BindingsCleanup()
+                {
+                    FunctionTests_obj1_BindingsTracking tracking;
+                    if (weakRefToTracking.TryGetTarget(out tracking))
+                    {
+                        tracking.QueueReleaseOfRemainingListeners();
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
             private class FunctionTests_obj1_BindingsTracking
             {
                 private global::System.WeakReference<FunctionTests_obj1_Bindings> weakRefToBindingObj; 
+                private readonly global::Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                private global::System.WeakReference<global::BindTestbedModel.DataModel> source_Model = new global::System.WeakReference<global::BindTestbedModel.DataModel>(null);
+                private global::System.WeakReference<global::BindTestbedModel.IEmployee> source_Model_NullEmployee = new global::System.WeakReference<global::BindTestbedModel.IEmployee>(null);
+                private global::System.WeakReference<global::BindTestbedModel.EmployeeCollection> source_Model_Employees = new global::System.WeakReference<global::BindTestbedModel.EmployeeCollection>(null);
+                private global::System.WeakReference<global::BindTestbedModel.IEmployee> source_Model_Employees_I0 = new global::System.WeakReference<global::BindTestbedModel.IEmployee>(null);
+                private global::System.WeakReference<global::BindTestbedModel.IEmployee> source_Model_Employees_I2 = new global::System.WeakReference<global::BindTestbedModel.IEmployee>(null);
 
                 public FunctionTests_obj1_BindingsTracking(FunctionTests_obj1_Bindings obj)
                 {
                     weakRefToBindingObj = new global::System.WeakReference<FunctionTests_obj1_Bindings>(obj);
+                    WeakRefToThis = new global::System.WeakReference<FunctionTests_obj1_BindingsTracking>(this);
+                }
+
+                public global::System.WeakReference<FunctionTests_obj1_BindingsTracking> WeakRefToThis { get; }
+
+                public void QueueReleaseOfRemainingListeners()
+                {
+                    try
+                    {
+                        dispatcherQueue?.TryEnqueue(ReleaseRemainingListeners);
+                    }
+                    catch (global::System.Exception)
+                    {
+                    }
+                }
+
+                private void ReleaseRemainingListeners()
+                {
+                    ReleaseListeners_Model();
+                    ReleaseListeners_Model_NullEmployee();
+                    ReleaseListeners_Model_Employees();
+                    ReleaseListeners_Model_Employees_I0();
+                    ReleaseListeners_Model_Employees_I2();
                 }
 
                 public FunctionTests_obj1_Bindings TryGetBindingObject()
@@ -1895,9 +1947,9 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
-                    else if (sender is global::BindTestbedModel.DataModel source)
+                    else
                     {
-                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model;
+                        ReleaseListeners_Model();
                     }
                 }
                 public void DependencyPropertyChanged_Model_IntPropertyDP(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
@@ -1914,7 +1966,7 @@ namespace BindTestbed
                     }
                     else
                     {
-                        sender.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.IntPropertyDPProperty, tokenDPC_Model_IntPropertyDP);
+                        ReleaseListeners_Model();
                     }
                 }
                 public void DependencyPropertyChanged_Model_StringPropertyDP(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
@@ -1931,7 +1983,7 @@ namespace BindTestbed
                     }
                     else
                     {
-                        sender.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.StringPropertyDPProperty, tokenDPC_Model_StringPropertyDP);
+                        ReleaseListeners_Model();
                     }
                 }
                 private long tokenDPC_Model_IntPropertyDP = 0;
@@ -1947,14 +1999,37 @@ namespace BindTestbed
                             bindings.cache_Model.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.IntPropertyDPProperty, tokenDPC_Model_IntPropertyDP);
                             bindings.cache_Model.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.StringPropertyDPProperty, tokenDPC_Model_StringPropertyDP);
                             bindings.cache_Model = null;
+                            source_Model.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.cache_Model = obj;
+                            source_Model.SetTarget(obj);
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Model;
                             tokenDPC_Model_IntPropertyDP = obj.RegisterPropertyChangedCallback(global::BindTestbedModel.DataModel.IntPropertyDPProperty, DependencyPropertyChanged_Model_IntPropertyDP);
                             tokenDPC_Model_StringPropertyDP = obj.RegisterPropertyChangedCallback(global::BindTestbedModel.DataModel.StringPropertyDPProperty, DependencyPropertyChanged_Model_StringPropertyDP);
                         }
+                    }
+                }
+                private void ReleaseListeners_Model()
+                {
+                    if (dispatcherQueue != null && !dispatcherQueue.HasThreadAccess)
+                    {
+                        return;
+                    }
+                    global::System.WeakReference<global::BindTestbedModel.DataModel> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_Model, null);
+                    try
+                    {
+                        global::BindTestbedModel.DataModel source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model;
+                            source.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.IntPropertyDPProperty, tokenDPC_Model_IntPropertyDP);
+                            source.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.StringPropertyDPProperty, tokenDPC_Model_StringPropertyDP);
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void PropertyChanged_Model_NullEmployee(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
@@ -2006,9 +2081,9 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
-                    else if (sender is global::BindTestbedModel.IEmployee source)
+                    else
                     {
-                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model_NullEmployee;
+                        ReleaseListeners_Model_NullEmployee();
                     }
                 }
                 public void UpdateChildListeners_Model_NullEmployee(global::BindTestbedModel.IEmployee obj)
@@ -2020,12 +2095,29 @@ namespace BindTestbed
                         {
                             ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Model_NullEmployee).PropertyChanged -= PropertyChanged_Model_NullEmployee;
                             bindings.cache_Model_NullEmployee = null;
+                            source_Model_NullEmployee.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.cache_Model_NullEmployee = obj;
+                            source_Model_NullEmployee.SetTarget(obj);
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Model_NullEmployee;
                         }
+                    }
+                }
+                private void ReleaseListeners_Model_NullEmployee()
+                {
+                    global::System.WeakReference<global::BindTestbedModel.IEmployee> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_Model_NullEmployee, null);
+                    try
+                    {
+                        global::BindTestbedModel.IEmployee source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model_NullEmployee;
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void CollectionChanged_Model_Employees(object sender, global::System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
@@ -2045,9 +2137,9 @@ namespace BindTestbed
                 }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
-                    else if (sender is global::BindTestbedModel.EmployeeCollection source)
+                    else
                     {
-                        ((global::System.Collections.Specialized.INotifyCollectionChanged)source).CollectionChanged -= CollectionChanged_Model_Employees;
+                        ReleaseListeners_Model_Employees();
                     }
                 }
                 public void UpdateChildListeners_Model_Employees(global::BindTestbedModel.EmployeeCollection obj)
@@ -2059,12 +2151,29 @@ namespace BindTestbed
                         {
                             ((global::System.Collections.Specialized.INotifyCollectionChanged)bindings.cache_Model_Employees).CollectionChanged -= CollectionChanged_Model_Employees;
                             bindings.cache_Model_Employees = null;
+                            source_Model_Employees.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.cache_Model_Employees = obj;
+                            source_Model_Employees.SetTarget(obj);
                             ((global::System.Collections.Specialized.INotifyCollectionChanged)obj).CollectionChanged += CollectionChanged_Model_Employees;
                         }
+                    }
+                }
+                private void ReleaseListeners_Model_Employees()
+                {
+                    global::System.WeakReference<global::BindTestbedModel.EmployeeCollection> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_Model_Employees, null);
+                    try
+                    {
+                        global::BindTestbedModel.EmployeeCollection source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            ((global::System.Collections.Specialized.INotifyCollectionChanged)source).CollectionChanged -= CollectionChanged_Model_Employees;
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void PropertyChanged_Model_Employees_I0(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
@@ -2116,9 +2225,9 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
-                    else if (sender is global::BindTestbedModel.IEmployee source)
+                    else
                     {
-                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model_Employees_I0;
+                        ReleaseListeners_Model_Employees_I0();
                     }
                 }
                 public void UpdateChildListeners_Model_Employees_I0(global::BindTestbedModel.IEmployee obj)
@@ -2130,12 +2239,29 @@ namespace BindTestbed
                         {
                             ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Model_Employees_I0).PropertyChanged -= PropertyChanged_Model_Employees_I0;
                             bindings.cache_Model_Employees_I0 = null;
+                            source_Model_Employees_I0.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.cache_Model_Employees_I0 = obj;
+                            source_Model_Employees_I0.SetTarget(obj);
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Model_Employees_I0;
                         }
+                    }
+                }
+                private void ReleaseListeners_Model_Employees_I0()
+                {
+                    global::System.WeakReference<global::BindTestbedModel.IEmployee> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_Model_Employees_I0, null);
+                    try
+                    {
+                        global::BindTestbedModel.IEmployee source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model_Employees_I0;
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void PropertyChanged_Model_Employees_I2(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
@@ -2170,9 +2296,9 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
-                    else if (sender is global::BindTestbedModel.IEmployee source)
+                    else
                     {
-                        ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model_Employees_I2;
+                        ReleaseListeners_Model_Employees_I2();
                     }
                 }
                 public void UpdateChildListeners_Model_Employees_I2(global::BindTestbedModel.IEmployee obj)
@@ -2184,12 +2310,29 @@ namespace BindTestbed
                         {
                             ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Model_Employees_I2).PropertyChanged -= PropertyChanged_Model_Employees_I2;
                             bindings.cache_Model_Employees_I2 = null;
+                            source_Model_Employees_I2.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.cache_Model_Employees_I2 = obj;
+                            source_Model_Employees_I2.SetTarget(obj);
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Model_Employees_I2;
                         }
+                    }
+                }
+                private void ReleaseListeners_Model_Employees_I2()
+                {
+                    global::System.WeakReference<global::BindTestbedModel.IEmployee> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_Model_Employees_I2, null);
+                    try
+                    {
+                        global::BindTestbedModel.IEmployee source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model_Employees_I2;
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void RegisterTwoWayListener_30(global::Microsoft.UI.Xaml.Controls.TextBox sourceObject)
