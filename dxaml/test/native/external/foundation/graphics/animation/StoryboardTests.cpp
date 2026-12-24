@@ -1052,16 +1052,22 @@ void StoryboardTests::SuspendResume(DCompRendering dcompRendering)
         sb1->Pause();
         wh->SimulateSuspendToPauseAnimations();
         wh->SetIsSuspended(true);
-    });
 
-    // Suspends as if the pause didn't come in
-    u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison, Platform::StringReference(L"4-S").GetString());
+        // Suspends as if the pause didn't come in. Pause requested a frame, and a frame that runs while suspended removes
+        // the content from the tree, so verify before the UI thread can run that frame.
+        u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison, Platform::StringReference(L"4-S").GetString());
+    });
 
     // Resumes as if the animation was paused (after a tick)
     // Another 0.25s elapsed while suspended, but the animation was paused. It should stay seeked to 0.5.
     wh->SetTimeManagerClockOverrideConstant(1);
-    wh->SetIsSuspended(false);
-    wh->SimulateResumeToResumeAnimations();
+    // Like a real resume, do this in one step. If a frame ran in between, it would process the pause first, and the resume
+    // would then start the paused animation.
+    RunOnUIThread([&]()
+    {
+        wh->SimulateResumeToResumeAnimations();
+        wh->SetIsSuspended(false);
+    });
     wh->SynchronouslyTickUIThread(1);
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison, Platform::StringReference(L"4-R").GetString());
 
@@ -1102,15 +1108,19 @@ void StoryboardTests::SuspendResume(DCompRendering dcompRendering)
 
         wh->SimulateSuspendToPauseAnimations();
         wh->SetIsSuspended(true);
-    });
 
-    // The animation started at 1.25 but we never ticked it, so it shouldn't be in the DComp output.
-    u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison, Platform::StringReference(L"6-S").GetString());
+        // The animation started at 1.25 but we never ticked it, so it shouldn't be in the DComp output. Verify before the
+        // UI thread can run the frame that Begin requested.
+        u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison, Platform::StringReference(L"6-S").GetString());
+    });
 
     // The animation restarted at 1.25 although we never ticked it, it's now 1.5. It should not seek on resuming because this is the first time it's ticked.
     wh->SetTimeManagerClockOverrideConstant(1.5);
-    wh->SetIsSuspended(false);
-    wh->SimulateResumeToResumeAnimations();
+    RunOnUIThread([&]()
+    {
+        wh->SimulateResumeToResumeAnimations();
+        wh->SetIsSuspended(false);
+    });
     wh->SynchronouslyTickUIThread(1);
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison, Platform::StringReference(L"6-R").GetString());
 
