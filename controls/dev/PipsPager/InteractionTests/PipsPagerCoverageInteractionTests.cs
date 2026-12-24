@@ -244,12 +244,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 }
             }
 
-            // UIA delivers events on its own thread. Returns what has arrived after 5 seconds without a new one.
+            // UIA delivers events on its own thread. Waits up to 5 seconds for each expected text, then until 1 second
+            // passes without another one, so that an extra announcement is noticed too.
             public List<string> WaitForTexts(int count)
             {
                 lock (_gate)
                 {
-                    while (_texts.Count < count && Monitor.Wait(_gate, TimeSpan.FromSeconds(5)))
+                    while (Monitor.Wait(_gate, TimeSpan.FromSeconds(_texts.Count < count ? 5 : 1)))
                     {
                     }
                     return new List<string>(_texts);
