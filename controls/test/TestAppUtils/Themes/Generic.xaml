@@ -5,7 +5,9 @@
     xmlns:utils="using:MUXControlsTestApp"
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
     xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives"
-    xmlns:helpers="using:AppTestAutomationHelpers">
+    xmlns:helpers="using:AppTestAutomationHelpers"
+    xmlns:first="using:FirstStyleTestNamespace"
+    xmlns:second="using:SecondStyleTestNamespace">
 
     <Style x:Key="AutomationHelperStyle" TargetType="Control">
         <Setter Property="IsTabStop" Value="False"/>
@@ -110,7 +112,7 @@
         </Setter>
     </Style>
 
-    <!-- The next two styles are used by DerivedControlStyleTests. -->
+    <!-- The styles from here on are used by DerivedControlStyleTests. -->
     <Style TargetType="utils:ScrollViewWithOwnStyle">
         <Setter Property="Template">
             <Setter.Value>
@@ -132,5 +134,15 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <SolidColorBrush x:Key="SharedStyleTestBrush" Color="Green"/>
+
+    <Style TargetType="first:ControlWithStringStyleKey">
+        <Setter Property="Background" Value="{StaticResource SharedStyleTestBrush}"/>
+    </Style>
+
+    <Style TargetType="second:ControlWithStringStyleKey">
+        <Setter Property="Background" Value="{StaticResource SharedStyleTestBrush}"/>
     </Style>
 </ResourceDictionary>

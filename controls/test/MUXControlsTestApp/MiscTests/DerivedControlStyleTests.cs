@@ -47,9 +47,32 @@ namespace MUXControlsTestApp
     }
 }
 
+// A string key has no assembly name, so XAML searches the style by namespace.
+namespace FirstStyleTestNamespace
+{
+    public partial class ControlWithStringStyleKey : Control
+    {
+        public ControlWithStringStyleKey()
+        {
+            DefaultStyleKey = typeof(ControlWithStringStyleKey).FullName;
+        }
+    }
+}
+
+namespace SecondStyleTestNamespace
+{
+    public partial class ControlWithStringStyleKey : Control
+    {
+        public ControlWithStringStyleKey()
+        {
+            DefaultStyleKey = typeof(ControlWithStringStyleKey).FullName;
+        }
+    }
+}
+
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
-    // Controls that derive from a WinUI control, set their own DefaultStyleKey and have their style in the app's generic.xaml.
+    // Controls that set their own DefaultStyleKey and have their style in the app's generic.xaml.
     [TestClass]
     public class DerivedControlStyleTests : ApiTestBase
     {
@@ -93,6 +116,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 VerifyOwnTemplateIsShown(colorPicker, colorPicker.ApplyTemplateCount);
                 Verify.AreEqual(Microsoft.UI.Colors.Blue, colorPicker.Color, "The setters of the style must be applied");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that the app's generic.xaml is loaded once for controls from different namespaces.")]
+        public void ControlsFromDifferentNamespacesShareTheAppGenericXaml()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var first = new FirstStyleTestNamespace.ControlWithStringStyleKey();
+                var second = new SecondStyleTestNamespace.ControlWithStringStyleKey();
+                var root = new StackPanel();
+                root.Children.Add(first);
+                root.Children.Add(second);
+                Content = root;
+                Content.UpdateLayout();
+
+                Brush firstBrush = first.Background;
+                Brush secondBrush = second.Background;
+                Verify.IsNotNull(firstBrush, "The first control must get its style from generic.xaml");
+                Verify.IsNotNull(secondBrush, "The second control must get its style from generic.xaml");
+                Verify.IsTrue(ReferenceEquals(firstBrush, secondBrush), "Both styles must come from the same copy of generic.xaml");
             });
         }
 
