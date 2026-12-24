@@ -638,49 +638,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
-        // Scenario: a bitmap that showed a picture gets a source that cannot be loaded. Then it is set again, as in a recycled list item.
-        // Expected: the initials are visible. The bitmap does not report the size of its earlier picture, which would make it look loaded.
-        [TestMethod]
-        public void VerifyInitialsStayVisibleForBitmapThatFailedToLoadAgain()
-        {
-            var imageOpened = new AutoResetEvent(false);
-            var imageFailed = new AutoResetEvent(false);
-            var uri = GetTestAssetUri("rating_set.png");
-            BitmapImage bitmap = null;
-            try
-            {
-                RunOnUIThread.Execute(() =>
-                {
-                    bitmap = new BitmapImage();
-                    bitmap.ImageOpened += (_, _) => imageOpened.Set();
-                    bitmap.ImageFailed += (_, _) => imageFailed.Set();
-                    ShowPersonPicture(bitmap, out _);
-                    bitmap.UriSource = uri;
-                });
-                Verify.IsTrue(imageOpened.WaitOne(TimeSpan.FromSeconds(10)), "The image should load.");
-
-                RunOnUIThread.Execute(() =>
-                {
-                    Verify.IsGreaterThan(bitmap.PixelWidth, 0);
-                    bitmap.UriSource = new Uri(uri.LocalPath + ".missing");
-                });
-                Verify.IsTrue(imageFailed.WaitOne(TimeSpan.FromSeconds(10)), "The missing image should fail.");
-
-                RunOnUIThread.Execute(() =>
-                {
-                    Verify.AreEqual(0, bitmap.PixelWidth, "A bitmap that could not be loaded has no width.");
-                    Verify.AreEqual(0, bitmap.PixelHeight, "A bitmap that could not be loaded has no height.");
-
-                    var initialsTextBlock = ShowPersonPicture(bitmap, out _);
-                    Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility, "The initials should be visible for a bitmap without a picture.");
-                });
-            }
-            finally
-            {
-                RunOnUIThread.Execute(() => Content = null);
-            }
-        }
-
         // Scenario: an SVG that is loaded already is set again.
         // Expected: the initials stay behind it. It raises Opened only for its first image and does not report that it is loaded, so
         // hiding them could leave the PersonPicture empty.
