@@ -2668,7 +2668,7 @@ MediaTransportControls::CreateUniqueTags(_In_ std::vector<TrackFields> trackData
     for (unsigned int i = 0; i < trackData.size(); i++)
     {
         BOOLEAN bFoundUnique = FALSE;
-        int fieldCount = 1;
+        int fieldCount = 4;
 
         while (!bFoundUnique)
         {
