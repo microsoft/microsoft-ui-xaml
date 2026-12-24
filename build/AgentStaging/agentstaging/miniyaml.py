@@ -1,6 +1,6 @@
-"""Minimal reader for block-style YAML, used when PyYAML is not installed.
+"""Minimal reader for block-style YAML, so agentstaging needs only the Python standard library.
 
-OneBranch jobs run behind network isolation, so `pip install pyyaml` can fail there. This reader covers the subset
+OneBranch jobs run behind network isolation, so the pipelines install no packages. This reader covers the subset
 that `.github/area-owners.yml` uses: comments, nested block mappings and sequences, `- key: value` sequence items,
 inline lists `[a, b]`, and plain or quoted scalars. Anything else raises ValueError instead of guessing; a unit test
 checks it matches PyYAML on the real file.

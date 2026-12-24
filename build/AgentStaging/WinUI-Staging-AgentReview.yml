@@ -2,6 +2,8 @@
 # into staging/agentic_signoff. The Gatekeeper App publishes winui-agent-review/primary and /verifier, which the
 # staging ruleset requires. Register under \AgentStaging (WI-35); needs the AgentStaging-Secrets variable group,
 # the AgentStaging-Cortex GitHub service connection for gim-home/winui-cortex, and model entitlement (WI-11).
+# AgentStaging-Cortex must be read-only (Contents: read on gim-home/winui-cortex only, see docs/agent-staging/
+# admin-setup.md step 3). It is used only by the `cortex` resource below: a shallow checkout, credentials not persisted.
 
 trigger: none
 
@@ -40,14 +42,11 @@ jobs:
       - checkout: cortex
         path: s/cortex
         fetchDepth: 1
+        persistCredentials: false
 
       - task: UsePythonVersion@0
         inputs:
           versionSpec: "3.12"
-
-      - pwsh: python -m pip install --disable-pip-version-check -r build/AgentStaging/requirements.txt
-        workingDirectory: $(Build.SourcesDirectory)/self
-        displayName: Install dependencies
 
       - pwsh: ./build/AgentStaging/scripts/Get-GatekeeperToken.ps1 -AppId $env:GATEKEEPER_APP_ID -PrivateKeyPem $env:GATEKEEPER_PRIVATE_KEY -RepositoryPath . -SetPipelineVariable
         workingDirectory: $(Build.SourcesDirectory)/self
@@ -55,7 +54,6 @@ jobs:
         env:
           GATEKEEPER_APP_ID: $(GATEKEEPER_APP_ID)
           GATEKEEPER_PRIVATE_KEY: $(GATEKEEPER_PRIVATE_KEY)
-          STAGING_GITHUB_PAT: $(STAGING_GITHUB_PAT)
 
       - pwsh: |
           $head = "$(System.PullRequest.SourceCommitId)"

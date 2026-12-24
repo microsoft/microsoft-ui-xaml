@@ -1,6 +1,7 @@
 $scripts = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $writeLeg = Join-Path $scripts 'Write-LegResult.ps1'
 $setPlan = Join-Path $scripts 'Set-PlanOutputs.ps1'
+$gatekeeperToken = Join-Path $scripts 'Get-GatekeeperToken.ps1'
 
 function Use-Env([hashtable]$vars, [scriptblock]$body)
 {
@@ -251,5 +252,33 @@ Describe 'Use-ProbeSources' {
         (& git -C $repo rev-parse HEAD).Trim() | Should Be $probed
         (Get-Content (Join-Path $repo 'src\product.txt')) | Should Be 'old product'
         (Get-Content (Join-Path $repo 'build\AgentStaging\tool.txt')) | Should Be 'new tool'
+    }
+}
+
+Describe 'Get-GatekeeperToken without the App' {
+    function New-Checkout($name, $header)
+    {
+        $dir = Join-Path $TestDrive $name
+        git init --quiet $dir
+        if ($header) { git -C $dir config 'http.https://github.com/.extraheader' $header }
+        $dir
+    }
+
+    It 'uses the checkout credential and ignores STAGING_GITHUB_PAT' {
+        $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('x-access-token:ghs_fromcheckout'))
+        $dir = New-Checkout 'with-header' "AUTHORIZATION: basic $basic"
+        Use-Env @{ STAGING_GITHUB_PAT = 'github_pat_bot' } {
+            $token = & $gatekeeperToken -RepositoryPath $dir 6>$null
+            $token | Should Be 'ghs_fromcheckout'
+        }
+    }
+
+    It 'fails without the App or a checkout credential even when STAGING_GITHUB_PAT is set' {
+        $dir = New-Checkout 'no-header' $null
+        $message = Use-Env @{ STAGING_GITHUB_PAT = 'github_pat_bot' } {
+            try { & $gatekeeperToken -RepositoryPath $dir 6>$null; 'no error' } catch { $_.Exception.Message }
+        }
+        $message | Should Match 'No GitHub credential'
+        $message | Should Not Match 'STAGING_GITHUB_PAT'
     }
 }

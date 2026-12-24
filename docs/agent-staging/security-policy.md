@@ -29,6 +29,16 @@ security champion adds the `security-signoff` label. Agent approvals alone are n
 also confirms that the change is not an undisclosed vulnerability fix; if it is, the PR is closed and the fix moves
 to internal servicing.
 
+## Pipeline credentials
+
+- No bot PATs: GitHub writes use the Gatekeeper App's short-lived installation token or the pipelines' GitHub
+  service connection ([admin-setup.md](admin-setup.md#github-credentials)).
+- `AgentStaging-Cortex` is read-only: Contents: read on `gim-home/winui-cortex` only, no other repository, write or
+  admin access, authorized for `WinUI-Staging-AgentReview` only
+  ([admin-setup.md](admin-setup.md#agentstaging-cortex)).
+- Infrastructure PRs contain only approved infrastructure files, enforced by the required `staging-intake-policy`
+  check, which fails closed ([contributing.md](contributing.md#open-the-pr)).
+
 ## Disclosure
 
 Do not put exploit details in PR titles, descriptions, commit messages or ADO tasks created by the staging
