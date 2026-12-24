@@ -3940,8 +3940,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var items = new ObservableCollection<CompiledTemplateItem>();
             var loaded = new ManualResetEvent(false);
 
+            // A repeater runs the later phases when it has time, and IdleSynchronizer does not wait for that.
+            var phasesCompleted = new AutoResetEvent(false);
+            void OnPhasesCompleted(object sender, object args) => phasesCompleted.Set();
+            void WaitForPhases()
+            {
+                DrainLowPriorityDispatcherQueue();
+                if (templateName.StartsWith("Phased"))
+                {
+                    Verify.IsTrue(phasesCompleted.WaitOne(TimeSpan.FromSeconds(10)), "The later phases should run.");
+                    IdleSynchronizer.Wait();
+                }
+            }
+
             RunOnUIThread.Execute(() =>
             {
+                global::Microsoft.UI.Private.Controls.RepeaterTestHooks.BuildTreeCompleted += OnPhasesCompleted;
                 for (int i = 0; i < 7; i++)
                 {
                     items.Add(new CompiledTemplateItem($"Top Item {i}", new CompiledTemplateItem($"Child of {i}")));
@@ -3965,19 +3979,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Content.UpdateLayout();
             });
             Verify.IsTrue(loaded.WaitOne(TimeSpan.FromSeconds(5)));
-            DrainLowPriorityDispatcherQueue();
+            WaitForPhases();
 
             RunOnUIThread.Execute(() =>
             {
                 Content.UpdateLayout();
                 Verify.IsNull(navView.ContainerFromMenuItem(targetParent), "Precondition: the parent has no container.");
+                phasesCompleted.Reset();
                 navView.SelectedItem = targetChild;
                 Content.UpdateLayout();
             });
-            DrainLowPriorityDispatcherQueue();
+            WaitForPhases();
 
             RunOnUIThread.Execute(() =>
             {
+                global::Microsoft.UI.Private.Controls.RepeaterTestHooks.BuildTreeCompleted -= OnPhasesCompleted;
                 Content.UpdateLayout();
                 var primaryRepeater = VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost") as ItemsRepeater;
                 Verify.AreEqual(targetChild, navView.SelectedItem, "The child must stay selected.");
