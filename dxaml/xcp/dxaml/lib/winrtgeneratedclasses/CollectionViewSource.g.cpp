@@ -48,6 +48,18 @@ HRESULT DirectUI::CollectionViewSourceGenerated::QueryInterfaceImpl(_In_ REFIID 
 }
 
 // Properties.
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated::get_CanChangeLiveFiltering(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_CanChangeLiveFiltering, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated::get_CanChangeLiveGrouping(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_CanChangeLiveGrouping, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated::get_CanChangeLiveSorting(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_CanChangeLiveSorting, pValue));
+}
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated::get_Culture(_Out_ HSTRING* pValue)
 {
     HRESULT hr = S_OK;
@@ -98,6 +110,10 @@ _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated
 Cleanup:
     RRETURN(hr);
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated::get_IsLiveFiltering(_Out_ ABI::Windows::Foundation::IReference<bool>** ppValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_IsLiveFiltering, ppValue));
+}
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated::get_IsLiveFilteringRequested(_Out_ BOOLEAN* pValue)
 {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_IsLiveFilteringRequested, pValue));
@@ -107,6 +123,10 @@ _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_IsLiveFilteringRequested, value));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated::get_IsLiveGrouping(_Out_ ABI::Windows::Foundation::IReference<bool>** ppValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_IsLiveGrouping, ppValue));
+}
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated::get_IsLiveGroupingRequested(_Out_ BOOLEAN* pValue)
 {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_IsLiveGroupingRequested, pValue));
@@ -115,6 +135,10 @@ _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_IsLiveGroupingRequested, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated::get_IsLiveSorting(_Out_ ABI::Windows::Foundation::IReference<bool>** ppValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_IsLiveSorting, ppValue));
 }
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated::get_IsLiveSortingRequested(_Out_ BOOLEAN* pValue)
 {
@@ -288,6 +312,30 @@ IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_ItemsPathProperty(_Out
 IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_CultureProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_Culture, ppValue));
+}
+IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_CanChangeLiveSortingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_CanChangeLiveSorting, ppValue));
+}
+IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_CanChangeLiveFilteringProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_CanChangeLiveFiltering, ppValue));
+}
+IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_CanChangeLiveGroupingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_CanChangeLiveGrouping, ppValue));
+}
+IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_IsLiveSortingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_IsLiveSorting, ppValue));
+}
+IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_IsLiveFilteringProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_IsLiveFiltering, ppValue));
+}
+IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_IsLiveGroupingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_IsLiveGrouping, ppValue));
 }
 IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_IsLiveSortingRequestedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {

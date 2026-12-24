@@ -100,6 +100,7 @@ namespace DirectUI
         _Check_return_ HRESULT CopyRulesToView(_In_ xaml_data::ICollectionView* pView, ShapingTargetKind kind, _Out_ bool* pIsRuleWritten);
         _Check_return_ HRESULT CanChangeAnyLiveShaping(_In_ xaml_data::ICollectionView* pView, _Out_ bool* pCanChange);
         _Check_return_ HRESULT CopyLiveShapingToAppView(_In_ xaml_data::ICollectionView* pView);
+        _Check_return_ HRESULT UpdateLiveShapingMirrorProperties(_In_opt_ xaml_data::ICollectionView* pView);
         _Check_return_ HRESULT EnsureFilterWrapper();
         _Check_return_ HRESULT EnsureLiveShapingProperties();
         _Check_return_ HRESULT ApplyLiveShapingToView();
@@ -155,6 +156,8 @@ namespace DirectUI
         UINT m_deferRefreshLevel = 0;
         bool m_isRefreshPending = false;
         bool m_isViewPending = false;
+        bool m_isLiveShapingPending = false;
+        bool m_hasLiveShapingMirrorValues = false;
         Microsoft::WRL::ComPtr<wf::IClosable> m_spViewDeferral;
 
         // Copied to each view.

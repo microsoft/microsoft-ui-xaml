@@ -13158,12 +13158,12 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
     },
     // Microsoft.UI.Xaml.Data.CollectionViewSource
     {
-        KnownPropertyIndex::CollectionViewSource_Culture, // First property
+        KnownPropertyIndex::CollectionViewSource_CanChangeLiveFiltering, // First property
         KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
         0, // First enter property = UnknownObject.UnknownProperty
         0, // First render property = UnknownObject.UnknownProperty
         0, // First object property = UnknownObject.UnknownProperty
-        21, // Property slot count
+        27, // Property slot count
     },
     // Windows.UI.Color
     {
@@ -24205,6 +24205,30 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::CalendarViewTemplateSettings, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
     },
+    // Microsoft.UI.Xaml.Data.CollectionViewSource.CanChangeLiveFiltering
+    {
+        KnownPropertyIndex::CollectionViewSource_CanChangeLiveFiltering, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::CollectionViewSource, // Declaring type
+        KnownTypeIndex::CollectionViewSource, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Data.CollectionViewSource.CanChangeLiveGrouping
+    {
+        KnownPropertyIndex::CollectionViewSource_CanChangeLiveGrouping, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::CollectionViewSource, // Declaring type
+        KnownTypeIndex::CollectionViewSource, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Data.CollectionViewSource.CanChangeLiveSorting
+    {
+        KnownPropertyIndex::CollectionViewSource_CanChangeLiveSorting, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::CollectionViewSource, // Declaring type
+        KnownTypeIndex::CollectionViewSource, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
+    },
     // Microsoft.UI.Xaml.Data.CollectionViewSource.Culture
     {
         KnownPropertyIndex::CollectionViewSource_Culture, // Index name
@@ -24221,6 +24245,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::CollectionViewSource, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
     },
+    // Microsoft.UI.Xaml.Data.CollectionViewSource.IsLiveFiltering
+    {
+        KnownPropertyIndex::CollectionViewSource_IsLiveFiltering, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::CollectionViewSource, // Declaring type
+        KnownTypeIndex::CollectionViewSource, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsNullable)), // Property flags
+    },
     // Microsoft.UI.Xaml.Data.CollectionViewSource.IsLiveFilteringRequested
     {
         KnownPropertyIndex::CollectionViewSource_IsLiveFilteringRequested, // Index name
@@ -24229,6 +24261,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::CollectionViewSource, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Data.CollectionViewSource.IsLiveGrouping
+    {
+        KnownPropertyIndex::CollectionViewSource_IsLiveGrouping, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::CollectionViewSource, // Declaring type
+        KnownTypeIndex::CollectionViewSource, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsNullable)), // Property flags
+    },
     // Microsoft.UI.Xaml.Data.CollectionViewSource.IsLiveGroupingRequested
     {
         KnownPropertyIndex::CollectionViewSource_IsLiveGroupingRequested, // Index name
@@ -24236,6 +24276,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::CollectionViewSource, // Declaring type
         KnownTypeIndex::CollectionViewSource, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Data.CollectionViewSource.IsLiveSorting
+    {
+        KnownPropertyIndex::CollectionViewSource_IsLiveSorting, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::CollectionViewSource, // Declaring type
+        KnownTypeIndex::CollectionViewSource, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsNullable)), // Property flags
     },
     // Microsoft.UI.Xaml.Data.CollectionViewSource.IsLiveSortingRequested
     {
@@ -38957,10 +39005,16 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::CalendarViewTemplateSettings_WeekDay6, // CalendarViewTemplateSettings_WeekDay5
     KnownPropertyIndex::CalendarViewTemplateSettings_WeekDay7, // CalendarViewTemplateSettings_WeekDay6
     KnownPropertyIndex::DependencyObject_Column, // CalendarViewTemplateSettings_WeekDay7
+    KnownPropertyIndex::CollectionViewSource_CanChangeLiveGrouping, // CollectionViewSource_CanChangeLiveFiltering
+    KnownPropertyIndex::CollectionViewSource_CanChangeLiveSorting, // CollectionViewSource_CanChangeLiveGrouping
+    KnownPropertyIndex::CollectionViewSource_Culture, // CollectionViewSource_CanChangeLiveSorting
     KnownPropertyIndex::CollectionViewSource_GroupDescriptions, // CollectionViewSource_Culture
-    KnownPropertyIndex::CollectionViewSource_IsLiveFilteringRequested, // CollectionViewSource_GroupDescriptions
-    KnownPropertyIndex::CollectionViewSource_IsLiveGroupingRequested, // CollectionViewSource_IsLiveFilteringRequested
-    KnownPropertyIndex::CollectionViewSource_IsLiveSortingRequested, // CollectionViewSource_IsLiveGroupingRequested
+    KnownPropertyIndex::CollectionViewSource_IsLiveFiltering, // CollectionViewSource_GroupDescriptions
+    KnownPropertyIndex::CollectionViewSource_IsLiveFilteringRequested, // CollectionViewSource_IsLiveFiltering
+    KnownPropertyIndex::CollectionViewSource_IsLiveGrouping, // CollectionViewSource_IsLiveFilteringRequested
+    KnownPropertyIndex::CollectionViewSource_IsLiveGroupingRequested, // CollectionViewSource_IsLiveGrouping
+    KnownPropertyIndex::CollectionViewSource_IsLiveSorting, // CollectionViewSource_IsLiveGroupingRequested
+    KnownPropertyIndex::CollectionViewSource_IsLiveSortingRequested, // CollectionViewSource_IsLiveSorting
     KnownPropertyIndex::CollectionViewSource_IsSourceGrouped, // CollectionViewSource_IsLiveSortingRequested
     KnownPropertyIndex::CollectionViewSource_ItemsPath, // CollectionViewSource_IsSourceGrouped
     KnownPropertyIndex::CollectionViewSource_LiveFilteringProperties, // CollectionViewSource_ItemsPath
@@ -40934,19 +40988,25 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     20, // CalendarViewTemplateSettings_WeekDay5
     21, // CalendarViewTemplateSettings_WeekDay6
     22, // CalendarViewTemplateSettings_WeekDay7
-    8, // CollectionViewSource_Culture
-    9, // CollectionViewSource_GroupDescriptions
-    10, // CollectionViewSource_IsLiveFilteringRequested
-    11, // CollectionViewSource_IsLiveGroupingRequested
-    12, // CollectionViewSource_IsLiveSortingRequested
-    13, // CollectionViewSource_IsSourceGrouped
-    14, // CollectionViewSource_ItemsPath
-    15, // CollectionViewSource_LiveFilteringProperties
-    16, // CollectionViewSource_LiveGroupingProperties
-    17, // CollectionViewSource_LiveSortingProperties
-    18, // CollectionViewSource_SortDescriptions
-    19, // CollectionViewSource_Source
-    20, // CollectionViewSource_View
+    8, // CollectionViewSource_CanChangeLiveFiltering
+    9, // CollectionViewSource_CanChangeLiveGrouping
+    10, // CollectionViewSource_CanChangeLiveSorting
+    11, // CollectionViewSource_Culture
+    12, // CollectionViewSource_GroupDescriptions
+    13, // CollectionViewSource_IsLiveFiltering
+    14, // CollectionViewSource_IsLiveFilteringRequested
+    15, // CollectionViewSource_IsLiveGrouping
+    16, // CollectionViewSource_IsLiveGroupingRequested
+    17, // CollectionViewSource_IsLiveSorting
+    18, // CollectionViewSource_IsLiveSortingRequested
+    19, // CollectionViewSource_IsSourceGrouped
+    20, // CollectionViewSource_ItemsPath
+    21, // CollectionViewSource_LiveFilteringProperties
+    22, // CollectionViewSource_LiveGroupingProperties
+    23, // CollectionViewSource_LiveSortingProperties
+    24, // CollectionViewSource_SortDescriptions
+    25, // CollectionViewSource_Source
+    26, // CollectionViewSource_View
     8, // Color_A
     9, // Color_B
     10, // Color_ContentProperty
@@ -42911,10 +42971,16 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"WeekDay5"),
     XSTRING_PTR_STORAGE(L"WeekDay6"),
     XSTRING_PTR_STORAGE(L"WeekDay7"),
+    XSTRING_PTR_STORAGE(L"CanChangeLiveFiltering"),
+    XSTRING_PTR_STORAGE(L"CanChangeLiveGrouping"),
+    XSTRING_PTR_STORAGE(L"CanChangeLiveSorting"),
     XSTRING_PTR_STORAGE(L"Culture"),
     XSTRING_PTR_STORAGE(L"GroupDescriptions"),
+    XSTRING_PTR_STORAGE(L"IsLiveFiltering"),
     XSTRING_PTR_STORAGE(L"IsLiveFilteringRequested"),
+    XSTRING_PTR_STORAGE(L"IsLiveGrouping"),
     XSTRING_PTR_STORAGE(L"IsLiveGroupingRequested"),
+    XSTRING_PTR_STORAGE(L"IsLiveSorting"),
     XSTRING_PTR_STORAGE(L"IsLiveSortingRequested"),
     XSTRING_PTR_STORAGE(L"IsSourceGrouped"),
     XSTRING_PTR_STORAGE(L"ItemsPath"),

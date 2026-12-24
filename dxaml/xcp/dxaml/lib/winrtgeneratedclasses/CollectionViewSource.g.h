@@ -27,15 +27,21 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Data::ICollectionViewSourceFeature_ExperimentalApi, impl_type>
     {
         impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_CanChangeLiveFiltering)(_Out_ BOOLEAN* pValue) override { return This()->get_CanChangeLiveFiltering(pValue); }
+        IFACEMETHOD(get_CanChangeLiveGrouping)(_Out_ BOOLEAN* pValue) override { return This()->get_CanChangeLiveGrouping(pValue); }
+        IFACEMETHOD(get_CanChangeLiveSorting)(_Out_ BOOLEAN* pValue) override { return This()->get_CanChangeLiveSorting(pValue); }
         IFACEMETHOD(get_Culture)(_Out_ HSTRING* pValue) override { return This()->get_Culture(pValue); }
         IFACEMETHOD(put_Culture)(_In_opt_ HSTRING value) override { return This()->put_Culture(value); }
         IFACEMETHOD(get_CustomSort)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Data::ICollectionViewComparer** ppValue) override { return This()->get_CustomSort(ppValue); }
         IFACEMETHOD(put_CustomSort)(_In_opt_ ABI::Microsoft::UI::Xaml::Data::ICollectionViewComparer* pValue) override { return This()->put_CustomSort(pValue); }
         IFACEMETHOD(get_GroupDescriptions)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Data::GroupDescription*>** ppValue) override { return This()->get_GroupDescriptions(ppValue); }
+        IFACEMETHOD(get_IsLiveFiltering)(_Out_ ABI::Windows::Foundation::IReference<bool>** ppValue) override { return This()->get_IsLiveFiltering(ppValue); }
         IFACEMETHOD(get_IsLiveFilteringRequested)(_Out_ BOOLEAN* pValue) override { return This()->get_IsLiveFilteringRequested(pValue); }
         IFACEMETHOD(put_IsLiveFilteringRequested)(BOOLEAN value) override { return This()->put_IsLiveFilteringRequested(value); }
+        IFACEMETHOD(get_IsLiveGrouping)(_Out_ ABI::Windows::Foundation::IReference<bool>** ppValue) override { return This()->get_IsLiveGrouping(ppValue); }
         IFACEMETHOD(get_IsLiveGroupingRequested)(_Out_ BOOLEAN* pValue) override { return This()->get_IsLiveGroupingRequested(pValue); }
         IFACEMETHOD(put_IsLiveGroupingRequested)(BOOLEAN value) override { return This()->put_IsLiveGroupingRequested(value); }
+        IFACEMETHOD(get_IsLiveSorting)(_Out_ ABI::Windows::Foundation::IReference<bool>** ppValue) override { return This()->get_IsLiveSorting(ppValue); }
         IFACEMETHOD(get_IsLiveSortingRequested)(_Out_ BOOLEAN* pValue) override { return This()->get_IsLiveSortingRequested(pValue); }
         IFACEMETHOD(put_IsLiveSortingRequested)(BOOLEAN value) override { return This()->put_IsLiveSortingRequested(value); }
         IFACEMETHOD(get_LiveFilteringProperties)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<HSTRING>** ppValue) override { return This()->get_LiveFilteringProperties(ppValue); }
@@ -90,15 +96,21 @@ namespace DirectUI
         }
 
         // Properties.
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_CanChangeLiveFiltering(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_CanChangeLiveGrouping(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_CanChangeLiveSorting(_Out_ BOOLEAN* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_Culture(_Out_ HSTRING* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_Culture(_In_opt_ HSTRING value);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_CustomSort(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Data::ICollectionViewComparer** ppValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_CustomSort(_In_opt_ ABI::Microsoft::UI::Xaml::Data::ICollectionViewComparer* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_GroupDescriptions(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Data::GroupDescription*>** ppValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsLiveFiltering(_Out_ ABI::Windows::Foundation::IReference<bool>** ppValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_IsLiveFilteringRequested(_Out_ BOOLEAN* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_IsLiveFilteringRequested(BOOLEAN value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsLiveGrouping(_Out_ ABI::Windows::Foundation::IReference<bool>** ppValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_IsLiveGroupingRequested(_Out_ BOOLEAN* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_IsLiveGroupingRequested(BOOLEAN value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsLiveSorting(_Out_ ABI::Windows::Foundation::IReference<bool>** ppValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_IsLiveSortingRequested(_Out_ BOOLEAN* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_IsLiveSortingRequested(BOOLEAN value);
         IFACEMETHOD(get_IsSourceGrouped)(_Out_ BOOLEAN* pValue) override;
@@ -174,6 +186,12 @@ namespace DirectUI
         
         
         IFACEMETHOD(get_CultureProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(get_CanChangeLiveSortingProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(get_CanChangeLiveFilteringProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(get_CanChangeLiveGroupingProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(get_IsLiveSortingProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(get_IsLiveFilteringProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(get_IsLiveGroupingProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
         IFACEMETHOD(get_IsLiveSortingRequestedProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
         IFACEMETHOD(get_IsLiveFilteringRequestedProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
         IFACEMETHOD(get_IsLiveGroupingRequestedProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;

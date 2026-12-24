@@ -6815,6 +6815,546 @@ namespace Framework { namespace DataBinding {
         });
     }
 
+    namespace
+    {
+        using RefreshDeferral = decltype(std::declval<xaml_data::ICollectionViewShaping^>()->DeferRefresh());
+
+        ref class NoopDisposable sealed
+        {
+        public:
+            virtual ~NoopDisposable() {}
+        };
+
+        ref class PartialLiveShapingView sealed :
+            public xaml_data::ICollectionViewShaping,
+            public xaml_data::ICollectionViewLiveShaping
+        {
+        public:
+            PartialLiveShapingView(bool canChangeSort, Platform::IBox<bool>^ isLiveSort,
+                bool canChangeFilter, Platform::IBox<bool>^ isLiveFilter,
+                bool canChangeGroup, Platform::IBox<bool>^ isLiveGroup)
+                : m_canChangeSort(canChangeSort), m_isLiveSort(isLiveSort),
+                  m_canChangeFilter(canChangeFilter), m_isLiveFilter(isLiveFilter),
+                  m_canChangeGroup(canChangeGroup), m_isLiveGroup(isLiveGroup)
+            {
+                m_items = ref new Platform::Collections::Vector<Platform::Object^>();
+                m_sortDescriptions = ref new Platform::Collections::Vector<SortDescription^>();
+                m_groupDescriptions = ref new Platform::Collections::Vector<GroupDescription^>();
+                m_liveSortProps = ref new Platform::Collections::Vector<Platform::String^>();
+                m_liveFilterProps = ref new Platform::Collections::Vector<Platform::String^>();
+                m_liveGroupProps = ref new Platform::Collections::Vector<Platform::String^>();
+            }
+
+            // ICollectionView
+            virtual property wfc::IObservableVector<Platform::Object^>^ CollectionGroups { wfc::IObservableVector<Platform::Object^>^ get() { return nullptr; } }
+            virtual property Platform::Object^ CurrentItem { Platform::Object^ get() { return nullptr; } }
+            virtual property int CurrentPosition { int get() { return -1; } }
+            virtual property bool HasMoreItems { bool get() { return false; } }
+            virtual property bool IsCurrentAfterLast { bool get() { return true; } }
+            virtual property bool IsCurrentBeforeFirst { bool get() { return true; } }
+            event wf::EventHandler<Platform::Object^>^ CurrentChanged
+            {
+                virtual wf::EventRegistrationToken add(wf::EventHandler<Platform::Object^>^) { return {}; }
+                virtual void remove(wf::EventRegistrationToken) {}
+            }
+            event xaml_data::CurrentChangingEventHandler^ CurrentChanging
+            {
+                virtual wf::EventRegistrationToken add(xaml_data::CurrentChangingEventHandler^) { return {}; }
+                virtual void remove(wf::EventRegistrationToken) {}
+            }
+            virtual wf::IAsyncOperation<xaml_data::LoadMoreItemsResult>^ LoadMoreItemsAsync(unsigned int) { return nullptr; }
+            virtual bool MoveCurrentTo(Platform::Object^) { return false; }
+            virtual bool MoveCurrentToFirst() { return false; }
+            virtual bool MoveCurrentToLast() { return false; }
+            virtual bool MoveCurrentToNext() { return false; }
+            virtual bool MoveCurrentToPosition(int) { return false; }
+            virtual bool MoveCurrentToPrevious() { return false; }
+
+            // IObservableVector<Object^> / IVector<Object^> / IIterable<Object^>
+            event wfc::VectorChangedEventHandler<Platform::Object^>^ VectorChanged
+            {
+                virtual wf::EventRegistrationToken add(wfc::VectorChangedEventHandler<Platform::Object^>^) { return {}; }
+                virtual void remove(wf::EventRegistrationToken) {}
+            }
+            virtual property unsigned int Size { unsigned int get() { return m_items->Size; } }
+            virtual Platform::Object^ GetAt(unsigned int index) { return m_items->GetAt(index); }
+            virtual wfc::IVectorView<Platform::Object^>^ GetView() { return m_items->GetView(); }
+            virtual bool IndexOf(Platform::Object^ value, unsigned int* index) { return m_items->IndexOf(value, index); }
+            virtual void SetAt(unsigned int index, Platform::Object^ value) { m_items->SetAt(index, value); }
+            virtual void InsertAt(unsigned int index, Platform::Object^ value) { m_items->InsertAt(index, value); }
+            virtual void RemoveAt(unsigned int index) { m_items->RemoveAt(index); }
+            virtual void Append(Platform::Object^ value) { m_items->Append(value); }
+            virtual void RemoveAtEnd() { m_items->RemoveAtEnd(); }
+            virtual void Clear() { m_items->Clear(); }
+            virtual unsigned int GetMany(unsigned int startIndex, Platform::WriteOnlyArray<Platform::Object^>^ items) { return m_items->GetMany(startIndex, items); }
+            virtual void ReplaceAll(const Platform::Array<Platform::Object^>^ items) { m_items->ReplaceAll(items); }
+            virtual wfc::IIterator<Platform::Object^>^ First() { return m_items->First(); }
+
+            // ICollectionViewShaping
+            virtual property wfc::IObservableVector<SortDescription^>^ SortDescriptions { wfc::IObservableVector<SortDescription^>^ get() { return m_sortDescriptions; } }
+            virtual property wfc::IObservableVector<GroupDescription^>^ GroupDescriptions { wfc::IObservableVector<GroupDescription^>^ get() { return m_groupDescriptions; } }
+            virtual property CollectionViewFilter^ Filter { CollectionViewFilter^ get() { return m_filter; } void set(CollectionViewFilter^ v) { m_filter = v; } }
+            virtual void Refresh() {}
+            virtual RefreshDeferral DeferRefresh() { return reinterpret_cast<RefreshDeferral>(static_cast<Platform::IDisposable^>(ref new NoopDisposable())); }
+            virtual property CollectionViewComparer^ CustomSort { CollectionViewComparer^ get() { return m_customSort; } void set(CollectionViewComparer^ v) { m_customSort = v; } }
+            virtual property Platform::Object^ SourceCollection { Platform::Object^ get() { return m_items; } }
+            virtual property Platform::String^ Culture { Platform::String^ get() { return m_culture; } void set(Platform::String^ v) { m_culture = v; } }
+            virtual property bool CanSort { bool get() { return true; } }
+            virtual property bool CanFilter { bool get() { return true; } }
+            virtual property bool CanGroup { bool get() { return true; } }
+
+            // ICollectionViewLiveShaping
+            virtual property bool CanChangeLiveSorting { bool get() { return m_canChangeSort; } }
+            virtual property bool CanChangeLiveFiltering { bool get() { return m_canChangeFilter; } }
+            virtual property bool CanChangeLiveGrouping { bool get() { return m_canChangeGroup; } }
+            virtual property Platform::IBox<bool>^ IsLiveSorting
+            {
+                Platform::IBox<bool>^ get() { return m_isLiveSort; }
+                void set(Platform::IBox<bool>^ v) { m_isLiveSort = v; }
+            }
+            virtual property Platform::IBox<bool>^ IsLiveFiltering
+            {
+                Platform::IBox<bool>^ get() { return m_isLiveFilter; }
+                void set(Platform::IBox<bool>^ v) { m_isLiveFilter = v; }
+            }
+            virtual property Platform::IBox<bool>^ IsLiveGrouping
+            {
+                Platform::IBox<bool>^ get() { return m_isLiveGroup; }
+                void set(Platform::IBox<bool>^ v) { m_isLiveGroup = v; }
+            }
+            virtual property wfc::IObservableVector<Platform::String^>^ LiveSortingProperties { wfc::IObservableVector<Platform::String^>^ get() { return m_liveSortProps; } }
+            virtual property wfc::IObservableVector<Platform::String^>^ LiveFilteringProperties { wfc::IObservableVector<Platform::String^>^ get() { return m_liveFilterProps; } }
+            virtual property wfc::IObservableVector<Platform::String^>^ LiveGroupingProperties { wfc::IObservableVector<Platform::String^>^ get() { return m_liveGroupProps; } }
+
+        private:
+            bool m_canChangeSort;
+            bool m_canChangeFilter;
+            bool m_canChangeGroup;
+            Platform::IBox<bool>^ m_isLiveSort;
+            Platform::IBox<bool>^ m_isLiveFilter;
+            Platform::IBox<bool>^ m_isLiveGroup;
+            Platform::Collections::Vector<Platform::Object^>^ m_items;
+            Platform::Collections::Vector<SortDescription^>^ m_sortDescriptions;
+            Platform::Collections::Vector<GroupDescription^>^ m_groupDescriptions;
+            Platform::Collections::Vector<Platform::String^>^ m_liveSortProps;
+            Platform::Collections::Vector<Platform::String^>^ m_liveFilterProps;
+            Platform::Collections::Vector<Platform::String^>^ m_liveGroupProps;
+            CollectionViewFilter^ m_filter;
+            CollectionViewComparer^ m_customSort;
+            Platform::String^ m_culture;
+        };
+
+        ref class LiveOnlyCollectionView sealed :
+            public xaml_data::ICollectionView,
+            public xaml_data::ICollectionViewLiveShaping
+        {
+        public:
+            LiveOnlyCollectionView()
+            {
+                m_items = ref new Platform::Collections::Vector<Platform::Object^>();
+                m_liveSortProps = ref new Platform::Collections::Vector<Platform::String^>();
+                m_liveFilterProps = ref new Platform::Collections::Vector<Platform::String^>();
+                m_liveGroupProps = ref new Platform::Collections::Vector<Platform::String^>();
+                m_isLiveSort = false;
+                m_isLiveFilter = nullptr;
+                m_isLiveGroup = true;
+            }
+
+            virtual property wfc::IObservableVector<Platform::Object^>^ CollectionGroups { wfc::IObservableVector<Platform::Object^>^ get() { return nullptr; } }
+            virtual property Platform::Object^ CurrentItem { Platform::Object^ get() { return nullptr; } }
+            virtual property int CurrentPosition { int get() { return -1; } }
+            virtual property bool HasMoreItems { bool get() { return false; } }
+            virtual property bool IsCurrentAfterLast { bool get() { return true; } }
+            virtual property bool IsCurrentBeforeFirst { bool get() { return true; } }
+            event wf::EventHandler<Platform::Object^>^ CurrentChanged
+            {
+                virtual wf::EventRegistrationToken add(wf::EventHandler<Platform::Object^>^) { return {}; }
+                virtual void remove(wf::EventRegistrationToken) {}
+            }
+            event xaml_data::CurrentChangingEventHandler^ CurrentChanging
+            {
+                virtual wf::EventRegistrationToken add(xaml_data::CurrentChangingEventHandler^) { return {}; }
+                virtual void remove(wf::EventRegistrationToken) {}
+            }
+            virtual wf::IAsyncOperation<xaml_data::LoadMoreItemsResult>^ LoadMoreItemsAsync(unsigned int) { return nullptr; }
+            virtual bool MoveCurrentTo(Platform::Object^) { return false; }
+            virtual bool MoveCurrentToFirst() { return false; }
+            virtual bool MoveCurrentToLast() { return false; }
+            virtual bool MoveCurrentToNext() { return false; }
+            virtual bool MoveCurrentToPosition(int) { return false; }
+            virtual bool MoveCurrentToPrevious() { return false; }
+
+            event wfc::VectorChangedEventHandler<Platform::Object^>^ VectorChanged
+            {
+                virtual wf::EventRegistrationToken add(wfc::VectorChangedEventHandler<Platform::Object^>^) { return {}; }
+                virtual void remove(wf::EventRegistrationToken) {}
+            }
+            virtual property unsigned int Size { unsigned int get() { return m_items->Size; } }
+            virtual Platform::Object^ GetAt(unsigned int index) { return m_items->GetAt(index); }
+            virtual wfc::IVectorView<Platform::Object^>^ GetView() { return m_items->GetView(); }
+            virtual bool IndexOf(Platform::Object^ value, unsigned int* index) { return m_items->IndexOf(value, index); }
+            virtual void SetAt(unsigned int index, Platform::Object^ value) { m_items->SetAt(index, value); }
+            virtual void InsertAt(unsigned int index, Platform::Object^ value) { m_items->InsertAt(index, value); }
+            virtual void RemoveAt(unsigned int index) { m_items->RemoveAt(index); }
+            virtual void Append(Platform::Object^ value) { m_items->Append(value); }
+            virtual void RemoveAtEnd() { m_items->RemoveAtEnd(); }
+            virtual void Clear() { m_items->Clear(); }
+            virtual unsigned int GetMany(unsigned int startIndex, Platform::WriteOnlyArray<Platform::Object^>^ items) { return m_items->GetMany(startIndex, items); }
+            virtual void ReplaceAll(const Platform::Array<Platform::Object^>^ items) { m_items->ReplaceAll(items); }
+            virtual wfc::IIterator<Platform::Object^>^ First() { return m_items->First(); }
+
+            virtual property bool CanChangeLiveSorting { bool get() { return true; } }
+            virtual property bool CanChangeLiveFiltering { bool get() { return false; } }
+            virtual property bool CanChangeLiveGrouping { bool get() { return false; } }
+            virtual property Platform::IBox<bool>^ IsLiveSorting
+            {
+                Platform::IBox<bool>^ get() { return m_isLiveSort; }
+                void set(Platform::IBox<bool>^ v) { m_isLiveSort = v; }
+            }
+            virtual property Platform::IBox<bool>^ IsLiveFiltering
+            {
+                Platform::IBox<bool>^ get() { return m_isLiveFilter; }
+                void set(Platform::IBox<bool>^ v) { m_isLiveFilter = v; }
+            }
+            virtual property Platform::IBox<bool>^ IsLiveGrouping
+            {
+                Platform::IBox<bool>^ get() { return m_isLiveGroup; }
+                void set(Platform::IBox<bool>^ v) { m_isLiveGroup = v; }
+            }
+            virtual property wfc::IObservableVector<Platform::String^>^ LiveSortingProperties { wfc::IObservableVector<Platform::String^>^ get() { return m_liveSortProps; } }
+            virtual property wfc::IObservableVector<Platform::String^>^ LiveFilteringProperties { wfc::IObservableVector<Platform::String^>^ get() { return m_liveFilterProps; } }
+            virtual property wfc::IObservableVector<Platform::String^>^ LiveGroupingProperties { wfc::IObservableVector<Platform::String^>^ get() { return m_liveGroupProps; } }
+
+        private:
+            Platform::IBox<bool>^ m_isLiveSort;
+            Platform::IBox<bool>^ m_isLiveFilter;
+            Platform::IBox<bool>^ m_isLiveGroup;
+            Platform::Collections::Vector<Platform::Object^>^ m_items;
+            Platform::Collections::Vector<Platform::String^>^ m_liveSortProps;
+            Platform::Collections::Vector<Platform::String^>^ m_liveFilterProps;
+            Platform::Collections::Vector<Platform::String^>^ m_liveGroupProps;
+        };
+
+        ref class PlainFactoryCollectionView sealed : public xaml_data::ICollectionView
+        {
+        public:
+            PlainFactoryCollectionView()
+            {
+                m_items = ref new Platform::Collections::Vector<Platform::Object^>();
+            }
+
+            virtual property wfc::IObservableVector<Platform::Object^>^ CollectionGroups { wfc::IObservableVector<Platform::Object^>^ get() { return nullptr; } }
+            virtual property Platform::Object^ CurrentItem { Platform::Object^ get() { return nullptr; } }
+            virtual property int CurrentPosition { int get() { return -1; } }
+            virtual property bool HasMoreItems { bool get() { return false; } }
+            virtual property bool IsCurrentAfterLast { bool get() { return true; } }
+            virtual property bool IsCurrentBeforeFirst { bool get() { return true; } }
+            event wf::EventHandler<Platform::Object^>^ CurrentChanged
+            {
+                virtual wf::EventRegistrationToken add(wf::EventHandler<Platform::Object^>^) { return {}; }
+                virtual void remove(wf::EventRegistrationToken) {}
+            }
+            event xaml_data::CurrentChangingEventHandler^ CurrentChanging
+            {
+                virtual wf::EventRegistrationToken add(xaml_data::CurrentChangingEventHandler^) { return {}; }
+                virtual void remove(wf::EventRegistrationToken) {}
+            }
+            virtual wf::IAsyncOperation<xaml_data::LoadMoreItemsResult>^ LoadMoreItemsAsync(unsigned int) { return nullptr; }
+            virtual bool MoveCurrentTo(Platform::Object^) { return false; }
+            virtual bool MoveCurrentToFirst() { return false; }
+            virtual bool MoveCurrentToLast() { return false; }
+            virtual bool MoveCurrentToNext() { return false; }
+            virtual bool MoveCurrentToPosition(int) { return false; }
+            virtual bool MoveCurrentToPrevious() { return false; }
+
+            event wfc::VectorChangedEventHandler<Platform::Object^>^ VectorChanged
+            {
+                virtual wf::EventRegistrationToken add(wfc::VectorChangedEventHandler<Platform::Object^>^) { return {}; }
+                virtual void remove(wf::EventRegistrationToken) {}
+            }
+            virtual property unsigned int Size { unsigned int get() { return m_items->Size; } }
+            virtual Platform::Object^ GetAt(unsigned int index) { return m_items->GetAt(index); }
+            virtual wfc::IVectorView<Platform::Object^>^ GetView() { return m_items->GetView(); }
+            virtual bool IndexOf(Platform::Object^ value, unsigned int* index) { return m_items->IndexOf(value, index); }
+            virtual void SetAt(unsigned int index, Platform::Object^ value) { m_items->SetAt(index, value); }
+            virtual void InsertAt(unsigned int index, Platform::Object^ value) { m_items->InsertAt(index, value); }
+            virtual void RemoveAt(unsigned int index) { m_items->RemoveAt(index); }
+            virtual void Append(Platform::Object^ value) { m_items->Append(value); }
+            virtual void RemoveAtEnd() { m_items->RemoveAtEnd(); }
+            virtual void Clear() { m_items->Clear(); }
+            virtual unsigned int GetMany(unsigned int startIndex, Platform::WriteOnlyArray<Platform::Object^>^ items) { return m_items->GetMany(startIndex, items); }
+            virtual void ReplaceAll(const Platform::Array<Platform::Object^>^ items) { m_items->ReplaceAll(items); }
+            virtual wfc::IIterator<Platform::Object^>^ First() { return m_items->First(); }
+
+        private:
+            Platform::Collections::Vector<Platform::Object^>^ m_items;
+        };
+
+        ref class TestCollectionViewFactorySource sealed :
+            public wfc::IIterable<Platform::Object^>,
+            public xaml_data::ICollectionViewFactory
+        {
+        public:
+            TestCollectionViewFactorySource(xaml_data::ICollectionView^ view) : m_view(view)
+            {
+                m_items = ref new Platform::Collections::Vector<Platform::Object^>();
+            }
+
+            virtual wfc::IIterator<Platform::Object^>^ First() { return m_items->First(); }
+            virtual xaml_data::ICollectionView^ CreateView() { return m_view; }
+
+        private:
+            xaml_data::ICollectionView^ m_view;
+            Platform::Collections::Vector<Platform::Object^>^ m_items;
+        };
+    }
+
+    void BindingIntegrationTests::CollectionViewSourceLiveShapingMirrorProperties()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]()
+        {
+            auto cvs = ref new CollectionViewSource();
+
+            LOG_OUTPUT(L"Default values before Source is set: CanChangeLive* == false, IsLive* == null.");
+            VERIFY_IS_NOT_NULL(CollectionViewSource::CanChangeLiveSortingProperty);
+            VERIFY_IS_NOT_NULL(CollectionViewSource::CanChangeLiveFilteringProperty);
+            VERIFY_IS_NOT_NULL(CollectionViewSource::CanChangeLiveGroupingProperty);
+            VERIFY_IS_NOT_NULL(CollectionViewSource::IsLiveSortingProperty);
+            VERIFY_IS_NOT_NULL(CollectionViewSource::IsLiveFilteringProperty);
+            VERIFY_IS_NOT_NULL(CollectionViewSource::IsLiveGroupingProperty);
+
+            VERIFY_IS_FALSE(cvs->CanChangeLiveSorting);
+            VERIFY_IS_FALSE(cvs->CanChangeLiveFiltering);
+            VERIFY_IS_FALSE(cvs->CanChangeLiveGrouping);
+            VERIFY_IS_NULL(cvs->IsLiveSorting);
+            VERIFY_IS_NULL(cvs->IsLiveFiltering);
+            VERIFY_IS_NULL(cvs->IsLiveGrouping);
+
+            LOG_OUTPUT(L"Mirror DependencyProperties are read-only.");
+            VERIFY_THROWS_WINRT(cvs->SetValue(CollectionViewSource::CanChangeLiveSortingProperty, true), Platform::Exception^, L"CanChangeLiveSorting is read-only.");
+            VERIFY_THROWS_WINRT(cvs->SetValue(CollectionViewSource::IsLiveSortingProperty, true), Platform::Exception^, L"IsLiveSorting is read-only.");
+
+            LOG_OUTPUT(L"Shapeable vector source mirrors CanChangeLive* == true and IsLive* == false.");
+            auto source = MakeLiveShapingSource();
+            cvs->Source = source;
+            VERIFY_IS_TRUE(cvs->CanChangeLiveSorting);
+            VERIFY_IS_TRUE(cvs->CanChangeLiveFiltering);
+            VERIFY_IS_TRUE(cvs->CanChangeLiveGrouping);
+            VERIFY_IS_NOT_NULL(cvs->IsLiveSorting);
+            VERIFY_IS_NOT_NULL(cvs->IsLiveFiltering);
+            VERIFY_IS_NOT_NULL(cvs->IsLiveGrouping);
+            VERIFY_IS_FALSE(cvs->IsLiveSorting->Value);
+            VERIFY_IS_FALSE(cvs->IsLiveFiltering->Value);
+            VERIFY_IS_FALSE(cvs->IsLiveGrouping->Value);
+
+            LOG_OUTPUT(L"Toggling IsLive*Requested updates mirrored IsLive* properties.");
+            cvs->IsLiveSortingRequested = true;
+            cvs->IsLiveFilteringRequested = true;
+            cvs->IsLiveGroupingRequested = true;
+            VERIFY_IS_TRUE(cvs->IsLiveSorting->Value);
+            VERIFY_IS_TRUE(cvs->IsLiveFiltering->Value);
+            VERIFY_IS_TRUE(cvs->IsLiveGrouping->Value);
+
+            cvs->IsLiveSortingRequested = false;
+            cvs->IsLiveFilteringRequested = false;
+            cvs->IsLiveGroupingRequested = false;
+            VERIFY_IS_FALSE(cvs->IsLiveSorting->Value);
+            VERIFY_IS_FALSE(cvs->IsLiveFiltering->Value);
+            VERIFY_IS_FALSE(cvs->IsLiveGrouping->Value);
+
+            LOG_OUTPUT(L"Direct changes on View's ICollectionViewLiveShaping do not flow back until the next ApplyPropertiesToView (WPF parity).");
+            safe_cast<ICollectionViewLiveShaping^>(cvs->View)->IsLiveSorting = true;
+            VERIFY_IS_FALSE(cvs->IsLiveSorting->Value);
+
+            LOG_OUTPUT(L"DeferRefresh batches IsLive*Requested updates until the deferral closes.");
+            {
+                auto deferral = cvs->DeferRefresh();
+                cvs->IsLiveSortingRequested = true;
+                VERIFY_IS_FALSE(cvs->IsLiveSorting->Value);
+                delete deferral;
+            }
+            VERIFY_IS_TRUE(cvs->IsLiveSorting->Value);
+
+            LOG_OUTPUT(L"Clearing Source to null resets CanChangeLive* to false and IsLive* to null.");
+            cvs->Source = nullptr;
+            VERIFY_IS_FALSE(cvs->CanChangeLiveSorting);
+            VERIFY_IS_FALSE(cvs->CanChangeLiveFiltering);
+            VERIFY_IS_FALSE(cvs->CanChangeLiveGrouping);
+            VERIFY_IS_NULL(cvs->IsLiveSorting);
+            VERIFY_IS_NULL(cvs->IsLiveFiltering);
+            VERIFY_IS_NULL(cvs->IsLiveGrouping);
+
+            LOG_OUTPUT(L"Setting Source under DeferRefresh defers mirroring until the deferral closes.");
+            {
+                auto deferral = cvs->DeferRefresh();
+                cvs->Source = source;
+                VERIFY_IS_FALSE(cvs->CanChangeLiveSorting);
+                VERIFY_IS_NULL(cvs->IsLiveSorting);
+                delete deferral;
+            }
+            VERIFY_IS_TRUE(cvs->CanChangeLiveSorting);
+            VERIFY_IS_NOT_NULL(cvs->IsLiveSorting);
+            VERIFY_IS_TRUE(cvs->IsLiveSorting->Value);
+
+            LOG_OUTPUT(L"IsSourceGrouped = true resets CanChangeLive* to false and IsLive* to null.");
+            auto groupedVector = ref new Platform::Collections::Vector<Platform::Object^>();
+            groupedVector->Append(source);
+            cvs->Source = groupedVector;
+            VERIFY_IS_TRUE(cvs->CanChangeLiveSorting);
+            cvs->IsSourceGrouped = true;
+            VERIFY_IS_FALSE(cvs->CanChangeLiveSorting);
+            VERIFY_IS_FALSE(cvs->CanChangeLiveFiltering);
+            VERIFY_IS_FALSE(cvs->CanChangeLiveGrouping);
+            VERIFY_IS_NULL(cvs->IsLiveSorting);
+            VERIFY_IS_NULL(cvs->IsLiveFiltering);
+            VERIFY_IS_NULL(cvs->IsLiveGrouping);
+
+            LOG_OUTPUT(L"Unshaped IVectorView resets CanChangeLive* to false and IsLive* to null.");
+            cvs->IsSourceGrouped = false;
+            cvs->Source = source;
+            VERIFY_IS_TRUE(cvs->CanChangeLiveSorting);
+            cvs->Source = source->GetView();
+            VERIFY_IS_FALSE(cvs->CanChangeLiveSorting);
+            VERIFY_IS_FALSE(cvs->CanChangeLiveFiltering);
+            VERIFY_IS_FALSE(cvs->CanChangeLiveGrouping);
+            VERIFY_IS_NULL(cvs->IsLiveSorting);
+            VERIFY_IS_NULL(cvs->IsLiveFiltering);
+            VERIFY_IS_NULL(cvs->IsLiveGrouping);
+        });
+    }
+
+    void BindingIntegrationTests::CollectionViewSourceLiveShapingMirrorCustomFactoryViews()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]()
+        {
+            auto cvs = ref new CollectionViewSource();
+
+            LOG_OUTPUT(L"Custom ICollectionViewFactory view with ICollectionViewShaping and partial ICollectionViewLiveShaping.");
+            auto partialView = ref new PartialLiveShapingView(
+                true, false,     // CanChangeLiveSorting = true, IsLiveSorting = false
+                false, nullptr,  // CanChangeLiveFiltering = false, IsLiveFiltering = null
+                false, true);    // CanChangeLiveGrouping = false, IsLiveGrouping = true (always-live)
+            cvs->Source = ref new TestCollectionViewFactorySource(partialView);
+
+            VERIFY_IS_TRUE(cvs->CanChangeLiveSorting);
+            VERIFY_IS_FALSE(cvs->CanChangeLiveFiltering);
+            VERIFY_IS_FALSE(cvs->CanChangeLiveGrouping);
+            VERIFY_IS_NOT_NULL(cvs->IsLiveSorting);
+            VERIFY_IS_FALSE(cvs->IsLiveSorting->Value);
+            VERIFY_IS_NULL(cvs->IsLiveFiltering);
+            VERIFY_IS_NOT_NULL(cvs->IsLiveGrouping);
+            VERIFY_IS_TRUE(cvs->IsLiveGrouping->Value);
+
+            cvs->IsLiveSortingRequested = true;
+            cvs->IsLiveFilteringRequested = true;
+            cvs->IsLiveGroupingRequested = false;
+            VERIFY_IS_TRUE(cvs->IsLiveSorting->Value);
+            VERIFY_IS_NULL(cvs->IsLiveFiltering);
+            VERIFY_IS_TRUE(cvs->IsLiveGrouping->Value);
+
+            LOG_OUTPUT(L"Custom ICollectionViewFactory view with ICollectionViewLiveShaping only (no ICollectionViewShaping).");
+            auto liveOnlyView = ref new LiveOnlyCollectionView();
+            cvs->IsLiveSortingRequested = false;
+            cvs->Source = ref new TestCollectionViewFactorySource(liveOnlyView);
+            VERIFY_IS_TRUE(cvs->CanChangeLiveSorting);
+            VERIFY_IS_FALSE(cvs->CanChangeLiveFiltering);
+            VERIFY_IS_FALSE(cvs->CanChangeLiveGrouping);
+            VERIFY_IS_NOT_NULL(cvs->IsLiveSorting);
+            VERIFY_IS_FALSE(cvs->IsLiveSorting->Value);
+            VERIFY_IS_NULL(cvs->IsLiveFiltering);
+            VERIFY_IS_NOT_NULL(cvs->IsLiveGrouping);
+            VERIFY_IS_TRUE(cvs->IsLiveGrouping->Value);
+
+            cvs->IsLiveSortingRequested = true;
+            VERIFY_IS_TRUE(cvs->IsLiveSorting->Value);
+
+            {
+                auto deferral = cvs->DeferRefresh();
+                cvs->IsLiveSortingRequested = false;
+                VERIFY_IS_TRUE(cvs->IsLiveSorting->Value);
+                delete deferral;
+            }
+            VERIFY_IS_FALSE(cvs->IsLiveSorting->Value);
+
+            LOG_OUTPUT(L"Custom ICollectionViewFactory view without ICollectionViewLiveShaping resets to false / null.");
+            cvs->Source = ref new TestCollectionViewFactorySource(ref new PlainFactoryCollectionView());
+            VERIFY_IS_FALSE(cvs->CanChangeLiveSorting);
+            VERIFY_IS_FALSE(cvs->CanChangeLiveFiltering);
+            VERIFY_IS_FALSE(cvs->CanChangeLiveGrouping);
+            VERIFY_IS_NULL(cvs->IsLiveSorting);
+            VERIFY_IS_NULL(cvs->IsLiveFiltering);
+            VERIFY_IS_NULL(cvs->IsLiveGrouping);
+        });
+    }
+
+    void BindingIntegrationTests::CollectionViewSourceLiveShapingMirrorBindingAndNotifications()
+    {
+        TestCleanupWrapper cleanup;
+        CollectionViewSource^ cvs = nullptr;
+        CheckBox^ canChangeCheck = nullptr;
+        ContentControl^ isLiveHost = nullptr;
+        int canChangeNotifications = 0;
+        int isLiveNotifications = 0;
+        int64 canChangeToken = 0;
+        int64 isLiveToken = 0;
+
+        RunOnUIThread([&]()
+        {
+            Platform::String^ xamlString =
+                L"<StackPanel x:Name='Host' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <StackPanel.Tag>"
+                L"    <CollectionViewSource />"
+                L"  </StackPanel.Tag>"
+                L"  <CheckBox x:Name='CanChangeCheck' IsChecked='{Binding Tag.CanChangeLiveSorting, ElementName=Host}' />"
+                L"  <ContentControl x:Name='IsLiveHost' Content='{Binding Tag.IsLiveSorting, ElementName=Host}' />"
+                L"</StackPanel>";
+
+            auto panel = safe_cast<StackPanel^>(XamlReader::Load(xamlString));
+            TestServices::WindowHelper->WindowContent = panel;
+            cvs = safe_cast<CollectionViewSource^>(panel->Tag);
+            canChangeCheck = safe_cast<CheckBox^>(panel->FindName(L"CanChangeCheck"));
+            isLiveHost = safe_cast<ContentControl^>(panel->FindName(L"IsLiveHost"));
+
+            canChangeToken = cvs->RegisterPropertyChangedCallback(
+                CollectionViewSource::CanChangeLiveSortingProperty,
+                ref new DependencyPropertyChangedCallback([&](DependencyObject^, DependencyProperty^) { ++canChangeNotifications; }));
+            isLiveToken = cvs->RegisterPropertyChangedCallback(
+                CollectionViewSource::IsLiveSortingProperty,
+                ref new DependencyPropertyChangedCallback([&](DependencyObject^, DependencyProperty^) { ++isLiveNotifications; }));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NOT_NULL(canChangeCheck->IsChecked);
+            VERIFY_IS_FALSE(canChangeCheck->IsChecked->Value);
+            VERIFY_IS_NULL(isLiveHost->Content);
+
+            cvs->Source = MakeLiveShapingSource();
+            VERIFY_ARE_EQUAL(1, canChangeNotifications);
+            VERIFY_ARE_EQUAL(1, isLiveNotifications);
+            VERIFY_IS_TRUE(canChangeCheck->IsChecked->Value);
+            VERIFY_IS_NOT_NULL(isLiveHost->Content);
+            VERIFY_IS_FALSE(safe_cast<Platform::IBox<bool>^>(isLiveHost->Content)->Value);
+
+            cvs->IsLiveSortingRequested = true;
+            VERIFY_ARE_EQUAL(1, canChangeNotifications);
+            VERIFY_ARE_EQUAL(2, isLiveNotifications);
+            VERIFY_IS_TRUE(safe_cast<Platform::IBox<bool>^>(isLiveHost->Content)->Value);
+
+            cvs->Source = nullptr;
+            VERIFY_ARE_EQUAL(2, canChangeNotifications);
+            VERIFY_ARE_EQUAL(3, isLiveNotifications);
+            VERIFY_IS_FALSE(canChangeCheck->IsChecked->Value);
+            VERIFY_IS_NULL(isLiveHost->Content);
+
+            cvs->UnregisterPropertyChangedCallback(CollectionViewSource::CanChangeLiveSortingProperty, canChangeToken);
+            cvs->UnregisterPropertyChangedCallback(CollectionViewSource::IsLiveSortingProperty, isLiveToken);
+        });
+    }
+
     void BindingIntegrationTests::VerifyBoolToVisibilityConverter()
     {
         TestCleanupWrapper cleanup;
