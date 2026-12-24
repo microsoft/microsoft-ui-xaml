@@ -6950,6 +6950,11 @@ Entry c_typeEntries[] =
                         xamlType.AddDPMember(L"CanTearOutTabs", L"Boolean", statics2.CanTearOutTabsProperty(), false /* isContent */);
                     }
 
+                    winrt::ITabViewStatics3 statics3 = GetFactory<winrt::ITabViewStatics3>(L"Microsoft.UI.Xaml.Controls.TabView");
+                    {
+                        xamlType.AddDPMember(L"TabStripPlacement", L"Microsoft.UI.Xaml.Controls.TabViewTabStripPlacement", statics3.TabStripPlacementProperty(), false /* isContent */);
+                    }
+
                 });
 
             return static_cast<winrt::IXamlType>(*xamlType);
@@ -7035,6 +7040,28 @@ Entry c_typeEntries[] =
                 });
 
             return static_cast<winrt::IXamlType>(*xamlType);
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.TabViewTabStripPlacement",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make<EnumXamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.TabViewTabStripPlacement",
+                /* Arg 2 - CreateFromString func */ 
+                (std::function<winrt::IInspectable(hstring)>)[](hstring fromString)
+                {
+                    if (fromString == L"Top") return box_value(winrt::TabViewTabStripPlacement::Top);
+                    if (fromString == L"Bottom") return box_value(winrt::TabViewTabStripPlacement::Bottom);
+                    if (fromString == L"Left") return box_value(winrt::TabViewTabStripPlacement::Left);
+                    if (fromString == L"Right") return box_value(winrt::TabViewTabStripPlacement::Right);
+                    throw winrt::hresult_invalid_argument();
+                });
+
+            return xamlType;
         }
     },
     {

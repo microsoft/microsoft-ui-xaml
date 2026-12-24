@@ -19,6 +19,16 @@ enum TabViewCloseButtonOverlayMode
     Always = 2,
 };
 
+[MUX_PREVIEW]
+[webhosthidden]
+enum TabViewTabStripPlacement
+{
+    Top = 0,
+    Bottom = 1,
+    Left = 2,
+    Right = 3,
+};
+
 [MUX_PUBLIC]
 [webhosthidden]
 runtimeclass TabViewTabCloseRequestedEventArgs
@@ -156,6 +166,13 @@ unsealed runtimeclass TabView : Microsoft.UI.Xaml.Controls.Control
         event Windows.Foundation.TypedEventHandler<TabView, TabViewExternalTornOutTabsDroppedEventArgs> ExternalTornOutTabsDropped;
     }
 
+    [MUX_PREVIEW]
+    {
+        [MUX_DEFAULT_VALUE("winrt::TabViewTabStripPlacement::Top")]
+        [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+        TabViewTabStripPlacement TabStripPlacement{ get; set; };
+    }
+
     [MUX_DEFAULT_VALUE("0")]
     [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
     Int32 SelectedIndex;
@@ -194,6 +211,11 @@ unsealed runtimeclass TabView : Microsoft.UI.Xaml.Controls.Control
     [MUX_PUBLIC_V7]
     {
         static Microsoft.UI.Xaml.DependencyProperty CanTearOutTabsProperty{ get; };
+    }
+
+    [MUX_PREVIEW]
+    {
+        static Microsoft.UI.Xaml.DependencyProperty TabStripPlacementProperty{ get; };
     }
 
     static Microsoft.UI.Xaml.DependencyProperty SelectedIndexProperty{ get; };

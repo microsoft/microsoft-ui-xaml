@@ -1150,6 +1150,91 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        public void TabStripPlacementLayoutAndKeyboardNavigationTest()
+        {
+            using (var setup = new TestSetupHelper("TabView Tests"))
+            {
+                ComboBox placementComboBox = FindElement.ByName<ComboBox>("TabStripPlacementComboBox");
+                TabItem firstTab = FindElement.ByName<TabItem>("FirstTab");
+                TabItem secondTab = FindElement.ByName<TabItem>("SecondTab");
+                Button firstTabCloseButton = FindCloseButton(firstTab);
+                UIObject firstTabContent = FindElement.ByName("FirstTabContent");
+
+                Log.Comment("Switch to Left placement and verify vertical tab strip layout.");
+                placementComboBox.SelectItemByName("Left");
+                Wait.ForIdle();
+
+                Verify.IsLessThanOrEqual(firstTab.BoundingRectangle.Right, firstTabContent.BoundingRectangle.Left + 2,
+                    "Left placement should position tab strip to the left of tab content.");
+                Verify.IsGreaterThan(secondTab.BoundingRectangle.Top, firstTab.BoundingRectangle.Top,
+                    "Left placement should stack tabs vertically.");
+
+                Log.Comment("Verify Down/Up arrow keyboard navigation in vertical placement.");
+                firstTab.SetFocus();
+                Wait.ForIdle();
+                Verify.IsTrue(firstTab.HasKeyboardFocus, "FirstTab should have keyboard focus.");
+
+                KeyboardHelper.PressKey(Key.Left);
+                Verify.IsTrue(firstTab.HasKeyboardFocus, "Left arrow should not move focus between vertical tabs.");
+
+                KeyboardHelper.PressKey(Key.Right);
+                Verify.IsTrue(firstTab.HasKeyboardFocus, "Right arrow should not move focus between vertical tabs.");
+
+                KeyboardHelper.PressKey(Key.Down);
+                Verify.IsTrue(firstTabCloseButton.HasKeyboardFocus, "Down arrow should move focus to FirstTab close button.");
+
+                KeyboardHelper.PressKey(Key.Down);
+                Verify.IsTrue(secondTab.HasKeyboardFocus, "Down arrow should move focus to SecondTab.");
+
+                KeyboardHelper.PressKey(Key.Space);
+                Verify.IsTrue(secondTab.IsSelected, "Space should select SecondTab.");
+
+                KeyboardHelper.PressKey(Key.Up);
+                Verify.IsTrue(firstTabCloseButton.HasKeyboardFocus, "Up arrow should move focus back to FirstTab close button.");
+
+                KeyboardHelper.PressKey(Key.Up);
+                Verify.IsTrue(firstTab.HasKeyboardFocus, "Up arrow should move focus back to FirstTab.");
+
+                KeyboardHelper.PressKey(Key.Space);
+                Verify.IsTrue(firstTab.IsSelected, "Space should re-select FirstTab.");
+
+                Log.Comment("Verify Ctrl+Tab still cycles selection in vertical placement.");
+                KeyboardHelper.PressKey(Key.Tab, ModifierKey.Control);
+                Verify.IsTrue(secondTab.IsSelected, "Ctrl+Tab should select SecondTab in vertical placement.");
+
+                KeyboardHelper.PressKey(Key.Tab, ModifierKey.Control | ModifierKey.Shift);
+                Verify.IsTrue(firstTab.IsSelected, "Ctrl+Shift+Tab should select FirstTab in vertical placement.");
+
+                Log.Comment("Switch to Right placement and verify layout.");
+                placementComboBox.SelectItemByName("Right");
+                Wait.ForIdle();
+                firstTabContent = FindElement.ByName("FirstTabContent");
+                Verify.IsGreaterThanOrEqual(firstTab.BoundingRectangle.Left, firstTabContent.BoundingRectangle.Right - 2,
+                    "Right placement should position tab strip to the right of tab content.");
+                Verify.IsGreaterThan(secondTab.BoundingRectangle.Top, firstTab.BoundingRectangle.Top,
+                    "Right placement should stack tabs vertically.");
+
+                Log.Comment("Switch to Bottom placement and verify layout.");
+                placementComboBox.SelectItemByName("Bottom");
+                Wait.ForIdle();
+                firstTabContent = FindElement.ByName("FirstTabContent");
+                Verify.IsGreaterThanOrEqual(firstTab.BoundingRectangle.Top, firstTabContent.BoundingRectangle.Bottom - 2,
+                    "Bottom placement should position tab strip below tab content.");
+                Verify.IsGreaterThan(secondTab.BoundingRectangle.Left, firstTab.BoundingRectangle.Left,
+                    "Bottom placement should lay out tabs horizontally.");
+
+                Log.Comment("Switch back to Top placement and verify layout.");
+                placementComboBox.SelectItemByName("Top");
+                Wait.ForIdle();
+                firstTabContent = FindElement.ByName("FirstTabContent");
+                Verify.IsLessThanOrEqual(firstTab.BoundingRectangle.Bottom, firstTabContent.BoundingRectangle.Top + 2,
+                    "Top placement should position tab strip above tab content.");
+                Verify.IsGreaterThan(secondTab.BoundingRectangle.Left, firstTab.BoundingRectangle.Left,
+                    "Top placement should lay out tabs horizontally.");
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies the tapping the scroll increase repeat button once causes an incremental scroll.")]
         [TestProperty("RegressionBug", "46527670")]
         public void VerifyScrollRepeatButtons()

@@ -50,11 +50,17 @@ void TabViewItem::OnApplyTemplate()
     }
 
     m_headerContentPresenter.set(GetTemplateChildT<winrt::ContentPresenter>(s_contentPresenterName, controlProtected));
+    m_tabContainer.set(GetTemplateChildT<winrt::Grid>(s_tabContainerName, controlProtected));
 
     auto tabView = SharedHelpers::GetAncestorOfType<winrt::TabView>(winrt::VisualTreeHelper::GetParent(*this));
     auto internalTabView = tabView
         ? winrt::get_self<TabView>(tabView)
         : nullptr;
+
+    if (tabView)
+    {
+        m_tabStripPlacement = tabView.TabStripPlacement();
+    }
 
     m_closeButton.set([this, controlProtected, internalTabView]() {
         auto closeButton = GetTemplateChildT<winrt::Button>(s_closeButtonName, controlProtected);
@@ -92,29 +98,20 @@ void TabViewItem::OnApplyTemplate()
     UpdateCloseButton();
     UpdateForeground();
     UpdateWidthModeVisualState();
+    UpdateTabStripPlacementVisualState();
+    UpdateCornerRadius();
     UpdateTabGeometry();
 }
 
 void TabViewItem::UpdateTabGeometry()
 {
     auto const templateSettings = winrt::get_self<TabViewItemTemplateSettings>(TabViewTemplateSettings());
+    auto const width = ActualWidth();
     auto const height = ActualHeight();
     auto const popupRadius = unbox_value<winrt::CornerRadius>(ResourceAccessor::ResourceLookup(*this, box_value(c_overlayCornerRadiusKey)));
-    auto const leftCorner = popupRadius.TopLeft;
-    auto const rightCorner = popupRadius.TopRight;
 
-    // The geometry of this path markup:
-    //   F1 M0,h  a 4,4 0 0 0 4,-4  L 4,lc  a lc,lc 0 0 1 lc,-lc  l w,0  a rc,rc 0 0 1 rc,rc  l 0,h2  a 4,4 0 0 0 4,4 Z
-    // with w = width - (lc + rc) and h2 = height - (4 + rc). Relative points are made absolute in single precision,
-    // as the markup parser does. Assumes 4px curving-out corners at the bottom.
-    const float lc = static_cast<float>(leftCorner);
-    const float rc = static_cast<float>(rightCorner);
-    const float w = static_cast<float>(ActualWidth() - (leftCorner + rightCorner));
-    const float h2 = static_cast<float>(height - (4.0f + rightCorner));
-
-    winrt::Point current{ 0.0f, static_cast<float>(height) };
+    winrt::Point current{};
     winrt::PathFigure figure;
-    figure.StartPoint(current);
     figure.IsClosed(true);
     const auto segments = figure.Segments();
 
@@ -135,13 +132,89 @@ void TabViewItem::UpdateTabGeometry()
         segments.Append(line);
     };
 
-    addArc(4.0f, -4.0f, 4.0f, winrt::SweepDirection::Counterclockwise);
-    addLine({ 4.0f, lc });
-    addArc(lc, -lc, lc, winrt::SweepDirection::Clockwise);
-    addLine({ current.X + w, current.Y });
-    addArc(rc, rc, rc, winrt::SweepDirection::Clockwise);
-    addLine({ current.X, current.Y + h2 });
-    addArc(4.0f, 4.0f, 4.0f, winrt::SweepDirection::Counterclockwise);
+    switch (m_tabStripPlacement)
+    {
+    case winrt::TabViewTabStripPlacement::Bottom:
+    {
+        const float bl = static_cast<float>(popupRadius.BottomLeft);
+        const float br = static_cast<float>(popupRadius.BottomRight);
+        const float w = std::max(0.0f, static_cast<float>(width - (popupRadius.BottomLeft + popupRadius.BottomRight)));
+        const float h = static_cast<float>(height);
+
+        current = { 0.0f, 0.0f };
+        figure.StartPoint(current);
+        addArc(4.0f, 4.0f, 4.0f, winrt::SweepDirection::Clockwise);
+        addLine({ 4.0f, std::max(4.0f, h - bl) });
+        addArc(bl, bl, bl, winrt::SweepDirection::Counterclockwise);
+        addLine({ current.X + w, current.Y });
+        addArc(br, -br, br, winrt::SweepDirection::Counterclockwise);
+        addLine({ current.X, 4.0f });
+        addArc(4.0f, -4.0f, 4.0f, winrt::SweepDirection::Clockwise);
+        break;
+    }
+    case winrt::TabViewTabStripPlacement::Left:
+    {
+        const float tl = static_cast<float>(popupRadius.TopLeft);
+        const float bl = static_cast<float>(popupRadius.BottomLeft);
+        const float w = static_cast<float>(width);
+        const float h = static_cast<float>(height);
+
+        current = { w, 0.0f };
+        figure.StartPoint(current);
+        addArc(-4.0f, 4.0f, 4.0f, winrt::SweepDirection::Clockwise);
+        addLine({ tl, 4.0f });
+        addArc(-tl, tl, tl, winrt::SweepDirection::Counterclockwise);
+        addLine({ 0.0f, std::max(4.0f + tl, 4.0f + h - bl) });
+        addArc(bl, bl, bl, winrt::SweepDirection::Counterclockwise);
+        addLine({ std::max(bl, w - 4.0f), 4.0f + h });
+        addArc(4.0f, 4.0f, 4.0f, winrt::SweepDirection::Clockwise);
+        break;
+    }
+    case winrt::TabViewTabStripPlacement::Right:
+    {
+        const float tr = static_cast<float>(popupRadius.TopRight);
+        const float br = static_cast<float>(popupRadius.BottomRight);
+        const float w = static_cast<float>(width);
+        const float h = static_cast<float>(height);
+
+        current = { 0.0f, 0.0f };
+        figure.StartPoint(current);
+        addArc(4.0f, 4.0f, 4.0f, winrt::SweepDirection::Counterclockwise);
+        addLine({ std::max(4.0f, w - tr), 4.0f });
+        addArc(tr, tr, tr, winrt::SweepDirection::Clockwise);
+        addLine({ w, std::max(4.0f + tr, 4.0f + h - br) });
+        addArc(-br, br, br, winrt::SweepDirection::Clockwise);
+        addLine({ 4.0f, 4.0f + h });
+        addArc(-4.0f, 4.0f, 4.0f, winrt::SweepDirection::Counterclockwise);
+        break;
+    }
+    case winrt::TabViewTabStripPlacement::Top:
+    default:
+    {
+        auto const leftCorner = popupRadius.TopLeft;
+        auto const rightCorner = popupRadius.TopRight;
+
+        // The geometry of this path markup:
+        //   F1 M0,h  a 4,4 0 0 0 4,-4  L 4,lc  a lc,lc 0 0 1 lc,-lc  l w,0  a rc,rc 0 0 1 rc,rc  l 0,h2  a 4,4 0 0 0 4,4 Z
+        // with w = width - (lc + rc) and h2 = height - (4 + rc). Relative points are made absolute in single precision,
+        // as the markup parser does. Assumes 4px curving-out corners at the bottom.
+        const float lc = static_cast<float>(leftCorner);
+        const float rc = static_cast<float>(rightCorner);
+        const float w = static_cast<float>(width - (leftCorner + rightCorner));
+        const float h2 = static_cast<float>(height - (4.0f + rightCorner));
+
+        current = { 0.0f, static_cast<float>(height) };
+        figure.StartPoint(current);
+        addArc(4.0f, -4.0f, 4.0f, winrt::SweepDirection::Counterclockwise);
+        addLine({ 4.0f, lc });
+        addArc(lc, -lc, lc, winrt::SweepDirection::Clockwise);
+        addLine({ current.X + w, current.Y });
+        addArc(rc, rc, rc, winrt::SweepDirection::Clockwise);
+        addLine({ current.X, current.Y + h2 });
+        addArc(4.0f, 4.0f, 4.0f, winrt::SweepDirection::Counterclockwise);
+        break;
+    }
+    }
 
     winrt::PathGeometry geometry;
     geometry.FillRule(winrt::FillRule::Nonzero);
@@ -214,16 +287,48 @@ void TabViewItem::UpdateSelectedBackgroundPathTranslateTransform()
     if (const auto selectedBackgroundPath = m_selectedBackgroundPath.get())
     {
         const auto selectedBackgroundPathActualOffset = selectedBackgroundPath.ActualOffset();
-        const auto roundedSelectedBackgroundPathActualOffsetY = std::round(selectedBackgroundPathActualOffset.y);
+        const auto roundedX = std::round(selectedBackgroundPathActualOffset.x);
+        const auto roundedY = std::round(selectedBackgroundPathActualOffset.y);
 
-        if (roundedSelectedBackgroundPathActualOffsetY > selectedBackgroundPathActualOffset.y)
+        double dx = 0.0;
+        double dy = 0.0;
+
+        switch (m_tabStripPlacement)
         {
-            // Move the SelectedBackgroundPath element down by a fraction of a pixel to avoid a faint gap line
-            // between the selected TabViewItem and its content.
+        case winrt::TabViewTabStripPlacement::Bottom:
+            if (roundedY < selectedBackgroundPathActualOffset.y)
+            {
+                dy = static_cast<double>(roundedY) - static_cast<double>(selectedBackgroundPathActualOffset.y);
+            }
+            break;
+        case winrt::TabViewTabStripPlacement::Left:
+            if (roundedX > selectedBackgroundPathActualOffset.x)
+            {
+                dx = static_cast<double>(roundedX) - static_cast<double>(selectedBackgroundPathActualOffset.x);
+            }
+            break;
+        case winrt::TabViewTabStripPlacement::Right:
+            if (roundedX < selectedBackgroundPathActualOffset.x)
+            {
+                dx = static_cast<double>(roundedX) - static_cast<double>(selectedBackgroundPathActualOffset.x);
+            }
+            break;
+        case winrt::TabViewTabStripPlacement::Top:
+        default:
+            if (roundedY > selectedBackgroundPathActualOffset.y)
+            {
+                // Move the SelectedBackgroundPath element down by a fraction of a pixel to avoid a faint gap line
+                // between the selected TabViewItem and its content.
+                dy = static_cast<double>(roundedY) - static_cast<double>(selectedBackgroundPathActualOffset.y);
+            }
+            break;
+        }
+
+        if (dx != 0.0 || dy != 0.0)
+        {
             winrt::TranslateTransform translateTransform;
-
-            translateTransform.Y(static_cast<double>(roundedSelectedBackgroundPathActualOffsetY) - static_cast<double>(selectedBackgroundPathActualOffset.y));
-
+            translateTransform.X(dx);
+            translateTransform.Y(dy);
             selectedBackgroundPath.RenderTransform(translateTransform);
         }
         else if (selectedBackgroundPath.RenderTransform())
@@ -274,6 +379,72 @@ void TabViewItem::OnTabViewWidthModeChanged(winrt::TabViewWidthMode const& mode)
 {
     m_tabViewWidthMode = mode;
     UpdateWidthModeVisualState();
+}
+
+void TabViewItem::OnTabStripPlacementChanged(winrt::TabViewTabStripPlacement const& placement)
+{
+    if (m_tabStripPlacement != placement)
+    {
+        m_tabStripPlacement = placement;
+        UpdateTabStripPlacementVisualState();
+        UpdateCornerRadius();
+        UpdateTabGeometry();
+        UpdateSelectedBackgroundPathTranslateTransform();
+    }
+    else
+    {
+        UpdateTabStripPlacementVisualState();
+        UpdateCornerRadius();
+    }
+}
+
+void TabViewItem::UpdateTabStripPlacementVisualState()
+{
+    std::wstring_view stateName = s_tabStripTopStateName;
+    switch (m_tabStripPlacement)
+    {
+    case winrt::TabViewTabStripPlacement::Bottom:
+        stateName = s_tabStripBottomStateName;
+        break;
+    case winrt::TabViewTabStripPlacement::Left:
+        stateName = s_tabStripLeftStateName;
+        break;
+    case winrt::TabViewTabStripPlacement::Right:
+        stateName = s_tabStripRightStateName;
+        break;
+    case winrt::TabViewTabStripPlacement::Top:
+    default:
+        stateName = s_tabStripTopStateName;
+        break;
+    }
+
+    winrt::VisualStateManager::GoToState(*this, stateName, false);
+}
+
+void TabViewItem::UpdateCornerRadius()
+{
+    if (const auto tabContainer = m_tabContainer.get())
+    {
+        const auto radius = CornerRadius();
+        winrt::CornerRadius filtered{};
+        switch (m_tabStripPlacement)
+        {
+        case winrt::TabViewTabStripPlacement::Bottom:
+            filtered = { 0, 0, radius.BottomRight, radius.BottomLeft };
+            break;
+        case winrt::TabViewTabStripPlacement::Left:
+            filtered = { radius.TopLeft, 0, 0, radius.BottomLeft };
+            break;
+        case winrt::TabViewTabStripPlacement::Right:
+            filtered = { 0, radius.TopRight, radius.BottomRight, 0 };
+            break;
+        case winrt::TabViewTabStripPlacement::Top:
+        default:
+            filtered = { radius.TopLeft, radius.TopRight, 0, 0 };
+            break;
+        }
+        tabContainer.CornerRadius(filtered);
+    }
 }
 
 void TabViewItem::UpdateCloseButton()
@@ -601,26 +772,41 @@ void TabViewItem::OnPointerCaptureLost(winrt::PointerRoutedEventArgs const& args
     RestoreLeftAdjacentTabSeparatorVisibility();
 }
 
-// Note that the ItemsView will handle the left and right arrow keys if we don't do so before it does,
+// Note that the ItemsView will handle the arrow keys if we don't do so before it does,
 // so this needs to be handled below the items view. That's why we can't put this in TabView's OnKeyDown.
 void TabViewItem::OnKeyDown(winrt::KeyRoutedEventArgs const& args)
 {
-    if (!args.Handled() && (args.Key() == winrt::VirtualKey::Left || args.Key() == winrt::VirtualKey::Right))
+    if (!args.Handled())
     {
-        // Alt+Shift+Arrow reorders tabs, so we don't want to handle that combination.
-        // ListView also handles Alt+Arrow  (no Shift) by just doing regular XY focus,
-        // same as how it handles Arrow without any modifier keys, so in that case
-        // we do want to handle things so we get the improved keyboarding experience.
-        auto isAltDown = (winrt::InputKeyboardSource::GetKeyStateForCurrentThread(winrt::VirtualKey::Menu) & winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
-        auto isShiftDown = (winrt::InputKeyboardSource::GetKeyStateForCurrentThread(winrt::VirtualKey::Shift) & winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
+        const bool isVertical =
+            m_tabStripPlacement == winrt::TabViewTabStripPlacement::Left ||
+            m_tabStripPlacement == winrt::TabViewTabStripPlacement::Right;
 
-        if (!isAltDown || !isShiftDown)
+        const bool isNavigationKey = isVertical
+            ? (args.Key() == winrt::VirtualKey::Up || args.Key() == winrt::VirtualKey::Down)
+            : (args.Key() == winrt::VirtualKey::Left || args.Key() == winrt::VirtualKey::Right);
+
+        if (isNavigationKey)
         {
-            const bool moveForward =
-                (FlowDirection() == winrt::FlowDirection::LeftToRight && args.Key() == winrt::VirtualKey::Right) ||
-                (FlowDirection() == winrt::FlowDirection::RightToLeft && args.Key() == winrt::VirtualKey::Left);
+            // Alt+Shift+Arrow reorders tabs, so we don't want to handle that combination.
+            // ListView also handles Alt+Arrow (no Shift) by just doing regular XY focus,
+            // same as how it handles Arrow without any modifier keys, so in that case
+            // we do want to handle things so we get the improved keyboarding experience.
+            auto isAltDown = (winrt::InputKeyboardSource::GetKeyStateForCurrentThread(winrt::VirtualKey::Menu) & winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
+            auto isShiftDown = (winrt::InputKeyboardSource::GetKeyStateForCurrentThread(winrt::VirtualKey::Shift) & winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
 
-            args.Handled(winrt::get_self<TabView>(GetParentTabView())->MoveFocus(moveForward));
+            if (!isAltDown || !isShiftDown)
+            {
+                const bool moveForward = isVertical
+                    ? (args.Key() == winrt::VirtualKey::Down)
+                    : ((FlowDirection() == winrt::FlowDirection::LeftToRight && args.Key() == winrt::VirtualKey::Right) ||
+                       (FlowDirection() == winrt::FlowDirection::RightToLeft && args.Key() == winrt::VirtualKey::Left));
+
+                if (auto parentTabView = GetParentTabView())
+                {
+                    args.Handled(winrt::get_self<TabView>(parentTabView)->MoveFocus(moveForward));
+                }
+            }
         }
     }
 
@@ -652,8 +838,18 @@ void TabViewItem::OnIconSourceChanged()
 
 void TabViewItem::StartBringTabIntoView()
 {
-    // we need to set the TargetRect to be slightly wider than the TabViewItem size in order to avoid cutting off the end of the Tab
+    // we need to set the TargetRect to be slightly larger along the strip axis in order to avoid cutting off the end of the Tab
     winrt::BringIntoViewOptions options;
-    options.TargetRect(winrt::Rect{ 0, 0, DesiredSize().Width + c_targetRectWidthIncrement, DesiredSize().Height});
+    const bool isVertical =
+        m_tabStripPlacement == winrt::TabViewTabStripPlacement::Left ||
+        m_tabStripPlacement == winrt::TabViewTabStripPlacement::Right;
+    if (isVertical)
+    {
+        options.TargetRect(winrt::Rect{ 0, 0, DesiredSize().Width, DesiredSize().Height + c_targetRectWidthIncrement });
+    }
+    else
+    {
+        options.TargetRect(winrt::Rect{ 0, 0, DesiredSize().Width + c_targetRectWidthIncrement, DesiredSize().Height });
+    }
     StartBringIntoView(options);
 }

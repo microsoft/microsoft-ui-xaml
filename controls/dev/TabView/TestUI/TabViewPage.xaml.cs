@@ -223,6 +223,20 @@ namespace MUXControlsTestApp
             }
         }
 
+        private void TabStripPlacementComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (Tabs != null)
+            {
+                switch (TabStripPlacementComboBox.SelectedIndex)
+                {
+                    case 0: Tabs.TabStripPlacement = Microsoft.UI.Xaml.Controls.TabViewTabStripPlacement.Top; break;
+                    case 1: Tabs.TabStripPlacement = Microsoft.UI.Xaml.Controls.TabViewTabStripPlacement.Bottom; break;
+                    case 2: Tabs.TabStripPlacement = Microsoft.UI.Xaml.Controls.TabViewTabStripPlacement.Left; break;
+                    case 3: Tabs.TabStripPlacement = Microsoft.UI.Xaml.Controls.TabViewTabStripPlacement.Right; break;
+                }
+            }
+        }
+
         private void CloseButtonOverlayModeCombobox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (Tabs != null)

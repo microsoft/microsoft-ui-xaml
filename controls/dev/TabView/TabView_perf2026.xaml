@@ -12,37 +12,165 @@
         <ControlTemplate TargetType="controls:TabView">
           <Grid>
             <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="*" />
+              <RowDefinition x:Name="RootRow0" Height="Auto" />
+              <RowDefinition x:Name="RootRow1" Height="*" />
             </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition x:Name="RootColumn0" Width="*" />
+              <ColumnDefinition x:Name="RootColumn1" Width="Auto" />
+            </Grid.ColumnDefinitions>
             <VisualStateManager.VisualStateGroups>
               <VisualStateGroup>
                 <VisualState x:Name="NormalBottomBorderLine" />
                 <VisualState x:Name="SingleBottomBorderLine">
                   <VisualState.Setters>
                     <Setter Target="LeftBottomBorderLine.(Grid.ColumnSpan)" Value="4" />
+                    <Setter Target="LeftBottomBorderLine.(Grid.RowSpan)" Value="4" />
                     <Setter Target="RightBottomBorderLine.Visibility" Value="Collapsed" />
                   </VisualState.Setters>
                 </VisualState>
               </VisualStateGroup>
+              <VisualStateGroup x:Name="TabStripPlacementStates">
+                <VisualState x:Name="TabStripTop" />
+                <VisualState x:Name="TabStripBottom">
+                  <VisualState.Setters>
+                    <Setter Target="RootRow0.Height" Value="*" />
+                    <Setter Target="RootRow1.Height" Value="Auto" />
+                    <Setter Target="TabContentPresenter.(Grid.Row)" Value="0" />
+                    <Setter Target="TabContainerGrid.(Grid.Row)" Value="1" />
+                    <Setter Target="LeftBottomBorderLine.VerticalAlignment" Value="Top" />
+                    <Setter Target="RightBottomBorderLine.VerticalAlignment" Value="Top" />
+                    <Setter Target="AddButtonContainer.VerticalAlignment" Value="Top" />
+                    <Setter Target="AddButtonContainer.Padding" Value="{ThemeResource TabViewItemAddButtonContainerPaddingBottom}" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="TabStripLeft">
+                  <VisualState.Setters>
+                    <Setter Target="RootRow0.Height" Value="*" />
+                    <Setter Target="RootRow1.Height" Value="Auto" />
+                    <Setter Target="RootColumn0.Width" Value="Auto" />
+                    <Setter Target="RootColumn1.Width" Value="*" />
+                    <Setter Target="TabContainerGrid.(Grid.Row)" Value="0" />
+                    <Setter Target="TabContainerGrid.(Grid.RowSpan)" Value="2" />
+                    <Setter Target="TabContainerGrid.(Grid.Column)" Value="0" />
+                    <Setter Target="TabContainerGrid.(Grid.ColumnSpan)" Value="1" />
+                    <Setter Target="TabContentPresenter.(Grid.Row)" Value="0" />
+                    <Setter Target="TabContentPresenter.(Grid.RowSpan)" Value="2" />
+                    <Setter Target="TabContentPresenter.(Grid.Column)" Value="1" />
+                    <Setter Target="TabContentPresenter.(Grid.ColumnSpan)" Value="1" />
+                    <Setter Target="LeftContentColumn.MinWidth" Value="0" />
+                    <Setter Target="LeftContentColumn.Width" Value="*" />
+                    <Setter Target="TabColumn.Width" Value="0" />
+                    <Setter Target="AddButtonColumn.Width" Value="0" />
+                    <Setter Target="RightContentColumn.Width" Value="0" />
+                    <Setter Target="TopContentRow.MinHeight" Value="2" />
+                    <Setter Target="TopContentRow.Height" Value="Auto" />
+                    <Setter Target="TabRow.Height" Value="Auto" />
+                    <Setter Target="AddButtonRow.Height" Value="Auto" />
+                    <Setter Target="BottomContentRow.Height" Value="*" />
+                    <Setter Target="LeftContentPresenter.(Grid.Row)" Value="0" />
+                    <Setter Target="LeftContentPresenter.(Grid.Column)" Value="0" />
+                    <Setter Target="TabListView.(Grid.Row)" Value="1" />
+                    <Setter Target="TabListView.(Grid.Column)" Value="0" />
+                    <Setter Target="AddButtonContainer.(Grid.Row)" Value="2" />
+                    <Setter Target="AddButtonContainer.(Grid.Column)" Value="0" />
+                    <Setter Target="AddButtonContainer.HorizontalAlignment" Value="Left" />
+                    <Setter Target="AddButtonContainer.VerticalAlignment" Value="Center" />
+                    <Setter Target="AddButtonContainer.Padding" Value="{ThemeResource TabViewItemAddButtonContainerPaddingVertical}" />
+                    <Setter Target="RightContentPresenter.(Grid.Row)" Value="3" />
+                    <Setter Target="RightContentPresenter.(Grid.Column)" Value="0" />
+                    <Setter Target="LeftBottomBorderLine.(Grid.Row)" Value="0" />
+                    <Setter Target="LeftBottomBorderLine.(Grid.Column)" Value="0" />
+                    <Setter Target="LeftBottomBorderLine.Width" Value="1" />
+                    <Setter Target="LeftBottomBorderLine.Height" Value="NaN" />
+                    <Setter Target="LeftBottomBorderLine.HorizontalAlignment" Value="Right" />
+                    <Setter Target="LeftBottomBorderLine.VerticalAlignment" Value="Stretch" />
+                    <Setter Target="RightBottomBorderLine.(Grid.Row)" Value="2" />
+                    <Setter Target="RightBottomBorderLine.(Grid.RowSpan)" Value="2" />
+                    <Setter Target="RightBottomBorderLine.(Grid.Column)" Value="0" />
+                    <Setter Target="RightBottomBorderLine.(Grid.ColumnSpan)" Value="1" />
+                    <Setter Target="RightBottomBorderLine.Width" Value="1" />
+                    <Setter Target="RightBottomBorderLine.Height" Value="NaN" />
+                    <Setter Target="RightBottomBorderLine.HorizontalAlignment" Value="Right" />
+                    <Setter Target="RightBottomBorderLine.VerticalAlignment" Value="Stretch" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="TabStripRight">
+                  <VisualState.Setters>
+                    <Setter Target="RootRow0.Height" Value="*" />
+                    <Setter Target="RootRow1.Height" Value="Auto" />
+                    <Setter Target="RootColumn0.Width" Value="*" />
+                    <Setter Target="RootColumn1.Width" Value="Auto" />
+                    <Setter Target="TabContentPresenter.(Grid.Row)" Value="0" />
+                    <Setter Target="TabContentPresenter.(Grid.RowSpan)" Value="2" />
+                    <Setter Target="TabContentPresenter.(Grid.Column)" Value="0" />
+                    <Setter Target="TabContentPresenter.(Grid.ColumnSpan)" Value="1" />
+                    <Setter Target="TabContainerGrid.(Grid.Row)" Value="0" />
+                    <Setter Target="TabContainerGrid.(Grid.RowSpan)" Value="2" />
+                    <Setter Target="TabContainerGrid.(Grid.Column)" Value="1" />
+                    <Setter Target="TabContainerGrid.(Grid.ColumnSpan)" Value="1" />
+                    <Setter Target="LeftContentColumn.MinWidth" Value="0" />
+                    <Setter Target="LeftContentColumn.Width" Value="*" />
+                    <Setter Target="TabColumn.Width" Value="0" />
+                    <Setter Target="AddButtonColumn.Width" Value="0" />
+                    <Setter Target="RightContentColumn.Width" Value="0" />
+                    <Setter Target="TopContentRow.MinHeight" Value="2" />
+                    <Setter Target="TopContentRow.Height" Value="Auto" />
+                    <Setter Target="TabRow.Height" Value="Auto" />
+                    <Setter Target="AddButtonRow.Height" Value="Auto" />
+                    <Setter Target="BottomContentRow.Height" Value="*" />
+                    <Setter Target="LeftContentPresenter.(Grid.Row)" Value="0" />
+                    <Setter Target="LeftContentPresenter.(Grid.Column)" Value="0" />
+                    <Setter Target="TabListView.(Grid.Row)" Value="1" />
+                    <Setter Target="TabListView.(Grid.Column)" Value="0" />
+                    <Setter Target="AddButtonContainer.(Grid.Row)" Value="2" />
+                    <Setter Target="AddButtonContainer.(Grid.Column)" Value="0" />
+                    <Setter Target="AddButtonContainer.HorizontalAlignment" Value="Left" />
+                    <Setter Target="AddButtonContainer.VerticalAlignment" Value="Center" />
+                    <Setter Target="AddButtonContainer.Padding" Value="{ThemeResource TabViewItemAddButtonContainerPaddingVertical}" />
+                    <Setter Target="RightContentPresenter.(Grid.Row)" Value="3" />
+                    <Setter Target="RightContentPresenter.(Grid.Column)" Value="0" />
+                    <Setter Target="LeftBottomBorderLine.(Grid.Row)" Value="0" />
+                    <Setter Target="LeftBottomBorderLine.(Grid.Column)" Value="0" />
+                    <Setter Target="LeftBottomBorderLine.Width" Value="1" />
+                    <Setter Target="LeftBottomBorderLine.Height" Value="NaN" />
+                    <Setter Target="LeftBottomBorderLine.HorizontalAlignment" Value="Left" />
+                    <Setter Target="LeftBottomBorderLine.VerticalAlignment" Value="Stretch" />
+                    <Setter Target="RightBottomBorderLine.(Grid.Row)" Value="2" />
+                    <Setter Target="RightBottomBorderLine.(Grid.RowSpan)" Value="2" />
+                    <Setter Target="RightBottomBorderLine.(Grid.Column)" Value="0" />
+                    <Setter Target="RightBottomBorderLine.(Grid.ColumnSpan)" Value="1" />
+                    <Setter Target="RightBottomBorderLine.Width" Value="1" />
+                    <Setter Target="RightBottomBorderLine.Height" Value="NaN" />
+                    <Setter Target="RightBottomBorderLine.HorizontalAlignment" Value="Left" />
+                    <Setter Target="RightBottomBorderLine.VerticalAlignment" Value="Stretch" />
+                  </VisualState.Setters>
+                </VisualState>
+              </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>
-            <Grid x:Name="TabContainerGrid" Background="{TemplateBinding Background}" XYFocusKeyboardNavigation="Enabled">
+            <Grid x:Name="TabContainerGrid" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Background="{TemplateBinding Background}" XYFocusKeyboardNavigation="Enabled">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" MinWidth="2" x:Name="LeftContentColumn" />
                 <ColumnDefinition Width="Auto" x:Name="TabColumn" />
                 <ColumnDefinition Width="Auto" x:Name="AddButtonColumn" />
                 <ColumnDefinition Width="*" x:Name="RightContentColumn" />
               </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="*" x:Name="TopContentRow" />
+                <RowDefinition Height="0" x:Name="TabRow" />
+                <RowDefinition Height="0" x:Name="AddButtonRow" />
+                <RowDefinition Height="0" x:Name="BottomContentRow" />
+              </Grid.RowDefinitions>
               <Border x:Name="LeftBottomBorderLine" Background="{ThemeResource TabViewBorderBrush}" Height="1" VerticalAlignment="Bottom" />
               <Border x:Name="RightBottomBorderLine" Background="{ThemeResource TabViewBorderBrush}" Height="1" Grid.Column="2" Grid.ColumnSpan="2" VerticalAlignment="Bottom" />
               <ContentPresenter Grid.Column="0" x:Name="LeftContentPresenter" Content="{TemplateBinding TabStripHeader}" ContentTemplate="{TemplateBinding TabStripHeaderTemplate}" />
               <primitives:TabViewListView Grid.Column="1" HorizontalAlignment="Stretch" x:Name="TabListView" Padding="{TemplateBinding Padding}" CanReorderItems="{TemplateBinding CanReorderTabs}" CanDragItems="{TemplateBinding CanDragTabs}" AllowDrop="{TemplateBinding AllowDropTabs}" ItemsSource="{TemplateBinding TabItemsSource}" ItemTemplate="{TemplateBinding TabItemTemplate}" ItemTemplateSelector="{TemplateBinding TabItemTemplateSelector}" />
-              <Border Visibility="{Binding IsAddTabButtonVisible, RelativeSource={RelativeSource TemplatedParent}}" Grid.Column="2" Padding="{ThemeResource TabViewItemAddButtonContainerPadding}" VerticalAlignment="Bottom">
+              <Border x:Name="AddButtonContainer" Visibility="{Binding IsAddTabButtonVisible, RelativeSource={RelativeSource TemplatedParent}}" Grid.Column="2" Padding="{ThemeResource TabViewItemAddButtonContainerPadding}" VerticalAlignment="Bottom">
                 <Button x:Name="AddButton" HorizontalAlignment="Center" VerticalAlignment="Center" Content="&#xE710;" IsTextScaleFactorEnabled="False" Command="{TemplateBinding AddTabButtonCommand}" CommandParameter="{TemplateBinding AddTabButtonCommandParameter}" Style="{ThemeResource TabViewButtonStyle}" HighContrastAdjustment="None" />
               </Border>
               <ContentPresenter Grid.Column="3" x:Name="RightContentPresenter" HorizontalAlignment="Stretch" Content="{TemplateBinding TabStripFooter}" ContentTemplate="{TemplateBinding TabStripFooterTemplate}" />
             </Grid>
-            <ContentPresenter x:Name="TabContentPresenter" Grid.Row="1" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"/>
+            <ContentPresenter x:Name="TabContentPresenter" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"/>
           </Grid>
         </ControlTemplate>
       </Setter.Value>
@@ -110,16 +238,57 @@
                   </VisualState.Setters>
                 </VisualState>
               </VisualStateGroup>
+              <VisualStateGroup x:Name="TabStripPlacementStates">
+                <VisualState x:Name="TabStripTop" />
+                <VisualState x:Name="TabStripBottom">
+                  <VisualState.Setters>
+                    <Setter Target="LeftBottomBorderLine.VerticalAlignment" Value="Top" />
+                    <Setter Target="RightBottomBorderLine.VerticalAlignment" Value="Top" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="TabStripLeft">
+                  <VisualState.Setters>
+                    <Setter Target="HeaderGrid.Width" Value="NaN" />
+                    <Setter Target="HeaderGrid.Height" Value="4" />
+                    <Setter Target="FooterGrid.Width" Value="NaN" />
+                    <Setter Target="FooterGrid.Height" Value="4" />
+                    <Setter Target="LeftBottomBorderLine.Width" Value="1" />
+                    <Setter Target="LeftBottomBorderLine.Height" Value="4" />
+                    <Setter Target="LeftBottomBorderLine.HorizontalAlignment" Value="Right" />
+                    <Setter Target="LeftBottomBorderLine.VerticalAlignment" Value="Top" />
+                    <Setter Target="RightBottomBorderLine.Width" Value="1" />
+                    <Setter Target="RightBottomBorderLine.Height" Value="4" />
+                    <Setter Target="RightBottomBorderLine.HorizontalAlignment" Value="Right" />
+                    <Setter Target="RightBottomBorderLine.VerticalAlignment" Value="Bottom" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="TabStripRight">
+                  <VisualState.Setters>
+                    <Setter Target="HeaderGrid.Width" Value="NaN" />
+                    <Setter Target="HeaderGrid.Height" Value="4" />
+                    <Setter Target="FooterGrid.Width" Value="NaN" />
+                    <Setter Target="FooterGrid.Height" Value="4" />
+                    <Setter Target="LeftBottomBorderLine.Width" Value="1" />
+                    <Setter Target="LeftBottomBorderLine.Height" Value="4" />
+                    <Setter Target="LeftBottomBorderLine.HorizontalAlignment" Value="Left" />
+                    <Setter Target="LeftBottomBorderLine.VerticalAlignment" Value="Top" />
+                    <Setter Target="RightBottomBorderLine.Width" Value="1" />
+                    <Setter Target="RightBottomBorderLine.Height" Value="4" />
+                    <Setter Target="RightBottomBorderLine.HorizontalAlignment" Value="Left" />
+                    <Setter Target="RightBottomBorderLine.VerticalAlignment" Value="Bottom" />
+                  </VisualState.Setters>
+                </VisualState>
+              </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>
             <ScrollViewer x:Name="ScrollViewer" Grid.Column="1" AutomationProperties.AccessibilityView="Raw" BringIntoViewOnFocusChange="{TemplateBinding ScrollViewer.BringIntoViewOnFocusChange}" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}" IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}" IsHorizontalRailEnabled="{TemplateBinding ScrollViewer.IsHorizontalRailEnabled}" IsHorizontalScrollChainingEnabled="{TemplateBinding ScrollViewer.IsHorizontalScrollChainingEnabled}" IsVerticalRailEnabled="{TemplateBinding ScrollViewer.IsVerticalRailEnabled}" IsVerticalScrollChainingEnabled="{TemplateBinding ScrollViewer.IsVerticalScrollChainingEnabled}" TabNavigation="{TemplateBinding TabNavigation}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}" ZoomMode="{TemplateBinding ScrollViewer.ZoomMode}" Style="{StaticResource TabScrollViewerStyle}">
               <ItemsPresenter x:Name="TabsItemsPresenter" Padding="{TemplateBinding Padding}">
                 <ItemsPresenter.Header>
-                  <Grid Width="4">
+                  <Grid x:Name="HeaderGrid" Width="4">
                     <Border x:Name="LeftBottomBorderLine" Background="{ThemeResource TabViewBorderBrush}" Width="4" Height="1" VerticalAlignment="Bottom" HorizontalAlignment="Left" />
                   </Grid>
                 </ItemsPresenter.Header>
                 <ItemsPresenter.Footer>
-                  <Grid Width="4">
+                  <Grid x:Name="FooterGrid" Width="4">
                     <Border x:Name="RightBottomBorderLine" Background="{ThemeResource TabViewBorderBrush}" Width="4" Height="1" VerticalAlignment="Bottom" HorizontalAlignment="Right" />
                   </Grid>
                 </ItemsPresenter.Footer>
@@ -145,24 +314,125 @@
                   </VisualState.Setters>
                 </VisualState>
               </VisualStateGroup>
+              <VisualStateGroup x:Name="ScrollButtonsVisibilityStates">
+                <VisualState x:Name="ScrollButtonsCollapsed" />
+                <VisualState x:Name="ScrollButtonsVisible">
+                  <VisualState.Setters>
+                    <Setter Target="ScrollDecreaseButtonContainer.Visibility" Value="Visible" />
+                    <Setter Target="ScrollIncreaseButtonContainer.Visibility" Value="Visible" />
+                  </VisualState.Setters>
+                </VisualState>
+              </VisualStateGroup>
+              <VisualStateGroup x:Name="TabStripPlacementStates">
+                <VisualState x:Name="TabStripTop" />
+                <VisualState x:Name="TabStripBottom">
+                  <VisualState.Setters>
+                    <Setter Target="LeftBottomBorderLine.VerticalAlignment" Value="Top" />
+                    <Setter Target="RightBottomBorderLine.VerticalAlignment" Value="Top" />
+                    <Setter Target="ScrollDecreaseButtonContainer.VerticalAlignment" Value="Top" />
+                    <Setter Target="ScrollIncreaseButtonContainer.VerticalAlignment" Value="Top" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="TabStripLeft">
+                  <VisualState.Setters>
+                    <Setter Target="ScrollColumn0.MinWidth" Value="0" />
+                    <Setter Target="ScrollColumn0.Width" Value="*" />
+                    <Setter Target="ScrollColumn1.Width" Value="0" />
+                    <Setter Target="ScrollColumn2.Width" Value="0" />
+                    <Setter Target="ScrollRow0.Height" Value="Auto" />
+                    <Setter Target="ScrollRow1.Height" Value="*" />
+                    <Setter Target="ScrollRow2.Height" Value="Auto" />
+                    <Setter Target="ScrollDecreaseButtonContainer.(Grid.Row)" Value="0" />
+                    <Setter Target="ScrollDecreaseButtonContainer.(Grid.Column)" Value="0" />
+                    <Setter Target="ScrollDecreaseButtonContainer.HorizontalAlignment" Value="Center" />
+                    <Setter Target="ScrollDecreaseButtonContainer.VerticalAlignment" Value="Center" />
+                    <Setter Target="ScrollDecreaseButtonContainer.Padding" Value="{ThemeResource TabViewItemTopScrollButtonContainerPadding}" />
+                    <Setter Target="ScrollDecreaseIcon.Glyph" Value="&#xEDDB;" />
+                    <Setter Target="ScrollContentPresenter.(Grid.Row)" Value="1" />
+                    <Setter Target="ScrollContentPresenter.(Grid.Column)" Value="0" />
+                    <Setter Target="ScrollContentPresenter.Padding" Value="0,1,0,0" />
+                    <Setter Target="ScrollIncreaseButtonContainer.(Grid.Row)" Value="2" />
+                    <Setter Target="ScrollIncreaseButtonContainer.(Grid.Column)" Value="0" />
+                    <Setter Target="ScrollIncreaseButtonContainer.HorizontalAlignment" Value="Center" />
+                    <Setter Target="ScrollIncreaseButtonContainer.VerticalAlignment" Value="Center" />
+                    <Setter Target="ScrollIncreaseButtonContainer.Padding" Value="{ThemeResource TabViewItemBottomScrollButtonContainerPadding}" />
+                    <Setter Target="ScrollIncreaseIcon.Glyph" Value="&#xEDDC;" />
+                    <Setter Target="LeftBottomBorderLine.(Grid.Row)" Value="0" />
+                    <Setter Target="LeftBottomBorderLine.(Grid.Column)" Value="0" />
+                    <Setter Target="LeftBottomBorderLine.Width" Value="1" />
+                    <Setter Target="LeftBottomBorderLine.Height" Value="NaN" />
+                    <Setter Target="LeftBottomBorderLine.HorizontalAlignment" Value="Right" />
+                    <Setter Target="LeftBottomBorderLine.VerticalAlignment" Value="Stretch" />
+                    <Setter Target="RightBottomBorderLine.(Grid.Row)" Value="2" />
+                    <Setter Target="RightBottomBorderLine.(Grid.Column)" Value="0" />
+                    <Setter Target="RightBottomBorderLine.Width" Value="1" />
+                    <Setter Target="RightBottomBorderLine.Height" Value="NaN" />
+                    <Setter Target="RightBottomBorderLine.HorizontalAlignment" Value="Right" />
+                    <Setter Target="RightBottomBorderLine.VerticalAlignment" Value="Stretch" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="TabStripRight">
+                  <VisualState.Setters>
+                    <Setter Target="ScrollColumn0.MinWidth" Value="0" />
+                    <Setter Target="ScrollColumn0.Width" Value="*" />
+                    <Setter Target="ScrollColumn1.Width" Value="0" />
+                    <Setter Target="ScrollColumn2.Width" Value="0" />
+                    <Setter Target="ScrollRow0.Height" Value="Auto" />
+                    <Setter Target="ScrollRow1.Height" Value="*" />
+                    <Setter Target="ScrollRow2.Height" Value="Auto" />
+                    <Setter Target="ScrollDecreaseButtonContainer.(Grid.Row)" Value="0" />
+                    <Setter Target="ScrollDecreaseButtonContainer.(Grid.Column)" Value="0" />
+                    <Setter Target="ScrollDecreaseButtonContainer.HorizontalAlignment" Value="Center" />
+                    <Setter Target="ScrollDecreaseButtonContainer.VerticalAlignment" Value="Center" />
+                    <Setter Target="ScrollDecreaseButtonContainer.Padding" Value="{ThemeResource TabViewItemTopScrollButtonContainerPadding}" />
+                    <Setter Target="ScrollDecreaseIcon.Glyph" Value="&#xEDDB;" />
+                    <Setter Target="ScrollContentPresenter.(Grid.Row)" Value="1" />
+                    <Setter Target="ScrollContentPresenter.(Grid.Column)" Value="0" />
+                    <Setter Target="ScrollContentPresenter.Padding" Value="0,1,0,0" />
+                    <Setter Target="ScrollIncreaseButtonContainer.(Grid.Row)" Value="2" />
+                    <Setter Target="ScrollIncreaseButtonContainer.(Grid.Column)" Value="0" />
+                    <Setter Target="ScrollIncreaseButtonContainer.HorizontalAlignment" Value="Center" />
+                    <Setter Target="ScrollIncreaseButtonContainer.VerticalAlignment" Value="Center" />
+                    <Setter Target="ScrollIncreaseButtonContainer.Padding" Value="{ThemeResource TabViewItemBottomScrollButtonContainerPadding}" />
+                    <Setter Target="ScrollIncreaseIcon.Glyph" Value="&#xEDDC;" />
+                    <Setter Target="LeftBottomBorderLine.(Grid.Row)" Value="0" />
+                    <Setter Target="LeftBottomBorderLine.(Grid.Column)" Value="0" />
+                    <Setter Target="LeftBottomBorderLine.Width" Value="1" />
+                    <Setter Target="LeftBottomBorderLine.Height" Value="NaN" />
+                    <Setter Target="LeftBottomBorderLine.HorizontalAlignment" Value="Left" />
+                    <Setter Target="LeftBottomBorderLine.VerticalAlignment" Value="Stretch" />
+                    <Setter Target="RightBottomBorderLine.(Grid.Row)" Value="2" />
+                    <Setter Target="RightBottomBorderLine.(Grid.Column)" Value="0" />
+                    <Setter Target="RightBottomBorderLine.Width" Value="1" />
+                    <Setter Target="RightBottomBorderLine.Height" Value="NaN" />
+                    <Setter Target="RightBottomBorderLine.HorizontalAlignment" Value="Left" />
+                    <Setter Target="RightBottomBorderLine.VerticalAlignment" Value="Stretch" />
+                  </VisualState.Setters>
+                </VisualState>
+              </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>
             <Grid>
               <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" MinWidth="2" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition x:Name="ScrollColumn0" Width="Auto" MinWidth="2" />
+                <ColumnDefinition x:Name="ScrollColumn1" Width="*" />
+                <ColumnDefinition x:Name="ScrollColumn2" Width="Auto" />
               </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition x:Name="ScrollRow0" Height="*" />
+                <RowDefinition x:Name="ScrollRow1" Height="0" />
+                <RowDefinition x:Name="ScrollRow2" Height="0" />
+              </Grid.RowDefinitions>
               <Border x:Name="LeftBottomBorderLine" Background="{ThemeResource TabViewBorderBrush}" Height="1" VerticalAlignment="Bottom" />
               <Border x:Name="RightBottomBorderLine" Background="{ThemeResource TabViewBorderBrush}" Height="1" Grid.Column="2" VerticalAlignment="Bottom" />
-              <Border x:Name="ScrollDecreaseButtonContainer" Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}" Padding="{ThemeResource TabViewItemLeftScrollButtonContainerPadding}" VerticalAlignment="Bottom">
+              <Border x:Name="ScrollDecreaseButtonContainer" Visibility="Collapsed" Padding="{ThemeResource TabViewItemLeftScrollButtonContainerPadding}" VerticalAlignment="Bottom">
                 <RepeatButton x:Name="ScrollDecreaseButton" AutomationProperties.AccessibilityView="Raw" IsTabStop="False" Delay="50" Interval="100" HighContrastAdjustment="None" Style="{ThemeResource TabViewScrollButtonStyle}" >
-                  <FontIcon Glyph="&#xEDD9;" MirroredWhenRightToLeft="True" FontSize="{ThemeResource TabViewItemScrollButonFontSize}" FontFamily="{ThemeResource SymbolThemeFontFamily}" />
+                  <FontIcon x:Name="ScrollDecreaseIcon" Glyph="&#xEDD9;" MirroredWhenRightToLeft="True" FontSize="{ThemeResource TabViewItemScrollButonFontSize}" FontFamily="{ThemeResource SymbolThemeFontFamily}" />
                 </RepeatButton>
               </Border>
               <ScrollContentPresenter x:Name="ScrollContentPresenter" Grid.Column="1" Padding="1,0,0,0" TabFocusNavigation="Once" />
-              <Border x:Name="ScrollIncreaseButtonContainer" Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}" Grid.Column="2" Padding="{ThemeResource TabViewItemRightScrollButtonContainerPadding}" VerticalAlignment="Bottom">
+              <Border x:Name="ScrollIncreaseButtonContainer" Visibility="Collapsed" Grid.Column="2" Padding="{ThemeResource TabViewItemRightScrollButtonContainerPadding}" VerticalAlignment="Bottom">
                 <RepeatButton x:Name="ScrollIncreaseButton" AutomationProperties.AccessibilityView="Raw" IsTabStop="False" Delay="50" Interval="100" HighContrastAdjustment="None" Style="{ThemeResource TabViewScrollButtonStyle}" >
-                  <FontIcon Glyph="&#xEDDA;" MirroredWhenRightToLeft="True" FontSize="{ThemeResource TabViewItemScrollButonFontSize}" FontFamily="{ThemeResource SymbolThemeFontFamily}" />
+                  <FontIcon x:Name="ScrollIncreaseIcon" Glyph="&#xEDDA;" MirroredWhenRightToLeft="True" FontSize="{ThemeResource TabViewItemScrollButonFontSize}" FontFamily="{ThemeResource SymbolThemeFontFamily}" />
                 </RepeatButton>
               </Border>
             </Grid>
@@ -309,10 +579,9 @@
                     <Setter Target="LeftRadiusRenderArc.Visibility" Value="Visible" />
                     <Setter Target="SelectedBackgroundPath.Visibility" Value="Visible" />
                     <Setter Target="SelectedBackgroundPath.Fill" Value="{ThemeResource TabViewItemHeaderBackgroundSelected}" />
+                    <Setter Target="SelectedTabBorder.Visibility" Value="Visible" />
                     <Setter Target="TabContainer.Background" Value="{ThemeResource TabViewItemHeaderBackground}" />
-                    <Setter Target="TabContainer.Margin" Value="{ThemeResource TabViewSelectedItemHeaderMargin}" />
-                    <Setter Target="TabContainer.BorderBrush" Value="{ThemeResource TabViewSelectedItemBorderBrush}" />
-                    <Setter Target="TabContainer.BorderThickness" Value="{ThemeResource TabViewSelectedItemBorderThickness}" />
+                    <Setter Target="TabContainer.BorderThickness" Value="0" />
                     <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TabViewItemHeaderForegroundSelected}" />
                     <Setter Target="IconControl.Foreground" Value="{ThemeResource TabViewItemIconForegroundSelected}" />
                     <Setter Target="CloseButton.Background" Value="{ThemeResource TabViewItemHeaderSelectedCloseButtonBackground}" />
@@ -328,10 +597,9 @@
                     <Setter Target="LeftRadiusRenderArc.Visibility" Value="Visible" />
                     <Setter Target="SelectedBackgroundPath.Visibility" Value="Visible" />
                     <Setter Target="SelectedBackgroundPath.Fill" Value="{ThemeResource TabViewItemHeaderBackgroundSelected}" />
+                    <Setter Target="SelectedTabBorder.Visibility" Value="Visible" />
                     <Setter Target="TabContainer.Background" Value="{ThemeResource TabViewItemHeaderBackground}" />
-                    <Setter Target="TabContainer.Margin" Value="{ThemeResource TabViewSelectedItemHeaderMargin}" />
-                    <Setter Target="TabContainer.BorderBrush" Value="{ThemeResource TabViewSelectedItemBorderBrush}" />
-                    <Setter Target="TabContainer.BorderThickness" Value="{ThemeResource TabViewSelectedItemBorderThickness}" />
+                    <Setter Target="TabContainer.BorderThickness" Value="0" />
                     <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TabViewItemHeaderForegroundSelected}" />
                     <Setter Target="IconControl.Foreground" Value="{ThemeResource TabViewItemIconForegroundSelected}" />
                     <Setter Target="CloseButton.Background" Value="{ThemeResource TabViewItemHeaderSelectedCloseButtonBackground}" />
@@ -347,10 +615,9 @@
                     <Setter Target="LeftRadiusRenderArc.Visibility" Value="Visible" />
                     <Setter Target="SelectedBackgroundPath.Visibility" Value="Visible" />
                     <Setter Target="SelectedBackgroundPath.Fill" Value="{ThemeResource TabViewItemHeaderBackgroundSelected}" />
+                    <Setter Target="SelectedTabBorder.Visibility" Value="Visible" />
                     <Setter Target="TabContainer.Background" Value="{ThemeResource TabViewItemHeaderBackground}" />
-                    <Setter Target="TabContainer.Margin" Value="{ThemeResource TabViewSelectedItemHeaderMargin}" />
-                    <Setter Target="TabContainer.BorderBrush" Value="{ThemeResource TabViewSelectedItemBorderBrush}" />
-                    <Setter Target="TabContainer.BorderThickness" Value="{ThemeResource TabViewSelectedItemBorderThickness}" />
+                    <Setter Target="TabContainer.BorderThickness" Value="0" />
                     <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TabViewItemHeaderForegroundSelected}" />
                     <Setter Target="IconControl.Foreground" Value="{ThemeResource TabViewItemIconForegroundSelected}" />
                     <Setter Target="CloseButton.Background" Value="{ThemeResource TabViewItemHeaderSelectedCloseButtonBackground}" />
@@ -493,10 +760,77 @@
                     <Setter Target="BottomBorderLine.Margin" Value="2,0,0,0" />
                     </VisualState.Setters>
                 </VisualState>
+                <VisualState x:Name="TopOfSelectedTab">
+                  <VisualState.Setters>
+                    <Setter Target="BottomBorderLine.Margin" Value="0,0,0,2" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="BottomOfSelectedTab">
+                  <VisualState.Setters>
+                    <Setter Target="BottomBorderLine.Margin" Value="0,2,0,0" />
+                  </VisualState.Setters>
+                </VisualState>
                 <VisualState x:Name="NoBottomBorderLine">
                     <VisualState.Setters>
                         <Setter Target="BottomBorderLine.Visibility" Value="Collapsed" />
                     </VisualState.Setters>
+                </VisualState>
+              </VisualStateGroup>
+              <VisualStateGroup x:Name="TabStripPlacementStates">
+                <VisualState x:Name="TabStripTop" />
+                <VisualState x:Name="TabStripBottom">
+                  <VisualState.Setters>
+                    <Setter Target="BottomBorderLine.VerticalAlignment" Value="Top" />
+                    <Setter Target="SelectedBackgroundPath.VerticalAlignment" Value="Top" />
+                    <Setter Target="SelectedBackgroundPath.Margin" Value="-4,0" />
+                    <Setter Target="SelectedTabBorder.BorderBrush" Value="{ThemeResource TabViewSelectedItemBorderBrushBottom}" />
+                    <Setter Target="SelectedTabBorder.BorderThickness" Value="{ThemeResource TabViewSelectedItemBorderThicknessBottom}" />
+                    <Setter Target="SelectedTabBorder.Margin" Value="{ThemeResource TabViewSelectedItemHeaderMarginBottom}" />
+                    <Setter Target="LeftRadiusRenderArc.VerticalAlignment" Value="Top" />
+                    <Setter Target="LeftRadiusRenderArcScale.ScaleY" Value="-1" />
+                    <Setter Target="RightRadiusRenderArc.VerticalAlignment" Value="Top" />
+                    <Setter Target="RightRadiusRenderArcScale.ScaleY" Value="-1" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="TabStripLeft">
+                  <VisualState.Setters>
+                    <Setter Target="BottomBorderLine.Width" Value="1" />
+                    <Setter Target="BottomBorderLine.Height" Value="NaN" />
+                    <Setter Target="BottomBorderLine.HorizontalAlignment" Value="Right" />
+                    <Setter Target="BottomBorderLine.VerticalAlignment" Value="Stretch" />
+                    <Setter Target="TabSeparator.HorizontalAlignment" Value="Stretch" />
+                    <Setter Target="TabSeparator.VerticalAlignment" Value="Bottom" />
+                    <Setter Target="TabSeparator.Width" Value="NaN" />
+                    <Setter Target="TabSeparator.Height" Value="1" />
+                    <Setter Target="TabSeparator.Margin" Value="{ThemeResource TabViewItemVerticalSeparatorMargin}" />
+                    <Setter Target="SelectedBackgroundPath.VerticalAlignment" Value="Top" />
+                    <Setter Target="SelectedBackgroundPath.Margin" Value="0,-4" />
+                    <Setter Target="SelectedTabBorder.BorderBrush" Value="{ThemeResource TabViewSelectedItemBorderBrushLeft}" />
+                    <Setter Target="SelectedTabBorder.BorderThickness" Value="{ThemeResource TabViewSelectedItemBorderThicknessLeft}" />
+                    <Setter Target="SelectedTabBorder.Margin" Value="{ThemeResource TabViewSelectedItemHeaderMarginLeft}" />
+                    <Setter Target="LeftRadiusRenderArc.Opacity" Value="0" />
+                    <Setter Target="RightRadiusRenderArc.Opacity" Value="0" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="TabStripRight">
+                  <VisualState.Setters>
+                    <Setter Target="BottomBorderLine.Width" Value="1" />
+                    <Setter Target="BottomBorderLine.Height" Value="NaN" />
+                    <Setter Target="BottomBorderLine.HorizontalAlignment" Value="Left" />
+                    <Setter Target="BottomBorderLine.VerticalAlignment" Value="Stretch" />
+                    <Setter Target="TabSeparator.HorizontalAlignment" Value="Stretch" />
+                    <Setter Target="TabSeparator.VerticalAlignment" Value="Bottom" />
+                    <Setter Target="TabSeparator.Width" Value="NaN" />
+                    <Setter Target="TabSeparator.Height" Value="1" />
+                    <Setter Target="TabSeparator.Margin" Value="{ThemeResource TabViewItemVerticalSeparatorMargin}" />
+                    <Setter Target="SelectedBackgroundPath.VerticalAlignment" Value="Top" />
+                    <Setter Target="SelectedBackgroundPath.Margin" Value="0,-4" />
+                    <Setter Target="SelectedTabBorder.BorderBrush" Value="{ThemeResource TabViewSelectedItemBorderBrushRight}" />
+                    <Setter Target="SelectedTabBorder.BorderThickness" Value="{ThemeResource TabViewSelectedItemBorderThicknessRight}" />
+                    <Setter Target="SelectedTabBorder.Margin" Value="{ThemeResource TabViewSelectedItemHeaderMarginRight}" />
+                    <Setter Target="LeftRadiusRenderArc.Opacity" Value="0" />
+                    <Setter Target="RightRadiusRenderArc.Opacity" Value="0" />
+                  </VisualState.Setters>
                 </VisualState>
               </VisualStateGroup>
                 <VisualStateGroup>
@@ -505,6 +839,7 @@
                         <VisualState.Setters>
                             <Setter Target="TabDragVisualContainer.Visibility" Value="Visible" />
                             <Setter Target="SelectedBackgroundPath.Opacity" Value="0" />
+                            <Setter Target="SelectedTabBorder.Opacity" Value="0" />
                             <Setter Target="RightRadiusRenderArc.Opacity" Value="0"/>
                             <Setter Target="LeftRadiusRenderArc.Opacity" Value="0"/>
                             <Setter Target="TabContainer.BorderThickness" Value="0"/>
@@ -514,8 +849,16 @@
                 </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>
             <Border x:Name="BottomBorderLine" Background="{ThemeResource TabViewBorderBrush}" Height="1" Grid.ColumnSpan="3" VerticalAlignment="Bottom" />
-            <Path x:Name="LeftRadiusRenderArc" x:Load="False" Fill="{ThemeResource TabViewBorderBrush}" VerticalAlignment="Bottom" Visibility="Collapsed" Margin="-4,0,0,0" Height="4" Width="4" Data="M4 0C4 1.19469 3.47624 2.26706 2.64582 3H0C1.65685 3 3 1.65685 3 0H4Z" />
-            <Path x:Name="RightRadiusRenderArc" x:Load="False" Grid.Column="2" Visibility="Collapsed" Fill="{ThemeResource TabViewBorderBrush}" VerticalAlignment="Bottom" Margin="0,0,-4,0" Height="4" Width="4" Data="M0 0C0 1.19469 0.523755 2.26706 1.35418 3H4C2.34315 3 1 1.65685 1 0H0Z" />
+            <Path x:Name="LeftRadiusRenderArc" x:Load="False" Fill="{ThemeResource TabViewBorderBrush}" VerticalAlignment="Bottom" Visibility="Collapsed" Margin="-4,0,0,0" Height="4" Width="4" RenderTransformOrigin="0.5,0.5" Data="M4 0C4 1.19469 3.47624 2.26706 2.64582 3H0C1.65685 3 3 1.65685 3 0H4Z">
+              <Path.RenderTransform>
+                <ScaleTransform x:Name="LeftRadiusRenderArcScale" />
+              </Path.RenderTransform>
+            </Path>
+            <Path x:Name="RightRadiusRenderArc" x:Load="False" Grid.Column="2" Visibility="Collapsed" Fill="{ThemeResource TabViewBorderBrush}" VerticalAlignment="Bottom" Margin="0,0,-4,0" Height="4" Width="4" RenderTransformOrigin="0.5,0.5" Data="M0 0C0 1.19469 0.523755 2.26706 1.35418 3H4C2.34315 3 1 1.65685 1 0H0Z">
+              <Path.RenderTransform>
+                <ScaleTransform x:Name="RightRadiusRenderArcScale" />
+              </Path.RenderTransform>
+            </Path>
             <!-- This Path wrapped in a Canvas to prevent an infinite loop in calculating its width. -->
             <Canvas>
                 <Path x:Name="SelectedBackgroundPath" x:Load="False" Grid.ColumnSpan="3" Fill="{ThemeResource TabViewItemHeaderBackgroundSelected}" VerticalAlignment="Bottom" Margin="-4,0" Visibility="Collapsed" Data="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TabViewTemplateSettings.TabGeometry}" />
@@ -545,6 +888,7 @@
               <ContentPresenter x:Name="ContentPresenter" Grid.Column="1" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Content="" ContentTemplate="{TemplateBinding HeaderTemplate}" ContentTransitions="{TemplateBinding ContentTransitions}" FontWeight="{TemplateBinding FontWeight}" FontSize="{ThemeResource TabViewItemHeaderFontSize}" Foreground="{ThemeResource TabViewItemHeaderForeground}" OpticalMarginAlignment="TrimSideBearings" HighContrastAdjustment="None" />
               <Button x:Name="CloseButton" Grid.Column="2" Margin="{ThemeResource TabViewItemHeaderCloseMargin}" Content="&#xE711;" IsTextScaleFactorEnabled="False" IsTabStop="False" Style="{ThemeResource TabViewCloseButtonStyle}" HighContrastAdjustment="None" />
             </Grid>
+            <Border x:Name="SelectedTabBorder" Grid.Column="1" Visibility="Collapsed" IsHitTestVisible="False" BorderBrush="{ThemeResource TabViewSelectedItemBorderBrush}" BorderThickness="{ThemeResource TabViewSelectedItemBorderThickness}" Margin="{ThemeResource TabViewSelectedItemHeaderMargin}" CornerRadius="{Binding ElementName=TabContainer, Path=CornerRadius}" />
           </Grid>
         </ControlTemplate>
       </Setter.Value>

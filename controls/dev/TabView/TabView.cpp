@@ -127,6 +127,11 @@ void TabView::OnApplyTemplate()
     m_addButtonColumn.set(GetTemplateChildT<winrt::ColumnDefinition>(L"AddButtonColumn", controlProtected));
     m_rightContentColumn.set(GetTemplateChildT<winrt::ColumnDefinition>(L"RightContentColumn", controlProtected));
 
+    m_topContentRow.set(GetTemplateChildT<winrt::RowDefinition>(L"TopContentRow", controlProtected));
+    m_tabRow.set(GetTemplateChildT<winrt::RowDefinition>(L"TabRow", controlProtected));
+    m_addButtonRow.set(GetTemplateChildT<winrt::RowDefinition>(L"AddButtonRow", controlProtected));
+    m_bottomContentRow.set(GetTemplateChildT<winrt::RowDefinition>(L"BottomContentRow", controlProtected));
+
     if (const auto& containerGrid = GetTemplateChildT<winrt::Grid>(L"TabContainerGrid", controlProtected))
     {
         m_tabContainerGrid.set(containerGrid);
@@ -193,6 +198,7 @@ void TabView::OnApplyTemplate()
     }());
 
     UpdateListViewItemContainerTransitions();
+    UpdateTabStripPlacement();
 }
 
 
@@ -249,7 +255,11 @@ void TabView::OnListViewGettingFocus(const winrt::IInspectable& sender, const wi
     // For Keyboard, we cancel the focus movement.
 
     const auto direction = args.Direction();
-    if (direction == winrt::FocusNavigationDirection::Up || direction == winrt::FocusNavigationDirection::Down)
+    const bool isCrossAxisDirection = IsVerticalTabStrip()
+        ? (direction == winrt::FocusNavigationDirection::Left || direction == winrt::FocusNavigationDirection::Right)
+        : (direction == winrt::FocusNavigationDirection::Up || direction == winrt::FocusNavigationDirection::Down);
+
+    if (isCrossAxisDirection)
     {
         auto oldItem = args.OldFocusedElement().try_as<winrt::TabViewItem>();
         auto newItem = args.NewFocusedElement().try_as<winrt::TabViewItem>();
@@ -303,6 +313,7 @@ void TabView::UpdateTabBottomBorderLineVisualStates()
 {
     const int numItems = static_cast<int>(TabItems().Size());
     const int selectedIndex = SelectedIndex();
+    const bool isVertical = IsVerticalTabStrip();
 
     for (int i = 0; i < numItems; i++)
     {
@@ -319,11 +330,11 @@ void TabView::UpdateTabBottomBorderLineVisualStates()
             }
             else if (i == selectedIndex - 1)
             {
-                state = L"LeftOfSelectedTab";
+                state = isVertical ? L"TopOfSelectedTab" : L"LeftOfSelectedTab";
             }
             else if (i == selectedIndex + 1)
             {
-                state = L"RightOfSelectedTab";
+                state = isVertical ? L"BottomOfSelectedTab" : L"RightOfSelectedTab";
             }
         }
 
@@ -448,6 +459,7 @@ void TabView::UnhookEventsAndClearFields()
     m_tabStripPointerEnteredRevoker.revoke();
     m_scrollViewerLoadedRevoker.revoke();
     m_scrollViewerViewChangedRevoker.revoke();
+    m_scrollViewerSizeChangedRevoker.revoke();
     m_scrollDecreaseClickRevoker.revoke();
     m_scrollIncreaseClickRevoker.revoke();
     m_addButtonKeyDownRevoker.revoke();
@@ -458,6 +470,10 @@ void TabView::UnhookEventsAndClearFields()
     m_tabColumn.set(nullptr);
     m_addButtonColumn.set(nullptr);
     m_rightContentColumn.set(nullptr);
+    m_topContentRow.set(nullptr);
+    m_tabRow.set(nullptr);
+    m_addButtonRow.set(nullptr);
+    m_bottomContentRow.set(nullptr);
     m_tabContainerGrid.set(nullptr);
     m_listView.set(nullptr);
     m_addButton.set(nullptr);
@@ -465,6 +481,149 @@ void TabView::UnhookEventsAndClearFields()
     m_scrollViewer.set(nullptr);
     m_scrollDecreaseButton.set(nullptr);
     m_scrollIncreaseButton.set(nullptr);
+    m_scrollDecreaseButtonContainer.set(nullptr);
+    m_scrollIncreaseButtonContainer.set(nullptr);
+}
+
+bool TabView::IsVerticalTabStrip()
+{
+    const auto placement = TabStripPlacement();
+    return placement == winrt::TabViewTabStripPlacement::Left ||
+        placement == winrt::TabViewTabStripPlacement::Right;
+}
+
+std::wstring_view TabView::GetTabStripPlacementVisualStateName()
+{
+    switch (TabStripPlacement())
+    {
+    case winrt::TabViewTabStripPlacement::Bottom:
+        return L"TabStripBottom"sv;
+    case winrt::TabViewTabStripPlacement::Left:
+        return L"TabStripLeft"sv;
+    case winrt::TabViewTabStripPlacement::Right:
+        return L"TabStripRight"sv;
+    case winrt::TabViewTabStripPlacement::Top:
+    default:
+        return L"TabStripTop"sv;
+    }
+}
+
+void TabView::OnTabStripPlacementPropertyChanged(const winrt::DependencyPropertyChangedEventArgs&)
+{
+    UpdateTabStripPlacement();
+    UpdateTabWidths();
+    UpdateBottomBorderLineVisualStates();
+    UpdateNonClientRegion();
+}
+
+void TabView::UpdateTabStripPlacement()
+{
+    const auto placement = TabStripPlacement();
+    const auto stateName = GetTabStripPlacementVisualStateName();
+    const bool isVertical = IsVerticalTabStrip();
+
+    winrt::VisualStateManager::GoToState(*this, stateName, false /*useTransitions*/);
+
+    if (auto&& listView = m_listView.get())
+    {
+        winrt::VisualStateManager::GoToState(listView, stateName, false /*useTransitions*/);
+        UpdateItemsPanelOrientation();
+
+        if (isVertical)
+        {
+            listView.VerticalAlignment(winrt::VerticalAlignment::Stretch);
+            winrt::FxScrollViewer::SetHorizontalScrollMode(listView, winrt::ScrollMode::Disabled);
+            winrt::FxScrollViewer::SetHorizontalScrollBarVisibility(listView, winrt::ScrollBarVisibility::Disabled);
+            winrt::FxScrollViewer::SetVerticalScrollMode(listView, winrt::ScrollMode::Enabled);
+            winrt::FxScrollViewer::SetVerticalScrollBarVisibility(listView, winrt::ScrollBarVisibility::Hidden);
+        }
+        else
+        {
+            listView.VerticalAlignment(winrt::VerticalAlignment::Top);
+            winrt::FxScrollViewer::SetVerticalScrollMode(listView, winrt::ScrollMode::Disabled);
+            winrt::FxScrollViewer::SetVerticalScrollBarVisibility(listView, winrt::ScrollBarVisibility::Disabled);
+            winrt::FxScrollViewer::SetHorizontalScrollMode(listView, winrt::ScrollMode::Enabled);
+            winrt::FxScrollViewer::SetHorizontalScrollBarVisibility(listView, winrt::ScrollBarVisibility::Hidden);
+            UpdateVerticalScrollButtonVisibility(false);
+        }
+    }
+
+    if (auto&& scrollViewer = m_scrollViewer.get())
+    {
+        winrt::VisualStateManager::GoToState(scrollViewer, stateName, false /*useTransitions*/);
+        if (isVertical)
+        {
+            scrollViewer.HorizontalScrollMode(winrt::ScrollMode::Disabled);
+            scrollViewer.HorizontalScrollBarVisibility(winrt::ScrollBarVisibility::Disabled);
+            scrollViewer.VerticalScrollMode(winrt::ScrollMode::Enabled);
+        }
+        else
+        {
+            scrollViewer.VerticalScrollMode(winrt::ScrollMode::Disabled);
+            scrollViewer.VerticalScrollBarVisibility(winrt::ScrollBarVisibility::Disabled);
+            scrollViewer.HorizontalScrollMode(winrt::ScrollMode::Enabled);
+        }
+    }
+
+    for (auto&& item : TabItems())
+    {
+        auto const tvi = [item, this]()
+        {
+            if (auto tabViewItem = item.try_as<TabViewItem>())
+            {
+                return tabViewItem;
+            }
+            return ContainerFromItem(item).try_as<TabViewItem>();
+        }();
+
+        if (tvi)
+        {
+            tvi->OnTabStripPlacementChanged(placement);
+        }
+    }
+}
+
+void TabView::UpdateItemsPanelOrientation()
+{
+    if (auto&& listView = m_listView.get())
+    {
+        const auto orientation = IsVerticalTabStrip()
+            ? winrt::Orientation::Vertical
+            : winrt::Orientation::Horizontal;
+
+        if (auto itemsPanelRoot = listView.ItemsPanelRoot())
+        {
+            if (auto itemsStackPanel = itemsPanelRoot.try_as<winrt::ItemsStackPanel>())
+            {
+                itemsStackPanel.Orientation(orientation);
+            }
+            else if (auto stackPanel = itemsPanelRoot.try_as<winrt::StackPanel>())
+            {
+                stackPanel.Orientation(orientation);
+            }
+        }
+    }
+}
+
+void TabView::UpdateVerticalScrollButtonVisibility(bool visible)
+{
+    if (auto&& scrollViewer = m_scrollViewer.get())
+    {
+        winrt::VisualStateManager::GoToState(
+            scrollViewer,
+            visible ? L"ScrollButtonsVisible"sv : L"ScrollButtonsCollapsed"sv,
+            false /*useTransitions*/);
+    }
+
+    const auto visibility = visible ? winrt::Visibility::Visible : winrt::Visibility::Collapsed;
+    if (auto&& decreaseContainer = m_scrollDecreaseButtonContainer.get())
+    {
+        decreaseContainer.Visibility(visibility);
+    }
+    if (auto&& increaseContainer = m_scrollIncreaseButtonContainer.get())
+    {
+        increaseContainer.Visibility(visibility);
+    }
 }
 
 void TabView::OnTabWidthModePropertyChanged(const winrt::DependencyPropertyChangedEventArgs&)
@@ -532,6 +691,7 @@ winrt::AutomationPeer TabView::OnCreateAutomationPeer()
 
 void TabView::OnLoaded(const winrt::IInspectable&, const winrt::RoutedEventArgs&)
 {
+    UpdateTabStripPlacement();
     UpdateTabContent();
     UpdateTabViewWithTearOutList();
     AttachMoveSizeLoopEvents();
@@ -613,6 +773,9 @@ void TabView::OnListViewLoaded(const winrt::IInspectable&, const winrt::RoutedEv
         }
     }
 
+    UpdateTabStripPlacement();
+    UpdateTabWidths();
+    UpdateScrollViewerDecreaseAndIncreaseButtonsViewState();
     UpdateBottomBorderLineVisualStates();
     UpdateNonClientRegion();
 }
@@ -639,6 +802,9 @@ void TabView::OnScrollViewerLoaded(const winrt::IInspectable&, const winrt::Rout
 {
     if (auto&& scrollViewer = m_scrollViewer.get())
     {
+        m_scrollDecreaseButtonContainer.set(SharedHelpers::FindInVisualTreeByName(scrollViewer, L"ScrollDecreaseButtonContainer").try_as<winrt::Border>());
+        m_scrollIncreaseButtonContainer.set(SharedHelpers::FindInVisualTreeByName(scrollViewer, L"ScrollIncreaseButtonContainer").try_as<winrt::Border>());
+
         m_scrollDecreaseButton.set([this, scrollViewer]() {
             const auto decreaseButton = SharedHelpers::FindInVisualTreeByName(scrollViewer, L"ScrollDecreaseButton").as<winrt::RepeatButton>();
             if (decreaseButton)
@@ -676,9 +842,24 @@ void TabView::OnScrollViewerLoaded(const winrt::IInspectable&, const winrt::Rout
         }());
 
         m_scrollViewerViewChangedRevoker = scrollViewer.ViewChanged(winrt::auto_revoke, { this, &TabView::OnScrollViewerViewChanged });
+        m_scrollViewerSizeChangedRevoker = scrollViewer.SizeChanged(winrt::auto_revoke, { this, &TabView::OnScrollViewerSizeChanged });
+        winrt::VisualStateManager::GoToState(scrollViewer, GetTabStripPlacementVisualStateName(), false /*useTransitions*/);
+        if (IsVerticalTabStrip())
+        {
+            scrollViewer.HorizontalScrollMode(winrt::ScrollMode::Disabled);
+            scrollViewer.HorizontalScrollBarVisibility(winrt::ScrollBarVisibility::Disabled);
+            scrollViewer.VerticalScrollMode(winrt::ScrollMode::Enabled);
+            scrollViewer.VerticalScrollBarVisibility(winrt::ScrollBarVisibility::Hidden);
+        }
     }
 
     UpdateTabWidths();
+    UpdateScrollViewerDecreaseAndIncreaseButtonsViewState();
+}
+
+void TabView::OnScrollViewerSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args)
+{
+    UpdateScrollViewerDecreaseAndIncreaseButtonsViewState();
 }
 
 void TabView::OnScrollViewerViewChanged(winrt::IInspectable const& sender, winrt::ScrollViewerViewChangedEventArgs const& args)
@@ -694,10 +875,27 @@ void TabView::UpdateScrollViewerDecreaseAndIncreaseButtonsViewState()
         auto&& increaseButton = m_scrollIncreaseButton.get();
 
         constexpr auto minThreshold = 0.1;
-        const auto horizontalOffset = scrollViewer.HorizontalOffset();
-        const auto scrollableWidth = scrollViewer.ScrollableWidth();
+        const bool isVertical = IsVerticalTabStrip();
+        const auto offset = isVertical ? scrollViewer.VerticalOffset() : scrollViewer.HorizontalOffset();
+        const auto scrollableSize = isVertical ? scrollViewer.ScrollableHeight() : scrollViewer.ScrollableWidth();
 
-        if (abs(horizontalOffset - scrollableWidth) < minThreshold)
+        if (isVertical)
+        {
+            UpdateVerticalScrollButtonVisibility(scrollableSize > minThreshold);
+        }
+
+        if (scrollableSize < minThreshold)
+        {
+            if (decreaseButton)
+            {
+                decreaseButton.IsEnabled(false);
+            }
+            if (increaseButton)
+            {
+                increaseButton.IsEnabled(false);
+            }
+        }
+        else if (abs(offset - scrollableSize) < minThreshold)
         {
             if (decreaseButton)
             {
@@ -708,7 +906,7 @@ void TabView::UpdateScrollViewerDecreaseAndIncreaseButtonsViewState()
                 increaseButton.IsEnabled(false);
             }
         }
-        else if (abs(horizontalOffset) < minThreshold)
+        else if (abs(offset) < minThreshold)
         {
             if (decreaseButton)
             {
@@ -735,13 +933,17 @@ void TabView::UpdateScrollViewerDecreaseAndIncreaseButtonsViewState()
 
 void TabView::OnItemsPresenterSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args)
 {
+    UpdateItemsPanelOrientation();
     if (!m_updateTabWidthOnPointerLeave)
     {
         // Presenter size didn't change because of item being removed, so update manually
         UpdateScrollViewerDecreaseAndIncreaseButtonsViewState();
         UpdateTabWidths();
-        // Make sure that the selected tab is fully in view and not cut off
-        BringSelectedTabIntoView();
+        if (!IsVerticalTabStrip())
+        {
+            // Make sure that the selected tab is fully in view and not cut off
+            BringSelectedTabIntoView();
+        }
     }
 }
 
@@ -1104,7 +1306,14 @@ void TabView::OnScrollDecreaseClick(const winrt::IInspectable&, const winrt::Rou
 {
     if (auto&& scrollViewer = m_scrollViewer.get())
     {
-        scrollViewer.ChangeView(std::max(0.0, scrollViewer.HorizontalOffset() - c_scrollAmount), nullptr, nullptr);
+        if (IsVerticalTabStrip())
+        {
+            scrollViewer.ChangeView(nullptr, std::max(0.0, scrollViewer.VerticalOffset() - c_scrollAmount), nullptr);
+        }
+        else
+        {
+            scrollViewer.ChangeView(std::max(0.0, scrollViewer.HorizontalOffset() - c_scrollAmount), nullptr, nullptr);
+        }
     }
 }
 
@@ -1112,13 +1321,21 @@ void TabView::OnScrollIncreaseClick(const winrt::IInspectable&, const winrt::Rou
 {
     if (auto&& scrollViewer = m_scrollViewer.get())
     {
-        scrollViewer.ChangeView(std::min(scrollViewer.ScrollableWidth(), scrollViewer.HorizontalOffset() + c_scrollAmount), nullptr, nullptr);
+        if (IsVerticalTabStrip())
+        {
+            scrollViewer.ChangeView(nullptr, std::min(scrollViewer.ScrollableHeight(), scrollViewer.VerticalOffset() + c_scrollAmount), nullptr);
+        }
+        else
+        {
+            scrollViewer.ChangeView(std::min(scrollViewer.ScrollableWidth(), scrollViewer.HorizontalOffset() + c_scrollAmount), nullptr, nullptr);
+        }
     }
 }
 
 winrt::Size TabView::MeasureOverride(winrt::Size const& availableSize)
 {
-    if (m_previousAvailableSize.Width != availableSize.Width)
+    if (m_previousAvailableSize.Width != availableSize.Width ||
+        (IsVerticalTabStrip() && m_previousAvailableSize.Height != availableSize.Height))
     {
         m_previousAvailableSize = availableSize;
         UpdateTabWidths();
@@ -1145,6 +1362,123 @@ void TabView::UpdateTabWidths(bool shouldUpdateWidths, bool fillAllAvailableSpac
     if (m_isItemDraggedOver)
     {
         tabCount++;
+    }
+
+    if (IsVerticalTabStrip())
+    {
+        if (auto&& tabColumn = m_tabColumn.get())
+        {
+            tabColumn.ClearValue(winrt::ColumnDefinition::MaxWidthProperty());
+            tabColumn.Width(winrt::GridLengthHelper::FromPixels(0));
+        }
+
+        if (auto&& listview = m_listView.get())
+        {
+            listview.ClearValue(winrt::FrameworkElement::MaxWidthProperty());
+
+            double heightTaken = 0.0;
+            if (auto&& topContentRow = m_topContentRow.get())
+            {
+                heightTaken += topContentRow.ActualHeight();
+            }
+            if (auto&& addButtonRow = m_addButtonRow.get())
+            {
+                heightTaken += addButtonRow.ActualHeight();
+            }
+            if (auto&& bottomContentRow = m_bottomContentRow.get())
+            {
+                if (auto&& rightContentPresenter = m_rightContentPresenter.get())
+                {
+                    const winrt::Size footerSize = rightContentPresenter.DesiredSize();
+                    bottomContentRow.MinHeight(footerSize.Height);
+                    heightTaken += footerSize.Height;
+                }
+            }
+
+            const double availableHeight = static_cast<double>(m_previousAvailableSize.Height) - heightTaken;
+            if (availableHeight > 0 && std::isfinite(availableHeight))
+            {
+                if (auto&& tabRow = m_tabRow.get())
+                {
+                    tabRow.MaxHeight(availableHeight);
+                }
+                listview.MaxHeight(availableHeight);
+
+                bool visible = false;
+                if (auto&& itemsPresenter = m_itemsPresenter.get())
+                {
+                    visible = itemsPresenter.ActualHeight() > availableHeight;
+                }
+                if (auto&& scrollViewer = m_scrollViewer.get())
+                {
+                    visible = visible || (scrollViewer.ScrollableHeight() > 0.1);
+                }
+                winrt::FxScrollViewer::SetVerticalScrollBarVisibility(listview, visible
+                    ? winrt::ScrollBarVisibility::Visible
+                    : winrt::ScrollBarVisibility::Hidden);
+                if (auto&& scrollViewer = m_scrollViewer.get())
+                {
+                    scrollViewer.VerticalScrollBarVisibility(visible
+                        ? winrt::ScrollBarVisibility::Visible
+                        : winrt::ScrollBarVisibility::Hidden);
+                }
+                UpdateVerticalScrollButtonVisibility(visible);
+                if (visible)
+                {
+                    UpdateScrollViewerDecreaseAndIncreaseButtonsViewState();
+                }
+            }
+            else
+            {
+                if (auto&& tabRow = m_tabRow.get())
+                {
+                    tabRow.ClearValue(winrt::RowDefinition::MaxHeightProperty());
+                }
+                listview.ClearValue(winrt::FrameworkElement::MaxHeightProperty());
+                winrt::FxScrollViewer::SetVerticalScrollBarVisibility(listview, winrt::ScrollBarVisibility::Hidden);
+                UpdateVerticalScrollButtonVisibility(false);
+            }
+        }
+
+        if (TabWidthMode() == winrt::TabViewWidthMode::Equal)
+        {
+            const double availableWidth = static_cast<double>(m_previousAvailableSize.Width);
+            tabWidth = (availableWidth > 0 && std::isfinite(availableWidth))
+                ? std::min(maxTabWidth, availableWidth)
+                : maxTabWidth;
+        }
+        else
+        {
+            tabWidth = std::numeric_limits<double>::quiet_NaN();
+        }
+
+        for (const auto& item : TabItems())
+        {
+            auto tvi = item.try_as<winrt::TabViewItem>();
+            if (!tvi)
+            {
+                tvi = ContainerFromItem(item).try_as<winrt::TabViewItem>();
+            }
+
+            if (tvi)
+            {
+                tvi.Width(tabWidth);
+            }
+        }
+        return;
+    }
+
+    if (auto&& tabRow = m_tabRow.get())
+    {
+        tabRow.ClearValue(winrt::RowDefinition::MaxHeightProperty());
+    }
+    if (auto&& bottomContentRow = m_bottomContentRow.get())
+    {
+        bottomContentRow.MinHeight(0);
+    }
+    if (auto&& listview = m_listView.get())
+    {
+        listview.ClearValue(winrt::FrameworkElement::MaxHeightProperty());
     }
 
     if (auto&& tabGrid = m_tabContainerGrid.get())
@@ -1238,6 +1572,7 @@ void TabView::UpdateTabWidths(bool shouldUpdateWidths, bool fillAllAvailableSpac
                         if (auto&& listview = m_listView.get())
                         {
                             winrt::FxScrollViewer::SetHorizontalScrollBarVisibility(listview, winrt::Microsoft::UI::Xaml::Controls::ScrollBarVisibility::Visible);
+                            UpdateVerticalScrollButtonVisibility(true);
                             UpdateScrollViewerDecreaseAndIncreaseButtonsViewState();
                         }
                     }
@@ -1256,6 +1591,7 @@ void TabView::UpdateTabWidths(bool shouldUpdateWidths, bool fillAllAvailableSpac
                             if (shouldUpdateWidths && fillAllAvailableSpace)
                             {
                                 winrt::FxScrollViewer::SetHorizontalScrollBarVisibility(listview, winrt::Microsoft::UI::Xaml::Controls::ScrollBarVisibility::Hidden);
+                                UpdateVerticalScrollButtonVisibility(false);
                             }
                             else
                             {
@@ -1309,6 +1645,7 @@ void TabView::UpdateTabWidths(bool shouldUpdateWidths, bool fillAllAvailableSpac
                             winrt::FxScrollViewer::SetHorizontalScrollBarVisibility(listview, visible
                                 ? winrt::Microsoft::UI::Xaml::Controls::ScrollBarVisibility::Visible
                                 : winrt::Microsoft::UI::Xaml::Controls::ScrollBarVisibility::Hidden);
+                            UpdateVerticalScrollButtonVisibility(visible);
                             if (visible)
                             {
                                 UpdateScrollViewerDecreaseAndIncreaseButtonsViewState();
@@ -1579,13 +1916,27 @@ void TabView::OnAddButtonKeyDown(const winrt::IInspectable& sender, winrt::KeyRo
 {
     if (auto&& addButton = m_addButton.get())
     {
-        if (args.Key() == winrt::VirtualKey::Right)
+        if (IsVerticalTabStrip())
         {
-            args.Handled(MoveFocus(addButton.FlowDirection() == winrt::FlowDirection::LeftToRight));
+            if (args.Key() == winrt::VirtualKey::Down)
+            {
+                args.Handled(MoveFocus(true));
+            }
+            else if (args.Key() == winrt::VirtualKey::Up)
+            {
+                args.Handled(MoveFocus(false));
+            }
         }
-        else if (args.Key() == winrt::VirtualKey::Left)
+        else
         {
-            args.Handled(MoveFocus(addButton.FlowDirection() != winrt::FlowDirection::LeftToRight));
+            if (args.Key() == winrt::VirtualKey::Right)
+            {
+                args.Handled(MoveFocus(addButton.FlowDirection() == winrt::FlowDirection::LeftToRight));
+            }
+            else if (args.Key() == winrt::VirtualKey::Left)
+            {
+                args.Handled(MoveFocus(addButton.FlowDirection() != winrt::FlowDirection::LeftToRight));
+            }
         }
     }
 }
