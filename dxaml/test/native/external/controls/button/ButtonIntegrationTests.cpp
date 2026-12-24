@@ -699,4 +699,539 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             nullptr);
     }
 
+    void ButtonIntegrationTests::CanInvokeDefaultButtonWithEnter()
+    {
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_controls::Button^ defaultButton = nullptr;
+        xaml_controls::Button^ normalButton = nullptr;
+        int defaultClicks = 0;
+        int normalClicks = 0;
+
+        auto defaultClickReg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+        auto normalClickReg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            textBox = ref new xaml_controls::TextBox();
+            defaultButton = ref new xaml_controls::Button();
+            defaultButton->Content = L"OK";
+            normalButton = ref new xaml_controls::Button();
+            normalButton->Content = L"Other";
+
+            // Verify defaults before opting in.
+            VERIFY_IS_FALSE(defaultButton->IsDefault);
+            VERIFY_IS_FALSE(defaultButton->IsCancel);
+            VERIFY_IS_FALSE(defaultButton->IsDefaulted);
+
+            defaultButton->IsDefault = true;
+
+            defaultClickReg.Attach(defaultButton, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                defaultClicks++;
+            }));
+            normalClickReg.Attach(normalButton, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                normalClicks++;
+            }));
+
+            panel->Children->Append(textBox);
+            panel->Children->Append(defaultButton);
+            panel->Children->Append(normalButton);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            textBox->Focus(xaml::FocusState::Keyboard);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(defaultButton->IsDefaulted);
+            VERIFY_IS_FALSE(normalButton->IsDefaulted);
+        });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+        TestServices::WindowHelper->WaitForIdle();
+
+        VERIFY_ARE_EQUAL(1, defaultClicks);
+        VERIFY_ARE_EQUAL(0, normalClicks);
+    }
+
+    void ButtonIntegrationTests::CanInvokeCancelButtonWithEscape()
+    {
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_controls::Button^ cancelButton = nullptr;
+        int cancelClicks = 0;
+
+        auto cancelClickReg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            textBox = ref new xaml_controls::TextBox();
+            cancelButton = ref new xaml_controls::Button();
+            cancelButton->Content = L"Cancel";
+            cancelButton->IsCancel = true;
+
+            cancelClickReg.Attach(cancelButton, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                cancelClicks++;
+            }));
+
+            panel->Children->Append(textBox);
+            panel->Children->Append(cancelButton);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            textBox->Focus(xaml::FocusState::Keyboard);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(cancelButton->IsDefaulted);
+        });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_esc#$u$_esc");
+        TestServices::WindowHelper->WaitForIdle();
+
+        VERIFY_ARE_EQUAL(1, cancelClicks);
+    }
+
+    void ButtonIntegrationTests::IsDefaultedTracksFocusAndAcceptsReturn()
+    {
+        xaml_controls::TextBox^ singleLineTextBox = nullptr;
+        xaml_controls::TextBox^ multiLineTextBox = nullptr;
+        xaml_controls::CheckBox^ checkBox = nullptr;
+        xaml_controls::Button^ otherButton = nullptr;
+        xaml_controls::Button^ defaultButton = nullptr;
+        int defaultClicks = 0;
+        int otherClicks = 0;
+
+        auto defaultClickReg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+        auto otherClickReg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            singleLineTextBox = ref new xaml_controls::TextBox();
+            multiLineTextBox = ref new xaml_controls::TextBox();
+            multiLineTextBox->AcceptsReturn = true;
+            checkBox = ref new xaml_controls::CheckBox();
+            checkBox->Content = L"Option";
+            otherButton = ref new xaml_controls::Button();
+            otherButton->Content = L"Other";
+            defaultButton = ref new xaml_controls::Button();
+            defaultButton->Content = L"OK";
+            defaultButton->IsDefault = true;
+
+            defaultClickReg.Attach(defaultButton, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                defaultClicks++;
+            }));
+            otherClickReg.Attach(otherButton, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                otherClicks++;
+            }));
+
+            panel->Children->Append(singleLineTextBox);
+            panel->Children->Append(multiLineTextBox);
+            panel->Children->Append(checkBox);
+            panel->Children->Append(otherButton);
+            panel->Children->Append(defaultButton);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // 1. Focus single-line TextBox -> IsDefaulted is true.
+        RunOnUIThread([&]() { singleLineTextBox->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(defaultButton->IsDefaulted); });
+
+        // 2. Focus AcceptsReturn TextBox -> IsDefaulted is false, Enter does NOT click default button.
+        RunOnUIThread([&]() { multiLineTextBox->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_IS_FALSE(defaultButton->IsDefaulted); });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(0, defaultClicks);
+
+        // 3. Toggle AcceptsReturn to false while focused -> IsDefaulted becomes true.
+        RunOnUIThread([&]() { multiLineTextBox->AcceptsReturn = false; });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(defaultButton->IsDefaulted); });
+
+        // 4. Focus CheckBox (AcceptsReturn=false) -> IsDefaulted remains true.
+        RunOnUIThread([&]() { checkBox->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(defaultButton->IsDefaulted); });
+
+        // 5. Focus another Button -> IsDefaulted becomes false; Enter invokes the focused button, not default.
+        RunOnUIThread([&]() { otherButton->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_IS_FALSE(defaultButton->IsDefaulted); });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(0, defaultClicks);
+        VERIFY_ARE_EQUAL(1, otherClicks);
+
+        // 6. Focus single-line TextBox then clear IsDefault -> IsDefaulted becomes false.
+        RunOnUIThread([&]() { singleLineTextBox->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(defaultButton->IsDefaulted);
+            defaultButton->IsDefault = false;
+            VERIFY_IS_FALSE(defaultButton->IsDefaulted);
+        });
+    }
+
+    void ButtonIntegrationTests::DisabledCollapsedDetachedButtonsAreNotInvoked()
+    {
+        xaml_controls::StackPanel^ rootPanel = nullptr;
+        xaml_controls::StackPanel^ containerPanel = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_controls::Button^ defaultButton = nullptr;
+        xaml_controls::Button^ cancelButton = nullptr;
+        int defaultClicks = 0;
+        int cancelClicks = 0;
+
+        auto defaultClickReg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+        auto cancelClickReg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+
+        RunOnUIThread([&]()
+        {
+            rootPanel = ref new xaml_controls::StackPanel();
+            containerPanel = ref new xaml_controls::StackPanel();
+            textBox = ref new xaml_controls::TextBox();
+            defaultButton = ref new xaml_controls::Button();
+            defaultButton->Content = L"OK";
+            defaultButton->IsDefault = true;
+            cancelButton = ref new xaml_controls::Button();
+            cancelButton->Content = L"Cancel";
+            cancelButton->IsCancel = true;
+
+            defaultClickReg.Attach(defaultButton, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                defaultClicks++;
+            }));
+            cancelClickReg.Attach(cancelButton, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                cancelClicks++;
+            }));
+
+            containerPanel->Children->Append(defaultButton);
+            containerPanel->Children->Append(cancelButton);
+            rootPanel->Children->Append(textBox);
+            rootPanel->Children->Append(containerPanel);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { textBox->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // 1. Disabled buttons are not invoked and IsDefaulted is false.
+        RunOnUIThread([&]()
+        {
+            defaultButton->IsEnabled = false;
+            cancelButton->IsEnabled = false;
+            VERIFY_IS_FALSE(defaultButton->IsDefaulted);
+        });
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_esc#$u$_esc");
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(0, defaultClicks);
+        VERIFY_ARE_EQUAL(0, cancelClicks);
+
+        // Re-enable -> IsDefaulted becomes true.
+        RunOnUIThread([&]()
+        {
+            defaultButton->IsEnabled = true;
+            cancelButton->IsEnabled = true;
+            VERIFY_IS_TRUE(defaultButton->IsDefaulted);
+        });
+
+        // 2. Collapsed ancestor hides buttons -> IsDefaulted is false, Enter/Escape do not invoke.
+        RunOnUIThread([&]()
+        {
+            containerPanel->Visibility = xaml::Visibility::Collapsed;
+            VERIFY_IS_FALSE(defaultButton->IsDefaulted);
+        });
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_esc#$u$_esc");
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(0, defaultClicks);
+        VERIFY_ARE_EQUAL(0, cancelClicks);
+
+        // Restore visibility -> IsDefaulted becomes true.
+        RunOnUIThread([&]()
+        {
+            containerPanel->Visibility = xaml::Visibility::Visible;
+            VERIFY_IS_TRUE(defaultButton->IsDefaulted);
+        });
+
+        // 3. Detached buttons -> IsDefaulted is false, Enter/Escape do not invoke.
+        RunOnUIThread([&]()
+        {
+            containerPanel->Children->Clear();
+            VERIFY_IS_FALSE(defaultButton->IsDefaulted);
+        });
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_esc#$u$_esc");
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(0, defaultClicks);
+        VERIFY_ARE_EQUAL(0, cancelClicks);
+    }
+
+    void ButtonIntegrationTests::MultipleDefaultAndCancelButtonsAreDeterministic()
+    {
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_controls::Button^ default1 = nullptr;
+        xaml_controls::Button^ default2 = nullptr;
+        xaml_controls::Button^ cancel1 = nullptr;
+        xaml_controls::Button^ cancel2 = nullptr;
+        int default1Clicks = 0;
+        int default2Clicks = 0;
+        int cancel1Clicks = 0;
+        int cancel2Clicks = 0;
+
+        auto d1Reg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+        auto d2Reg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+        auto c1Reg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+        auto c2Reg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            textBox = ref new xaml_controls::TextBox();
+            default1 = ref new xaml_controls::Button();
+            default1->Content = L"Default1";
+            default1->IsDefault = true;
+            default2 = ref new xaml_controls::Button();
+            default2->Content = L"Default2";
+            default2->IsDefault = true;
+            cancel1 = ref new xaml_controls::Button();
+            cancel1->Content = L"Cancel1";
+            cancel1->IsCancel = true;
+            cancel2 = ref new xaml_controls::Button();
+            cancel2->Content = L"Cancel2";
+            cancel2->IsCancel = true;
+
+            d1Reg.Attach(default1, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^) { default1Clicks++; }));
+            d2Reg.Attach(default2, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^) { default2Clicks++; }));
+            c1Reg.Attach(cancel1, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^) { cancel1Clicks++; }));
+            c2Reg.Attach(cancel2, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^) { cancel2Clicks++; }));
+
+            panel->Children->Append(textBox);
+            panel->Children->Append(default1);
+            panel->Children->Append(default2);
+            panel->Children->Append(cancel1);
+            panel->Children->Append(cancel2);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { textBox->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(default1->IsDefaulted);
+            VERIFY_IS_FALSE(default2->IsDefaulted);
+        });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_esc#$u$_esc");
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(1, default1Clicks);
+        VERIFY_ARE_EQUAL(0, default2Clicks);
+        VERIFY_ARE_EQUAL(1, cancel1Clicks);
+        VERIFY_ARE_EQUAL(0, cancel2Clicks);
+
+        // Disabling first promotes second deterministically.
+        RunOnUIThread([&]()
+        {
+            default1->IsEnabled = false;
+            cancel1->IsEnabled = false;
+            VERIFY_IS_FALSE(default1->IsDefaulted);
+            VERIFY_IS_TRUE(default2->IsDefaulted);
+        });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_esc#$u$_esc");
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(1, default1Clicks);
+        VERIFY_ARE_EQUAL(1, default2Clicks);
+        VERIFY_ARE_EQUAL(1, cancel1Clicks);
+        VERIFY_ARE_EQUAL(1, cancel2Clicks);
+    }
+
+    void ButtonIntegrationTests::NestedPopupScopeIsolatesAndRestoresDefaultAndCancel()
+    {
+        xaml_controls::TextBox^ mainTextBox = nullptr;
+        xaml_controls::Button^ mainDefault = nullptr;
+        xaml_controls::Button^ mainCancel = nullptr;
+        xaml_primitives::Popup^ popup = nullptr;
+        xaml_controls::TextBox^ popupTextBox = nullptr;
+        xaml_controls::Button^ popupDefault = nullptr;
+        xaml_controls::Button^ popupCancel = nullptr;
+        int mainDefaultClicks = 0;
+        int mainCancelClicks = 0;
+        int popupDefaultClicks = 0;
+        int popupCancelClicks = 0;
+
+        auto mdReg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+        auto mcReg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+        auto pdReg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+        auto pcReg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+            mainTextBox = ref new xaml_controls::TextBox();
+            mainDefault = ref new xaml_controls::Button();
+            mainDefault->Content = L"MainOK";
+            mainDefault->IsDefault = true;
+            mainCancel = ref new xaml_controls::Button();
+            mainCancel->Content = L"MainCancel";
+            mainCancel->IsCancel = true;
+
+            popup = ref new xaml_primitives::Popup();
+            popup->IsLightDismissEnabled = false;
+            auto popupPanel = ref new xaml_controls::StackPanel();
+            popupTextBox = ref new xaml_controls::TextBox();
+            popupDefault = ref new xaml_controls::Button();
+            popupDefault->Content = L"PopupOK";
+            popupDefault->IsDefault = true;
+            popupCancel = ref new xaml_controls::Button();
+            popupCancel->Content = L"PopupCancel";
+            popupCancel->IsCancel = true;
+            popupPanel->Children->Append(popupTextBox);
+            popupPanel->Children->Append(popupDefault);
+            popupPanel->Children->Append(popupCancel);
+            popup->Child = popupPanel;
+
+            mdReg.Attach(mainDefault, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^) { mainDefaultClicks++; }));
+            mcReg.Attach(mainCancel, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^) { mainCancelClicks++; }));
+            pdReg.Attach(popupDefault, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^) { popupDefaultClicks++; }));
+            pcReg.Attach(popupCancel, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^) { popupCancelClicks++; }));
+
+            root->Children->Append(mainTextBox);
+            root->Children->Append(mainDefault);
+            root->Children->Append(mainCancel);
+            root->Children->Append(popup);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Main scope active before Popup opens.
+        RunOnUIThread([&]() { mainTextBox->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(mainDefault->IsDefaulted);
+            VERIFY_IS_FALSE(popupDefault->IsDefaulted);
+        });
+
+        // Open Popup and focus inside it -> Popup scope takes over, main scope is isolated.
+        RunOnUIThread([&]()
+        {
+            popup->IsOpen = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            popupTextBox->Focus(xaml::FocusState::Keyboard);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(mainDefault->IsDefaulted);
+            VERIFY_IS_TRUE(popupDefault->IsDefaulted);
+        });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_esc#$u$_esc");
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(0, mainDefaultClicks);
+        VERIFY_ARE_EQUAL(0, mainCancelClicks);
+        VERIFY_ARE_EQUAL(1, popupDefaultClicks);
+        VERIFY_ARE_EQUAL(1, popupCancelClicks);
+
+        // Close Popup and restore focus to main window -> main scope restored.
+        RunOnUIThread([&]()
+        {
+            popup->IsOpen = false;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            mainTextBox->Focus(xaml::FocusState::Keyboard);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(mainDefault->IsDefaulted);
+            VERIFY_IS_FALSE(popupDefault->IsDefaulted);
+        });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_esc#$u$_esc");
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(1, mainDefaultClicks);
+        VERIFY_ARE_EQUAL(1, mainCancelClicks);
+        VERIFY_ARE_EQUAL(1, popupDefaultClicks);
+        VERIFY_ARE_EQUAL(1, popupCancelClicks);
+    }
+
+    void ButtonIntegrationTests::ModifierKeysDoNotInvokeDefaultButton()
+    {
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_controls::Button^ defaultButton = nullptr;
+        int defaultClicks = 0;
+
+        auto clickReg = CreateSafeEventRegistration(xaml_controls::Button, Click);
+
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            textBox = ref new xaml_controls::TextBox();
+            defaultButton = ref new xaml_controls::Button();
+            defaultButton->Content = L"OK";
+            defaultButton->IsDefault = true;
+
+            clickReg.Attach(defaultButton, ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                defaultClicks++;
+            }));
+
+            panel->Children->Append(textBox);
+            panel->Children->Append(defaultButton);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { textBox->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl#$d$_enter#$u$_enter#$u$_ctrl");
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(0, defaultClicks);
+
+        // Plain Enter afterwards does invoke the default button.
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(1, defaultClicks);
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Button

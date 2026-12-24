@@ -6070,6 +6070,16 @@
 
                             </VisualStateGroup>
 
+                            <VisualStateGroup x:Name="DefaultStates">
+                                <VisualState x:Name="NotDefaulted" />
+                                <VisualState x:Name="Defaulted">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.BorderBrush" Value="{ThemeResource SystemControlHighlightAccentBrush}" />
+                                        <Setter Target="ContentPresenter.BorderThickness" Value="2" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+
                         </VisualStateManager.VisualStateGroups>
                     </ContentPresenter>
 

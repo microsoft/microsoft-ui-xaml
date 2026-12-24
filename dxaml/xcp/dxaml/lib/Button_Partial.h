@@ -15,8 +15,12 @@ namespace DirectUI
             // It's intentioanlly declared non virtual to avoid cost of vtable slot on UIElement and renamed to avoid confusion with above said function.
             _Check_return_ HRESULT OnProcessKeyboardAcceleratorsImplLocal(_In_ xaml_input::IProcessKeyboardAcceleratorEventArgs* pArgs) ;
             static _Check_return_ HRESULT SuppressFlyoutOpening(_In_ CButton* button);
+            static _Check_return_ HRESULT ProgrammaticClickFromCore(_In_ CButton* button);
 
         protected:
+            // Handle property changes for IsDefault, IsCancel, and IsDefaulted.
+            _Check_return_ HRESULT OnPropertyChanged2(_In_ const PropertyChangedParams& args) override;
+
             // Change to the correct visual state for the button.
             _Check_return_ HRESULT ChangeVisualState(
                 // true to use transitions when updating the visual state, false
@@ -38,5 +42,7 @@ namespace DirectUI
         private:
             // True if we should skip the next attempt to open the flyout.
             bool m_suppressFlyoutOpening{ false };
+            // Tracks whether we transitioned into the Defaulted visual state so normal buttons incur zero VSM overhead.
+            bool m_wasDefaulted{ false };
     };
 }

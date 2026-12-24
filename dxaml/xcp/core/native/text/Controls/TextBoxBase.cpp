@@ -3197,6 +3197,19 @@ bool CTextBoxBase::IsReadOnly() const
 _Check_return_ HRESULT CTextBoxBase::OnAcceptsReturnChanged()
 {
     IFC_RETURN(m_pTextServices->OnTxPropertyBitsChange(TXTBIT_MULTILINE /* mask */, UseMultiLineMode() ? TXTBIT_MULTILINE : 0));
+
+    if (IsActive())
+    {
+        if (auto contentRoot = VisualTree::GetContentRootForElement(this))
+        {
+            if (contentRoot->HasDefaultButtons() &&
+                contentRoot->GetFocusManagerNoRef()->GetFocusedElementNoRef() == this)
+            {
+                IFC_RETURN(contentRoot->UpdateDefaultButtonsIsDefaulted());
+            }
+        }
+    }
+
     return S_OK;
 }
 

@@ -1651,6 +1651,17 @@ CControl::CoerceIsEnabled(_In_ bool fIsEnabled, _In_ bool fCoerceChildren)
 
     IFC_RETURN(CUIElement::CoerceIsEnabled(fIsEnabled, fCoerceChildren));
 
+    if (IsActive())
+    {
+        if (auto contentRoot = VisualTree::GetContentRootForElement(this))
+        {
+            if (contentRoot->HasDefaultButtons())
+            {
+                IFC_RETURN(contentRoot->UpdateDefaultButtonsIsDefaulted());
+            }
+        }
+    }
+
     return S_OK;
 }
 
