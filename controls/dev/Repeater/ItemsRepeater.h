@@ -101,6 +101,8 @@ public:
     // Pinning APIs
     void PinElement(winrt::UIElement const& element);
     void UnpinElement(winrt::UIElement const& element);
+    // The focused child is pinned. The focus events come later than the focus changes, this is for code that cannot wait for them.
+    void UpdateFocusedElement() { m_viewManager.UpdateFocusedElement(); }
 
     void OnPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
 

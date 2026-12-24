@@ -2159,9 +2159,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
 
             // While another item is removed, the selection model still has the old index of the last item, which is past the end of the list then.
+            // The window is so narrow here that the bar fills the whole width before and after that.
+            RunOnUIThread.Execute(() => navView.Width = 120);
+            IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() => navView.MenuItems.RemoveAt(1));
             DrainLowPriorityDispatcherQueue();
-            RunOnUIThread.Execute(() => Verify.IsTrue(navView.SelectedItem == items[7] && IsInBar(bar, items[7]), "Item 7 should stay selected and in the bar after item 1 was removed."));
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(navView.SelectedItem == items[7] && IsInBar(bar, items[7]), "Item 7 should stay selected and in the bar after item 1 was removed.");
+                Verify.IsFalse(IsInBar(bar, items[6]), "Items without room should be in the overflow menu after item 1 was removed.");
+            });
         }
 
         // The same with data items. They have no container while the overflow menu is closed. Numbers are boxed again each time they are read, so
@@ -2435,17 +2442,68 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: the last item, or a child of it, is selected and in the bar. The app removes the first item, and its own CollectionChanged handler
+        // runs a layout. The handler was added before the NavigationView got the list, so the NavigationView does not know about the removal yet.
+        // Expected: that layout does not move items with the old indexes, the last one is past the end of the list. The selection stays in the bar.
+        [TestMethod]
+        public void VerifyCollectionChangedHandlerCanRunLayout()
+        {
+            foreach (bool selectChild in new[] { false, true })
+            {
+                NavigationView navView = null;
+                NavigationViewItem lastItem = null;
+                NavigationViewItem selectedItem = null;
+                bool isLayoutDone = false;
+                var items = new ObservableCollection<object>(Enumerable.Range(0, 7).Select(i => $"Item {i}"));
+                RunOnUIThread.Execute(() =>
+                {
+                    var child = new NavigationViewItem { Content = "Child" };
+                    lastItem = new NavigationViewItem { Content = "Last" };
+                    lastItem.MenuItems.Add(child);
+                    items.Add(lastItem);
+                    selectedItem = selectChild ? child : lastItem;
+                });
+                items.CollectionChanged += (_, _) =>
+                {
+                    navView.InvalidateMeasure();
+                    navView.UpdateLayout();
+                    isLayoutDone = true;
+                };
+                (navView, var bar, _) = SetupTopNavigationViewWithOverflow(items);
+
+                RunOnUIThread.Execute(() => navView.SelectedItem = selectedItem);
+                DrainLowPriorityDispatcherQueue();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(IsInBar(bar, lastItem), $"Precondition: the last item moved into the bar (child: {selectChild}).");
+                    Verify.IsTrue(lastItem.IsChildSelected || !selectChild, "Precondition: the child is known to be selected.");
+                    Verify.IsNull(navView.ContainerFromMenuItem(items[6]), "Precondition: the item before the last one is in the overflow menu.");
+                    items.RemoveAt(0);
+                });
+                DrainLowPriorityDispatcherQueue();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(isLayoutDone, $"The layout in the handler should not fail (child: {selectChild}).");
+                    Verify.AreSame(selectedItem, navView.SelectedItem, $"The selected item (child: {selectChild}).");
+                    Verify.IsTrue(IsInBar(bar, lastItem), $"The last item should stay in the bar (child: {selectChild}).");
+                });
+            }
+        }
+
         // Scenario: the last item of the bar or the overflow button has the focus, and the app selects the only item in the overflow menu, for
         // example for Back. The last item of the bar has to leave, and the menu is empty for a moment.
         // Expected: the selected item stays selected and nothing is invoked, also when the selection follows the focus. The overflow button has
-        // the focus then, because the item that had it is in its menu now.
+        // the focus then, because the item that had it is in its menu now. If the app focused a box on its page in the same step, the box keeps it.
         [TestMethod]
         public void VerifySelectingOverflowItemInCodeDoesNotFocusAnotherItem()
         {
-            foreach (bool focusLastItem in new[] { true, false })
+            foreach (string scenario in new[] { "last item", "overflow button", "last item, then a box" })
             {
                 var (navView, bar, overflowButton) = SetupTopNavigationViewWithOverflow();
                 NavigationViewItem lastItem = null;
+                Control expectedFocusedElement = overflowButton;
                 var invokedItems = new List<object>();
                 RunOnUIThread.Execute(() =>
                 {
@@ -2456,11 +2514,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Content.UpdateLayout();
                     }
                     Verify.AreEqual(1, items.Count(item => !IsInBar(bar, item)), "Precondition: one item is in the overflow menu.");
+                    navView.Content = new TextBox();
                     navView.SelectionFollowsFocus = NavigationViewSelectionFollowsFocus.Enabled;
                     navView.ItemInvoked += (_, args) => invokedItems.Add(args.InvokedItem);
                     lastItem = items.Last(item => IsInBar(bar, item));
                     navView.SelectedItem = lastItem;
-                    Verify.IsTrue((focusLastItem ? (Control)lastItem : overflowButton).Focus(FocusState.Keyboard), $"Precondition: the focus was set (focusLastItem={focusLastItem}).");
+                    Verify.IsTrue((scenario == "overflow button" ? overflowButton : (Control)lastItem).Focus(FocusState.Keyboard), $"Precondition: the focus was set ({scenario}).");
                 });
                 IdleSynchronizer.Wait();
 
@@ -2468,15 +2527,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     invokedItems.Clear();
                     navView.SelectedItem = navView.MenuItems[7];
+                    if (scenario == "last item, then a box")
+                    {
+                        expectedFocusedElement = (TextBox)navView.Content;
+                        Verify.IsTrue(expectedFocusedElement.Focus(FocusState.Programmatic), "Precondition: the box got the focus.");
+                        Content.UpdateLayout();
+                        Verify.IsFalse(IsInBar(bar, lastItem), "Precondition: the last item leaves before the events for this focus change come.");
+                    }
                 });
                 DrainLowPriorityDispatcherQueue();
 
                 RunOnUIThread.Execute(() =>
                 {
-                    Verify.IsFalse(IsInBar(bar, lastItem), $"Precondition: the last item had to leave the bar (focusLastItem={focusLastItem}).");
-                    Verify.AreSame(navView.MenuItems[7], navView.SelectedItem, $"The item that the app selected should stay selected (focusLastItem={focusLastItem}).");
-                    Verify.AreEqual("", string.Join(", ", invokedItems), $"No item should be invoked (focusLastItem={focusLastItem}).");
-                    Verify.AreSame(overflowButton, Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(navView.XamlRoot), $"The overflow button should have the focus (focusLastItem={focusLastItem}).");
+                    Verify.IsFalse(IsInBar(bar, lastItem), $"Precondition: the last item had to leave the bar ({scenario}).");
+                    Verify.AreSame(navView.MenuItems[7], navView.SelectedItem, $"The item that the app selected should stay selected ({scenario}).");
+                    Verify.AreEqual("", string.Join(", ", invokedItems), $"No item should be invoked ({scenario}).");
+                    Verify.AreSame(expectedFocusedElement, Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(navView.XamlRoot), $"The element that has the focus ({scenario}).");
                 });
             }
         }

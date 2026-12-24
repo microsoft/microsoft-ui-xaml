@@ -2852,11 +2852,14 @@ void NavigationView::ChangeSelection(const winrt::IInspectable& prevItem, const 
         }
     }
 
-    if (m_lastSelectedItemPendingAnimationInTopNav || IsSelectedItemInClosedOverflowMenu())
+    // The next layout moves an item in the overflow menu into the bar, and the indicator is shown after that, as for a click in the menu.
+    auto const itemPendingAnimation = m_lastSelectedItemPendingAnimationInTopNav || IsSelectedItemInClosedOverflowMenu() ? GetSelectedTopLevelItem() : nullptr;
+    // Looking for the item calls into the items source (GetAt/IndexOf), which can start a new selection.
+    if (selectionOwnershipLost())
     {
-        // The next layout moves the item into the bar, and the indicator is shown after that, as for a click in the menu.
-        m_lastSelectedItemPendingAnimationInTopNav.set(GetSelectedTopLevelItem());
+        return;
     }
+    m_lastSelectedItemPendingAnimationInTopNav.set(itemPendingAnimation);
 
     // If this item has an associated container, we'll raise the SelectionChanged event on it immediately.
     if (auto const nvi = NavigationViewItemOrSettingsContentFromData(nextItem))
@@ -3689,11 +3692,12 @@ void NavigationView::KeyboardFocusLastItemFromItem(const winrt::NavigationViewIt
 
 void NavigationView::OnRepeaterGettingFocus(const winrt::IInspectable& sender, const winrt::GettingFocusEventArgs& args)
 {
-    if (m_isMovingSelectedOverflowItem && sender == m_topNavRepeater.get())
+    auto const overflowButton = m_topNavOverflowButton.get();
+    if (m_isMovingSelectedOverflowItem && overflowButton && sender == m_topNavRepeater.get())
     {
         // The focused item leaves the bar to make room for the selected one, and the repeater gives the focus to another item. That one would
         // be selected if the selection follows the focus. So focus the button of the menu, where the focused item is now.
-        args.TrySetNewFocusedElement(m_topNavOverflowButton.get());
+        args.TrySetNewFocusedElement(overflowButton);
     }
     // Tab or Shift+Tab: focus entering a root repeater from outside goes to the selected item if it is in that repeater,
     // and focus moving within the same root repeater leaves it, whether or not an item is selected.
@@ -4061,6 +4065,8 @@ void NavigationView::OnTopNavDataSourceChanged(winrt::NotifyCollectionChangedEve
     if (m_topNavigationMode != TopNavigationViewLayoutState::Uninitialized)
     {
         m_topDataProvider.MoveAllItemsToPrimaryList();
+        // If the bar already filled the whole width, its size does not change now, and nothing else would ask for a layout.
+        InvalidateTopNavPrimaryLayout();
     }
 }
 
@@ -4440,7 +4446,11 @@ void NavigationView::MoveSelectedOverflowItem()
         m_shouldIgnoreNextSelectionChange = true;
         UpdateSelectionModelSelection(IndexPath::CreateFromIndices(std::vector<int>{ c_mainMenuBlockIndex, GetSelectedItemIndex() }));
     }
-    SelectOverflowItem(SelectedItem(), m_selectionModel.SelectedIndex());
+    // An app callback can clear the selection during the update.
+    if (auto const selectedIndex = m_selectionModel.SelectedIndex())
+    {
+        SelectOverflowItem(SelectedItem(), selectedIndex);
+    }
 }
 
 void NavigationView::HandleTopNavigationMeasureOverride(winrt::Size const& availableSize)
@@ -4452,6 +4462,9 @@ void NavigationView::HandleTopNavigationMeasureOverride(winrt::Size const& avail
     m_isMovingSelectedOverflowItem = IsSelectedItemInClosedOverflowMenu();
     if (m_isMovingSelectedOverflowItem)
     {
+        // The app can have focused something else since it selected the item, for example a box on its page. The bar gets that event after the
+        // layout, and until then it would take the focus away again when its item leaves.
+        winrt::get_self<ItemsRepeater>(m_topNavRepeater.get())->UpdateFocusedElement();
         MoveSelectedOverflowItem();
         if (!HasTopNavigationViewItemNotInPrimaryList())
         {
@@ -4882,7 +4895,7 @@ winrt::IInspectable NavigationView::GetSelectedTopLevelItem()
         {
             return nullptr;
         }
-        if (selectedIndex.GetAt(1) < m_topDataProvider.Size())
+        if (selectedIndex.GetAt(1) < m_topDataProvider.Size() && m_topDataProvider.IsUpToDate())
         {
             return m_topDataProvider.GetAt(selectedIndex.GetAt(1));
         }
@@ -4892,7 +4905,7 @@ winrt::IInspectable NavigationView::GetSelectedTopLevelItem()
 
 bool NavigationView::IsSelectedItemInOverflowMenu()
 {
-    return IsTopNavigationView() && IsTopPrimaryListVisible() && HasTopNavigationViewItemNotInPrimaryList() &&
+    return IsTopNavigationView() && IsTopPrimaryListVisible() && HasTopNavigationViewItemNotInPrimaryList() && m_topDataProvider.IsUpToDate() &&
         m_topDataProvider.IndexOf(GetSelectedTopLevelItem(), NavigationViewSplitVectorID::OverflowList) != s_itemNotFound;
 }
 

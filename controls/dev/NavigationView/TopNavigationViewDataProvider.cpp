@@ -7,6 +7,7 @@
 #include "SplitDataSourceBase.h"
 #include "TopNavigationViewDataProvider.h"
 #include "NavigationViewItem.h"
+#include "ItemsSourceView.h"
 
 TopNavigationViewDataProvider::TopNavigationViewDataProvider(const ITrackerHandleManager* m_owner)
     :SplitDataSourceT()
@@ -89,6 +90,14 @@ int TopNavigationViewDataProvider::Size()
         return static_cast<int>(dataSource.Count());
     }
     return 0;
+}
+
+// Returns false if the app's list has another size than the lists here. This happens while a change is handed out and we have not heard of it yet,
+// for example if a CollectionChanged handler of the app runs a layout. The indexes of the two do not match then.
+bool TopNavigationViewDataProvider::IsUpToDate()
+{
+    auto const dataSource = m_dataSource.get();
+    return !dataSource || winrt::get_self<ItemsSourceView>(dataSource)->GetSizeCore() == RawDataSize();
 }
 
 NavigationViewSplitVectorID TopNavigationViewDataProvider::DefaultVectorIDOnInsert()

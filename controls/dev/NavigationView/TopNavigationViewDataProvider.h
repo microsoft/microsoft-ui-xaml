@@ -35,6 +35,7 @@ public:
     int IndexOf(const winrt::IInspectable& value) override;
     winrt::IInspectable GetAt(int index) override;
     int Size() override;
+    bool IsUpToDate();
     NavigationViewSplitVectorID DefaultVectorIDOnInsert() override;
     float DefaultAttachedData() override;
 
