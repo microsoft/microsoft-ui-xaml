@@ -10,6 +10,7 @@ namespace DirectUI
 {
     class ContentDialogButtonClickDeferral;
     class ContentDialogClosingDeferral;
+    class ContentDialogMetadata;
 
     extern __declspec(selectany) const WCHAR ContentDialogShowAsyncOperationName[] = L"Windows.Foundation.IAsyncOperation`1<Microsoft.UI.Xaml.Controls.ContentDialogResult> Microsoft.UI.Xaml.Controls.ContentDialog.ShowAsync";
 
@@ -247,6 +248,11 @@ namespace DirectUI
         _Check_return_ HRESULT SetPopupAutomationProperties();
 
         _Check_return_ HRESULT SetInitialFocusElement();
+        _Check_return_ HRESULT FocusFirstElementInDialog();
+
+        _Check_return_ HRESULT HandOffFocusToStackedDialogs(
+            _In_ ContentDialogMetadata* metadata,
+            _Out_ bool* shouldRestoreFocus);
 
         _Check_return_ HRESULT ExecuteCloseAction();
 

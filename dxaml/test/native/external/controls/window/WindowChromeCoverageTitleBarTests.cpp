@@ -194,6 +194,62 @@ namespace
         }
     }
 
+    // Creates a desktop Window whose content extends into the title bar, with a 32px custom title bar above a body.
+    void CreateTitleBarWindow(
+        ScopedDesktopWindow& window,
+        xaml_controls::Grid^& root,
+        xaml_controls::Border^& titleBar,
+        Microsoft::UI::Input::InputNonClientPointerSource^& nonClientSource,
+        HWND& hwnd)
+    {
+        bool ready = false;
+        RunOnUIThread([&]()
+        {
+            window.Create();
+            hwnd = GetWindowHandle(window.get());
+
+            root = ref new xaml_controls::Grid();
+            auto titleRow = ref new xaml_controls::RowDefinition();
+            titleRow->Height = xaml::GridLengthHelper::FromPixels(32);
+            auto bodyRow = ref new xaml_controls::RowDefinition();
+            bodyRow->Height = xaml::GridLengthHelper::FromValueAndType(1, xaml::GridUnitType::Star);
+            root->RowDefinitions->Append(titleRow);
+            root->RowDefinitions->Append(bodyRow);
+
+            titleBar = ref new xaml_controls::Border();
+            titleBar->Height = 32;
+            titleBar->VerticalAlignment = xaml::VerticalAlignment::Top;
+            titleBar->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::SteelBlue);
+            xaml_controls::Grid::SetRow(titleBar, 0);
+            root->Children->Append(titleBar);
+
+            auto body = ref new xaml_controls::Button();
+            body->Content = L"Body";
+            xaml_controls::Grid::SetRow(body, 1);
+            root->Children->Append(body);
+
+            try
+            {
+                window->Content = root;
+                window->ExtendsContentIntoTitleBar = true;
+                window->SetTitleBar(titleBar);
+                nonClientSource = Microsoft::UI::Input::InputNonClientPointerSource::GetForWindowId(window->AppWindow->Id);
+                window->Activate();
+            }
+            catch (Platform::Exception^ e)
+            {
+                LOG_OUTPUT(L"Setting up the custom title bar Window failed: 0x%08X", e->HResult);
+                return;
+            }
+
+            VERIFY_IS_NOT_NULL(nonClientSource);
+            VERIFY_IS_TRUE(window->ExtendsContentIntoTitleBar);
+            VERIFY_IS_TRUE(window->AppWindow->TitleBar->ExtendsContentIntoTitleBar);
+            ready = nonClientSource != nullptr;
+        });
+        VERIFY_IS_TRUE(ready);
+    }
+
     // Gets the private WindowChrome activation factory. The class is not in the public metadata, but WinRT activation
     // knows it from the Microsoft.UI.Xaml.dll registration.
     HRESULT GetWindowChromeFactory(wrl::ComPtr<abi_xaml::IWindowChromeFactory>& factory)
@@ -288,52 +344,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         });
 
-        bool ready = false;
-        RunOnUIThread([&]()
-        {
-            window.Create();
-            hwnd = GetWindowHandle(window.get());
-
-            root = ref new xaml_controls::Grid();
-            auto titleRow = ref new xaml_controls::RowDefinition();
-            titleRow->Height = xaml::GridLengthHelper::FromPixels(32);
-            auto bodyRow = ref new xaml_controls::RowDefinition();
-            bodyRow->Height = xaml::GridLengthHelper::FromValueAndType(1, xaml::GridUnitType::Star);
-            root->RowDefinitions->Append(titleRow);
-            root->RowDefinitions->Append(bodyRow);
-
-            titleBar = ref new xaml_controls::Border();
-            titleBar->Height = 32;
-            titleBar->VerticalAlignment = xaml::VerticalAlignment::Top;
-            titleBar->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::SteelBlue);
-            xaml_controls::Grid::SetRow(titleBar, 0);
-            root->Children->Append(titleBar);
-
-            auto body = ref new xaml_controls::Button();
-            body->Content = L"Body";
-            xaml_controls::Grid::SetRow(body, 1);
-            root->Children->Append(body);
-
-            try
-            {
-                window->Content = root;
-                window->ExtendsContentIntoTitleBar = true;
-                window->SetTitleBar(titleBar);
-                nonClientSource = Microsoft::UI::Input::InputNonClientPointerSource::GetForWindowId(window->AppWindow->Id);
-                window->Activate();
-            }
-            catch (Platform::Exception^ e)
-            {
-                LOG_OUTPUT(L"Setting up the custom title bar Window failed: 0x%08X", e->HResult);
-                return;
-            }
-
-            VERIFY_IS_NOT_NULL(nonClientSource);
-            VERIFY_IS_TRUE(window->ExtendsContentIntoTitleBar);
-            VERIFY_IS_TRUE(window->AppWindow->TitleBar->ExtendsContentIntoTitleBar);
-            ready = nonClientSource != nullptr;
-        });
-        VERIFY_IS_TRUE(ready);
+        CreateTitleBarWindow(window, root, titleBar, nonClientSource, hwnd);
 
         LOG_OUTPUT(L"Once laid out, the title bar element is registered as a caption (drag) region.");
         CaptionSnapshot before;
@@ -456,6 +467,122 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifySameRegions(otherRegionsBefore, after.OtherRegions(), L"Other caption regions are untouched after the dialog closes");
             RunOnUIThread([&]() { VERIFY_IS_TRUE(window->ExtendsContentIntoTitleBar); });
         }
+    }
+
+    void WindowChromeCoverageTitleBarTests::StackedContentDialogsKeepCustomTitleBarDragRegionWithdrawn()
+    {
+        TestCleanupWrapper cleanup;
+
+        if (!TestServices::WindowHelper->IsFocusedWindow)
+        {
+            TestServices::WindowHelper->RestoreForegroundWindow();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+        auto restoreForeground = wil::scope_exit([]() { RestoreHostForegroundNoThrow(); });
+
+        ScopedDesktopWindow window;
+        xaml_controls::Grid^ root = nullptr;
+        xaml_controls::Border^ titleBar = nullptr;
+        Microsoft::UI::Input::InputNonClientPointerSource^ nonClientSource = nullptr;
+        HWND hwnd = nullptr;
+
+        struct ShownDialog
+        {
+            xaml_controls::ContentDialog^ dialog = nullptr;
+            wf::IAsyncOperation<xaml_controls::ContentDialogResult>^ operation = nullptr;
+            std::shared_ptr<Event> openedEvent = std::make_shared<Event>();
+            std::shared_ptr<Event> closedEvent = std::make_shared<Event>();
+        };
+        ShownDialog lower;
+        ShownDialog upper;
+        auto lowerOpenedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+        auto lowerClosedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+        auto upperOpenedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+        auto upperClosedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+
+        auto teardown = wil::scope_exit([&]()
+        {
+            for (auto entry : { &upper, &lower })
+            {
+                if (entry->operation != nullptr && !entry->closedEvent->HasFired())
+                {
+                    HideDialogAndWaitNoThrow(entry->dialog, entry->closedEvent);
+                }
+            }
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    lower = ShownDialog();
+                    upper = ShownDialog();
+                    nonClientSource = nullptr;
+                    titleBar = nullptr;
+                    root = nullptr;
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Releasing the title bar test objects on the UI thread failed.");
+            }
+        });
+
+        CreateTitleBarWindow(window, root, titleBar, nonClientSource, hwnd);
+
+        CaptionSnapshot snapshot;
+        VERIFY_IS_TRUE(PollUntilOnUIThread([&]()
+        {
+            snapshot = ReadCaptionSnapshot(nonClientSource, titleBar, hwnd);
+            return root->XamlRoot != nullptr && snapshot.TitleBarMatches().size() == 1;
+        }, L"the title bar caption region to be registered"));
+
+        RunOnUIThread([&]()
+        {
+            for (auto entry : { &lower, &upper })
+            {
+                entry->dialog = ref new xaml_controls::ContentDialog();
+                entry->dialog->Title = entry == &lower ? L"Lower" : L"Upper";
+                entry->dialog->CloseButtonText = L"Close";
+                entry->dialog->XamlRoot = root->XamlRoot;
+            }
+        });
+        lowerOpenedRegistration.Attach(lower.dialog, [ev = lower.openedEvent]() { ev->Set(); });
+        lowerClosedRegistration.Attach(lower.dialog, [ev = lower.closedEvent]() { ev->Set(); });
+        upperOpenedRegistration.Attach(upper.dialog, [ev = upper.openedEvent]() { ev->Set(); });
+        upperClosedRegistration.Attach(upper.dialog, [ev = upper.closedEvent]() { ev->Set(); });
+
+        LOG_OUTPUT(L"Show two dialogs, one on top of the other.");
+        for (auto entry : { &lower, &upper })
+        {
+            RunOnUIThread([&]() { entry->operation = entry->dialog->ShowAsync(); });
+            VERIFY_IS_TRUE(entry->openedEvent->WaitForNoThrow(c_dialogEventTimeout), L"The ContentDialog raised Opened");
+        }
+        VERIFY_IS_TRUE(PollUntilOnUIThread([&]()
+        {
+            snapshot = ReadCaptionSnapshot(nonClientSource, titleBar, hwnd);
+            return snapshot.TitleBarMatches().empty();
+        }, L"the title bar caption region to be withdrawn"));
+
+        LOG_OUTPUT(L"Closing the lower dialog leaves the title bar withdrawn: the upper dialog still covers the window.");
+        RunOnUIThread([&]() { lower.dialog->Hide(); });
+        VERIFY_IS_TRUE(lower.closedEvent->WaitForNoThrow(c_dialogEventTimeout), L"The lower ContentDialog raised Closed");
+        VERIFY_IS_TRUE(PollUntilOnUIThread([&]() { return lower.operation->Status == wf::AsyncStatus::Completed; }, L"the lower ShowAsync operation to complete"));
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            snapshot = ReadCaptionSnapshot(nonClientSource, titleBar, hwnd);
+            snapshot.Log(L"After the lower dialog closed");
+            VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(snapshot.TitleBarMatches().size()), L"No caption region covers the title bar while the upper dialog is open");
+            VERIFY_ARE_EQUAL(wf::AsyncStatus::Started, upper.operation->Status);
+        });
+
+        LOG_OUTPUT(L"Closing the upper dialog makes the title bar a drag region again.");
+        RunOnUIThread([&]() { upper.dialog->Hide(); });
+        VERIFY_IS_TRUE(upper.closedEvent->WaitForNoThrow(c_dialogEventTimeout), L"The upper ContentDialog raised Closed");
+        VERIFY_IS_TRUE(PollUntilOnUIThread([&]()
+        {
+            snapshot = ReadCaptionSnapshot(nonClientSource, titleBar, hwnd);
+            return snapshot.TitleBarMatches().size() == 1;
+        }, L"the title bar caption region to be restored"));
     }
 
     void WindowChromeCoverageTitleBarTests::WindowChromeFactoryCreatesDetachedChromeForWindow()

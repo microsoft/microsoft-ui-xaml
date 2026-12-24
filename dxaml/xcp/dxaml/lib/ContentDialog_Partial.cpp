@@ -583,6 +583,8 @@ ContentDialog::HideAfterDeferralWorker(bool isCanceled, xaml_controls::ContentDi
     {
         // Since we are hiding the dialog, we know the root existed when we showed it.  So if it is not there
         // now, we are shutting down.
+        bool shouldRestoreFocus = true;
+        ctl::ComPtr<ContentDialog> topRemainingPopupDialog;
         if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this, false /* createIfNotExist */))
         {
             ctl::ComPtr<ContentDialogMetadata> metadata;
@@ -592,7 +594,18 @@ ContentDialog::HideAfterDeferralWorker(bool isCanceled, xaml_controls::ContentDi
             IFC_RETURN(metadata->IsOpen(this, &isOpen));
             ASSERT(isOpen);
 #endif
+            IFC_RETURN(HandOffFocusToStackedDialogs(metadata.Get(), &shouldRestoreFocus));
             IFC_RETURN(metadata->RemoveOpenDialog(this));
+
+            IFC_RETURN(metadata->ForEachOpenDialog([&](xaml_controls::IContentDialog* openDialog, bool& /*stopIterating*/)
+            {
+                auto openDialogNoRef = static_cast<ContentDialog*>(openDialog);
+                if (openDialogNoRef->m_placementMode != PlacementMode::InPlace)
+                {
+                    topRemainingPopupDialog = openDialogNoRef;
+                }
+                return S_OK;
+            }));
         }
 
 
@@ -603,17 +616,25 @@ ContentDialog::HideAfterDeferralWorker(bool isCanceled, xaml_controls::ContentDi
         // do this before the Popup is closed and destroyed, because otherwise, the FocusManager
         // would try to set focus to the first focusable element of the page on Desktop, before
         // getting to this point.
-        if (m_spFocusedElementBeforeContentDialogShows)
+        // Without a saved element, this dialog closed before it took focus, and has none to give back.
+        if (shouldRestoreFocus && m_spFocusedElementBeforeContentDialogShows)
         {
+            BOOLEAN isFocusSuccessful = FALSE;
             auto dependencyObject = m_spFocusedElementBeforeContentDialogShows.AsOrNull<DependencyObject>();
             if (dependencyObject)
             {
-                BOOLEAN isFocusSuccessful = FALSE;
                 IFC_RETURN(DependencyObject::SetFocusedElement(
                     dependencyObject.Get(),
                     xaml::FocusState_Programmatic,
                     FALSE /*animateIfBringIntoView*/,
                     &isFocusSuccessful));
+            }
+
+            // The element can be gone, for example in a flyout that the app closed. Don't let focus fall
+            // behind a popup dialog that is still open.
+            if (topRemainingPopupDialog && (!isFocusSuccessful || !dependencyObject->GetHandle()->IsActive()))
+            {
+                IFC_RETURN(topRemainingPopupDialog->FocusFirstElementInDialog());
             }
         }
 
@@ -750,19 +771,20 @@ ContentDialog::ShowAsyncWithPlacementImpl(
 
     // See if there is already an open dialog and return an error if that is the case.
     // For InPlace dialogs, multiple can be shown at the same time, provided that they
-    // are each under different parents.
+    // are each under different parents. Popup dialogs stack: each one opens on top of
+    // the popup dialogs that are already open.
     {
-        ctl::ComPtr<xaml::IDependencyObject> parent;
+        bool hasOpenDialog = false;
         if (m_placementMode == PlacementMode::InPlace)
         {
+            ctl::ComPtr<xaml::IDependencyObject> parent;
             IFC_RETURN(get_Parent(&parent));
 
             // A dialog can only be shown InPlace if it is in the live tree, so it should have a parent.
             ASSERT(parent);
-        }
 
-        bool hasOpenDialog = false;
-        IFC_RETURN(metadata->HasOpenDialog(parent.Get(), &hasOpenDialog));
+            IFC_RETURN(metadata->HasOpenDialog(parent.Get(), &hasOpenDialog));
+        }
 
         if (m_tpCurrentAsyncOperation || hasOpenDialog)
         {
@@ -1560,7 +1582,21 @@ _Check_return_ HRESULT ContentDialog::OnFinishedClosing()
         m_popupChildUnloadedEventSource = nullptr;
 
         IFC_RETURN(m_tpSmokeLayerPopup->put_IsOpen(FALSE));
-        UpdateCanDragStatusWindowChrome(true); //re-enable dragging in custom titlebar
+
+        // Another popup dialog can still be open, or have opened while this one played its closing
+        // transition. Its smoke layer still covers the window, so leave dragging disabled for it.
+        bool hasOpenDialog = false;
+        if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this, false /* createIfNotExist */))
+        {
+            ctl::ComPtr<ContentDialogMetadata> metadata;
+            IFC_RETURN(xamlRoot->GetContentDialogMetadata(&metadata));
+            IFC_RETURN(metadata->HasOpenDialog(nullptr, &hasOpenDialog));
+        }
+
+        if (!hasOpenDialog)
+        {
+            UpdateCanDragStatusWindowChrome(true); //re-enable dragging in custom titlebar
+        }
 
         // Break circular reference with ContentDialog.
         IFC_RETURN(m_tpPopup->put_Child(nullptr));
@@ -2131,10 +2167,55 @@ ContentDialog::SetPopupAutomationProperties()
     return S_OK;
 }
 
+// Called while a dialog closes, before it leaves the open-dialog list. A popup dialog shown after this
+// one covers it and owns focus, wherever that focus is (it can be in a flyout opened from that dialog),
+// so leave focus alone then. A dialog shown over this one may have saved an element inside this one as
+// the place to return focus to; that element is going away, so give it this dialog's own saved element.
+_Check_return_ HRESULT ContentDialog::HandOffFocusToStackedDialogs(
+    _In_ ContentDialogMetadata* metadata,
+    _Out_ bool* shouldRestoreFocus)
+{
+    *shouldRestoreFocus = true;
+
+    // The element that holds everything this dialog shows.
+    ctl::ComPtr<IUIElement> shownRoot = this;
+    if (m_placementMode != PlacementMode::InPlace)
+    {
+        IFC_RETURN(m_tpPopup->get_Child(&shownRoot));
+    }
+
+    bool isPastThisDialog = false;
+
+    IFC_RETURN(metadata->ForEachOpenDialog([&](xaml_controls::IContentDialog* openDialog, bool& /*stopIterating*/)
+    {
+        auto otherDialog = static_cast<ContentDialog*>(openDialog);
+        if (otherDialog == this)
+        {
+            isPastThisDialog = true;
+            return S_OK;
+        }
+
+        if (isPastThisDialog && otherDialog->m_placementMode != PlacementMode::InPlace)
+        {
+            *shouldRestoreFocus = false;
+        }
+
+        // Ask the core elements: DependencyObject::IsAncestorOf only walks the live tree, and a dialog whose popup
+        // closed without Hide() has already left it.
+        auto otherRestoreTarget = otherDialog->m_spFocusedElementBeforeContentDialogShows.AsOrNull<DependencyObject>();
+        if (shownRoot && otherRestoreTarget && shownRoot.Cast<UIElement>()->GetHandle()->IsAncestorOf(otherRestoreTarget->GetHandle()))
+        {
+            otherDialog->m_spFocusedElementBeforeContentDialogShows = m_spFocusedElementBeforeContentDialogShows;
+        }
+
+        return S_OK;
+    }));
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT ContentDialog::SetInitialFocusElement()
 {
-    BOOLEAN wasFocusSet = FALSE;
-
     // Save the focused element in order to give focus back to that once the ContentDialog dismisses.
     ctl::ComPtr<DependencyObject> previouslyFocusedObject;
     IFC_RETURN(GetFocusedElement(&previouslyFocusedObject));
@@ -2143,6 +2224,13 @@ _Check_return_ HRESULT ContentDialog::SetInitialFocusElement()
     {
         IFC_RETURN(previouslyFocusedObject.AsWeak(&m_spFocusedElementBeforeContentDialogShows));
     }
+
+    return FocusFirstElementInDialog();
+}
+
+_Check_return_ HRESULT ContentDialog::FocusFirstElementInDialog()
+{
+    BOOLEAN wasFocusSet = FALSE;
 
     // Try to set focus to the first focusable element in the content area.
     if (m_tpContentPart)
