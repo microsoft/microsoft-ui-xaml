@@ -844,16 +844,26 @@ winrt::Size ScrollPresenter::ArrangeOverride(winrt::Size const& finalSize)
 
         // Take into account the actual resulting rendering size, in case it's larger than the desired size.
         // But the extent must not exceed the size explicitly set on the content, if any.
-        newUnzoomedExtentWidth = std::max(
-            newUnzoomedExtentWidth,
-            std::max(0.0, content.RenderSize().Width + contentMargin.Left + contentMargin.Right));
+        // With layout rounding, the desired size is rounded with its margins included, while the margins added to the rendering
+        // size below are not rounded. The resulting difference of up to half a physical pixel must not grow the extent, as it would
+        // incorrectly make the content scrollable and could cause layout cycles when the scroll controllers affect the layout.
+        constexpr double c_floatingPointTolerance{ 0.001 };
+        const double layoutRoundingTolerance = m_layoutRoundFactor > 0.0 ? 0.5 / m_layoutRoundFactor + c_floatingPointTolerance : 0.0;
+        const double unzoomedRenderWidth = std::max(0.0, content.RenderSize().Width + contentMargin.Left + contentMargin.Right);
+        const double unzoomedRenderHeight = std::max(0.0, content.RenderSize().Height + contentMargin.Top + contentMargin.Bottom);
+
+        if (unzoomedRenderWidth > newUnzoomedExtentWidth + layoutRoundingTolerance)
+        {
+            newUnzoomedExtentWidth = unzoomedRenderWidth;
+        }
         newUnzoomedExtentWidth = std::min(
             newUnzoomedExtentWidth,
             maxUnzoomedExtentWidth);
 
-        newUnzoomedExtentHeight = std::max(
-            newUnzoomedExtentHeight,
-            std::max(0.0, content.RenderSize().Height + contentMargin.Top + contentMargin.Bottom));
+        if (unzoomedRenderHeight > newUnzoomedExtentHeight + layoutRoundingTolerance)
+        {
+            newUnzoomedExtentHeight = unzoomedRenderHeight;
+        }
         newUnzoomedExtentHeight = std::min(
             newUnzoomedExtentHeight,
             maxUnzoomedExtentHeight);

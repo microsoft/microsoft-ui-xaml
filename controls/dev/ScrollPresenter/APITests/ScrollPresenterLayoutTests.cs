@@ -90,6 +90,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Sets ScrollPresenter.Content.Margin to fractions of a physical pixel and verifies that layout rounding does not make the content scrollable.")]
+        public void FractionalPixelMarginDoesNotMakeContentScrollable()
+        {
+            ScrollPresenter scrollPresenter = null;
+            Border content = null;
+            AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                content = new Border();
+                scrollPresenter = new ScrollPresenter()
+                {
+                    Content = content,
+                    ContentOrientation = ScrollingContentOrientation.Both,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                scrollPresenter.Loaded += (sender, args) => scrollPresenterLoadedEvent.Set();
+
+                Grid root = new Grid();
+                root.Children.Add(scrollPresenter);
+                Content = root;
+            });
+
+            WaitForEvent("Waiting for Loaded event", scrollPresenterLoadedEvent);
+
+            RunOnUIThread.Execute(() =>
+            {
+                double pixel = 1.0 / scrollPresenter.XamlRoot.RasterizationScale;
+
+                content.Width = 60.0 * pixel;
+                content.Height = 40.0 * pixel;
+
+                foreach (double marginInPixels in new double[] { 0.25, 0.4, 0.5, 1.25, 1.5, -0.5, -0.75, -1.5 })
+                {
+                    content.Margin = new Thickness(marginInPixels * pixel, marginInPixels * pixel, 0.0, 0.0);
+                    scrollPresenter.UpdateLayout();
+
+                    Log.Comment($"Margin in pixels={marginInPixels}, Extent={scrollPresenter.ExtentWidth}x{scrollPresenter.ExtentHeight}, Viewport={scrollPresenter.ViewportWidth}x{scrollPresenter.ViewportHeight}");
+                    Verify.IsLessThan(scrollPresenter.ScrollableWidth, 0.0001);
+                    Verify.IsLessThan(scrollPresenter.ScrollableHeight, 0.0001);
+                }
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Sets ScrollPresenter.Content.Padding and verifies InteractionTracker.MaxPosition.")]
         public void BasicPadding()
         {
