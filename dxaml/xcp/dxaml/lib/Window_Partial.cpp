@@ -77,6 +77,134 @@ _Check_return_ HRESULT WindowFactory::get_CurrentImpl(_Outptr_result_maybenull_ 
     RRETURN(spRetVal.CopyTo(pValue));
 }
 
+namespace
+{
+    // Resolves the VisualTree for a live DependencyObject without returning stale cached
+    // VisualTree pointers on detached elements. When the element is not yet active (for example,
+    // right after Window.Content = root before WindowChrome applies its template), walks up
+    // parent links to find either an active ancestor or the root of the element's subtree.
+    VisualTree* ResolveLiveVisualTreeNoRef(
+        _In_ CDependencyObject* coreDO,
+        _Outptr_result_maybenull_ CDependencyObject** topAncestorNoRef)
+    {
+        *topAncestorNoRef = nullptr;
+        if (!coreDO)
+        {
+            return nullptr;
+        }
+
+        if (coreDO->IsActive())
+        {
+            return VisualTree::GetForElementNoRef(coreDO, LookupOptions::NoFallback);
+        }
+
+        CDependencyObject* current = coreDO;
+        CDependencyObject* lastValid = coreDO;
+        for (int iterations = 0; current && iterations < 1000; ++iterations)
+        {
+            if (current->IsActive())
+            {
+                return VisualTree::GetForElementNoRef(current, LookupOptions::NoFallback);
+            }
+
+            const KnownTypeIndex typeIndex = current->GetTypeIndex();
+            if (typeIndex == KnownTypeIndex::XamlIslandRoot)
+            {
+                return static_cast<CXamlIslandRoot*>(current)->GetVisualTreeNoRef();
+            }
+            if (typeIndex == KnownTypeIndex::RootVisual)
+            {
+                return static_cast<CRootVisual*>(current)->GetAssociatedVisualTree();
+            }
+
+            lastValid = current;
+            CDependencyObject* next = nullptr;
+            if (current->IsUIElement()
+                || !current->DoesAllowMultipleAssociation()
+                || current->GetParentCount() <= 1)
+            {
+                next = current->GetParentInternal(false /* public parent only */);
+            }
+
+            if (!next)
+            {
+                if (CCollection* collection = do_pointer_cast<CCollection>(current))
+                {
+                    next = collection->GetOwner();
+                }
+            }
+
+            if (!next)
+            {
+                if (CUIElement* currentUIE = do_pointer_cast<CUIElement>(current))
+                {
+                    // Skip Popups here so a closed Popup's Child does not resolve as hosted
+                    // (an open Popup's Child is already active in PopupRoot via the fast path).
+                    CDependencyObject* logicalParent = currentUIE->GetLogicalParentNoRef();
+                    if (logicalParent && !logicalParent->OfTypeByIndex<KnownTypeIndex::Popup>())
+                    {
+                        next = logicalParent;
+                    }
+                }
+            }
+
+            current = next;
+        }
+
+        *topAncestorNoRef = lastValid;
+        return nullptr;
+    }
+}
+
+_Check_return_ HRESULT WindowFactory::GetWindowImpl(
+    _In_ xaml::IDependencyObject* pDependencyObject,
+    _Outptr_ xaml::IWindow** ppReturnValue)
+{
+    *ppReturnValue = nullptr;
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
+
+    DXamlCore* pCore = DXamlCore::GetCurrent();
+    if (!pCore)
+    {
+        return S_OK;
+    }
+
+    // If a COM caller passes a Window through IDependencyObject, return it while still open.
+    ctl::ComPtr<xaml::IWindow> spAsWindow;
+    if (SUCCEEDED(ctl::do_query_interface(spAsWindow, pDependencyObject)) && spAsWindow)
+    {
+        if (pCore->IsWindowOpen(spAsWindow.Get()))
+        {
+            *ppReturnValue = spAsWindow.Detach();
+        }
+        return S_OK;
+    }
+
+    ctl::ComPtr<DependencyObject> spDependencyObject;
+    if (FAILED(ctl::do_query_interface(spDependencyObject, pDependencyObject)) || !spDependencyObject)
+    {
+        return S_OK;
+    }
+
+    CDependencyObject* topAncestorNoRef = nullptr;
+    VisualTree* elementVisualTree = ResolveLiveVisualTreeNoRef(spDependencyObject->GetHandle(), &topAncestorNoRef);
+
+    Window* hostingWindowNoRef = elementVisualTree
+        ? pCore->GetWindowForVisualTreeNoRef(elementVisualTree)
+        : pCore->GetWindowForContentHandleNoRef(topAncestorNoRef);
+    if (hostingWindowNoRef)
+    {
+        ctl::ComPtr<xaml::IWindow> spWindow;
+        IFC_RETURN(ctl::do_query_interface(spWindow, hostingWindowNoRef));
+        *ppReturnValue = spWindow.Detach();
+    }
+
+    return S_OK;
+}
+
 // ----------------------------------------------------------------------
 //                               IWindow
 // ----------------------------------------------------------------------

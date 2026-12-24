@@ -299,6 +299,12 @@ namespace DirectUI
             bool onlyForDesktopWindowXamlSource,
             _Outptr_result_maybenull_  Window** windowNoRef);
 
+        // Resolves the open Window that owns the exact VisualTree (without HWND parent lookup,
+        // so standalone DesktopWindowXamlSource islands never falsely match a Window).
+        Window* GetWindowForVisualTreeNoRef(_In_opt_ VisualTree* visualTree);
+        Window* GetWindowForContentHandleNoRef(_In_opt_ CDependencyObject* contentHandle);
+        bool IsWindowOpen(_In_ xaml::IWindow* window);
+
         // Returns a VectorView of all Window instances known to DXamlCore
         // TODO: This function cannot fail. Function signature should be changed to
         // const std::vector<Window*>& DXamlCore::GetAllWindows and maintain this vector internally.

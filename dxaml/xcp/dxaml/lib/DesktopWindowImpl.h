@@ -110,6 +110,8 @@ namespace DirectUI
         void SetDXamlCore(_In_opt_ DXamlCore* pDXamlCore) override;
         _Check_return_ HRESULT EnsureInitializedForIslands() override;
         bool ShouldShrinkApplicationViewVisibleBounds() const override;
+        VisualTree* GetVisualTreeNoRef() const override;
+        CDependencyObject* GetContentHandleNoRef() const override;
 
         ctl::ComPtr<xaml::IAtlasRequestCallback> GetAtlasRequestCallback() override;
 
