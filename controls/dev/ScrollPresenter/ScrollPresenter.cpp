@@ -844,11 +844,13 @@ winrt::Size ScrollPresenter::ArrangeOverride(winrt::Size const& finalSize)
 
         // Take into account the actual resulting rendering size, in case it's larger than the desired size.
         // But the extent must not exceed the size explicitly set on the content, if any.
-        // With layout rounding, the desired size is rounded with its margins included, while the margins added to the rendering
-        // size below are not rounded. The resulting difference of up to half a physical pixel must not grow the extent, as it would
-        // incorrectly make the content scrollable and could cause layout cycles when the scroll controllers affect the layout.
+        // When the content uses layout rounding, its desired size is rounded with its margins included, while the margins added to
+        // the rendering size below are not rounded. The resulting difference of up to half a physical pixel must not grow the extent,
+        // as it would incorrectly make the content scrollable and could cause layout cycles when the scroll controllers affect the layout.
+        // The content's UseLayoutRounding value applies here, and it can differ from this ScrollPresenter's.
         constexpr double c_floatingPointTolerance{ 0.001 };
-        const double layoutRoundingTolerance = m_layoutRoundFactor > 0.0 ? 0.5 / m_layoutRoundFactor + c_floatingPointTolerance : 0.0;
+        const auto xamlRoot = XamlRoot();
+        const double layoutRoundingTolerance = xamlRoot && content.UseLayoutRounding() ? 0.5 / xamlRoot.RasterizationScale() + c_floatingPointTolerance : 0.0;
         const double unzoomedRenderWidth = std::max(0.0, content.RenderSize().Width + contentMargin.Left + contentMargin.Right);
         const double unzoomedRenderHeight = std::max(0.0, content.RenderSize().Height + contentMargin.Top + contentMargin.Bottom);
 

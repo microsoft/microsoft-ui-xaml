@@ -123,14 +123,36 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 content.Width = 60.0 * pixel;
                 content.Height = 40.0 * pixel;
 
-                foreach (double marginInPixels in new double[] { 0.25, 0.4, 0.5, 1.25, 1.5, -0.5, -0.75, -1.5 })
+                // The content determines how its size is rounded, whether or not the ScrollPresenter itself uses layout rounding.
+                content.UseLayoutRounding = true;
+
+                foreach (bool useLayoutRounding in new bool[] { true, false })
+                {
+                    scrollPresenter.UseLayoutRounding = useLayoutRounding;
+
+                    foreach (double marginInPixels in new double[] { 0.25, 0.4, 0.5, 1.25, 1.5, -0.5, -0.75, -1.5 })
+                    {
+                        content.Margin = new Thickness(marginInPixels * pixel, marginInPixels * pixel, 0.0, 0.0);
+                        scrollPresenter.UpdateLayout();
+
+                        Log.Comment($"ScrollPresenter.UseLayoutRounding={useLayoutRounding}, Margin in pixels={marginInPixels}, Extent={scrollPresenter.ExtentWidth}x{scrollPresenter.ExtentHeight}, Viewport={scrollPresenter.ViewportWidth}x{scrollPresenter.ViewportHeight}");
+                        Verify.IsLessThan(scrollPresenter.ScrollableWidth, 0.0001);
+                        Verify.IsLessThan(scrollPresenter.ScrollableHeight, 0.0001);
+                    }
+                }
+
+                // Unrounded content keeps its exact extent in a ScrollPresenter that uses layout rounding.
+                content.UseLayoutRounding = false;
+                scrollPresenter.UseLayoutRounding = true;
+
+                foreach (double marginInPixels in new double[] { 0.25, 0.4, -0.75 })
                 {
                     content.Margin = new Thickness(marginInPixels * pixel, marginInPixels * pixel, 0.0, 0.0);
                     scrollPresenter.UpdateLayout();
 
-                    Log.Comment($"Margin in pixels={marginInPixels}, Extent={scrollPresenter.ExtentWidth}x{scrollPresenter.ExtentHeight}, Viewport={scrollPresenter.ViewportWidth}x{scrollPresenter.ViewportHeight}");
-                    Verify.IsLessThan(scrollPresenter.ScrollableWidth, 0.0001);
-                    Verify.IsLessThan(scrollPresenter.ScrollableHeight, 0.0001);
+                    Log.Comment($"Unrounded content, Margin in pixels={marginInPixels}, Extent={scrollPresenter.ExtentWidth}x{scrollPresenter.ExtentHeight}");
+                    Verify.IsLessThan(Math.Abs(scrollPresenter.ExtentWidth - (60.0 + marginInPixels) * pixel), 0.001);
+                    Verify.IsLessThan(Math.Abs(scrollPresenter.ExtentHeight - (40.0 + marginInPixels) * pixel), 0.001);
                 }
             });
         }
