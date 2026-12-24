@@ -726,6 +726,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::EventArgs, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor)), // Type flags
     },
+    // Microsoft.UI.Xaml.Controls.CalendarDatePickerDateValidationErrorEventArgs
+    {
+        KnownTypeIndex::CalendarDatePickerDateValidationErrorEventArgs, // Index name
+        KnownTypeIndex::EventArgs, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor)), // Type flags
+    },
     // Microsoft.UI.Xaml.Controls.CalendarViewDayItemChangingEventArgs
     {
         KnownTypeIndex::CalendarViewDayItemChangingEventArgs, // Index name
@@ -6759,6 +6765,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
     {
         XSTRING_PTR_STORAGE(L"CalendarDatePickerDateChangedEventArgs"), // Name
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.CalendarDatePickerDateChangedEventArgs"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml_Controls, // Declaring namespace index
+    },
+    // Microsoft.UI.Xaml.Controls.CalendarDatePickerDateValidationErrorEventArgs
+    {
+        XSTRING_PTR_STORAGE(L"CalendarDatePickerDateValidationErrorEventArgs"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.CalendarDatePickerDateValidationErrorEventArgs"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml_Controls, // Declaring namespace index
     },
     // Microsoft.UI.Xaml.Controls.CalendarViewDayItemChangingEventArgs
@@ -13093,6 +13105,15 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First object property = UnknownObject.UnknownProperty
         0, // Property slot count
     },
+    // Microsoft.UI.Xaml.Controls.CalendarDatePickerDateValidationErrorEventArgs
+    {
+        KnownPropertyIndex::UnknownType_UnknownProperty, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property = UnknownObject.UnknownProperty
+        0, // First render property = UnknownObject.UnknownProperty
+        0, // First object property = UnknownObject.UnknownProperty
+        0, // Property slot count
+    },
     // Microsoft.UI.Xaml.Controls.CalendarViewDayItemChangingEventArgs
     {
         KnownPropertyIndex::UnknownType_UnknownProperty, // First property
@@ -18158,7 +18179,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         69, // First enter property = Microsoft.UI.Xaml.Controls.Control.Background
         59, // First render property = Microsoft.UI.Xaml.Controls.Control.Background
         66, // First object property = Microsoft.UI.Xaml.Controls.Control.Background
-        179, // Property slot count
+        181, // Property slot count
     },
     // Microsoft.UI.Xaml.Automation.Peers.CalendarScrollViewerAutomationPeer
     {
@@ -21166,6 +21187,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Microsoft::UI::Xaml::IBrushTransition),
     __uuidof(ABI::Microsoft::UI::Xaml::Media::ICacheMode),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerDateChangedEventArgs),
+    __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerDateValidationErrorEventArgs),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICalendarViewDayItemChangingEventArgs),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICalendarViewSelectedDatesChangedEventArgs),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewTemplateSettings),
@@ -22075,7 +22097,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
 };
 
 // Types that can be referenced from XAML.
-extern const MetaDataTypeName c_aTypeNames[947] =
+extern const MetaDataTypeName c_aTypeNames[948] =
 {
     { KnownTypeIndex::UnknownType },
     { KnownTypeIndex::Hub },
@@ -23022,6 +23044,7 @@ extern const MetaDataTypeName c_aTypeNames[947] =
     { KnownTypeIndex::CalendarViewSelectedDatesChangedEventArgs },
     { KnownTypeIndex::ManipulationInertiaStartingRoutedEventArgs },
     { KnownTypeIndex::ListViewItemPresenterSelectionIndicatorMode },
+    { KnownTypeIndex::CalendarDatePickerDateValidationErrorEventArgs },
     { KnownTypeIndex::MediaTransportControlsThumbnailRequestedEventArgs },
     { KnownTypeIndex::DesktopWindowXamlSourceTakeFocusRequestedEventArgs },
 };
@@ -32333,6 +32356,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::CalendarDatePicker, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.CalendarDatePicker.IsEditable
+    {
+        KnownPropertyIndex::CalendarDatePicker_IsEditable, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::CalendarDatePicker, // Declaring type
+        KnownTypeIndex::CalendarDatePicker, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.CalendarDatePicker.IsGroupLabelVisible
     {
         KnownPropertyIndex::CalendarDatePicker_IsGroupLabelVisible, // Index name
@@ -32384,6 +32415,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
     // Microsoft.UI.Xaml.Controls.CalendarDatePicker.PlaceholderText
     {
         KnownPropertyIndex::CalendarDatePicker_PlaceholderText, // Index name
+        KnownTypeIndex::String, // Property type
+        KnownTypeIndex::CalendarDatePicker, // Declaring type
+        KnownTypeIndex::CalendarDatePicker, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.CalendarDatePicker.Text
+    {
+        KnownPropertyIndex::CalendarDatePicker_Text, // Index name
         KnownTypeIndex::String, // Property type
         KnownTypeIndex::CalendarDatePicker, // Declaring type
         KnownTypeIndex::CalendarDatePicker, // Target type
@@ -39972,14 +40011,16 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::CalendarDatePicker_HeaderPlacement, // CalendarDatePicker_Header
     KnownPropertyIndex::CalendarDatePicker_HeaderTemplate, // CalendarDatePicker_HeaderPlacement
     KnownPropertyIndex::CalendarDatePicker_IsCalendarOpen, // CalendarDatePicker_HeaderTemplate
-    KnownPropertyIndex::CalendarDatePicker_IsGroupLabelVisible, // CalendarDatePicker_IsCalendarOpen
+    KnownPropertyIndex::CalendarDatePicker_IsEditable, // CalendarDatePicker_IsCalendarOpen
+    KnownPropertyIndex::CalendarDatePicker_IsGroupLabelVisible, // CalendarDatePicker_IsEditable
     KnownPropertyIndex::CalendarDatePicker_IsOutOfScopeEnabled, // CalendarDatePicker_IsGroupLabelVisible
     KnownPropertyIndex::CalendarDatePicker_IsTodayHighlighted, // CalendarDatePicker_IsOutOfScopeEnabled
     KnownPropertyIndex::CalendarDatePicker_LightDismissOverlayMode, // CalendarDatePicker_IsTodayHighlighted
     KnownPropertyIndex::CalendarDatePicker_MaxDate, // CalendarDatePicker_LightDismissOverlayMode
     KnownPropertyIndex::CalendarDatePicker_MinDate, // CalendarDatePicker_MaxDate
     KnownPropertyIndex::CalendarDatePicker_PlaceholderText, // CalendarDatePicker_MinDate
-    KnownPropertyIndex::Control_Background, // CalendarDatePicker_PlaceholderText
+    KnownPropertyIndex::CalendarDatePicker_Text, // CalendarDatePicker_PlaceholderText
+    KnownPropertyIndex::Control_Background, // CalendarDatePicker_Text
     KnownPropertyIndex::CalendarView_BlackoutForeground, // CalendarView_BlackoutBackground
     KnownPropertyIndex::CalendarView_BlackoutStrikethroughBrush, // CalendarView_BlackoutForeground
     KnownPropertyIndex::CalendarView_CalendarIdentifier, // CalendarView_BlackoutStrikethroughBrush
@@ -41950,13 +41991,15 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     169, // CalendarDatePicker_HeaderPlacement
     170, // CalendarDatePicker_HeaderTemplate
     171, // CalendarDatePicker_IsCalendarOpen
-    172, // CalendarDatePicker_IsGroupLabelVisible
-    173, // CalendarDatePicker_IsOutOfScopeEnabled
-    174, // CalendarDatePicker_IsTodayHighlighted
-    175, // CalendarDatePicker_LightDismissOverlayMode
-    176, // CalendarDatePicker_MaxDate
-    177, // CalendarDatePicker_MinDate
-    178, // CalendarDatePicker_PlaceholderText
+    172, // CalendarDatePicker_IsEditable
+    173, // CalendarDatePicker_IsGroupLabelVisible
+    174, // CalendarDatePicker_IsOutOfScopeEnabled
+    175, // CalendarDatePicker_IsTodayHighlighted
+    176, // CalendarDatePicker_LightDismissOverlayMode
+    177, // CalendarDatePicker_MaxDate
+    178, // CalendarDatePicker_MinDate
+    179, // CalendarDatePicker_PlaceholderText
+    180, // CalendarDatePicker_Text
     160, // CalendarView_BlackoutBackground
     161, // CalendarView_BlackoutForeground
     162, // CalendarView_BlackoutStrikethroughBrush
@@ -43927,6 +43970,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"HeaderPlacement"),
     XSTRING_PTR_STORAGE(L"HeaderTemplate"),
     XSTRING_PTR_STORAGE(L"IsCalendarOpen"),
+    XSTRING_PTR_STORAGE(L"IsEditable"),
     XSTRING_PTR_STORAGE(L"IsGroupLabelVisible"),
     XSTRING_PTR_STORAGE(L"IsOutOfScopeEnabled"),
     XSTRING_PTR_STORAGE(L"IsTodayHighlighted"),
@@ -43934,6 +43978,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"MaxDate"),
     XSTRING_PTR_STORAGE(L"MinDate"),
     XSTRING_PTR_STORAGE(L"PlaceholderText"),
+    XSTRING_PTR_STORAGE(L"Text"),
     XSTRING_PTR_STORAGE(L"BlackoutBackground"),
     XSTRING_PTR_STORAGE(L"BlackoutForeground"),
     XSTRING_PTR_STORAGE(L"BlackoutStrikethroughBrush"),
@@ -44866,12 +44911,15 @@ UINT MapTypeNameLengthToSearchRange(_In_ UINT nLength, _Out_ UINT* pnEndIndex)
         case 43:
             *pnEndIndex = 945;
             return 944;
-        case 49:
+        case 46:
             *pnEndIndex = 946;
             return 945;
-        case 50:
+        case 49:
             *pnEndIndex = 947;
             return 946;
+        case 50:
+            *pnEndIndex = 948;
+            return 947;
         default:
             *pnEndIndex = 0;
             return 0;

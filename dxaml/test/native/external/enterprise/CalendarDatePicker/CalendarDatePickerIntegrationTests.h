@@ -98,6 +98,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyEditableModeDefaultAndToggle)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates IsEditable defaults to false without realizing EditableText and toggles template parts cleanly.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyEditableTextParsingAndKeyboarding)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Text/Date two-way sync, ISO and locale parsing, empty-text clear, Enter/Escape/F4 keyboarding.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyDateValidationErrorInvalidAndOutOfRange)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates DateValidationError fires for invalid and out-of-range dates, reverts text, and honors ThrowException.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } }

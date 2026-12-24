@@ -84,7 +84,22 @@ Cleanup:
 
 _Check_return_ HRESULT CalendarDatePickerAutomationPeer::get_IsReadOnlyImpl(_Out_ BOOLEAN* value)
 {
+    IFCPTR_RETURN(value);
     *value = TRUE;
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    ctl::ComPtr<xaml::IUIElement> spOwner;
+    IFC_RETURN(get_Owner(&spOwner));
+
+    auto ownerItem = spOwner.AsOrNull<CalendarDatePicker>();
+    if (ownerItem)
+    {
+        BOOLEAN isEditable = FALSE;
+        IFC_RETURN(ownerItem->get_IsEditable(&isEditable));
+        *value = !isEditable;
+    }
+#endif
+
     return S_OK;
 }
 
@@ -96,6 +111,16 @@ _Check_return_ HRESULT CalendarDatePickerAutomationPeer::get_ValueImpl(_Out_ HST
     auto ownerItem = spOwner.AsOrNull<CalendarDatePicker>();
     IFCPTR_RETURN(ownerItem);
 
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    BOOLEAN isEditable = FALSE;
+    IFC_RETURN(ownerItem->get_IsEditable(&isEditable));
+    if (isEditable)
+    {
+        IFC_RETURN(ownerItem->get_Text(value));
+        return S_OK;
+    }
+#endif
+
     IFC_RETURN(ownerItem->GetCurrentFormattedDate(value));
     
     return S_OK;
@@ -103,5 +128,30 @@ _Check_return_ HRESULT CalendarDatePickerAutomationPeer::get_ValueImpl(_Out_ HST
 
 _Check_return_ HRESULT CalendarDatePickerAutomationPeer::SetValueImpl(HSTRING value)
 {
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    ctl::ComPtr<xaml::IUIElement> spOwner;
+    IFC_RETURN(get_Owner(&spOwner));
+
+    auto ownerItem = spOwner.AsOrNull<CalendarDatePicker>();
+    IFCPTR_RETURN(ownerItem);
+
+    BOOLEAN isEditable = FALSE;
+    IFC_RETURN(ownerItem->get_IsEditable(&isEditable));
+    if (!isEditable)
+    {
+        return E_NOTIMPL;
+    }
+
+    BOOLEAN isEnabled = FALSE;
+    IFC_RETURN(IsEnabled(&isEnabled));
+    if (!isEnabled)
+    {
+        return static_cast<HRESULT>(UIA_E_ELEMENTNOTENABLED);
+    }
+
+    IFC_RETURN(ownerItem->put_Text(value));
+    return S_OK;
+#else
     return E_NOTIMPL;
+#endif
 }

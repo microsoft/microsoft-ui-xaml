@@ -260,4 +260,43 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void CalendarDatePickerAutomationIntegrationTests::VerifyEditableCalendarDatePickerUIAValuePattern()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::CalendarDatePicker^ cdp = nullptr;
+        RunOnUIThread([&]()
+        {
+            cdp = ref new xaml_controls::CalendarDatePicker();
+            xaml_automation::AutomationProperties::SetName(cdp, L"EditableCalendarDatePickerUIA");
+            TestServices::WindowHelper->WindowContent = cdp;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        // When IsEditable is false, IsReadOnly is true.
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(cdp);
+            VERIFY_IS_NOT_NULL(peer);
+            auto valueProvider = safe_cast<xaml_automation::Provider::IValueProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Value));
+            VERIFY_IS_NOT_NULL(valueProvider);
+            VERIFY_IS_TRUE(valueProvider->IsReadOnly);
+
+            // Enable IsEditable: IsReadOnly becomes false and SetValue updates Date and Value.
+            cdp->IsEditable = true;
+            VERIFY_IS_FALSE(valueProvider->IsReadOnly);
+
+            valueProvider->SetValue(L"2025-07-04");
+            VERIFY_IS_NOT_NULL(cdp->Date);
+
+            ::Windows::Globalization::Calendar^ cal = ref new ::Windows::Globalization::Calendar();
+            cal->SetDateTime(cdp->Date->Value);
+            VERIFY_ARE_EQUAL(cal->Year, 2025);
+            VERIFY_ARE_EQUAL(cal->Month, 7);
+            VERIFY_ARE_EQUAL(cal->Day, 4);
+            VERIFY_ARE_EQUAL(std::wstring(valueProvider->Value->Data()), std::wstring(cdp->Text->Data()));
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::CalendarDatePicker

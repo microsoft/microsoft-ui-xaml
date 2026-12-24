@@ -3504,6 +3504,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        CalendarDatePicker_IsEditable = 2492,
+        CalendarDatePicker_Text = 2493,
     }
 
     // Define the stable XBF event indices
@@ -3851,6 +3853,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         WindowsXamlManager_XamlShutdownCompletedOnThread = 339,
         CollectionViewSource_Filter = 340,
         GroupDescription_PropertyChanged = 341,
+        CalendarDatePicker_DateValidationError = 342,
     }
 
     [Flags]
@@ -5928,6 +5931,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.CalendarDatePicker_HeaderPlacement, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDatePicker.HeaderPlacement", StableXbfTypeIndex.ControlHeaderPlacement, StableXbfTypeIndex.CalendarDatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarDatePicker_HeaderTemplate, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDatePicker.HeaderTemplate", StableXbfTypeIndex.DataTemplate, StableXbfTypeIndex.CalendarDatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarDatePicker_IsCalendarOpen, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDatePicker.IsCalendarOpen", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.CalendarDatePicker, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.CalendarDatePicker_IsEditable, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDatePicker.IsEditable", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.CalendarDatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarDatePicker_IsGroupLabelVisible, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDatePicker.IsGroupLabelVisible", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.CalendarDatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarDatePicker_IsOutOfScopeEnabled, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDatePicker.IsOutOfScopeEnabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.CalendarDatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarDatePicker_IsTodayHighlighted, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDatePicker.IsTodayHighlighted", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.CalendarDatePicker, XamlPropertyFlags.None) },
@@ -5935,6 +5939,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.CalendarDatePicker_MaxDate, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDatePicker.MaxDate", StableXbfTypeIndex.DateTime, StableXbfTypeIndex.CalendarDatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarDatePicker_MinDate, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDatePicker.MinDate", StableXbfTypeIndex.DateTime, StableXbfTypeIndex.CalendarDatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarDatePicker_PlaceholderText, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDatePicker.PlaceholderText", StableXbfTypeIndex.String, StableXbfTypeIndex.CalendarDatePicker, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.CalendarDatePicker_Text, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarDatePicker.Text", StableXbfTypeIndex.String, StableXbfTypeIndex.CalendarDatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CalendarView_BlackoutBackground, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarView.BlackoutBackground", StableXbfTypeIndex.Brush, StableXbfTypeIndex.CalendarView, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.CalendarView_BlackoutForeground, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarView.BlackoutForeground", StableXbfTypeIndex.Brush, StableXbfTypeIndex.CalendarView, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.CalendarView_BlackoutStrikethroughBrush, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.CalendarView.BlackoutStrikethroughBrush", StableXbfTypeIndex.Brush, StableXbfTypeIndex.CalendarView, XamlPropertyFlags.IsVisualTreeProperty) },

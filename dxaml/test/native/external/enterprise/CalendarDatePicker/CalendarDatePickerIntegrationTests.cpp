@@ -944,6 +944,272 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         FlyoutHelper::HideFlyout(flyout);
     }
 
+    void CalendarDatePickerIntegrationTests::VerifyEditableModeDefaultAndToggle()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        CalendarDatePickerHelper helper;
+        helper.PrepareLoadedEvent();
+        Microsoft::UI::Xaml::Controls::CalendarDatePicker^ cp = helper.GetCalendarDatePicker();
+
+        CreateTestResources(rootPanel);
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(cp->IsEditable);
+            VERIFY_ARE_EQUAL(std::wstring(cp->Text->Data()), std::wstring(L""));
+            rootPanel->Children->Append(cp);
+        });
+
+        helper.WaitForLoaded();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // When IsEditable is false, EditableText and CalendarButtonOverlay must NOT be realized.
+            VERIFY_IS_NULL(TreeHelper::GetVisualChildByName(cp, L"EditableText"));
+            VERIFY_IS_NULL(TreeHelper::GetVisualChildByName(cp, L"CalendarButtonOverlay"));
+
+            auto dateText = safe_cast<xaml_controls::TextBlock^>(helper.GetTemplateChild(L"DateText"));
+            VERIFY_IS_NOT_NULL(dateText);
+            VERIFY_ARE_EQUAL(dateText->Visibility, xaml::Visibility::Visible);
+
+            // Toggle IsEditable to true.
+            cp->IsEditable = true;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto editableText = dynamic_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(cp, L"EditableText"));
+            auto overlay = dynamic_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(cp, L"CalendarButtonOverlay"));
+            auto dateText = safe_cast<xaml_controls::TextBlock^>(helper.GetTemplateChild(L"DateText"));
+
+            VERIFY_IS_NOT_NULL(editableText);
+            VERIFY_IS_NOT_NULL(overlay);
+            VERIFY_ARE_EQUAL(editableText->Visibility, xaml::Visibility::Visible);
+            VERIFY_ARE_EQUAL(overlay->Visibility, xaml::Visibility::Visible);
+            VERIFY_ARE_EQUAL(dateText->Visibility, xaml::Visibility::Collapsed);
+
+            // Toggle IsEditable back to false.
+            cp->IsEditable = false;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto editableText = dynamic_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(cp, L"EditableText"));
+            auto overlay = dynamic_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(cp, L"CalendarButtonOverlay"));
+            auto dateText = safe_cast<xaml_controls::TextBlock^>(helper.GetTemplateChild(L"DateText"));
+
+            VERIFY_IS_NOT_NULL(editableText);
+            VERIFY_IS_NOT_NULL(overlay);
+            VERIFY_ARE_EQUAL(editableText->Visibility, xaml::Visibility::Collapsed);
+            VERIFY_ARE_EQUAL(overlay->Visibility, xaml::Visibility::Collapsed);
+            VERIFY_ARE_EQUAL(dateText->Visibility, xaml::Visibility::Visible);
+        });
+    }
+
+    void CalendarDatePickerIntegrationTests::VerifyEditableTextParsingAndKeyboarding()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        CalendarDatePickerHelper helper;
+        helper.PrepareLoadedEvent();
+        Microsoft::UI::Xaml::Controls::CalendarDatePicker^ cp = helper.GetCalendarDatePicker();
+
+        CreateTestResources(rootPanel);
+
+        RunOnUIThread([&]()
+        {
+            cp->IsEditable = true;
+            rootPanel->Children->Append(cp);
+        });
+
+        helper.WaitForLoaded();
+        TestServices::WindowHelper->WaitForIdle();
+
+        // 1. Setting Text to ISO-8601 parses Date and updates EditableText.
+        RunOnUIThread([&]()
+        {
+            cp->Text = L"2025-06-15";
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NOT_NULL(cp->Date);
+            ::Windows::Globalization::Calendar^ cal = ref new ::Windows::Globalization::Calendar();
+            cal->SetDateTime(cp->Date->Value);
+            VERIFY_ARE_EQUAL(cal->Year, 2025);
+            VERIFY_ARE_EQUAL(cal->Month, 6);
+            VERIFY_ARE_EQUAL(cal->Day, 15);
+
+            auto editableText = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(cp, L"EditableText"));
+            VERIFY_ARE_EQUAL(std::wstring(editableText->Text->Data()), std::wstring(cp->Text->Data()));
+        });
+
+        // 2. Typing into EditableText + Enter commits new date; Escape reverts uncommitted edits.
+        RunOnUIThread([&]()
+        {
+            auto editableText = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(cp, L"EditableText"));
+            editableText->Focus(xaml::FocusState::Programmatic);
+            editableText->Text = L"2026-03-20";
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter#");
+        TestServices::WindowHelper->WaitForIdle();
+
+        std::wstring committedText;
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NOT_NULL(cp->Date);
+            ::Windows::Globalization::Calendar^ cal = ref new ::Windows::Globalization::Calendar();
+            cal->SetDateTime(cp->Date->Value);
+            VERIFY_ARE_EQUAL(cal->Year, 2026);
+            VERIFY_ARE_EQUAL(cal->Month, 3);
+            VERIFY_ARE_EQUAL(cal->Day, 20);
+            committedText = cp->Text->Data();
+
+            auto editableText = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(cp, L"EditableText"));
+            editableText->Text = L"uncommitted-garbage";
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_esc#$u$_esc#");
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto editableText = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(cp, L"EditableText"));
+            VERIFY_ARE_EQUAL(std::wstring(editableText->Text->Data()), committedText);
+            VERIFY_ARE_EQUAL(std::wstring(cp->Text->Data()), committedText);
+        });
+
+        // 3. F4 toggles IsCalendarOpen.
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_f4#$u$_f4#");
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(cp->IsCalendarOpen);
+            cp->IsCalendarOpen = false;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        // 4. Setting Text to whitespace clears Date to nullptr and normalizes Text to "".
+        RunOnUIThread([&]()
+        {
+            cp->Text = L"   ";
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(cp->Date);
+            VERIFY_ARE_EQUAL(std::wstring(cp->Text->Data()), std::wstring(L""));
+        });
+    }
+
+    void CalendarDatePickerIntegrationTests::VerifyDateValidationErrorInvalidAndOutOfRange()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        CalendarDatePickerHelper helper;
+        helper.PrepareLoadedEvent();
+        Microsoft::UI::Xaml::Controls::CalendarDatePicker^ cp = helper.GetCalendarDatePicker();
+
+        CreateTestResources(rootPanel);
+
+        int validationErrorCount = 0;
+        std::wstring lastErrorText;
+        HRESULT lastErrorHr = S_OK;
+        bool shouldThrow = false;
+
+        RunOnUIThread([&]()
+        {
+            cp->IsEditable = true;
+            cp->MinDate = ConvertToDateTime(1, 2025, 1, 1);
+            cp->MaxDate = ConvertToDateTime(1, 2025, 12, 31);
+            cp->Date = ConvertToDateTime(1, 2025, 6, 15);
+            cp->DateValidationError += ref new wf::TypedEventHandler<xaml_controls::CalendarDatePicker^, xaml_controls::CalendarDatePickerDateValidationErrorEventArgs^>(
+                [&](xaml_controls::CalendarDatePicker^ sender, xaml_controls::CalendarDatePickerDateValidationErrorEventArgs^ args)
+                {
+                    ++validationErrorCount;
+                    lastErrorText = args->Text->Data();
+                    lastErrorHr = args->Exception.Value;
+                    args->ThrowException = shouldThrow;
+                });
+            rootPanel->Children->Append(cp);
+        });
+
+        helper.WaitForLoaded();
+        TestServices::WindowHelper->WaitForIdle();
+
+        std::wstring initialFormattedText;
+        RunOnUIThread([&]()
+        {
+            initialFormattedText = cp->Text->Data();
+            // Invalid date string
+            cp->Text = L"not-a-date";
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(validationErrorCount, 1);
+            VERIFY_ARE_EQUAL(lastErrorText, std::wstring(L"not-a-date"));
+            VERIFY_IS_TRUE(FAILED(lastErrorHr));
+            // Text reverted and Date unchanged
+            VERIFY_ARE_EQUAL(std::wstring(cp->Text->Data()), initialFormattedText);
+            VERIFY_IS_NOT_NULL(cp->Date);
+
+            // Out-of-range date (before MinDate) - must fire DateValidationError, NOT silently coerce!
+            cp->Text = L"2024-12-31";
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(validationErrorCount, 2);
+            VERIFY_ARE_EQUAL(lastErrorText, std::wstring(L"2024-12-31"));
+            VERIFY_ARE_EQUAL(lastErrorHr, E_BOUNDS);
+            VERIFY_ARE_EQUAL(std::wstring(cp->Text->Data()), initialFormattedText);
+
+            ::Windows::Globalization::Calendar^ cal = ref new ::Windows::Globalization::Calendar();
+            cal->SetDateTime(cp->Date->Value);
+            VERIFY_ARE_EQUAL(cal->Year, 2025);
+            VERIFY_ARE_EQUAL(cal->Month, 6);
+            VERIFY_ARE_EQUAL(cal->Day, 15);
+
+            // ThrowException = true propagates HRESULT exception to caller.
+            shouldThrow = true;
+            bool threw = false;
+            try
+            {
+                cp->Text = L"2026-01-01";
+            }
+            catch (Platform::Exception^ ex)
+            {
+                threw = true;
+                VERIFY_ARE_EQUAL(ex->HResult, E_BOUNDS);
+            }
+            VERIFY_IS_TRUE(threw);
+            VERIFY_ARE_EQUAL(validationErrorCount, 3);
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Enterprise::CalendarDatePicker
 
 
