@@ -394,6 +394,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         ScrollingSnapPointsMode.Ignore,
                         scrollPresenterViewChangeOperationEvent);
 
+                    // The canceling ZoomBy request below is only processed after three UI thread rendering ticks. On a busy machine these
+                    // can take longer than the rest of the stock animation (1 second), which then completes instead of being interrupted.
+                    scrollPresenter.ZoomAnimationStarting += (sender, args) =>
+                    {
+                        ScalarKeyFrameAnimation stockKeyFrameAnimation = args.Animation as ScalarKeyFrameAnimation;
+                        Verify.IsNotNull(stockKeyFrameAnimation);
+                        stockKeyFrameAnimation.Duration = TimeSpan.FromSeconds(10);
+                    };
+
                     bool operationCanceled = false;
 
                     scrollPresenter.ViewChanged += (sender, args) =>
