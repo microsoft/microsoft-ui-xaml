@@ -2581,6 +2581,147 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies that a selection made from an indicator's Opacity callback, as the selection animation starts or ends, keeps the only visible selection indicator.")]
+        public void VerifyIndicatorOpacityCallbackSelectionSurvivesSelectionAnimation()
+        {
+            if (!new UISettings().AnimationsEnabled)
+            {
+                Log.Result(TestResult.Skipped, "Selection indicator animations must be enabled to exercise their callbacks.");
+                return;
+            }
+
+            foreach (var (fromIncoming, clearsSelection) in new[] { (true, false), (true, true), (false, false), (false, true) })
+            {
+                Log.Comment($"FromIncoming={fromIncoming}, ClearsSelection={clearsSelection}");
+                var items = new ObservableCollection<Category> { NewCategory("First"), NewCategory("Second"), NewCategory("Third") };
+                var navView = SetupDataBoundNavigationView(items);
+                var redirectedItem = clearsSelection ? null : items[2];
+                Rectangle firstIndicator = null;
+                Rectangle secondIndicator = null;
+                Visual firstVisual = null;
+                Visual secondVisual = null;
+                bool redirected = false;
+
+                RunOnUIThread.Execute(() => navView.SelectedItem = items[0]);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    firstIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(navView.ContainerFromMenuItem(items[0]), "SelectionIndicator");
+                    secondIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(navView.ContainerFromMenuItem(items[1]), "SelectionIndicator");
+                    firstVisual = ElementCompositionPreview.GetElementVisual(firstIndicator);
+                    secondVisual = ElementCompositionPreview.GetElementVisual(secondIndicator);
+
+                    // The incoming indicator is lit when the animation starts, and the outgoing one is hidden when it ends.
+                    var indicator = fromIncoming ? secondIndicator : firstIndicator;
+                    indicator.RegisterPropertyChangedCallback(UIElement.OpacityProperty, (sender, dp) =>
+                    {
+                        if (!redirected && indicator.Opacity == (fromIncoming ? 1.0 : 0.0))
+                        {
+                            redirected = true;
+                            navView.SelectedItem = redirectedItem;
+                        }
+                    });
+                    navView.SelectedItem = items[1];
+                });
+
+                WaitForNoSelectionIndicator(navView, "First", "The first item should lose its selection indicator.");
+                WaitForNoSelectionIndicator(navView, "Second", "The item selected before the redirect should not keep its selection indicator.");
+                Verify.AreEqual(!clearsSelection, ItemHasSelectionIndicator(navView, "Third"), "Only the redirected selection should show an indicator.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(redirected, "The indicator's Opacity callback should have run.");
+                    Verify.AreEqual(redirectedItem, navView.SelectedItem);
+                    // XAML and the animation share the composition visual, so a leftover value there is visible even when UIElement.Opacity is 0.
+                    Verify.AreEqual(0.0f, firstVisual.Opacity);
+                    Verify.AreEqual(0.0f, secondVisual.Opacity);
+
+                    navView.SelectedItem = null;
+                });
+                IdleSynchronizer.Wait();
+                Verify.IsFalse(ItemHasSelectionIndicator(navView, "Third"), "The redirected item's indicator should still be tracked and hide with the selection.");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a selection indicator stays lit when the selection changes during its animation and the new selection shows the same indicator.")]
+        public void VerifySharedSelectionIndicatorStaysLitDuringAnimation()
+        {
+            if (!new UISettings().AnimationsEnabled)
+            {
+                Log.Result(TestResult.Skipped, "Selection indicator animations must be enabled to change the selection during one.");
+                return;
+            }
+
+            // A collapsed parent shows the indicator for itself and for its children.
+            foreach (var (selectsParent, fromOpacityCallback) in new[] { (false, false), (true, false), (false, true), (true, true) })
+            {
+                Log.Comment($"SelectsParent={selectsParent}, FromOpacityCallback={fromOpacityCallback}");
+                var navView = SetupNavigationView(NavigationViewPaneDisplayMode.Left);
+                NavigationViewItem parent = null;
+                NavigationViewItem other = null;
+                Rectangle parentIndicator = null;
+                bool changedAgain = false;
+                bool wasHidden = false;
+                var animationEnded = new ManualResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    parent = (NavigationViewItem)navView.MenuItems[0];
+                    parent.MenuItems.Add(new NavigationViewItem { Content = "First child" });
+                    parent.MenuItems.Add(new NavigationViewItem { Content = "Second child" });
+                    other = (NavigationViewItem)navView.MenuItems[1];
+                    navView.SelectedItem = other;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    void ChangeSelectionAgain()
+                    {
+                        changedAgain = true;
+                        navView.SelectedItem = selectsParent ? parent : parent.MenuItems[1];
+                    }
+
+                    parentIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(parent, "SelectionIndicator");
+                    parentIndicator.RegisterPropertyChangedCallback(UIElement.OpacityProperty, (sender, dp) =>
+                    {
+                        wasHidden |= changedAgain && parentIndicator.Opacity == 0.0;
+                        if (fromOpacityCallback && !changedAgain && parentIndicator.Opacity == 1.0)
+                        {
+                            ChangeSelectionAgain();
+                        }
+                    });
+
+                    var otherIndicator = (Rectangle)VisualTreeUtils.FindVisualChildByName(other, "SelectionIndicator");
+                    otherIndicator.RegisterPropertyChangedCallback(UIElement.OpacityProperty, (sender, dp) =>
+                    {
+                        if (otherIndicator.Opacity == 0.0)
+                        {
+                            animationEnded.Set();
+                        }
+                    });
+
+                    navView.SelectedItem = parent.MenuItems[0];
+                    Verify.AreEqual(1.0, otherIndicator.Opacity, "The previous indicator stays lit while the animation runs.");
+                    if (!fromOpacityCallback)
+                    {
+                        ChangeSelectionAgain();
+                    }
+                });
+
+                Verify.IsTrue(animationEnded.WaitOne(TimeSpan.FromSeconds(5)), "The previous indicator should be hidden when the animation ends.");
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(changedAgain, "The selection should have changed during the animation.");
+                    Verify.IsFalse(wasHidden, "The parent's indicator should stay lit while the selection moves on.");
+                    Verify.AreEqual(1.0, parentIndicator.Opacity);
+                });
+            }
+        }
+
+        [TestMethod]
         public void VerifySelectionIndicatorVisualResetAfterAnimation()
         {
             if (!new UISettings().AnimationsEnabled)
@@ -9711,6 +9852,83 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Verify.IsFalse(ItemHasSelectionIndicator(navView, content), $"No selection indicator should be lit on {content} after toggling the parent.");
             }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that realizing a selected child container after Low-priority SelectionChanged fallback has already completed moves the selection indicator to the child without raising a duplicate SelectionChanged event.")]
+        public void VerifyExpandingCollapsedParentAfterDeferredSelectionMovesIndicatorToChild()
+        {
+            var (navView, parentItem, childItem, _) = SetupDataBoundHierarchyNavigationView();
+            NavigationViewItem parentContainer = null;
+            int selectionChangedCount = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                parentContainer = (NavigationViewItem)navView.ContainerFromMenuItem(parentItem);
+                Verify.IsNotNull(parentContainer);
+                Verify.IsFalse(parentContainer.IsExpanded, "Precondition: parent starts collapsed.");
+                Verify.IsNull(navView.ContainerFromMenuItem(childItem), "Precondition: child starts unrealized.");
+
+                navView.SelectionChanged += (sender, args) => selectionChangedCount++;
+                navView.SelectedItem = childItem;
+                Verify.AreEqual(0, selectionChangedCount, "Selecting an unrealized collapsed child should defer SelectionChanged.");
+            });
+            // Let the Low-priority deferred SelectionChanged fallback complete while the parent is collapsed.
+            DrainLowPriorityDispatcherWork(navView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(childItem, navView.SelectedItem);
+                Verify.AreEqual(1, selectionChangedCount, "Deferred SelectionChanged should fire once for the collapsed child.");
+            });
+            Verify.IsTrue(ItemHasSelectionIndicator(navView, "Parent"), "Selection indicator should be on the collapsed parent after deferred fallback.");
+
+            // Expand and collapse once so StackLayout's ElementManager tracks the child container, then wait for the
+            // child's indicator to clear while collapsed before resetting MenuItemsSource so a recycled container
+            // cannot carry an already-lit indicator into the final expansion.
+            RunOnUIThread.Execute(() =>
+            {
+                parentContainer.IsExpanded = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                parentContainer.IsExpanded = false;
+            });
+            IdleSynchronizer.Wait();
+            WaitForNoSelectionIndicator(navView, "Child", "Child selection indicator should clear after collapsing parent.");
+            Verify.IsTrue(ItemHasSelectionIndicator(navView, "Parent"), "Selection indicator should return to the collapsed parent.");
+
+            RunOnUIThread.Execute(() =>
+            {
+                parentItem.Children = new ObservableCollection<Category> { childItem };
+                parentContainer.MenuItemsSource = parentItem.Children;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(navView.ContainerFromMenuItem(childItem), "Child container should be unrealized before final expand.");
+            });
+            Verify.IsTrue(ItemHasSelectionIndicator(navView, "Parent"), "Selection indicator should remain on the collapsed parent before final expand.");
+
+            // Now expand with m_isSelectionChangedPending == false and no realized child container:
+            // ShowHideChildrenItemsRepeater cannot light the child, so only OnSelectedItemLayoutUpdated can move the indicator.
+            RunOnUIThread.Execute(() =>
+            {
+                parentContainer.IsExpanded = true;
+            });
+            DrainLowPriorityDispatcherWork(navView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(childItem, navView.SelectedItem);
+                Verify.AreEqual(1, selectionChangedCount, "Realizing the selected child after deferred SelectionChanged must not raise a duplicate SelectionChanged.");
+                Verify.IsNotNull(navView.ContainerFromMenuItem(childItem), "Child container should be realized after expand.");
+            });
+            Verify.IsTrue(ItemHasSelectionIndicator(navView, "Child"), "Selection indicator should move onto the newly realized child.");
+            WaitForNoSelectionIndicator(navView, "Parent", "Parent selection indicator should clear once the child indicator animation finishes.");
         }
 
         // IdleSynchronizer does not wait for Low priority work such as NavigationView's deferred SelectionChanged.

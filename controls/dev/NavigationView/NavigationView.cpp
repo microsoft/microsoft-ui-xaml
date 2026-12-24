@@ -1572,6 +1572,11 @@ void NavigationView::OnSelectionIndicatorReplaced(const winrt::UIElement& oldInd
     if (m_prevIndicator || m_nextIndicator)
     {
         OnAnimationComplete(nullptr, nullptr);
+        if (oldIndicator != m_activeIndicator.get())
+        {
+            // An Opacity callback selected another item.
+            return;
+        }
     }
     m_activeIndicator.set(newIndicator);
     ResetElementAnimationProperties(newIndicator, 1.0f, false /* forAnimation */);
@@ -2317,10 +2322,6 @@ void NavigationView::AnimateSelectionChanged(const winrt::IInspectable& nextItem
     {
         if (nextIndicator && m_nextIndicator.get() == nextIndicator) // animate to the same target, just wait for animation complete
         {
-            if (prevIndicator && prevIndicator != m_prevIndicator.get())
-            {
-                ResetElementAnimationProperties(prevIndicator, 0.0f, false /* forAnimation */);
-            }
             haveValidAnimation = true;
         }
         else
@@ -2340,9 +2341,27 @@ void NavigationView::AnimateSelectionChanged(const winrt::IInspectable& nextItem
 
         if ((prevIndicator != nextIndicator) && paneContentGrid && prevIndicator && nextIndicator && SharedHelpers::IsAnimationsEnabled())
         {
+            // An Opacity callback below can change the selection again. Record this transition first, so a newer one finds and
+            // replaces it. A selection that shows the same indicator, or none yet, does not replace it and needs it to go on.
+            m_prevIndicator.set(prevIndicator);
+            m_nextIndicator.set(nextIndicator);
+            m_activeIndicator.set(nextIndicator);
+            const auto wasReplaced = [&]()
+            {
+                return m_prevIndicator.get() != prevIndicator || m_nextIndicator.get() != nextIndicator;
+            };
+
             // Make sure both indicators are visible and in their original locations
             ResetElementAnimationProperties(prevIndicator, 1.0f);
+            if (wasReplaced())
+            {
+                return;
+            }
             ResetElementAnimationProperties(nextIndicator, 1.0f);
+            if (wasReplaced())
+            {
+                return;
+            }
 
             // get the item positions in the pane
             const winrt::Point point = winrt::Point(0, 0);
@@ -2404,8 +2423,6 @@ void NavigationView::AnimateSelectionChanged(const winrt::IInspectable& nextItem
             }
 
             scopedBatch.End();
-            m_prevIndicator.set(prevIndicator);
-            m_nextIndicator.set(nextIndicator);
 
             auto strongThis = get_strong();
             scopedBatch.Completed(
@@ -2413,8 +2430,6 @@ void NavigationView::AnimateSelectionChanged(const winrt::IInspectable& nextItem
                 {
                     strongThis->OnAnimationComplete(sender, args);
                 });
-
-            m_activeIndicator.set(nextIndicator);
         }
         else if (prevIndicator != nextIndicator)
         {
@@ -2542,13 +2557,17 @@ void NavigationView::PlayIndicatorAnimations(const winrt::UIElement& indicator, 
 
 void NavigationView::OnAnimationComplete(const winrt::IInspectable& /*sender*/, const winrt::CompositionBatchCompletedEventArgs& /*args*/)
 {
-    auto indicator = m_prevIndicator.get();
-    ResetElementAnimationProperties(indicator, 0.0f);
+    // An Opacity callback can start another selection. Clear this transition first, so it cannot clear that one's.
+    const auto prevIndicator = m_prevIndicator.get();
+    const auto nextIndicator = m_nextIndicator.get();
     m_prevIndicator.set(nullptr);
-
-    indicator = m_nextIndicator.get();
-    ResetElementAnimationProperties(indicator, 1.0f);
     m_nextIndicator.set(nullptr);
+
+    ResetElementAnimationProperties(prevIndicator, 0.0f);
+    if (nextIndicator == m_activeIndicator.get())
+    {
+        ResetElementAnimationProperties(nextIndicator, 1.0f);
+    }
 }
 
 winrt::DependencyProperty NavigationView::GetAnimatedSelectionIndicatorProperty()
@@ -2568,7 +2587,6 @@ void NavigationView::ResetElementAnimationProperties(const winrt::UIElement& ele
 {
     if (element)
     {
-        element.Opacity(desiredOpacity);
         const auto animatedIndicatorProperty = GetAnimatedSelectionIndicatorProperty();
         const bool wasAnimated = winrt::unbox_value<bool>(element.GetValue(animatedIndicatorProperty));
         if (forAnimation || wasAnimated)
@@ -2582,6 +2600,9 @@ void NavigationView::ResetElementAnimationProperties(const winrt::UIElement& ele
             visual.Scale(winrt::float3(1.0f, 1.0f, 1.0f));
             visual.Opacity(desiredOpacity);
         }
+
+        // Last, because its callbacks can start another selection, which then owns the visual.
+        element.Opacity(desiredOpacity);
     }
 }
 
@@ -6579,6 +6600,8 @@ bool NavigationView::IsVisible(const winrt::DependencyObject& obj)
 
 void NavigationView::OnSelectedItemLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable&)
 {
+    m_selectedItemLayoutUpdatedRevoker.revoke();
+
     if (m_isSelectionChangedPending)
     {
         m_isSelectionChangedPending = false;
@@ -6589,13 +6612,27 @@ void NavigationView::OnSelectedItemLayoutUpdated(const winrt::IInspectable& send
         m_pendingSelectionChangedItem = nullptr;
         m_pendingSelectionChangedDirection = NavigationRecommendedTransitionDirection::Default;
 
-        m_selectedItemLayoutUpdatedRevoker.revoke();
-
         if (auto const nvi = NavigationViewItemOrSettingsContentFromData(item))
         {
             AnimateSelectionChanged(nvi);
         }
 
         RaiseSelectionChangedEvent(item, IsSettingsItem(item), direction);
+    }
+    else if (auto const selectedItem = SelectedItem())
+    {
+        // The Low-priority fallback may already have completed SelectionChanged before this container finished
+        // realizing (for example, selecting a child while its parent is expanding, or expanding a collapsed parent
+        // whose child was already selected). Move the selection indicator to the newly realized visible container
+        // without raising a duplicate SelectionChanged event. Guard with m_selectionChangeGeneration because
+        // container lookup can invoke app ItemsSourceView.IndexOf and re-entrantly clear or redirect selection.
+        const auto generation = m_selectionChangeGeneration;
+        if (auto const nvi = NavigationViewItemOrSettingsContentFromData(selectedItem))
+        {
+            if (m_selectionChangeGeneration == generation && IsVisible(nvi))
+            {
+                AnimateSelectionChanged(nvi);
+            }
+        }
     }
 }
