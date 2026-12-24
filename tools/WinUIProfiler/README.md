@@ -1186,6 +1186,27 @@ to show the SQL behind each answer (see Copilot plugin below).
 
 ### GPU links
 
+The desktop app's **GPU** tab reads the same session as Frames and Objects,
+including an imported ETL. It shows a per-adapter, physical-GPU and memory-segment
+usage/budget timeline from DxgKrnl events 367/366. Usage and budget are independent
+step series: neither is known before its first observation. These are memory
+bytes, not GPU utilization. The display retains the newest 20,000 memory events
+and explicitly reports truncation, invalid observations and capture loss.
+
+The tab's paged element/texture list reads `ElementTextures`. Select a row for
+the recorded element -> visual -> surface -> texture -> device allocation ->
+adapter allocation -> adapter path, including the element's reported peer and
+composition-node metadata. Unknown links remain disconnected. Adapter identities
+are kernel `pDxgAdapter` handles, not GPU model names. The selected path is an
+observed update-texture relationship, not proof of final presentation or unique
+element ownership. Shared allocation sizes must not be added per element.
+
+Filter by element or texture address, inspect an element in **Objects**, show
+other elements that used a texture address (which can be reused over time), or
+select the linked adapter's memory series. The tab refreshes live recordings
+while visible; **Refresh GPU data** rereads the file manually. Existing captures
+cannot recover instrumentation or bridge events that were never recorded.
+
 Three views link each UI element to the GPU resources it showed: element →
 peer → composition node → visual → DCompSurface → texture → allocation. The
 links are many-to-many: one texture, such as an atlas, can serve many

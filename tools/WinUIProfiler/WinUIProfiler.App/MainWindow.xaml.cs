@@ -74,6 +74,12 @@ public sealed partial class MainWindow : Window
         FramesPanel.Source = session;
         DllsPanel.SetSource(session);
         AnimationsPanel.SetSource(session);
+        GpuPanel.SetSource(session);
+        GpuPanel.ObjectRequested += (_, id) =>
+        {
+            Tabs.SelectedItem = ObjectsTab;
+            ObjectsPanel.ShowObject(id);
+        };
         ObjectsPanel.Source = session;
         LaunchPanel.Source = session;
         CpuPanel.Source = session;
@@ -793,6 +799,7 @@ PrivateRuntime);
     // Reports each tab the first time the user opens it; the tab shown at startup was not opened by the user.
     private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs args)
     {
+        GpuPanel?.SetActive(ReferenceEquals(Tabs.SelectedItem, GpuTab));
         if (args.RemovedItems.Count == 0 || !UsageTelemetry.IsEnabled)
         {
             return;
