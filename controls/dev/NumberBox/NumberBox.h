@@ -76,11 +76,13 @@ private:
     void UnhookEvents();
 
     void ReevaluateForwardedUIAProperties();
+    winrt::hstring FormatLimit(double limit);
 
     void ValidateInput();
     void CoerceMinimum();
     void CoerceMaximum();
     void CoerceValue();
+    winrt::hstring FormatValue(double value);
     void UpdateTextToValue();
     void UpdateValueToText();
 
