@@ -806,6 +806,15 @@ namespace MUXControlsTestApp
                     }
                     break;
 
+                case TestList.DragDropIntoWebView2Test:
+                    {
+                        // Report the progress of the drag to the test
+                        DraggableTextTextBlock.Holding += DraggableText_Holding;
+                        MyWebView2.DragOver += WebView2_DragOver;
+                        WebView2Common.LoadWebPage(MyWebView2, TestPageNames[TestInfoDictionary[test]]);
+                    }
+                    break;
+
                 case TestList.CustomConfiguration_BasicTest:
                 case TestList.CustomConfiguration_EnsureAgainAfterCustomTest:
                     {
@@ -1114,6 +1123,22 @@ namespace MUXControlsTestApp
             TextBlock draggableTexTextBlock = sender as TextBlock;
             args.Data.SetText(draggableTexTextBlock.Text);
             args.Data.RequestedOperation = DataPackageOperation.Copy;
+        }
+
+        // A touch drag only starts if the finger moves after the hold was recognized, so tell the test when that is.
+        private void DraggableText_Holding(object sender, HoldingRoutedEventArgs e)
+        {
+            if (e.HoldingState == Microsoft.UI.Input.HoldingState.Started)
+            {
+                MiscTextBox.Text = "Draggable text held";
+            }
+        }
+
+        // WebView2's own DragOver handler runs first and sets AcceptedOperation to what the page answered. That answer comes
+        // from another process, so it can lag behind the finger.
+        private void WebView2_DragOver(object sender, DragEventArgs e)
+        {
+            MiscTextBox.Text = "WebView2 drag over: " + e.AcceptedOperation;
         }
 
         private void DropTargetTextBox_DragOver(object sender, DragEventArgs e)
@@ -1456,6 +1481,15 @@ namespace MUXControlsTestApp
                         }
                         break;
 
+                    case TestList.DragDropIntoWebView2Test:
+                        {
+                            // The page reports the center of w2 when it loads, which can be before the WebView2 has its final size.
+                            // Let it report again when it is rendered at that size.
+                            await WaitForWebViewFrame(MyWebView2, selectedTest, logger);
+                            MiscTextBox.Text = string.Empty;
+                            await MyWebView2.ExecuteScriptAsync("onLoad();");
+                        }
+                        break;
 
                     case TestList.NavigationHttpErrorTest:
                         {

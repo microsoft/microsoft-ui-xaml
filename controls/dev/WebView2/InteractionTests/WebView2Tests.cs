@@ -461,6 +461,57 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 dropTarget_bounds.Y + dropTarget_bounds.Height / 2);
         }
 
+        // Drags with one finger, and moves on only when the page has reported each step in progressTextBox:
+        // - A touch drag starts only if the finger moves after the hold was recognized. If it moves earlier, there is no drag.
+        // - The drop is only delivered if the web page has accepted the drag at the end point.
+        private static void TouchDragIntoWebView2(Point startPoint, Point endPoint, Edit progressTextBox)
+        {
+            Log.Comment("Touch drag from {0} to {1}", startPoint, endPoint);
+            using (var touch = new SyntheticTouch(maxContacts: 1))
+            {
+                touch.Press(0, startPoint);
+                HoldUntil(() => touch.Hold(50), () => progressTextBox.Value == "Draggable text held", "the hold to be recognized");
+
+                const int steps = 40;
+                for (int step = 1; step <= steps; step++)
+                {
+                    touch.Move(0, new Point(
+                        startPoint.X + (endPoint.X - startPoint.X) * step / steps,
+                        startPoint.Y + (endPoint.Y - startPoint.Y) * step / steps));
+                    touch.Hold(50);
+                }
+
+                // The page's answer only arrives with a later DragOver, so keep the finger moving by a pixel.
+                int offset = 0;
+                HoldUntil(
+                    () =>
+                    {
+                        offset = 1 - offset;
+                        touch.Move(0, new Point(endPoint.X + offset, endPoint.Y));
+                        touch.Hold(50);
+                    },
+                    () => progressTextBox.Value == "WebView2 drag over: Copy",
+                    "the web page to accept the drag");
+
+                touch.Release(0);
+            }
+            Wait.ForIdle();
+        }
+
+        private static void HoldUntil(Action keepHolding, Func<bool> isReached, string description)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            while (!isReached())
+            {
+                if (stopwatch.Elapsed > TimeSpan.FromSeconds(10))
+                {
+                    Verify.Fail("Timed out waiting for " + description);
+                }
+                keepHolding();
+            }
+            Log.Comment("Waited {0} ms for {1}.", stopwatch.ElapsedMilliseconds, description);
+        }
+
         private static void PerformDrag(Point startPoint, Point endPoint)
         {
             PointerInput.Move(startPoint);
@@ -1139,6 +1190,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             {
                 ChooseTest("DragDropIntoWebView2Test");
 
+                // This waits until the page is rendered at its final size, and lets it report the center of w2 again.
+                CompleteTestAndWaitForResult("DragDropIntoWebView2Test");
+
                 var wv2 = FindElement.ById("MyWebView2");
                 Rectangle wv2_bounds = wv2.BoundingRectangle;
                 Log.Comment("[MyWebView2] Bounds = X:{0}, Y:{1}, Width:{2}, Height:{3}", wv2_bounds.X, wv2_bounds.Y, wv2_bounds.Width, wv2_bounds.Height);
@@ -1150,14 +1204,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 // Drag & Drop Target - HTML Input/Text control 'w2'
                 var miscTextBox = new Edit(FindElement.ById("MiscTextBox"));
-                WaitForTextBoxValue(miscTextBox, string.Empty, false /* match = false for not match */);
+                WaitForNonEmptyTextBoxValue(miscTextBox);
                 string wv2CenterFullString = miscTextBox.Value;
                 Verify.IsTrue(wv2CenterFullString.StartsWith("w2 CenterPoint:"), "w2 Center information is available");
 
                 // Read center point of Input control reported by webpage (expected format: "w2 CenterPoint: (CenterX,CenterY)")
                 string[] w2_xy = ((wv2CenterFullString.Split('(')[1]).Split(')')[0]).Split(',');
-                int w2_centerX = int.Parse(w2_xy[0]);
-                int w2_centerY = int.Parse(w2_xy[1]);
+                int w2_centerX = (int)Math.Round(double.Parse(w2_xy[0]));
+                int w2_centerY = (int)Math.Round(double.Parse(w2_xy[1]));
                 Log.Comment("w2: CenterX=" + w2_centerX + ", CenterY=" + w2_centerY);
 
                 // Final target offset computed by adjusting w2 CenterPoint from WV2 center to it's top/left corner
@@ -1165,10 +1219,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 int w2_effectiveOffsetY = w2_centerY - wv2_bounds.Height / 2;
 
                 Log.Comment("Drag and drop text from DraggableTextTextBlock (XAML) to w2 Input/text (Web)");
-                InputHelper.DragToTarget(draggableTextTextBlock, wv2, w2_effectiveOffsetX, w2_effectiveOffsetY);
+                Point startPoint = draggableTextTextBlock.GetClickablePoint();
+                Point endPoint = wv2.GetClickablePoint();
+                endPoint.X += w2_effectiveOffsetX;
+                endPoint.Y += w2_effectiveOffsetY;
+                TouchDragIntoWebView2(startPoint, endPoint, miscTextBox);
                 Log.Comment("Done with drag and drop");
 
-                CompleteTestAndWaitForWebMessageResult("DragDropIntoWebView2Test");
+                WaitForWebMessageResult("DragDropIntoWebView2Test");
             }
         }
 
