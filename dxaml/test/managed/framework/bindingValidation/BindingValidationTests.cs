@@ -106,15 +106,35 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
         public void EmptyCollectionDoesNotLeak()
         {
             var elements = new List<WeakReference>();
-            UIExecutor.Execute(() => AddElementsBoundToErrors(elements));
-            for (int i = 0; i < 10 && elements.Any(element => element.IsAlive); i++)
+            WeakReference inTree = null;
+            UIExecutor.Execute(() =>
+            {
+                AddElementsBoundToErrors(elements);
+                inTree = AddElementToTree();
+            });
+            for (int i = 0; i < 10 && elements.Any(Exists); i++)
             {
                 TestServices.WindowHelper.WaitForIdle();
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
             }
-            Verify.AreEqual(3, elements.Count);
-            Verify.IsFalse(elements.Any(element => element.IsAlive));
+            Verify.AreEqual(4, elements.Count);
+            Verify.AreEqual(0, elements.Count(Exists));
+
+            // An element that only the tree holds, so this can tell the element from its managed wrapper.
+            Verify.IsTrue(Exists(inTree));
+        }
+
+        // Not IsAlive, which can be false when only the managed wrapper is gone.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool Exists(WeakReference reference) => reference.Target != null;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference AddElementToTree()
+        {
+            var element = new Border();
+            TestServices.WindowHelper.WindowContent = element;
+            return new WeakReference(element);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -123,10 +143,14 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
             var box = new TextBox();
             var text = new TextBlock();
             var items = new ItemsControl();
+            var source = new CollectionViewSource();
             BindingOperations.SetBinding(text, TextBlock.TextProperty, new Binding { Source = box, Path = new PropertyPath("(Validation.Errors)[0].ErrorContent") });
             BindingOperations.SetBinding(items, ItemsControl.ItemsSourceProperty, new Binding { Source = box, Path = new PropertyPath("(Validation.Errors)") });
+            BindingOperations.SetBinding(source, CollectionViewSource.SourceProperty, new Binding { Source = box, Path = new PropertyPath("(Validation.Errors)") });
             Verify.AreSame(Validation.GetErrors(box), items.ItemsSource);
-            elements.AddRange(new[] { box, text, (DependencyObject)items }.Select(element => new WeakReference(element)));
+            Verify.AreSame(Validation.GetErrors(box), source.Source);
+            Verify.AreEqual(0, source.View.Count);
+            elements.AddRange(new DependencyObject[] { box, text, items, source }.Select(element => new WeakReference(element)));
         }
 
         [TestMethod]
@@ -1636,15 +1660,15 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
             TestServices.WindowHelper.WaitForIdle();
             UIExecutor.Execute(() => longLivedBox.DataContext = null);
 
-            for (int i = 0; i < 10 && (box.IsAlive || shortLivedModel.IsAlive); i++)
+            for (int i = 0; i < 10 && (Exists(box) || Exists(shortLivedModel)); i++)
             {
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
                 TestServices.WindowHelper.WaitForIdle();
             }
 
-            Verify.IsFalse(box.IsAlive);
-            Verify.IsFalse(shortLivedModel.IsAlive);
+            Verify.IsFalse(Exists(box));
+            Verify.IsFalse(Exists(shortLivedModel));
             UIExecutor.Execute(() => model.SetErrors("Name", "after"));
             GC.KeepAlive(longLivedBox);
         }
