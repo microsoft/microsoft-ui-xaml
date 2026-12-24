@@ -70,7 +70,7 @@ PipsPager::PipsPager()
 
 void PipsPager::OnApplyTemplate()
 {
-    winrt::AutomationProperties::SetName(*this, ResourceAccessor::GetLocalizedStringResource(SR_PipsPagerNameText));
+    m_defaultAutomationName = ResourceAccessor::GetLocalizedStringResource(SR_PipsPagerNameText);
 
     m_previousPageButtonClickRevoker.revoke();
     [this](const winrt::Button button)
@@ -78,7 +78,10 @@ void PipsPager::OnApplyTemplate()
         m_previousPageButton.set(button);
         if (button)
         {
-            winrt::AutomationProperties::SetName(button, ResourceAccessor::GetLocalizedStringResource(SR_PipsPagerPreviousPageButtonText));
+            if (winrt::AutomationProperties::GetName(button).empty())
+            {
+                winrt::AutomationProperties::SetName(button, ResourceAccessor::GetLocalizedStringResource(SR_PipsPagerPreviousPageButtonText));
+            }
             m_previousPageButtonClickRevoker = button.Click(winrt::auto_revoke, { this, &PipsPager::OnPreviousButtonClicked });
         }
     }(GetTemplateChildT<winrt::Button>(c_previousPageButtonName, *this));
@@ -89,7 +92,10 @@ void PipsPager::OnApplyTemplate()
         m_nextPageButton.set(button);
         if (button)
         {
-            winrt::AutomationProperties::SetName(button, ResourceAccessor::GetLocalizedStringResource(SR_PipsPagerNextPageButtonText));
+            if (winrt::AutomationProperties::GetName(button).empty())
+            {
+                winrt::AutomationProperties::SetName(button, ResourceAccessor::GetLocalizedStringResource(SR_PipsPagerNextPageButtonText));
+            }
             m_nextPageButtonClickRevoker = button.Click(winrt::auto_revoke, { this, &PipsPager::OnNextButtonClicked });
         }
     }(GetTemplateChildT<winrt::Button>(c_nextPageButtonName, *this));

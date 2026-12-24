@@ -28,6 +28,7 @@ public:
     /* Accessibility */
     winrt::AutomationPeer OnCreateAutomationPeer();
     void UpdateSizeOfSetForElements(const int numberOfPages, const int numberOfItems);
+    winrt::hstring GetDefaultAutomationName() const { return m_defaultAutomationName; }
 
     void OnPointerEntered(const winrt::PointerRoutedEventArgs& args);
     void OnPointerExited(const winrt::PointerRoutedEventArgs& args);
@@ -117,4 +118,6 @@ private:
     bool m_isFocused{ false };
     winrt::weak_ref<winrt::StackLayout> m_itemsRepeaterStackLayout{ nullptr };
     bool m_cachedIsVirtualizationEnabledFlag{ true };
+    // The name for screen readers when the app gives none. Empty until the template is applied.
+    winrt::hstring m_defaultAutomationName{};
 };

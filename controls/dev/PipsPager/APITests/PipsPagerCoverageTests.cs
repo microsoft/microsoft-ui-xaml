@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Common;
@@ -574,6 +575,156 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "A screen reader gets the name that the app gave the pager: from markup, a style, a label, code, or a binding that delivers it after loading. A new template does not change that. Without a name, or once the app has cleared it, the pager has its built-in name.")]
+        public void VerifyPagerKeepsNameFromApp()
+        {
+            string builtInName = null;
+            PipsPager unnamed = null;
+            PipsPager named = null;
+            PipsPager styled = null;
+            PipsPager labeled = null;
+            PipsPager bound = null;
+            TextBlock heading = null;
+
+            RunOnUI(() =>
+            {
+                unnamed = new PipsPager();
+                named = (PipsPager)XamlReader.Load("<controls:PipsPager " + XamlNamespaces + " AutomationProperties.Name='Photo pages'/>");
+
+                var style = new Style(typeof(PipsPager));
+                style.Setters.Add(new Setter(AutomationProperties.NameProperty, "Album pages"));
+                styled = new PipsPager { Style = style };
+
+                var label = new TextBlock { Text = "Video pages" };
+                labeled = new PipsPager();
+                AutomationProperties.SetLabeledBy(labeled, label);
+
+                heading = new TextBlock();
+                bound = new PipsPager();
+                bound.SetBinding(AutomationProperties.NameProperty, new Binding { Source = heading, Path = new PropertyPath("Text") });
+
+                var panel = new StackPanel();
+                foreach (var child in new UIElement[] { unnamed, named, styled, label, labeled, heading, bound })
+                {
+                    panel.Children.Add(child);
+                }
+                Content = panel;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                builtInName = FrameworkElementAutomationPeer.CreatePeerForElement(unnamed).GetName();
+                Log.Comment("Built-in name of a pager: " + builtInName);
+                Verify.IsFalse(string.IsNullOrEmpty(builtInName), "A pager without a name from the app has its built-in name.");
+
+                VerifyName("Photo pages", named, "A name from markup");
+                VerifyName("Album pages", styled, "A name from a style");
+                VerifyName("Video pages", labeled, "A name from a label");
+                VerifyName(builtInName, bound, "A binding that has no value yet");
+
+                heading.Text = "Story pages";
+                AutomationProperties.SetName(styled, "Trip pages");
+                unnamed.Template = CreateTemplate(string.Empty);
+                named.Template = CreateTemplate(string.Empty);
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                VerifyName("Story pages", bound, "A name that the binding delivered after loading");
+                VerifyName("Trip pages", styled, "A name from code after loading");
+                VerifyName(builtInName, unnamed, "A new template for a pager without a name");
+                VerifyName("Photo pages", named, "A new template for a pager with a name");
+
+                named.ClearValue(AutomationProperties.NameProperty);
+                VerifyName(builtInName, named, "A name that the app cleared");
+                AutomationProperties.SetName(bound, string.Empty);
+                VerifyName(builtInName, bound, "A name that the app set to an empty text");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "The page buttons keep the names that the app gave them in a button style or in a custom template. Without a name they have their built-in names, also after a new template.")]
+        public void VerifyPageButtonsKeepNamesFromApp()
+        {
+            PipsPager unnamed = null;
+            PipsPager styled = null;
+            PipsPager templated = null;
+
+            RunOnUI(() =>
+            {
+                unnamed = new PipsPager
+                {
+                    NumberOfPages = 5,
+                    PreviousButtonVisibility = PipsPagerButtonVisibility.Visible,
+                    NextButtonVisibility = PipsPagerButtonVisibility.Visible,
+                };
+
+                var previousButtonStyle = new Style(typeof(Button));
+                previousButtonStyle.Setters.Add(new Setter(AutomationProperties.NameProperty, "Previous photo"));
+                styled = new PipsPager
+                {
+                    NumberOfPages = 5,
+                    PreviousButtonVisibility = PipsPagerButtonVisibility.Visible,
+                    NextButtonVisibility = PipsPagerButtonVisibility.Visible,
+                    PreviousButtonStyle = previousButtonStyle,
+                };
+
+                templated = new PipsPager
+                {
+                    NumberOfPages = 5,
+                    Template = (ControlTemplate)XamlReader.Load(
+                        "<ControlTemplate " + XamlNamespaces + " TargetType='controls:PipsPager'>" +
+                        "<StackPanel>" +
+                        "<Button x:Name='PreviousPageButton' AutomationProperties.Name='Previous album'/>" +
+                        "<Button x:Name='NextPageButton' AutomationProperties.Name='Next album'/>" +
+                        "</StackPanel>" +
+                        "</ControlTemplate>"),
+                };
+
+                var panel = new StackPanel();
+                panel.Children.Add(unnamed);
+                panel.Children.Add(styled);
+                panel.Children.Add(templated);
+                Content = panel;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                var previousButton = GetPart<Button>(unnamed, "PreviousPageButton");
+                var nextButton = GetPart<Button>(unnamed, "NextPageButton");
+                if (previousButton == null || nextButton == null)
+                {
+                    Verify.Fail("The navigation buttons were not found.");
+                    return;
+                }
+
+                // Read from the property, because the peer of a button without a name returns the glyph on it.
+                string builtInPrevious = AutomationProperties.GetName(previousButton);
+                string builtInNext = AutomationProperties.GetName(nextButton);
+                Log.Comment("Built-in names of the page buttons: " + builtInPrevious + ", " + builtInNext);
+                Verify.IsFalse(string.IsNullOrEmpty(builtInPrevious), "A previous page button without a name from the app has its built-in name.");
+                Verify.IsFalse(string.IsNullOrEmpty(builtInNext), "A next page button without a name from the app has its built-in name.");
+                Verify.AreNotEqual(builtInPrevious, builtInNext, "The two page buttons have different built-in names.");
+
+                VerifyPageButtonNames("Previous photo", builtInNext, styled, "A name in PreviousButtonStyle only");
+                VerifyPageButtonNames("Previous album", "Next album", templated, "Names in a custom template");
+
+                templated.Template = CreateTemplate(string.Empty);
+                Content.UpdateLayout();
+                VerifyPageButtonNames(builtInPrevious, builtInNext, templated, "A new template without names");
+            });
+        }
+
         // A pip element that opts out of UI Automation (it creates no automation peer).
         private partial class NoAutomationPeerPip : Grid
         {
@@ -648,6 +799,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var selection = provider.GetSelection();
             // An empty WinRT array can reach C# as null.
             Verify.IsTrue(selection == null || selection.Length == 0, message);
+        }
+
+        // Checks the name that a screen reader gets.
+        private static void VerifyName(string expected, UIElement element, string message)
+        {
+            if (element == null)
+            {
+                Verify.Fail(message + ": the element was not found.");
+                return;
+            }
+            Verify.AreEqual(expected, FrameworkElementAutomationPeer.CreatePeerForElement(element).GetName(), message);
+        }
+
+        private static void VerifyPageButtonNames(string expectedPrevious, string expectedNext, PipsPager pager, string message)
+        {
+            VerifyName(expectedPrevious, GetPart<Button>(pager, "PreviousPageButton"), message + ", previous page button");
+            VerifyName(expectedNext, GetPart<Button>(pager, "NextPageButton"), message + ", next page button");
         }
 
         private static PipsPager CreateTemplatedPager(ControlTemplate template)
