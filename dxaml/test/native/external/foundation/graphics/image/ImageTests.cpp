@@ -417,6 +417,10 @@ void ImageTests::ChangeHDRMode()
     {
         bitmapImage = ref new BitmapImage();
         eventWaitingContext.Attach(bitmapImage);
+        // Without a decode size, Xaml decodes to the size on screen only if the image has one when the decode is requested,
+        // which depends on timing. Otherwise it decodes at full size, and the surface looks different.
+        bitmapImage->DecodePixelWidth = 400;
+        bitmapImage->DecodePixelHeight = 225;
         bitmapImage->UriSource = ref new Uri(GetResourcesPath() + L"journey.jxr");
 
         auto image = ref new xaml_controls::Image();
@@ -438,7 +442,9 @@ void ImageTests::ChangeHDRMode()
 
     HdrOutputOverrideHelper hdrOutputOverrideHelper;
 
-    imageEtwWaiter.WaitForDefault();
+    // Decoding this JXR takes seconds on a busy machine, so use the same time limit as the other test that decodes it.
+    imageEtwWaiter.WaitFor(10000);
+    TestServices::WindowHelper->WaitForIdle();
 
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnlyCRC, "hdr");
 }
