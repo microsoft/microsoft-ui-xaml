@@ -12,7 +12,7 @@ plus two human area experts.
    of the Cortex `winui-pr-review` workflow (primary and verifier). Both must approve; either can block.
    This applies to every PR into staging, agent- or human-authored: there is no human review at staging (humans
    review at promotion). PRs must come from branches in this repository by members or owners of the repository's
-   GitHub organization (outside collaborators do not qualify) or by the organization's automation accounts listed in
+   GitHub organization or by the organization's automation accounts listed in
    the `STAGING_AUTHOR_ALLOWLIST` repository variable. Security-sensitive PRs also need the
    `security-signoff` label. Merges are squash-only.
    **Current setting:** the agent reviewers are a placeholder that approves immediately, and every PR also needs

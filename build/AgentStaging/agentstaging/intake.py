@@ -12,7 +12,7 @@ from . import STAGING_BRANCH
 from .models import CheckVerdict, PipelineState
 
 CHECK_NAME = "staging-intake-policy"
-# Organization members and owners only; outside collaborators don't qualify.
+# Organization members and owners only.
 TRUSTED_ASSOCIATIONS = {"MEMBER", "OWNER"}
 FIX_LABEL = "staging-fix"
 REVERT_LABEL = "revert"
