@@ -96,6 +96,8 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::IStateTriggerBaseProtected IStateTriggerBaseProtected;
     typedef ABI::Microsoft::UI::Xaml::IStyle IStyle;
     typedef ABI::Microsoft::UI::Xaml::ITargetPropertyPath ITargetPropertyPath;
+    typedef ABI::Microsoft::UI::Xaml::ITaskbarItemInfo ITaskbarItemInfo;
+    typedef ABI::Microsoft::UI::Xaml::IThumbButtonInfo IThumbButtonInfo;
     typedef ABI::Microsoft::UI::Xaml::ITriggerAction ITriggerAction;
     typedef ABI::Microsoft::UI::Xaml::ITriggerBase ITriggerBase;
     typedef ABI::Microsoft::UI::Xaml::IUIElement IUIElement;

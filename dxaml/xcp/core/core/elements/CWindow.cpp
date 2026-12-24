@@ -8,6 +8,7 @@
 #include "Window.g.h"
 #include "UIElement.g.h"
 #include "SystemBackdrop.g.h"
+#include "TaskbarItemInfo.g.h"
 
 _Check_return_ HRESULT CWindow::SetValue(_In_ const SetValueParams& args)
 {
@@ -99,6 +100,29 @@ _Check_return_ HRESULT CWindow::SetValue(_In_ const SetValueParams& args)
             ctl::ComPtr<xaml_media::ISystemBackdrop> isystemBackdrop;
             IFC_RETURN(systemBackdrop.As(&isystemBackdrop));
             IFC_RETURN(window->put_SystemBackdropImpl(isystemBackdrop.Get()));
+        }
+        return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP
+
+    case KnownPropertyIndex::Window_TaskbarItemInfo:
+        {
+            ctl::ComPtr<DirectUI::Window> window;
+            IFC_RETURN(DirectUI::DXamlCore::GetCurrent()->GetPeer<DirectUI::Window>(this, &window));
+            IFCPTR_RETURN(window);
+
+            if (args.m_value.IsNullOrUnset())
+            {
+                IFC_RETURN(window->put_TaskbarItemInfo(nullptr));
+            }
+            else
+            {
+                ctl::ComPtr<DirectUI::TaskbarItemInfo> taskbarItemInfo;
+                IFC_RETURN(DirectUI::DXamlCore::GetCurrent()->GetPeer<DirectUI::TaskbarItemInfo>(args.m_value.AsObject(), &taskbarItemInfo));
+                IFCPTR_RETURN(taskbarItemInfo);
+
+                ctl::ComPtr<xaml::ITaskbarItemInfo> iTaskbarItemInfo;
+                IFC_RETURN(taskbarItemInfo.As(&iTaskbarItemInfo));
+                IFC_RETURN(window->put_TaskbarItemInfo(iTaskbarItemInfo.Get()));
+            }
         }
         return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP
 

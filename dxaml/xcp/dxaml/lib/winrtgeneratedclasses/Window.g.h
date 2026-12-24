@@ -48,6 +48,8 @@ namespace ctl
         IFACEMETHOD(put_MinWidth)(DOUBLE value) override { return This()->put_MinWidth(value); }
         IFACEMETHOD(get_PlacementId)(_Out_ HSTRING* pValue) override { return This()->get_PlacementId(pValue); }
         IFACEMETHOD(put_PlacementId)(_In_opt_ HSTRING value) override { return This()->put_PlacementId(value); }
+        IFACEMETHOD(get_TaskbarItemInfo)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::ITaskbarItemInfo** ppValue) override { return This()->get_TaskbarItemInfo(ppValue); }
+        IFACEMETHOD(put_TaskbarItemInfo)(_In_opt_ ABI::Microsoft::UI::Xaml::ITaskbarItemInfo* pValue) override { return This()->put_TaskbarItemInfo(pValue); }
         IFACEMETHOD(get_Width)(_Out_ DOUBLE* pValue) override { return This()->get_Width(pValue); }
         IFACEMETHOD(put_Width)(DOUBLE value) override { return This()->put_Width(value); }
     };
@@ -58,6 +60,7 @@ namespace DirectUI
 {
     class Window;
     class SystemBackdrop;
+    class TaskbarItemInfo;
     class UIElement;
 
     class __declspec(novtable) WindowGenerated:
@@ -125,6 +128,8 @@ namespace DirectUI
         _Check_return_ HRESULT STDMETHODCALLTYPE put_PlacementId(_In_opt_ HSTRING value);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_SystemBackdrop(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop** ppValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_SystemBackdrop(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_TaskbarItemInfo(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::ITaskbarItemInfo** ppValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_TaskbarItemInfo(_In_opt_ ABI::Microsoft::UI::Xaml::ITaskbarItemInfo* pValue);
         IFACEMETHOD(get_Title)(_Out_ HSTRING* pValue) override;
         IFACEMETHOD(put_Title)(_In_opt_ HSTRING value) override;
         IFACEMETHOD(get_TransparentBackground)(_Out_ BOOLEAN* pValue) override;
@@ -203,7 +208,8 @@ namespace DirectUI
         
         
         
-
+        
+        
 
         // Attached properties.
 

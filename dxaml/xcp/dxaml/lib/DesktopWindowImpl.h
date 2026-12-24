@@ -38,6 +38,8 @@ namespace DirectUI
         _Check_return_ HRESULT put_TitleImpl(_In_opt_ HSTRING value) override;
         _Check_return_ HRESULT get_PlacementIdImpl(_Out_ HSTRING* value) override;
         _Check_return_ HRESULT put_PlacementIdImpl(_In_opt_ HSTRING value) override;
+        _Check_return_ HRESULT get_TaskbarItemInfoImpl(_Outptr_result_maybenull_ xaml::ITaskbarItemInfo** ppValue) override;
+        _Check_return_ HRESULT put_TaskbarItemInfoImpl(_In_opt_ xaml::ITaskbarItemInfo* pValue) override;
         IFACEMETHOD(add_Activated)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
         IFACEMETHOD(remove_Activated)(EventRegistrationToken tToken) override;
         IFACEMETHOD(add_Closed)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
@@ -135,6 +137,7 @@ namespace DirectUI
         void OnCreate() noexcept override final;
         HWND GetPositioningBridgeWindowHandle() const {return m_positioningBridgeWindowHandle;}
         void MakeWindowRTL();
+        _Check_return_ HRESULT OnTaskbarItemInfoPropertyChanged(_In_ KnownPropertyIndex propertyIndex);
 
     private:
         _Check_return_ HRESULT ApplyInitialWindowPlacement();
@@ -218,6 +221,21 @@ namespace DirectUI
         _Check_return_ HRESULT TryGetOverlappedPresenter(_Outptr_result_maybenull_ ixp::IOverlappedPresenter3** ppPresenter);
         _Check_return_ HRESULT ApplySizeConstraintsToPresenterIfOverlapped(SizeConstraint constraint = SizeConstraint::All);
         _Check_return_ HRESULT ClearOwnedConstraintsOnPresenterIfOverlapped();
+
+        // TaskbarItemInfo (ITaskbarList3) integration. Allocated lazily on first non-null TaskbarItemInfo.
+        struct TaskbarItemState;
+        struct TaskbarItemStateDeleter { void operator()(TaskbarItemState* p) const noexcept; };
+        void EnsureTaskbarMessageFilter();
+        void ApplyTaskbarItemInfo();
+        void RegisterTaskbarThumbButtons();
+        void UpdateTaskbarProgressState();
+        void UpdateTaskbarProgressValue();
+        void UpdateTaskbarOverlay();
+        void UpdateTaskbarDescription();
+        void UpdateTaskbarThumbnailClipping();
+        void UpdateTaskbarThumbButtons();
+        bool HandleTaskbarMessage(UINT uMsg, WPARAM wParam, LPARAM lParam, _Out_ LRESULT* pResult);
+        void CleanupTaskbarItemInfo();
 
         // ------------------------------------
         //     Desktop-specific State
@@ -351,5 +369,6 @@ namespace DirectUI
         ctl::ComPtr<xaml::IAtlasRequestCallback> m_atlasRequestCallback;
         ctl::ComPtr<DirectUI::WindowChrome> m_windowChrome;
         ctl::ComPtr<DirectUI::DesktopWindowXamlSource> m_desktopWindowXamlSource;
+        std::unique_ptr<TaskbarItemState, TaskbarItemStateDeleter> m_taskbarItemState;
     };
 }

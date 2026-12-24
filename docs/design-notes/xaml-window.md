@@ -5,6 +5,7 @@
 - [Overview](#overview)
 - [How Window works](#how-window-works)
 - [What is AppWindow and how does it relate to Xaml Window?](#what-is-appwindow-and-how-does-it-relate-to-xaml-window)
+- [Window.TaskbarItemInfo](#windowtaskbariteminfo)
 
 ## Overview
 
@@ -89,3 +90,20 @@ void DesktopWindowImpl::OnCreate() noexcept
     IFCFAILFAST(get_AppWindowImpl(&appWindow));
 }
 ```
+
+## Window.TaskbarItemInfo
+
+`Window.TaskbarItemInfo` (gated behind `Feature_ExperimentalApi`) provides WPF parity for Windows taskbar integration via `ITaskbarList3`: progress state/value, overlay icon, thumbnail tooltip, thumbnail clip margin, and up to 7 thumbnail toolbar buttons (`ThumbButtonInfo`).
+
+### Architecture & lifecycle
+- **Zero-overhead fast path**: `DesktopWindowImpl` allocates taskbar state (`TaskbarItemState`) lazily on the first non-null `TaskbarItemInfo`. Windows that never set `TaskbarItemInfo` do not instantiate `CLSID_TaskbarList`, call `ChangeWindowMessageFilterEx`, or register `TaskbarButtonCreated`.
+- **XAML markup**: `Window.TaskbarItemInfo` has a private backing DP routed in `CWindow::SetValue`, supporting `<Window.TaskbarItemInfo><TaskbarItemInfo ...><TaskbarItemInfo.ThumbButtonInfos><ThumbButtonInfo .../></TaskbarItemInfo.ThumbButtonInfos></TaskbarItemInfo></Window.TaskbarItemInfo>`.
+- **Message handling**: When active, `DesktopWindowImpl` allows `WM_TASKBARBUTTONCREATED` and `WM_COMMAND` via `ChangeWindowMessageFilterEx` (for elevated processes), re-registers thumb buttons and re-applies all taskbar state on `WM_TASKBARBUTTONCREATED` (Explorer restart resilience), updates thumbnail clip margins on `WM_SIZE`, re-scales icons and clip margins on `WM_DPICHANGED`, and dispatches `WM_COMMAND` (`HIWORD(wParam) == THBN_CLICKED`) to `ThumbButtonInfo.Click` and `Command.Execute(CommandParameter)`.
+- **Icon conversion**: `Overlay` and `ThumbButtonInfo.ImageSource` convert `WriteableBitmap` (in-memory `PixelBuffer`) and `BitmapImage` (`file://`, `ms-appx://`, `ms-appdata://` URIs) via WIC (`WicService`) into DPI-sized `HICON` handles and deterministically call `DestroyIcon` immediately after the `ITaskbarList3` call.
+- **Cleanup & UWP**: Swapping or clearing `Window.TaskbarItemInfo` detaches listeners and resets taskbar state. `DesktopWindowImpl::Shutdown` detaches listeners and releases `ITaskbarList3`. Post-`Close()` access fails with `E_INVALID_OPERATION` via `CheckIsWindowClosed()`. `UWPWindowImpl` returns `E_NOTIMPL` (`ERROR_API_NOT_IMPLEMENTED_UWP`).
+
+### Intentional differences from WPF
+- **`ThumbButtonInfos` collection type**: Exposed as `IObservableVector<ThumbButtonInfo>` (WinRT idiomatic, lazily initialized to an `ObservableTrackerCollection`) rather than a separate `FreezableCollection<ThumbButtonInfo>` subclass.
+- **`ThumbButtonInfo.Click` delegate**: Uses `TypedEventHandler<ThumbButtonInfo, Object>` rather than untyped `EventHandler`.
+- **No `Freezable` / `CommandTarget`**: WinUI 3 has no `Freezable` or `RoutedCommand`/`IInputElement.CommandTarget`, so `TaskbarItemInfo` and `ThumbButtonInfo` inherit directly from `DependencyObject` and support `ICommand` + `CommandParameter` with weak `CanExecuteChanged` subscriptions.
+- **`Visibility`**: WinUI 3's `Visibility` enum has `Visible` and `Collapsed` (no `Hidden`), mapping `Collapsed` to `THBF_HIDDEN`.

@@ -972,6 +972,7 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 #include "SvgImageSourceOpenedEventArgs.g.h"
 #include "SystemBackdrop_Partial.h"
 #include "TargetPropertyPath.g.h"
+#include "TaskbarItemInfo_Partial.h"
 #include "TemplateContent.g.h"
 #include "TextAdapter_Partial.h"
 #include "TextBoxBeforeTextChangingEventArgs.g.h"
@@ -990,6 +991,7 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 #include "TextRangeAdapter_Partial.h"
 #include "TextRangeProvider.g.h"
 #include "Thickness.g.h"
+#include "ThumbButtonInfo_Partial.h"
 #include "Timeline_Partial.h"
 #include "TimePickerSelectedValueChangedEventArgs.g.h"
 #include "TimePickerValueChangedEventArgs.g.h"
@@ -1494,6 +1496,11 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
 {
     // UnknownType
+    {
+        nullptr, // Core constructor
+        nullptr, // Framework constructor
+    },
+    // Windows.Foundation.Collections.IObservableVector`1[Microsoft.UI.Xaml.ThumbButtonInfo]
     {
         nullptr, // Core constructor
         nullptr, // Framework constructor
@@ -2743,6 +2750,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
         &OnCoreCreateTargetPropertyPath, // Core constructor
         &ctl::CreateComObjectInstanceNoInit<DirectUI::TargetPropertyPath>, // Framework constructor
     },
+    // Microsoft.UI.Xaml.TaskbarItemInfo
+    {
+        &OnCoreCreateTaskbarItemInfo, // Core constructor
+        &ctl::CreateComObjectInstanceNoInit<DirectUI::TaskbarItemInfo>, // Framework constructor
+    },
     // Microsoft.UI.Xaml.Internal.TemplateContent
     {
         &OnCoreCreateTemplateContent, // Core constructor
@@ -2837,6 +2849,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
     {
         &OnCoreCreateThickness, // Core constructor
         nullptr, // Framework constructor
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo
+    {
+        &OnCoreCreateThumbButtonInfo, // Core constructor
+        &ctl::CreateComObjectInstanceNoInit<DirectUI::ThumbButtonInfo>, // Framework constructor
     },
     // Microsoft.UI.Xaml.Media.Animation.Timeline
     {
@@ -6383,6 +6400,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
         &OnCoreCreateSynchronizedInputType, // Core constructor
         nullptr, // Framework constructor
     },
+    // Microsoft.UI.Xaml.TaskbarItemProgressState
+    {
+        &OnCoreCreateTaskbarItemProgressState, // Core constructor
+        nullptr, // Framework constructor
+    },
     // Microsoft.UI.Xaml.TextAlignment
     {
         &OnCoreCreateTextAlignment, // Core constructor
@@ -8910,6 +8932,48 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.Description
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.Overlay
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.ProgressState
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.ProgressValue
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.ThumbButtonInfos
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.ThumbnailClipMargin
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Automation.Peers.TextAdapter.Owner
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
@@ -9088,6 +9152,69 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     // Microsoft.UI.Xaml.Thickness.Top
     {
         (METHODPFN)OFFSET(CThickness, m_thickness.top), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.Command
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.CommandParameter
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.Description
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.DismissWhenClicked
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.ImageSource
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.IsBackgroundVisible
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.IsEnabled
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.IsInteractive
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.Visibility
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset
@@ -9905,6 +10032,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         0 // Storage offset
     },
     // Microsoft.UI.Xaml.Window.SystemBackdrop
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Window.TaskbarItemInfo
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback

@@ -15,6 +15,8 @@
 #include <CFullWindowMediaRootAutomationPeer.g.h>
 #include <CLayoutTransitionStaggerItem.g.h>
 #include <CPVLStaggerFunction.g.h>
+#include <CTaskbarItemInfo.g.h>
+#include <CThumbButtonInfo.g.h>
 #include <CAddDeleteThemeTransition.g.h>
 #include <CContentDialogOpenCloseThemeTransition.g.h>
 #include <CContentThemeTransition.g.h>

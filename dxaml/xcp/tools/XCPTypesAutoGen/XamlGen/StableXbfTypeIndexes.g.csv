@@ -987,3 +987,6 @@ SortDescription,SortDescription,985
 PropertyGroupDescription,PropertyGroupDescription,986
 CollectionViewSortDirection,CollectionViewSortDirection,987
 CollectionViewStringComparison,CollectionViewStringComparison,988
+TaskbarItemInfo,TaskbarItemInfo,989
+ThumbButtonInfo,ThumbButtonInfo,990
+TaskbarItemProgressState,TaskbarItemProgressState,991
