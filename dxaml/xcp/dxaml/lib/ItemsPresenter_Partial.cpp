@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "ItemsPresenter.g.h"
 #include "ContentControl.g.h"
 #include "ScrollContentPresenter.g.h"
@@ -195,6 +196,11 @@ _Check_return_ HRESULT ItemsPresenter::OnLoaded(
     _In_ IInspectable* pSender,
     _In_ IRoutedEventArgs* pArgs )
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !GetHandle()->IsActive())
+    {
+        return S_OK;
+    }
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IScrollViewer> spScrollViewer;
     ctl::ComPtr<IDependencyObject> spParentAsDO;
@@ -219,7 +225,7 @@ _Check_return_ HRESULT ItemsPresenter::OnLoaded(
 
     if(spParentAsSCP)
     {
-        ctl::ComPtr<IScrollViewer> spScrollViewerAsII;
+        ctl::ComPtr<IInspectable> spScrollViewerAsII;
 
         IFC(spParentAsSCP.Cast<ScrollContentPresenter>()->get_ScrollOwner(&spScrollViewerAsII));
         spScrollViewer = spScrollViewerAsII.AsOrNull<IScrollViewer>();
@@ -242,6 +248,7 @@ _Check_return_ HRESULT ItemsPresenter::OnLoaded(
 Cleanup:
     RRETURN(hr);
 }
+
 
 // Unsubscribes from ScrollViewer events.
 _Check_return_ HRESULT ItemsPresenter::OnUnloaded(

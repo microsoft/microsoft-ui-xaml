@@ -155,7 +155,7 @@ void InkCanvas::OnLoaded(winrt::IInspectable const& sender, winrt::RoutedEventAr
     // Historically, there has been an issue with the firing of loaded/unloaded.  Although we are working
     // to fix this, we will implement the official workaround here to prevent any timing issues between these
     // changes;
-    if (!IsLoaded())
+    if (!IsLoaded() || (SharedHelpers::AreControlsUsingLoaded2() && !XamlRoot()))
     {
         return;
     }
@@ -259,6 +259,7 @@ void InkCanvas::OnLoaded(winrt::IInspectable const& sender, winrt::RoutedEventAr
     ReportUsageTelemetry(engine);
 }
 
+
 // The engine is decided once per process, so this is stable for the lifetime of the canvas. It only
 // reads the value cached during the attach fork: this is noexcept and is reached from the failure
 // path, where re-entering the compositor query could throw and terminate the process instead of
@@ -347,7 +348,7 @@ void InkCanvas::OnUnloaded(winrt::IInspectable const& sender, winrt::RoutedEvent
     // Historically, there has been an issue with the firing of loaded/unloaded.  Although we are working
     // to fix this, we will implement the official workaround here to prevent any timing issues between these
     // changes;
-    if (this->IsLoaded())
+    if (!SharedHelpers::AreControlsUsingLoaded2() && this->IsLoaded())
     {
         return;
     }
@@ -369,6 +370,7 @@ void InkCanvas::OnUnloaded(winrt::IInspectable const& sender, winrt::RoutedEvent
 
     DetachFromVisualLink();
 }
+
 
 winrt::AutomationPeer InkCanvas::OnCreateAutomationPeer()
 {
@@ -889,6 +891,5 @@ void InkCanvas::PositionInkVisual()
 
     UpdateInkPresenterSize();
 }
-
 
 

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "XamlTelemetry.h"
 #include "Hub.g.h"
 #include "HubAutomationPeer.g.h"
@@ -551,6 +552,11 @@ Hub::OnPanelLoaded(
     BOOLEAN deferredScrollToRequestProcessed = FALSE;
 
     m_isPanelLoaded = TRUE;
+
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !GetHandle()->IsActive())
+    {
+        return S_OK;
+    }
 
     // check if we have any deferred scroll to request
     IFC(ProcessDeferredScrollToRequest(&deferredScrollToRequestProcessed));

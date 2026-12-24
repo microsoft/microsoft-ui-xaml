@@ -39,7 +39,7 @@ public:
     void OnPropertyChanged(winrt::DependencyPropertyChangedEventArgs const& args);
 
 private:
-    void SetScrollViewerProperties(std::wstring_view const& scrollViewerName, winrt::Control::Loaded_revoker& revoker);
+    void SetScrollViewerProperties(std::wstring_view const& scrollViewerName, winrt::Control::Loaded_revoker& revoker, winrt::Control::Loaded_revoker& revoker2);
     void OnScrollViewerLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
 
     void OnSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args);

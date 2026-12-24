@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "Page.g.h"
 #include "AppBar.g.h"
 #include "JoltClasses.h"
@@ -77,7 +78,7 @@ Page::PrepareState()
             IInspectable,
             xaml::IRoutedEventArgs>(this, &Page::OnLoaded, true /* subscribingToSelf */ ));
 
-    IFC(add_Loaded(spLoadedEventHandler.Get(), &loadedToken));
+    IFC(this->add_Loaded(spLoadedEventHandler.Get(), &loadedToken));
 
     spUnloadedEventHandler.Attach(
         new ClassMemberEventHandler<
@@ -87,7 +88,7 @@ Page::PrepareState()
         IInspectable,
         xaml::IRoutedEventArgs>(this, &Page::OnUnloaded, true /* subscribingToSelf */ ));
 
-    IFC(add_Unloaded(spUnloadedEventHandler.Get(), &unloadedToken));
+    IFC(this->add_Unloaded(spUnloadedEventHandler.Get(), &unloadedToken));
 
 Cleanup:
     RRETURN(hr);
@@ -501,6 +502,12 @@ _Check_return_ HRESULT
     _In_ IInspectable* pSender,
     _In_ IRoutedEventArgs* pArgs)
 {
+    // Historical entry notifications do not imply a current presentation host.
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !GetHandle()->IsActive())
+    {
+        return S_OK;
+    }
+
     BOOLEAN bAutomationListener = FALSE;
     ctl::ComPtr<DependencyObject> spCurrentFocusedElement;
     ctl::ComPtr<DependencyObject> spFirstFocusableElementDO;

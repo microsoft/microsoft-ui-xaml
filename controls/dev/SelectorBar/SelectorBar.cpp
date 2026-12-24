@@ -27,7 +27,14 @@ SelectorBar::SelectorBar()
     auto items = winrt::make<ObservableVector<winrt::SelectorBarItem>>();
     SetValue(s_ItemsProperty, items);
 
-    m_loadedRevoker = Loaded(winrt::auto_revoke, { this, &SelectorBar::OnLoaded });
+    if (SharedHelpers::AreControlsUsingLoaded2())
+    {
+        m_loadedRevoker2 = Loaded(winrt::auto_revoke, { this, &SelectorBar::OnLoaded });
+    }
+    else
+    {
+        m_loadedRevoker = Loaded(winrt::auto_revoke, { this, &SelectorBar::OnLoaded });
+    }
 }
 
 SelectorBar::~SelectorBar()

@@ -48,6 +48,7 @@ NavigationViewItem::NavigationViewItem()
     m_isEnabledPropertyChangedRevoker = RegisterPropertyChanged(*this, winrt::Control::IsEnabledProperty(), { this, &NavigationViewItem::OnIsEnabledPropertyChanged });
     // Leaving the tree drops capture without a reliable notification.
     Unloaded({ this, &NavigationViewItem::OnUnloaded });
+
     // Item-owned presses end in these handlers. Like DragStarting, register them before application handlers on the
     // item, so app PointerReleased code that releases capture can't cancel the press before its click is processed.
     if (auto const self = try_as<winrt::UIElement>())
@@ -60,6 +61,7 @@ NavigationViewItem::NavigationViewItem()
     // Items outside a NavigationView-owned repeater are only prepared on load (see OnLoaded), and they can be
     // moved to a different host later (for example from MenuItems to PaneFooter or Content).
     Loaded({ this, &NavigationViewItem::OnLoaded });
+
 }
 
 void NavigationViewItem::UpdateVisualStateNoTransition()
@@ -197,6 +199,11 @@ void NavigationViewItem::LoadMenuItemsHost()
 
 void NavigationViewItem::OnLoaded(winrt::IInspectable const&, winrt::RoutedEventArgs const&)
 {
+    if (SharedHelpers::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return;
+    }
+
     // If the NVI is not prepared in an ItemPresenter, it will not have reference to SplitView, so it is prepared here once
     // NavigationViewItemBase::OnLoaded() has set the NavigationView. This also runs again when the item is loaded in a new host
     // (for example moved between MenuItems, PaneFooter, Content or another NavigationView), so the SplitView subscriptions and
@@ -209,6 +216,7 @@ void NavigationViewItem::OnLoaded(winrt::IInspectable const&, winrt::RoutedEvent
 
     UpdateVisualStateForChevron();
 }
+
 
 void NavigationViewItem::UpdateRepeaterItemsSource()
 {
@@ -1473,6 +1481,7 @@ void NavigationViewItem::OnUnloaded(const winrt::IInspectable&, const winrt::Rou
         CancelItemOwnedInteraction();
     }
 }
+
 
 void NavigationViewItem::OnIsEnabledChanged(const winrt::IInspectable&, const winrt::DependencyPropertyChangedEventArgs&)
 {

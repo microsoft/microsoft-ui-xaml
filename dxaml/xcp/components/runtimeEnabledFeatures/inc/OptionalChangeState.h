@@ -31,6 +31,7 @@ namespace OptionalChangeState
     constexpr int BitIndex_GamepadKeyRouting = 4;
     constexpr int BitIndex_CollectionMoveNotifications = 5;
     constexpr int BitIndex_SymbolIconNoGridOptimization = 6;
+    constexpr int BitIndex_ControlsUseLoaded2 = 7;
 
     inline bool IsOptionalChangeEnabled(int bitIndex)
     {
@@ -71,5 +72,10 @@ namespace OptionalChangeState
     inline bool IsSymbolIconNoGridOptimizationEnabled()
     {
         return IsOptionalChangeEnabled(BitIndex_SymbolIconNoGridOptimization) || IsPerfOptInEnabled();
+    }
+
+    inline bool AreControlsUsingLoaded2()
+    {
+        return IsOptionalChangeEnabled(BitIndex_ControlsUseLoaded2);
     }
 }

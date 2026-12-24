@@ -32,7 +32,9 @@ ItemsRepeater::ItemsRepeater()
     XYFocusKeyboardNavigation(winrt::XYFocusKeyboardNavigationMode::Enabled);
 
     Loaded({ this, &ItemsRepeater::OnLoaded });
+
     Unloaded({ this, &ItemsRepeater::OnUnloaded });
+
     LayoutUpdated({ this, &ItemsRepeater::OnLayoutUpdated });
 }
 
@@ -489,8 +491,15 @@ int ItemsRepeater::Indent()
     return 4;
 }
 
+
 void ItemsRepeater::OnLoaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
 {
+    if (SharedHelpers::AreControlsUsingLoaded2())
+    {
+        InvalidateMeasure();
+        return;
+    }
+
     // If we skipped an unload event, reset the scrollers now and invalidate measure so that we get a new
     // layout pass during which we will hookup new scrollers.
     // The potential cache buffer is also reset so that the realization window regrows from scratch.
@@ -507,10 +516,13 @@ void ItemsRepeater::OnUnloaded(const winrt::IInspectable& /*sender*/, const winr
 {
     m_stackLayoutMeasureCounter = 0u;
 
-    ++m_unloadedCounter;
+    if (!SharedHelpers::AreControlsUsingLoaded2())
+    {
+        ++m_unloadedCounter;
+    }
     // Only reset the scrollers if this unload event is in-sync.
     // The potential cache buffer is also reset so that the realization window regrows from scratch.
-    if (m_unloadedCounter == m_loadedCounter)
+    if (SharedHelpers::AreControlsUsingLoaded2() || m_unloadedCounter == m_loadedCounter)
     {
         m_viewportManager.ResetScrollers();
         m_viewportManager.ResetLayoutRealizationWindowCacheBuffer();

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "ContentDialog.g.h"
 #include <windows.ui.viewmanagement.h>
 #include <windows.graphics.display.h>
@@ -704,6 +705,17 @@ ContentDialog::ShowAsyncWithPlacementImpl(
 
     // reset previous focused element
     m_spFocusedElementBeforeContentDialogShows = nullptr;
+
+    if (OptionalChangeState::AreControlsUsingLoaded2())
+    {
+        // Loaded can follow popup focus changes, so save the restoration target before opening it.
+        ctl::ComPtr<DependencyObject> previouslyFocusedObject;
+        IFC_RETURN(GetFocusedElement(&previouslyFocusedObject));
+        if (previouslyFocusedObject)
+        {
+            IFC_RETURN(previouslyFocusedObject.AsWeak(&m_spFocusedElementBeforeContentDialogShows));
+        }
+    }
 
     // If the control is in the visual tree then we transplant the LayoutRoot, otherwise
     // we place the entire control in the popup.
@@ -1673,18 +1685,24 @@ ContentDialog::OnLayoutRootLoaded(
     _In_ IInspectable* sender,
     _In_ xaml::IRoutedEventArgs* args)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && (!m_tpLayoutRootPart || !m_tpLayoutRootPart.Cast<Grid>()->GetHandle()->IsActive()))
+    {
+        return S_OK;
+    }
+
     // This handler will get executed when the layout root is loaded within the popup and also (in
     // the cases of dialogs defined in markup) when it is put back into the ContentDialog's
     // tree when finishing closing, so make sure to only execute the following code when the dialog
     // is actually showing.
     if (m_isShowing && m_placementMode != PlacementMode::InPlace)
     {
-        IFC_RETURN(SetInitialFocusElement());
+        IFC_RETURN(SetInitialFocusElement(!OptionalChangeState::AreControlsUsingLoaded2() /*saveFocusedElement*/));
         IFC_RETURN(SizeAndPositionContentInPopup());
     }
 
     return S_OK;
 }
+
 
 _Check_return_ HRESULT
 ContentDialog::OnLayoutRootProcessKeyboardAccelerators(
@@ -1955,7 +1973,7 @@ _Check_return_ HRESULT ContentDialog::OnDialogShowingStateChanged(
     // Fire the opened or closed events after visual transitions have played.
     if (m_isShowing && !m_hideInProgress)
     {
-        IFC_RETURN(SetInitialFocusElement());
+        IFC_RETURN(SetInitialFocusElement(!OptionalChangeState::AreControlsUsingLoaded2()));
         IFC_RETURN(RaiseOpenedEvent());
     }
     else
@@ -2028,17 +2046,20 @@ ContentDialog::SetPopupAutomationProperties()
     return S_OK;
 }
 
-_Check_return_ HRESULT ContentDialog::SetInitialFocusElement()
+_Check_return_ HRESULT ContentDialog::SetInitialFocusElement(bool saveFocusedElement)
 {
     BOOLEAN wasFocusSet = FALSE;
 
-    // Save the focused element in order to give focus back to that once the ContentDialog dismisses.
-    ctl::ComPtr<DependencyObject> previouslyFocusedObject;
-    IFC_RETURN(GetFocusedElement(&previouslyFocusedObject));
-
-    if (previouslyFocusedObject)
+    if (saveFocusedElement)
     {
-        IFC_RETURN(previouslyFocusedObject.AsWeak(&m_spFocusedElementBeforeContentDialogShows));
+        // Save the focused element in order to give focus back to that once the ContentDialog dismisses.
+        ctl::ComPtr<DependencyObject> previouslyFocusedObject;
+        IFC_RETURN(GetFocusedElement(&previouslyFocusedObject));
+
+        if (previouslyFocusedObject)
+        {
+            IFC_RETURN(previouslyFocusedObject.AsWeak(&m_spFocusedElementBeforeContentDialogShows));
+        }
     }
 
     // Try to set focus to the first focusable element in the content area.

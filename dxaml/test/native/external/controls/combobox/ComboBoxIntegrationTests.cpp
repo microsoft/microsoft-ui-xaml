@@ -610,6 +610,62 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ComboBoxIntegrationTests::LifecycleRegression_ReopenAndSelectAfterUnloading()
+    {
+        TestCleanupWrapper cleanup;
+        auto comboBox = SetupBasicComboBoxTest(4);
+        xaml_controls::Panel^ host = nullptr;
+        int closedCount = 0;
+        Event closedEvent;
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownClosed);
+
+        RunOnUIThread([&]()
+        {
+            host = safe_cast<xaml_controls::Panel^>(comboBox->Parent);
+            comboBox->SelectedIndex = 1;
+            closedRegistration.Attach(comboBox, ref new wf::EventHandler<Platform::Object^>(
+                [&](Platform::Object^, Platform::Object^)
+            {
+                ++closedCount;
+                closedEvent.Set();
+            }));
+        });
+
+        ComboBoxHelper::OpenComboBox(comboBox, ComboBoxHelper::OpenMethod::Programmatic);
+        RunOnUIThread([&]() { host->Children->Clear(); });
+        closedEvent.WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(1, closedCount);
+            host->Children->Append(comboBox);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        ComboBoxHelper::VerifySelectedIndex(comboBox, 1);
+        ComboBoxHelper::OpenComboBox(comboBox, ComboBoxHelper::OpenMethod::Programmatic);
+
+        xaml_controls::ComboBoxItem^ item = nullptr;
+        RunOnUIThread([&]()
+        {
+            item = safe_cast<xaml_controls::ComboBoxItem^>(comboBox->ContainerFromIndex(2));
+            VERIFY_IS_NOT_NULL(item);
+        });
+        TestServices::InputHelper->LeftMouseClick(item);
+        closedEvent.WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2, comboBox->SelectedIndex);
+            VERIFY_IS_TRUE(item->Equals(comboBox->SelectedItem));
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(2, closedCount);
+            VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(comboBox->XamlRoot)->Size);
+        });
+    }
+
     void ComboBoxIntegrationTests::EventsHandledOnGamepadB()
     {
         CloseComboBoxWithParentHandler("$d$_GamepadB#$u$_GamepadB", true /* expectedKeyDownHandledValue */, true /* verifyKeyDown */, true /* expectedKeyUpHandledValue */, true /* verifyKeyUp */);

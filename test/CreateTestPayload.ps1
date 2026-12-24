@@ -273,6 +273,7 @@ if ($Mode -eq "DevTestSuite")
     
     # MUXC WebView2 test infra gets CoreWebView2 SDK Version from this DLL
     Publish-Item "$binpath\Test\UnpackagedApps\MUXControlsTestApp\Microsoft.Web.WebView2.Core.dll" "$outpath\Test"
+    Publish-Item "$binpath\Test\UnpackagedApps\MUXControlsTestApp\Microsoft.Web.WebView2.Core.Projection.dll" "$outpath\Test"
 
     if (!$SkipSymbols)
     {

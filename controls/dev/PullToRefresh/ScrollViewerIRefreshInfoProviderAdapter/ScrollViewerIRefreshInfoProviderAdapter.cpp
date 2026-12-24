@@ -120,7 +120,15 @@ winrt::IRefreshInfoProvider ScrollViewerIRefreshInfoProviderAdapter::Adapt(winrt
     {
         //If the Content property does not have a parent this likely means the OnLoaded event of the SV has not fired yet.
         //Attach to this event to finish the adaption.
-        m_scrollViewer_LoadedToken = m_scrollViewer.get().Loaded({ this, &ScrollViewerIRefreshInfoProviderAdapter::OnScrollViewerLoaded });
+        m_scrollViewerUsesLoaded = SharedHelpers::AreControlsUsingLoaded2();
+        if (m_scrollViewerUsesLoaded)
+        {
+            m_scrollViewer_LoadedToken = m_scrollViewer.get().Loaded({ this, &ScrollViewerIRefreshInfoProviderAdapter::OnScrollViewerLoaded });
+        }
+        else
+        {
+            m_scrollViewer_LoadedToken = m_scrollViewer.get().Loaded({ this, &ScrollViewerIRefreshInfoProviderAdapter::OnScrollViewerLoaded });
+        }
     }
     else
     {
@@ -238,9 +246,14 @@ void ScrollViewerIRefreshInfoProviderAdapter::OnRefreshCompleted(const winrt::II
     m_animationHandler.get().RefreshCompletedAnimation(nullptr, GetScrollContent());
 }
 
-void ScrollViewerIRefreshInfoProviderAdapter::OnScrollViewerLoaded(const winrt::IInspectable& /*sender*/, const winrt::IInspectable& /*args*/)
+void ScrollViewerIRefreshInfoProviderAdapter::OnScrollViewerLoaded(const winrt::IInspectable& sender, const winrt::IInspectable& /*args*/)
 {
     PTR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
+    if (sender && m_scrollViewerUsesLoaded && !m_scrollViewer.get().IsLoaded())
+    {
+        return;
+    }
+
     winrt::UIElement content = GetScrollContent();
     if (!content)
     {
@@ -261,7 +274,18 @@ void ScrollViewerIRefreshInfoProviderAdapter::OnScrollViewerLoaded(const winrt::
 
     MakeInteractionSource(contentParentAsUIElement);
 
-    m_scrollViewer.get().Loaded(m_scrollViewer_LoadedToken);
+    if (m_scrollViewer_LoadedToken.value)
+    {
+        if (m_scrollViewerUsesLoaded)
+        {
+            m_scrollViewer.get().Loaded(m_scrollViewer_LoadedToken);
+        }
+        else
+        {
+            m_scrollViewer.get().Loaded(m_scrollViewer_LoadedToken);
+        }
+        m_scrollViewer_LoadedToken.value = 0;
+    }
 }
 
 void ScrollViewerIRefreshInfoProviderAdapter::OnScrollViewerDirectManipulationCompleted(const winrt::IInspectable& /*sender*/, const winrt::IInspectable& /*args*/)
@@ -374,7 +398,14 @@ void ScrollViewerIRefreshInfoProviderAdapter::CleanupScrollViewer()
     }
     if (m_scrollViewer_LoadedToken.value)
     {
-        sv.Loaded(m_scrollViewer_LoadedToken);
+        if (m_scrollViewerUsesLoaded)
+        {
+            sv.Loaded(m_scrollViewer_LoadedToken);
+        }
+        else
+        {
+            sv.Loaded(m_scrollViewer_LoadedToken);
+        }
         m_scrollViewer_LoadedToken.value = 0;
     }
 }

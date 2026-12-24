@@ -183,7 +183,7 @@ void NumberBox::OnApplyTemplate()
 
     if (const auto textBox = m_textBox.get())
     {
-        m_textBoxLoadedRevoker = textBox.Loaded(winrt::auto_revoke, { this, &NumberBox::OnTextBoxLoaded });        
+        m_textBoxLoadedRevoker = textBox.Loaded(winrt::auto_revoke, { this, &NumberBox::OnTextBoxLoaded });
     }
 
     m_popup.set(GetTemplateChildT<winrt::Popup>(c_numberBoxPopupName, controlProtected));

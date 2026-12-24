@@ -5,6 +5,7 @@
 //      ListViewBase displays a rich, interactive collection of items.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "ListViewBase.g.h"
 #include "ListViewBaseAutomationPeer.g.h"
 #include "ScrollViewer.g.h"
@@ -111,7 +112,7 @@ _Check_return_ HRESULT ListViewBase::Initialize()
         xaml::IRoutedEventHandler,
         IInspectable,
         xaml::IRoutedEventArgs>(this, &ListViewBase::OnLoaded, true /* subscribingToSelf */));
-    IFC_RETURN(add_Loaded(spLoadedEventHandler.Get(), &eventRegistration));
+    IFC_RETURN(this->add_Loaded(spLoadedEventHandler.Get(), &eventRegistration));
 
     IFC_RETURN(m_gettingFocusHandler.AttachEventHandler(
         this,
@@ -352,7 +353,6 @@ _Check_return_ HRESULT ListViewBase::PreProcessContentPreparation(
 
     return S_OK;
 }
-
 
 
 // Called when a ListViewBaseItem is getting recycled
@@ -2794,6 +2794,12 @@ ListViewBase::OnLoaded(
     _In_ IInspectable* pSender,
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    // Historical entry notifications do not imply a current presentation host.
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !GetHandle()->IsActive())
+    {
+        return S_OK;
+    }
+
     IFC_RETURN(RegisterIfWorkPending());
 
     if (m_deferredPoint == DeferPoint::ListViewBaseLoaded)

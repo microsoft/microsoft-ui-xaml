@@ -9,6 +9,7 @@
 //      to provide a standardized, touch-based XAML control for selecting localized dates.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "DatePicker.g.h"
 #include "ComboBox.g.h"
 #include "Selector.g.h"
@@ -89,15 +90,22 @@ _Check_return_ HRESULT DatePicker::PrepareState()
 
 _Check_return_ HRESULT DatePicker::OnLoaded(_In_ IInspectable* /*sender*/, _In_ xaml::IRoutedEventArgs* /*args*/)
 {
-    IFC_RETURN(AttachActivationHandler());
+    if (!OptionalChangeState::AreControlsUsingLoaded2() || GetHandle()->IsActive())
+    {
+        IFC_RETURN(AttachActivationHandler());
+    }
     return S_OK;
 }
 
 _Check_return_ HRESULT DatePicker::OnUnloaded(_In_ IInspectable* /*sender*/, _In_ xaml::IRoutedEventArgs* /*args*/)
 {
-    DetachActivationHandler();
+    if (!OptionalChangeState::AreControlsUsingLoaded2() || !GetHandle()->IsActive())
+    {
+        DetachActivationHandler();
+    }
     return S_OK;
 }
+
 
 _Check_return_ HRESULT DatePicker::AttachActivationHandler()
 {

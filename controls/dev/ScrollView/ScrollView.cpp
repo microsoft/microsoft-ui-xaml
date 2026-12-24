@@ -1207,7 +1207,15 @@ void ScrollView::HookScrollViewEvents()
 
     m_gettingFocusToken = GettingFocus({ this, &ScrollView::OnScrollViewGettingFocus });
     m_isEnabledChangedToken = IsEnabledChanged({ this, &ScrollView::OnScrollViewIsEnabledChanged });
-    m_unloadedToken = Unloaded({ this, &ScrollView::OnScrollViewUnloaded });
+    m_usesUnloaded = SharedHelpers::AreControlsUsingLoaded2();
+    if (m_usesUnloaded)
+    {
+        m_unloadedToken = Unloaded({ this, &ScrollView::OnScrollViewUnloaded });
+    }
+    else
+    {
+        m_unloadedToken = Unloaded({ this, &ScrollView::OnScrollViewUnloaded });
+    }
 
     m_onPointerEnteredEventHandler = winrt::box_value<winrt::PointerEventHandler>({ this, &ScrollView::OnScrollViewPointerEntered });
     AddHandler(winrt::UIElement::PointerEnteredEvent(), m_onPointerEnteredEventHandler, false);
@@ -1244,7 +1252,14 @@ void ScrollView::UnhookScrollViewEvents()
 
     if (m_unloadedToken.value != 0)
     {
-        Unloaded(m_unloadedToken);
+        if (m_usesUnloaded)
+        {
+            Unloaded(m_unloadedToken);
+        }
+        else
+        {
+            Unloaded(m_unloadedToken);
+        }
         m_unloadedToken.value = 0;
     }
 

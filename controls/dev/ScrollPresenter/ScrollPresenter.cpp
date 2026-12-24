@@ -4311,11 +4311,17 @@ void ScrollPresenter::OnCompositionTargetRendering(const winrt::IInspectable& /*
     }
 }
 
+
 void ScrollPresenter::OnLoaded(
     const winrt::IInspectable& /*sender*/,
     const winrt::RoutedEventArgs& /*args*/)
 {
     SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
+
+    if (SharedHelpers::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return;
+    }
 
     SetupInteractionTrackerBoundaries();
 
@@ -4368,10 +4374,13 @@ void ScrollPresenter::OnUnloaded(
 {
     SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
 
-    if (!IsLoaded())
+    if (SharedHelpers::AreControlsUsingLoaded2() || !IsLoaded())
     {
-        MUX_ASSERT(RenderSize().Width == 0.0);
-        MUX_ASSERT(RenderSize().Height == 0.0);
+        if (!SharedHelpers::AreControlsUsingLoaded2())
+        {
+            MUX_ASSERT(RenderSize().Width == 0.0);
+            MUX_ASSERT(RenderSize().Height == 0.0);
+        }
 
         // All potential pending operations are interrupted when the ScrollPresenter unloads.
         CompleteInteractionTrackerOperations(
@@ -4386,6 +4395,11 @@ void ScrollPresenter::OnUnloaded(
 
         // Unhook the potential OnCompositionTargetRendering handler since there are no pending operations.
         UnhookCompositionTargetRendering();
+
+        if (SharedHelpers::AreControlsUsingLoaded2() && IsLoaded())
+        {
+            return;
+        }
 
         const winrt::UIElement content = Content();
 
@@ -7335,14 +7349,28 @@ void ScrollPresenter::HookScrollPresenterEvents()
         m_flowDirectionChangedRevoker = RegisterPropertyChanged(*this, winrt::FrameworkElement::FlowDirectionProperty(), { this, &ScrollPresenter::OnFlowDirectionChanged });
     }
 
-    if (!m_loadedRevoker)
+    if (!m_loadedRevoker && !m_loadedRevoker2)
     {
-        m_loadedRevoker = Loaded(winrt::auto_revoke, { this, &ScrollPresenter::OnLoaded });
+        if (SharedHelpers::AreControlsUsingLoaded2())
+        {
+            m_loadedRevoker2 = Loaded(winrt::auto_revoke, { this, &ScrollPresenter::OnLoaded });
+        }
+        else
+        {
+            m_loadedRevoker = Loaded(winrt::auto_revoke, { this, &ScrollPresenter::OnLoaded });
+        }
     }
 
-    if (!m_unloadedRevoker)
+    if (!m_unloadedRevoker && !m_unloadedRevoker2)
     {
-        m_unloadedRevoker = Unloaded(winrt::auto_revoke, { this, &ScrollPresenter::OnUnloaded });
+        if (SharedHelpers::AreControlsUsingLoaded2())
+        {
+            m_unloadedRevoker2 = Unloaded(winrt::auto_revoke, { this, &ScrollPresenter::OnUnloaded });
+        }
+        else
+        {
+            m_unloadedRevoker = Unloaded(winrt::auto_revoke, { this, &ScrollPresenter::OnUnloaded });
+        }
     }
 
     if (!m_bringIntoViewRequestedRevoker)
@@ -7362,7 +7390,9 @@ void ScrollPresenter::UnhookScrollPresenterEvents()
 {
     m_flowDirectionChangedRevoker.revoke();
     m_loadedRevoker.revoke();
+    m_loadedRevoker2.revoke();
     m_unloadedRevoker.revoke();
+    m_unloadedRevoker2.revoke();
     m_bringIntoViewRequestedRevoker.revoke();
 
     if (m_pointerPressedEventHandler)

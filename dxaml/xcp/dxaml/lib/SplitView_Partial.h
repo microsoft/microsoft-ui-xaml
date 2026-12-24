@@ -3,6 +3,7 @@
 
 #pragma once
 
+
 #include "SplitView.g.h"
 
 namespace DirectUI
@@ -116,5 +117,6 @@ namespace DirectUI
         TrackerPtr<xaml::IVisualStateGroup> m_tpDisplayModeStates;
 
         bool m_isPaneOpeningOrClosing{ false };
+        bool m_restoreDisplayModeStatesChangedHandler{ false };
     };
 }

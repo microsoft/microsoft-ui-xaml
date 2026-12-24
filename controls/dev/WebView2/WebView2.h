@@ -241,7 +241,9 @@ private:
     winrt::UIElement::KeyDown_revoker m_keyDownRevoker;
     winrt::CoreDispatcher::AcceleratorKeyActivated_revoker m_acceleratorKeyActivatedRevoker;
     winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
+    winrt::FrameworkElement::Loaded_revoker m_loadedRevoker2{};
     winrt::FrameworkElement::Unloaded_revoker m_unloadedRevoker{};
+    winrt::FrameworkElement::Unloaded_revoker m_unloadedRevoker2{};
     winrt::FrameworkElement::SizeChanged_revoker m_sizeChangedRevoker;
     winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendered_revoker m_renderedRevoker{};
     winrt::XamlRoot::Changed_revoker m_xamlRootChangedRevoker{};

@@ -778,24 +778,26 @@ TableView::TableView()
     // ThemeSettings needs a WindowId, so it can only be created once we are in a tree with a XamlRoot.
     // Create it (and subscribe to Changed) on Loaded; its Changed event is raised on this UI thread,
     // which is why the old AccessibilitySettings dispatcher-marshaling plumbing is gone.
-    m_loadedRevoker = Loaded(winrt::auto_revoke,
+    auto onLoaded =
         [weakThis](winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args)
         {
             if (auto strongThis = weakThis.get())
             {
                 strongThis->OnTableViewLoaded(sender, args);
             }
-        });
+        };
 
     // Null ItemsSource on unload so queued repeater work cannot run on a detached subtree.
-    m_unloadedRevoker = Unloaded(winrt::auto_revoke,
+    auto onUnloaded =
         [weakThis](winrt::IInspectable const&, winrt::RoutedEventArgs const&)
         {
             if (auto strongThis = weakThis.get())
             {
                 strongThis->OnTableViewUnloaded();
             }
-        });
+        };
+    m_loadedRevoker = Loaded(winrt::auto_revoke, onLoaded);
+    m_unloadedRevoker = Unloaded(winrt::auto_revoke, onUnloaded);
 }
 
 void TableView::OnTableViewLoaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
@@ -982,6 +984,7 @@ try
             if (auto oldRepeaterFE = oldRepeater.try_as<winrt::FrameworkElement>())
             {
                 oldRepeaterFE.Loaded(m_rowsRepeaterLoadedToken);
+
             }
             m_rowsRepeaterLoadedToken = {};
         }
@@ -1007,6 +1010,7 @@ try
             if (auto oldHeaderHostFE = oldHeaderHost.try_as<winrt::FrameworkElement>())
             {
                 oldHeaderHostFE.Loaded(m_headerHostLoadedToken);
+
             }
             m_headerHostLoadedToken = {};
         }
@@ -1095,14 +1099,17 @@ try
 
         if (auto headerHostFE = headerHost.try_as<winrt::FrameworkElement>())
         {
-            m_headerHostLoadedToken = headerHostFE.Loaded(
+            auto onHeaderHostLoaded =
                 [weakThis](winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args)
                 {
                     if (auto strongThis = weakThis.get())
                     {
                         strongThis->OnHeaderHostLoaded(sender, args);
                     }
-                });
+                };
+            m_headerHostLoadedToken = SharedHelpers::AreControlsUsingLoaded2()
+                ? headerHostFE.Loaded(onHeaderHostLoaded)
+                : headerHostFE.Loaded(onHeaderHostLoaded);
         }
 
         QueueTerminalGridLineRefresh();
@@ -1153,14 +1160,17 @@ try
 
         if (auto repeaterFE = repeater.try_as<winrt::FrameworkElement>())
         {
-            m_rowsRepeaterLoadedToken = repeaterFE.Loaded(
+            auto onRowsRepeaterLoaded =
                 [weakThis](winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args)
                 {
                     if (auto strongThis = weakThis.get())
                     {
                         strongThis->OnRowsRepeaterLoaded(sender, args);
                     }
-                });
+                };
+            m_rowsRepeaterLoadedToken = SharedHelpers::AreControlsUsingLoaded2()
+                ? repeaterFE.Loaded(onRowsRepeaterLoaded)
+                : repeaterFE.Loaded(onRowsRepeaterLoaded);
         }
     }
 
@@ -4062,8 +4072,7 @@ void TableView::QueueRaiseColumnsStructureChanged()
 
 void TableView::OnTableViewUnloaded()
 {
-    // A re-parent can raise Loaded before the stale Unloaded; tearing down now would leave a live
-    // table detached from its source, drained repeater, scrollers and ThemeSettings.
+    // Historical departure must not drain a table that is already live again.
     if (IsLoaded())
     {
         return;

@@ -31,7 +31,15 @@ ColorSpectrum::ColorSpectrum()
     m_minValueFromLastBitmapCreation = MinValue();
     m_maxValueFromLastBitmapCreation = MaxValue();
 
-    Unloaded({ this, &ColorSpectrum::OnUnloaded });
+    if (SharedHelpers::AreControlsUsingLoaded2())
+    {
+        Loaded({ this, &ColorSpectrum::OnLoaded });
+        Unloaded({ this, &ColorSpectrum::OnUnloaded });
+    }
+    else
+    {
+        Unloaded({ this, &ColorSpectrum::OnUnloaded });
+    }
 }
 
 winrt::AutomationPeer ColorSpectrum::OnCreateAutomationPeer()
@@ -436,7 +444,7 @@ void ColorSpectrum::OnUnloaded(winrt::IInspectable const& sender, winrt::RoutedE
     // image generation and don't display it.  Unfortunately, we can't fix this until at least version
     // 2.0, so for now we will work around it (as we have suggested to customers to do), by checking
     // to see if we are actually unloaded before cancelling.
-    if (!IsLoaded())
+    if (SharedHelpers::AreControlsUsingLoaded2() || !IsLoaded())
     {
         // If we're in the middle of creating an image bitmap while being unloaded,
         // we'll want to synchronously cancel it so we don't have any asynchronous actions
@@ -444,6 +452,17 @@ void ColorSpectrum::OnUnloaded(winrt::IInspectable const& sender, winrt::RoutedE
         CancelAsyncAction(m_createImageBitmapAction);
     }
 }
+
+void ColorSpectrum::OnLoaded(winrt::IInspectable const& /*sender*/, winrt::RoutedEventArgs const& /*args*/)
+{
+    if (IsLoaded())
+    {
+        // Restore generation cancelled by the preceding historical exit, including
+        // re-entry that did not change the spectrum's size or properties.
+        CreateBitmapsAndColorMap();
+    }
+}
+
 
 winrt::Rect ColorSpectrum::GetBoundingRectangle()
 {

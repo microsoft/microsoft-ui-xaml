@@ -28,6 +28,71 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
 
     [TestClass]
+    public class TabViewLifecycleTests : ApiTestBase
+    {
+        [TestMethod]
+        public void LifecycleRegression_SelectedContentAfterReentry()
+        {
+            TabView tabs = null;
+            TabViewItem first = null;
+            TabViewItem second = null;
+            TextBlock firstContent = null;
+            TextBlock secondContent = null;
+            Grid host = null;
+            RunOnUIThread.Execute(() =>
+            {
+                firstContent = new TextBlock { Text = "First content" };
+                secondContent = new TextBlock { Text = "Second content" };
+                first = new TabViewItem { Header = "First", Content = firstContent };
+                second = new TabViewItem { Header = "Second", Content = secondContent };
+                tabs = new TabView { Width = 400, Height = 300 };
+                tabs.TabItems.Add(first);
+                tabs.TabItems.Add(second);
+                tabs.SelectedItem = second;
+                host = new Grid { Children = { tabs } };
+                Content = host;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyContent(second, secondContent);
+                host.Children.Remove(tabs);
+                host.Children.Add(tabs);
+                tabs.SelectedItem = first;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyContent(first, firstContent);
+                host.Children.Remove(tabs);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                tabs.SelectedItem = second;
+                secondContent.Text = "Updated while detached";
+                host.Children.Add(tabs);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyContent(second, secondContent);
+                Verify.AreEqual("Updated while detached", secondContent.Text);
+            });
+
+            void VerifyContent(TabViewItem selected, TextBlock content)
+            {
+                Verify.AreSame(selected, tabs.SelectedItem);
+                var presenter = tabs.FindVisualChildByName("TabContentPresenter") as ContentPresenter;
+                Verify.IsNotNull(presenter);
+                Verify.AreSame(content, presenter.Content);
+                Verify.IsGreaterThan(content.ActualWidth, 0.0, "The selected tab content must be laid out.");
+                Verify.IsGreaterThan(content.ActualHeight, 0.0);
+            }
+        }
+    }
+
+    [TestClass]
     [TestProperty("Ignore", "True")] // Disabled due to #40853867
     public class TabViewTests : ApiTestBase
     {

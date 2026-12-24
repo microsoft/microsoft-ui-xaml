@@ -51,6 +51,7 @@ private:
     void UpdateRightHeader();
     void UpdateDragRegion();
     void UpdateIconRegion();
+    void UpdateIconRegion2();
     void UpdateInteractableElementsList();
     void UpdateLeftHeaderSpacing();
     void UpdateAutoRefreshDragRegions();

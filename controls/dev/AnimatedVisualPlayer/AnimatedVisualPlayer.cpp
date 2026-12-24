@@ -373,6 +373,11 @@ AnimatedVisualPlayer::~AnimatedVisualPlayer()
 
 void AnimatedVisualPlayer::OnLoaded(winrt::IInspectable const& /*sender*/, winrt::RoutedEventArgs const& /*args*/)
 {
+    if (SharedHelpers::AreControlsUsingLoaded2() && (!IsLoaded() || !XamlRoot()))
+    {
+        return;
+    }
+
     //
     // Do initialization here rather than in the constructor because when the
     // constructor is called the outer object is not fully initialized.
@@ -408,7 +413,13 @@ void AnimatedVisualPlayer::OnLoaded(winrt::IInspectable const& /*sender*/, winrt
     // refcounting problem where in some scenarios the outer object gets
     // an extra Release() in this process.
     auto weakThis {winrt::make_weak(static_cast<winrt::AnimatedVisualPlayer>(*this))};
-    m_xamlRootChangedRevoker = this->XamlRoot().Changed(winrt::auto_revoke, [weakThis](
+    auto xamlRoot = XamlRoot();
+    if (SharedHelpers::AreControlsUsingLoaded2() && (!IsLoaded() || !xamlRoot))
+    {
+        return;
+    }
+
+    m_xamlRootChangedRevoker = xamlRoot.Changed(winrt::auto_revoke, [weakThis](
         auto const& /*sender*/, 
         auto const& args)
     {
@@ -416,6 +427,10 @@ void AnimatedVisualPlayer::OnLoaded(winrt::IInspectable const& /*sender*/, winrt
         {
             AnimatedVisualPlayer* rawThis = winrt::get_self<AnimatedVisualPlayer>(strongThis);
             auto xamlRoot = rawThis->XamlRoot();
+            if (SharedHelpers::AreControlsUsingLoaded2() && !xamlRoot)
+            {
+                return;
+            }
             bool hostVisibility = xamlRoot.IsHostVisible();
             if (hostVisibility != rawThis->m_isHostVisible)
             {
@@ -438,18 +453,24 @@ void AnimatedVisualPlayer::OnLoaded(winrt::IInspectable const& /*sender*/, winrt
 
 void AnimatedVisualPlayer::OnUnloaded(winrt::IInspectable const& /*sender*/, winrt::RoutedEventArgs const& /*args*/)
 {
+    if (SharedHelpers::AreControlsUsingLoaded2())
+    {
+        m_xamlRootChangedRevoker.revoke();
+    }
+
    // There is an anomaly in the Loading/Loaded/Unloaded events that can cause an Unloaded event to
    // fire when the element is in the tree. When this happens, we end up unlaoding our content 
    // and not displaying it. Unfortunately, we can't fix this until at least version 2.0 so for
    // for now we will work around it (as we have suggested to customers to do), by checking to see 
    // if we are actually unloaded before removing our content.
-   if (!IsLoaded())
+   if (SharedHelpers::AreControlsUsingLoaded2() || !IsLoaded())
     {
         m_isUnloaded = true;
         // Remove any content. If we get reloaded the content will get reloaded.
         UnloadContent();
     }
 }
+
 
 void AnimatedVisualPlayer::OnHiding()
 {

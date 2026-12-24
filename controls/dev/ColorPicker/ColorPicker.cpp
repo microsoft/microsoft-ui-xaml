@@ -18,7 +18,15 @@ ColorPicker::ColorPicker()
 
     SetDefaultStyleKey(this);
 
-    Unloaded({ this, &ColorPicker::OnUnloaded });
+    if (SharedHelpers::AreControlsUsingLoaded2())
+    {
+        Loaded({ this, &ColorPicker::OnLoaded });
+        Unloaded({ this, &ColorPicker::OnUnloaded });
+    }
+    else
+    {
+        Unloaded({ this, &ColorPicker::OnUnloaded });
+    }
 }
 
 void ColorPicker::OnApplyTemplate()
@@ -671,6 +679,18 @@ void ColorPicker::OnUnloaded(winrt::IInspectable const& sender, winrt::RoutedEve
     CancelAsyncAction(m_createColorPreviewRectangleCheckeredBackgroundBitmapAction);
     CancelAsyncAction(m_alphaSliderCheckeredBackgroundBitmapAction);
 }
+
+void ColorPicker::OnLoaded(winrt::IInspectable const& /*sender*/, winrt::RoutedEventArgs const& /*args*/)
+{
+    if (IsLoaded())
+    {
+        // A preceding historical exit may have cancelled work for this entry even
+        // when no size or checker-color property changed during reparenting.
+        CreateColorPreviewCheckeredBackground();
+        CreateAlphaSliderCheckeredBackground();
+    }
+}
+
 
 void ColorPicker::OnCheckerColorChanged(winrt::DependencyObject const& o, winrt::DependencyProperty const& p)
 {

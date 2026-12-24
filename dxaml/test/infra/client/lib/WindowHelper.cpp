@@ -2073,12 +2073,13 @@ static ComPtr<xaml_settings::IXamlOptionalChangesStatics> GetXamlOptionalChanges
     return statics;
 }
 
-// Helper: Return parsed "Data:XamlOptionalChanges" TAEF property
+// Prefer per-test XOC metadata; fall back to the command-line runtime parameter.
 std::vector<std::pair<xaml_settings::XamlChangeId, bool>> GetXamlOptionalChangesTestOverrides()
 {
     std::vector<std::pair<xaml_settings::XamlChangeId, bool>> changeOverrides;
     WEX::Common::String xamlOptInString;
-    if (SUCCEEDED(WEX::TestExecution::TestData::TryGetValue(L"XamlOptionalChanges", xamlOptInString)))
+    if (SUCCEEDED(WEX::TestExecution::TestData::TryGetValue(L"XamlOptionalChanges", xamlOptInString)) ||
+        SUCCEEDED(WEX::TestExecution::RuntimeParameters::TryGetValue(L"XamlOptionalChanges", xamlOptInString)))
     {
         // Parse format: "{Name:true|Name2:false}"
         std::wstring input((const wchar_t*)xamlOptInString);
@@ -2128,6 +2129,10 @@ std::vector<std::pair<xaml_settings::XamlChangeId, bool>> GetXamlOptionalChanges
             else if (_wcsicmp(name.c_str(), L"SymbolIconNoGridOptimization") == 0)
             {
                 changeId = xaml_settings::XamlChangeId_SymbolIconNoGridOptimization;
+            }
+            else if (_wcsicmp(name.c_str(), L"ControlsUseLoaded2") == 0)
+            {
+                changeId = xaml_settings::XamlChangeId_ControlsUseLoaded2;
             }
 
             if (changeId == xaml_settings::XamlChangeId__Reserved)
@@ -2212,6 +2217,7 @@ void WindowHelper::InitializeXamlCore(_In_ xaml_markup::IXamlMetadataProvider* c
         optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_GamepadKeyRouting, &mutated);
         optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_CollectionMoveNotifications, &mutated);
         optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_SymbolIconNoGridOptimization, &mutated);
+        LogThrow_IfFailed(optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_ControlsUseLoaded2, &mutated));
 
         // Apply per-test overrides from XamlOptionalChanges test data.
         for (const auto& [changeId, enabled] : changeOverrides)

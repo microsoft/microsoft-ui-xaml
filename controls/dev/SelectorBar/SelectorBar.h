@@ -48,6 +48,7 @@ private:
     tracker_ref<winrt::ItemsView> m_itemsView{ this };
 
     winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
+    winrt::FrameworkElement::Loaded_revoker m_loadedRevoker2{};
 
     PropertyChanged_revoker m_itemsViewSelectedItemPropertyChangedRevoker{};
 

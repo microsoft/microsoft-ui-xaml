@@ -32,6 +32,7 @@ TeachingTip::TeachingTip()
     SetDefaultStyleKey(this);
     EnsureProperties();
     Unloaded({ this, &TeachingTip::ClosePopupOnUnloadEvent });
+
     m_automationNameChangedRevoker = RegisterPropertyChanged(*this, winrt::AutomationProperties::NameProperty(), { this, &TeachingTip::OnAutomationNameChanged });
     m_automationIdChangedRevoker = RegisterPropertyChanged(*this, winrt::AutomationProperties::AutomationIdProperty(), { this, &TeachingTip::OnAutomationIdChanged });
     SetValue(s_TemplateSettingsProperty, winrt::make<::TeachingTipTemplateSettings>());
@@ -153,6 +154,7 @@ void TeachingTip::OnPropertyChanged(const winrt::DependencyPropertyChangedEventA
         if (const auto& value = args.NewValue()) {
             winrt::FrameworkElement newTarget = unbox_value<winrt::FrameworkElement >(value);
             m_TargetUnloadedRevoker = newTarget.Unloaded(winrt::auto_revoke, { this,&TeachingTip::ClosePopupOnUnloadEvent });
+
         }
         OnTargetChanged();
     }
@@ -1540,6 +1542,7 @@ void TeachingTip::OnTargetChanged()
         // will cause the target to report that it is not loaded.
         isTargetLoaded = target.IsLoaded();
         m_targetLoadedRevoker = target.Loaded(winrt::auto_revoke, { this, &TeachingTip::OnTargetLoaded });
+
     }
 
     if (IsOpen())
@@ -1629,6 +1632,17 @@ void TeachingTip::RepositionPopup()
 
 void TeachingTip::OnTargetLoaded(const winrt::IInspectable&, const winrt::IInspectable&)
 {
+    if (SharedHelpers::AreControlsUsingLoaded2())
+    {
+        if (auto target = Target())
+        {
+            if (!target.IsLoaded())
+            {
+                return;
+            }
+        }
+    }
+
     RepositionPopup();
 }
 

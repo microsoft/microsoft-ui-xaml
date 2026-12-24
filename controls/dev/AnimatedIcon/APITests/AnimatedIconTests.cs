@@ -37,6 +37,46 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     public class AnimatedIconTests : ApiTestBase
     {
         [TestMethod]
+        public void LifecycleRegression_FallbackRemainsCurrentAfterReentry()
+        {
+            AnimatedIcon icon = null;
+            Grid host = null;
+            RunOnUIThread.Execute(() =>
+            {
+                icon = new AnimatedIcon { FallbackIconSource = new SymbolIconSource { Symbol = Symbol.Accept } };
+                host = new Grid();
+                host.Children.Add(icon);
+                Content = host;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            Verify.AreEqual(Symbol.Accept, GetFallbackSymbol(icon));
+
+            foreach (bool waitWhileDetached in new[] { false, true })
+            {
+                string glyph = waitWhileDetached ? "\uE80F" : "\uE700";
+                RunOnUIThread.Execute(() =>
+                {
+                    host.Children.Remove(icon);
+                    icon.FallbackIconSource = new FontIconSource { Glyph = glyph };
+                    if (!waitWhileDetached)
+                    {
+                        host.Children.Add(icon);
+                    }
+                });
+                if (waitWhileDetached)
+                {
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() => host.Children.Add(icon));
+                }
+                IdleSynchronizer.Wait();
+                Verify.AreEqual(glyph, GetFallbackGlyph(icon));
+                Verify.AreEqual(Visibility.Collapsed, GetPathVisibility(icon));
+                Verify.AreEqual(2, GetRootPanelChildCount(icon), "Re-entry should replace the fallback, not append another icon.");
+            }
+        }
+
+        [TestMethod]
         public void SettingStateOnParentPropagatesToChildAnimatedIcon()
         {
             AnimatedIcon animatedIcon = null;

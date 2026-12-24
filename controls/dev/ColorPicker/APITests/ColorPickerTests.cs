@@ -30,6 +30,133 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public class ColorPickerTests : ApiTestBase
     {
+        [TestMethod]
+        public void LifecycleRegression_CheckerboardsResizeAfterPendingRemoval()
+        {
+            ColorPicker picker = null;
+            Grid host = null;
+            RunOnUIThread.Execute(() =>
+            {
+                picker = new ColorPicker { Width = 360, IsAlphaEnabled = true, IsAlphaSliderVisible = true };
+                host = new Grid();
+                host.Children.Add(picker);
+                Content = host;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            foreach (bool waitWhileDetached in new[] { false, true })
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    picker.Width += 20;
+                    picker.UpdateLayout();
+                    host.Children.Remove(picker);
+                    if (!waitWhileDetached)
+                    {
+                        host.Children.Add(picker);
+                    }
+                });
+                if (waitWhileDetached)
+                {
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() => host.Children.Add(picker));
+                }
+                RunOnUIThread.Execute(() =>
+                {
+                    picker.Width += 30;
+                    var previewGrid = (Grid)VisualTreeUtils.FindVisualChildByName(picker, "ColorPreviewRectangleGrid");
+                    previewGrid.Width = waitWhileDetached ? 64 : 54;
+                    Content.UpdateLayout();
+                });
+
+                bool imagesMatch = false;
+                for (int attempt = 0; attempt < 100 && !imagesMatch; attempt++)
+                {
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var previewGrid = (Grid)VisualTreeUtils.FindVisualChildByName(picker, "ColorPreviewRectangleGrid");
+                        var preview = previewGrid.Children.OfType<Rectangle>().Single(r => r.Fill is ImageBrush);
+                        var alpha = (Rectangle)VisualTreeUtils.FindVisualChildByName(picker, "AlphaSliderCheckeredBackgroundRectangle");
+                        var previewBitmap = ((ImageBrush)preview.Fill).ImageSource as WriteableBitmap;
+                        var alphaBitmap = ((ImageBrush)alpha.Fill).ImageSource as WriteableBitmap;
+                        imagesMatch = previewBitmap != null && alphaBitmap != null
+                            && previewBitmap.PixelWidth > 0 && alphaBitmap.PixelWidth > 0
+                            && previewBitmap.PixelWidth == (int)Math.Round(preview.ActualWidth)
+                            && previewBitmap.PixelHeight == (int)Math.Round(preview.ActualHeight)
+                            && alphaBitmap.PixelWidth == (int)Math.Round(alpha.ActualWidth)
+                            && alphaBitmap.PixelHeight == (int)Math.Round(alpha.ActualHeight);
+                    });
+                    if (!imagesMatch)
+                    {
+                        Thread.Sleep(50);
+                    }
+                }
+                Verify.IsTrue(imagesMatch, "Both checkerboards should regenerate at their current size after removal during bitmap work.");
+            }
+        }
+
+        [TestMethod]
+        public void LifecycleRegression_SpectrumUpdatesAfterPendingRemoval()
+        {
+            ColorSpectrum spectrum = null;
+            Grid host = null;
+            RunOnUIThread.Execute(() =>
+            {
+                spectrum = new ColorSpectrum { Width = 100, Height = 100, Components = ColorSpectrumComponents.HueValue };
+                host = new Grid();
+                host.Children.Add(spectrum);
+            });
+            SetAsRootAndWaitForColorSpectrumFill(host);
+
+            foreach (bool waitWhileDetached in new[] { false, true })
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    spectrum.MinHue = waitWhileDetached ? 20 : 10;
+                    host.Children.Remove(spectrum);
+                    if (!waitWhileDetached)
+                    {
+                        host.Children.Add(spectrum);
+                    }
+                });
+                if (waitWhileDetached)
+                {
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() => host.Children.Add(spectrum));
+                }
+                IdleSynchronizer.Wait();
+
+                SpectrumBrush previousBrush = null;
+                Rectangle rectangle = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    rectangle = (Rectangle)VisualTreeUtils.FindVisualChildByName(spectrum, "SpectrumRectangle");
+                    previousBrush = (SpectrumBrush)rectangle.Fill;
+                });
+                int value = waitWhileDetached ? 40 : 20;
+                WaitForSpectrumFill(spectrum,
+                    () =>
+                    {
+                        spectrum.MinValue = value;
+                        spectrum.MaxValue = value;
+                    },
+                    brush => brush.MinSurface != null && brush.MaxSurface != null
+                        && !brush.MinSurface.Equals(previousBrush.MinSurface),
+                    "The spectrum should rebuild its surfaces after removal during image generation.");
+                IdleSynchronizer.Wait();
+                var drawn = RenderDrawnSpectrum(rectangle);
+                foreach (double y in new[] { 0.1, 0.5, 0.9 })
+                {
+                    var pixel = GetPixel(drawn, 0.5, y);
+                    int brightness = Math.Max(pixel.R, Math.Max(pixel.G, pixel.B));
+                    Verify.IsLessThanOrEqual(Math.Abs(brightness - (255 * value / 100)), 10,
+                        "The re-entered spectrum should draw the latest value range, not a stale pending bitmap.");
+                }
+            }
+        }
+
         // Scenario: create a ColorPicker, check defaults, set and read back every property; also check that each DP
         //     identifier (incl. ColorPickerSlider.ColorChannel) is non-null, distinct and round-trips.
         // Expected: documented defaults (White, hue 0-359, sat/value 0-100, Box, HueSaturation); set values read back;

@@ -6,6 +6,7 @@
 #include <wex.common.h>
 #include <wextestclass.h>
 #include <Versioning.h>
+#include "FeatureFlags.h"
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Framework { namespace Lifetime {
@@ -45,6 +46,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method") // The main validation for this test is that it doesn't crash.
         END_TEST_METHOD()
 
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        TEST_METHOD(VerifyDeferredLoadedUnloadedAreDeferred)
+        TEST_METHOD(VerifyDeferredLoadedSubscriptionAfterAttach)
+        TEST_METHOD(VerifyDeferredLoadedSubscriptionAfterAttachAndDetach)
+        TEST_METHOD(VerifyDeferredLoadedSubscriptionAfterDeliveryDoesNotReplay)
+        TEST_METHOD(VerifyDeferredUnloadedSubscriptionAfterDetach)
+        TEST_METHOD(VerifyDeferredLoadedUnloadedForSameFrameAttachAndDetach)
+        TEST_METHOD(VerifyDeferredLoadedUnloadedForReparenting)
+        TEST_METHOD(VerifyDeferredLoadedUnloadedFromHandlers)
+        TEST_METHOD(VerifyDeferredLoadedUnloadedForCollapsedElement)
+        TEST_METHOD(VerifyDeferredUnloadedRequestsFrameWhenIdle)
+        TEST_METHOD(VerifyDeferredLoadedUnloadedForSubtree)
+        TEST_METHOD(VerifyDeferredLoadedFromLayoutInSameFrame)
+        TEST_METHOD(VerifyDeferredUnloadedAfterPopupTransitionCanReopen)
+        TEST_METHOD(VerifyDeferredLoadedUnloadedRetainSenderUntilDelivery)
+        TEST_METHOD(VerifyDeferredUnloadedRetainsSenderUntilDelivery)
+        BEGIN_TEST_METHOD(VerifyDeferredLoadedUnloadedReferencesReleasedOnShutdown)
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD()
+#endif
         BEGIN_TEST_METHOD(DependencyObjectCollectionValueLeavesTreeWithOwner)
             TEST_METHOD_PROPERTY(L"Description", L"A DependencyObjectCollection set as a Button's AutomationProperties.DescribedBy is still the Button's DescribedBy value, with its one item, after the Button is removed from the live tree, and after it is added back.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

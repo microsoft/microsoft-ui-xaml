@@ -80,6 +80,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the ComboBox closes the DropDown if it is unloaded. ")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(LifecycleRegression_ReopenAndSelectAfterUnloading)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies an unloaded open ComboBox can be reattached, reopened, and used to select an item.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateResettingSelectedIndexBringsBackPlaceholderText)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that setting SelectedIndex to -1 causes the opacity of the placeholder text to be set back to 1.")
         END_TEST_METHOD()

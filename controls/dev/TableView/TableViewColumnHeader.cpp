@@ -38,7 +38,7 @@ TableViewColumnHeader::TableViewColumnHeader()
             }
         });
     // Rebuilt headers must finish loading their template bindings before HC resting setters run.
-    m_loadedRevoker = Loaded(winrt::auto_revoke,
+    auto onLoaded =
         [weakThis = get_weak()](auto&&, auto&&)
         {
             if (auto self = weakThis.get())
@@ -46,7 +46,8 @@ TableViewColumnHeader::TableViewColumnHeader()
                 self->UpdateContentPadding();
                 self->UpdateVisualStates(false);
             }
-        });
+        };
+    m_loadedRevoker = Loaded(winrt::auto_revoke, onLoaded);
 }
 
 void TableViewColumnHeader::SetOwnerInternal(winrt::TableView const& table, winrt::TableViewColumn const& column)

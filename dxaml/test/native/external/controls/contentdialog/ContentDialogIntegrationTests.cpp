@@ -3921,6 +3921,127 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         CloseContentDialog(dialog2);
     }
 
+    void ContentDialogIntegrationTests::LifecycleRegression_ReopenFromAsyncCompletion()
+    {
+        TestCleanupWrapper cleanup;
+        auto dialog = SetupContentDialogTest(ContentDialogContent::TextContent);
+        int closedCount = 0;
+        int completedCount = 0;
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+        closedRegistration.Attach(dialog, [&]() { ++closedCount; });
+        auto firstOperation = OpenContentDialog(dialog);
+        wf::IAsyncOperation<xaml_controls::ContentDialogResult>^ secondOperation = nullptr;
+        xaml_primitives::Popup^ firstPopup = nullptr;
+        Event firstCompletedEvent;
+        Event secondOpenedEvent;
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+
+        RunOnUIThread([&]()
+        {
+            for (auto popup : xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(dialog->XamlRoot))
+            {
+                if (popup->Child == dialog)
+                {
+                    firstPopup = popup;
+                }
+            }
+            VERIFY_IS_NOT_NULL(firstPopup);
+            openedRegistration.Attach(dialog, [&]() { secondOpenedEvent.Set(); });
+        });
+
+        auto completion = create_task(firstOperation).then([&](xaml_controls::ContentDialogResult result)
+        {
+            RunOnUIThread([&]()
+            {
+                ++completedCount;
+                VERIFY_ARE_EQUAL(xaml_controls::ContentDialogResult::None, result);
+                VERIFY_ARE_EQUAL(1, closedCount);
+                VERIFY_IS_NULL(firstPopup->Child);
+                secondOperation = dialog->ShowAsync();
+            });
+            firstCompletedEvent.Set();
+        });
+
+        RunOnUIThread([&]() { dialog->Hide(); });
+        firstCompletedEvent.WaitForDefault();
+        secondOpenedEvent.WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        Event secondCompletedEvent;
+        auto secondCompletion = create_task(secondOperation).then([&](xaml_controls::ContentDialogResult result)
+        {
+            RunOnUIThread([&]()
+            {
+                ++completedCount;
+                VERIFY_ARE_EQUAL(xaml_controls::ContentDialogResult::None, result);
+            });
+            secondCompletedEvent.Set();
+        });
+        CloseContentDialog(dialog);
+        secondCompletedEvent.WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2, closedCount);
+            VERIFY_ARE_EQUAL(2, completedCount);
+            VERIFY_IS_NULL(firstPopup->Child);
+            VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(dialog->XamlRoot)->Size);
+        });
+        completion.get();
+        secondCompletion.get();
+    }
+
+    void ContentDialogIntegrationTests::LifecycleRegression_CancelBeforeOpenedAndShowAnotherDialog()
+    {
+        TestCleanupWrapper cleanup;
+        auto firstDialog = SetupContentDialogTest(ContentDialogContent::TextContent);
+        auto secondDialog = SetupContentDialogTest(ContentDialogContent::TextContent);
+        Event canceledEvent;
+        Event openedEvent;
+        int firstOpenedCount = 0;
+        int firstCompletedCount = 0;
+        int secondClosedCount = 0;
+        auto firstOpenedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+        auto secondOpenedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+        auto secondClosedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+        wf::IAsyncOperation<xaml_controls::ContentDialogResult>^ firstOperation = nullptr;
+        wf::IAsyncOperation<xaml_controls::ContentDialogResult>^ secondOperation = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            firstOpenedRegistration.Attach(firstDialog, [&]() { ++firstOpenedCount; });
+            secondOpenedRegistration.Attach(secondDialog, [&]() { openedEvent.Set(); });
+            secondClosedRegistration.Attach(secondDialog, [&]() { ++secondClosedCount; });
+            firstOperation = firstDialog->ShowAsync();
+            firstOperation->Completed = ref new wf::AsyncOperationCompletedHandler<xaml_controls::ContentDialogResult>(
+                [&](wf::IAsyncOperation<xaml_controls::ContentDialogResult>^, wf::AsyncStatus status)
+                {
+                    ++firstCompletedCount;
+                    VERIFY_ARE_EQUAL(wf::AsyncStatus::Canceled, status);
+                    canceledEvent.Set();
+                });
+            firstOperation->Cancel();
+            secondOperation = secondDialog->ShowAsync();
+        });
+
+        canceledEvent.WaitForDefault();
+        openedEvent.WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        CloseContentDialog(secondDialog);
+        auto completion = create_task(secondOperation);
+        VERIFY_ARE_EQUAL(xaml_controls::ContentDialogResult::None, completion.get());
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0, firstOpenedCount);
+            VERIFY_ARE_EQUAL(1, firstCompletedCount);
+            VERIFY_ARE_EQUAL(1, secondClosedCount);
+            VERIFY_ARE_EQUAL(wf::AsyncStatus::Canceled, firstOperation->Status);
+            VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(secondDialog->XamlRoot)->Size);
+        });
+    }
+
     void ContentDialogIntegrationTests::ValidateLayoutRootIsNotPutBackInTreeOnClose()
     {
         TestCleanupWrapper cleanup;

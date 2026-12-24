@@ -38,8 +38,8 @@ void TwoPaneView::OnApplyTemplate()
 
     winrt::IControlProtected controlProtected = *this;
 
-    SetScrollViewerProperties(c_pane1ScrollViewerName, m_pane1LoadedRevoker);
-    SetScrollViewerProperties(c_pane2ScrollViewerName, m_pane2LoadedRevoker);
+    SetScrollViewerProperties(c_pane1ScrollViewerName, m_pane1LoadedRevoker, m_pane1LoadedRevoker);
+    SetScrollViewerProperties(c_pane2ScrollViewerName, m_pane2LoadedRevoker, m_pane2LoadedRevoker);
 
     if (auto column = GetTemplateChildT<winrt::ColumnDefinition>(c_columnLeftName, controlProtected))
     {
@@ -67,11 +67,20 @@ void TwoPaneView::OnApplyTemplate()
     }
 }
 
-void TwoPaneView::SetScrollViewerProperties(std::wstring_view const& scrollViewerName, winrt::Control::Loaded_revoker& revoker)
+void TwoPaneView::SetScrollViewerProperties(std::wstring_view const& scrollViewerName, winrt::Control::Loaded_revoker& revoker, winrt::Control::Loaded_revoker& revoker2)
 {
+    revoker.revoke();
+    revoker2.revoke();
     if (auto scrollViewer = GetTemplateChildT<winrt::FxScrollViewer>(scrollViewerName, *this))
     {
-        revoker = scrollViewer.Loaded(winrt::auto_revoke, { this, &TwoPaneView::OnScrollViewerLoaded });
+        if (SharedHelpers::AreControlsUsingLoaded2())
+        {
+            revoker2 = scrollViewer.Loaded(winrt::auto_revoke, { this, &TwoPaneView::OnScrollViewerLoaded });
+        }
+        else
+        {
+            revoker = scrollViewer.Loaded(winrt::auto_revoke, { this, &TwoPaneView::OnScrollViewerLoaded });
+        }
     }
 }
 

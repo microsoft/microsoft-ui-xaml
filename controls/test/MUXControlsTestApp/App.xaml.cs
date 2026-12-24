@@ -40,6 +40,8 @@ namespace MUXControlsTestApp
             // Pre-19H1 WinRT activation is already handled by AppxManifest registrations when packaged and by the
             // module initializer when unpackaged.
             WinRT.ComWrappersSupport.InitializeComWrappers();
+            Microsoft.UI.Xaml.Settings.XamlOptionalChanges.EnableChange(
+                Microsoft.UI.Xaml.Settings.XamlChangeId.ControlsUseLoaded2);
             Microsoft.UI.Xaml.Application.Start((p) => {
                 var context = new Microsoft.UI.Dispatching.DispatcherQueueSynchronizationContext(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
                 SynchronizationContext.SetSynchronizationContext(context);

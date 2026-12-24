@@ -95,6 +95,76 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         hasUnloadedEvent->WaitForDefault();
     }
 
+    void CommandBarIntegrationTests::LifecycleRegression_OverflowCommandAfterReentry()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::CommandBar^ commandBar = nullptr;
+        xaml_controls::AppBarButton^ command = nullptr;
+        xaml_controls::AppBarButton^ primary = nullptr;
+        xaml_controls::Grid^ host = nullptr;
+        int clickCount = 0;
+        Event clicked;
+        auto clickRegistration = CreateSafeEventRegistration(xaml_controls::AppBarButton, Click);
+        RunOnUIThread([&]()
+        {
+            commandBar = ref new xaml_controls::CommandBar();
+            commandBar->VerticalAlignment = xaml::VerticalAlignment::Bottom;
+            primary = ref new xaml_controls::AppBarButton();
+            primary->Label = L"Primary";
+            command = ref new xaml_controls::AppBarButton();
+            command->Label = L"Secondary";
+            commandBar->PrimaryCommands->Append(primary);
+            commandBar->SecondaryCommands->Append(command);
+            clickRegistration.Attach(command, [&]() { ++clickCount; clicked.Set(); });
+            host = ref new xaml_controls::Grid();
+            host->Children->Append(commandBar);
+            TestServices::WindowHelper->WindowContent = host;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        int expectedClicks = 0;
+        for (bool waitWhileDetached : { false, true })
+        {
+            RunOnUIThread([&]()
+            {
+                commandBar->IsOpen = true;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                host->Children->Clear();
+                if (!waitWhileDetached)
+                {
+                    host->Children->Append(commandBar);
+                }
+            });
+            if (waitWhileDetached)
+            {
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]() { host->Children->Append(commandBar); });
+            }
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { commandBar->IsOpen = true; });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                auto popup = safe_cast<xaml_primitives::Popup^>(TreeHelper::GetVisualChildByName(commandBar, L"OverflowPopup"));
+                VERIFY_IS_TRUE(popup->IsOpen);
+                VERIFY_IS_FALSE(primary->IsCompact);
+            });
+            TestServices::InputHelper->LeftMouseClick(command);
+            clicked.WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            ++expectedClicks;
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(expectedClicks, clickCount);
+                VERIFY_IS_FALSE(commandBar->IsOpen);
+                VERIFY_IS_TRUE(primary->IsCompact);
+            });
+        }
+    }
+
     void CommandBarIntegrationTests::CanReapplyTemplate()
     {
         TestCleanupWrapper cleanup;

@@ -540,6 +540,11 @@ void SwipeControl::OnBottomItemsCollectionChanged(const winrt::DependencyPropert
 void SwipeControl::OnLoaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
 {
     SWIPECONTROL_TRACE_INFO(*this, TRACE_MSG_METH, METH_NAME, this);
+    if (m_usesLoaded && !IsLoaded())
+    {
+        return;
+    }
+
 
     if (!m_hasInitialLoadedEventFired)
     {
@@ -557,7 +562,15 @@ void SwipeControl::AttachEventHandlers()
     SWIPECONTROL_TRACE_INFO(*this, TRACE_MSG_METH, METH_NAME, this);
 
     MUX_ASSERT(m_loadedToken.value == 0);
-    m_loadedToken = Loaded({ this, &SwipeControl::OnLoaded });
+    m_usesLoaded = SharedHelpers::AreControlsUsingLoaded2();
+    if (m_usesLoaded)
+    {
+        m_loadedToken = Loaded({ this, &SwipeControl::OnLoaded });
+    }
+    else
+    {
+        m_loadedToken = Loaded({ this, &SwipeControl::OnLoaded });
+    }
     m_hasInitialLoadedEventFired = false;
 
     MUX_ASSERT(m_onSizeChangedToken.value == 0);
@@ -583,7 +596,14 @@ void SwipeControl::DetachEventHandlers(bool useSafeGet)
 
     if (m_loadedToken.value != 0)
     {
-        Loaded(m_loadedToken);
+        if (m_usesLoaded)
+        {
+            Loaded(m_loadedToken);
+        }
+        else
+        {
+            Loaded(m_loadedToken);
+        }
         m_loadedToken.value = 0;
     }
 

@@ -212,6 +212,8 @@ namespace DirectUI
             _In_ IInspectable* sender,
             _In_ xaml::IRoutedEventArgs* args);
 
+
+
         _Check_return_ HRESULT OnLayoutRootKeyDown(
             _In_ IInspectable* sender,
             _In_ xaml_input::IKeyRoutedEventArgs* args);
@@ -244,7 +246,7 @@ namespace DirectUI
 
         _Check_return_ HRESULT SetPopupAutomationProperties();
 
-        _Check_return_ HRESULT SetInitialFocusElement();
+        _Check_return_ HRESULT SetInitialFocusElement(bool saveFocusedElement = true);
 
         _Check_return_ HRESULT ExecuteCloseAction();
 

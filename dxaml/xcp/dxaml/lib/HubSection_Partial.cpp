@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "HubSection.g.h"
 #include "HubSectionAutomationPeer.g.h"
 #include "Hub.g.h"
@@ -50,6 +51,11 @@ Cleanup:
 _Check_return_ HRESULT
 HubSection::OnLoaded()
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !GetHandle()->IsActive())
+    {
+        return S_OK;
+    }
+
     HRESULT hr = S_OK;
 
     m_isLoaded = TRUE;

@@ -718,12 +718,74 @@ void TitleBar::UpdateDragRegion()
 
 void TitleBar::UpdateIconRegion()
 {
+    if (SharedHelpers::AreControlsUsingLoaded2())
+    {
+        UpdateIconRegion2();
+        return;
+    }
+
     if (const auto& nonClientPointerSource = GetInputNonClientPointerSource())
     {
         if (IconSource())
         {
             if (const auto iconViewbox = m_iconViewbox.get())
             {               
+                std::vector<winrt::Windows::Graphics::RectInt32> iconRects;
+
+                const auto iconRect = GetBounds(iconViewbox);
+
+                if (iconRect.X >= 0 || iconRect.Y >= 0)
+                {
+                    iconRects.push_back(iconRect);
+                }
+
+                TITLEBAR_TRACE_VERBOSE_DBG(*this, L"%s[0x%p](Set Icon RegionRects)\n", METH_NAME, this);
+
+                nonClientPointerSource.SetRegionRects(winrt::NonClientRegionKind::Icon, iconRects);
+            }
+        }
+        else
+        {
+            TITLEBAR_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"Clear Icon RegionRects");
+
+            nonClientPointerSource.ClearRegionRects(winrt::NonClientRegionKind::Icon);
+        }
+    }
+}
+
+void TitleBar::UpdateIconRegion2()
+{
+    if (!IsLoaded())
+    {
+        return;
+    }
+
+    const auto xamlRoot = XamlRoot();
+    if (!xamlRoot)
+    {
+        return;
+    }
+
+    const auto environment = xamlRoot.ContentIslandEnvironment();
+    if (!environment)
+    {
+        return;
+    }
+
+    const auto appWindowId = environment.AppWindowId();
+    if (appWindowId.Value == 0 || appWindowId.Value != m_lastAppWindowId.Value)
+    {
+        return;
+    }
+
+    // Input callbacks can run after tree detachment, during HWND destruction.
+    // Use only the matching cached source: refreshing it can release it inside input teardown.
+    if (const auto& nonClientPointerSource = m_inputNonClientPointerSource)
+    {
+        if (IconSource())
+        {
+            if (const auto iconViewbox = m_iconViewbox.get())
+            {
                 std::vector<winrt::Windows::Graphics::RectInt32> iconRects;
 
                 const auto iconRect = GetBounds(iconViewbox);

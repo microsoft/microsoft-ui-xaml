@@ -300,6 +300,7 @@ private:
     winrt::event_token m_gettingFocusToken{};
     winrt::event_token m_isEnabledChangedToken{};
     winrt::event_token m_unloadedToken{};
+    bool m_usesUnloaded{ false };
 
     winrt::event_token m_scrollPresenterExtentChangedToken{};
     winrt::event_token m_scrollPresenterStateChangedToken{};

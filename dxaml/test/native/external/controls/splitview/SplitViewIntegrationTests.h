@@ -36,6 +36,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that we can successfully add/remove a SplitView from the live tree.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(LifecycleRegression_LightDismissAfterReentry)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies an open overlay pane remains light-dismissible after same-turn and settled re-entry.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateUIElementTree)
             TEST_METHOD_PROPERTY(L"Description", L"Validates the UIElement tree of the SplitView control in its various configurations.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

@@ -67,6 +67,7 @@ namespace MUXControlsTestApp.Utilities
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.GamepadKeyRouting));
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.CollectionMoveNotifications));
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.SymbolIconNoGridOptimization));
+            Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.ControlsUseLoaded2));
         }
 
         public void UpdateXamlOptionalChanges()

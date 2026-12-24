@@ -123,6 +123,82 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void PopupIntegrationTests::LifecycleRegression_ReplaceChildBeforeFirstRender()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::Border^ target = nullptr;
+        xaml_controls::Border^ oldChild = nullptr;
+        xaml_controls::Border^ newChild = nullptr;
+        xaml_primitives::Popup^ popup = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::Grid();
+            target = ref new xaml_controls::Border();
+            target->Width = 160;
+            target->Height = 40;
+            target->Background = ref new xaml_media::SolidColorBrush(mu::Colors::Blue);
+            root->Children->Append(target);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            oldChild = ref new xaml_controls::Border();
+            oldChild->Width = 40;
+            oldChild->Height = 24;
+            newChild = ref new xaml_controls::Border();
+            newChild->Width = 120;
+            newChild->Height = 48;
+            newChild->Background = ref new xaml_media::SolidColorBrush(mu::Colors::Red);
+
+            popup = ref new xaml_primitives::Popup();
+            popup->XamlRoot = target->XamlRoot;
+            popup->ShouldConstrainToRootBounds = true;
+            popup->PlacementTarget = target;
+            popup->DesiredPlacement = xaml_primitives::PopupPlacementMode::Bottom;
+            popup->Child = oldChild;
+            popup->IsOpen = true;
+            popup->Child = newChild;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto verifyPlacement = [&]()
+        {
+            VERIFY_IS_TRUE(popup->IsOpen);
+            VERIFY_ARE_EQUAL(newChild, popup->Child);
+            VERIFY_IS_NULL(xaml_media::VisualTreeHelper::GetParent(oldChild));
+            VERIFY_ARE_EQUAL(xaml_primitives::PopupPlacementMode::Bottom, popup->ActualPlacement);
+            const auto targetBounds = ControlHelper::GetBounds(target);
+            const auto childBounds = ControlHelper::GetBounds(newChild);
+            VERIFY_IS_TRUE(ControlHelper::AreClose(childBounds.Width, 120, 1));
+            VERIFY_IS_TRUE(ControlHelper::AreClose(childBounds.Height, 48, 1));
+            VERIFY_IS_TRUE(ControlHelper::AreClose(childBounds.Y, targetBounds.Y + targetBounds.Height, 1));
+        };
+
+        RunOnUIThread([&]()
+        {
+            verifyPlacement();
+            oldChild->Height = 200;
+            popup->IsOpen = false;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { popup->IsOpen = true; });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            verifyPlacement();
+            VERIFY_ARE_EQUAL(1u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(target->XamlRoot)->Size);
+            popup->IsOpen = false;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(target->XamlRoot)->Size);
+        });
+    }
+
     void PopupIntegrationTests::PopupCloseDoesNotClearIsOpenBinding()
     {
         TestCleanupWrapper cleanup;

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "ScrollContentPresenter.g.h"
 #include "ScrollViewer.g.h"
 #include "ItemsPresenter.g.h"
@@ -103,7 +104,7 @@ _Check_return_ HRESULT ScrollContentPresenter::Initialize()
         xaml::IRoutedEventHandler,
         IInspectable,
         xaml::IRoutedEventArgs >(this, &ScrollContentPresenter::OnUnloaded, true /* subscribingToSelf */ ));
-    IFC_RETURN(add_Unloaded(unloadedEventHandler.Get(), &unloadedToken));
+    IFC_RETURN(this->add_Unloaded(unloadedEventHandler.Get(), &unloadedToken));
 
     static_cast<CUIElement*>(GetHandle())->RegisterAsScroller();
 
@@ -3489,6 +3490,13 @@ _Check_return_ HRESULT ScrollContentPresenter::OnUnloaded(
     _In_ IInspectable* pSender,
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    // Re-entry layout may already have parented the current headers. Unlike
+    // attachment-owned subscriptions, these are rebuilt by layout, not Loaded.
+    if (OptionalChangeState::AreControlsUsingLoaded2() && GetHandle()->IsActive())
+    {
+        return S_OK;
+    }
+
 #ifdef DM_DEBUG
     if (DMSCP_TraceDbg())
     {

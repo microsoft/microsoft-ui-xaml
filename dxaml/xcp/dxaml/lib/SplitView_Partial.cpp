@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "SplitView.g.h"
 
 // Core headers.
@@ -202,6 +203,20 @@ SplitView::OnKeyDown(
 _Check_return_ HRESULT
 SplitView::OnLoaded(_In_ IInspectable* /*pSender*/, _In_ xaml::IRoutedEventArgs* /*pArgs*/)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2())
+    {
+        if (!GetHandle()->IsActive())
+        {
+            return S_OK;
+        }
+
+        if (m_restoreDisplayModeStatesChangedHandler)
+        {
+            IFC_RETURN(RegisterForDisplayModeStatesChangedEvent());
+            m_restoreDisplayModeStatesChangedHandler = false;
+        }
+    }
+
     auto splitViewCore = static_cast<CSplitView*>(GetHandle());
 
     // Creates the Outer Dismiss Layer when we're setting our initial state
@@ -222,11 +237,20 @@ SplitView::OnLoaded(_In_ IInspectable* /*pSender*/, _In_ xaml::IRoutedEventArgs*
     return S_OK;
 }
 
+
 _Check_return_ HRESULT
 SplitView::OnUnloaded(_In_ IInspectable* /*pSender*/, _In_ xaml::IRoutedEventArgs* /*pArgs*/)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && m_displayModeStateChangedEventHandler)
+    {
+        IFC_RETURN(m_displayModeStateChangedEventHandler.DetachEventHandler(m_tpDisplayModeStates.Get()));
+        m_tpDisplayModeStates.Clear();
+        m_restoreDisplayModeStatesChangedHandler = true;
+    }
+
     return TeardownOuterDismissLayer();
 }
+
 
 _Check_return_ HRESULT
 SplitView::OnSizeChanged(_In_ IInspectable* /*pSender*/, _In_ xaml::ISizeChangedEventArgs* pArgs )

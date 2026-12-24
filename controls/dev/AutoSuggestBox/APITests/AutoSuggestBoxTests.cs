@@ -4,9 +4,12 @@
 using Common;
 using MUXControlsTestApp.Utilities;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using System;
 using System.Linq;
 using System.Collections.Generic;
+using System.Threading;
 using MUXControlsTestApp;
 
 using WEX.TestExecution;
@@ -18,6 +21,96 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public class AutoSuggestBoxTests : ApiTestBase
     {
+        [TestMethod]
+        public void LifecycleRegression_SuggestionCornersUpdateAfterReentry()
+        {
+            AutoSuggestBox box = null;
+            Grid host = null;
+            RunOnUIThread.Execute(() =>
+            {
+                box = new AutoSuggestBox
+                {
+                    Width = 300,
+                    Height = 40,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    CornerRadius = new CornerRadius(7),
+                    ItemsSource = new[] { "First suggestion", "Second suggestion" }
+                };
+                host = new Grid();
+                host.Children.Add(box);
+                Content = host;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            foreach (bool waitWhileDetached in new[] { false, true })
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    host.Children.Remove(box);
+                    if (!waitWhileDetached)
+                    {
+                        host.Children.Add(box);
+                    }
+                });
+                if (waitWhileDetached)
+                {
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() => host.Children.Add(box));
+                }
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(box.Focus(FocusState.Programmatic));
+                    box.IsSuggestionListOpen = true;
+                });
+                IdleSynchronizer.Wait();
+                using (var popupClosed = new AutoResetEvent(false))
+                {
+                    Popup suggestionsPopup = null;
+                    EventHandler<object> onPopupClosed = (sender, args) => popupClosed.Set();
+                    try
+                    {
+                        RunOnUIThread.Execute(() =>
+                        {
+                            Verify.IsTrue(box.IsSuggestionListOpen);
+                            var popups = VisualTreeHelper.GetOpenPopupsForXamlRoot(box.XamlRoot);
+                            Verify.IsTrue(popups.Any());
+                            suggestionsPopup = popups.Single(popup => popup.Name == "SuggestionsPopup");
+                            Verify.IsTrue(suggestionsPopup.IsOpen);
+                            var textBox = TestUtilities.FindDescendents<TextBox>(box).Single(e => e.Name == "TextBox");
+                            Verify.IsTrue(textBox.CornerRadius == new CornerRadius(7, 7, 0, 0)
+                                || textBox.CornerRadius == new CornerRadius(0, 0, 7, 7),
+                                "Opening suggestions should square the adjoining text box corners after re-entry.");
+                            suggestionsPopup.Closed += onPopupClosed;
+                            box.IsSuggestionListOpen = false;
+                        });
+                        Verify.IsTrue(popupClosed.WaitOne(TimeSpan.FromSeconds(5)),
+                            "The suggestions popup should finish closing before checking its Closed-handler effects.");
+                        RunOnUIThread.Execute(() =>
+                        {
+                            Verify.IsFalse(box.IsSuggestionListOpen);
+                            Verify.IsFalse(suggestionsPopup.IsOpen);
+                            var textBox = TestUtilities.FindDescendents<TextBox>(box).Single(e => e.Name == "TextBox");
+                            Verify.AreEqual(box.CornerRadius, textBox.CornerRadius,
+                                "Closing suggestions should restore all text box corners after re-entry.");
+                        });
+                    }
+                    finally
+                    {
+                        RunOnUIThread.Execute(() =>
+                        {
+                            if (suggestionsPopup != null)
+                            {
+                                suggestionsPopup.Closed -= onPopupClosed;
+                            }
+                        });
+                    }
+                }
+            }
+        }
+
         [TestMethod]
         [TestProperty("Ignore", "True")] // TODO 29616803: Disabled after converting MUXControlsTestApp to a desktop .NET 5 app.  Re-enable when fixed.
         public void VerifyAutoSuggestBoxCornerRadius()

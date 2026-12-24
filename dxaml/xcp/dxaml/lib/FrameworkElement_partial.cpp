@@ -7,6 +7,7 @@
 //      object tree, and object lifetime feature areas.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "FrameworkElement.g.h"
 #include "FrameworkElementAutomationPeer.g.h"
 #include "CollectionViewGroup.g.h"
@@ -1714,7 +1715,8 @@ _Check_return_ HRESULT FrameworkElement::get_IsLoadedImpl(_Out_ BOOLEAN* pValue)
     if (frameworkObj != nullptr)
     {
         // if the Loaded event is still pending in the queue, we should report IsLoaded as false until event fires.
-        if (frameworkObj->IsActive() && !frameworkObj->IsLoadedEventPending())
+        if (frameworkObj->IsActive() &&
+            (OptionalChangeState::AreControlsUsingLoaded2() || !frameworkObj->IsLoadedEventPending()))
         {
             *pValue = TRUE;
         }

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "xcpmath.h"
 #include "MenuFlyoutPresenter.g.h"
 #include "ItemCollection.g.h"
@@ -58,7 +59,7 @@ MenuFlyoutPresenter::PrepareState()
         IInspectable,
         xaml::IRoutedEventArgs>(this, &MenuFlyoutPresenter::OnLoaded, true /* subscribingToSelf */));
 
-    IFC_RETURN(add_Loaded(loadedEventHandler.Get(), &loadedToken));
+    IFC_RETURN(this->add_Loaded(loadedEventHandler.Get(), &loadedToken));
 
     return S_OK;
 }
@@ -991,6 +992,12 @@ MenuFlyoutPresenter::OnLoaded(
     _In_ IInspectable* pSender,
     _In_ IRoutedEventArgs* pArgs)
 {
+    // Historical entry notifications do not imply a current presentation host.
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !GetHandle()->IsActive())
+    {
+        return S_OK;
+    }
+
     // Sometimes GotFocus can come in before we're loaded, in which case focusing the first item may not have succeeded.
     // In that case, we should focus on load.
     IFC_RETURN(SetInitialFocus());

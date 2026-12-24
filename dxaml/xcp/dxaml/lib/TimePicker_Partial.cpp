@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "TimePicker.g.h"
 #include "TimePickerValueChangedEventArgs.g.h"
 #include "TimePickerSelectedValueChangedEventArgs.g.h"
@@ -101,15 +102,22 @@ _Check_return_ HRESULT TimePicker::PrepareState()
 
 _Check_return_ HRESULT TimePicker::OnLoaded(_In_ IInspectable* /*sender*/, _In_ xaml::IRoutedEventArgs* /*args*/)
 {
-    IFC_RETURN(AttachActivationHandler());
+    if (!OptionalChangeState::AreControlsUsingLoaded2() || GetHandle()->IsActive())
+    {
+        IFC_RETURN(AttachActivationHandler());
+    }
     return S_OK;
 }
 
 _Check_return_ HRESULT TimePicker::OnUnloaded(_In_ IInspectable* /*sender*/, _In_ xaml::IRoutedEventArgs* /*args*/)
 {
-    DetachActivationHandler();
+    if (!OptionalChangeState::AreControlsUsingLoaded2() || !GetHandle()->IsActive())
+    {
+        DetachActivationHandler();
+    }
     return S_OK;
 }
+
 
 _Check_return_ HRESULT TimePicker::AttachActivationHandler()
 {

@@ -52,6 +52,60 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public class NavigationViewTests : ApiTestBase
     {
+        [TestMethod]
+        public void LifecycleRegression_PaneAndSelectionAfterRootReentry()
+        {
+            NavigationView view = null;
+            NavigationViewItem selected = null;
+            Grid host = null;
+            RunOnUIThread.Execute(() =>
+            {
+                selected = new NavigationViewItem { Content = "Selected", Icon = new SymbolIcon(Symbol.Home) };
+                view = new NavigationView
+                {
+                    Width = 400, Height = 400, PaneDisplayMode = NavigationViewPaneDisplayMode.LeftCompact,
+                    IsPaneOpen = false, IsSettingsVisible = false, CompactPaneLength = 48
+                };
+                view.MenuItems.Add(new NavigationViewItem { Content = "First" });
+                view.MenuItems.Add(selected);
+                view.SelectedItem = selected;
+                host = new Grid { Children = { view } };
+                Content = host;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyPane(48);
+                host.Children.Remove(view);
+                host.Children.Add(view);
+                view.CompactPaneLength = 64;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyPane(64);
+                host.Children.Remove(view);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                view.CompactPaneLength = 56;
+                host.Children.Add(view);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => VerifyPane(56));
+
+            void VerifyPane(double width)
+            {
+                Verify.AreSame(selected, view.SelectedItem);
+                Verify.IsTrue(selected.IsSelected);
+                var button = view.FindVisualChildByName("TogglePaneButton") as Button;
+                Verify.IsNotNull(button);
+                Verify.AreEqual(width, button.ActualWidth, "The compact pane button must use the current host geometry.");
+                Verify.AreEqual("ClosedCompactAndTopLevelItem", GetPaneAndTopLevelItemState(selected));
+            }
+        }
+
         private NavigationView SetupNavigationView(NavigationViewPaneDisplayMode paneDisplayMode = NavigationViewPaneDisplayMode.Auto)
         {
             NavigationView navView = null;

@@ -135,6 +135,8 @@ private:
     // Event Tokens
     winrt::event_token m_targetElementLoadedToken{ 0 };
     winrt::event_token m_sourceElementLoadedToken{ 0 };
+    bool m_sourceElementUsesLoaded{ false };
+    bool m_targetElementUsesLoaded{ false };
     winrt::event_token m_sourceControlTemplateChangedToken{ 0 };
     winrt::event_token m_sourceSizeChangedToken{ 0 };
     winrt::event_token m_sourceContentSizeChangedToken{ 0 };

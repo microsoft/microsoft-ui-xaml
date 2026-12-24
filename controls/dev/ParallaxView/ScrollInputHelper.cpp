@@ -1054,14 +1054,24 @@ void ScrollInputHelper::OnSourceInfoChanged(bool horizontalInfoChanged, bool ver
     }
 }
 
-void ScrollInputHelper::OnTargetElementLoaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
+void ScrollInputHelper::OnTargetElementLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& /*args*/)
 {
+    if (m_targetElementUsesLoaded && !sender.as<winrt::FrameworkElement>().IsLoaded())
+    {
+        return;
+    }
+
     UnhookTargetElementLoaded();
     ProcessTargetElementChange();
 }
 
-void ScrollInputHelper::OnSourceElementLoaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
+void ScrollInputHelper::OnSourceElementLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& /*args*/)
 {
+    if (m_sourceElementUsesLoaded && !sender.as<winrt::FrameworkElement>().IsLoaded())
+    {
+        return;
+    }
+
     UnhookSourceElementLoaded();
     ProcessSourceElementChange(false /*allowSourceElementLoadedHookup*/);
 }
@@ -1285,7 +1295,15 @@ void ScrollInputHelper::HookSourceElementLoaded()
 
         if (sourceElementAsFrameworkElement)
         {
-            m_sourceElementLoadedToken = sourceElementAsFrameworkElement.Loaded({ this, &ScrollInputHelper::OnSourceElementLoaded });
+            m_sourceElementUsesLoaded = SharedHelpers::AreControlsUsingLoaded2();
+            if (m_sourceElementUsesLoaded)
+            {
+                m_sourceElementLoadedToken = sourceElementAsFrameworkElement.Loaded({ this, &ScrollInputHelper::OnSourceElementLoaded });
+            }
+            else
+            {
+                m_sourceElementLoadedToken = sourceElementAsFrameworkElement.Loaded({ this, &ScrollInputHelper::OnSourceElementLoaded });
+            }
         }
     }
 }
@@ -1299,7 +1317,14 @@ void ScrollInputHelper::UnhookSourceElementLoaded()
 
         if (sourceElementAsFrameworkElement)
         {
-            sourceElementAsFrameworkElement.Loaded(m_sourceElementLoadedToken);
+            if (m_sourceElementUsesLoaded)
+            {
+                sourceElementAsFrameworkElement.Loaded(m_sourceElementLoadedToken);
+            }
+            else
+            {
+                sourceElementAsFrameworkElement.Loaded(m_sourceElementLoadedToken);
+            }
             m_sourceElementLoadedToken.value = 0;
         }
     }
@@ -1335,7 +1360,15 @@ void ScrollInputHelper::HookTargetElementLoaded()
 
         if (targetElementAsFrameworkElement)
         {
-            m_targetElementLoadedToken = targetElementAsFrameworkElement.Loaded({ this, &ScrollInputHelper::OnTargetElementLoaded });
+            m_targetElementUsesLoaded = SharedHelpers::AreControlsUsingLoaded2();
+            if (m_targetElementUsesLoaded)
+            {
+                m_targetElementLoadedToken = targetElementAsFrameworkElement.Loaded({ this, &ScrollInputHelper::OnTargetElementLoaded });
+            }
+            else
+            {
+                m_targetElementLoadedToken = targetElementAsFrameworkElement.Loaded({ this, &ScrollInputHelper::OnTargetElementLoaded });
+            }
         }
     }
 }
@@ -1349,7 +1382,14 @@ void ScrollInputHelper::UnhookTargetElementLoaded()
 
         if (targetElementAsFrameworkElement)
         {
-            targetElementAsFrameworkElement.Loaded(m_targetElementLoadedToken);
+            if (m_targetElementUsesLoaded)
+            {
+                targetElementAsFrameworkElement.Loaded(m_targetElementLoadedToken);
+            }
+            else
+            {
+                targetElementAsFrameworkElement.Loaded(m_targetElementLoadedToken);
+            }
             m_targetElementLoadedToken.value = 0;
         }
     }

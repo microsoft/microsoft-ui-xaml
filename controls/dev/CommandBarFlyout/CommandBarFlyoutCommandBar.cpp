@@ -20,9 +20,19 @@ CommandBarFlyoutCommandBar::CommandBarFlyoutCommandBar()
     Loaded({
         [this](auto const&, auto const&)
         {
+            if (SharedHelpers::AreControlsUsingLoaded2() && (!IsLoaded() || !XamlRoot()))
+            {
+                return;
+            }
+
             COMMANDBARFLYOUT_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"Loaded");
 
             UpdateUI(!m_commandBarFlyoutIsOpening);
+
+            if (SharedHelpers::AreControlsUsingLoaded2())
+            {
+                m_firstItemLoadedRevoker.revoke();
+            }
 
             if (auto owningFlyout = m_owningFlyout.get())
             {
@@ -54,15 +64,34 @@ CommandBarFlyoutCommandBar::CommandBarFlyoutCommandBar()
                             {
                                 m_firstItemLoadedRevoker = firstCommandAsFrameworkElement.Loaded(winrt::auto_revoke,
                                 {
-                                    [this, commands, usingPrimaryCommands, ensureTabStopUniqueness](winrt::IInspectable const& sender, auto const&)
+                                    [this, commands, usingPrimaryCommands](winrt::IInspectable const& sender, auto const&)
                                     {
+                                        auto currentCommands = commands;
+                                        bool usePrimaryCommands = usingPrimaryCommands;
+                                        if (SharedHelpers::AreControlsUsingLoaded2())
+                                        {
+                                            m_firstItemLoadedRevoker.revoke();
+                                            auto owningFlyout = m_owningFlyout.get();
+                                            currentCommands = PrimaryCommands().Size() > 0 ? PrimaryCommands() : (SecondaryCommands().Size() > 0 ? SecondaryCommands() : nullptr);
+                                            if (!IsLoaded() || !owningFlyout || owningFlyout.ShowMode() != winrt::FlyoutShowMode::Standard ||
+                                                !currentCommands || currentCommands.GetAt(0).try_as<winrt::FrameworkElement>() != sender ||
+                                                !sender.as<winrt::FrameworkElement>().IsLoaded())
+                                            {
+                                                return;
+                                            }
+                                            usePrimaryCommands = currentCommands == PrimaryCommands();
+                                        }
+
                                         FocusCommand(
-                                            commands,
-                                            usingPrimaryCommands ? m_moreButton.get() : nullptr /*moreButton*/,
+                                            currentCommands,
+                                            usePrimaryCommands ? m_moreButton.get() : nullptr /*moreButton*/,
                                             winrt::FocusState::Programmatic /*focusState*/,
                                             true /*firstCommand*/,
-                                            ensureTabStopUniqueness);
-                                        m_firstItemLoadedRevoker.revoke();
+                                            usePrimaryCommands /*ensureTabStopUniqueness*/);
+                                        if (!SharedHelpers::AreControlsUsingLoaded2())
+                                        {
+                                            m_firstItemLoadedRevoker.revoke();
+                                        }
                                     }
                                 });
                             }
@@ -169,6 +198,10 @@ CommandBarFlyoutCommandBar::CommandBarFlyoutCommandBar()
         }
     });
 }
+
+
+
+
 
 CommandBarFlyoutCommandBar::~CommandBarFlyoutCommandBar()
 {
@@ -387,13 +420,14 @@ void CommandBarFlyoutCommandBar::AttachItemEventHandlers()
     {
         if (auto commandAsFE = command.try_as<winrt::FrameworkElement>())
         {
-            m_itemLoadedRevokerVector.push_back(commandAsFE.Loaded(winrt::auto_revoke, {
+            const auto onLoaded =
                 [this](winrt::IInspectable const& sender, auto const&)
                 {
                     UpdateItemVisualState(sender.as<winrt::Control>(), true /* isPrimaryControl */);
                     UpdateTemplateSettings();
-                }
-            }));
+                };
+            m_itemLoadedRevokerVector.push_back(commandAsFE.Loaded(winrt::auto_revoke, onLoaded));
+
 
             m_itemSizeChangedRevokerVector.push_back(commandAsFE.SizeChanged(winrt::auto_revoke, {
                 [this](winrt::IInspectable const& sender, auto const&)
@@ -409,13 +443,14 @@ void CommandBarFlyoutCommandBar::AttachItemEventHandlers()
     {
         if (auto commandAsFE = command.try_as<winrt::FrameworkElement>())
         {
-            m_itemLoadedRevokerVector.push_back(commandAsFE.Loaded(winrt::auto_revoke, {
+            const auto onLoaded =
                 [this](winrt::IInspectable const& sender, auto const&)
                 {
                     UpdateItemVisualState(sender.as<winrt::Control>(), false /* isPrimaryControl */);
                     UpdateTemplateSettings();
-                }
-            }));
+                };
+            m_itemLoadedRevokerVector.push_back(commandAsFE.Loaded(winrt::auto_revoke, onLoaded));
+
 
             m_itemSizeChangedRevokerVector.push_back(commandAsFE.SizeChanged(winrt::auto_revoke, {
                 [this](winrt::IInspectable const& sender, auto const&)

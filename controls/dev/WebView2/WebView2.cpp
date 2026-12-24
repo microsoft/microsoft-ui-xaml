@@ -88,8 +88,22 @@ WebView2::WebView2()
 {
     __RP_Marker_ClassById(RuntimeProfiler::ProfId_WebView2);
 
-    m_loadedRevoker = Loaded(winrt::auto_revoke, { this, &WebView2::OnLoaded });
-    m_unloadedRevoker = Unloaded(winrt::auto_revoke, { this, &WebView2::OnUnloaded });
+    if (SharedHelpers::AreControlsUsingLoaded2())
+    {
+        m_loadedRevoker2 = Loaded(winrt::auto_revoke, { this, &WebView2::OnLoaded });
+    }
+    else
+    {
+        m_loadedRevoker = Loaded(winrt::auto_revoke, { this, &WebView2::OnLoaded });
+    }
+    if (SharedHelpers::AreControlsUsingLoaded2())
+    {
+        m_unloadedRevoker2 = Unloaded(winrt::auto_revoke, { this, &WebView2::OnUnloaded });
+    }
+    else
+    {
+        m_unloadedRevoker = Unloaded(winrt::auto_revoke, { this, &WebView2::OnUnloaded });
+    }
 
     // Turn off DirectManipulation for this element so that all scrolling and gesture
     // inside the WebView element will be handled by Anaheim.
@@ -1943,6 +1957,7 @@ void WebView2::UpdateParentWindow(HWND newParentWindow)
     }
 }
 
+
 void WebView2::OnLoaded(winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args)
 {
     // OnLoaded and OnUnloaded are fired from XAML asynchronously, and unfortunately they could
@@ -1954,7 +1969,7 @@ void WebView2::OnLoaded(winrt::IInspectable const& sender, winrt::RoutedEventArg
     //      XamlRootChanged event handler for the old tree and bind to the new one.
 
     // If we're not loaded, there's nothing for us to do since Unloaded took care of everything
-    if (!this->IsLoaded())
+    if (!IsLoaded() || (SharedHelpers::AreControlsUsingLoaded2() && !XamlRoot()))
     {
         return;
     }
@@ -1967,7 +1982,7 @@ void WebView2::OnUnloaded(winrt::IInspectable const& sender, winrt::RoutedEventA
     // Note that we always check the IsLoaded property before doing unloading actions, since we
     // could get an Unloaded event for an old tree A *after* a Loaded event for a new tree B.
     // See comment in WebView2::OnLoaded
-    if (this->IsLoaded())
+    if (!SharedHelpers::AreControlsUsingLoaded2() && this->IsLoaded())
     {
         return;
     }

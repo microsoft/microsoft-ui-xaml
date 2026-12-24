@@ -251,6 +251,7 @@ descriptions evolve.
 | `Perf2026` | 60952725 | Breaking perf changes shipped in 2026. | Disabled |
 | `CollectionMoveNotifications` | 1503 | Adapt collection Move notifications without resetting the entire list. | Disabled |
 | `SymbolIconNoGridOptimization` | 66119899 | `SymbolIcon` adds its glyph directly instead of inside a transparent `Grid`. | Disabled |
+| `ControlsUseLoaded2` | 1900 | Use ordered, deferred delivery for existing Loaded/Unloaded events and current-attachment semantics for IsLoaded. Experimental. | Disabled |
 
 _Spec note: The team will add new values here as future optional changes
 are introduced.  When a value is promoted to default-on it will be marked
@@ -277,6 +278,34 @@ reference becomes a compile error._
 * When a change becomes **permanent**, its `XamlChangeId` value is
   removed from the enum.  Any remaining reference is a compile error —
   no special annotation is needed.
+
+### ControlsUseLoaded2
+
+This experimental change selects new semantics for the existing
+`FrameworkElement.Loaded`, `FrameworkElement.Unloaded`, and
+`FrameworkElement.IsLoaded` APIs. Enable it before XAML initialization:
+
+```csharp
+XamlOptionalChanges.EnableChange(XamlChangeId.ControlsUseLoaded2);
+```
+
+When enabled, attachment and departure notifications are queued in occurrence
+order and delivered at the post-layout, pre-render lifecycle checkpoint. A
+same-turn attachment and departure produce both notifications. A handler added
+before a pending attachment is delivered can receive it; subscribing after
+delivery does not replay the notification. Departure recipients are retained
+before leaving disables their registrations.
+
+`IsLoaded` reports current live-tree attachment, independently of pending
+notifications. A historical `Loaded` or `Unloaded` notification does not imply
+that the element is currently attached or detached. Presentation work must still
+check current attachment and its host, and post-layout delivery does not
+guarantee that collapsed or otherwise deferred content has been realized.
+
+When disabled, legacy event scheduling and the pending-Loaded-aware `IsLoaded`
+getter are preserved. Controls use their ordinary event subscriptions in both
+modes, with conditional handling where the semantics require it. There are no
+separate `Loaded2`, `Unloaded2`, or `IsLoaded2` APIs.
 
 ### CollectionMoveNotifications
 

@@ -664,6 +664,8 @@ private:
     void OnUnloaded(
         const winrt::IInspectable& sender,
         const winrt::RoutedEventArgs& args);
+
+
     void OnBringIntoViewRequestedHandler(
         const winrt::IInspectable& sender,
         const winrt::BringIntoViewRequestedEventArgs& args);
@@ -882,7 +884,9 @@ private:
     // Event Revokers
     winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendering_revoker m_renderingRevoker{};
     winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
+    winrt::FrameworkElement::Loaded_revoker m_loadedRevoker2{};
     winrt::FrameworkElement::Unloaded_revoker m_unloadedRevoker{};
+    winrt::FrameworkElement::Unloaded_revoker m_unloadedRevoker2{};
     winrt::UIElement::BringIntoViewRequested_revoker m_bringIntoViewRequestedRevoker{};
     PropertyChanged_revoker m_flowDirectionChangedRevoker{};
     PropertyChanged_revoker m_contentMinWidthChangedRevoker{};

@@ -153,6 +153,7 @@ private:
     tracker_ref<winrt::SwipeItems> m_currentItems{ this };
 
     winrt::event_token m_loadedToken{};
+    bool m_usesLoaded{ false };
     winrt::event_token m_leftItemsChangedToken{};
     winrt::event_token m_rightItemsChangedToken{};
     winrt::event_token m_topItemsChangedToken{};

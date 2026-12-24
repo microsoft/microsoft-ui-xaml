@@ -1611,6 +1611,11 @@ void ItemsView::OnLoaded(
     const winrt::IInspectable& /*sender*/,
     const winrt::RoutedEventArgs& /*args*/)
 {
+    if (SharedHelpers::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return;
+    }
+
     if (m_setVerticalScrollControllerOnLoaded)
     {
         // First occurrence of the Loaded event after template
@@ -1634,7 +1639,7 @@ void ItemsView::OnUnloaded(
 {
     ITEMSVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
 
-    if (!IsLoaded())
+    if (SharedHelpers::AreControlsUsingLoaded2() || !IsLoaded())
     {
         UnhookCompositionTargetRendering();
 
@@ -1652,6 +1657,7 @@ void ItemsView::OnUnloaded(
         m_bringIntoViewElementRetentionCountdown = 0;
     }
 }
+
 
 // When isForTopLeftItem is True, returns the top/left focusable item in the viewport. Returns the bottom/right item instead.
 // Fully displayed items are favored over partially displayed ones. 

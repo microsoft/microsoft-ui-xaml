@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "ScrollViewer.g.h"
 #include "PropertyMetadata.g.h"
 #include "ScrollBar.g.h"
@@ -330,7 +331,7 @@ _Check_return_ HRESULT ScrollViewer::Initialize()
         xaml::IRoutedEventHandler,
         IInspectable,
         xaml::IRoutedEventArgs >(this, &ScrollViewer::OnLoaded, true /* subscribingToSelf */));
-    IFC_RETURN(add_Loaded(spLoadedEventHandler.Get(), &token1));
+    IFC_RETURN(this->add_Loaded(spLoadedEventHandler.Get(), &token1));
 
     spUnloadedEventHandler.Attach(
         new ClassMemberEventHandler <
@@ -339,7 +340,7 @@ _Check_return_ HRESULT ScrollViewer::Initialize()
         xaml::IRoutedEventHandler,
         IInspectable,
         xaml::IRoutedEventArgs >(this, &ScrollViewer::OnUnloaded, true /* subscribingToSelf */));
-    IFC_RETURN(add_Unloaded(spUnloadedEventHandler.Get(), &token2));
+    IFC_RETURN(this->add_Unloaded(spUnloadedEventHandler.Get(), &token2));
 
     spPointerPressedEventHandler.Attach(
         new ClassMemberEventHandler<
@@ -15100,7 +15101,10 @@ _In_ xaml::IRoutedEventArgs* pArgs)
 
     // DManip needs to be aware of the content transform immediately via a ZoomToRect call.
     // Prior attempts at synchronizing the XAML and DManip transforms may have failed because a viewport size, in pixels, was still 0.
-    IFC_RETURN(OnPrimaryContentTransformChanged(TRUE /*translationXChanged*/, TRUE /*translationYChanged*/, TRUE /*zoomFactorChanged*/));
+    if (!OptionalChangeState::AreControlsUsingLoaded2() || GetHandle()->IsActive())
+    {
+        IFC_RETURN(OnPrimaryContentTransformChanged(TRUE /*translationXChanged*/, TRUE /*translationYChanged*/, TRUE /*zoomFactorChanged*/));
+    }
 
     RRETURN(S_OK);
 }

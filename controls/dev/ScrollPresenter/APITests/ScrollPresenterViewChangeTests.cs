@@ -10,6 +10,7 @@ using System.Numerics;
 using System.Threading;
 using Windows.Foundation;
 using Microsoft.UI.Composition;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Shapes;
@@ -727,6 +728,72 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(1.0f, scrollPresenter.ZoomFactor);
                 Verify.AreEqual(ScrollPresenterViewChangeResult.Interrupted, operation.Result);
             });
+        }
+
+        [TestMethod]
+        [TestProperty("Timeout", "0:0:30")]
+        [TestProperty("Description", "Verifies pending scroll completion and viewport/scroll recovery after same-turn reparenting.")]
+        public void LifecycleRegression_ScrollAfterReparentingWithPendingViewChange()
+        {
+            ScrollPresenter scrollPresenter = null;
+            Grid firstHost = null;
+            Grid secondHost = null;
+            ScrollPresenterOperation pendingOperation = null;
+            int completionCount = 0;
+            using (var loaded = new AutoResetEvent(false))
+            using (var completed = new AutoResetEvent(false))
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    scrollPresenter = new ScrollPresenter();
+                    SetupDefaultUI(scrollPresenter, new Rectangle(), loaded, setAsContentRoot: false);
+                    firstHost = new Grid();
+                    secondHost = new Grid();
+                    firstHost.Children.Add(scrollPresenter);
+                    var root = new Grid();
+                    root.Children.Add(firstHost);
+                    root.Children.Add(secondHost);
+                    Content = root;
+                    scrollPresenter.ScrollCompleted += (sender, args) =>
+                    {
+                        if (pendingOperation != null && args.CorrelationId == pendingOperation.CorrelationId)
+                        {
+                            ++completionCount;
+                        }
+                    };
+                });
+                WaitForEvent("Waiting for initial load", loaded);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    pendingOperation = StartScrollTo(scrollPresenter, 600, 300,
+                        ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore, completed);
+                    Verify.IsGreaterThanOrEqual(pendingOperation.CorrelationId, 0);
+                    firstHost.Children.Remove(scrollPresenter);
+                    scrollPresenter.Width = 240;
+                    scrollPresenter.Height = 160;
+                    ((Rectangle)scrollPresenter.Content).Height = 900;
+                    secondHost.Children.Add(scrollPresenter);
+                });
+                WaitForEvent("Waiting for pre-reparent request completion", completed);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(1, completionCount);
+                    Verify.IsTrue(pendingOperation.Result == ScrollPresenterViewChangeResult.Completed ||
+                        pendingOperation.Result == ScrollPresenterViewChangeResult.Interrupted);
+                    Verify.AreEqual(240.0, scrollPresenter.ViewportWidth);
+                    Verify.AreEqual(160.0, scrollPresenter.ViewportHeight);
+                    Verify.AreEqual(900.0, scrollPresenter.ExtentHeight);
+                });
+
+                ScrollTo(scrollPresenter, 500, 600, ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore);
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() => Verify.AreEqual(1, completionCount,
+                    "The old request must not complete again after a new scroll."));
+            }
         }
 
         [TestMethod]

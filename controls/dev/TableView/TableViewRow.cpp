@@ -196,8 +196,7 @@ TableViewRow::TableViewRow()
             }
         });
 
-    m_loadedRevoker = Loaded(
-        winrt::auto_revoke,
+    auto onLoaded =
         [weakRow](winrt::IInspectable const&, winrt::RoutedEventArgs const&)
         {
             if (auto strongRow = weakRow.get())
@@ -205,18 +204,19 @@ TableViewRow::TableViewRow()
                 strongRow->RefreshCellVisualGeometry();
                 strongRow->RefreshVisualState();
             }
-        });
+        };
 
     // Don't strand cell content out of the tab order if unloaded before the restore turn runs.
-    m_unloadedRevoker = Unloaded(
-        winrt::auto_revoke,
+    auto onUnloaded =
         [weakRow](winrt::IInspectable const&, winrt::RoutedEventArgs const&)
         {
             if (auto strongRow = weakRow.get())
             {
                 strongRow->RestoreCellContentTabStopsInternal();
             }
-        });
+        };
+    m_loadedRevoker = Loaded(winrt::auto_revoke, onLoaded);
+    m_unloadedRevoker = Unloaded(winrt::auto_revoke, onUnloaded);
 }
 
 void TableViewRow::OnIsEnabledChanged(

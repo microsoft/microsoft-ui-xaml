@@ -206,8 +206,14 @@ void TextCommandBarFlyout::UpdateButtons()
         m_proofingButton.Flyout(proofingFlyout);
 
         m_proofingButtonLoadedRevoker = m_proofingButton.Loaded(winrt::auto_revoke,
-            [this](auto const&, auto const&)
+            [this](auto const& sender, auto const&)
             {
+                auto button = sender.as<winrt::AppBarButton>();
+                if (SharedHelpers::AreControlsUsingLoaded2() && (button != m_proofingButton || !button.IsLoaded()))
+                {
+                    return;
+                }
+
                 // If we have a proofing menu, we'll start with it open by invoking the button
                 // as soon as the CommandBar opening animation completes.
                 // We invoke the button instead of just showing the flyout to make the button
@@ -215,16 +221,18 @@ void TextCommandBarFlyout::UpdateButtons()
                 // If we have an open animation that we'll be executing, we'll postpone showing
                 // the proofing menu until it's given a chance to get underway.
                 // Otherwise, we'll just show the proofing menu immediately.
-                if (auto commandBar = winrt::get_self<CommandBarFlyoutCommandBar>(m_commandBar.get()))
+                if (auto commandBarElement = m_commandBar.get())
                 {
+                    auto commandBar = winrt::get_self<CommandBarFlyoutCommandBar>(commandBarElement);
                     auto strongThis = get_strong();
-                    auto openProofingMenuAction = [strongThis]()
+                    auto openProofingMenuAction = [strongThis, button]()
                     {
                         // There isn't likely to be any way that the proofing button was deleted
                         // between us scheduling this action and us actually executing it,
                         // but it doesn't hurt to be resilient when we're scheduling an action
                         // to occur in the future.
-                        if (strongThis->m_proofingButton)
+                        if (strongThis->m_proofingButton &&
+                            (!SharedHelpers::AreControlsUsingLoaded2() || (button == strongThis->m_proofingButton && button.IsLoaded())))
                         {
                             auto peer = strongThis->m_proofingButton.OnCreateAutomationPeer().as<winrt::ButtonAutomationPeer>();
                             peer.Invoke();
@@ -289,6 +297,7 @@ void TextCommandBarFlyout::UpdateButtons()
     }
     else
     {
+        m_proofingButtonLoadedRevoker.revoke();
         m_proofingButton = nullptr;
     }
 
@@ -318,6 +327,8 @@ void TextCommandBarFlyout::UpdateButtons()
     addButtonToCommandsIfPresent(TextControlButtons::Redo, SecondaryCommands());
     addButtonToCommandsIfPresent(TextControlButtons::SelectAll, SecondaryCommands());
 }
+
+
 
 TextControlButtons TextCommandBarFlyout::GetButtonsToAdd()
 {

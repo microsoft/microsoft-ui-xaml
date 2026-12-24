@@ -33,6 +33,75 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private const double c_defaultUIItemsViewWidth = 200.0;
         private const double c_defaultUIItemsViewHeight = 400.0;
 
+        [TestMethod]
+        public void LifecycleRegression_ReplacementScrollControllerWorksAfterReentry()
+        {
+            ItemsView itemsView = null;
+            AnnotatedScrollBar controller = null;
+            Grid host = null;
+            using (var bringingIntoView = new AutoResetEvent(false))
+            using (var scrollCompleted = new AutoResetEvent(false))
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    controller = new AnnotatedScrollBar();
+                    itemsView = new ItemsView
+                    {
+                        Width = 200,
+                        Height = 200,
+                        ItemsSource = Enumerable.Range(0, 100).Select(i => "Item " + i).ToList(),
+                        VerticalScrollController = controller.ScrollController
+                    };
+                    host = new Grid();
+                    host.Children.Add(itemsView);
+                    Content = host;
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(controller.ScrollController.CanScroll,
+                        "The controller supplied before first entry should receive the scrollable range.");
+                    itemsView.Select(2);
+                    itemsView.ScrollView.BringingIntoView += (sender, args) => bringingIntoView.Set();
+                    itemsView.ScrollView.ScrollCompleted += (sender, args) => scrollCompleted.Set();
+                });
+
+                foreach (bool waitWhileDetached in new[] { false, true })
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        host.Children.Remove(itemsView);
+                        controller = new AnnotatedScrollBar();
+                        itemsView.VerticalScrollController = controller.ScrollController;
+                        if (!waitWhileDetached)
+                        {
+                            host.Children.Add(itemsView);
+                        }
+                    });
+                    if (waitWhileDetached)
+                    {
+                        IdleSynchronizer.Wait();
+                        RunOnUIThread.Execute(() => host.Children.Add(itemsView));
+                    }
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsTrue(controller.ScrollController.CanScroll,
+                            "A replacement controller should be connected after re-entry.");
+                        Verify.AreEqual(ScrollingScrollBarVisibility.Hidden, itemsView.ScrollView.VerticalScrollBarVisibility);
+                    });
+                    BringItemIntoView(waitWhileDetached ? 20 : 80, itemsView, bringingIntoView, scrollCompleted);
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsTrue(itemsView.ScrollView.VerticalOffset > 0);
+                        Verify.IsTrue(itemsView.IsSelected(2));
+                        Verify.AreEqual("Item 2", itemsView.SelectedItem);
+                    });
+                }
+            }
+        }
+
         public IEnumerable<int> Digits
         {
             get

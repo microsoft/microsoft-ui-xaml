@@ -72,7 +72,9 @@ TabView::TabView()
     SetDefaultStyleKey(this);
 
     Loaded({ this, &TabView::OnLoaded });
+
     Unloaded({ this, &TabView::OnUnloaded });
+
 
     winrt::KeyboardAccelerator ctrlf4Accel;
     ctrlf4Accel.Key(winrt::VirtualKey::F4);
@@ -139,6 +141,7 @@ void TabView::OnApplyTemplate()
         if (listView)
         {
             m_listViewLoadedRevoker = listView.Loaded(winrt::auto_revoke, { this, &TabView::OnListViewLoaded });
+
             m_listViewSelectionChangedRevoker = listView.SelectionChanged(winrt::auto_revoke, { this, &TabView::OnListViewSelectionChanged });
             m_listViewSizeChangedRevoker = listView.SizeChanged(winrt::auto_revoke, { this, &TabView::OnListViewSizeChanged });
 
@@ -601,7 +604,15 @@ void TabView::OnListViewLoaded(const winrt::IInspectable&, const winrt::RoutedEv
         m_scrollViewer.set(scrollViewer);
         if (scrollViewer)
         {
-            if (scrollViewer.IsLoaded())
+            if (SharedHelpers::AreControlsUsingLoaded2())
+            {
+                m_scrollViewerLoadedRevoker = scrollViewer.Loaded(winrt::auto_revoke, { this, &TabView::OnScrollViewerLoaded });
+                if (scrollViewer.IsLoaded())
+                {
+                    OnScrollViewerLoaded(nullptr, nullptr);
+                }
+            }
+            else if (scrollViewer.IsLoaded())
             {
                 // This scenario occurs reliably for Terminal in XAML islands
                 OnScrollViewerLoaded(nullptr, nullptr);
@@ -639,6 +650,11 @@ void TabView::OnScrollViewerLoaded(const winrt::IInspectable&, const winrt::Rout
 {
     if (auto&& scrollViewer = m_scrollViewer.get())
     {
+        if (SharedHelpers::AreControlsUsingLoaded2() && !scrollViewer.IsLoaded())
+        {
+            return;
+        }
+
         m_scrollDecreaseButton.set([this, scrollViewer]() {
             const auto decreaseButton = SharedHelpers::FindInVisualTreeByName(scrollViewer, L"ScrollDecreaseButton").as<winrt::RepeatButton>();
             if (decreaseButton)
@@ -676,6 +692,10 @@ void TabView::OnScrollViewerLoaded(const winrt::IInspectable&, const winrt::Rout
         }());
 
         m_scrollViewerViewChangedRevoker = scrollViewer.ViewChanged(winrt::auto_revoke, { this, &TabView::OnScrollViewerViewChanged });
+        if (SharedHelpers::AreControlsUsingLoaded2() && m_scrollDecreaseButton && m_scrollIncreaseButton)
+        {
+            m_scrollViewerLoadedRevoker.revoke();
+        }
     }
 
     UpdateTabWidths();

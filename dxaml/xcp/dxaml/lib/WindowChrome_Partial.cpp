@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "WindowChrome.g.h"
 #include "Window.g.h"
 #include "CWindowChrome.h"
@@ -43,6 +44,11 @@ _Check_return_ HRESULT WindowChrome::Initialize(_In_ HWND parentWindow)
     auto hr = m_LoadedEventHandler.AttachEventHandler(this,
         [this](auto&&... /*unused*/)
         {
+            if (OptionalChangeState::AreControlsUsingLoaded2() && !GetHandle()->IsActive())
+            {
+                return S_OK;
+            }
+
             auto chrome = static_cast<CWindowChrome*>(GetHandle());
             IFC_RETURN(chrome->SetFocusIfNeeded());
             return S_OK;

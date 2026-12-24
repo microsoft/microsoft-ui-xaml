@@ -57,10 +57,13 @@ InkToolbar::InkToolbar()
 
     // Closing the window ends the process without destructing the tree, so ~InkToolbar is not a
     // reliable emit point for the session roll-up. Unloaded is.
-    m_unloadedRevoker = Unloaded(winrt::auto_revoke,
+    const auto onUnloaded =
         [this](auto const&, auto const&)
         {
-            UnsubscribeFromHighContrastChanges();
+            if (!SharedHelpers::AreControlsUsingLoaded2() || !IsLoaded())
+            {
+                UnsubscribeFromHighContrastChanges();
+            }
             try
             {
                 InkTelemetry::ReportToolbarSessionSummary(m_telemetryState);
@@ -68,15 +71,18 @@ InkToolbar::InkToolbar()
             catch (...)
             {
             }
-        });
+        };
+    m_unloadedRevoker = Unloaded(winrt::auto_revoke, onUnloaded);
 
-    // Follow system high-contrast changes only while loaded (UWP parity for the live refresh). Not subscribed here:
-    // a weak reference taken in the constructor of a composable type is unsafe.
-    m_loadedRevoker = Loaded(winrt::auto_revoke,
-        [this](auto const&, auto const&)
+    // A weak reference taken in the constructor of a composable type is unsafe.
+    const auto onLoaded = [this](auto const&, auto const&)
+    {
+        if (!SharedHelpers::AreControlsUsingLoaded2() || IsLoaded())
         {
             SubscribeToHighContrastChanges();
-        });
+        }
+    };
+    m_loadedRevoker = Loaded(winrt::auto_revoke, onLoaded);
 }
 
 InkToolbar::~InkToolbar()

@@ -22,7 +22,9 @@ RadioMenuFlyoutItem::RadioMenuFlyoutItem()
     }
 
     Loaded({ this, &RadioMenuFlyoutItem::OnLoaded });
+
     Unloaded({ this, &RadioMenuFlyoutItem::OnUnloaded });
+
 
     SetDefaultStyleKey(this);
 }
@@ -117,7 +119,7 @@ void RadioMenuFlyoutItem::OnAreCheckStatesEnabledPropertyChanged(const winrt::De
         if (auto const& subMenu = sender.try_as<winrt::MenuFlyoutSubItem>())
         {
             // Every time the submenu is loaded, see if it contains a checked RadioMenuFlyoutItem or not.
-            subMenu.Loaded(
+            const winrt::RoutedEventHandler onLoaded
             {
                 [subMenuWeak = winrt::make_weak(subMenu)](winrt::IInspectable const& sender, auto const&)
                 {
@@ -135,7 +137,9 @@ void RadioMenuFlyoutItem::OnAreCheckStatesEnabledPropertyChanged(const winrt::De
                         winrt::VisualStateManager::GoToState(subMenu, isAnyItemChecked ? L"Checked" : L"Unchecked", false);
                     }
                 }
-            });
+            };
+            subMenu.Loaded(onLoaded);
+
         }
     }
 }

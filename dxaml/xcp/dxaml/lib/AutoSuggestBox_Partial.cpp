@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "AutoSuggestBox.g.h"
 #include "AutoSuggestBox_Partial.h"
 #include "ListView_Partial.h"
@@ -204,6 +205,10 @@ AutoSuggestBox::OnApplyTemplate()
     {
         IFC_RETURN(m_epTextBoxTextChangedEventHandler.DetachEventHandler(iinspectable_cast(m_tpTextBoxPart.Cast<TextBox>())));
         IFC_RETURN(m_epTextBoxLoadedEventHandler.DetachEventHandler(iinspectable_cast(m_tpTextBoxPart.Cast<TextBox>())));
+        if (OptionalChangeState::AreControlsUsingLoaded2())
+        {
+            IFC_RETURN(m_epTextBoxUnloadedEventHandler.DetachEventHandler(iinspectable_cast(m_tpTextBoxPart.Cast<TextBox>())));
+        }
         IFC_RETURN(m_epTextBoxCandidateWindowBoundsChangedEventHandler.DetachEventHandler(m_tpTextBoxPart.Get()));
     }
 
@@ -696,6 +701,12 @@ AutoSuggestBox::OnSuggestionsContainerLoaded(
     _In_ IInspectable* /*pSender*/,
     _In_ xaml::IRoutedEventArgs* /*pArgs*/ )
 {
+    // Historical entry notifications do not imply a current presentation host.
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !GetHandle()->IsActive())
+    {
+        return S_OK;
+    }
+
     IFC_RETURN(UpdateSuggestionListPosition());
     IFC_RETURN(UpdateSuggestionListSize());
 
@@ -712,6 +723,12 @@ AutoSuggestBox::OnTextBoxLoaded(
     _In_ IInspectable* pSender,
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    // Historical entry notifications do not imply a current presentation host.
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !GetHandle()->IsActive())
+    {
+        return S_OK;
+    }
+
     ctl::ComPtr<xaml_primitives::IButtonBase> spTextBoxQueryButtonPart;
 
     IFC_RETURN(m_tpTextBoxPart.Cast<TextBox>()->GetTemplatePart<IButtonBase>(STR_LEN_PAIR(c_TextBoxQueryButtonName), spTextBoxQueryButtonPart.ReleaseAndGetAddressOf()));
@@ -751,13 +768,14 @@ AutoSuggestBox::OnTextBoxUnloaded(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
     // Checking IsActive because Unloaded is async and we might have reloaded before this fires
-    if (m_tpTextBoxQueryButtonPart && m_epQueryButtonClickEventHandler && !GetHandle()->IsActive())
+    if (m_tpTextBoxQueryButtonPart && m_epQueryButtonClickEventHandler && (OptionalChangeState::AreControlsUsingLoaded2() || !GetHandle()->IsActive()))
     {
         IFC_RETURN(m_epQueryButtonClickEventHandler.DetachEventHandler(m_tpTextBoxQueryButtonPart.Get()));
     }
 
     return S_OK;
 }
+
 
 //------------------------------------------------------------------------------
 // Handler of the query button's Click event.
