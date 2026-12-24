@@ -76,6 +76,60 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
         }
 
         [TestMethod]
+        [Description("All elements without errors have the same empty collection, as in WPF, and it stays empty.")]
+        public void ElementsWithoutErrorsShareAnEmptyCollection()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var model = new Model();
+                var box = Bind(new TextBox(), TextBox.TextProperty, model, "Name");
+                var other = new Border();
+                var empty = Validation.GetErrors(box);
+                Verify.AreSame(empty, Validation.GetErrors(box));
+                Verify.AreSame(empty, box.GetValue(Validation.ErrorsProperty));
+                Verify.AreSame(empty, Validation.GetErrors(other));
+
+                model.SetErrors("Name", "a");
+                VerifyErrors(box, "a");
+                VerifyErrors(other, "");
+                Verify.AreEqual(0, empty.Count);
+                Verify.AreSame(Validation.GetErrors(box), box.GetValue(Validation.ErrorsProperty));
+
+                model.SetErrors("Name");
+                VerifyErrors(box, "");
+                Verify.AreSame(empty, Validation.GetErrors(box));
+            });
+        }
+
+        [TestMethod]
+        [Description("The shared empty collection does not keep elements alive that are bound to it.")]
+        public void EmptyCollectionDoesNotLeak()
+        {
+            var elements = new List<WeakReference>();
+            UIExecutor.Execute(() => AddElementsBoundToErrors(elements));
+            for (int i = 0; i < 10 && elements.Any(element => element.IsAlive); i++)
+            {
+                TestServices.WindowHelper.WaitForIdle();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+            Verify.AreEqual(3, elements.Count);
+            Verify.IsFalse(elements.Any(element => element.IsAlive));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void AddElementsBoundToErrors(List<WeakReference> elements)
+        {
+            var box = new TextBox();
+            var text = new TextBlock();
+            var items = new ItemsControl();
+            BindingOperations.SetBinding(text, TextBlock.TextProperty, new Binding { Source = box, Path = new PropertyPath("(Validation.Errors)[0].ErrorContent") });
+            BindingOperations.SetBinding(items, ItemsControl.ItemsSourceProperty, new Binding { Source = box, Path = new PropertyPath("(Validation.Errors)") });
+            Verify.AreSame(Validation.GetErrors(box), items.ItemsSource);
+            elements.AddRange(new[] { box, text, (DependencyObject)items }.Select(element => new WeakReference(element)));
+        }
+
+        [TestMethod]
         [Description("Errors follow the model. Errors that stay keep their ValidationError, and new ones are added after them.")]
         public void ErrorsFollowTheModel()
         {

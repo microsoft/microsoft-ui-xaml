@@ -112,14 +112,7 @@ bool Validation::HasError(_In_ DependencyObject* target)
     return !target->GetHandle()->IsPropertyDefaultByIndex(KnownPropertyIndex::Validation_Errors);
 }
 
-_Check_return_ HRESULT Validation::CreateEmptyErrors(_Outptr_ IInspectable** errors)
-{
-    ctl::ComPtr<ValidationErrorCollection> result;
-    IFC_RETURN(ctl::make(&result));
-    *errors = ctl::iinspectable_cast(result.Detach());
-    return S_OK;
-}
-
+// Returns null without errors, and not the shared empty collection, which must stay empty.
 _Check_return_ HRESULT Validation::TryGetErrors(_In_ DependencyObject* target, _Outptr_result_maybenull_ ValidationErrorCollection** errors)
 {
     *errors = nullptr;

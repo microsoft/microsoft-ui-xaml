@@ -23,9 +23,6 @@ namespace DirectUI
 
         static bool HasError(_In_ DependencyObject* target);
 
-        // The value of Validation.Errors while there are no errors.
-        static _Check_return_ HRESULT CreateEmptyErrors(_Outptr_ IInspectable** errors);
-
         static _Check_return_ HRESULT OnErrorTemplateChanged(_In_ DependencyObject* target);
 
         // The error messages, one per line, or null when there are none. Repeated messages are left out.

@@ -2864,7 +2864,7 @@ _Check_return_ HRESULT DependencyObject::GetDefaultValueCallback(
     if (pDP->GetIndex() == KnownPropertyIndex::Validation_Errors)
     {
         ctl::ComPtr<IInspectable> spErrors;
-        IFC(Validation::CreateEmptyErrors(&spErrors));
+        IFC(DXamlCore::GetCurrent()->GetEmptyValidationErrors(&spErrors));
         pValue->SetIInspectableAddRef(spErrors.Get());
         goto Cleanup;
     }

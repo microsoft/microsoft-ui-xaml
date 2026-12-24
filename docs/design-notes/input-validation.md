@@ -14,7 +14,7 @@ If the source implements `INotifyDataErrorInfo` and has errors for `Name`, then 
 
 | Member | Description |
 |---|---|
-| `Validation.HasError`, `Validation.Errors` | Read-only attached properties. `Errors` is empty, never null, when there are no errors. |
+| `Validation.HasError`, `Validation.Errors` | Read-only attached properties. `Errors` is empty, never null, when there are no errors. As in WPF, all elements of a thread without errors have the same empty object. |
 | `Validation.ErrorTemplate` | The `ControlTemplate` to show over an element with errors. Null shows nothing. |
 | `Validation.AddErrorHandler`, `RemoveErrorHandler` | Handlers for the error event, which bubbles. |
 | `Binding.ValidatesOnNotifyDataErrors` | Report `INotifyDataErrorInfo` errors. True by default, but the app has to turn the feature on. |

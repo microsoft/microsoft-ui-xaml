@@ -60,6 +60,7 @@ namespace DirectUI
     class TouchHitTestingHandler;
     class DxamlCoreTestHooks;
     class NullKeyedResource;
+    class ValidationErrorCollection;
     interface IApplicationBarService;
     class StaticStore;
     class FlyoutBase;
@@ -557,6 +558,9 @@ namespace DirectUI
 
         ctl::ComPtr<DirectUI::NullKeyedResource> GetCachedNullKeyedResource();
 
+        // The value of Validation.Errors for all elements without errors. Never add an error to it.
+        _Check_return_ HRESULT GetEmptyValidationErrors(_Outptr_ IInspectable** errors);
+
         xaml::DispatcherShutdownMode GetDispatcherShutdownMode() const { return m_dispatcherShutdownMode; }
         void SetDispatcherShutdownMode(xaml::DispatcherShutdownMode value) { m_dispatcherShutdownMode = value; }
 
@@ -781,6 +785,7 @@ namespace DirectUI
         ctl::ComPtr<wuv::IUISettings> m_spUISettings;
         ToolTipServiceMetadata* m_pToolTipServiceMetadata {nullptr};
         ctl::ComPtr<FlyoutMetadata> m_spFlyoutMetadata;
+        ctl::ComPtr<ValidationErrorCollection> m_spEmptyValidationErrors;
         Window* m_uwpWindowNoRef {nullptr};
         ctl::ComPtr<wgrd::IDisplayInformation> m_displayInformation;
         bool m_isDisplayInformationInitialized {false};
