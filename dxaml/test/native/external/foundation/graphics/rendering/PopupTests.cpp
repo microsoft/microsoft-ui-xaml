@@ -1427,4 +1427,114 @@ void PopupTests::CloseWindowWithPopupOpen()
     LOG_OUTPUT(L"Window closed.");
 }
 
+void PopupTests::EffectiveViewportWalkWhileReopeningPopup()
+{
+    const auto& wh = TestServices::WindowHelper;
+    TestCleanupWrapper cleanup;
+
+    Grid^ root = nullptr;
+    Popup^ popup = nullptr;
+    StackPanel^ panel = nullptr;
+    bool keepAliveHeld = false;
+    auto viewportChangedCount = std::make_shared<int>(0);
+    auto layoutRunsDuringOpen = std::make_shared<int>(0);
+    auto viewportChanged = CreateSafeEventRegistration(FrameworkElement, EffectiveViewportChanged);
+    auto gettingFocus = CreateSafeEventRegistration(Popup, GettingFocus);
+
+    auto closeOnExit = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnUIThread([&]()
+            {
+                if (keepAliveHeld)
+                {
+                    wh->ReleaseKeepAlive(popup);
+                }
+                if (popup)
+                {
+                    popup->IsOpen = false;
+                }
+            });
+            wh->WaitForIdle();
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Cleanup: closing the popup failed.");
+        }
+    });
+
+    RunOnUIThread([&]()
+    {
+        root = ref new Grid();
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        panel = ref new StackPanel();
+        auto button = ref new Button();
+        button->Content = L"Button";
+        panel->Children->Append(button);
+
+        auto count = viewportChangedCount;
+        viewportChanged.Attach(panel, ref new wf::TypedEventHandler<FrameworkElement^, EffectiveViewportChangedEventArgs^>(
+            [count](FrameworkElement^, EffectiveViewportChangedEventArgs^) { ++(*count); }));
+
+        popup = ref new Popup();
+        popup->XamlRoot = root->XamlRoot;
+        popup->IsLightDismissEnabled = true;
+        popup->Child = panel;
+        popup->IsOpen = true;
+    });
+    wh->WaitForIdle();
+
+    LOG_OUTPUT(L"Close the popup while it is kept visible. Close marks the popup as unloading.");
+    RunOnUIThread([&]()
+    {
+        VERIFY_IS_GREATER_THAN(*viewportChangedCount, 0);
+        wh->RequestKeepAlive(popup);
+        keepAliveHeld = true;
+        popup->IsOpen = false;
+    });
+    wh->WaitForIdle();
+    VERIFY_IS_TRUE(wh->IsKeepingVisible(popup));
+
+    LOG_OUTPUT(L"Finish the pending close. The popup stays marked as unloading until it is opened again.");
+    RunOnUIThread([&]()
+    {
+        wh->ReleaseKeepAlive(popup);
+        keepAliveHeld = false;
+    });
+    wh->WaitForIdle();
+    VERIFY_IS_FALSE(wh->IsKeepingVisible(popup));
+
+    LOG_OUTPUT(L"Reopen the popup and run layout from GettingFocus, before Open clears the unloading flag.");
+    LOG_OUTPUT(L"The popup root walks to the child, and the lookup for it finds no open popup.");
+    RunOnUIThread([&]()
+    {
+        auto runs = layoutRunsDuringOpen;
+        auto panelNoRef = panel;
+        // A light-dismiss popup is focusable itself, so Open moves focus to the popup, not into its child.
+        gettingFocus.Attach(popup, ref new wf::TypedEventHandler<UIElement^, Input::GettingFocusEventArgs^>(
+            [runs, panelNoRef](UIElement^, Input::GettingFocusEventArgs^)
+            {
+                ++(*runs);
+                panelNoRef->UpdateLayout();
+            }));
+
+        popup->IsOpen = true;
+    });
+    wh->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"Layout ran %d time(s) from GettingFocus during Open.", *layoutRunsDuringOpen);
+        VERIFY_IS_GREATER_THAN(*layoutRunsDuringOpen, 0);
+        VERIFY_IS_TRUE(popup->IsOpen);
+        VERIFY_IS_NOT_NULL(VisualTreeHelper::GetParent(panel));
+    });
+}
+
 } } } } } }

@@ -143,20 +143,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
-                                {
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().DataContext() != nullptr)
-                                        {
-                                            if (GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>() != nullptr)
-                                            {
-                                                GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>().Username(obj6.Text());
-                                            }
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_6_Text();
                             }
                         });
                 }
@@ -182,20 +169,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
-                                {
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().DataContext() != nullptr)
-                                        {
-                                            if (GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>() != nullptr)
-                                            {
-                                                GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>().IsChecked(obj9.IsTapEnabled());
-                                            }
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_9_IsTapEnabled();
                             }
                         });
                 }
@@ -221,20 +195,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
-                                {
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().DataContext() != nullptr)
-                                        {
-                                            if (GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>() != nullptr)
-                                            {
-                                                GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>().IsChecked(obj12.IsChecked() ? obj12.IsChecked().Value() : false);
-                                            }
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_12_IsChecked();
                             }
                         });
                 }
@@ -356,20 +317,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
-                                {
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().DataContext() != nullptr)
-                                        {
-                                            if (GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>() != nullptr)
-                                            {
-                                                GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>().IntVal(static_cast<int32_t>(obj31.FontSize()));
-                                            }
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_31_FontSize();
                             }
                         });
                 }
@@ -428,6 +376,175 @@ namespace winrt::BindTestbed::implementation
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::DependencyObject> cacheDPC_DataContext;
         __int64 tokenDPC_Tag{0};
         __int64 tokenDPC_DataContext{0};
+
+        template <typename T>
+        static T DefaultTargetValue()
+        {
+            if constexpr (std::is_base_of_v<::winrt::Windows::Foundation::IUnknown, T>)
+            {
+                return T{ nullptr };
+            }
+            else
+            {
+                return T{};
+            }
+        }
+
+        template <typename T>
+        struct TwoWayTargetUpdateState
+        {
+            int32_t Depth{ 0 };
+            T TargetValue{ DefaultTargetValue<T>() };
+        };
+
+        template <typename T>
+        struct TwoWayTargetUpdateScope
+        {
+            TwoWayTargetUpdateState<T>& State;
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateState<T>& state, T const& targetValue)
+                : State(state)
+            {
+                State.TargetValue = targetValue;
+                ++State.Depth;
+            }
+            ~TwoWayTargetUpdateScope()
+            {
+                --State.Depth;
+                if (State.Depth == 0)
+                {
+                    State.TargetValue = DefaultTargetValue<T>();
+                }
+            }
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateScope const&) = delete;
+            TwoWayTargetUpdateScope& operator=(TwoWayTargetUpdateScope const&) = delete;
+        };
+
+        template <typename T, typename = void>
+        struct HasEqualityOperator : std::false_type {};
+
+        template <typename T>
+        struct HasEqualityOperator<T, std::void_t<decltype(std::declval<T const&>() == std::declval<T const&>())>> : std::true_type {};
+
+        template <typename T>
+        static bool CompareValueStruct(T const& left, T const& right, long)
+        {
+            if constexpr (std::is_floating_point_v<T>)
+            {
+                return left == right || (!(left == left) && !(right == right));
+            }
+            else if constexpr (HasEqualityOperator<T>::value)
+            {
+                return left == right;
+            }
+            else if constexpr (std::is_trivially_copyable_v<T>)
+            {
+                return ::memcmp(&left, &right, sizeof(T)) == 0;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(T const& left, T const& right)
+        {
+            return CompareValueStruct(left, right, 0);
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(::winrt::Windows::Foundation::IReference<T> const& left, ::winrt::Windows::Foundation::IReference<T> const& right)
+        {
+            if (!left || !right)
+            {
+                return !left && !right;
+            }
+            return AreValuesEqual(left.Value(), right.Value());
+        }
+
+        static bool AreValuesEqual(::winrt::Windows::Foundation::IInspectable const& left, ::winrt::Windows::Foundation::IInspectable const& right)
+        {
+            if (left == right)
+            {
+                return true;
+            }
+            if (!left || !right)
+            {
+                return false;
+            }
+            if (auto leftProp = left.try_as<::winrt::Windows::Foundation::IPropertyValue>())
+            {
+                if (auto rightProp = right.try_as<::winrt::Windows::Foundation::IPropertyValue>())
+                {
+                    auto const type = leftProp.Type();
+                    if (type != rightProp.Type())
+                    {
+                        return false;
+                    }
+                    switch (type)
+                    {
+                    case ::winrt::Windows::Foundation::PropertyType::Boolean: return leftProp.GetBoolean() == rightProp.GetBoolean();
+                    case ::winrt::Windows::Foundation::PropertyType::UInt8: return leftProp.GetUInt8() == rightProp.GetUInt8();
+                    case ::winrt::Windows::Foundation::PropertyType::Int16: return leftProp.GetInt16() == rightProp.GetInt16();
+                    case ::winrt::Windows::Foundation::PropertyType::UInt16: return leftProp.GetUInt16() == rightProp.GetUInt16();
+                    case ::winrt::Windows::Foundation::PropertyType::Int32: return leftProp.GetInt32() == rightProp.GetInt32();
+                    case ::winrt::Windows::Foundation::PropertyType::UInt32: return leftProp.GetUInt32() == rightProp.GetUInt32();
+                    case ::winrt::Windows::Foundation::PropertyType::Int64: return leftProp.GetInt64() == rightProp.GetInt64();
+                    case ::winrt::Windows::Foundation::PropertyType::UInt64: return leftProp.GetUInt64() == rightProp.GetUInt64();
+                    case ::winrt::Windows::Foundation::PropertyType::Single: return AreValuesEqual(leftProp.GetSingle(), rightProp.GetSingle());
+                    case ::winrt::Windows::Foundation::PropertyType::Double: return AreValuesEqual(leftProp.GetDouble(), rightProp.GetDouble());
+                    case ::winrt::Windows::Foundation::PropertyType::Char16: return leftProp.GetChar16() == rightProp.GetChar16();
+                    case ::winrt::Windows::Foundation::PropertyType::String: return leftProp.GetString() == rightProp.GetString();
+                    case ::winrt::Windows::Foundation::PropertyType::Guid: return leftProp.GetGuid() == rightProp.GetGuid();
+                    case ::winrt::Windows::Foundation::PropertyType::DateTime: return leftProp.GetDateTime() == rightProp.GetDateTime();
+                    case ::winrt::Windows::Foundation::PropertyType::TimeSpan: return leftProp.GetTimeSpan() == rightProp.GetTimeSpan();
+                    case ::winrt::Windows::Foundation::PropertyType::Point: return AreValuesEqual(leftProp.GetPoint().X, rightProp.GetPoint().X) && AreValuesEqual(leftProp.GetPoint().Y, rightProp.GetPoint().Y);
+                    case ::winrt::Windows::Foundation::PropertyType::Size: return AreValuesEqual(leftProp.GetSize().Width, rightProp.GetSize().Width) && AreValuesEqual(leftProp.GetSize().Height, rightProp.GetSize().Height);
+                    case ::winrt::Windows::Foundation::PropertyType::Rect:
+                    {
+                        auto const lr = leftProp.GetRect();
+                        auto const rr = rightProp.GetRect();
+                        return AreValuesEqual(lr.X, rr.X) && AreValuesEqual(lr.Y, rr.Y) && AreValuesEqual(lr.Width, rr.Width) && AreValuesEqual(lr.Height, rr.Height);
+                    }
+                    default: break;
+                    }
+                }
+            }
+            return false;
+        }
+
+        template <typename T>
+        static bool AreBoxedValuesEqual(::winrt::Windows::Foundation::IInspectable const& left, ::winrt::Windows::Foundation::IInspectable const& right)
+        {
+            if (left == right)
+            {
+                return true;
+            }
+            if (!left || !right)
+            {
+                return false;
+            }
+            if (auto leftRef = left.try_as<::winrt::Windows::Foundation::IReference<T>>())
+            {
+                if (auto rightRef = right.try_as<::winrt::Windows::Foundation::IReference<T>>())
+                {
+                    return AreValuesEqual(leftRef.Value(), rightRef.Value());
+                }
+            }
+            return AreValuesEqual(left, right);
+        }
+
+        // Fields for two-way binding target update state.
+        TwoWayTargetUpdateState<::winrt::hstring> twoWayState_obj6_Text{};
+        TwoWayTargetUpdateState<bool> twoWayState_obj9_IsTapEnabled{};
+        TwoWayTargetUpdateState<::winrt::Windows::Foundation::IReference<bool>> twoWayState_obj12_IsChecked{};
+        TwoWayTargetUpdateState<double> twoWayState_obj31_FontSize{};
+
+        // Number of the latest update of each path. Setting a target can start a newer update of the same path, and the rest of the older one is skipped then.
+        uint32_t updateNumber_DataContext_Cast_DataContext_To_CastingModel{};
+        uint32_t updateNumber_DataContext_Cast_DataContext_To_CastingModel_Username{};
+        uint32_t updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked{};
+        uint32_t updateNumber_DataContext_Cast_DataContext_To_CastingModel_IntVal{};
 
         bool TryGet_DataContext_Cast_DataContext_To_CastingModel_Prefix(::winrt::hstring& val)
         {
@@ -587,17 +704,39 @@ namespace winrt::BindTestbed::implementation
 
         void Update_DataContext_Cast_DataContext_To_CastingModel(::winrt::BindTestbed::CastingModel obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_DataContext_Cast_DataContext_To_CastingModel;
             if (obj)
             {
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                 {
-                    Update_DataContext_Cast_DataContext_To_CastingModel_Username(obj.Username(), phase);
-                    Update_DataContext_Cast_DataContext_To_CastingModel_IsChecked(obj.IsChecked(), phase);
-                    Update_DataContext_Cast_DataContext_To_CastingModel_IsVisibleNullable(obj.IsVisibleNullable(), phase);
-                    Update_DataContext_Cast_DataContext_To_CastingModel_IsVisible(obj.IsVisible(), phase);
-                    Update_DataContext_Cast_DataContext_To_CastingModel_VisibilityValue(obj.VisibilityValue(), phase);
-                    Update_DataContext_Cast_DataContext_To_CastingModel_DoubleVal(obj.DoubleVal(), phase);
-                    Update_DataContext_Cast_DataContext_To_CastingModel_IntVal(obj.IntVal(), phase);
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel)
+                    {
+                        Update_DataContext_Cast_DataContext_To_CastingModel_Username(obj.Username(), phase);
+                    }
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel)
+                    {
+                        Update_DataContext_Cast_DataContext_To_CastingModel_IsChecked(obj.IsChecked(), phase);
+                    }
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel)
+                    {
+                        Update_DataContext_Cast_DataContext_To_CastingModel_IsVisibleNullable(obj.IsVisibleNullable(), phase);
+                    }
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel)
+                    {
+                        Update_DataContext_Cast_DataContext_To_CastingModel_IsVisible(obj.IsVisible(), phase);
+                    }
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel)
+                    {
+                        Update_DataContext_Cast_DataContext_To_CastingModel_VisibilityValue(obj.VisibilityValue(), phase);
+                    }
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel)
+                    {
+                        Update_DataContext_Cast_DataContext_To_CastingModel_DoubleVal(obj.DoubleVal(), phase);
+                    }
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel)
+                    {
+                        Update_DataContext_Cast_DataContext_To_CastingModel_IntVal(obj.IntVal(), phase);
+                    }
                 }
                 if ((phase & (NOT_PHASED | (1 << 0))) != 0)
                 {
@@ -610,12 +749,19 @@ namespace winrt::BindTestbed::implementation
 
         void Update_DataContext_Cast_DataContext_To_CastingModel_Username(::winrt::hstring obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_DataContext_Cast_DataContext_To_CastingModel_Username;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // CastingTests.xaml line 28
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj5, obj);
-                // CastingTests.xaml line 29
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj6, obj);
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_Username)
+                {
+                    // CastingTests.xaml line 28
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj5, obj);
+                }
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_Username)
+                {
+                    // CastingTests.xaml line 29
+                    SetTwoWay_6_Text(obj6, obj);
+                }
             }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
@@ -626,16 +772,29 @@ namespace winrt::BindTestbed::implementation
 
         void Update_DataContext_Cast_DataContext_To_CastingModel_IsChecked(bool obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // CastingTests.xaml line 33
-                Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(obj8, obj);
-                // CastingTests.xaml line 34
-                Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(obj9, obj);
-                // CastingTests.xaml line 38
-                Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(obj11, obj, std::nullopt);
-                // CastingTests.xaml line 39
-                Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(obj12, obj, std::nullopt);
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked)
+                {
+                    // CastingTests.xaml line 33
+                    Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(obj8, obj);
+                }
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked)
+                {
+                    // CastingTests.xaml line 34
+                    SetTwoWay_9_IsTapEnabled(obj9, obj);
+                }
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked)
+                {
+                    // CastingTests.xaml line 38
+                    Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(obj11, obj, std::nullopt);
+                }
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_IsChecked)
+                {
+                    // CastingTests.xaml line 39
+                    SetTwoWay_12_IsChecked(obj12, obj);
+                }
             }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
@@ -766,12 +925,19 @@ namespace winrt::BindTestbed::implementation
 
         void Update_DataContext_Cast_DataContext_To_CastingModel_IntVal(int32_t obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_DataContext_Cast_DataContext_To_CastingModel_IntVal;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // CastingTests.xaml line 83
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(obj30, obj);
-                // CastingTests.xaml line 84
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(obj31, obj);
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_IntVal)
+                {
+                    // CastingTests.xaml line 83
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(obj30, obj);
+                }
+                if (updateNumber == updateNumber_DataContext_Cast_DataContext_To_CastingModel_IntVal)
+                {
+                    // CastingTests.xaml line 84
+                    SetTwoWay_31_FontSize(obj31, obj);
+                }
             }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
@@ -804,6 +970,138 @@ namespace winrt::BindTestbed::implementation
             {
                 PendingFunctionBindings[L"DataContext_Cast_DataContext_To_CastingModel_M_CombineStringWithInt_3047264610"] = std::bind(&CastingTests_obj1_Bindings::Invoke_DataContext_Cast_DataContext_To_CastingModel_M_CombineStringWithInt_3047264610, this, std::placeholders::_1);
             }
+        }
+
+        void UpdateTwoWay_6_Text()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj6_Text.Depth > 0)
+                {
+                    auto currentTargetValue = obj6.Text();
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj6_Text.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj6_Text.TargetValue = currentTargetValue;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().DataContext() != nullptr)
+                    {
+                        if (GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>() != nullptr)
+                        {
+                            GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>().Username(obj6.Text());
+                        }
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_6_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& targetObj, ::winrt::hstring targetValue)
+        {
+            TwoWayTargetUpdateScope<::winrt::hstring> updateScope{ twoWayState_obj6_Text, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue);
+        }
+
+        void UpdateTwoWay_9_IsTapEnabled()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj9_IsTapEnabled.Depth > 0)
+                {
+                    auto currentTargetValue = obj9.IsTapEnabled();
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj9_IsTapEnabled.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj9_IsTapEnabled.TargetValue = currentTargetValue;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().DataContext() != nullptr)
+                    {
+                        if (GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>() != nullptr)
+                        {
+                            GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>().IsChecked(obj9.IsTapEnabled());
+                        }
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_9_IsTapEnabled(::winrt::Microsoft::UI::Xaml::UIElement const& targetObj, bool targetValue)
+        {
+            TwoWayTargetUpdateScope<bool> updateScope{ twoWayState_obj9_IsTapEnabled, targetValue };
+            Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(targetObj, targetValue);
+        }
+
+        void UpdateTwoWay_12_IsChecked()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj12_IsChecked.Depth > 0)
+                {
+                    auto currentTargetValue = obj12.IsChecked();
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj12_IsChecked.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj12_IsChecked.TargetValue = currentTargetValue;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().DataContext() != nullptr)
+                    {
+                        if (GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>() != nullptr)
+                        {
+                            GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>().IsChecked(obj12.IsChecked() ? obj12.IsChecked().Value() : false);
+                        }
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_12_IsChecked(::winrt::Microsoft::UI::Xaml::Controls::Primitives::ToggleButton const& targetObj, ::winrt::Windows::Foundation::IReference<bool> targetValue)
+        {
+            TwoWayTargetUpdateScope<::winrt::Windows::Foundation::IReference<bool>> updateScope{ twoWayState_obj12_IsChecked, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(targetObj, targetValue, std::nullopt);
+        }
+
+        void UpdateTwoWay_31_FontSize()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj31_FontSize.Depth > 0)
+                {
+                    auto currentTargetValue = obj31.FontSize();
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj31_FontSize.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj31_FontSize.TargetValue = currentTargetValue;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().DataContext() != nullptr)
+                    {
+                        if (GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>() != nullptr)
+                        {
+                            GetDataRoot().DataContext().as<::winrt::BindTestbed::CastingModel>().IntVal(static_cast<int32_t>(obj31.FontSize()));
+                        }
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_31_FontSize(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& targetObj, double targetValue)
+        {
+            TwoWayTargetUpdateScope<double> updateScope{ twoWayState_obj31_FontSize, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(targetObj, targetValue);
         }
 
         virtual void ReleaseAllListeners() override

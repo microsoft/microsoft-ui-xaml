@@ -68,6 +68,16 @@ int NavigationViewItemBase::Depth() const
     return m_depth;
 }
 
+bool NavigationViewItemBase::IsSelectedSetForCurrentItem() const
+{
+    if (m_isSelectedSetForCurrentItem)
+    {
+        return true;
+    }
+    winrt::NavigationViewItemBase const thisAsItem = *this;
+    return thisAsItem.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()) != nullptr;
+}
+
 winrt::SplitView NavigationViewItemBase::GetSplitView() const
 {
     winrt::SplitView splitView{ nullptr };

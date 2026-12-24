@@ -232,7 +232,10 @@ _In_ xaml_input::IKeyRoutedEventArgs* args)
     }
 
     IFC_RETURN(m_menuHelper->OnKeyDown(args));
-    IFC_RETURN(args->put_Handled(!!shouldHandleEvent));
+    if (shouldHandleEvent)
+    {
+        IFC_RETURN(args->put_Handled(TRUE));
+    }
     return S_OK;
 }
 
