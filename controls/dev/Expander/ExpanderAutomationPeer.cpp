@@ -40,6 +40,31 @@ hstring ExpanderAutomationPeer::GetClassNameCore()
 
 hstring ExpanderAutomationPeer::GetNameCore()
 {
+    // The label of the expander or of its toggle button can lead back here. Then answer without asking a label again, or the
+    // question never ends.
+    if (m_isGettingName)
+    {
+        return GetLabeledBy() ? winrt::AutomationProperties::GetName(Owner()) : __super::GetNameCore();
+    }
+
+    m_isGettingName = true;
+    auto scopeGuard = gsl::finally([this]() { m_isGettingName = false; });
+
+    const auto expander = GetImpl();
+
+    // What the control wrote into AutomationProperties.Name is no name from the app, so a label from the app goes first. Then
+    // comes the header itself: the property is empty while the app's binding has no data, and it misses a change of a Run.
+    if (!expander->HasAutomationNameFromApp())
+    {
+        const auto labeledBy = GetLabeledBy();
+        const auto label = labeledBy ? labeledBy.GetName() : hstring{};
+        const auto name = label.empty() ? expander->GetHeaderText() : label;
+        if (!name.empty())
+        {
+            return name;
+        }
+    }
+
     return __super::GetNameCore();
 }
 

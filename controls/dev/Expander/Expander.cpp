@@ -32,6 +32,8 @@ void Expander::OnApplyTemplate()
 {
     winrt::IControlProtected controlProtected{ *this };
 
+    m_headerContentChangedRevoker.revoke();
+
     if (auto toggleButton = GetTemplateChildT<winrt::Control>(c_expanderHeader, *this))
     {
         // We will do 2 things with the toggle button's peer:
@@ -54,17 +56,15 @@ void Expander::OnApplyTemplate()
                     expanderPeer;
                 toggleButtonPeer.EventsSource(expanderEventsSource);
             }
-
-            // 2. If the expander doesn't have any AutomationProperties.Name set,
-            // we will try setting one based on the header. This is how
-            // WPF's expanders work.
-            if (winrt::AutomationProperties::GetName(*this).empty()
-                && !toggleButtonPeer.GetNameCore().empty())
-            {
-                winrt::AutomationProperties::SetName(*this, toggleButtonPeer.GetNameCore());
-            }
         }
+
+        m_headerContentChangedRevoker = RegisterPropertyChanged(toggleButton, winrt::ContentControl::ContentProperty(), [this](auto const&, auto const&) { OnHeaderChanged(); });
     }
+
+    // 2. If the expander doesn't have any AutomationProperties.Name set,
+    // we will try setting one based on the header. This is how
+    // WPF's expanders work.
+    OnHeaderChanged();
 
     if (auto expanderContentClip = GetTemplateChildT<winrt::Border>(c_expanderContentClip, *this))
     {
@@ -88,6 +88,60 @@ void Expander::OnContentSizeChanged(const winrt::IInspectable&, const winrt::Siz
     auto const height = args.NewSize().Height;
     templateSettings->ContentHeight(height);
     templateSettings->NegativeContentHeight(-1 * static_cast<double>(height));
+}
+
+void Expander::OnHeaderChanged()
+{
+    m_headerTextChangedRevoker.revoke();
+
+    const auto toggleButton = GetTemplateChildT<winrt::ContentControl>(c_expanderHeader, *this);
+    if (const auto textBlock = toggleButton ? toggleButton.Content().try_as<winrt::TextBlock>() : nullptr)
+    {
+        m_headerTextChangedRevoker = RegisterPropertyChanged(textBlock, winrt::TextBlock::TextProperty(), [this](auto const&, auto const&) { UpdateAutomationName(); });
+    }
+
+    UpdateAutomationName();
+}
+
+void Expander::UpdateAutomationName()
+{
+    // A binding from the app counts too, also while it has no data yet.
+    if (!HasAutomationNameFromApp() && !ReadLocalValue(winrt::AutomationProperties::NameProperty()).try_as<winrt::BindingExpressionBase>())
+    {
+        // A string of our own, because the app can use the one from its header for the name, too.
+        const auto headerText = GetHeaderText();
+        const auto oldName = std::exchange(m_automationName, winrt::hstring{ headerText.c_str(), headerText.size() });
+
+        if (!m_automationName.empty())
+        {
+            winrt::AutomationProperties::SetName(*this, m_automationName);
+        }
+        else if (!oldName.empty())
+        {
+            ClearValue(winrt::AutomationProperties::NameProperty());
+        }
+    }
+}
+
+bool Expander::HasAutomationNameFromApp()
+{
+    // Compare the string itself and not its words, because the app can use the words of the header.
+    const auto name = winrt::AutomationProperties::GetName(*this);
+    return !name.empty() && winrt::get_abi(name) != winrt::get_abi(m_automationName);
+}
+
+winrt::hstring Expander::GetHeaderText()
+{
+    const auto toggleButton = GetTemplateChildT<winrt::Control>(c_expanderHeader, *this);
+
+    // FromElement gives no peer for a collapsed element, and drops the one that has our events source. So the last text stays.
+    if (toggleButton && toggleButton.Visibility() == winrt::Visibility::Collapsed)
+    {
+        return m_automationName;
+    }
+
+    const auto toggleButtonPeer = toggleButton ? winrt::FrameworkElementAutomationPeer::FromElement(toggleButton) : nullptr;
+    return toggleButtonPeer ? toggleButtonPeer.GetName() : winrt::hstring{};
 }
 
 
