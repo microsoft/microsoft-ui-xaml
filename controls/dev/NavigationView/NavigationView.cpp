@@ -1372,15 +1372,41 @@ void NavigationView::OnRepeaterElementPrepared(const winrt::ItemsRepeater& ir, c
             UpdateIsChildSelectedForPreparedContainer(nvi);
 
             auto item = MenuItemFromContainer(nvi);
+            auto selectedItem = SelectedItem();
 
-            if (SelectedItem() == item && IsVisible(nvi))
+            if (item && selectedItem == item)
             {
-                if (m_isSelectionChangedPending && m_pendingSelectionChangedItem)
+                const auto selectionGeneration = m_selectionChangeGeneration;
+                if (!nvi.IsSelected())
                 {
-                    MUX_ASSERT(m_pendingSelectionChangedItem == item);
+                    nvi.IsSelected(true);
                 }
 
-                m_selectedItemLayoutUpdatedRevoker = nvi.LayoutUpdated(winrt::auto_revoke, { this, &NavigationView::OnSelectedItemLayoutUpdated });
+                if (m_selectionChangeGeneration == selectionGeneration && SelectedItem() == selectedItem)
+                {
+                    auto weakThis{ winrt::make_weak(static_cast<winrt::NavigationView>(*this)) };
+                    const auto reconcileSelection = [weakThis, weakItem = winrt::weak_ref<winrt::NavigationViewItem>(nvi), selectedItem, selectionGeneration]()
+                    {
+                        if (auto const strongThis = weakThis.get())
+                        {
+                            auto rawThis = winrt::get_self<NavigationView>(strongThis);
+                            if (auto const item = weakItem.get())
+                            {
+                                rawThis->ReconcileSelectionForPreparedItem(item, selectedItem, selectionGeneration);
+                            }
+                        }
+                    };
+
+                    m_selectedItemLayoutUpdatedRevoker = nvi.LayoutUpdated(
+                        winrt::auto_revoke,
+                        [reconcileSelection](const winrt::IInspectable&, const winrt::IInspectable&)
+                        {
+                            reconcileSelection();
+                        });
+                    DispatcherQueue().TryEnqueue(
+                        winrt::DispatcherQueuePriority::Normal,
+                        winrt::DispatcherQueueHandler(reconcileSelection));
+                }
             }
         }
     }
@@ -2798,6 +2824,9 @@ void NavigationView::ChangeSelection(const winrt::IInspectable& prevItem, const 
                 return;
             }
         }
+
+        // A prior selected container's LayoutUpdated must not complete this unrealized selection.
+        m_selectedItemLayoutUpdatedRevoker.revoke();
 
         // For an unrealized item, wait until a container gets realized and fall back at Low priority.
         // Clearing selection has no container to realize, so dispatch SelectionChanged at Normal priority
@@ -6490,5 +6519,30 @@ void NavigationView::OnSelectedItemLayoutUpdated(const winrt::IInspectable& send
         }
 
         RaiseSelectionChangedEvent(item, IsSettingsItem(item), direction);
+    }
+}
+
+void NavigationView::ReconcileSelectionForPreparedItem(
+    const winrt::NavigationViewItem& item,
+    const winrt::IInspectable& selectedItem,
+    uint32_t selectionGeneration)
+{
+    if (m_selectionChangeGeneration != selectionGeneration ||
+        SelectedItem() != selectedItem ||
+        (m_isSelectionChangedPending && m_pendingSelectionChangedItem != selectedItem) ||
+        !IsVisible(item) ||
+        !FindSelectionIndicator(item))
+    {
+        return;
+    }
+
+    m_selectedItemLayoutUpdatedRevoker.revoke();
+    if (m_isSelectionChangedPending)
+    {
+        OnSelectedItemLayoutUpdated(item, nullptr);
+    }
+    else
+    {
+        AnimateSelectionChanged(item);
     }
 }
