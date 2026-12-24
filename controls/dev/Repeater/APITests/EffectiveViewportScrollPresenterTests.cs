@@ -2098,8 +2098,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             }
         }
 
-        // Scenario: a list with the default cache length and without scroll anchoring, as in a ScrollViewer by default, stays at an offset where the
-        //           edge of its cache is at the first item. The estimated layout origin depends on whether that item is realized.
+        // Scenario: a list with the default cache length stays at an offset where the edge of its cache is at the first item. The estimated layout
+        //           origin depends on whether that item is realized, and the scroller does not follow it because scroll anchoring is turned off.
         // Expected: the list gets idle.
         // A failure means: the work that the list queues after a layout pass begins the same cycle again and again.
         [TestMethod]
