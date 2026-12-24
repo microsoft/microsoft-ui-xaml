@@ -3202,7 +3202,9 @@ _Check_return_ HRESULT DXamlCore::GetEmptyValidationErrors(_Outptr_ IInspectable
 {
     if (!m_spEmptyValidationErrors)
     {
-        IFC_RETURN(ctl::make(&m_spEmptyValidationErrors));
+        ctl::ComPtr<EmptyValidationErrorCollection> empty;
+        IFC_RETURN(ctl::make(&empty));
+        m_spEmptyValidationErrors = empty;
 
         // Special root on DXamlCore
         m_spEmptyValidationErrors->UpdatePeg(true);

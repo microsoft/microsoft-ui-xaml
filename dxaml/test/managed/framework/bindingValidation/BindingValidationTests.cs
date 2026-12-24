@@ -11,6 +11,7 @@ using WEX.Logging.Interop;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 using Windows.Foundation;
+using Windows.Foundation.Collections;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
@@ -112,17 +113,85 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                 AddElementsBoundToErrors(elements);
                 inTree = AddElementToTree();
             });
-            for (int i = 0; i < 10 && elements.Any(Exists); i++)
-            {
-                TestServices.WindowHelper.WaitForIdle();
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-            }
+            CollectGarbageWhileAnyExists(elements);
             Verify.AreEqual(4, elements.Count);
             Verify.AreEqual(0, elements.Count(Exists));
 
             // An element that only the tree holds, so this can tell the element from its managed wrapper.
             Verify.IsTrue(Exists(inTree));
+        }
+
+        [TestMethod]
+        [Description("The shared empty collection does not keep an object alive that listens to it and never stops.")]
+        public void EmptyCollectionDoesNotKeepHandlers()
+        {
+            var listeners = new List<WeakReference>();
+            UIExecutor.Execute(() => listeners.Add(AddListenerToEmptyErrors()));
+            CollectGarbageWhileAnyExists(listeners);
+            Verify.AreEqual(0, listeners.Count(Exists));
+        }
+
+        [TestMethod]
+        [Description("Handlers can be added to and removed from the empty collection. A collection with errors raises VectorChanged.")]
+        public void VectorChangedIsRaisedForErrors()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var model = new Model();
+                var box = Bind(new TextBox(), TextBox.TextProperty, model, "Name");
+                var items = new ItemsControl();
+                BindingOperations.SetBinding(items, ItemsControl.ItemsSourceProperty, new Binding { Source = box, Path = new PropertyPath("(Validation.Errors)") });
+
+                var listener = new ErrorsListener();
+                var empty = (IObservableVector<object>)Validation.GetErrors(box);
+                empty.VectorChanged += listener.OnVectorChanged;
+                empty.VectorChanged -= listener.OnVectorChanged;
+                empty.VectorChanged += listener.OnVectorChanged;
+
+                model.SetErrors("Name", "a");
+                Verify.AreEqual(0, listener.Changes.Count);
+                Verify.AreEqual(1, items.Items.Count);
+
+                var errors = (IObservableVector<object>)Validation.GetErrors(box);
+                errors.VectorChanged += listener.OnVectorChanged;
+                model.SetErrors("Name", "a", "b");
+                Verify.AreEqual("ItemInserted 1", string.Join("|", listener.Changes));
+                Verify.AreEqual(2, items.Items.Count);
+
+                errors.VectorChanged -= listener.OnVectorChanged;
+                model.SetErrors("Name", "a", "b", "c");
+                Verify.AreEqual(1, listener.Changes.Count);
+
+                model.SetErrors("Name");
+                Verify.AreEqual(0, items.Items.Count);
+                empty.VectorChanged -= listener.OnVectorChanged;
+            });
+        }
+
+        private sealed class ErrorsListener
+        {
+            public List<string> Changes { get; } = new List<string>();
+
+            public void OnVectorChanged(IObservableVector<object> sender, IVectorChangedEventArgs args)
+                => Changes.Add($"{args.CollectionChange} {args.Index}");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference AddListenerToEmptyErrors()
+        {
+            var listener = new ErrorsListener();
+            ((IObservableVector<object>)Validation.GetErrors(new Border())).VectorChanged += listener.OnVectorChanged;
+            return new WeakReference(listener);
+        }
+
+        private static void CollectGarbageWhileAnyExists(List<WeakReference> references)
+        {
+            for (int i = 0; i < 10 && references.Any(Exists); i++)
+            {
+                TestServices.WindowHelper.WaitForIdle();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
         }
 
         // Not IsAlive, which can be false when only the managed wrapper is gone.

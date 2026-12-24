@@ -88,4 +88,25 @@ namespace DirectUI
             return S_OK;
         }
     };
+
+    // The empty value that all elements of a thread without errors share. It lives as long as the thread's core and never
+    // changes, so it does not store VectorChanged handlers. A stored handler would keep its owner alive until shutdown.
+    class __declspec(novtable) EmptyValidationErrorCollection
+        : public ValidationErrorCollection
+    {
+    protected:
+        EmptyValidationErrorCollection() = default;
+
+    public:
+        IFACEMETHODIMP add_VectorChanged(_In_ wfc::VectorChangedEventHandler<IInspectable*>* handler, _Out_ EventRegistrationToken* token) final
+        {
+            token->value = reinterpret_cast<INT64>(handler);
+            return S_OK;
+        }
+
+        IFACEMETHODIMP remove_VectorChanged(EventRegistrationToken) final
+        {
+            return S_OK;
+        }
+    };
 }
