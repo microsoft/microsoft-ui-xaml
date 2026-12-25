@@ -221,7 +221,7 @@ void NumberBox::OnApplyTemplate()
 
     UpdateVisualStateForIsEnabledChange();
 
-    ReevaluateForwardedUIAProperties();
+    UpdateLimitTexts();
 
     if (ReadLocalValue(s_ValueProperty) == winrt::DependencyProperty::UnsetValue()
         && ReadLocalValue(s_TextProperty) != winrt::DependencyProperty::UnsetValue())
@@ -278,19 +278,19 @@ void NumberBox::OnValuePropertyChanged(const winrt::DependencyPropertyChangedEve
 void NumberBox::OnMinimumPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
     CoerceMaximum();
+    UpdateLimitTexts();
     CoerceValue();
 
     UpdateSpinButtonEnabled();
-    ReevaluateForwardedUIAProperties();
 }
 
 void NumberBox::OnMaximumPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
     CoerceMinimum();
+    UpdateLimitTexts();
     CoerceValue();
 
     UpdateSpinButtonEnabled();
-    ReevaluateForwardedUIAProperties();
 }
 
 void NumberBox::OnSmallChangePropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
@@ -305,9 +305,10 @@ void NumberBox::OnIsWrapEnabledPropertyChanged(const winrt::DependencyPropertyCh
 
 void NumberBox::OnNumberFormatterPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
+    UpdateLimitTexts();
+
     // Update text with new formatting
     UpdateTextToValue();
-    ReevaluateForwardedUIAProperties();
 }
 
 void NumberBox::ValidateNumberFormatter(winrt::INumberFormatter2 value)
@@ -377,15 +378,14 @@ void NumberBox::ReevaluateForwardedUIAProperties()
     if (const auto textBox = m_textBox.get())
     {
         // UIA Name
-        const auto minimum = Minimum() == -std::numeric_limits<double>::max() ?
-            winrt::hstring{} :
-            winrt::hstring{ L" " + ResourceAccessor::GetLocalizedStringResource(SR_NumberBoxMinimumValueStatus) + FormatLimit(Minimum()) };
-        const auto maximum = Maximum() == std::numeric_limits<double>::max() ?
-            winrt::hstring{} :
-            winrt::hstring{ L" " + ResourceAccessor::GetLocalizedStringResource(SR_NumberBoxMaximumValueStatus) + FormatLimit(Maximum()) };
-
-        // Read the name after the range, because the app's formatter may change it.
         const auto name = winrt::AutomationProperties::GetName(*this);
+        const auto minimum = m_minimumText.empty() ?
+            winrt::hstring{} :
+            winrt::hstring{ L" " + ResourceAccessor::GetLocalizedStringResource(SR_NumberBoxMinimumValueStatus) + m_minimumText };
+        const auto maximum = m_maximumText.empty() ?
+            winrt::hstring{} :
+            winrt::hstring{ L" " + ResourceAccessor::GetLocalizedStringResource(SR_NumberBoxMaximumValueStatus) + m_maximumText };
+
         if (!name.empty())
         {
             // AutomationProperties.Name is a non empty string, we will use that value.
@@ -406,6 +406,19 @@ void NumberBox::ReevaluateForwardedUIAProperties()
         {
             winrt::AutomationProperties::SetLabeledBy(textBox, labeledBy);
         }
+    }
+}
+
+// Formats the limits for the UIA Name. A changed name must not run this: the app's formatter may be what changes it.
+// Runs before Value is formatted, so that a formatter that writes into the name leaves Value there.
+void NumberBox::UpdateLimitTexts()
+{
+    if (m_textBox)
+    {
+        m_minimumText = Minimum() == -std::numeric_limits<double>::max() ? winrt::hstring{} : FormatLimit(Minimum());
+        m_maximumText = Maximum() == std::numeric_limits<double>::max() ? winrt::hstring{} : FormatLimit(Maximum());
+
+        ReevaluateForwardedUIAProperties();
     }
 }
 

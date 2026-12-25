@@ -76,6 +76,7 @@ private:
     void UnhookEvents();
 
     void ReevaluateForwardedUIAProperties();
+    void UpdateLimitTexts();
     winrt::hstring FormatLimit(double limit);
 
     void ValidateInput();
@@ -104,6 +105,10 @@ private:
     bool m_textUpdating{ false };
 
     winrt::SignificantDigitsNumberRounder m_displayRounder{};
+
+    // Minimum and Maximum for the UIA Name, empty when there is no limit
+    winrt::hstring m_minimumText{};
+    winrt::hstring m_maximumText{};
 
     tracker_ref<winrt::TextBox> m_textBox{ this };
     tracker_ref<winrt::ContentPresenter> m_headerPresenter{ this };

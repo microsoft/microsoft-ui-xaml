@@ -397,6 +397,56 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: an app's formatter writes every number that it formats into the name of its NumberBox. Load the NumberBox
+        //     with two different limits and a Value, then change Value, both limits and the formatter.
+        // Expected: the name of the input TextBox is Value followed by the range, because Value is formatted last. Only after a
+        //     limit that leaves Value alone, the limit is the last number, so just the range is checked there.
+        // Failure means: a changed name formats the limits again, so the formatter calls itself without an end and the process
+        //     dies with a stack overflow. Or the limits are formatted after Value, so a limit stays in the name.
+        [TestMethod]
+        public void VerifyRangeInInputBoxNameWhenFormatterWritesName()
+        {
+            NumberBox numberBox = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = new NumberBox { Minimum = 5, Maximum = 20, Value = 7 };
+                numberBox.NumberFormatter = new NameWritingFormatter(numberBox);
+                Content = numberBox;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var inputBox = TestUtilities.FindDescendents<TextBox>(numberBox).FirstOrDefault(e => e.Name == "InputBox");
+                Verify.IsNotNull(inputBox, "The template should contain the InputBox.");
+                if (inputBox == null)
+                {
+                    return;
+                }
+
+                Verify.AreEqual("7 kg Minimum5 kg Maximum20 kg", GetPeerName(inputBox), "Loading formats Value after the range.");
+
+                numberBox.Value = 8;
+                Verify.AreEqual("8 kg Minimum5 kg Maximum20 kg", GetPeerName(inputBox), "A new Value keeps the range.");
+
+                numberBox.Maximum = 30;
+                string name = GetPeerName(inputBox);
+                Verify.IsTrue(name.EndsWith(" Minimum5 kg Maximum30 kg", StringComparison.Ordinal), "A new limit changes the range. Name: " + name);
+
+                numberBox.Value = 9;
+                Verify.AreEqual("9 kg Minimum5 kg Maximum30 kg", GetPeerName(inputBox), "The next Value is in the name again.");
+
+                numberBox.Minimum = 10;
+                Verify.AreEqual("10 kg Minimum10 kg Maximum30 kg", GetPeerName(inputBox), "A limit that changes Value formats Value after the range.");
+
+                numberBox.NumberFormatter = new NameWritingFormatter(numberBox);
+                Verify.AreEqual("10 kg Minimum10 kg Maximum30 kg", GetPeerName(inputBox), "A new formatter formats Value after the range.");
+            });
+        }
+
         // Scenario: select the Compact spin-button placement, focus the input box, move focus away, and repeat with the
         //     Inline and Hidden placements.
         // Expected: Compact selects the SpinButtonsPopup state on the NumberBox and on its TextBox and opens the up/down
@@ -614,6 +664,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             public string FormatUInt(ulong value) => FormatDouble(value);
 
             public string FormatDouble(double value) => value == 0 ? "" : "kr " + ((decimal)value).ToString(CultureInfo.InvariantCulture);
+
+            public long? ParseInt(string text) => null;
+
+            public ulong? ParseUInt(string text) => null;
+
+            public double? ParseDouble(string text) => null;
+        }
+
+        // An app's formatter that writes every number it formats into the name of its NumberBox.
+        private sealed partial class NameWritingFormatter : INumberFormatter2, INumberParser
+        {
+            private readonly NumberBox _numberBox;
+
+            public NameWritingFormatter(NumberBox numberBox)
+            {
+                _numberBox = numberBox;
+            }
+
+            public string FormatInt(long value) => FormatDouble(value);
+
+            public string FormatUInt(ulong value) => FormatDouble(value);
+
+            public string FormatDouble(double value)
+            {
+                string text = value.ToString(CultureInfo.InvariantCulture) + " kg";
+                AutomationProperties.SetName(_numberBox, text);
+                return text;
+            }
 
             public long? ParseInt(string text) => null;
 
