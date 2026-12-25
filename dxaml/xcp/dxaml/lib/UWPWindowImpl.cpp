@@ -1158,6 +1158,44 @@ _Check_return_ HRESULT UWPWindowImpl::put_MaxHeightImpl(_In_ DOUBLE value)
     return S_OK;
 }
 
+_Check_return_ HRESULT UWPWindowImpl::get_OwnerImpl(_Outptr_result_maybenull_ xaml::IWindow** ppValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    *ppValue = nullptr;
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::put_OwnerImpl(_In_opt_ xaml::IWindow* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::get_DialogResultImpl(_Outptr_result_maybenull_ wf::IReference<bool>** ppValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    *ppValue = nullptr;
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::put_DialogResultImpl(_In_opt_ wf::IReference<bool>* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::ShowDialogImpl(_Outptr_result_maybenull_ wf::IReference<bool>** ppReturnValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    *ppReturnValue = nullptr;
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
 _Check_return_ HRESULT UWPWindowImpl::SetTitleBarImpl(_In_ xaml::IUIElement* pTitleBar)
 {
     IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));

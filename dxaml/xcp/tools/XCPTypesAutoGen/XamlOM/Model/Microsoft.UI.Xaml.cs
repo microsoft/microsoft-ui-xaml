@@ -3589,6 +3589,33 @@ namespace Microsoft.UI.Xaml
         public void SetTitleBar([Optional] Microsoft.UI.Xaml.UIElement titleBar)
         {
         }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        public Microsoft.UI.Xaml.Window Owner
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        public Windows.Foundation.Boolean? DialogResult
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public Windows.Foundation.Boolean? ShowDialog()
+        {
+            return default;
+        }
     }
 
     [CodeGen(partial: true)]

@@ -918,6 +918,9 @@ namespace Microsoft.UI.Xaml
             Double MaxWidth;
             Double MaxHeight;
             String PlacementId;
+            Microsoft.UI.Xaml.Window Owner;
+            Windows.Foundation.IReference<Boolean> DialogResult;
+            Windows.Foundation.IReference<Boolean> ShowDialog();
         }
     };
 

@@ -6,6 +6,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <vector>
 #include "Window.g.h"
 #include "ContentManager.h"
 #include <WindowImpl.h>
@@ -69,6 +70,13 @@ namespace DirectUI
         _Check_return_ HRESULT put_MaxWidthImpl(_In_ DOUBLE value) override;
         _Check_return_ HRESULT get_MaxHeightImpl(_Out_ DOUBLE* pValue) override;
         _Check_return_ HRESULT put_MaxHeightImpl(_In_ DOUBLE value) override;
+
+        // Experimental modal dialog and window ownership APIs.
+        _Check_return_ HRESULT get_OwnerImpl(_Outptr_result_maybenull_ xaml::IWindow** ppValue) override;
+        _Check_return_ HRESULT put_OwnerImpl(_In_opt_ xaml::IWindow* pValue) override;
+        _Check_return_ HRESULT get_DialogResultImpl(_Outptr_result_maybenull_ wf::IReference<bool>** ppValue) override;
+        _Check_return_ HRESULT put_DialogResultImpl(_In_opt_ wf::IReference<bool>* pValue) override;
+        _Check_return_ HRESULT ShowDialogImpl(_Outptr_result_maybenull_ wf::IReference<bool>** ppReturnValue) override;
 
         _Check_return_ HRESULT get_SystemBackdropImpl(_Outptr_result_maybenull_ xaml::Media::ISystemBackdrop** systemBackdrop) override;
         _Check_return_ HRESULT put_SystemBackdropImpl(_In_opt_ xaml::Media::ISystemBackdrop* systemBackdrop) override;
@@ -219,6 +227,9 @@ namespace DirectUI
         _Check_return_ HRESULT ApplySizeConstraintsToPresenterIfOverlapped(SizeConstraint constraint = SizeConstraint::All);
         _Check_return_ HRESULT ClearOwnedConstraintsOnPresenterIfOverlapped();
 
+        // Modal dialog helpers.
+        void CleanupModalState(bool restoreActivation);
+
         // ------------------------------------
         //     Desktop-specific State
         // ------------------------------------
@@ -348,6 +359,13 @@ namespace DirectUI
         // ------------------------------------
         //          Private Data
         // ------------------------------------
+        ctl::WeakRefPtr m_weakOwnerWindow;
+        std::optional<bool> m_dialogResult;
+        bool m_isShowingAsDialog = false;
+        HWND m_dialogPreviousActiveHwnd = nullptr;
+        HWND m_transientModalOwnerHwnd = nullptr;
+        std::vector<HWND> m_disabledThreadWindows;
+
         ctl::ComPtr<xaml::IAtlasRequestCallback> m_atlasRequestCallback;
         ctl::ComPtr<DirectUI::WindowChrome> m_windowChrome;
         ctl::ComPtr<DirectUI::DesktopWindowXamlSource> m_desktopWindowXamlSource;

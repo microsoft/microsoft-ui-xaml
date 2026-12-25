@@ -3244,6 +3244,7 @@ enum class KnownMethodIndex: UINT16
     Window_Activate,
     Window_Close,
     Window_SetTitleBar,
+    Window_ShowDialog,
     Window_Show,
     Window_Hide,
     Window_MoveWindow,

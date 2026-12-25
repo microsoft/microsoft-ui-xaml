@@ -61,6 +61,13 @@ namespace DirectUI
         _Check_return_ HRESULT get_MaxHeightImpl(_Out_ DOUBLE* pValue) override;
         _Check_return_ HRESULT put_MaxHeightImpl(_In_ DOUBLE value) override;
 
+        // Experimental modal dialog and window ownership APIs (not supported on UWP).
+        _Check_return_ HRESULT get_OwnerImpl(_Outptr_result_maybenull_ xaml::IWindow** ppValue) override;
+        _Check_return_ HRESULT put_OwnerImpl(_In_opt_ xaml::IWindow* pValue) override;
+        _Check_return_ HRESULT get_DialogResultImpl(_Outptr_result_maybenull_ wf::IReference<bool>** ppValue) override;
+        _Check_return_ HRESULT put_DialogResultImpl(_In_opt_ wf::IReference<bool>* pValue) override;
+        _Check_return_ HRESULT ShowDialogImpl(_Outptr_result_maybenull_ wf::IReference<bool>** ppReturnValue) override;
+
         _Check_return_ HRESULT get_CompositorImpl(_Outptr_result_maybenull_ WUComp::ICompositor** compositor) override;
         _Check_return_ HRESULT get_AppWindowImpl(_Outptr_result_maybenull_ ixp::IAppWindow** ppValue) final;
         _Check_return_ HRESULT get_WidthImpl(_Out_ DOUBLE* pValue) override;

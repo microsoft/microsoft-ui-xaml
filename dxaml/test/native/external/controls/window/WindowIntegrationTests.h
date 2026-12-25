@@ -523,6 +523,47 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Window size constraint setters constrain maximized windows without restoring them, and do not resize minimized windows.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        // Modal dialog and window ownership tests (experimental, prerelease only).
+        BEGIN_TEST_METHOD(WindowOwnerGetSetAndWin32Owner)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.Owner get/set and Win32 GW_OWNER synchronization.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowOwnerValidationRejectsInvalidAndCircular)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.Owner rejects self-ownership, circular ownership chains, and closed windows.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogDisablesOwnerAndReturnsDialogResultTrue)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates ShowDialog disables owner while modal, blocks re-entrancy and Owner mutation, returns DialogResult=true, and re-enables owner on close.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogReturnsFalseOnCloseWithoutDialogResult)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates ShowDialog coerces unset DialogResult to false when closed via Close() or WM_CLOSE.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogDialogResultResetWhenCloseCanceled)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates canceling Window.Closed during ShowDialog resets DialogResult to null and keeps the modal loop running.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogNestedDialogsPreserveOuterOwnerDisabled)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates nested modal dialogs (MainWindow -> DialogA -> DialogB) do not prematurely re-enable MainWindow when DialogB closes.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogUnownedModalWorksAndRestoresThreadWindow)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates ShowDialog with null Owner disables thread windows while modal and re-enables them on close.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowDialogResultAndShowDialogInvalidStates)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates E_INVALID_OPERATION when setting DialogResult non-modally or calling ShowDialog on visible/closed windows.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
 #endif // MUX_PRERELEASE
 
         BEGIN_TEST_METHOD(ContentSetInMarkupIsReleasedWhenCleared)

@@ -36,6 +36,8 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IWindowFeature_ExperimentalApi, impl_type>
     {
         impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_DialogResult)(_Out_ ABI::Windows::Foundation::IReference<bool>** ppValue) override { return This()->get_DialogResult(ppValue); }
+        IFACEMETHOD(put_DialogResult)(ABI::Windows::Foundation::IReference<bool>* pValue) override { return This()->put_DialogResult(pValue); }
         IFACEMETHOD(get_Height)(_Out_ DOUBLE* pValue) override { return This()->get_Height(pValue); }
         IFACEMETHOD(put_Height)(DOUBLE value) override { return This()->put_Height(value); }
         IFACEMETHOD(get_MaxHeight)(_Out_ DOUBLE* pValue) override { return This()->get_MaxHeight(pValue); }
@@ -46,10 +48,13 @@ namespace ctl
         IFACEMETHOD(put_MinHeight)(DOUBLE value) override { return This()->put_MinHeight(value); }
         IFACEMETHOD(get_MinWidth)(_Out_ DOUBLE* pValue) override { return This()->get_MinWidth(pValue); }
         IFACEMETHOD(put_MinWidth)(DOUBLE value) override { return This()->put_MinWidth(value); }
+        IFACEMETHOD(get_Owner)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IWindow** ppValue) override { return This()->get_Owner(ppValue); }
+        IFACEMETHOD(put_Owner)(_In_opt_ ABI::Microsoft::UI::Xaml::IWindow* pValue) override { return This()->put_Owner(pValue); }
         IFACEMETHOD(get_PlacementId)(_Out_ HSTRING* pValue) override { return This()->get_PlacementId(pValue); }
         IFACEMETHOD(put_PlacementId)(_In_opt_ HSTRING value) override { return This()->put_PlacementId(value); }
         IFACEMETHOD(get_Width)(_Out_ DOUBLE* pValue) override { return This()->get_Width(pValue); }
         IFACEMETHOD(put_Width)(DOUBLE value) override { return This()->put_Width(value); }
+        IFACEMETHOD(ShowDialog)(_Out_ ABI::Windows::Foundation::IReference<bool>** ppReturnValue) override { return This()->ShowDialog(ppReturnValue); }
     };
 }
 #pragma endregion
@@ -107,6 +112,8 @@ namespace DirectUI
         IFACEMETHOD(get_Content)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue) override;
         IFACEMETHOD(put_Content)(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue) override;
         IFACEMETHOD(get_CoreWindow)(_Outptr_result_maybenull_ ABI::Windows::UI::Core::ICoreWindow** ppValue) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_DialogResult(_Out_ ABI::Windows::Foundation::IReference<bool>** ppValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_DialogResult(ABI::Windows::Foundation::IReference<bool>* pValue);
         IFACEMETHOD(get_Dispatcher)(_Outptr_result_maybenull_ ABI::Windows::UI::Core::ICoreDispatcher** ppValue) override;
         IFACEMETHOD(get_DispatcherQueue)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Dispatching::IDispatcherQueue** ppValue) override;
         IFACEMETHOD(get_ExtendsContentIntoTitleBar)(_Out_ BOOLEAN* pValue) override;
@@ -121,6 +128,8 @@ namespace DirectUI
         _Check_return_ HRESULT STDMETHODCALLTYPE put_MinHeight(DOUBLE value);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_MinWidth(_Out_ DOUBLE* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_MinWidth(DOUBLE value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_Owner(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IWindow** ppValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_Owner(_In_opt_ ABI::Microsoft::UI::Xaml::IWindow* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_PlacementId(_Out_ HSTRING* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_PlacementId(_In_opt_ HSTRING value);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_SystemBackdrop(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop** ppValue);
@@ -154,6 +163,9 @@ namespace DirectUI
         IFACEMETHOD(SetAtlasSizeHint)(UINT width, UINT height) override;
         IFACEMETHOD(SetTitleBar)(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pTitleBar) override;
         IFACEMETHOD(Show)() override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE ShowDialog(_Out_ ABI::Windows::Foundation::IReference<bool>** ppReturnValue);
+#endif
 
 
     protected:
@@ -203,7 +215,7 @@ namespace DirectUI
         
         
         
-
+        
 
         // Attached properties.
 

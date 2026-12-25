@@ -89,3 +89,11 @@ void DesktopWindowImpl::OnCreate() noexcept
     IFCFAILFAST(get_AppWindowImpl(&appWindow));
 }
 ```
+
+## Experimental modal dialog support (`Owner`, `DialogResult`, `ShowDialog`)
+
+`Microsoft.UI.Xaml.Window` exposes experimental (`Feature_ExperimentalApi`, gated behind `WindowImpl::AreNewWindowingApisEnabled()`) WPF-parity modal dialog APIs on desktop:
+
+- **`Window.Owner`**: Gets or sets the owning `Window` (stored as a weak reference to avoid cycles) and updates the native Win32 owner relationship via `GWLP_HWNDPARENT`. Rejects self-ownership or circular ownership chains (`E_INVALIDARG`), closed/uncreated owners (`E_INVALID_OPERATION`), and changing `Owner` while the window is shown modally (`E_INVALID_OPERATION`).
+- **`Window.DialogResult`**: Nullable `Boolean` (`IReference<Boolean>`), defaulting to `null`. Setting `DialogResult` while shown modally initiates closing the dialog (`CloseImpl()`). Setting it when not shown modally returns `E_INVALID_OPERATION`. Reading `DialogResult` remains valid after `ShowDialog()` closes the dialog. If close is canceled (e.g. `Window.Closed` handler sets `args.Handled = true`), `DialogResult` resets to `null` and the modal loop continues. Closing without setting `DialogResult` coerces it to `false` (matching WPF).
+- **`Window.ShowDialog()`**: Shows the window modally and runs a nested Win32 message loop (`GetMessageW` / `ContentPreTranslateMessage` / `TranslateMessage` / `DispatchMessageW`, re-posting `WM_QUIT` if encountered). Before showing, it enumerates and disables enabled top-level windows on the current thread (plus an explicit hidden owner if set) and tracks only the handles it disabled so nested modal dialogs (`MainWindow -> DialogA -> DialogB`) do not prematurely re-enable outer owners. Disabled windows are re-enabled via RAII before `DestroyWindow` so Windows cleanly restores activation to the owner window. Calling `ShowDialog()` on an already-visible, already-modal, closing, or closed window returns `E_INVALID_OPERATION`.
