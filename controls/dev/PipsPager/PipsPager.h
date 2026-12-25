@@ -116,6 +116,8 @@ private:
     int m_lastSelectedPageIndex{ -1 };
     bool m_isPointerOver{ false };
     bool m_isFocused{ false };
+    bool m_previousPageButtonHasBuiltInName{ false };
+    bool m_nextPageButtonHasBuiltInName{ false };
     winrt::weak_ref<winrt::StackLayout> m_itemsRepeaterStackLayout{ nullptr };
     bool m_cachedIsVirtualizationEnabledFlag{ true };
     // The name for screen readers when the app gives none. Empty until the template is applied.

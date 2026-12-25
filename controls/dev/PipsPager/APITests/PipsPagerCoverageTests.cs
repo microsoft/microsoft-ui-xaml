@@ -725,6 +725,88 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "The names of the page buttons follow the button styles while the pager is shown. A style with a name gives the button that name. When a style without a name replaces it, the button has its built-in name again. A name or a binding that the app put on the button stays.")]
+        public void VerifyPageButtonNamesFollowButtonStyles()
+        {
+            PipsPager unnamed = null;
+            PipsPager styled = null;
+            PipsPager bound = null;
+
+            RunOnUI(() =>
+            {
+                unnamed = new PipsPager
+                {
+                    NumberOfPages = 5,
+                    PreviousButtonVisibility = PipsPagerButtonVisibility.Visible,
+                    NextButtonVisibility = PipsPagerButtonVisibility.Visible,
+                };
+
+                styled = new PipsPager
+                {
+                    NumberOfPages = 5,
+                    PreviousButtonVisibility = PipsPagerButtonVisibility.Visible,
+                    NextButtonVisibility = PipsPagerButtonVisibility.Visible,
+                    PreviousButtonStyle = CreateNamedButtonStyle("Previous photo"),
+                    NextButtonStyle = CreateNamedButtonStyle("Next photo"),
+                };
+
+                bound = new PipsPager
+                {
+                    NumberOfPages = 5,
+                    Template = (ControlTemplate)XamlReader.Load(
+                        "<ControlTemplate " + XamlNamespaces + " TargetType='controls:PipsPager'>" +
+                        "<Button x:Name='PreviousPageButton' Style='{TemplateBinding PreviousButtonStyle}' AutomationProperties.Name='{Binding}'/>" +
+                        "</ControlTemplate>"),
+                };
+
+                var panel = new StackPanel();
+                panel.Children.Add(unnamed);
+                panel.Children.Add(styled);
+                panel.Children.Add(bound);
+                Content = panel;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                var previousButton = GetPart<Button>(unnamed, "PreviousPageButton");
+                var nextButton = GetPart<Button>(unnamed, "NextPageButton");
+                var styledButton = GetPart<Button>(styled, "PreviousPageButton");
+                if (previousButton == null || nextButton == null || styledButton == null)
+                {
+                    Verify.Fail("The navigation buttons were not found.");
+                    return;
+                }
+
+                string builtInPrevious = AutomationProperties.GetName(previousButton);
+                string builtInNext = AutomationProperties.GetName(nextButton);
+                Verify.IsFalse(string.IsNullOrEmpty(builtInPrevious), "Precondition: the previous page button has a built-in name.");
+                Verify.IsFalse(string.IsNullOrEmpty(builtInNext), "Precondition: the next page button has a built-in name.");
+                VerifyPageButtonNames("Previous photo", "Next photo", styled, "Styles with names");
+
+                styled.PreviousButtonStyle = new Style(typeof(Button));
+                styled.NextButtonStyle = new Style(typeof(Button));
+                VerifyPageButtonNames(builtInPrevious, builtInNext, styled, "Styles without names, set while the pager is shown");
+                Verify.AreEqual(builtInPrevious, ToolTipService.GetToolTip(styledButton) as string, "The tooltip shows the built-in name again.");
+
+                unnamed.PreviousButtonStyle = CreateNamedButtonStyle("Previous album");
+                unnamed.NextButtonStyle = CreateNamedButtonStyle("Next album");
+                VerifyPageButtonNames("Previous album", "Next album", unnamed, "Styles with names, set while the pager is shown");
+
+                // The app can choose the same words as the built-in name. The name is still the app's.
+                AutomationProperties.SetName(previousButton, builtInPrevious);
+                unnamed.PreviousButtonStyle = CreateNamedButtonStyle("Previous trip");
+                VerifyName(builtInPrevious, previousButton, "A name that the app put on the button, after a style change");
+
+                bound.PreviousButtonStyle = new Style(typeof(Button));
+                bound.DataContext = "Previous story";
+                VerifyName("Previous story", GetPart<Button>(bound, "PreviousPageButton"), "A binding that gets its value after a style change");
+            });
+        }
+
         // A pip element that opts out of UI Automation (it creates no automation peer).
         private partial class NoAutomationPeerPip : Grid
         {
@@ -841,6 +923,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 "<Button x:Name='NextPageButton' Content='Next'/>" +
                 "</StackPanel>" +
                 "</ControlTemplate>");
+        }
+
+        private static Style CreateNamedButtonStyle(string automationName)
+        {
+            var style = new Style(typeof(Button));
+            style.Setters.Add(new Setter(AutomationProperties.NameProperty, automationName));
+            return style;
         }
 
         private static Style CreatePipStyle(int width, int height)
