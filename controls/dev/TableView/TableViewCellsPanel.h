@@ -60,6 +60,10 @@ private:
         winrt::TableViewColumn const& column, double measuredWidth,
         std::unordered_map<void*, double>& newLastMeasured) const;
 
+    // The clips that the last ApplyFrozenColumnLayout made for the cells under the frozen columns, by cell index (null
+    // for the other cells). ArrangeOverride keeps each as high as its cell, and puts it on a cell that had no height yet.
+    std::vector<winrt::RectangleGeometry> m_frozenOverlapClips;
+
     // Per-pass measured widths keyed by non-owning column identity (the implementation pointer). The
     // cache is cleared at the top of every MeasureOverride and consumed within the same synchronous
     // table measure pass (TableView::MeasureOverride -> ResolveColumnWidths), during which Columns is

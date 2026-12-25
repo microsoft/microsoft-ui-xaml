@@ -220,6 +220,7 @@ winrt::Size TableViewCellsPanel::MeasureOverride(winrt::Size const& availableSiz
 winrt::Size TableViewCellsPanel::ArrangeOverride(winrt::Size const& finalSize)
 {
     TableView::ElementLayoutScope const layoutScope;
+    size_t index = 0;
     float x = 0.0f;
 
     for (winrt::UIElement const& child : Children())
@@ -232,6 +233,24 @@ winrt::Size TableViewCellsPanel::ArrangeOverride(winrt::Size const& finalSize)
         // Cells are arranged at the resolved column width; content wider than the column clips/ellipsizes.
         child.Arrange({ x, 0.0f, w, finalSize.Height });
         x += w;
+
+        // A new cell gets its height only here, and so does a cell whose row grew or shrank.
+        if (auto const clip = index < m_frozenOverlapClips.size() ? m_frozenOverlapClips[index] : nullptr)
+        {
+            auto rect = clip.Rect();
+            const float height = child.RenderSize().Height;
+            if (rect.Height != height)
+            {
+                const bool isFirstArrange = rect.Height <= 0.0f;
+                rect.Height = height;
+                clip.Rect(rect);
+                if (isFirstArrange && !child.Clip())
+                {
+                    child.Clip(clip);
+                }
+            }
+        }
+        ++index;
     }
 
     return { x, finalSize.Height };
@@ -250,6 +269,13 @@ void TableViewCellsPanel::ApplyFrozenColumnLayout(const winrt::Panel& host, doub
     // the clip geometry uniformly, so a Leading-frozen prefix pinned at logical-left lands on the
     // visual right under RTL - exactly where FrozenEdge.Leading must pin. No RTL special-casing is
     // needed here; the same code pins the correct edge in both flow directions.
+
+    auto const cellsPanel = host.try_as<winrt::TableViewCellsPanel>();
+    auto* const frozenOverlapClips = cellsPanel ? &winrt::get_self<TableViewCellsPanel>(cellsPanel)->m_frozenOverlapClips : nullptr;
+    if (frozenOverlapClips)
+    {
+        frozenOverlapClips->clear();
+    }
 
     // Accumulate each cell's panel-space left edge from column ActualWidth.
     double panelX = 0.0;
@@ -296,31 +322,29 @@ void TableViewCellsPanel::ApplyFrozenColumnLayout(const winrt::Panel& host, doub
             const double clipLeft = (leadingFrozenWidth > 0.0)
                 ? std::max(0.0, leadingFrozenWidth + horizontalOffset - panelX)
                 : 0.0;
-            if (clipLeft > 0.0)
+            if (clipLeft > 0.0 && cellWidth > 0.0)
             {
                 // A zero-width clip hides cells fully covered by the pinned region.
                 const double clipWidth = std::max(0.0, cellWidth - clipLeft);
-                const double actualHeight = element.ActualHeight();
-                if (actualHeight <= 0.0)
-                {
-                    // Skip clipping until measured instead of using a magic tall sentinel.
-                    element.Clip(nullptr);
-                    panelX += cellWidth;
-                    continue;
-                }
-
-                const float clipHeight = static_cast<float>(actualHeight);
+                const float clipHeight = static_cast<float>(element.ActualHeight());
                 auto geometry = element.Clip().try_as<winrt::RectangleGeometry>();
-                if (!geometry)
+                if (!geometry || clipHeight <= 0.0f)
                 {
+                    // Skip clipping until arranged instead of using a magic tall sentinel: a clip without a height
+                    // would hide the whole cell, and a host that arranges on its own would leave it that way.
                     geometry = winrt::RectangleGeometry();
-                    element.Clip(geometry);
+                    element.Clip(clipHeight > 0.0f ? geometry : nullptr);
                 }
                 geometry.Rect(winrt::Rect{
                     static_cast<float>(clipLeft),
                     0.0f,
                     static_cast<float>(clipWidth),
                     clipHeight });
+                if (frozenOverlapClips)
+                {
+                    frozenOverlapClips->resize(i + 1, nullptr);
+                    frozenOverlapClips->back() = geometry;
+                }
             }
             else
             {
