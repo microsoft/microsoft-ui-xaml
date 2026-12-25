@@ -38,7 +38,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
         public void NavigationViewItemRemovedDuringPenPressCancelsInteraction()
         {
             using var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Drag Test" });
-            using var pen = new SyntheticPen();
+            using var pen = new SyntheticPen(waitForApp: true);
             var start = FindElement.ById("DragItem").GetClickablePoint();
             pen.Press(start);
             Verify.AreEqual("Pen", new TextBlock(FindElement.ById("LastPointerDevice")).GetText());
@@ -66,7 +66,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
             {
                 using var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Drag Test" });
                 if (top) { new CheckBox(FindElement.ById("TopMode")).Check(); }
-                using var pen = new SyntheticPen();
+                using var pen = new SyntheticPen(waitForApp: true);
                 var start = FindElement.ById("DragItem").GetClickablePoint();
                 pen.Hover(start);
                 pen.Press(start);
@@ -92,7 +92,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
         public void NavigationViewItemPenDisableDuringPressCanRestart()
         {
             using var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Drag Test" });
-            using var pen = new SyntheticPen();
+            using var pen = new SyntheticPen(waitForApp: true);
             var start = FindElement.ById("DragItem").GetClickablePoint();
             pen.Hover(start);
             pen.Press(start);
@@ -558,7 +558,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
         {
             using var inputController = InputController.Activate(PointerInputType.Mouse);
             using var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Drag Test" });
-            using var pen = new SyntheticPen();
+            using var pen = new SyntheticPen(waitForApp: true);
             var mouse = PointerInput.Current;
             var start = FindElement.ById("DragItem").GetClickablePoint();
             mouse.Move(start);
@@ -598,7 +598,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
         {
             using var inputController = InputController.Activate(PointerInputType.Mouse);
             using var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Drag Test" });
-            using var pen = new SyntheticPen();
+            using var pen = new SyntheticPen(waitForApp: true);
             var mouse = PointerInput.Current;
             var start = FindElement.ById("DragItem").GetClickablePoint();
             new CheckBox(FindElement.ById("DisableOnCaptureLost")).Check();

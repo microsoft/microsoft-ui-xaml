@@ -3,6 +3,7 @@
 
 using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra;
 using System;
+using System.Diagnostics;
 using Common;
 
 using WEX.TestExecution;
@@ -50,6 +51,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
         public static void ForMilliseconds(uint time)
         {
             new TimeWaiter(TimeSpan.FromMilliseconds(time)).Wait();
+        }
+
+        private static readonly TimeSpan TextTimeout = TimeSpan.FromSeconds(20);
+
+        // Waits until the element shows a text that satisfies the condition. ForIdle doesn't wait for injected input that
+        // the app hasn't received yet. Returns the last text that was read, for the test to verify.
+        public static string ForText(UIObject element, Func<string, bool> condition, string description)
+        {
+            var clock = Stopwatch.StartNew();
+            string text = element.GetText();
+            while (!condition(text) && clock.Elapsed < TextTimeout)
+            {
+                ForMilliseconds(50);
+                text = element.GetText();
+            }
+
+            if (!condition(text))
+            {
+                Log.Warning("Timed out waiting for {0}. The text is '{1}'.", description, text);
+            }
+            return text;
         }
 
         private static bool isRetrying = false;

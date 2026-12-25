@@ -89,6 +89,7 @@
                             <Grid x:Name="AutomationHelpersPanel" Grid.Row="2">
                                 <Button x:Name="GoBackInvokerButton" AutomationProperties.AutomationId="__GoBackInvoker" Style="{StaticResource AutomationHelperStyle}" />
                                 <helpers:TestAutomationHelpersPanel />
+                                <TextBlock x:Name="PenInputReceived" AutomationProperties.AutomationId="__PenInputReceived" AutomationProperties.Name="PenInputReceived" Text="Pressed=0" Opacity="0" IsHitTestVisible="False"/>
                             </Grid>
 
                             <ContentPresenter Grid.Row="3"

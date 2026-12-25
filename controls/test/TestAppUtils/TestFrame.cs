@@ -7,6 +7,7 @@ using System.Threading;
 using Windows.Foundation;
 using Windows.Graphics.Display;
 using Windows.System.Threading;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -37,6 +38,8 @@ namespace MUXControlsTestApp
         private readonly Type _mainPageType = null;
         private ContentPresenter _pagePresenter = null;
         private CheckBox _keyInputReceived = null;
+        private TextBlock _penInputReceived = null;
+        private readonly int[] _penEvents = new int[4];
         public Grid BackupThemeBackground { get; private set; }
 
         public TestFrame(Type mainPageType)
@@ -45,6 +48,22 @@ namespace MUXControlsTestApp
             this.DefaultStyleKey = typeof(TestFrame);
 
             AddHandler(FrameworkElement.KeyDownEvent, new KeyEventHandler(TestFrame_KeyDown) , true);
+
+            // Tests that inject pen input wait for these reports, because the input arrives asynchronously.
+            AddHandler(PointerPressedEvent, new PointerEventHandler((sender, args) => ReportPenEvent(0, args)), true);
+            AddHandler(PointerMovedEvent, new PointerEventHandler((sender, args) => ReportPenEvent(1, args)), true);
+            AddHandler(PointerReleasedEvent, new PointerEventHandler((sender, args) => ReportPenEvent(2, args)), true);
+            AddHandler(PointerExitedEvent, new PointerEventHandler((sender, args) => ReportPenEvent(3, args)), true);
+        }
+
+        private void ReportPenEvent(int index, PointerRoutedEventArgs args)
+        {
+            if (_penInputReceived != null && args.Pointer.PointerDeviceType == PointerDeviceType.Pen)
+            {
+                _penEvents[index]++;
+                Point position = args.GetCurrentPoint(this).Position;
+                _penInputReceived.Text = $"Pressed={_penEvents[0]};Moved={_penEvents[1]};Released={_penEvents[2]};Exited={_penEvents[3]};X={(int)position.X};Y={(int)position.Y}";
+            }
         }
 
         private void TestFrame_KeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
@@ -141,6 +160,7 @@ namespace MUXControlsTestApp
             _goFullScreenInvokerButton = (Button)GetTemplateChild("FullScreenInvokerButton");
             _goFullScreenInvokerButton.Click += GoFullScreenInvokeButton_Click;
             _keyInputReceived = (CheckBox)GetTemplateChild("KeyInputReceived");
+            _penInputReceived = (TextBlock)GetTemplateChild("PenInputReceived");
         }
 
         private void _innerFrameInLabDimensions_Checked(object sender, RoutedEventArgs e)
