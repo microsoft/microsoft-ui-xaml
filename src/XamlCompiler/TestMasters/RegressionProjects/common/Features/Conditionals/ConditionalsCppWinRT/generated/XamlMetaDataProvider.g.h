@@ -1,8 +1,14 @@
 // WARNING: Please don't edit this file...
 
 #pragma once
+#ifdef WINRT_IMPORT_MODULE
+#include "winrt/base_macros.h"
+import winrt.ConditionalsCppWinRT;
+import winrt.Microsoft.UI.Xaml.Markup;
+#else // WINRT_IMPORT_MODULE
 #include "winrt/ConditionalsCppWinRT.h"
 #include "winrt/Microsoft.UI.Xaml.Markup.h"
+#endif // WINRT_IMPORT_MODULE
 namespace winrt::ConditionalsCppWinRT::implementation
 {
     template <typename D, typename... I>
@@ -13,7 +19,7 @@ namespace winrt::ConditionalsCppWinRT::implementation
         using implements_type = typename XamlMetaDataProvider_base::implements_type;
         using implements_type::implements_type;
         
-        hstring GetRuntimeClassName() const
+        hstring GetRuntimeClassName() const override
         {
             return L"ConditionalsCppWinRT.XamlMetaDataProvider";
         }

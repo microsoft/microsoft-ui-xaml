@@ -19,7 +19,7 @@ void StackLayoutState::InitializeForContext(
         m_estimationBuffer.resize(BufferSize, c_unmeasuredSize);
     }
 
-    context.LayoutStateCore(*this);
+    context.as<winrt::ILayoutContextOverrides>().LayoutStateCore(*this);
 }
 
 void StackLayoutState::UninitializeForContext(const winrt::VirtualizingLayoutContext& context)

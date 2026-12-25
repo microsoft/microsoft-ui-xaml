@@ -16,7 +16,7 @@ void UniformGridLayoutState::InitializeForContext(
     IFlowLayoutAlgorithmDelegates* callbacks)
 {
     m_flowAlgorithm.InitializeForContext(context, callbacks);
-    context.LayoutStateCore(*this);
+    context.as<winrt::ILayoutContextOverrides>().LayoutStateCore(*this);
 }
 
 void UniformGridLayoutState::UninitializeForContext(const winrt::VirtualizingLayoutContext& context)

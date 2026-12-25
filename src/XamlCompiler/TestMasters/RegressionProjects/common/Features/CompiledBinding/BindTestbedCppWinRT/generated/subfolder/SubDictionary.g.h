@@ -1,9 +1,16 @@
 // WARNING: Please don't edit this file...
 
 #pragma once
+#ifdef WINRT_IMPORT_MODULE
+#include "winrt/base_macros.h"
+import winrt.BindTestbed.subfolder;
+import winrt.Microsoft.UI.Xaml;
+import winrt.Windows.Foundation.Collections;
+#else // WINRT_IMPORT_MODULE
 #include "winrt/BindTestbed.subfolder.h"
 #include "winrt/Microsoft.UI.Xaml.h"
 #include "winrt/Windows.Foundation.Collections.h"
+#endif // WINRT_IMPORT_MODULE
 namespace winrt::BindTestbed::subfolder::implementation
 {
     template <typename D, typename... I>
@@ -16,7 +23,7 @@ namespace winrt::BindTestbed::subfolder::implementation
         using implements_type = typename SubDictionary_base::implements_type;
         using implements_type::implements_type;
         using composable_base = winrt::Microsoft::UI::Xaml::ResourceDictionary;
-        hstring GetRuntimeClassName() const
+        hstring GetRuntimeClassName() const override
         {
             return L"BindTestbed.subfolder.SubDictionary";
         }

@@ -1,11 +1,20 @@
 // WARNING: Please don't edit this file...
 
 #pragma once
+#ifdef WINRT_IMPORT_MODULE
+#include "winrt/base_macros.h"
+import winrt.Microsoft.UI.Composition;
+import winrt.Microsoft.UI.Xaml;
+import winrt.Microsoft.UI.Xaml.Controls;
+import winrt.Microsoft.UI.Xaml.Markup;
+import winrt.Simple;
+#else // WINRT_IMPORT_MODULE
 #include "winrt/Microsoft.UI.Composition.h"
 #include "winrt/Microsoft.UI.Xaml.h"
 #include "winrt/Microsoft.UI.Xaml.Controls.h"
 #include "winrt/Microsoft.UI.Xaml.Markup.h"
 #include "winrt/Simple.h"
+#endif // WINRT_IMPORT_MODULE
 namespace winrt::Simple::implementation
 {
     template <typename D, typename B, typename... I>
@@ -17,7 +26,7 @@ namespace winrt::Simple::implementation
         using implements_type = typename MainPage_base::implements_type;
         using implements_type::implements_type;
         using composable_base = B;
-        hstring GetRuntimeClassName() const
+        hstring GetRuntimeClassName() const override
         {
             return L"Simple.MainPage";
         }

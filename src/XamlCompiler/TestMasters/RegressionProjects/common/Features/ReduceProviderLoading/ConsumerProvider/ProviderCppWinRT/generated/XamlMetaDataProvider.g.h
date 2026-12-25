@@ -1,8 +1,14 @@
 // WARNING: Please don't edit this file...
 
 #pragma once
+#ifdef WINRT_IMPORT_MODULE
+#include "winrt/base_macros.h"
+import winrt.Microsoft.UI.Xaml.Markup;
+import winrt.ProviderCppWinRT;
+#else // WINRT_IMPORT_MODULE
 #include "winrt/Microsoft.UI.Xaml.Markup.h"
 #include "winrt/ProviderCppWinRT.h"
+#endif // WINRT_IMPORT_MODULE
 namespace winrt::ProviderCppWinRT::implementation
 {
     template <typename D, typename... I>
@@ -13,7 +19,7 @@ namespace winrt::ProviderCppWinRT::implementation
         using implements_type = typename XamlMetaDataProvider_base::implements_type;
         using implements_type::implements_type;
         
-        hstring GetRuntimeClassName() const
+        hstring GetRuntimeClassName() const override
         {
             return L"ProviderCppWinRT.XamlMetaDataProvider";
         }

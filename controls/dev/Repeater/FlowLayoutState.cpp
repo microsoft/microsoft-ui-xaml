@@ -21,7 +21,7 @@ void FlowLayoutState::InitializeForContext(
         m_itemsPerLineEstimationBuffer.resize(BufferSize, 0.0f);
     }
 
-    context.LayoutStateCore(*this);
+    context.as<winrt::ILayoutContextOverrides>().LayoutStateCore(*this);
 }
 
 void FlowLayoutState::UninitializeForContext(const winrt::VirtualizingLayoutContext& context)

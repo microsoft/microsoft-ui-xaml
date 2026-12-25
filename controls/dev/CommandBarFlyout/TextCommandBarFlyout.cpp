@@ -226,7 +226,7 @@ void TextCommandBarFlyout::UpdateButtons()
                         // to occur in the future.
                         if (strongThis->m_proofingButton)
                         {
-                            auto peer = strongThis->m_proofingButton.OnCreateAutomationPeer().as<winrt::ButtonAutomationPeer>();
+                            auto peer = strongThis->m_proofingButton.as<winrt::IUIElementOverrides>().OnCreateAutomationPeer().as<winrt::ButtonAutomationPeer>();
                             peer.Invoke();
                         }
                     };

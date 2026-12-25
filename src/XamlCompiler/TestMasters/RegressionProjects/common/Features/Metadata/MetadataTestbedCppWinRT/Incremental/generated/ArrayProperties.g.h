@@ -1,7 +1,12 @@
 // WARNING: Please don't edit this file...
 
 #pragma once
+#ifdef WINRT_IMPORT_MODULE
+#include "winrt/base_macros.h"
+import winrt.MetadataTestbedCppWinRT;
+#else // WINRT_IMPORT_MODULE
 #include "winrt/MetadataTestbedCppWinRT.h"
+#endif // WINRT_IMPORT_MODULE
 namespace winrt::MetadataTestbedCppWinRT::implementation
 {
     template <typename D, typename... I>
@@ -12,7 +17,7 @@ namespace winrt::MetadataTestbedCppWinRT::implementation
         using implements_type = typename ArrayProperties_base::implements_type;
         using implements_type::implements_type;
         
-        hstring GetRuntimeClassName() const
+        hstring GetRuntimeClassName() const override
         {
             return L"MetadataTestbedCppWinRT.ArrayProperties";
         }
@@ -37,7 +42,7 @@ namespace winrt::MetadataTestbedCppWinRT::factory_implementation
         {
             return T::GetAttachedValues(target);
         }
-        auto SetAttachedValues(winrt::Windows::Foundation::IInspectable const& target, array_view<int32_t const> value)
+        auto SetAttachedValues(winrt::Windows::Foundation::IInspectable const& target, array_view<std::int32_t const> value)
         {
             return T::SetAttachedValues(target, value);
         }
