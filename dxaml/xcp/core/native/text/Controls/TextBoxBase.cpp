@@ -141,6 +141,63 @@ _Check_return_ HRESULT TxSendMessageHelper(
     return S_OK;
 }
 
+_Check_return_ HRESULT AdjustDoubleClickPoint(
+    _In_ ITextDocument2* document,
+    _Inout_ POINT* point)
+{
+    ComPtr<ITextRange2> range;
+    IFC_RETURN(document->RangeFromPoint2(point->x, point->y, tomClientCoord, &range));
+
+    long position = 0;
+    long character = 0;
+    long storyLength = 0;
+    IFC_RETURN(range->GetStart(&position));
+    IFC_RETURN(range->GetChar(&character));
+    IFC_RETURN(range->GetStoryLength(&storyLength));
+    if (position == 0)
+    {
+        return S_OK;
+    }
+
+    if (character != L'\r' && character != L'\n' && position != storyLength)
+    {
+        // A trailing-blank hit can resolve to the start of the next paragraph.
+        IFC_RETURN(range->Move(tomCharacter, -1, nullptr));
+        IFC_RETURN(range->GetChar(&character));
+        if (character != L'\r' && character != L'\n')
+        {
+            return S_OK;
+        }
+    }
+
+    // At a paragraph or story end, RichEdit does not select the adjacent word.
+    // Retarget onto the preceding glyph so RichEdit still owns word selection and dragging.
+    IFC_RETURN(range->MoveStart(tomCharacter, -1, nullptr));
+    IFC_RETURN(range->GetChar(&character));
+    const wchar_t precedingCharacter = static_cast<wchar_t>(character);
+    WORD characterType = 0;
+    if (!GetStringTypeW(CT_CTYPE1, &precedingCharacter, 1, &characterType) ||
+        (characterType & (C1_SPACE | C1_CNTRL)) != 0)
+    {
+        return S_OK;
+    }
+
+    long left = 0;
+    long top = 0;
+    long right = 0;
+    long bottom = 0;
+    IFC_RETURN(range->GetPoint(tomClientCoord | tomStart | TA_LEFT | TA_TOP, &left, &top));
+    IFC_RETURN(range->GetPoint(tomClientCoord | tomStart | TA_RIGHT | TA_BOTTOM, &right, &bottom));
+    if (point->y >= top && point->y < bottom &&
+        left < right && (point->x >= right || point->x < left))
+    {
+        point->x = left + (right - left) / 2;
+        point->y = top + (bottom - top) / 2;
+    }
+
+    return S_OK;
+}
+
 // Retrieves the first ScrollViewer ancestor of a Dependency Object
 CScrollViewer* GetClosestScrollViewerAncestor( CDependencyObject *pChild)
 {
@@ -2130,6 +2187,15 @@ _Check_return_ HRESULT CTextBoxBase::OnDoubleTapped(_In_ CEventArgs* pEventArgs)
         // so do the conversion.
         RE_MOUSEINPUT reMouseInput;
         IFC_RETURN(PackageMouseEventParams(WM_LBUTTONDBLCLK, pDoubleTappedEventArgs, DirectUI::VirtualKeyModifiers::None, pDoubleTappedEventArgs->m_pointerDeviceType, &reMouseInput));
+        if (pDoubleTappedEventArgs->m_pointerDeviceType == DirectUI::PointerDeviceType::Mouse &&
+            GetTypeIndex() == KnownTypeIndex::TextBox)
+        {
+            ComPtr<ITextDocument2> document;
+            if (SUCCEEDED(GetDocument(&document)))
+            {
+                IGNOREHR(TextBoxBase_Internal::AdjustDoubleClickPoint(document.Get(), &reMouseInput.pt));
+            }
+        }
         IFC_RETURN(TextBoxBase_Internal::TxSendMessageHelper(this, EM_MOUSEINPUT, WM_LBUTTONDBLCLK, 0, reinterpret_cast<LPARAM>(&reMouseInput), &pDoubleTappedEventArgs->m_bHandled, &result));
 
         const bool inputIsPen = pDoubleTappedEventArgs->m_pointerDeviceType == DirectUI::PointerDeviceType::Pen;
