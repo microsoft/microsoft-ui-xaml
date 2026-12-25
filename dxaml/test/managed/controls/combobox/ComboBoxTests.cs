@@ -5,12 +5,14 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using WEX.Logging.Interop;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 using Windows.Foundation;
 using Windows.UI.Popups;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Tests.Common;
@@ -145,6 +147,39 @@ namespace Microsoft.UI.Xaml.Tests.Controls
             TestServices.WindowHelper.WaitForIdle();
         }
 
+        // When the test setup has to click to bring the window to the foreground, it leaves the mouse at (40, 40). That is on top of
+        // the button in the tests below, which then shows its pointer-over state if the mouse input arrives after the button is loaded.
+        // This moves the mouse to a place that these tests leave empty, and waits until XAML has seen it there. All older mouse input
+        // has been handled by then.
+        private static void ParkMouseOnEmptyPage()
+        {
+            var parkingPosition = new Point(300, 300);
+            Grid page = null;
+
+            UIExecutor.Execute(() =>
+            {
+                page = new Grid { Background = new SolidColorBrush(Colors.Transparent) };
+                TestServices.WindowHelper.WindowContent = page;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            using (var parked = new ManualResetEvent(false))
+            using (new EventTester<Grid, PointerRoutedEventArgs>(page, "PointerMoved", (sender, e) =>
+            {
+                Point position = e.GetCurrentPoint(page).Position;
+                if (Math.Abs(position.X - parkingPosition.X) < 2 && Math.Abs(position.Y - parkingPosition.Y) < 2)
+                {
+                    parked.Set();
+                }
+            }))
+            {
+                // Two moves, because the second one raises nothing if the mouse is there already.
+                TestServices.InputHelper.MoveMouse(new Point(parkingPosition.X + 20, parkingPosition.Y + 20));
+                TestServices.InputHelper.MoveMouse(parkingPosition);
+                Verify.IsTrue(parked.WaitOne(TimeSpan.FromSeconds(30)), "The mouse is on the empty page.");
+            }
+        }
+
         [TestMethod]
         [TestProperty("Hosting:Mode", "WPF")]
         [TestProperty("HasAssociatedMasterFile", "True")]
@@ -159,6 +194,8 @@ namespace Microsoft.UI.Xaml.Tests.Controls
             StackPanel rootPanel = null;
             ComboBox comboBox = null;
             Button button = null;
+
+            ParkMouseOnEmptyPage();
 
             UIExecutor.Execute(() =>
             {
@@ -222,6 +259,8 @@ namespace Microsoft.UI.Xaml.Tests.Controls
             StackPanel rootPanel = null;
             ComboBox comboBox = null;
             Button button = null;
+
+            ParkMouseOnEmptyPage();
 
             UIExecutor.Execute(() =>
             {
