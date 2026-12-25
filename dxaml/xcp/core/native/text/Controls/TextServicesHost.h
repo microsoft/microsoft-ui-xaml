@@ -156,6 +156,7 @@ public:
     HRESULT GetGripperMetrics(_Out_ int *pnDiameter, _Out_ int *pnOffsetBelowLine) override;
 
     _Check_return_ HRESULT UpdateGripperColors();
+    _Check_return_ HRESULT UpdateSystemColors();
 
 private:
     // Weak reference to container to avoid circular dependency
@@ -166,6 +167,10 @@ private:
     HWND m_timerWindow;
 
     XUINT32 m_refCount;
+
+    bool m_systemColorsInitialized = false;
+    COLORREF m_windowColor = 0;
+    COLORREF m_hotlightColor = 0;
 
     // Mutex used to register timer window class.
     static HANDLE s_mutex;

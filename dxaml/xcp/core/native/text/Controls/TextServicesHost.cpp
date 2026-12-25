@@ -8,6 +8,7 @@
 #include "GripperPopup.h"
 #include <CColor.h>
 #include <XamlOneCoreTransforms.h>
+#include <theming/inc/FrameworkTheming.h>
 
 HANDLE TextServicesHost::s_mutex = 0;
 
@@ -546,9 +547,107 @@ HRESULT TextServicesHost::TxGetParaFormat(_Outptr_ const PARAFORMAT **ppParaForm
 //      ITextHost override.
 //
 //---------------------------------------------------------------------------
+namespace
+{
+    bool TryGetOpaqueBrushColor(CDependencyObject* resource, COLORREF& color)
+    {
+        if (resource && resource->GetTypeIndex() == KnownTypeIndex::SolidColorBrush)
+        {
+            auto brush = static_cast<CSolidColorBrush*>(resource);
+            if ((brush->m_rgb >> 24) == 0xff && brush->GetOpacity() == 1.0f)
+            {
+                color = RGB((brush->m_rgb >> 16) & 0xff, (brush->m_rgb >> 8) & 0xff, brush->m_rgb & 0xff);
+                return true;
+            }
+        }
+        return false;
+    }
+}
+
+// Resolve outside TxGetSysColor: resource lookup can call back into XAML. The
+// callback itself must only read the palette, including during invalidation.
+_Check_return_ HRESULT TextServicesHost::UpdateSystemColors()
+{
+    if (m_pTextBox->GetTypeIndex() != KnownTypeIndex::RichEditBox)
+    {
+        return S_OK;
+    }
+
+    COLORREF windowColor = GetSysColor(COLOR_WINDOW);
+    COLORREF hotlightColor = GetSysColor(COLOR_HOTLIGHT);
+    auto core = m_pTextBox->GetContext();
+    if (!core->GetFrameworkTheming()->HasHighContrastTheme())
+    {
+        const auto theme = m_pTextBox->GetTheme();
+        xref_ptr<CDependencyObject> resource;
+        CValue background;
+        if (SUCCEEDED(m_pTextBox->GetValueByIndex(KnownPropertyIndex::Control_Background, &background)))
+        {
+            auto brush = background.AsObject();
+            if (!TryGetOpaqueBrushColor(brush, windowColor) &&
+                (!brush || brush->GetTypeIndex() == KnownTypeIndex::SolidColorBrush))
+            {
+                // A translucent/default fill has no single composited color.
+                // Supply the themed surface semantic, not its unassociated RGB.
+                // Non-solid application backgrounds retain the Win32 fallback.
+                if (FAILED(core->LookupThemeResource(theme, XSTRING_PTR_EPHEMERAL(L"SolidBackgroundFillColorBaseBrush"), resource.ReleaseAndGetAddressOf())) ||
+                    !TryGetOpaqueBrushColor(resource.get(), windowColor))
+                {
+                    // The core theme dictionary also supports hosts that do
+                    // not load the modern controls brush resources.
+                    resource.reset();
+                    if (SUCCEEDED(core->LookupThemeResource(theme, XSTRING_PTR_EPHEMERAL(L"SystemControlBackgroundAltHighBrush"), resource.ReleaseAndGetAddressOf())))
+                    {
+                        TryGetOpaqueBrushColor(resource.get(), windowColor);
+                    }
+                }
+            }
+        }
+
+        resource.reset();
+        if (FAILED(core->LookupThemeResource(theme, XSTRING_PTR_EPHEMERAL(L"HyperlinkForeground"), resource.ReleaseAndGetAddressOf())) ||
+            !TryGetOpaqueBrushColor(resource.get(), hotlightColor))
+        {
+            resource.reset();
+            if (SUCCEEDED(core->LookupThemeResource(theme, XSTRING_PTR_EPHEMERAL(L"SystemControlHyperlinkTextBrush"), resource.ReleaseAndGetAddressOf())))
+            {
+                TryGetOpaqueBrushColor(resource.get(), hotlightColor);
+            }
+        }
+    }
+
+    if (!m_systemColorsInitialized || m_windowColor != windowColor || m_hotlightColor != hotlightColor)
+    {
+        // Publish before notifying: WM_SYSCOLORCHANGE may synchronously query
+        // the host or invalidate the view. It must see the new palette.
+        m_systemColorsInitialized = true;
+        m_windowColor = windowColor;
+        m_hotlightColor = hotlightColor;
+        const HRESULT hr = m_pTextBox->GetTextServices()->TxSendMessage(WM_SYSCOLORCHANGE, 0, 0, nullptr);
+        if (FAILED(hr))
+        {
+            m_systemColorsInitialized = false;
+            IFC_RETURN(hr);
+        }
+    }
+    return S_OK;
+}
+
 COLORREF TextServicesHost::TxGetSysColor(_In_ INT index)
 {
     COLORREF sysColor = GetSysColor(index);
+
+    if (m_systemColorsInitialized && !m_pTextBox->GetContext()->GetFrameworkTheming()->HasHighContrastTheme())
+    {
+        if (index == COLOR_WINDOW)
+        {
+            return m_windowColor;
+        }
+        if (index == COLOR_HOTLIGHT)
+        {
+            return m_hotlightColor;
+        }
+    }
 
     if (!UseHighContrastSelection(m_pTextBox->GetContext()))
     {

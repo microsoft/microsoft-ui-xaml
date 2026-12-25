@@ -23,6 +23,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_SETUP(TestSetup)
             TEST_METHOD_CLEANUP(TestCleanup)
 
+            BEGIN_TEST_METHOD(VerifyHyperlinkSystemColors)
+                TEST_METHOD_PROPERTY(L"Description", L"RichEditBox renders light protected links against its themed or opaque custom surface without changing authored colors, including theme and brush transitions.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(DocumentDraw)
                 TEST_METHOD_PROPERTY(L"Description", L"Testing TOM (Text Object Model API exposed through Windows.UI.Text namesapce by RichEdit) API to include drawing bitmap and lines through RichEditBox's Document property.")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")

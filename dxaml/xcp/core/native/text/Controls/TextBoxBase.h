@@ -114,6 +114,7 @@ public:
     _Check_return_ HRESULT BringLastVisibleRectIntoView(bool scrollTextBoxIntoView);
     _Check_return_ HRESULT RaisePendingBringLastVisibleRectIntoView(_In_ bool forceIntoView, _In_ bool focusChanged);
     CTextBoxView *GetView() const;
+    _Check_return_ HRESULT UpdateTextServicesSystemColors();
 
     virtual DirectUI::TextWrapping GetTextWrapping() const;
     virtual _Check_return_ HRESULT GetAlignment(_Out_ DirectUI::TextAlignment *pAlignment);
@@ -143,6 +144,7 @@ public:
 
     void InvalidateView();
     void InvalidateViewAndForceRedraw();
+    void OnContentDirty() override;
 
     _Check_return_ HRESULT GetBaselineOffset(_Out_ XFLOAT *pBaselineOffset); // TODO: not referenced, remove or update Text_GetBaselineOffset.
 
