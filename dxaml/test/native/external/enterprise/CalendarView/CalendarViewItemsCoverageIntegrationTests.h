@@ -45,7 +45,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyDayItemCanBeChangedAfterItsCalendarIsGone)
-            TEST_METHOD_PROPERTY(L"Description", L"A day item that an app keeps after its CalendarView was released can still be blacked out.")
+            TEST_METHOD_PROPERTY(L"Description", L"A day item that an app keeps after its CalendarView was released can still be blacked out, and has no GridItem pattern.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyPendingPhaseWorkIsDiscardedOnXamlShutdown)

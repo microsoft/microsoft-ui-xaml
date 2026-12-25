@@ -848,6 +848,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 dayItem->IsBlackout = true;
                 VERIFY_IS_TRUE(dayItem->IsBlackout);
+
+                LOG_OUTPUT(L"Without a calendar, the item has no place in a grid.");
+                auto dayPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(dayItem);
+                VERIFY_IS_NULL(dayPeer->GetPattern(xaml_automation_peers::PatternInterface::GridItem));
                 dayItem = nullptr;
             }
         });
