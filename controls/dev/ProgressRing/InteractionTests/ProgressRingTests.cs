@@ -7,7 +7,6 @@ using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra;
 using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Threading;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -231,8 +230,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
-        // Scenario: a UIA client, like a screen reader, listens for RangeValue.Value while the test page changes the value and
-        //           the Maximum of an active determinate ring, then the value of an indeterminate and of an inactive ring.
+        // Scenario: a UIA client, like a screen reader, listens for RangeValue.Value while the test page changes the value,
+        //           the Minimum and the Maximum of an active determinate ring, then the value of an indeterminate and of an
+        //           inactive ring.
         // Expected: the client hears each new value of the active determinate ring once, after coercion, and nothing else.
         // A failure means: a screen reader can't tell how far the ring is, or tells values that nobody sees.
         [TestMethod]
@@ -246,6 +246,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 RangeValueSpinner progressRing = FindElement.ByName<RangeValueSpinner>("TestProgressRing");
                 Edit valueInput = FindElement.ByName<Edit>("ValueInput");
+                Edit minimumInput = FindElement.ByName<Edit>("MinimumInput");
                 Edit maximumInput = FindElement.ByName<Edit>("MaximumInput");
                 Button updateValueButton = FindElement.ByName<Button>("UpdateValueButton");
                 Button updateMinMaxButton = FindElement.ByName<Button>("UpdateMinMaxButton");
@@ -256,51 +257,44 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     updateValueButton.InvokeAndWait();
                 }
 
+                // The page sets the Maximum first, then the Minimum.
+                void SetRingRange(string minimum, string maximum)
+                {
+                    minimumInput.SetValue(minimum);
+                    maximumInput.SetValue(maximum);
+                    updateMinMaxButton.InvokeAndWait();
+                }
+
                 // The events arrive on a UI Automation thread.
                 var heardValues = new ConcurrentQueue<double>();
-                double awaitedValue = 0;
 
                 using (var waiter = new PropertyChangedEventWaiter(progressRing, Scope.Element, UIProperty.Get("RangeValue.Value")))
                 {
-                    // Every event is kept, but only the value of the current step ends the wait, so a late event can't.
+                    // Every event is kept. Only the last value of the test ends the wait, because the waiter stops listening then.
                     waiter.AddFilter(args =>
                     {
                         double newValue = Convert.ToDouble(((AutomationPropertyChangedEventArgs)args.EventArgs).NewValue);
                         heardValues.Enqueue(newValue);
-                        return newValue == Volatile.Read(ref awaitedValue);
+                        return newValue == 10;
                     });
 
-                    // The waiter stops listening when a wait ends, so the steps that have to stay silent also come after this.
-                    void ListenFor(double value)
-                    {
-                        Volatile.Write(ref awaitedValue, value);
-                        waiter.Reset();
-                    }
-
-                    // Nothing is checked here. The comparison at the end shows everything that was heard.
-                    void WaitForValue()
-                    {
-                        waiter.TryWait(TimeSpan.FromSeconds(5));
-                    }
-
-                    ListenFor(40);
                     SetRingValue("40");
-                    WaitForValue();
 
-                    Log.Comment("150 is coerced to 100.");
-                    ListenFor(100);
+                    Log.Comment("Minimum 45 raises the value to 45.");
+                    SetRingRange("45", "100");
+
+                    Log.Comment("150 is coerced to 100. Setting it again doesn't change the value.");
                     SetRingValue("150");
-                    WaitForValue();
-
-                    Log.Comment("Setting 150 again doesn't change the value. Maximum 50 lowers it to 50.");
-                    ListenFor(50);
                     SetRingValue("150");
-                    maximumInput.SetValue("50");
-                    updateMinMaxButton.InvokeAndWait();
-                    WaitForValue();
 
-                    Log.Comment("An indeterminate ring has no value to tell, and an inactive ring is hidden from screen readers.");
-                    ListenFor(10);
+                    Log.Comment("Maximum 50 lowers the value to 50.");
+                    SetRingRange("45", "50");
+
+                    Log.Comment("Minimum 60 raises the Maximum and the value to 60, which is still one change of the value.");
+                    SetRingRange("60", "50");
+
+                    Log.Comment("Minimum 0 leaves the value alone. An indeterminate ring has no value to tell, and an inactive ring is hidden from screen readers.");
+                    SetRingRange("0", "60");
                     isIndeterminateCheckBox.ToggleAndWait();
                     SetRingValue("20");
                     isIndeterminateCheckBox.ToggleAndWait();
@@ -308,10 +302,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     SetRingValue("30");
                     isActiveCheckBox.ToggleAndWait();
                     SetRingValue("10");
-                    WaitForValue();
+
+                    // Nothing is checked here. The comparison below shows everything that was heard.
+                    waiter.TryWait(TimeSpan.FromSeconds(5));
                 }
 
-                Verify.AreEqual("40, 100, 50, 10", string.Join(", ", heardValues), "The values that a listening UIA client hears");
+                Verify.AreEqual("40, 45, 100, 50, 60, 10", string.Join(", ", heardValues), "The values that a listening UIA client hears");
             }
         }
 
