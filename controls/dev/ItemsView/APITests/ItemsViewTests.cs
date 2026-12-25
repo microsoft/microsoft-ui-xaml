@@ -28,7 +28,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public class ItemsViewTests : ApiTestBase
     {
-        private const int c_MaxWaitDuration = 5000;
+        // Only a limit for a hang. On the CI machines a log write of PrivateLoggingHelper can block the UI thread for more than
+        // 5 seconds in the middle of a layout, and the event that the test waits for is raised after that.
+        private const int c_MaxWaitDuration = 30000;
 
         private const double c_defaultUIItemsViewWidth = 200.0;
         private const double c_defaultUIItemsViewHeight = 400.0;
@@ -2622,12 +2624,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 IdleSynchronizer.Wait();
 
+                if (useTemporaryAspectRatio)
+                {
+                    // Not on the UI thread, because that is the thread that raises the event.
+                    WaitForEvent("Waiting for ItemsInfoRequested event", linedFlowLayoutItemsInfoRequestedEvent);
+                }
+
                 RunOnUIThread.Execute(() =>
                 {
                     if (useTemporaryAspectRatio)
                     {
-                        WaitForEvent("Waiting for ItemsInfoRequested event", linedFlowLayoutItemsInfoRequestedEvent);
-
                         Log.Comment($"ItemsInfoRequested event count={itemsInfoRequestedCount}");
                         if (useExtraInfo)
                         {
