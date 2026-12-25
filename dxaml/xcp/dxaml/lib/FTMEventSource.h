@@ -399,6 +399,17 @@ public:
         }
     }
 
+    bool HasHandlers()
+    {
+        if (!m_fInitialized)
+        {
+            return false;
+        }
+
+        Lock lock(m_csAddRemove);
+        return m_handlerState && m_handlerState->m_pHandlers && m_handlerState->m_pHandlers->GetSize() > 0;
+    }
+
 private:
     struct HandlerState final : CXcpObjectBase<>
     {

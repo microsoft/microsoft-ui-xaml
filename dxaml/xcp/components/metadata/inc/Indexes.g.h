@@ -4220,6 +4220,7 @@ enum class KnownEventIndex: UINT16
     VisualStateGroup_CurrentStateChanging,
     Window_Activated,
     Window_Closed,
+    Window_Closing,
     Window_SizeChanged,
     Window_VisibilityChanged,
     XamlRoot_Changed,

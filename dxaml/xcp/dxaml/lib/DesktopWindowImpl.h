@@ -42,6 +42,10 @@ namespace DirectUI
         IFACEMETHOD(remove_Activated)(EventRegistrationToken tToken) override;
         IFACEMETHOD(add_Closed)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
         IFACEMETHOD(remove_Closed)(EventRegistrationToken tToken) override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        IFACEMETHOD(add_Closing)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowClosingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
+        IFACEMETHOD(remove_Closing)(EventRegistrationToken tToken) override;
+#endif
         IFACEMETHOD(add_SizeChanged)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowSizeChangedEventArgs*> * pValue, _Out_ EventRegistrationToken* ptToken) override;
         IFACEMETHOD(remove_SizeChanged)(EventRegistrationToken tToken) override;
         IFACEMETHOD(add_VisibilityChanged)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowVisibilityChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
@@ -343,6 +347,9 @@ namespace DirectUI
         CFTMEventSource<wf::ITypedEventHandler<IInspectable*, xaml::WindowSizeChangedEventArgs*>, xaml::IWindow, xaml::IWindowSizeChangedEventArgs> m_sizeChangedEventSource;
         CFTMEventSource<wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>, xaml::IWindow, xaml::IWindowActivatedEventArgs> m_activatedEventSource;
         CFTMEventSource<wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>, xaml::IWindow, xaml::IWindowEventArgs> m_closedEventSource;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        CFTMEventSource<wf::ITypedEventHandler<IInspectable*, xaml::WindowClosingEventArgs*>, xaml::IWindow, xaml::IWindowClosingEventArgs> m_closingEventSource;
+#endif
         CFTMEventSource<wf::ITypedEventHandler<IInspectable*, xaml::WindowVisibilityChangedEventArgs*>, xaml::IWindow, xaml::IWindowVisibilityChangedEventArgs> m_visibilityChangedEventSource;
 
         // ------------------------------------

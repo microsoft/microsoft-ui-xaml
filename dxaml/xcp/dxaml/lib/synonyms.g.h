@@ -117,6 +117,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::IWindowFeature_ExperimentalApi IWindowFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::IWindowActivatedEventArgs IWindowActivatedEventArgs;
     typedef ABI::Microsoft::UI::Xaml::IWindowChrome IWindowChrome;
+    typedef ABI::Microsoft::UI::Xaml::IWindowClosingEventArgs IWindowClosingEventArgs;
     typedef ABI::Microsoft::UI::Xaml::IWindowCreatedEventArgs IWindowCreatedEventArgs;
     typedef ABI::Microsoft::UI::Xaml::IWindowEventArgs IWindowEventArgs;
     typedef ABI::Microsoft::UI::Xaml::IWindowSizeChangedEventArgs IWindowSizeChangedEventArgs;

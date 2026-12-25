@@ -523,6 +523,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Window size constraint setters constrain maximized windows without restoring them, and do not resize minimized windows.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        // Window.Closing tests
+        BEGIN_TEST_METHOD(WindowClosingProgrammaticCloseRaisesClosingBeforeClosed)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that programmatic Window.Close raises Closing (default Cancel=false) before Closed and closes the window.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowClosingCancelPreventsCloseAndAllowsSubsequentClose)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that setting WindowClosingEventArgs.Cancel=true prevents close, suppresses Closed, keeps the window alive, and allows a subsequent Close.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowClosingWmCloseTriggersCancelableAndNonCanceledClose)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that WM_CLOSE triggers Window.Closing for both canceled and non-canceled close paths.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowClosingAppWindowClosingInteractionOnWmClose)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates AppWindow.Closing cancellation suppresses Window.Closing/Closed, and non-canceled WM_CLOSE fires AppWindow.Closing -> Window.Closing -> Window.Closed.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowClosingMultipleSubscribersShareArgsAndUnsubscribe)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates multiple Window.Closing subscribers share the same WindowClosingEventArgs and unsubscribing stops delivery.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowClosingReentrantCloseIsSafeNoOp)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates re-entrant Window.Close inside a Window.Closing handler does not recurse or fire Closed prematurely.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowClosingClosedHandledBackwardsCompatibility)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.Closed Handled=true still cancels close both with and without Window.Closing subscribers.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
 #endif // MUX_PRERELEASE
 
         BEGIN_TEST_METHOD(ContentSetInMarkupIsReleasedWhenCleared)

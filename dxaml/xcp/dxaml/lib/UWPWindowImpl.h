@@ -40,6 +40,10 @@ namespace DirectUI
         IFACEMETHOD(remove_Activated)(EventRegistrationToken tToken) override;
         IFACEMETHOD(add_Closed)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
         IFACEMETHOD(remove_Closed)(EventRegistrationToken tToken) override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        IFACEMETHOD(add_Closing)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowClosingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
+        IFACEMETHOD(remove_Closing)(EventRegistrationToken tToken) override;
+#endif
         IFACEMETHOD(add_SizeChanged)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowSizeChangedEventArgs*> * pValue, _Out_ EventRegistrationToken* ptToken) override;
         IFACEMETHOD(remove_SizeChanged)(EventRegistrationToken tToken) override;
         IFACEMETHOD(add_VisibilityChanged)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowVisibilityChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;

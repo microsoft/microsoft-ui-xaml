@@ -112,6 +112,7 @@ using namespace DirectUI;
 #include "Window.g.cpp"
 #include "WindowActivatedEventArgs.g.cpp"
 #include "WindowChrome.g.cpp"
+#include "WindowClosingEventArgs.g.cpp"
 #include "WindowCreatedEventArgs.g.cpp"
 #include "WindowEventArgs.g.cpp"
 #include "WindowSizeChangedEventArgs.g.cpp"

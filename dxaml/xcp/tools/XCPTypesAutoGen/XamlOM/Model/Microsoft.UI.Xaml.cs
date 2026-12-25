@@ -2783,6 +2783,18 @@ namespace Microsoft.UI.Xaml
 
     [FrameworkTypePattern]
     [DXamlIdlGroup("coretypes2")]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [Guids(ClassGuid = "e9f1541a-c4fa-4bae-9fe8-80d2158737b8")]
+    public sealed class WindowClosingEventArgs
+    {
+        [TypeTable(IsExcludedFromDXaml = true)]
+        public bool Cancel { get; set; }
+
+        internal WindowClosingEventArgs() { }
+    }
+
+    [FrameworkTypePattern]
+    [DXamlIdlGroup("coretypes2")]
     [Guids(ClassGuid = "b9796474-209f-4799-b9b1-f3a1ae5e8f57")]
     public sealed class WindowActivatedEventArgs
     {
@@ -3502,6 +3514,11 @@ namespace Microsoft.UI.Xaml
         [CodeGen(CodeGenLevel.Idl)]
         [TypeTable(IsExcludedFromDXaml = true)]
         public event Windows.Foundation.TypedEventHandler<Object, WindowEventArgs> Closed;
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.Idl)]
+        [TypeTable(IsExcludedFromDXaml = true)]
+        public event Windows.Foundation.TypedEventHandler<Object, Microsoft.UI.Xaml.WindowClosingEventArgs> Closing;
 
         [CodeGen(CodeGenLevel.Idl)]
         [TypeTable(IsExcludedFromDXaml = true)]

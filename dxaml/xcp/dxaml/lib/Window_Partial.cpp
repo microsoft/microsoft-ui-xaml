@@ -230,6 +230,44 @@ IFACEMETHODIMP Window::remove_Closed(EventRegistrationToken token)
     return S_OK;
 }
 
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT STDMETHODCALLTYPE WindowGenerated::add_Closing(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowClosingEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
+{
+    IFC_RETURN(static_cast<Window*>(this)->add_ClosingImpl(pHandler, pToken));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT STDMETHODCALLTYPE WindowGenerated::remove_Closing(EventRegistrationToken token)
+{
+    IFC_RETURN(static_cast<Window*>(this)->remove_ClosingImpl(token));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::add_ClosingImpl(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowClosingEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
+    IFC_RETURN(m_spWindowImpl->add_Closing(pHandler, pToken));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::remove_ClosingImpl(EventRegistrationToken token)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
+    IFC_RETURN(m_spWindowImpl->remove_Closing(token));
+
+    return S_OK;
+}
+#endif
+
 IFACEMETHODIMP Window::add_SizeChanged(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowSizeChangedEventArgs*> * pHandler, _Out_ EventRegistrationToken* pToken)
 {
     IFC_RETURN(m_spWindowImpl->add_SizeChanged(pHandler, pToken));
