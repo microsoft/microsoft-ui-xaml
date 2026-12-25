@@ -512,7 +512,8 @@ _In_ BOOLEAN isOpen)
     BOOLEAN isOpened = FALSE;
     BOOLEAN focusUpdated = FALSE;
 
-    IFC_RETURN(m_tpPopup->get_IsOpen(&isOpened))
+    // There is no popup before the sub menu opens for the first time. get_IsOpen reports that as closed.
+    IFC_RETURN(get_IsOpen(&isOpened));
 
 #ifdef MFSI_DEBUG
     IGNOREHR(gps->DebugTrace(XCP_TRACE_OUTPUT_MSG /*traceType*/, L"MFSI[0x%p]: SetIsOpen isOpen=%d, isOpened=%d.", this, isOpen, isOpened));
