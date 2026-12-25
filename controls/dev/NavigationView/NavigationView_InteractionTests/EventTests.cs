@@ -38,7 +38,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
         public void NavigationViewItemRemovedDuringPenPressCancelsInteraction()
         {
             using var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Drag Test" });
-            using var pen = new SyntheticPen(waitForApp: true);
+            using var pen = new SyntheticPen();
             var start = FindElement.ById("DragItem").GetClickablePoint();
             pen.Press(start);
             Verify.AreEqual("Pen", new TextBlock(FindElement.ById("LastPointerDevice")).GetText());
@@ -66,7 +66,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
             {
                 using var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Drag Test" });
                 if (top) { new CheckBox(FindElement.ById("TopMode")).Check(); }
-                using var pen = new SyntheticPen(waitForApp: true);
+                using var pen = new SyntheticPen();
                 var start = FindElement.ById("DragItem").GetClickablePoint();
                 pen.Hover(start);
                 pen.Press(start);
@@ -92,7 +92,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
         public void NavigationViewItemPenDisableDuringPressCanRestart()
         {
             using var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Drag Test" });
-            using var pen = new SyntheticPen(waitForApp: true);
+            using var pen = new SyntheticPen();
             var start = FindElement.ById("DragItem").GetClickablePoint();
             pen.Hover(start);
             pen.Press(start);
@@ -558,7 +558,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
         {
             using var inputController = InputController.Activate(PointerInputType.Mouse);
             using var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Drag Test" });
-            using var pen = new SyntheticPen(waitForApp: true);
+            using var pen = new SyntheticPen();
             var mouse = PointerInput.Current;
             var start = FindElement.ById("DragItem").GetClickablePoint();
             mouse.Move(start);
@@ -598,7 +598,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
         {
             using var inputController = InputController.Activate(PointerInputType.Mouse);
             using var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Drag Test" });
-            using var pen = new SyntheticPen(waitForApp: true);
+            using var pen = new SyntheticPen();
             var mouse = PointerInput.Current;
             var start = FindElement.ById("DragItem").GetClickablePoint();
             new CheckBox(FindElement.ById("DisableOnCaptureLost")).Check();
@@ -684,19 +684,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
                 Verify.AreEqual(selectionChangedCountTextBlock.GetText(), "1");
 
                 Log.Comment("Invoke MusicItem.");
-                // The item's bounding rectangle includes its selection indicator, which animates after the first click. Click
-                // the point the item has now, so that the second click doesn't depend on how far the animation is.
-                System.Drawing.Point item1 = FindElement.ByName("Music").GetClickablePoint();
-                InputHelper.LeftClick(item1);
-                Wait.ForText(itemInvokedCountTextBlock, text => text == "1", "the first ItemInvoked event");
+                UIObject item1 = FindElement.ByName("Music");
+                item1.Click();
+                Wait.ForIdle();
 
                 Log.Comment("Verify event counts.");
                 Verify.AreEqual(itemInvokedCountTextBlock.GetText(), "1");
                 Verify.AreEqual(selectionChangedCountTextBlock.GetText(), "2");
 
                 Log.Comment("Invoke selected item (MusicItem).");
-                InputHelper.LeftClick(item1);
-                Wait.ForText(itemInvokedCountTextBlock, text => text == "2", "the second ItemInvoked event");
+                item1.Click();
+                Wait.ForIdle();
                 Verify.AreEqual(itemInvokedCountTextBlock.GetText(), "2");
                 Verify.AreEqual(selectionChangedCountTextBlock.GetText(), "2");
 

@@ -371,21 +371,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
         {
             using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Test" }))
             {
-                // The item's bounding rectangle includes its selection indicator, which animates after the first click. Click
-                // the point the item has now, so that the second click doesn't depend on how far the animation is.
-                System.Drawing.Point invokedItem = FindElement.ByName("Music").GetClickablePoint();
+                var invokedItem = FindElement.ByName("Music");
+
+                invokedItem.Click();
+
+                Wait.ForIdle();
+
                 var result = new TextBlock(FindElement.ByName("InvokedItemState"));
-
-                InputHelper.LeftClick(invokedItem);
-                Wait.ForText(result, text => text == "ItemWasSelectedInItemInvoked", "the first ItemInvoked event");
-
                 Log.Comment("Verify item is selected when Invoked event got raised");
                 Verify.AreEqual("ItemWasSelectedInItemInvoked", result.GetText());
 
-                InputHelper.LeftClick(invokedItem);
-                Wait.ForText(result, text => text == "ItemWasInvokedSecomdTimeWithCorrectSelection", "the second ItemInvoked event");
+                invokedItem.Click();
+
+                Wait.ForIdle();
 
                 Log.Comment("Verify item invoked was raised despite item already selected");
+                result = new TextBlock(FindElement.ByName("InvokedItemState"));
                 Verify.AreEqual("ItemWasInvokedSecomdTimeWithCorrectSelection", result.GetText());
             }
         }
