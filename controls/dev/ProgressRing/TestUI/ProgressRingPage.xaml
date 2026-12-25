@@ -82,6 +82,10 @@
                         IsActive="{x:Bind ShowIsActiveCheckBox.IsChecked, Converter={StaticResource NullableBooleanToBooleanConverter}, Mode=OneWay}"
                         IsIndeterminate="{x:Bind ShowIsIndeterminateCheckBox.IsChecked, Converter={StaticResource NullableBooleanToBooleanConverter}, Mode=OneWay}"
                 />
+                    <local:ProgressRingWithCustomPeer
+                        AutomationProperties.Name="TestProgressRingWithCustomPeer"
+                        IsIndeterminate="{x:Bind ShowIsIndeterminateCheckBox.IsChecked, Converter={StaticResource NullableBooleanToBooleanConverter}, Mode=OneWay}"
+                        Value="{x:Bind TestProgressRing.Value, Mode=OneWay}"/>
                 </StackPanel>
             </Grid>
             

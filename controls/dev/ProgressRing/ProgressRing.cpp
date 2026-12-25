@@ -349,18 +349,24 @@ void ProgressRing::UpdateLottieProgress()
 
 void ProgressRing::RaiseValuePropertyChangedEvent(double oldValue)
 {
-    const double newValue = Value();
-    const bool valueChanged = newValue != oldValue && !(std::isnan(newValue) && std::isnan(oldValue));
-
     // An indeterminate ring has no value to tell, and an inactive one is hidden from screen readers, see UpdateStates.
-    if (valueChanged && !IsIndeterminate() && IsActive() && winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
+    const auto hasNewValue = [this, oldValue]()
     {
-        if (const auto peer = winrt::FrameworkElementAutomationPeer::FromElement(*this).try_as<winrt::ProgressRingAutomationPeer>())
+        const double value = Value();
+        return value != oldValue && !(std::isnan(value) && std::isnan(oldValue)) && !IsIndeterminate() && IsActive();
+    };
+
+    if (hasNewValue() && winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
+    {
+        // The peer can be one of the app's own that hides the value. UI Automation can deliver the event anyway, so ask first.
+        // Creating and asking the peer can run code of the app that changes the ring, so look at the ring again after that.
+        const auto peer = winrt::FrameworkElementAutomationPeer::FromElement(*this);
+        if (peer && peer.GetPattern(winrt::PatternInterface::RangeValue) && hasNewValue())
         {
             peer.RaisePropertyChangedEvent(
                 winrt::RangeValuePatternIdentifiers::ValueProperty(),
                 box_value(oldValue),
-                box_value(newValue));
+                box_value(Value()));
         }
     }
 }

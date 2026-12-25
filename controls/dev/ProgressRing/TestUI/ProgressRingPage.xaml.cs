@@ -3,6 +3,8 @@
 
 using System;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
@@ -82,6 +84,53 @@ namespace MUXControlsTestApp
             {
                 TestProgressRing.Value += 1;
             }
+        }
+    }
+
+    // An app's own ring. Its automation peer isn't a ProgressRingAutomationPeer.
+    public sealed partial class ProgressRingWithCustomPeer : ProgressRing
+    {
+        protected override AutomationPeer OnCreateAutomationPeer()
+        {
+            return new CustomProgressRingAutomationPeer(this);
+        }
+    }
+
+    // Offers the value only up to 50, and also while the ring is indeterminate. Asking it for the pattern turns 45 into 48.
+    public sealed partial class CustomProgressRingAutomationPeer : FrameworkElementAutomationPeer, IRangeValueProvider
+    {
+        private readonly ProgressRingWithCustomPeer _owner;
+
+        public CustomProgressRingAutomationPeer(ProgressRingWithCustomPeer owner) : base(owner)
+        {
+            _owner = owner;
+        }
+
+        public bool IsReadOnly => true;
+        public double Minimum => _owner.Minimum;
+        public double Maximum => _owner.Maximum;
+        public double Value => _owner.Value;
+        public double SmallChange => double.NaN;
+        public double LargeChange => double.NaN;
+
+        public void SetValue(double value)
+        {
+            throw new NotSupportedException();
+        }
+
+        protected override object GetPatternCore(PatternInterface patternInterface)
+        {
+            if (patternInterface == PatternInterface.RangeValue)
+            {
+                if (_owner.Value == 45)
+                {
+                    _owner.Value = 48;
+                }
+
+                return _owner.Value <= 50 ? this : null;
+            }
+
+            return base.GetPatternCore(patternInterface);
         }
     }
 }

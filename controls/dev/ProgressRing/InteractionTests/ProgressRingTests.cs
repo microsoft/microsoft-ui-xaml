@@ -265,19 +265,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     updateMinMaxButton.InvokeAndWait();
                 }
 
-                // The events arrive on a UI Automation thread.
                 var heardValues = new ConcurrentQueue<double>();
 
-                using (var waiter = new PropertyChangedEventWaiter(progressRing, Scope.Element, UIProperty.Get("RangeValue.Value")))
+                using (var waiter = ListenForValues(progressRing, heardValues, lastValue: 10))
                 {
-                    // Every event is kept. Only the last value of the test ends the wait, because the waiter stops listening then.
-                    waiter.AddFilter(args =>
-                    {
-                        double newValue = Convert.ToDouble(((AutomationPropertyChangedEventArgs)args.EventArgs).NewValue);
-                        heardValues.Enqueue(newValue);
-                        return newValue == 10;
-                    });
-
                     SetRingValue("40");
 
                     Log.Comment("Minimum 45 raises the value to 45.");
@@ -309,6 +300,69 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 Verify.AreEqual("40, 45, 100, 50, 60, 10", string.Join(", ", heardValues), "The values that a listening UIA client hears");
             }
+        }
+
+        // Scenario: a UIA client listens for RangeValue.Value on an app's own ring, whose automation peer isn't a
+        //           ProgressRingAutomationPeer. That peer offers the value only up to 50, and also while the ring is
+        //           indeterminate. When it is asked at 45, it sets the value to 48. On the test page this ring takes its
+        //           value from TestProgressRing.
+        // Expected: the client hears the values up to 50 of the determinate ring, as they are after the peer was asked,
+        //           and nothing else.
+        // A failure means: the ring of an app is silent for a screen reader, or tells a value that is hidden on purpose.
+        [TestMethod]
+        public void ValueChangesReachUiaClientsWithCustomPeer()
+        {
+            using (var setup = new TestSetupHelper("ProgressRing Tests"))
+            {
+                UIObject progressRing = FindElement.ByName("TestProgressRingWithCustomPeer");
+                ToggleButton isIndeterminateCheckBox = FindElement.ByName<ToggleButton>("ShowIsIndeterminateCheckBox");
+                Edit valueInput = FindElement.ByName<Edit>("ValueInput");
+                Button updateValueButton = FindElement.ByName<Button>("UpdateValueButton");
+
+                void SetRingValue(string value)
+                {
+                    valueInput.SetValue(value);
+                    updateValueButton.InvokeAndWait();
+                }
+
+                var heardValues = new ConcurrentQueue<double>();
+
+                using (var waiter = ListenForValues(progressRing, heardValues, lastValue: 50))
+                {
+                    Log.Comment("The peer offers 20, but the ring is still indeterminate.");
+                    SetRingValue("20");
+
+                    isIndeterminateCheckBox.ToggleAndWait();
+                    SetRingValue("40");
+
+                    Log.Comment("The peer changes 45 to 48.");
+                    SetRingValue("45");
+
+                    Log.Comment("The peer hides 60.");
+                    SetRingValue("60");
+
+                    SetRingValue("50");
+
+                    // Nothing is checked here. The comparison below shows everything that was heard.
+                    waiter.TryWait(TimeSpan.FromSeconds(5));
+                }
+
+                Verify.AreEqual("40, 48, 50", string.Join(", ", heardValues), "The values that a listening UIA client hears");
+            }
+        }
+
+        // Keeps the value of every event in heardValues. The events arrive on a UI Automation thread.
+        // Only the last value of a test ends the wait, because the waiter stops listening then.
+        private static PropertyChangedEventWaiter ListenForValues(UIObject progressRing, ConcurrentQueue<double> heardValues, double lastValue)
+        {
+            var waiter = new PropertyChangedEventWaiter(progressRing, Scope.Element, UIProperty.Get("RangeValue.Value"));
+            waiter.AddFilter(args =>
+            {
+                double newValue = Convert.ToDouble(((AutomationPropertyChangedEventArgs)args.EventArgs).NewValue);
+                heardValues.Enqueue(newValue);
+                return newValue == lastValue;
+            });
+            return waiter;
         }
 
         // Scenario: make the ring determinate, then through the test page inputs set Minimum/Maximum to 10/15, then
