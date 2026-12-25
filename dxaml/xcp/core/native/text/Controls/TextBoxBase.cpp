@@ -2493,7 +2493,74 @@ _Check_return_ HRESULT CTextBoxBase::OnKeyDown(_In_ CEventArgs* pEventArgs)
             }
             else
             {
+                wrl::ComPtr<ITextSelection2> selection;
+                LONG selectionStart = 0;
+                LONG selectionEnd = 0;
+                LONG selectionFlags = 0;
+                XRECTF caretRectBefore{};
+                double horizontalOffsetBefore = 0;
+                double verticalOffsetBefore = 0;
+                xref_ptr<CTextBoxView> view;
+                XUINT32 modifierKeys = 0;
+
+                if (pKeyEventArgs->m_platformKeyCode == wsy::VirtualKey::VirtualKey_Down
+                    && pKeyEventArgs->m_originalKeyCode == wsy::VirtualKey::VirtualKey_Down
+                    && GetTypeIndex() == KnownTypeIndex::TextBox
+                    && !AcceptsReturn()
+                    && GetTextWrapping() == DirectUI::TextWrapping::NoWrap
+                    && !IsEmpty()
+                    && !m_compositionInProgress
+                    && SUCCEEDED(gps->GetKeyboardModifiersState(&modifierKeys))
+                    && modifierKeys == 0
+                    && SUCCEEDED(GetSelection(&selection))
+                    && SUCCEEDED(selection->GetStart(&selectionStart))
+                    && SUCCEEDED(selection->GetEnd(&selectionEnd))
+                    && SUCCEEDED(selection->GetFlags(&selectionFlags))
+                    && selectionStart == 0
+                    && selectionEnd == 0)
+                {
+                    view = GetView();
+                    if (view)
+                    {
+                        caretRectBefore = view->GetCaretRect();
+                        horizontalOffsetBefore = view->GetScrollData()->HorizontalOffset;
+                        verticalOffsetBefore = view->GetScrollData()->VerticalOffset;
+                    }
+                }
+
                 IFC_RETURN(SendKeyMessage(WM_KEYDOWN, pEventArgs));
+
+                if (view && view.get() == GetView()
+                    && pKeyEventArgs->m_bHandled
+                    && !m_compositionInProgress
+                    && !AcceptsReturn()
+                    && GetTextWrapping() == DirectUI::TextWrapping::NoWrap
+                    && !IsEmpty())
+                {
+                    LONG selectionStartAfter = 0;
+                    LONG selectionEndAfter = 0;
+                    LONG selectionFlagsAfter = 0;
+                    const XRECTF caretRectAfter = view->GetCaretRect();
+                    const auto scrollDataAfter = view->GetScrollData();
+
+                    // RichEdit can report success when Down falls back to Home at position zero.
+                    // Bubble only this no-op; preserve selection, caret and scrolling changes.
+                    if (SUCCEEDED(selection->GetStart(&selectionStartAfter))
+                        && SUCCEEDED(selection->GetEnd(&selectionEndAfter))
+                        && SUCCEEDED(selection->GetFlags(&selectionFlagsAfter))
+                        && selectionStartAfter == selectionStart
+                        && selectionEndAfter == selectionEnd
+                        && selectionFlagsAfter == selectionFlags
+                        && caretRectAfter.X == caretRectBefore.X
+                        && caretRectAfter.Y == caretRectBefore.Y
+                        && caretRectAfter.Width == caretRectBefore.Width
+                        && caretRectAfter.Height == caretRectBefore.Height
+                        && scrollDataAfter->HorizontalOffset == horizontalOffsetBefore
+                        && scrollDataAfter->VerticalOffset == verticalOffsetBefore)
+                    {
+                        pKeyEventArgs->m_bHandled = FALSE;
+                    }
+                }
             }
         }
     }

@@ -16,6 +16,7 @@ using Microsoft.UI.Xaml.Input;
 using Windows.Foundation;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI;
+using VirtualKey = Windows.System.VirtualKey;
 
 namespace Microsoft.UI.Xaml.Tests.Controls
 {
@@ -36,6 +37,189 @@ namespace Microsoft.UI.Xaml.Tests.Controls
         public void ClassCleanup()
         {
             base.CommonClassCleanup();
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Down bubbles when it leaves a single-line TextBox unchanged at the start")]
+        public void DownAtStartOfSingleLineTextBoxBubbles()
+        {
+            using var downReceived = new global::System.Threading.AutoResetEvent(false);
+            using var upReceived = new global::System.Threading.AutoResetEvent(false);
+            TextBox textBox = null;
+            int normalDown = 0;
+            int parentDown = 0;
+            int allDown = 0;
+            int keyUp = 0;
+            bool handled = true;
+            bool interceptPreview = false;
+
+            UIExecutor.Execute(() =>
+            {
+                var panel = new StackPanel();
+                textBox = new TextBox { Text = "Hello, World!", Width = 200, Height = 50 };
+                panel.Children.Add(textBox);
+                panel.Children.Add(new Button { Content = "Next focus target" });
+                textBox.KeyDown += (_, args) =>
+                {
+                    if (args.Key == VirtualKey.Down) normalDown++;
+                };
+                panel.KeyDown += (_, args) =>
+                {
+                    if (args.Key == VirtualKey.Down) parentDown++;
+                };
+                textBox.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, args) =>
+                {
+                    if (args.Key == VirtualKey.Down)
+                    {
+                        allDown++;
+                        handled = args.Handled;
+                        downReceived.Set();
+                    }
+                }), true);
+                textBox.KeyUp += (_, args) =>
+                {
+                    if (args.Key == VirtualKey.Down) keyUp++;
+                };
+                textBox.AddHandler(UIElement.KeyUpEvent, new KeyEventHandler((_, args) =>
+                {
+                    if (args.Key == VirtualKey.Down) upReceived.Set();
+                }), true);
+                textBox.PreviewKeyDown += (_, args) =>
+                {
+                    if (interceptPreview && args.Key == VirtualKey.Down) args.Handled = true;
+                };
+                TestServices.WindowHelper.WindowContent = panel;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+            FocusHelper.EnsureFocus(textBox, FocusState.Keyboard);
+
+            foreach (string preparation in new[] { "", "$d$_home#$u$_home", "$d$_left#$u$_left" })
+            {
+                UIExecutor.Execute(() => textBox.Select(preparation.Length == 0 ? 0 : 1, 0));
+                if (preparation.Length != 0) TestServices.KeyboardHelper.PressKeySequence(preparation);
+                TestServices.WindowHelper.WaitForIdle();
+
+                for (int repeat = 0; repeat < 2; repeat++)
+                {
+                    UIExecutor.Execute(() => normalDown = parentDown = allDown = keyUp = 0);
+                    TestServices.KeyboardHelper.PressKeySequence("$d$_down#$u$_down");
+                    Verify.IsTrue(downReceived.WaitOne(5000), "Handled-events-too Down was delivered");
+                    Verify.IsTrue(upReceived.WaitOne(5000), "Down KeyUp was delivered");
+                    TestServices.WindowHelper.WaitForIdle();
+                    UIExecutor.Execute(() =>
+                    {
+                        Verify.AreEqual(1, normalDown);
+                        Verify.AreEqual(1, parentDown);
+                        Verify.AreEqual(1, allDown);
+                        Verify.AreEqual(1, keyUp);
+                        Verify.IsFalse(handled);
+                        Verify.AreEqual(0, textBox.SelectionStart);
+                        Verify.AreEqual(0, textBox.SelectionLength);
+                        Verify.AreEqual(FocusState.Keyboard, textBox.FocusState);
+                    });
+                }
+            }
+
+            UIExecutor.Execute(() =>
+            {
+                interceptPreview = true;
+                normalDown = parentDown = 0;
+            });
+            TestServices.KeyboardHelper.PressKeySequence("$d$_down#$u$_down");
+            Verify.IsTrue(downReceived.WaitOne(5000), "Handled-events-too Down was delivered");
+            Verify.IsTrue(upReceived.WaitOne(5000), "Down KeyUp was delivered");
+            TestServices.WindowHelper.WaitForIdle();
+            UIExecutor.Execute(() =>
+            {
+                Verify.AreEqual(0, normalDown);
+                Verify.AreEqual(0, parentDown);
+                Verify.AreEqual(0, textBox.SelectionStart);
+                Verify.AreEqual(0, textBox.SelectionLength);
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Down preserves navigation and unhandled boundary behavior outside the single-line start case")]
+        public void DownPreservesNavigationAndBoundaryBehavior()
+        {
+            var cases = new[]
+            {
+                new { Name = "Caret inside single-line text", Text = "Hello, World!", Multiline = false, Start = 1, Length = 0, ExpectedStart = 13, ExpectedHandled = true },
+                new { Name = "Selection at single-line start", Text = "Hello, World!", Multiline = false, Start = 0, Length = 5, ExpectedStart = 13, ExpectedHandled = true },
+                new { Name = "Caret at multiline start", Text = "First line\rSecond line", Multiline = true, Start = 0, Length = 0, ExpectedStart = 11, ExpectedHandled = true },
+                new { Name = "Empty single-line text", Text = "", Multiline = false, Start = 0, Length = 0, ExpectedStart = 0, ExpectedHandled = false },
+                new { Name = "Caret at single-line end", Text = "Hello, World!", Multiline = false, Start = 13, Length = 0, ExpectedStart = 13, ExpectedHandled = false }
+            };
+
+            foreach (var testCase in cases)
+            {
+                Log.Comment(testCase.Name);
+                using var downReceived = new global::System.Threading.AutoResetEvent(false);
+                using var upReceived = new global::System.Threading.AutoResetEvent(false);
+                TextBox textBox = null;
+                int normalDown = 0;
+                int allDown = 0;
+                bool handled = !testCase.ExpectedHandled;
+
+                UIExecutor.Execute(() =>
+                {
+                    var panel = new StackPanel();
+                    textBox = new TextBox
+                    {
+                        AcceptsReturn = testCase.Multiline,
+                        TextWrapping = TextWrapping.NoWrap,
+                        Width = 200,
+                        Height = testCase.Multiline ? 120 : 80
+                    };
+                    // Set multiline mode before assigning text so the line break is preserved.
+                    textBox.Text = testCase.Text;
+                    panel.Children.Add(textBox);
+                    panel.Children.Add(new Button { Content = "Next focus target" });
+                    textBox.KeyDown += (_, args) =>
+                    {
+                        if (args.Key == VirtualKey.Down) normalDown++;
+                    };
+                    textBox.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, args) =>
+                    {
+                        if (args.Key == VirtualKey.Down)
+                        {
+                            allDown++;
+                            handled = args.Handled;
+                            downReceived.Set();
+                        }
+                    }), true);
+                    textBox.AddHandler(UIElement.KeyUpEvent, new KeyEventHandler((_, args) =>
+                    {
+                        if (args.Key == VirtualKey.Down) upReceived.Set();
+                    }), true);
+                    TestServices.WindowHelper.WindowContent = panel;
+                });
+                TestServices.WindowHelper.WaitForIdle();
+                FocusHelper.EnsureFocus(textBox, FocusState.Keyboard);
+                UIExecutor.Execute(() =>
+                {
+                    if (testCase.Multiline)
+                    {
+                        Verify.IsTrue(textBox.Text.Contains("\r"), "Multiline text retains its carriage return");
+                    }
+                    textBox.Select(testCase.Start, testCase.Length);
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                TestServices.KeyboardHelper.PressKeySequence("$d$_down#$u$_down");
+                Verify.IsTrue(downReceived.WaitOne(5000), "Handled-events-too Down was delivered");
+                Verify.IsTrue(upReceived.WaitOne(5000), "Down KeyUp was delivered");
+                TestServices.WindowHelper.WaitForIdle();
+                UIExecutor.Execute(() =>
+                {
+                    Verify.AreEqual(testCase.ExpectedHandled ? 0 : 1, normalDown);
+                    Verify.AreEqual(1, allDown);
+                    Verify.AreEqual(testCase.ExpectedHandled, handled);
+                    Verify.AreEqual(testCase.ExpectedStart, textBox.SelectionStart);
+                    Verify.AreEqual(0, textBox.SelectionLength);
+                    Verify.AreEqual(FocusState.Keyboard, textBox.FocusState);
+                });
+            }
         }
 
         [TestMethod]
