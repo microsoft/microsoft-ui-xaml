@@ -166,8 +166,9 @@ void ProgressRing::OnValuePropertyChanged(const winrt::DependencyPropertyChanged
         if (!IsIndeterminate())
         {
             UpdateLottieProgress();
-            RaiseValuePropertyChangedEvent(unbox_value<double>(args.OldValue()));
         }
+
+        RaiseValuePropertyChangedEvent(unbox_value<double>(args.OldValue()));
     }
 }
 
@@ -188,8 +189,9 @@ void ProgressRing::OnMaximumPropertyChanged(const winrt::DependencyPropertyChang
         if (!IsIndeterminate())
         {
             UpdateLottieProgress();
-            RaiseValuePropertyChangedEvent(oldValue);
         }
+
+        RaiseValuePropertyChangedEvent(oldValue);
     }
 }
 
@@ -210,8 +212,9 @@ void ProgressRing::OnMinimumPropertyChanged(const winrt::DependencyPropertyChang
         if (!IsIndeterminate())
         {
             UpdateLottieProgress();
-            RaiseValuePropertyChangedEvent(oldValue);
         }
+
+        RaiseValuePropertyChangedEvent(oldValue);
     }
 }
 
@@ -349,8 +352,8 @@ void ProgressRing::RaiseValuePropertyChangedEvent(double oldValue)
     const double newValue = Value();
     const bool valueChanged = newValue != oldValue && !(std::isnan(newValue) && std::isnan(oldValue));
 
-    // An inactive ring is hidden from screen readers, see UpdateStates.
-    if (valueChanged && IsActive() && winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
+    // An indeterminate ring has no value to tell, and an inactive one is hidden from screen readers, see UpdateStates.
+    if (valueChanged && !IsIndeterminate() && IsActive() && winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
     {
         if (const auto peer = winrt::FrameworkElementAutomationPeer::FromElement(*this).try_as<winrt::ProgressRingAutomationPeer>())
         {
