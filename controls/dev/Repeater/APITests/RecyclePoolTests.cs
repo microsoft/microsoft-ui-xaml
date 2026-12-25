@@ -4,11 +4,14 @@
 using Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common;
 using Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common.Mocks;
 using MUXControlsTestApp.Utilities;
+using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Common;
@@ -250,6 +253,134 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 RecyclePool.SetPoolInstance(template, pool);
                 RecyclePool.SetPoolInstance(template, null);
                 Verify.IsNull(RecyclePool.GetPoolInstance(template), "SetPoolInstance(null) detaches the pool.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyRecycledElementsWithPendingHideAreReinserted()
+        {
+            VerifyRecycledElementsAfterSourceReplacement(implicitHide: true);
+        }
+
+        [TestMethod]
+        public void VerifyRecycledElementsWithoutHideStayActive()
+        {
+            VerifyRecycledElementsAfterSourceReplacement(implicitHide: false);
+        }
+
+        private void VerifyRecycledElementsAfterSourceReplacement(bool implicitHide)
+        {
+            ItemsRepeater repeater = null;
+            UIElement[] elements = null;
+            var scale = new Vector3(2.0f);
+            var transform = Matrix4x4.CreateTranslation(3.0f, 4.0f, 0.0f);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var template = (DataTemplate)XamlReader.Load(
+                    "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' Height='20'/></DataTemplate>");
+                RecyclePool.SetPoolInstance(template, new RecyclePool());
+                repeater = new ItemsRepeater
+                {
+                    Layout = new NonVirtualStackLayout(),
+                    ItemTransitionProvider = null,
+                    ItemTemplate = template,
+                    ItemsSource = new[] { "First", "Second", "Third" }
+                };
+                Content = repeater;
+                Content.UpdateLayout();
+                elements = Enumerable.Range(0, 3).Select(repeater.TryGetElement).ToArray();
+
+                foreach (var element in elements)
+                {
+                    Verify.IsNotNull(element);
+                    var visual = ElementCompositionPreview.GetElementVisual(element);
+                    visual.Opacity = 0.5f;
+                    visual.Scale = scale;
+                    visual.TransformMatrix = transform;
+                    if (implicitHide)
+                    {
+                        var hide = visual.Compositor.CreateScalarKeyFrameAnimation();
+                        hide.Target = "Opacity";
+                        hide.InsertExpressionKeyFrame(1.0f, "this.StartingValue");
+                        hide.Duration = TimeSpan.FromSeconds(1000);
+                        ElementCompositionPreview.SetImplicitHideAnimation(element, hide);
+                    }
+                }
+
+                Verify.AreSame(elements[0], repeater.GetOrCreateElement(0));
+            });
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                for (int reset = 0; reset < 2; reset++)
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        // Stop before layout so we can distinguish unloading children from active children.
+                        repeater.ItemsSource = null;
+                        Verify.AreEqual(0, VisualTreeHelper.GetChildrenCount(repeater));
+                        foreach (var element in elements)
+                        {
+                            if (implicitHide)
+                            {
+                                Verify.AreSame(repeater, VisualTreeHelper.GetParent(element),
+                                    "An implicit Hide retains parentage after removal from active Children.");
+                            }
+                            else
+                            {
+                                Verify.IsNull(VisualTreeHelper.GetParent(element));
+                            }
+                        }
+
+                        repeater.ItemsSource = new[] { "Replacement 0", "Replacement 1", "Replacement 2" };
+                        Content.UpdateLayout();
+
+                        Verify.AreEqual(3, VisualTreeHelper.GetChildrenCount(repeater),
+                            "Every reused element must be reinserted into active Children.");
+                        for (int index = 0; index < 3; index++)
+                        {
+                            var element = repeater.TryGetElement(index);
+                            Verify.IsNotNull(element);
+                            Verify.IsTrue(elements.Contains(element), "The original elements must be reused.");
+                            Verify.AreEqual(1, Enumerable.Range(0, 3).Count(
+                                childIndex => VisualTreeHelper.GetChild(repeater, childIndex) == element));
+                            Verify.AreSame(repeater, VisualTreeHelper.GetParent(element));
+                            Verify.AreEqual(index, repeater.GetElementIndex(element));
+                            Verify.AreSame(element, repeater.GetOrCreateElement(index));
+                            Verify.AreEqual("Replacement " + index, ((TextBlock)element).Text);
+                            var visual = ElementCompositionPreview.GetElementVisual(element);
+                            Verify.AreEqual(0.5f, visual.Opacity);
+                            Verify.AreEqual(scale, visual.Scale);
+                            Verify.AreEqual(transform, visual.TransformMatrix);
+                        }
+                    });
+                    IdleSynchronizer.Wait();
+                }
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (var element in elements)
+                    {
+                        ElementCompositionPreview.SetImplicitHideAnimation(element, null);
+                        ElementCompositionPreview.GetElementVisual(element).StopAnimation("Opacity");
+                    }
+                });
+            }
+
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                Verify.AreEqual(3, VisualTreeHelper.GetChildrenCount(repeater));
+                foreach (var element in elements)
+                {
+                    Verify.AreSame(repeater, VisualTreeHelper.GetParent(element));
+                    Verify.IsGreaterThanOrEqual(repeater.GetElementIndex(element), 0);
+                }
             });
         }
 

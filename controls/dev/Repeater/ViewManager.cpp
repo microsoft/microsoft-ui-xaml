@@ -872,7 +872,11 @@ winrt::UIElement ViewManager::GetElementFromElementFactory(int index)
     // that handlers can walk up the tree in case they want to find their IndexPath in the 
     // nested case.
     auto children = repeater->Children();
-    if (CachedVisualTreeHelpers::GetParent(element) != static_cast<winrt::DependencyObject>(*repeater))
+    unsigned int childIndex = 0;
+    // Implicit Hide animations retain parentage while the element is no longer an active child.
+    // Reinsertion interrupts unloading before the recycled element is handed back to layout.
+    if (CachedVisualTreeHelpers::GetParent(element) != static_cast<winrt::DependencyObject>(*repeater) ||
+        !children.IndexOf(element, childIndex))
     {
         children.Append(element);
     }
