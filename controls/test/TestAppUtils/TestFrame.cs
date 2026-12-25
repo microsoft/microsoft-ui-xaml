@@ -39,7 +39,9 @@ namespace MUXControlsTestApp
         private ContentPresenter _pagePresenter = null;
         private CheckBox _keyInputReceived = null;
         private TextBlock _penInputReceived = null;
+        private TextBlock _touchHoldCount = null;
         private readonly int[] _penEvents = new int[4];
+        private int _touchHolds = 0;
         public Grid BackupThemeBackground { get; private set; }
 
         public TestFrame(Type mainPageType)
@@ -49,11 +51,12 @@ namespace MUXControlsTestApp
 
             AddHandler(FrameworkElement.KeyDownEvent, new KeyEventHandler(TestFrame_KeyDown) , true);
 
-            // Tests that inject pen input wait for these reports, because the input arrives asynchronously.
+            // Tests that inject pen or touch input wait for these reports, because the input arrives asynchronously.
             AddHandler(PointerPressedEvent, new PointerEventHandler((sender, args) => ReportPenEvent(0, args)), true);
             AddHandler(PointerMovedEvent, new PointerEventHandler((sender, args) => ReportPenEvent(1, args)), true);
             AddHandler(PointerReleasedEvent, new PointerEventHandler((sender, args) => ReportPenEvent(2, args)), true);
             AddHandler(PointerExitedEvent, new PointerEventHandler((sender, args) => ReportPenEvent(3, args)), true);
+            AddHandler(HoldingEvent, new HoldingEventHandler(TestFrame_Holding), true);
         }
 
         private void ReportPenEvent(int index, PointerRoutedEventArgs args)
@@ -63,6 +66,14 @@ namespace MUXControlsTestApp
                 _penEvents[index]++;
                 Point position = args.GetCurrentPoint(this).Position;
                 _penInputReceived.Text = $"Pressed={_penEvents[0]};Moved={_penEvents[1]};Released={_penEvents[2]};Exited={_penEvents[3]};X={(int)position.X};Y={(int)position.Y}";
+            }
+        }
+
+        private void TestFrame_Holding(object sender, HoldingRoutedEventArgs args)
+        {
+            if (_touchHoldCount != null && args.HoldingState == HoldingState.Started && args.PointerDeviceType == PointerDeviceType.Touch)
+            {
+                _touchHoldCount.Text = (++_touchHolds).ToString();
             }
         }
 
@@ -161,6 +172,7 @@ namespace MUXControlsTestApp
             _goFullScreenInvokerButton.Click += GoFullScreenInvokeButton_Click;
             _keyInputReceived = (CheckBox)GetTemplateChild("KeyInputReceived");
             _penInputReceived = (TextBlock)GetTemplateChild("PenInputReceived");
+            _touchHoldCount = (TextBlock)GetTemplateChild("TouchHoldCount");
         }
 
         private void _innerFrameInLabDimensions_Checked(object sender, RoutedEventArgs e)

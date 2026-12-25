@@ -2316,6 +2316,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 // drag draggable into TestTreeView to test TestTreeView2's DragLeave event
                 InputHelper.DragToTarget(dragUIObject, dropUIObject);
 
+                Wait.ForText(FindElement.ByName("Results"), text => text.Contains("DragLeave"), "the DragLeave event");
                 Verify.AreEqual("DragEnter->DragOver->DragLeave", ReadResult());
             }
         }

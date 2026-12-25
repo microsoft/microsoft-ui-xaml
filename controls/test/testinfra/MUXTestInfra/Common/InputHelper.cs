@@ -3,6 +3,7 @@
 
 using Common;
 using System;
+using System.Threading;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -391,9 +392,50 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             }
         }
 
+        // Kept until the test process ends. When each drag created and destroyed its own device, Windows 10 1809 sometimes lost
+        // all pen and touch input after a few drags, until it was restarted.
+        private static SyntheticTouch _dragTouch;
+
+        // Drags an element to another one with touch, and drops it there.
+        // Touch starts a drag only if the finger moves after the app has raised Holding. A press with a fixed length
+        // doesn't ensure that: when the app handles the press late, the finger moves too early and no drag starts.
         public static void DragToTarget(UIObject obj, UIObject obj2, int xOffset = 0, int yOffset = 0)
         {
-            DragToTargetHelper(obj, obj2, xOffset, yOffset, useMouse: false);
+            UIObject holdCount = TryFindElement.ById("__TouchHoldCount");
+            if (holdCount == null)
+            {
+                DragToTargetHelper(obj, obj2, xOffset, yOffset, useMouse: false);
+                return;
+            }
+
+            Point start = obj.GetClickablePoint();
+            Point end = obj2.GetClickablePoint();
+            end.Offset(xOffset, yOffset);
+            Log.Comment("Hold {0} at ({1}, {2}), then drag it to ({3}, {4}).", obj.GetIdentifier(), start.X, start.Y, end.X, end.Y);
+
+            const int stepDuration = 20;
+            const int steps = 100;
+
+            TouchInjection.Run("Drag", () =>
+            {
+                string before = holdCount.GetText();
+                SyntheticTouch touch = _dragTouch ??= new SyntheticTouch(maxContacts: 1);
+                try
+                {
+                    touch.Press(0, start, waitForIdle: false);
+                    touch.HoldUntil(() => holdCount.GetText() != before, "the app to raise Holding");
+                    for (int step = 1; step <= steps; step++)
+                    {
+                        touch.Move(0, new Point(start.X + (end.X - start.X) * step / steps, start.Y + (end.Y - start.Y) * step / steps));
+                        Thread.Sleep(stepDuration);
+                    }
+                }
+                finally
+                {
+                    touch.Release(0);
+                }
+            });
+            Wait.ForIdle();
         }
 
         public static void MouseDragToTarget(UIObject obj, UIObject obj2, int xOffset = 0, int yOffset = 0)

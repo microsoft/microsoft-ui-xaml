@@ -463,11 +463,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 Log.Comment("Reordering tabs with drag-drop operation...");
                 InputHelper.DragToTarget(sourceTab, dropTab, -5);
-                Wait.ForIdle();
                 ElementCache.Refresh();
                 Log.Comment("...reordering done. Expecting a TabView.TabItemsChanged event was raised with CollectionChange=ItemInserted and Index=1.");
 
                 TextBlock tblIVectorChangedEventArgsCollectionChange = FindElement.ByName<TextBlock>("tblIVectorChangedEventArgsCollectionChange");
+                Wait.ForText(tblIVectorChangedEventArgsCollectionChange, text => text == "ItemInserted", "the TabItemsChanged event for the dropped tab");
                 Verify.AreEqual("ItemInserted", tblIVectorChangedEventArgsCollectionChange.DocumentText);
 
                 TextBlock tblIVectorChangedEventArgsIndex = FindElement.ByName<TextBlock>("tblIVectorChangedEventArgsIndex");

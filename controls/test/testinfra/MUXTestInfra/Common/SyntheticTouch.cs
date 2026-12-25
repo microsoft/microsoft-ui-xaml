@@ -3,10 +3,12 @@
 
 using System;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using WEX.Logging.Interop;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
@@ -23,6 +25,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
         private const uint Update = 0x20000;
         private const uint Up = 0x40000;
         private const int ErrorInvalidParameter = 87;
+        private static readonly TimeSpan ConditionTimeout = TimeSpan.FromSeconds(20);
         private readonly Point?[] contacts;
         private IntPtr device;
 
@@ -36,7 +39,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             }
         }
 
-        public void Press(int contact, Point point)
+        // Windows lifts a contact that isn't reported for about half a second. To keep it for longer, don't wait for idle,
+        // and call Hold or HoldUntil instead.
+        public void Press(int contact, Point point, bool waitForIdle = true)
         {
             if (contacts[contact].HasValue) { throw new InvalidOperationException("The contact is already down."); }
             contacts[contact] = point;
@@ -49,7 +54,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                 contacts[contact] = null;
                 throw;
             }
-            Wait.ForIdle();
+            if (waitForIdle)
+            {
+                Wait.ForIdle();
+            }
         }
 
         // Like Press, but returns false when the OS rejects the frame as invalid. Older Windows
@@ -82,6 +90,36 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             {
                 InjectFrame(-1, 0);
                 Thread.Sleep(50);
+            }
+        }
+
+        // Keeps every contact still until the condition is true. The condition is checked on another thread, so that a
+        // slow answer from the app doesn't interrupt the reports.
+        public void HoldUntil(Func<bool> condition, string description)
+        {
+            bool isAbandoned = false;
+            Task check = Task.Run(() =>
+            {
+                while (!Volatile.Read(ref isAbandoned) && !condition())
+                {
+                    Thread.Sleep(20);
+                }
+            });
+            var clock = Stopwatch.StartNew();
+            try
+            {
+                while (!check.Wait(10))
+                {
+                    if (clock.Elapsed > ConditionTimeout)
+                    {
+                        throw new TimeoutException($"Timed out waiting for {description} while the touch contact was held.");
+                    }
+                    InjectFrame(-1, 0);
+                }
+            }
+            finally
+            {
+                Volatile.Write(ref isAbandoned, true);
             }
         }
 
