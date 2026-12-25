@@ -945,6 +945,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto clicksB = std::make_shared<Event>();
         auto captureLost = std::make_shared<Event>();
         auto capturePressedPointer = std::make_shared<bool>(false);
+        // WaitForIdle does not wait for injected input, so every step waits for the pointer event it causes.
+        auto movedToTarget = std::make_shared<Event>();
+        auto pointerPressed = std::make_shared<Event>();
+        auto pointerReleased = std::make_shared<Event>();
+        auto moveTarget = std::make_shared<wf::Point>();
         auto clickARegistration = CreateSafeEventRegistration(xaml_docs::Hyperlink, Click);
         auto clickBRegistration = CreateSafeEventRegistration(xaml_docs::Hyperlink, Click);
         auto captureLostRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerCaptureLost);
@@ -992,6 +997,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     }
                 }), true);
 
+            // The Hyperlinks and the text selection mark pointer events as handled.
+            root->AddHandler(xaml::UIElement::PointerMovedEvent, ref new xaml_input::PointerEventHandler(
+                [movedToTarget, moveTarget](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
+                {
+                    // Injection rounds the position to whole pixels, and the mouse can end up one pixel next to that.
+                    const auto position = args->GetCurrentPoint(nullptr)->Position;
+                    if (std::abs(position.X - moveTarget->X) <= 3.0f && std::abs(position.Y - moveTarget->Y) <= 3.0f)
+                    {
+                        movedToTarget->Set();
+                    }
+                }), true);
+            root->AddHandler(xaml::UIElement::PointerPressedEvent, ref new xaml_input::PointerEventHandler(
+                [pointerPressed](Platform::Object^, xaml_input::PointerRoutedEventArgs^) { pointerPressed->Set(); }), true);
+            root->AddHandler(xaml::UIElement::PointerReleasedEvent, ref new xaml_input::PointerEventHandler(
+                [pointerReleased](Platform::Object^, xaml_input::PointerRoutedEventArgs^) { pointerReleased->Set(); }), true);
+
             TestServices::WindowHelper->WindowContent = root;
         });
         auto removeColorsOnExit = wil::scope_exit([colors]()
@@ -1028,22 +1049,38 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(AreSameColor(normal, linkB->Foreground));
         });
 
+        const auto moveMouse = [&](wf::Point point)
+        {
+            RunOnUIThread([&]()
+            {
+                *moveTarget = point;
+                movedToTarget->Reset();
+            });
+            TestServices::InputHelper->MoveMouse(point);
+            movedToTarget->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+        };
+        const auto waitForRelease = [&]()
+        {
+            pointerReleased->WaitForDefault();
+            pointerReleased->Reset();
+            TestServices::WindowHelper->WaitForIdle();
+        };
+
         LOG_OUTPUT(L"Hovering a Hyperlink shows its pointer-over brush; moving on to plain text restores the normal brush.");
-        TestServices::InputHelper->MoveMouse(pointUnselectable);
-        TestServices::InputHelper->MoveMouse(pointA);
-        TestServices::WindowHelper->WaitForIdle();
+        moveMouse(pointUnselectable);
+        moveMouse(pointA);
         RunOnUIThread([&]()
         {
             VERIFY_IS_TRUE(AreSameColor(pointerOver, linkA->Foreground));
             VERIFY_IS_TRUE(AreSameColor(normal, linkB->Foreground));
         });
-        TestServices::InputHelper->MoveMouse(pointGap);
-        TestServices::WindowHelper->WaitForIdle();
+        moveMouse(pointGap);
         RunOnUIThread([&]() { VERIFY_IS_TRUE(AreSameColor(normal, linkA->Foreground)); });
 
         LOG_OUTPUT(L"A click on plain text after leaving a Hyperlink does not click it.");
         TestServices::InputHelper->LeftMouseClick(pointGap);
-        TestServices::WindowHelper->WaitForIdle();
+        waitForRelease();
         RunOnUIThread([&]()
         {
             VERIFY_ARE_EQUAL(0, clicksA->TimesFired());
@@ -1066,9 +1103,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 }
             }
         });
-        RunOnUIThread([&]() { *capturePressedPointer = true; });
+        RunOnUIThread([&]()
+        {
+            *capturePressedPointer = true;
+            pointerPressed->Reset();
+        });
         *buttonDown = true;
         TestServices::InputHelper->MouseButtonDown(pointA, MouseButton::Left);
+        pointerPressed->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
         RunOnUIThread([&]()
         {
@@ -1079,8 +1121,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         LOG_OUTPUT(L"Dragging onto the other Hyperlink resets the pressed one and shows pointer-over on the other.");
-        TestServices::InputHelper->MoveMouse(pointB);
-        TestServices::WindowHelper->WaitForIdle();
+        moveMouse(pointB);
         RunOnUIThread([&]()
         {
             VERIFY_IS_TRUE(AreSameColor(normal, linkA->Foreground));
@@ -1090,6 +1131,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             captureLost->Reset();
             richTextBlock->ReleasePointerCaptures();
         });
+        captureLost->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
         RunOnUIThread([&]()
         {
@@ -1101,7 +1143,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LOG_OUTPUT(L"Releasing over plain text clicks neither Hyperlink.");
         TestServices::InputHelper->MouseButtonUp(pointGap, MouseButton::Left);
         *buttonDown = false;
-        TestServices::WindowHelper->WaitForIdle();
+        waitForRelease();
         RunOnUIThread([&]()
         {
             VERIFY_ARE_EQUAL(0, clicksA->TimesFired());
@@ -1111,7 +1153,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"A press and release on the same Hyperlink clicks it once.");
         TestServices::InputHelper->LeftMouseClick(pointA);
-        TestServices::WindowHelper->WaitForIdle();
+        waitForRelease();
+        clicksA->WaitForDefault();
         RunOnUIThread([&]()
         {
             VERIFY_ARE_EQUAL(1, clicksA->TimesFired());
@@ -1119,9 +1162,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         LOG_OUTPUT(L"A click on a RichTextBlock without selection selects nothing.");
-        TestServices::InputHelper->MoveMouse(pointUnselectable);
+        moveMouse(pointUnselectable);
         TestServices::InputHelper->LeftMouseClick(pointUnselectable);
-        TestServices::WindowHelper->WaitForIdle();
+        waitForRelease();
         RunOnUIThread([&]()
         {
             VERIFY_IS_TRUE(IsNullOrEmpty(unselectable->SelectedText));
