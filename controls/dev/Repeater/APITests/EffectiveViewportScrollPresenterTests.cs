@@ -1022,19 +1022,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
-        // Scenario: a repeater that is the direct child of a ScrollPresenter, with a layout whose origin alternates between
-        //           -27 and 0 from one measure to the next, first vertically, then horizontally.
-        // Expected: the repeater stops measuring, and the last measure is for the visible window.
-        // A failure means: every measure asks for another one, and the app ends with a layout cycle error.
+        // Scenario: a repeater that is the direct child of a ScrollPresenter, first without a cache. Its layout origin alternates between -27 and 0 from
+        //           one measure to the next. Then with a cache: the twelfth change of direction is a jump to a place that the last measure did not
+        //           touch, so the repeater measures there without its cache, and in that measure the origin comes back a little.
+        // Expected: the repeater stops measuring, and the last measure covers the visible window.
+        // A failure means: every measure asks for another one, and the app ends with a layout cycle error. Or the repeater stops too early, and items
+        //                  are missing at the edge of the viewport until the next scroll.
         [TestMethod]
         [TestProperty("Description", "Verifies a direct-child repeater settles when its layout origin alternates by measure count.")]
         public void AlternatingLayoutOriginOfDirectChildSettles()
         {
-            foreach (bool horizontal in new[] { false, true })
+            // Stops alternating after 20 measures, so that a cycle fails this test instead of ending the test process.
+            double GetAlternatingOrigin(int measure) => measure % 2 == 1 && measure < 20 ? -27.0 : 0.0;
+            // Alternates for twelve measures, jumps in the next one and comes back a little in measure 15.
+            double GetJumpingOrigin(int measure) => measure > 14 ? 980.0 : measure > 12 ? 1000.0 : measure % 2 == 1 ? 10.0 : -10.0;
+
+            foreach (var (horizontal, cacheLength) in new[] { (false, 0.0), (true, 0.0), (false, 2.0), (true, 2.0) })
             {
                 int measures = 0;
                 double origin = 0.0;
-                double lastWindowStart = 0.0;
+                Rect lastWindow = default;
 
                 RunOnUIThread.Execute(() =>
                 {
@@ -1045,25 +1052,31 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                             if (context.RealizationRect.Width > 0 && context.RealizationRect.Height > 0)
                             {
                                 measures++;
-                                lastWindowStart = horizontal ? context.RealizationRect.X : context.RealizationRect.Y;
-                                // Stop alternating after 20 measures, so that a cycle fails this test instead of ending the test process.
-                                origin = measures % 2 == 1 && measures < 20 ? -27.0 : 0.0;
+                                lastWindow = context.RealizationRect;
+                                origin = cacheLength == 0.0 ? GetAlternatingOrigin(measures) : GetJumpingOrigin(measures);
                                 context.LayoutOrigin = horizontal ? new Point(origin, 0) : new Point(0, origin);
                             }
                             return new Size(600, 600);
                         },
                         ArrangeLayoutFunc = (finalSize, context) => finalSize,
                     };
-                    var repeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout };
+                    var repeater = new ItemsRepeater { HorizontalCacheLength = cacheLength, VerticalCacheLength = cacheLength, Layout = layout };
                     Content = new ScrollPresenter { Width = 200, Height = 300, Content = repeater };
                     Content.UpdateLayout();
 
-                    Verify.IsGreaterThanOrEqual(measures, 2,
-                        $"The first shift (horizontal={horizontal}) must get its follow-up measure (observed {measures} measures).");
-                    Verify.IsLessThan(measures, 20,
-                        $"An alternating origin (horizontal={horizontal}) must be stopped (observed {measures} measures).");
-                    Verify.IsLessThan(Math.Abs(lastWindowStart - origin), 1.5,
-                        $"The last measure (horizontal={horizontal}) must use the visible window at {origin} (observed {lastWindowStart}).");
+                    string variant = $"horizontal={horizontal}, cacheLength={cacheLength}, {measures} measures";
+                    // The first move of the origin needs another measure. With a cache, its last move is in measure 15.
+                    int minimum = cacheLength == 0.0 ? 2 : 15;
+                    Verify.IsGreaterThanOrEqual(measures, minimum, $"The repeater must not stop before measure {minimum} ({variant}).");
+                    Verify.IsLessThan(measures, 20, $"An alternating origin must be stopped ({variant}).");
+
+                    double windowStart = horizontal ? lastWindow.Left : lastWindow.Top;
+                    double windowEnd = horizontal ? lastWindow.Right : lastWindow.Bottom;
+                    double visibleEnd = origin + (horizontal ? 200.0 : 300.0);
+                    Verify.IsTrue(windowStart < origin + 1.5 && windowEnd > visibleEnd - 1.5,
+                        $"The last measure must cover the visible window from {origin} to {visibleEnd}, but it was for {windowStart} to {windowEnd} ({variant}).");
+                    Verify.IsTrue(cacheLength > 0.0 || windowStart > origin - 1.5,
+                        $"Without a cache the last measure must start at the visible window at {origin}, but it started at {windowStart} ({variant}).");
                 });
             }
         }

@@ -509,6 +509,9 @@ void ViewportManager::OnOwnerMeasuring()
 
     SetLastLayoutRealizationWindow(currentLayoutRealizationWindow);
 
+    // When the cache buffer was just reset, the layout can get a smaller window than the one stored above.
+    m_measuredRealizationWindow = GetLayoutRealizationWindow();
+
     if (m_skipScrollAnchorRegistrationsDuringNextMeasurePass)
     {
         ITEMSREPEATER_TRACE_VERBOSE_DBG(nullptr, TRACE_MSG_METH_STR, METH_NAME, this, L"m_skipScrollAnchorRegistrationsDuringNextMeasurePass reset.");
@@ -1309,7 +1312,7 @@ void ViewportManager::ResetOriginDirectionChanges()
 bool ViewportManager::IsVisibleWindowRealized() const
 {
     const winrt::Rect visibleWindow = GetLayoutVisibleWindow();
-    const winrt::Rect& realizedWindow = m_lastLayoutRealizationWindow;
+    const winrt::Rect& realizedWindow = m_measuredRealizationWindow;
 
     return visibleWindow.X >= realizedWindow.X - 1.0f &&
         visibleWindow.Y >= realizedWindow.Y - 1.0f &&

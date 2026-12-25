@@ -118,6 +118,8 @@ private:
     bool m_cacheBuildActionOutstanding{};
 
     winrt::Rect m_lastLayoutRealizationWindow{};
+    // The window that the layout got for the last measure pass, after a possible reset of the cache buffer.
+    winrt::Rect m_measuredRealizationWindow{};
     winrt::Rect m_visibleWindow{};
     winrt::Rect m_layoutExtent{};
 
