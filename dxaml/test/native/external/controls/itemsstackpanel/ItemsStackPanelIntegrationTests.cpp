@@ -289,6 +289,35 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ItemsStackPanelIntegrationTests::ContentOfItemIsMeasuredWithinWidthOfItemsStackPanel()
+    {
+        TestCleanupWrapper cleanup;
+
+        // The item container between the ItemsStackPanel and the content is a non-clipping subtree itself. It must
+        // not end the width bound of the panel for the content.
+        auto rootPanel = AddListView(
+            L"ScrollViewer.HorizontalScrollMode='Enabled' ScrollViewer.HorizontalScrollBarVisibility='Visible'",
+            L"<ListView.ItemsPanel>"
+            L"    <ItemsPanelTemplate>"
+            L"        <ItemsStackPanel Width='200' HorizontalAlignment='Left' />"
+            L"    </ItemsPanelTemplate>"
+            L"</ListView.ItemsPanel>",
+            L"<TextBlock x:Name='content' Text='This text is much wider than the panel that the item is in, so that it needs a lot more than two hundred pixels' />");
+
+        RunOnUIThread([&]()
+        {
+            auto listView = safe_cast<xaml_controls::ListView^>(rootPanel->FindName(L"listView"));
+            auto panel = safe_cast<FrameworkElement^>(listView->ItemsPanelRoot);
+            auto content = safe_cast<FrameworkElement^>(rootPanel->FindName(L"content"));
+
+            LOG_OUTPUT(L"panel ActualWidth=%f, content DesiredSize.Width=%f", panel->ActualWidth, content->DesiredSize.Width);
+
+            VERIFY_ARE_EQUAL(panel->ActualWidth, 200.0);
+            VERIFY_IS_GREATER_THAN(content->DesiredSize.Width, 0.0f);
+            VERIFY_IS_LESS_THAN_OR_EQUAL(content->DesiredSize.Width, 200.0f);
+        });
+    }
+
     void ItemsStackPanelIntegrationTests::ContentOfFixedWidthElementKeepsItsHeightInHorizontalList()
     {
         TestCleanupWrapper cleanup;

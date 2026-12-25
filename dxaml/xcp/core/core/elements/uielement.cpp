@@ -3946,11 +3946,19 @@ CUIElement::Measure(XSIZEF availableSize)
     // remember this for down-stream
     pLayoutManager->SetIsInNonClippingTree(GetIsNonClippingSubtree() || wasInNonClippingTree);
 
-    // a width-bounded ancestor makes this element clip its width, unless a new non-clipping subtree starts here
+    // a width-bounded ancestor makes this element clip its width, unless a new non-clipping subtree starts here.
+    // The ItemsPresenter, its ItemsStackPanel and the item containers are all non-clipping subtrees, so only the
+    // outermost one starts a new subtree. That keeps a width bound on the ItemsPresenter or the ItemsStackPanel
+    // in effect for the items.
     wasWidthClippedInNonClippingTree = pLayoutManager->GetIsWidthClippedInNonClippingTree();
     if (GetIsNonClippingSubtree())
     {
-        pLayoutManager->SetIsWidthClippedInNonClippingTree(false);
+        CUIElement* pParent = GetUIElementParentInternal();
+
+        if (pParent == nullptr || !pParent->GetIsNonClippingSubtree())
+        {
+            pLayoutManager->SetIsWidthClippedInNonClippingTree(false);
+        }
     }
 
     SetIsOnMeasureStack(TRUE);
