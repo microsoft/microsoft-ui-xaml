@@ -55,6 +55,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyRetemplateStopsListeningToOldCalendarView)
             TEST_METHOD_PROPERTY(L"Description", L"After a second template is applied, selecting a date in the replaced template's CalendarView leaves Date null without DateChanged, while selecting a date in the new template's CalendarView sets Date and raises DateChanged once.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCalendarOpensAfterCalendarViewStyleChange)
+            TEST_METHOD_PROPERTY(L"Description", L"The calendar opens with its default font sizes after a loaded CalendarDatePicker gets a CalendarViewStyle that doesn't set any.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
