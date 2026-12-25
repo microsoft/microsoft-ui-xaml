@@ -151,15 +151,16 @@ IFACEMETHODIMP HubSectionAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
         IFC(spOwner.Cast<HubSection>()->get_Header(&spHeader));
         if (spHeader)
         {
-            wf::PropertyType inspectablePropertyType;
+            ctl::ComPtr<IFrameworkElement> spHeaderAsFE = spHeader.AsOrNull<IFrameworkElement>();
 
-            IFC(ctl::do_get_property_type(spHeader.Get(), &inspectablePropertyType));
-            if (inspectablePropertyType == wf::PropertyType::PropertyType_String)
+            if (spHeaderAsFE)
             {
-                wrl_wrappers::HString strAutomationName;
-
-                IFC(ctl::do_get_value(*strAutomationName.GetAddressOf(), spHeader.Get()));
-                IFC(strAutomationName.CopyTo(returnValue));
+                IFC(spHeaderAsFE.Cast<FrameworkElement>()->GetPlainText(returnValue));
+            }
+            else
+            {
+                // Only a string gives a name. The string form of a data object is often just its class name.
+                IFC(ctl::do_get_value(*returnValue, spHeader.Get()));
             }
         }
     }

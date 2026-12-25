@@ -21,6 +21,16 @@ using namespace test_infra;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace Hub {
 
+    // A data object whose string form is the name of a class, as for a C# object without its own ToString.
+    ref class HubCovDataObject sealed : public ::Windows::Foundation::IStringable
+    {
+    public:
+        virtual Platform::String^ ToString()
+        {
+            return L"MyApp.NewsItem";
+        }
+    };
+
     namespace
     {
         // Hub template whose Panel part is a StackPanel inside a ScrollViewer (scrollable in both directions).
@@ -31,6 +41,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             L"    <StackPanel x:Name='Panel' Orientation='{TemplateBinding Orientation}'/>"
             L"  </ScrollViewer>"
             L"</ControlTemplate>";
+
+        // A Hub and its section, each with a TextBlock as header, and a label for them.
+        const wchar_t* c_hubWithTextBlockHeaders =
+            L"<Grid " XAML_NAMESPACES L" Width='500' Height='700' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"  <TextBlock x:Name='label' Text='Label'/>"
+            L"  <Hub x:Name='hub' Width='480' Height='400' HorizontalAlignment='Left'>"
+            L"    <Hub.Header><TextBlock Text='News'/></Hub.Header>"
+            L"    <HubSection Width='400'><HubSection.Header><TextBlock Text='Sports'/></HubSection.Header></HubSection>"
+            L"  </Hub>"
+            L"</Grid>";
 
 
         xaml_controls::HubSection^ MakeSection(const wchar_t* header, double width, double height)
@@ -126,6 +146,47 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_ARE_EQUAL(Platform::StringReference(header), safe_cast<Platform::String^>(hub->SectionHeaders->GetAt(i)));
                 ++i;
             }
+        }
+
+        // Must run on the UI thread. The name that the automation peer returns, or the error that it returns instead.
+        Platform::String^ GetNameOrError(xaml_automation_peers::AutomationPeer^ peer)
+        {
+            try
+            {
+                return peer->GetName();
+            }
+            catch (Platform::Exception^ e)
+            {
+                return ref new Platform::String(WEX::Common::String().Format(L"GetName failed with 0x%08x", e->HResult));
+            }
+        }
+
+        // Must run on the UI thread. The owner is a Hub or a HubSection whose header is a TextBlock with the given text.
+        template <typename T>
+        void VerifyPeerNameComesFromHeader(T^ owner, const wchar_t* headerText, xaml::UIElement^ label)
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(owner);
+            VERIFY_ARE_EQUAL(ref new Platform::String(headerText), GetNameOrError(peer), L"The header is a TextBlock.");
+
+            safe_cast<xaml_controls::TextBlock^>(owner->Header)->Text = L"Latest";
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Latest"), GetNameOrError(peer), L"The text of the TextBlock changed.");
+
+            owner->Header = L"Weather";
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Weather"), GetNameOrError(peer), L"The header is a string.");
+
+            owner->Header = ref new HubCovDataObject();
+            VERIFY_ARE_EQUAL(ref new Platform::String(L""), GetNameOrError(peer), L"The header is a data object.");
+
+            auto newHeader = ref new xaml_controls::TextBlock();
+            newHeader->Text = L"Travel";
+            owner->Header = newHeader;
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Travel"), GetNameOrError(peer), L"The header is another TextBlock.");
+
+            xaml_automation::AutomationProperties::SetLabeledBy(owner, label);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Label"), GetNameOrError(peer), L"A label wins over the header.");
+
+            xaml_automation::AutomationProperties::SetName(owner, L"App name");
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"App name"), GetNameOrError(peer), L"A name from the app wins over both.");
         }
     }
 
@@ -475,6 +536,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 LOG_OUTPUT(L"Horizontal scroll percent %f", scroll->HorizontalScrollPercent);
                 VERIFY_IS_GREATER_THAN(scroll->HorizontalScrollPercent, 0.0);
             }
+        });
+    }
+
+    void HubCoverageIntegrationTests::HubAutomationPeerNameComesFromHeaderElement()
+    {
+        TestCleanupWrapper cleanup;
+        xaml::FrameworkElement^ root = nullptr;
+        auto hub = LoadHub(ref new Platform::String(c_hubWithTextBlockHeaders), &root);
+
+        RunOnUIThread([&]()
+        {
+            VerifyPeerNameComesFromHeader(hub, L"News", safe_cast<xaml::UIElement^>(root->FindName(L"label")));
+        });
+    }
+
+    void HubCoverageIntegrationTests::HubSectionAutomationPeerNameComesFromHeaderElement()
+    {
+        TestCleanupWrapper cleanup;
+        xaml::FrameworkElement^ root = nullptr;
+        auto hub = LoadHub(ref new Platform::String(c_hubWithTextBlockHeaders), &root);
+
+        RunOnUIThread([&]()
+        {
+            VerifyPeerNameComesFromHeader(hub->Sections->GetAt(0), L"Sports", safe_cast<xaml::UIElement^>(root->FindName(L"label")));
         });
     }
 
