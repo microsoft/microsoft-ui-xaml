@@ -27,6 +27,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     // drops. The page records SourceTabs' TabDragStarting (item;tab;Cancel), TabDragCompleted (DropResult;item;tab) and
     // TabDroppedOutside (item;tab). CancelDragCheckBox makes the TabDragStarting handler cancel the drag.
     // CloseTabs has two closable tabs (CloseTab0, CloseTab1); its TabCloseRequested handler only records the tab's name.
+    // ReorderTabs (ReorderTab0, ReorderTab1, ReorderTab2) keeps the default CanDragTabs and CanReorderTabs, so its tabs can only
+    // be reordered. The page records when a drag of ReorderTab1 is over and, on request, whether its drag visual is shown.
     //
     // Not covered here: dropping a tab on another TabView (TabStripDrop, DragEnter/DragLeave and the room a
     // SizeToContent/Compact TabView reserves while a tab is dragged over it). With injected mouse input on the test VMs the
@@ -98,6 +100,44 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "In a TabView with the default CanDragTabs and CanReorderTabs, a dragged tab no longer shows its drag visual after the drag, also when another tab is selected.")]
+        public void DragVisualIsHiddenAfterDraggingTabThatCanOnlyBeReordered()
+        {
+            using (var setup = new TestSetupHelper("TabView Pointer Tests"))
+            {
+                UIObject reorderTab1 = FindElement.ByName("ReorderTab1");
+                UIObject noDropArea = FindElement.ByName("NoDropAreaText");
+                Verify.IsNotNull(reorderTab1, "ReorderTab1");
+                Verify.IsNotNull(noDropArea, "NoDropAreaText");
+
+                DragTo(reorderTab1, noDropArea);
+                Verify.AreEqual("completed", GetText("ReorderDragTextBlock"), "ReorderTab1 was dragged and the drag is over.");
+
+                SelectOtherTabAndVerifyDragVisualIsHidden();
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "In a TabView with the default CanDragTabs and CanReorderTabs, a tab moved to another place no longer shows its drag visual when another tab is selected.")]
+        public void DragVisualIsHiddenAfterReorderingTab()
+        {
+            using (var setup = new TestSetupHelper("TabView Pointer Tests"))
+            {
+                UIObject reorderTab1 = FindElement.ByName("ReorderTab1");
+                UIObject reorderTab2 = FindElement.ByName("ReorderTab2");
+                Verify.IsNotNull(reorderTab1, "ReorderTab1");
+                Verify.IsNotNull(reorderTab2, "ReorderTab2");
+
+                Log.Comment("Touch drag, because an injected mouse drag ends before it reaches the other tab.");
+                InputHelper.DragToTarget(reorderTab1, reorderTab2, 40);
+                ElementCache.Refresh();
+                VerifyTabs("ReorderTabs", "ReorderTab0,ReorderTab2,ReorderTab1", "ReorderTab1 was moved behind ReorderTab2.");
+
+                SelectOtherTabAndVerifyDragVisualIsHidden();
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "A middle-button press on a tab closes it only when released over the tab: released after leaving the tab it requests no close; when the pointer leaves and comes back before the release, it does.")]
         public void MiddleButtonCloseRequiresReleaseOverTheTab()
         {
@@ -155,6 +195,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             ElementCache.Refresh();
         }
 
+        private static void SelectOtherTabAndVerifyDragVisualIsHidden()
+        {
+            Log.Comment("Select another tab without moving the pointer over ReorderTab1.");
+            FindElement.ByName<TabItem>("ReorderTab0").Select();
+            Wait.ForIdle();
+
+            FindElement.ByName<Button>("GetReorderTab1DragVisualButton").InvokeAndWait();
+            Verify.AreEqual("Collapsed", GetText("ReorderTab1DragVisualTextBlock"),
+                "The drag visual (a box in the color of a selected tab) is hidden after the drag.");
+        }
+
         private static string GetText(string name)
         {
             TextBlock textBlock = FindElement.ByName<TextBlock>(name);
@@ -165,22 +216,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         // Checks the tabs that SourceTabs actually exposes in the UIA tree: DragItem0, DragItem1 and DragItem2, in order.
         private static void VerifySourceTabs(string message)
         {
-            UIObject sourceTabs = FindElement.ByName("SourceTabs");
-            Verify.IsNotNull(sourceTabs, "SourceTabs");
-            if (sourceTabs == null)
+            VerifyTabs("SourceTabs", "DragItem0,DragItem1,DragItem2", message);
+        }
+
+        private static void VerifyTabs(string tabViewName, string expectedTabs, string message)
+        {
+            UIObject tabView = FindElement.ByName(tabViewName);
+            Verify.IsNotNull(tabView, tabViewName);
+            if (tabView == null)
             {
                 return;
             }
 
             var tabNames = new global::System.Collections.Generic.List<string>();
-            foreach (UIObject element in sourceTabs.Descendants)
+            foreach (UIObject element in tabView.Descendants)
             {
                 if (element.ControlType == ControlType.TabItem)
                 {
                     tabNames.Add(element.Name);
                 }
             }
-            Verify.AreEqual("DragItem0,DragItem1,DragItem2", string.Join(",", tabNames), message);
+            Verify.AreEqual(expectedTabs, string.Join(",", tabNames), message);
         }
     }
 }
