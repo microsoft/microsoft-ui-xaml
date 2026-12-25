@@ -30,6 +30,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that selecting text with touch shows the selection flyout.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyIsDocumentEnabledPropertyAndHitTesting)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies RichEditBox.IsDocumentEnabled default, DependencyProperty, and inline UIElement hit-test state.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyInlineUIElementInsertQueryRemoveAndCleanup)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies InsertInlineUIElement, InsertInlineUIElementAt, RemoveInlineUIElement, GetInlineUIElements, validation, and auto-cleanup.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySpellingErrorQueryApis)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies GetSpellingErrorSuggestions, GetSpellingErrorRange, and GetNextSpellingErrorPosition validation and behavior.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyLoadAndSaveXamlRoundTrip)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies LoadFromXaml and SaveToXaml rich-content round-trip, InlineUIContainer hosting, hyperlinks, and single undo group.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } }

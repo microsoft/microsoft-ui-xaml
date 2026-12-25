@@ -5514,6 +5514,19 @@ _Check_return_ HRESULT CTextBoxBase::GetProofingMenuFlyoutNoRef(_Out_ CFlyoutBas
     return S_OK;
 }
 
+_Check_return_ HRESULT CTextBoxBase::GetSpellingInfoForPosition(_In_ LONG position, _Out_ GETCONTEXTMENUEX& gcmex)
+{
+    gcmex = {};
+    if (!m_pTextServices)
+    {
+        return S_OK;
+    }
+
+    IFC_RETURN(m_pTextServices->TxSendMessage(EM_GETSPELLINGINFOFORCP, static_cast<WPARAM>(position), reinterpret_cast<LPARAM>(&gcmex), nullptr));
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT CTextBoxBase::GetSpellingInfoForCP(_Out_ GETCONTEXTMENUEX& gcmex)
 {
     ctl::ComPtr<ITextSelection2> selection;
@@ -5523,7 +5536,7 @@ _Check_return_ HRESULT CTextBoxBase::GetSpellingInfoForCP(_Out_ GETCONTEXTMENUEX
     LONG currentPosition;
     IFC_RETURN(selection->GetStart(&currentPosition));
 
-    IFC_RETURN(m_pTextServices->TxSendMessage(EM_GETSPELLINGINFOFORCP, static_cast<WPARAM>(currentPosition), reinterpret_cast<LPARAM>(&gcmex), nullptr));
+    IFC_RETURN(GetSpellingInfoForPosition(currentPosition, gcmex));
 
     return S_OK;
 }

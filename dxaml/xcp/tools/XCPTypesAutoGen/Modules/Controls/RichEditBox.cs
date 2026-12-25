@@ -32,6 +32,7 @@ namespace Microsoft.UI.Xaml.Controls
 
     [CodeGen(partial: true)]
     [Platform("Feature_HeaderPlacement", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "a2752cbb-f8d0-46f1-96d1-9c900da05b12")]
     [NativeName("CRichEditBox")]
     [DXamlIdlGroup("Controls2")]
@@ -278,6 +279,15 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [NativeStorageType(ValueType.valueBool)]
+        [OffsetFieldName("m_bIsDocumentEnabled")]
+        public Windows.Foundation.Boolean IsDocumentEnabled
+        {
+            get;
+            set;
+        }
+
         #endregion
 
         #region Events
@@ -329,6 +339,75 @@ namespace Microsoft.UI.Xaml.Controls
         public Windows.Foundation.IAsyncOperation<Windows.Foundation.Collections.IVectorView<Windows.Foundation.String>> GetLinguisticAlternativesAsync()
         {
             return default(Windows.Foundation.IAsyncOperation<Windows.Foundation.Collections.IVectorView<Windows.Foundation.String>>);
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public void InsertInlineUIElement(Microsoft.UI.Xaml.UIElement element)
+        {
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public void InsertInlineUIElementAt(Windows.Foundation.Int32 position, Microsoft.UI.Xaml.UIElement element)
+        {
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Boolean RemoveInlineUIElement(Microsoft.UI.Xaml.UIElement element)
+        {
+            return default(Windows.Foundation.Boolean);
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Collections.IVectorView<Microsoft.UI.Xaml.UIElement> GetInlineUIElements()
+        {
+            return default(Windows.Foundation.Collections.IVectorView<Microsoft.UI.Xaml.UIElement>);
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Collections.IVectorView<Windows.Foundation.String> GetSpellingErrorSuggestions(Windows.Foundation.Int32 position)
+        {
+            return default(Windows.Foundation.Collections.IVectorView<Windows.Foundation.String>);
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Microsoft.UI.Xaml.Documents.TextRange GetSpellingErrorRange(Windows.Foundation.Int32 position)
+        {
+            return default(Microsoft.UI.Xaml.Documents.TextRange);
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Int32 GetNextSpellingErrorPosition(Windows.Foundation.Int32 position, Windows.Foundation.Boolean forward)
+        {
+            return default(Windows.Foundation.Int32);
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public void LoadFromXaml([Optional] Windows.Foundation.String xaml)
+        {
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.String SaveToXaml()
+        {
+            return default(Windows.Foundation.String);
         }
 
         #endregion

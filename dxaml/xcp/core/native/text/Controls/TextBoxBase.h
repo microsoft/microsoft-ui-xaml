@@ -456,6 +456,7 @@ private:
 
 public:
     _Check_return_ HRESULT UpdateSelectionFlyoutVisibility();
+    _Check_return_ HRESULT GetSpellingInfoForPosition(_In_ LONG position, _Out_ GETCONTEXTMENUEX& gcmex);
 
 private:
     _Check_return_ HRESULT GetSelectionLength(_Out_ uint32_t& selectionLength);
