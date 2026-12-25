@@ -8,6 +8,7 @@
 #include "VectorChangedEventArgs.h"
 #include "ScrollViewerIRefreshInfoProviderAdapter.h"
 #include "PTRTracing.h"
+#include <algorithm>
 
 #define REFRESH_ANIMATION_DURATION 100ms
 #define REFRESH_VISUALIZER_OVERPAN_RATIO 0.4
@@ -47,6 +48,7 @@ ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::~ScrollViewerIRefreshIn
 void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::InteractionTrackerAnimation(const winrt::UIElement& refreshVisualizer, const winrt::UIElement& infoProvider, const winrt::InteractionTracker& interactionTracker)
 {
     PTR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
+    StopTrackingRefreshScrollOffset();
     ValidateAndStoreParameters(refreshVisualizer, infoProvider, interactionTracker);
 
     if (!interactionTracker)
@@ -122,6 +124,7 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::InteractionTracker
 void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::RefreshRequestedAnimation(const winrt::UIElement& refreshVisualizer, const winrt::UIElement& infoProvider, double executionRatio)
 {
     PTR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
+    StopTrackingRefreshScrollOffset();
     ValidateAndStoreParameters(refreshVisualizer, infoProvider, nullptr);
 
     if ((!m_refreshVisualizerRefreshRequestedAnimation || !m_infoProviderRefreshRequestedAnimation || m_refreshRequestedAnimationNeedsUpdating) && m_compositor)
@@ -134,7 +137,8 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::RefreshRequestedAn
         {
         case winrt::RefreshPullDirection::TopToBottom:
             m_refreshVisualizerRefreshRequestedAnimation.InsertKeyFrame(1.0f, -(m_refreshVisualizerVisual.Size().y * (1 - (float)executionRatio)));
-            m_infoProviderRefreshRequestedAnimation.InsertKeyFrame(1.0f, m_refreshVisualizerVisual.Size().y * (float)executionRatio);
+            m_topPullContentOffset = m_refreshVisualizerVisual.Size().y * static_cast<float>(executionRatio);
+            m_infoProviderRefreshRequestedAnimation.InsertKeyFrame(1.0f, m_topPullContentOffset);
             break;
         case winrt::RefreshPullDirection::BottomToTop:
             m_refreshVisualizerRefreshRequestedAnimation.InsertKeyFrame(1.0f, m_refreshVisualizerVisual.Size().y * (1 - (float)executionRatio));
@@ -160,12 +164,18 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::RefreshRequestedAn
 
         m_refreshVisualizerVisual.StartAnimation(animatedProperty, m_refreshVisualizerRefreshRequestedAnimation);
         m_infoProviderVisual.StartAnimation(animatedProperty, m_infoProviderRefreshRequestedAnimation);
+
+        if (m_refreshPullDirection == winrt::RefreshPullDirection::TopToBottom && infoProvider && m_topPullContentOffset > 0.0f)
+        {
+            TrackRefreshScrollOffset(infoProvider);
+        }
     }
 }
 
 void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::RefreshCompletedAnimation(const winrt::UIElement& refreshVisualizer, const winrt::UIElement& infoProvider)
 {
     PTR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
+    StopTrackingRefreshScrollOffset();
     ValidateAndStoreParameters(refreshVisualizer, infoProvider, nullptr);
 
     if ((!m_refreshVisualizerRefreshCompletedAnimation || !m_infoProviderRefreshCompletedAnimation || m_refreshCompletedAnimationNeedsUpdating) && m_compositor)
@@ -217,6 +227,67 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::RefreshCompletedAn
 }
 
 //PrivateHelpers
+void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::TrackRefreshScrollOffset(const winrt::UIElement& content)
+{
+    for (auto parent = winrt::VisualTreeHelper::GetParent(content); parent; parent = winrt::VisualTreeHelper::GetParent(parent))
+    {
+        if (auto scrollViewer = parent.try_as<winrt::FxScrollViewer>())
+        {
+            if (scrollViewer.Content().try_as<winrt::UIElement>() == content)
+            {
+                m_refreshViewChangedRevoker = scrollViewer.ViewChanged(winrt::auto_revoke,
+                    [weakThis = get_weak()](const winrt::IInspectable& sender, const winrt::ScrollViewerViewChangedEventArgs&)
+                    {
+                        if (auto strongThis = weakThis.get())
+                        {
+                            strongThis->UpdateRefreshScrollOffset(sender.as<winrt::FxScrollViewer>());
+                        }
+                    });
+                UpdateRefreshScrollOffset(scrollViewer);
+            }
+            break;
+        }
+    }
+}
+
+void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::UpdateRefreshScrollOffset(const winrt::FxScrollViewer& scrollViewer)
+{
+    if (scrollViewer.Content().try_as<winrt::UIElement>() != m_infoProvider.get())
+    {
+        return;
+    }
+
+    // The logical scroll range does not include the composition translation applied during refresh.
+    // Reduce that translation only as the viewport runs out of content below it.
+    auto contentOffset = m_topPullContentOffset;
+    const auto offset = scrollViewer.VerticalOffset();
+    const auto scrollableHeight = scrollViewer.ScrollableHeight();
+    const auto zoom = scrollViewer.ZoomFactor();
+    if (offset > 0 && scrollableHeight > 0 && zoom > 0)
+    {
+        contentOffset = std::clamp(static_cast<float>((scrollableHeight - offset) / zoom), 0.0f, m_topPullContentOffset);
+    }
+
+    if (contentOffset != m_appliedRefreshOffset.value_or(m_topPullContentOffset))
+    {
+        auto properties = m_infoProviderVisual.Properties();
+        winrt::float3 translation{};
+        if (properties.TryGetVector3(L"Translation", translation) == winrt::CompositionGetValueStatus::Succeeded)
+        {
+            m_infoProviderVisual.StopAnimation(L"Translation.Y");
+            translation.y = contentOffset;
+            properties.InsertVector3(L"Translation", translation);
+            m_appliedRefreshOffset = contentOffset;
+        }
+    }
+}
+
+void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::StopTrackingRefreshScrollOffset()
+{
+    m_refreshViewChangedRevoker.revoke();
+    m_appliedRefreshOffset.reset();
+}
+
 void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::ValidateAndStoreParameters(const winrt::UIElement& refreshVisualizer, const winrt::UIElement& infoProvider, const winrt::InteractionTracker& interactionTracker)
 {
     if (refreshVisualizer && m_refreshVisualizer.get() != refreshVisualizer)

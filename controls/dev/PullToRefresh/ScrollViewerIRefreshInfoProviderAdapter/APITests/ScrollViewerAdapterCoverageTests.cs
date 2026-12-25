@@ -743,6 +743,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             WaitForAnimationBatch(compositor);
             var afterRequest = ReadAnimatedTranslations(visualizer, scrollContent);
 
+            double bottomOffset = 0;
+            RunOnUIThread.Execute(() =>
+            {
+                bottomOffset = scrollViewer.ScrollableHeight;
+                Verify.IsTrue(bottomOffset > 0, "The content can scroll.");
+                Verify.IsTrue(scrollViewer.ChangeView(null, bottomOffset, null, true));
+            });
+            IdleSynchronizer.Wait();
+            var atBottom = ReadAnimatedTranslations(visualizer, scrollContent);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(Math.Abs(bottomOffset - scrollViewer.VerticalOffset) < c_tolerance);
+                Verify.AreEqual(RefreshVisualizerState.Refreshing, visualizer.State, "Scrolling does not complete the refresh.");
+                Verify.IsTrue(scrollViewer.ChangeView(null, 0, null, true));
+            });
+            IdleSynchronizer.Wait();
+            var backAtTop = ReadAnimatedTranslations(visualizer, scrollContent);
+
             RunOnUIThread.Execute(() =>
             {
                 try
@@ -771,6 +789,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             VerifyAnimated(Vector3.Zero, atRest.Content, "At rest the content is not moved.");
             VerifyAnimated(new Vector3(0.0f, -height * (1.0f - executionRatio), 0.0f), afterRequest.Visualizer, "The refresh-requested animation reveals the Visualizer.");
             VerifyAnimated(new Vector3(0.0f, height * executionRatio, 0.0f), afterRequest.Content, "The refresh-requested animation moves the content down to make room.");
+            VerifyAnimated(Vector3.Zero, atBottom.Content, "At maximum scroll offset the refresh translation does not hide the bottom content.");
+            VerifyAnimated(afterRequest.Visualizer, atBottom.Visualizer, "Scrolling does not move the refresh indicator.");
+            VerifyAnimated(afterRequest.Content, backAtTop.Content, "Returning to the top restores the refresh translation.");
             VerifyTranslations(c_seededTranslation, rightAfterComplete, "The tracker animation is not re-attached while the refresh-completed animation runs.");
             VerifyAnimated(new Vector3(0.0f, -height, 0.0f), afterComplete.Visualizer, "After the refresh the Visualizer is hidden above the content again.");
             VerifyAnimated(Vector3.Zero, afterComplete.Content, "After the refresh the content is back in place.");
