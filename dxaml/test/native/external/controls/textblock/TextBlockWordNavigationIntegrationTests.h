@@ -5,7 +5,8 @@
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace TextBlock {
 
-    // Word navigation of the TextBlock text pattern (UI Automation TextUnit.Word).
+    // Word navigation in a TextBlock, and in a RichTextBlock and its overflow, which share the code: of the text pattern (UI
+    // Automation TextUnit.Word), and with Ctrl+Left and Ctrl+Right in caret browsing.
     class TextBlockWordNavigationIntegrationTests : public WEX::TestClass<TextBlockWordNavigationIntegrationTests>
     {
     public:
@@ -23,6 +24,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(VerifyUiaWordNavigationForNonSpacedLanguageAndPunctuation)
             TEST_METHOD_PROPERTY(L"Description", L"Walking the text pattern of a TextBlock by TextUnit.Word forward and backward visits the same words: in 'ab, cd' the comma is a word of its own (', ') for ja-JP, zh-CN, th-TH and ko and part of the first word ('ab, ') for en-US and kok; in 'x!' LF ' ?y' (en-US) the words are 'x!', the line break with the space, and '?y'.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyUiaWordNavigationPassesSignsThatStandAlone)
+            TEST_METHOD_PROPERTY(L"Description", L"In a TextBlock, a sign or a group of signs with spaces around it is a word of its own ('Rows & cells', 'a / / b'), also at the start or the end of the text, after a line break and at the start of a Run. Walking by TextUnit.Word passes the same words forward and backward and ends, and expanding a range to a word at any character gives the word around that character, each time.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyUiaWordNavigationPassesSignsInRichTextBlockAndOverflow)
+            TEST_METHOD_PROPERTY(L"Description", L"In a RichTextBlock with several paragraphs, in the RichTextBlockOverflow that shows the rest of them, and next to an InlineUIContainer, walking by TextUnit.Word passes a sign that stands alone forward and backward, and ends.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCtrlArrowsStopAtSignsThatStandAlone)
+            TEST_METHOD_PROPERTY(L"Description", L"In caret browsing, Ctrl+Right and Ctrl+Left stop at the same places in a TextBlock, a RichTextBlock and its overflow: where the words of the text pattern start, also at a sign that stands alone, and at the end of the text. Ctrl+Shift+Left selects up to these places.")
         END_TEST_METHOD()
     };
 
