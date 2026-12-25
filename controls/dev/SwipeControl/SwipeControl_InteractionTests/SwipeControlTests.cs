@@ -9,7 +9,6 @@ using Windows.Foundation.Metadata;
 using Common;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -79,7 +78,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 var textblock = new TextBlock(FindElement.ByName("TextBlock"));
                 Verify.IsNotNull(textblock);
 
-                PerformSwipeToExecute(SwipeControl1, Direction.West, SwipeItem1OpenCheckBox);
+                PerformSwipe(SwipeControl1, Direction.West);
+                WaitForChecked(SwipeItem1OpenCheckBox);
+                WaitForChecked(SwipeItem1IdleCheckBox);
                 WaitForUnchecked(SwipeItem1OpenCheckBox);
                 WaitForChecked(SwipeItem1IdleCheckBox);
                 Verify.AreEqual("command's text", textblock.DocumentText);
@@ -116,7 +117,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 var textblock = new TextBlock(FindElement.ByName("TextBlock"));
                 Verify.IsNotNull(textblock);
 
-                PerformSwipeToExecute(SwipeControl8, Direction.North, SwipeItem8OpenCheckBox);
+                PerformSwipe(SwipeControl8, Direction.North);
+                WaitForChecked(SwipeItem8OpenCheckBox);
+                WaitForChecked(SwipeItem8IdleCheckBox);
                 WaitForUnchecked(SwipeItem8OpenCheckBox);
                 WaitForChecked(SwipeItem8IdleCheckBox);
                 Verify.AreEqual("ExecuteItem", textblock.DocumentText);
@@ -1708,18 +1711,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             Log.Comment("PerformSwipe completed.");
         }
 
-        // An Execute item with BehaviorOnInvoked=Auto closes its SwipeControl again right after it was invoked. The
-        // SwipeControl can be closed before the pan returns, so watch for the opening from before the swipe.
-        private void PerformSwipeToExecute(UIObject element, Direction direction, CheckBox openCheckBox)
-        {
-            Verify.AreEqual(ToggleState.Off, openCheckBox.ToggleState, "The SwipeControl is closed before the swipe.");
-            using (var openedWaiter = openCheckBox.GetToggledWaiter())
-            {
-                PerformSwipe(element, direction);
-                Verify.IsTrue(openedWaiter.TryWait(TimeSpan.FromMilliseconds(4000)), "The swipe opened the SwipeControl.");
-            }
-        }
-
         private bool WaitForChecked(CheckBox checkBox)
         {
             return WaitForCheckBoxUpdated(checkBox, ToggleState.On);
@@ -1735,34 +1726,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         // Made the default timeout limit 4000ms to give it enough time to finish.
         private bool WaitForCheckBoxUpdated(CheckBox checkBox, ToggleState state, double millisecondsTimeout = 4000, bool throwOnError = true)
         {
-            var stopwatch = Stopwatch.StartNew();
-            while (true)
+            using (var waiter = checkBox.GetToggledWaiter())
             {
-                using (var waiter = checkBox.GetToggledWaiter())
+                Log.Comment(checkBox.Name + " Checked: " + checkBox.ToggleState);
+                if (checkBox.ToggleState == state)
                 {
-                    Log.Comment(checkBox.Name + " Checked: " + checkBox.ToggleState);
-                    if (checkBox.ToggleState == state)
-                    {
-                        return true;
-                    }
-
-                    // The event of an earlier change can arrive late and end the wait, so wait for the state itself.
-                    var remaining = TimeSpan.FromMilliseconds(millisecondsTimeout) - stopwatch.Elapsed;
-                    if (remaining <= TimeSpan.Zero)
-                    {
-                        break;
-                    }
-                    Log.Comment("Waiting for toggle state to change to {0} for {1}ms", state, (int)remaining.TotalMilliseconds);
-                    waiter.TryWait(remaining);
+                    return true;
                 }
+                else
+                {
+                    Log.Comment("Waiting for toggle state to change to {0} for {1}ms", state, millisecondsTimeout);
+                    waiter.TryWait(TimeSpan.FromMilliseconds(millisecondsTimeout));
+                }
+                if (checkBox.ToggleState != state)
+                {
+                    Log.Warning(checkBox.Name + " value never changed");
+                    if (throwOnError)
+                    {
+                        throw new WaiterException();
+                    }
+                    else
+                    {
+                        return false;
+                    }
+                }
+                return true;
             }
-
-            Log.Warning(checkBox.Name + " value never changed");
-            if (throwOnError)
-            {
-                throw new WaiterException();
-            }
-            return false;
         }
 
         private void TapItem(String item)

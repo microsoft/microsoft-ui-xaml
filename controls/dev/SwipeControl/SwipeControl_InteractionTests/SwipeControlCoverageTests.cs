@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra;
 using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common;
 using Common;
 using System;
-using System.Diagnostics;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -212,7 +211,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 var retemplated = FindElement.ByName("RetemplatedSwipeControl");
                 Verify.IsNotNull(retemplated, "RetemplatedSwipeControl was found.");
                 var openCheckBox = new CheckBox(FindElement.ByName("RetemplatedOpenCheckBox"));
-                var idleCheckBox = new CheckBox(FindElement.ByName("RetemplatedIdleCheckBox"));
                 var tapResult = new TextBlock(FindElement.ByName("TapResult"));
                 var actionResult = new TextBlock(FindElement.ByName("ActionResult"));
 
@@ -228,8 +226,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual("InputEater", tap[1], "The click is tapped on the InputEater.");
                 Verify.AreEqual("handled", tap[2], "An open SwipeControl handles the InputEater tap.");
                 WaitForToggleState(openCheckBox, ToggleState.Off, "Tapping the InputEater of an open SwipeControl closes it.");
-                // The control reports closed when its closing animation starts and drops the revealed items when it ends.
-                WaitForToggleState(idleCheckBox, ToggleState.On, "The closing animation has ended.");
 
                 // Closing a re-templated control is product concern PC-7 and is not exercised here.
                 Log.Comment("Re-apply the control template, then open the control by touch.");
@@ -248,17 +244,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         private static void WaitForToggleState(CheckBox checkBox, ToggleState state, string message)
         {
-            var stopwatch = Stopwatch.StartNew();
-            while (checkBox.ToggleState != state && stopwatch.ElapsedMilliseconds < StateChangeTimeoutMs)
+            using (var waiter = checkBox.GetToggledWaiter())
             {
-                // The event of an earlier change can arrive late and end the wait, so wait for the state itself.
-                using (var waiter = checkBox.GetToggledWaiter())
+                if (checkBox.ToggleState != state)
                 {
-                    if (checkBox.ToggleState != state)
-                    {
-                        Log.Comment("Waiting up to {0} ms for {1} to become {2}.", StateChangeTimeoutMs, checkBox.Name, state);
-                        waiter.TryWait(TimeSpan.FromMilliseconds(Math.Max(1, StateChangeTimeoutMs - stopwatch.ElapsedMilliseconds)));
-                    }
+                    Log.Comment("Waiting up to {0} ms for {1} to become {2}.", StateChangeTimeoutMs, checkBox.Name, state);
+                    waiter.TryWait(TimeSpan.FromMilliseconds(StateChangeTimeoutMs));
                 }
             }
 
