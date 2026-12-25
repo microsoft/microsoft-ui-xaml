@@ -399,7 +399,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
         // Drags an element to another one with touch, and drops it there.
         // Touch starts a drag only if the finger moves after the app has raised Holding. A press with a fixed length
         // doesn't ensure that: when the app handles the press late, the finger moves too early and no drag starts.
-        public static void DragToTarget(UIObject obj, UIObject obj2, int xOffset = 0, int yOffset = 0)
+        // Windows also lifts a contact that isn't reported for about half a second, for example because the test process
+        // didn't get to run, and that drops the element where the finger is. When a drop on the way isn't harmless, pass
+        // isDragStarted, which tells when the app has started the drag, and a short duration, to get to the target quickly.
+        public static void DragToTarget(UIObject obj, UIObject obj2, int xOffset = 0, int yOffset = 0, int duration = 2000, Func<bool> isDragStarted = null)
         {
             UIObject holdCount = TryFindElement.ById("__TouchHoldCount");
             if (holdCount == null)
@@ -414,7 +417,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             Log.Comment("Hold {0} at ({1}, {2}), then drag it to ({3}, {4}).", obj.GetIdentifier(), start.X, start.Y, end.X, end.Y);
 
             const int stepDuration = 20;
-            const int steps = 100;
+            int steps = Math.Max(1, duration / stepDuration);
 
             TouchInjection.Run("Drag", () =>
             {
@@ -424,6 +427,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                 {
                     touch.Press(0, start, waitForIdle: false);
                     touch.HoldUntil(() => holdCount.GetText() != before, "the app to raise Holding");
+                    if (isDragStarted != null)
+                    {
+                        // Far enough to start the drag, and still on the element.
+                        for (int distance = 5; distance <= 40; distance += 5)
+                        {
+                            touch.Move(0, new Point(start.X + distance, start.Y));
+                            Thread.Sleep(stepDuration);
+                        }
+                        touch.HoldUntil(isDragStarted, "the app to start the drag");
+                    }
                     for (int step = 1; step <= steps; step++)
                     {
                         touch.Move(0, new Point(start.X + (end.X - start.X) * step / steps, start.Y + (end.Y - start.Y) * step / steps));

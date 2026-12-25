@@ -2261,7 +2261,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.IsNotNull(dragUIObject, "Verifying Root.0 is found");
                 UIObject dropUIObject = FindElement.ByName("Root.2");
                 Verify.IsNotNull(dropUIObject, "Verifying Root.2 is found");
-                InputHelper.DragToTarget(dragUIObject, dropUIObject);
+                // Root.1, which is on the way, is also dragged, so a drop onto it does nothing.
+                UIObject results = FindElement.ByName("Results");
+                InputHelper.DragToTarget(dragUIObject, dropUIObject, duration: 200, isDragStarted: () => results.GetText().Contains("DragItemsStarting"));
+                Wait.ForText(results, text => text.Contains("NewParent"), "the DragItemsCompleted event");
                 Verify.AreEqual("DragItemsStarting:Root.0|Root.1\nDragItemsCompleted:Root.0|Root.1\nNewParent: Root.2", ReadResult());
             }
         }
