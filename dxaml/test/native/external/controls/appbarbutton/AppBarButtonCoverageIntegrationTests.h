@@ -42,6 +42,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyPrimaryAppBarButtonPeerExpandOpensFlyoutLikeTap)
             TEST_METHOD_PROPERTY(L"Description", L"For a primary AppBarButton with a MenuFlyout, Expand opens the flyout like a tap: in the same place, and a tap on another button closes it. UI Automation clients are told that the button is Expanded, and Expand leaves a flyout alone that is open already.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPrimaryAppBarButtonPeerExpandOpensFlyoutAfterMouseOver)
+            TEST_METHOD_PROPERTY(L"Description", L"A primary AppBarButton has a Flyout that lets pointer input through to the button. When the mouse was over the button while the Flyout was open, Expand after Collapse opens the Flyout again, without the mouse leaving the button. UI Automation clients are told once that the button is Expanded.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPrimaryAppBarButtonPeerExpandTellsNothingAboutCanceledOpening)
+            TEST_METHOD_PROPERTY(L"Description", L"When the app hides the Flyout of a primary AppBarButton in its Opening event after Expand, UI Automation clients are not told that the button is Expanded. They are told it when the next Expand opens the Flyout.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
