@@ -39,6 +39,100 @@ namespace Microsoft.UI.Xaml.Tests.Controls
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies that theme changes preserve document font families while updating the foreground")]
+        public void VerifyRichEditBoxFontFamiliesPersistBetweenThemeChanges()
+        {
+            const string text = "Alpha Beta";
+            Grid root = null;
+            RichEditBox richEditBox = null;
+            Windows.UI.Color lightForeground = default(Windows.UI.Color);
+            Windows.UI.Color lightDocumentForeground = default(Windows.UI.Color);
+
+            UIExecutor.Execute(() =>
+            {
+                root = new Grid { RequestedTheme = ElementTheme.Light };
+                richEditBox = new RichEditBox();
+                root.Children.Add(richEditBox);
+                TestServices.WindowHelper.WindowContent = root;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                richEditBox.Document.SetText(TextSetOptions.None, text);
+                richEditBox.Document.GetRange(0, 5).CharacterFormat.Name = "Consolas";
+                richEditBox.Document.GetRange(6, 10).CharacterFormat.Name = "Times New Roman";
+                Verify.AreEqual("Consolas", richEditBox.Document.GetRange(0, 5).CharacterFormat.Name);
+                Verify.AreEqual("Times New Roman", richEditBox.Document.GetRange(6, 10).CharacterFormat.Name);
+                lightForeground = ((Microsoft.UI.Xaml.Media.SolidColorBrush)richEditBox.Foreground).Color;
+                lightDocumentForeground = richEditBox.Document.GetDefaultCharacterFormat().ForegroundColor;
+            });
+
+            foreach (var theme in new[] { ElementTheme.Dark, ElementTheme.Light, ElementTheme.Dark, ElementTheme.Light })
+            {
+                UIExecutor.Execute(() => root.RequestedTheme = theme);
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    Verify.AreEqual(theme, richEditBox.ActualTheme);
+                    Verify.AreEqual("Consolas", richEditBox.Document.GetRange(0, 5).CharacterFormat.Name);
+                    Verify.AreEqual("Times New Roman", richEditBox.Document.GetRange(6, 10).CharacterFormat.Name);
+                    string actualText;
+                    richEditBox.Document.GetText(TextGetOptions.None, out actualText);
+                    Verify.AreEqual(text + "\r", actualText);
+
+                    var foreground = ((Microsoft.UI.Xaml.Media.SolidColorBrush)richEditBox.Foreground).Color;
+                    var documentForeground = richEditBox.Document.GetDefaultCharacterFormat().ForegroundColor;
+                    if (theme == ElementTheme.Light)
+                    {
+                        Verify.AreEqual(lightForeground, foreground);
+                        Verify.AreEqual(lightDocumentForeground, documentForeground);
+                    }
+                    else
+                    {
+                        Verify.AreNotEqual(lightForeground, foreground);
+                        Verify.AreNotEqual(lightDocumentForeground, documentForeground);
+                    }
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies equivalent font-family replacements preserve formatting and different families still update the default")]
+        public void VerifyRichEditBoxEquivalentFontFamilyPreservesFormatting()
+        {
+            RichEditBox richEditBox = null;
+            UIExecutor.Execute(() =>
+            {
+                richEditBox = new RichEditBox { FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Segoe UI") };
+                TestServices.WindowHelper.WindowContent = richEditBox;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                richEditBox.Document.SetText(TextSetOptions.None, "Formatted text");
+                richEditBox.Document.GetRange(0, 14).CharacterFormat.Name = "Consolas";
+                Verify.AreEqual("Consolas", richEditBox.Document.GetRange(0, 14).CharacterFormat.Name);
+                richEditBox.FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Segoe UI");
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.AreEqual("Consolas", richEditBox.Document.GetRange(0, 14).CharacterFormat.Name);
+                richEditBox.FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Arial");
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.AreEqual("Arial", richEditBox.Document.GetDefaultCharacterFormat().Name);
+            });
+        }
+
+        [TestMethod]
         // This test simulate what StickyNotes does, for each TextChanged event it updates CharacterFormat
         public void UpdateCharacterFormatForTextChangedEvent()
         {
