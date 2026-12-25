@@ -1007,6 +1007,7 @@ namespace Parser
         KnownTypeIndex::PropertyGroupDescription,
         KnownTypeIndex::CollectionViewSortDirection,
         KnownTypeIndex::CollectionViewStringComparison,
+        KnownTypeIndex::WindowStartupLocation,
     };
 
     // Map known type indexes to stable Xbf type indexes
@@ -2011,6 +2012,7 @@ namespace Parser
         StableXbfTypeIndex::VirtualKeyModifiers,
         StableXbfTypeIndex::Visibility,
         StableXbfTypeIndex::WindowInteractionState,
+        StableXbfTypeIndex::WindowStartupLocation,
         StableXbfTypeIndex::WindowVisualState,
         StableXbfTypeIndex::XYFocusKeyboardNavigationMode,
         StableXbfTypeIndex::XYFocusNavigationStrategy,
@@ -4514,6 +4516,9 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::Window_Left,
+        KnownPropertyIndex::Window_Top,
+        KnownPropertyIndex::Window_WindowStartupLocation,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -4997,6 +5002,7 @@ namespace Parser
         StableXbfPropertyIndex::VisualTransition_To,
         StableXbfPropertyIndex::Window_Content,
         StableXbfPropertyIndex::Window_Height,
+        StableXbfPropertyIndex::Window_Left,
         StableXbfPropertyIndex::Window_MaxHeight,
         StableXbfPropertyIndex::Window_MaxWidth,
         StableXbfPropertyIndex::Window_MinHeight,
@@ -5004,8 +5010,10 @@ namespace Parser
         StableXbfPropertyIndex::Window_PlacementId,
         StableXbfPropertyIndex::Window_SystemBackdrop,
         StableXbfPropertyIndex::Window_Title,
+        StableXbfPropertyIndex::Window_Top,
         StableXbfPropertyIndex::Window_TransparentBackground,
         StableXbfPropertyIndex::Window_Width,
+        StableXbfPropertyIndex::Window_WindowStartupLocation,
         StableXbfPropertyIndex::XamlUICommand_AccessKey,
         StableXbfPropertyIndex::XamlUICommand_Command,
         StableXbfPropertyIndex::XamlUICommand_Description,

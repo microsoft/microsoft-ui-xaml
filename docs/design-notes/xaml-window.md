@@ -5,6 +5,7 @@
 - [Overview](#overview)
 - [How Window works](#how-window-works)
 - [What is AppWindow and how does it relate to Xaml Window?](#what-is-appwindow-and-how-does-it-relate-to-xaml-window)
+- [Window positioning and startup location (experimental)](#window-positioning-and-startup-location-experimental)
 
 ## Overview
 
@@ -89,3 +90,10 @@ void DesktopWindowImpl::OnCreate() noexcept
     IFCFAILFAST(get_AppWindowImpl(&appWindow));
 }
 ```
+
+## Window positioning and startup location (experimental)
+
+Under `Feature_ExperimentalApi` (gated by `WindowImpl::AreNewWindowingApisEnabled()`), `Microsoft.UI.Xaml.Window` exposes:
+
+- **`Left`** and **`Top`** (`Double`, in DIPs): Outer window top-left screen coordinates. Both support XAML markup (via private backing DPs routed through `CWindow::SetValue`) and code-behind before or after `Activate()`. Default to `NaN` before first activation; setting `NaN` clears any pending explicit position for that axis, while `+/-Infinity` throws `E_INVALIDARG`. Negative finite coordinates are allowed for multi-monitor setups. Setting `Left`/`Top` while minimized, maximized, or in a non-positioning presenter (`FullScreen`/`CompactOverlay`) updates the Win32 restore rect or defers until returning to an `OverlappedPresenter`, and post-close getters/setters round-trip cleanly.
+- **`WindowStartupLocation`** (`Manual` = 0, `CenterScreen` = 1, `CenterOwner` = 2): Applied on first `Activate()` after pending `Width`/`Height` are realized, when `PlacementId` did not restore a saved placement and explicit `Left`/`Top` were not both set. `CenterOwner` centers on the Win32 `GW_OWNER` window rect (falling back to `CenterScreen` when unowned, hidden, or minimized) and clamps the resulting rect to the target monitor's work area so the title bar stays on-screen.

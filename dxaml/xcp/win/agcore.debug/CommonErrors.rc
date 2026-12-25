@@ -388,3 +388,4 @@ ERROR_API_NOT_SUPPORTED_WIN32 "This API is not yet supported in WinUI desktop." 
 ERROR_FINDNEXTELEMENT_WITHOUT_FINDNEXTELEMENTOPTIONS_WIN32 "In a WinUI Desktop app, the app must call the FindNextElement overload with the FindNextElementOptions parameter, and the FindNextElementOptions.SearchRoot must be set to a loaded DependencyObject." // {Locked}
 ERROR_TRYMOVEFOCUS_WITHOUT_FINDNEXTELEMENTOPTIONS_WIN32 "In a WinUI Desktop app, the app must call TryMoveFocus/ TryMoveFocusAsync overload with the FindNextElementOptions parameter, and the FindNextElementOptions.SearchRoot must be set to a loaded DependencyObject." // {Locked}
 ERROR_WINDOW_DESKTOP_WIDTH_HEIGHT_INVALID "Window.Width and Window.Height must each be a finite number that is zero or greater. NaN, infinity, and negative values aren't allowed." // {Locked}
+ERROR_WINDOW_DESKTOP_LEFT_TOP_INVALID "Window.Left and Window.Top must each be a finite number or NaN. Infinity isn't allowed." // {Locked}
