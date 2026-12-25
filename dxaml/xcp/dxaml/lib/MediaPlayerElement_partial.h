@@ -31,6 +31,8 @@ namespace DirectUI
 
         _Check_return_ IFACEMETHOD(OnApplyTemplate)() override;
 
+        IFACEMETHOD(OnCreateAutomationPeer)(_Outptr_result_maybenull_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer) override;
+
         // Prepares object's state
         _Check_return_ HRESULT PrepareState() override;
         _Check_return_ HRESULT OnPropertyChanged2(_In_ const PropertyChangedParams& args) override;
