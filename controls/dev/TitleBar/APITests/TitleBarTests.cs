@@ -830,6 +830,122 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: a TitleBar is collapsed or removed, another one with an icon is shown in the same window, and then the first
+        //           one is shown again without any change to its size or buttons. The hidden TitleBar gets new property values
+        //           in the meantime. This is done with a back button and without any buttons.
+        // Expected: the passthrough (clickable) and icon regions always match the TitleBar that is shown.
+        // A failure means: the window keeps the regions of the other TitleBar, so clicking the back button drags the window,
+        //                  or parts of the title bar can't be used to drag it.
+        [TestMethod]
+        public void VerifyRegionsAfterShowingTitleBarAgain()
+        {
+            foreach (bool remove in new[] { false, true })
+            {
+                foreach (bool hasBackButton in new[] { true, false })
+                {
+                    Log.Comment($"Remove the TitleBar: {remove}, back button: {hasBackButton}");
+
+                    Func<TitleBar> createTitleBar = () => new TitleBar()
+                    {
+                        Width = 400,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        IsBackButtonVisible = hasBackButton,
+                    };
+
+                    using (var host = new TitleBarWindowHost(createTitleBar))
+                    {
+                        TitleBar otherTitleBar = null;
+                        FrameworkElement[] buttons = null;
+
+                        Action<TitleBar, TitleBar> show = (titleBar, titleBarToHide) =>
+                        {
+                            var loaded = new AutoResetEvent(false);
+                            RoutedEventHandler onLoaded = (sender, args) => loaded.Set();
+                            bool waitForLoaded = false;
+
+                            RunOnUIThread.Execute(() =>
+                            {
+                                var children = ((Grid)host.Window.Content).Children;
+                                if (remove)
+                                {
+                                    children.Remove(titleBarToHide);
+                                }
+                                else
+                                {
+                                    titleBarToHide.Visibility = Visibility.Collapsed;
+                                }
+
+                                titleBar.Visibility = Visibility.Visible;
+                                if (!children.Contains(titleBar))
+                                {
+                                    waitForLoaded = true;
+                                    titleBar.Loaded += onLoaded;
+                                    children.Add(titleBar);
+                                }
+                                host.Window.SetTitleBar(titleBar);
+                            });
+                            if (waitForLoaded)
+                            {
+                                Verify.IsTrue(loaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the TitleBar to load");
+                            }
+                            RunOnUIThread.Execute(() =>
+                            {
+                                titleBar.Loaded -= onLoaded;
+                                titleBar.UpdateLayout();
+                            });
+                            IdleSynchronizer.Wait();
+                        };
+
+                        Action verifyFirstTitleBar = () => RunOnUIThread.Execute(() =>
+                        {
+                            VerifyRegionRects(host.GetRegionRects(NonClientRegionKind.Passthrough), buttons);
+                            VerifyRegionRects(host.GetRegionRects(NonClientRegionKind.Icon));
+                        });
+
+                        Action verifyOtherTitleBar = () => RunOnUIThread.Execute(() =>
+                        {
+                            VerifyRegionRects(host.GetRegionRects(NonClientRegionKind.Passthrough), GetTemplatePart(otherTitleBar, "PART_RightHeaderPresenter"));
+                            VerifyRegionRects(host.GetRegionRects(NonClientRegionKind.Icon), GetTemplatePart(otherTitleBar, "PART_Icon"));
+                        });
+
+                        RunOnUIThread.Execute(() =>
+                        {
+                            buttons = hasBackButton ? new[] { GetTemplatePart(host.TitleBar, "PART_BackButton") } : new FrameworkElement[0];
+                            otherTitleBar = new TitleBar()
+                            {
+                                Width = 400,
+                                HorizontalAlignment = HorizontalAlignment.Left,
+                                IconSource = new SymbolIconSource() { Symbol = Symbol.Home },
+                                RightHeader = new Button() { Content = "Right" },
+                            };
+                        });
+                        verifyFirstTitleBar();
+
+                        Log.Comment("Show the other TitleBar.");
+                        show(otherTitleBar, host.TitleBar);
+                        verifyOtherTitleBar();
+
+                        Log.Comment("Change the hidden TitleBar.");
+                        RunOnUIThread.Execute(() =>
+                        {
+                            host.TitleBar.Subtitle = "Subtitle";
+                            host.TitleBar.Subtitle = "";
+                        });
+                        IdleSynchronizer.Wait();
+                        verifyOtherTitleBar();
+
+                        Log.Comment("Show the first TitleBar again.");
+                        show(host.TitleBar, otherTitleBar);
+                        verifyFirstTitleBar();
+
+                        Log.Comment("Show the other TitleBar again.");
+                        show(otherTitleBar, host.TitleBar);
+                        verifyOtherTitleBar();
+                    }
+                }
+            }
+        }
+
         // Scenario: a TitleBar with a fixed width and a right header is moved to another window, and then back with the wrong
         //           padding.
         // Expected: after each move the passthrough (clickable) region of the window matches the right header.

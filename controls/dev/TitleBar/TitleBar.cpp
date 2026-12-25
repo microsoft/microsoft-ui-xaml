@@ -224,8 +224,23 @@ void TitleBar::OnLoaded(const winrt::IInspectable& /*sender*/, const winrt::Rout
 
     // New padding moves the headers after SizeChanged has updated their clickable regions, and the TitleBar can be in
     // another window now. The padding may not have changed, so make sure that there is a layout pass.
-    UpdateDragRegionAfterLayout();
+    m_updateRegionsAfterLayout = true;
     InvalidateArrange();
+
+    // Another TitleBar can have set the regions of the window since this one was unloaded. Don't do this the first time, so
+    // that a TitleBar without buttons doesn't clear regions that the app has set.
+    m_forceDragRegionUpdate = m_hasBeenLoaded;
+    m_hasBeenLoaded = true;
+
+    const auto weakThis = winrt::make_weak(static_cast<winrt::TitleBar>(*this));
+    m_layoutUpdatedRevoker = LayoutUpdated(winrt::auto_revoke,
+        [weakThis](const winrt::IInspectable&, const winrt::IInspectable&)
+        {
+            if (const auto strongThis = weakThis.get())
+            {
+                winrt::get_self<TitleBar>(strongThis)->OnLayoutUpdated();
+            }
+        });
 }
 
 void TitleBar::OnXamlRootChanged(const winrt::XamlRoot& /*sender*/, const winrt::XamlRootChangedEventArgs& /*args*/)
@@ -237,39 +252,43 @@ void TitleBar::OnXamlRootChanged(const winrt::XamlRoot& /*sender*/, const winrt:
     UpdatePadding();
 
     // New padding moves the headers, and without a SizeChanged nothing else updates their clickable regions.
-    UpdateDragRegionAfterLayout();
+    m_updateRegionsAfterLayout = true;
 }
 
-// Updates the clickable regions once, when the next layout pass has given the elements their final bounds.
-// While the TitleBar is collapsed, this waits until it's shown again.
-void TitleBar::UpdateDragRegionAfterLayout()
+// Raised after every layout pass while the TitleBar is loaded.
+void TitleBar::OnLayoutUpdated()
 {
-    const auto weakThis = winrt::make_weak(static_cast<winrt::TitleBar>(*this));
-    m_paddingLayoutUpdatedRevoker = LayoutUpdated(winrt::auto_revoke,
-        [weakThis](const winrt::IInspectable&, const winrt::IInspectable&)
-        {
-            if (const auto strongThis = weakThis.get())
-            {
-                const auto titleBar = winrt::get_self<TitleBar>(strongThis);
+    if (!IsLoaded())
+    {
+        // OnLoaded subscribes again. This releases the calling lambda, so it has to come last.
+        m_layoutUpdatedRevoker.revoke();
+    }
+    else if (!IsVisibleInTree())
+    {
+        // Another TitleBar can set the regions of the window in the meantime. There is no event for an ancestor being
+        // collapsed, so this is where it's noticed.
+        m_updateRegionsAfterLayout = true;
+        m_forceDragRegionUpdate = true;
+    }
+    else if (m_updateRegionsAfterLayout)
+    {
+        m_updateRegionsAfterLayout = false;
+        UpdateDragRegion();
+        UpdateIconRegion();
+    }
+}
 
-                // A TitleBar that has been removed can stay in memory and still get here. The regions belong to the
-                // window, so it must not overwrite the ones of the TitleBar that replaced it.
-                if (titleBar->IsLoaded())
-                {
-                    // The same goes for a collapsed TitleBar, which stays loaded. Its regions can be out of date when it's
-                    // shown again, so keep listening.
-                    if (!titleBar->IsVisibleInTree())
-                    {
-                        return;
-                    }
+// The regions belong to the window, so a TitleBar that was removed (it can stay in memory) or collapsed must not overwrite
+// the ones of the TitleBar that is shown instead. OnLayoutUpdated updates the regions once it's shown.
+bool TitleBar::CanUpdateRegions()
+{
+    if (IsLoaded() && IsVisibleInTree())
+    {
+        return true;
+    }
 
-                    titleBar->UpdateDragRegion();
-                }
-
-                // This releases the lambda, so it has to come last.
-                titleBar->m_paddingLayoutUpdatedRevoker.revoke();
-            }
-        });
+    m_updateRegionsAfterLayout = true;
+    return false;
 }
 
 // True if neither the TitleBar nor any of its ancestors is collapsed.
@@ -776,8 +795,15 @@ winrt::Windows::Graphics::RectInt32 const TitleBar::GetBounds(const winrt::Frame
 // and becomes non interactable. We need to punch out a hole for each interactable region in TitleBar. 
 void TitleBar::UpdateDragRegion()
 {
+    if (!CanUpdateRegions())
+    {
+        return;
+    }
+
     if (const auto& nonClientPointerSource = GetInputNonClientPointerSource())
     {
+        const bool forceUpdate = std::exchange(m_forceDragRegionUpdate, false);
+
         if (!m_interactableElementsList.empty())
         {
             std::vector<winrt::Windows::Graphics::RectInt32> passthroughRects;
@@ -794,7 +820,8 @@ void TitleBar::UpdateDragRegion()
             }
 
             // Skip the SetRegionRects call if the rects haven't changed since last update.
-            if (passthroughRects.size() == m_previousPassthroughRects.size() &&
+            if (!forceUpdate &&
+                passthroughRects.size() == m_previousPassthroughRects.size() &&
                 std::equal(passthroughRects.begin(), passthroughRects.end(),
                     m_previousPassthroughRects.begin(),
                     [](const winrt::Windows::Graphics::RectInt32& a, const winrt::Windows::Graphics::RectInt32& b)
@@ -816,7 +843,7 @@ void TitleBar::UpdateDragRegion()
         else
         {
             // Skip if we already had no rects previously.
-            if (m_previousPassthroughRects.empty())
+            if (!forceUpdate && m_previousPassthroughRects.empty())
             {
                 return;
             }
@@ -833,6 +860,11 @@ void TitleBar::UpdateDragRegion()
 
 void TitleBar::UpdateIconRegion()
 {
+    if (!CanUpdateRegions())
+    {
+        return;
+    }
+
     if (const auto& nonClientPointerSource = GetInputNonClientPointerSource())
     {
         if (IconSource())
