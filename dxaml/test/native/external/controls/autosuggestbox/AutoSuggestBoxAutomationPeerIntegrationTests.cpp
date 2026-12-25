@@ -23,6 +23,35 @@ using namespace test_infra;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace AutoSuggestBox {
 
+    namespace
+    {
+        // The functions below must be called on the UI thread.
+
+        // Verifies the name that a screen reader gets for the text box inside the AutoSuggestBox.
+        void VerifyTextBoxName(xaml_controls::AutoSuggestBox^ autoSuggestBox, Platform::String^ expectedName)
+        {
+            auto textBox = TreeHelper::GetVisualChildByType<xaml_controls::TextBox>(autoSuggestBox);
+            VERIFY_IS_NOT_NULL(textBox);
+
+            auto textBoxPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(textBox);
+            VERIFY_IS_NOT_NULL(textBoxPeer);
+            VERIFY_ARE_EQUAL(expectedName, textBoxPeer->GetName());
+        }
+
+        // Loads an AutoSuggestBox that has a template of an app's own.
+        xaml_controls::AutoSuggestBox^ LoadWithOwnTemplate(const std::wstring& templateContent)
+        {
+            const std::wstring markup =
+                LR"(<AutoSuggestBox xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                        <AutoSuggestBox.Template>
+                            <ControlTemplate TargetType="AutoSuggestBox">)" + templateContent + LR"(</ControlTemplate>
+                        </AutoSuggestBox.Template>
+                    </AutoSuggestBox>)";
+
+            return safe_cast<xaml_controls::AutoSuggestBox^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup.c_str())));
+        }
+    }
+
     bool AutoSuggestBoxAutomationPeerIntegrationTests::ClassSetup()
     {
         CommonTestSetupHelper::CommonTestClassSetup();
@@ -403,6 +432,162 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
     }
 
+
+    void AutoSuggestBoxAutomationPeerIntegrationTests::VerifyTextBoxNameFollowsAutomationName()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto autoSuggestBox = SetupTest(
+            L"Header",
+            L"Street",
+            nullptr /* AutomationId */,
+            nullptr /* AccessKey */);
+
+        RunOnUIThread([&]()
+        {
+            VerifyTextBoxName(autoSuggestBox, L"Street");
+
+            LOG_OUTPUT(L"The name changes while the AutoSuggestBox is shown, for example because the user chose another language.");
+            xaml_automation::AutomationProperties::SetName(autoSuggestBox, L"Road");
+            VerifyTextBoxName(autoSuggestBox, L"Road");
+
+            LOG_OUTPUT(L"Without a name, the header names the text box, or else the placeholder.");
+            xaml_automation::AutomationProperties::SetName(autoSuggestBox, L"");
+            VerifyTextBoxName(autoSuggestBox, L"Header");
+
+            autoSuggestBox->Header = nullptr;
+            autoSuggestBox->PlaceholderText = L"Type here";
+            VerifyTextBoxName(autoSuggestBox, L"Type here");
+
+            LOG_OUTPUT(L"The AutoSuggestBox can get a name again, and lose it again.");
+            xaml_automation::AutomationProperties::SetName(autoSuggestBox, L"Lane");
+            VerifyTextBoxName(autoSuggestBox, L"Lane");
+
+            autoSuggestBox->ClearValue(xaml_automation::AutomationProperties::NameProperty);
+            VerifyTextBoxName(autoSuggestBox, L"Type here");
+        });
+    }
+
+    void AutoSuggestBoxAutomationPeerIntegrationTests::VerifyTextBoxNameFollowsLateAutomationName()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::AutoSuggestBox^ autoSuggestBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                        <AutoSuggestBox x:Name="autoSuggestBox" PlaceholderText="Type here" AutomationProperties.Name="{Binding}" />
+                    </StackPanel>)"));
+            autoSuggestBox = safe_cast<xaml_controls::AutoSuggestBox^>(root->FindName(L"autoSuggestBox"));
+
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"The data of the binding comes after the template was applied.");
+            VerifyTextBoxName(autoSuggestBox, L"Type here");
+
+            root->DataContext = L"Street";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VerifyTextBoxName(autoSuggestBox, L"Street");
+        });
+
+        RunOnUIThread([&]()
+        {
+            root->Children->Clear();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"The name changes while the AutoSuggestBox is unloaded.");
+            xaml_automation::AutomationProperties::SetName(autoSuggestBox, L"Road");
+
+            root->Children->Append(autoSuggestBox);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VerifyTextBoxName(autoSuggestBox, L"Road");
+        });
+    }
+
+    void AutoSuggestBoxAutomationPeerIntegrationTests::VerifyTextBoxKeepsItsOwnAutomationName()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::AutoSuggestBox^ withNamedTextBox = nullptr;
+        xaml_controls::AutoSuggestBox^ withBoundTextBox = nullptr;
+        xaml_controls::AutoSuggestBox^ withTwoTextBoxes = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            withNamedTextBox = LoadWithOwnTemplate(LR"(<TextBox x:Name="TextBox" AutomationProperties.Name="Own name" />)");
+            withBoundTextBox = LoadWithOwnTemplate(LR"(<TextBox x:Name="TextBox" AutomationProperties.Name="{Binding}" />)");
+            withTwoTextBoxes = LoadWithOwnTemplate(
+                LR"(<StackPanel>
+                        <TextBox x:Name="TextBox" />
+                        <TextBox x:Name="OtherTextBox" PlaceholderText="Other" />
+                    </StackPanel>)");
+
+            xaml_automation::AutomationProperties::SetName(withNamedTextBox, L"Street");
+            xaml_automation::AutomationProperties::SetName(withBoundTextBox, L"Street");
+            xaml_automation::AutomationProperties::SetName(withTwoTextBoxes, L"Street");
+
+            root = ref new xaml_controls::StackPanel();
+            root->Children->Append(withNamedTextBox);
+            root->Children->Append(withBoundTextBox);
+            root->Children->Append(withTwoTextBoxes);
+
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"A name from an app's own template stays.");
+            VerifyTextBoxName(withNamedTextBox, L"Own name");
+
+            LOG_OUTPUT(L"Without one, the text box follows in such a template as well. Another text box in it does not.");
+            xaml_automation::AutomationProperties::SetName(withTwoTextBoxes, L"Road");
+            VerifyTextBoxName(withTwoTextBoxes, L"Road");
+
+            auto otherTextBox = TreeHelper::GetVisualChildByName(withTwoTextBoxes, L"OtherTextBox");
+            VERIFY_IS_NOT_NULL(otherTextBox);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Other"), xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(otherTextBox)->GetName());
+
+            LOG_OUTPUT(L"A name that the app gives the text box later stays too, even if both had the same name at first.");
+            auto textBox = TreeHelper::GetVisualChildByType<xaml_controls::TextBox>(withTwoTextBoxes);
+            xaml_automation::AutomationProperties::SetName(textBox, L"Road");
+            xaml_automation::AutomationProperties::SetName(withTwoTextBoxes, L"Lane");
+            VerifyTextBoxName(withTwoTextBoxes, L"Road");
+
+            LOG_OUTPUT(L"When the app takes it away again, the text box has the name of its AutoSuggestBox.");
+            textBox->ClearValue(xaml_automation::AutomationProperties::NameProperty);
+            VerifyTextBoxName(withTwoTextBoxes, L"Lane");
+
+            LOG_OUTPUT(L"A binding from the template stays, and names the text box as soon as it has data.");
+            VerifyTextBoxName(withBoundTextBox, L"Street");
+            root->DataContext = L"Own data";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VerifyTextBoxName(withBoundTextBox, L"Own data");
+        });
+    }
 
     void AutoSuggestBoxAutomationPeerIntegrationTests::CanUseInvokePatternToSubmitQuery()
     {

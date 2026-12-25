@@ -274,14 +274,6 @@ AutoSuggestBox::OnApplyTemplate()
             m_tpTextBoxPart.Cast<TextBox>(),
             std::bind(&AutoSuggestBox::OnTextBoxCandidateWindowBoundsChanged, this, _1, _2)));
 
-        // Add the automation name from the group to the edit box.
-        wrl_wrappers::HString automationName;
-        IFC_RETURN(AutomationProperties::GetNameStatic(this, automationName.ReleaseAndGetAddressOf()));
-        if (automationName.Get() != nullptr)
-        {
-            IFC_RETURN(AutomationProperties::SetNameStatic(m_tpTextBoxPart.Cast<TextBox>(), automationName));
-        }
-
         // Pass our validation context and command onto the editable textbox
         ctl::ComPtr<xaml_controls::IInputValidationContext> context;
         IFC_RETURN(get_ValidationContext(&context));
