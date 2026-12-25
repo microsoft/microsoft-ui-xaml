@@ -62,43 +62,26 @@ HRESULT SecondaryView::Close()
 
         auto dispatcher = WindowHelper::GetDispatcherForView(m_view);
 
-        auto closedEvent = std::make_shared<Event>(L"OnClosed");
-        auto onClosed = wrl::Callback<wf::ITypedEventHandler<wuc::CoreWindow*, wuc::CoreWindowEventArgs*>>([closedEvent](wuc::ICoreWindow*, wuc::ICoreWindowEventArgs*) {
-            closedEvent->Set();
-            return S_OK;
-        });
-
         // Use the Xaml window only on the view's own thread. If this thread dropped the last reference to it while the view
         // shuts down, Xaml would queue the final release to a dispatcher that no longer runs, and the queued callback would
-        // show up as a leak. The Closed handler is on the CoreWindow, because Xaml allocates an adapter for a handler on its
-        // window, and that adapter leaks unless the handler is removed. A handler on the CoreWindow goes away with it.
+        // show up as a leak.
+        wil::unique_handle viewThread;
         RunOnDispatcherThread(dispatcher, [&]
         {
-            wrl::ComPtr<wuc::ICoreWindowStatic> coreWindowStatics;
-            LogThrow_IfFailed(wf::GetActivationFactory(
-                wrl::Wrappers::HStringReference(RuntimeClass_Windows_UI_Core_CoreWindow).Get(),
-                &coreWindowStatics));
-
-            wrl::ComPtr<wuc::ICoreWindow> coreWindow;
-            LogThrow_IfFailed(coreWindowStatics->GetForCurrentThread(&coreWindow));
-
-            EventRegistrationToken token = {};
-            LogThrow_IfFailed(coreWindow->add_Closed(onClosed.Get(), &token));
-            return S_OK;
+            viewThread.reset(::OpenThread(SYNCHRONIZE, FALSE, ::GetCurrentThreadId()));
+            LogThrow_IfFailed(WindowHelper::GetXamlWindow()->Close());
         });
-
-        RunOnDispatcherThread(dispatcher, [&]
-        {
-            return WindowHelper::GetXamlWindow()->Close();
-        });
+        WEX::Common::Throw::IfFalse(viewThread.is_valid(), E_FAIL, L"The view's thread could not be opened.");
 
         // We can't use any sort of WaitForIdle events here as the window is closed, we can no longer
         // run anything on the dispatcher. For XamlDiagnostics tests, we need to make sure that closing
         // the window will actually result in the visual tree being cleaned up. For that reason, we don't
-        // put a specific ResetWindowContentAndWaitForIdle call here, so we'll try waiting for the closed event.
-        if (!closedEvent->WaitForNoThrow(std::chrono::milliseconds(2000)))
+        // put a specific ResetWindowContentAndWaitForIdle call here, so we wait for the view's thread to end, which it
+        // does after Xaml has cleaned up. The window's Closed event is not enough: on Windows 10 1809 the thread usually
+        // ends without raising it.
+        if (::WaitForSingleObject(viewThread.get(), 30000) != WAIT_OBJECT_0)
         {
-            LOG_OUTPUT(L"Failed to wait for the closed event");
+            WEX::Common::Throw::Exception(HRESULT_FROM_WIN32(WAIT_TIMEOUT), L"The secondary view did not shut down.");
         }
     }
     COM_END
