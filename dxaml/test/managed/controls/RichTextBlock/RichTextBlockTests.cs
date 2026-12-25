@@ -44,8 +44,8 @@ namespace Microsoft.UI.Xaml.Tests.Controls
         [TestProperty("Description", "Validates textblock selection highlight on touch input")]
         [TestProperty("Hosting:Mode", "WPF")]
         [TestProperty("HasAssociatedMasterFile", "True")]
-        // All text controls share the default selection flyout, and it can't open again in a process after this test has
-        // replaced the composition device.
+        // All text controls share the default selection flyout, and it can't open again in the same process after this
+        // test.
         [TestProperty("IsolationLevel", "Method")]
         public void RichTextBlockHighlightGripperSelectionFlyoutOnTouch()
         {

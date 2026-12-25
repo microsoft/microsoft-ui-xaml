@@ -3739,9 +3739,9 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             TestServices::WindowHelper->WaitForIdle();
             listReadyEvent->WaitForDefault();
 
-            // Drop on the middle of an item that accepts drops and stay away from the edges of the list. A drag within 100
-            // pixels of an edge scrolls the list, so items would move under the pointer, and a drop that lands between
-            // two items is handled by the ListView itself, as a reorder.
+            // Drop on the middle of an item that accepts drops and stay away from the edges of the list. Between two items
+            // the ListView handles the drag itself: within 100 pixels of an edge it starts to scroll, so the items move
+            // under the pointer, and it takes a drop there as a reorder.
             const float edgeScrollDistance = 100.0f;
             int dragDistance = 0;
             RunOnUIThread([&]()
