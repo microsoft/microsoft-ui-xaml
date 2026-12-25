@@ -65,6 +65,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             }
         }
 
+        // Clicks a fixed point, for an element whose bounding rectangle changes while it is clicked.
+        public static void LeftClick(Point point)
+        {
+            Log.Comment("Left-click at ({0}, {1}).", point.X, point.Y);
+            PointerInput.Move(point);
+            PointerInput.Click(PointerButtons.Primary, 1);
+            Wait.ForIdle();
+        }
+
         public static void Click(UIObject obj, PointerButtons pointerButton, bool skipWait = false)
         {
             Log.Comment("Click on {0} with pointer button '{1}'.", obj.GetIdentifier(), pointerButton);

@@ -684,17 +684,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
                 Verify.AreEqual(selectionChangedCountTextBlock.GetText(), "1");
 
                 Log.Comment("Invoke MusicItem.");
-                UIObject item1 = FindElement.ByName("Music");
-                item1.Click();
-                Wait.ForIdle();
+                // The item's bounding rectangle includes its selection indicator, which animates after the first click. Click
+                // the point the item has now, so that the second click doesn't depend on how far the animation is.
+                System.Drawing.Point item1 = FindElement.ByName("Music").GetClickablePoint();
+                InputHelper.LeftClick(item1);
+                Wait.ForText(itemInvokedCountTextBlock, text => text == "1", "the first ItemInvoked event");
 
                 Log.Comment("Verify event counts.");
                 Verify.AreEqual(itemInvokedCountTextBlock.GetText(), "1");
                 Verify.AreEqual(selectionChangedCountTextBlock.GetText(), "2");
 
                 Log.Comment("Invoke selected item (MusicItem).");
-                item1.Click();
-                Wait.ForIdle();
+                InputHelper.LeftClick(item1);
+                Wait.ForText(itemInvokedCountTextBlock, text => text == "2", "the second ItemInvoked event");
                 Verify.AreEqual(itemInvokedCountTextBlock.GetText(), "2");
                 Verify.AreEqual(selectionChangedCountTextBlock.GetText(), "2");
 
