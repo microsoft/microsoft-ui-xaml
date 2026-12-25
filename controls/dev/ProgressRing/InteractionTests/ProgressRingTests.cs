@@ -245,26 +245,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 isIndeterminateCheckBox.ToggleAndWait();
 
                 RangeValueSpinner progressRing = FindElement.ByName<RangeValueSpinner>("TestProgressRing");
-                Edit valueInput = FindElement.ByName<Edit>("ValueInput");
-                Edit minimumInput = FindElement.ByName<Edit>("MinimumInput");
-                Edit maximumInput = FindElement.ByName<Edit>("MaximumInput");
-                Button updateValueButton = FindElement.ByName<Button>("UpdateValueButton");
-                Button updateMinMaxButton = FindElement.ByName<Button>("UpdateMinMaxButton");
-
-                void SetRingValue(string value)
-                {
-                    valueInput.SetValue(value);
-                    updateValueButton.InvokeAndWait();
-                }
-
-                // The page sets the Maximum first, then the Minimum.
-                void SetRingRange(string minimum, string maximum)
-                {
-                    minimumInput.SetValue(minimum);
-                    maximumInput.SetValue(maximum);
-                    updateMinMaxButton.InvokeAndWait();
-                }
-
                 var heardValues = new ConcurrentQueue<double>();
 
                 using (var waiter = ListenForValues(progressRing, heardValues, lastValue: 10))
@@ -304,30 +284,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         // Scenario: a UIA client listens for RangeValue.Value on an app's own ring, whose automation peer isn't a
         //           ProgressRingAutomationPeer. That peer offers the value only up to 50, and also while the ring is
-        //           indeterminate. When it is asked at 45, it sets the value to 48. On the test page this ring takes its
-        //           value from TestProgressRing.
-        // Expected: the client hears the values up to 50 of the determinate ring, as they are after the peer was asked,
-        //           and nothing else.
-        // A failure means: the ring of an app is silent for a screen reader, or tells a value that is hidden on purpose.
+        //           indeterminate. It also changes the ring: 45 to 48 and 30 to -5, which is out of range, when it is asked for
+        //           the pattern, and 50 to 49 while an event is raised. On the test page this ring takes its value from
+        //           TestProgressRing. It gets the same Minimum and Maximum.
+        // Expected: the client hears the values up to 50 of the determinate ring, as they are after the peer was asked, each
+        //           once and in the right order, and nothing else. The ring corrects -5 to its Minimum and draws that.
+        // A failure means: the ring of an app is silent for a screen reader, tells a value that is hidden on purpose, or
+        //           doesn't show the value that it tells.
         [TestMethod]
         public void ValueChangesReachUiaClientsWithCustomPeer()
         {
             using (var setup = new TestSetupHelper("ProgressRing Tests"))
             {
-                UIObject progressRing = FindElement.ByName("TestProgressRingWithCustomPeer");
+                RangeValueSpinner progressRing = FindElement.ByName<RangeValueSpinner>("TestProgressRingWithCustomPeer");
+                TextBlock drawnProgressText = FindElement.ByName<TextBlock>("CustomPeerRingProgressText");
                 ToggleButton isIndeterminateCheckBox = FindElement.ByName<ToggleButton>("ShowIsIndeterminateCheckBox");
-                Edit valueInput = FindElement.ByName<Edit>("ValueInput");
-                Button updateValueButton = FindElement.ByName<Button>("UpdateValueButton");
-
-                void SetRingValue(string value)
-                {
-                    valueInput.SetValue(value);
-                    updateValueButton.InvokeAndWait();
-                }
 
                 var heardValues = new ConcurrentQueue<double>();
+                double correctedValue;
+                string drawnProgress;
 
-                using (var waiter = ListenForValues(progressRing, heardValues, lastValue: 50))
+                using (var waiter = ListenForValues(progressRing, heardValues, lastValue: 35))
                 {
                     Log.Comment("The peer offers 20, but the ring is still indeterminate.");
                     SetRingValue("20");
@@ -341,14 +318,44 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     Log.Comment("The peer hides 60.");
                     SetRingValue("60");
 
+                    Log.Comment("The peer changes 30 to -5, and the ring corrects that to 0.");
+                    SetRingValue("30");
+                    correctedValue = progressRing.Value;
+                    drawnProgress = drawnProgressText.DocumentText;
+
+                    Log.Comment("The peer changes 50 to 49 while the event for 50 is raised.");
                     SetRingValue("50");
+
+                    Log.Comment("Maximum 30 lowers the value to 30, which ends at 0 again.");
+                    SetRingRange("0", "30");
+
+                    Log.Comment("Minimum 30 raises the value to 30. Now the ring corrects -5 to 30.");
+                    SetRingRange("30", "100");
+
+                    SetRingValue("35");
 
                     // Nothing is checked here. The comparison below shows everything that was heard.
                     waiter.TryWait(TimeSpan.FromSeconds(5));
                 }
 
-                Verify.AreEqual("40, 48, 50", string.Join(", ", heardValues), "The values that a listening UIA client hears");
+                Verify.AreEqual("40, 48, 0, 50, 49, 0, 30, 35", string.Join(", ", heardValues), "The values that a listening UIA client hears");
+                Verify.AreEqual(0.0, correctedValue, "The value of the ring after its peer changed it to -5");
+                Verify.AreEqual("0", drawnProgress, "The progress that the ring draws after its peer changed the value to -5");
             }
+        }
+
+        private static void SetRingValue(string value)
+        {
+            FindElement.ByName<Edit>("ValueInput").SetValue(value);
+            FindElement.ByName<Button>("UpdateValueButton").InvokeAndWait();
+        }
+
+        // The page sets the Maximum first, then the Minimum.
+        private static void SetRingRange(string minimum, string maximum)
+        {
+            FindElement.ByName<Edit>("MinimumInput").SetValue(minimum);
+            FindElement.ByName<Edit>("MaximumInput").SetValue(maximum);
+            FindElement.ByName<Button>("UpdateMinMaxButton").InvokeAndWait();
         }
 
         // Keeps the value of every event in heardValues. The events arrive on a UI Automation thread.

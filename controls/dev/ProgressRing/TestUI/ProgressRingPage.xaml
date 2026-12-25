@@ -62,6 +62,9 @@
                 
                 <TextBlock Text="Animated Visual Player Opacity:"/>
                 <TextBlock x:Name="OpacityText" AutomationProperties.Name="OpacityText" Margin="0, 0, 0, 20"/>
+
+                <TextBlock Text="Progress of the custom peer ring:"/>
+                <TextBlock x:Name="CustomPeerRingProgressText" AutomationProperties.Name="CustomPeerRingProgressText" Text="?"/>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Padding="12" Width="250">
@@ -83,6 +86,7 @@
                         IsIndeterminate="{x:Bind ShowIsIndeterminateCheckBox.IsChecked, Converter={StaticResource NullableBooleanToBooleanConverter}, Mode=OneWay}"
                 />
                     <local:ProgressRingWithCustomPeer
+                        x:Name="TestProgressRingWithCustomPeer"
                         AutomationProperties.Name="TestProgressRingWithCustomPeer"
                         IsIndeterminate="{x:Bind ShowIsIndeterminateCheckBox.IsChecked, Converter={StaticResource NullableBooleanToBooleanConverter}, Mode=OneWay}"
                         Value="{x:Bind TestProgressRing.Value, Mode=OneWay}"/>

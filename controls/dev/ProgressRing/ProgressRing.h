@@ -65,4 +65,5 @@ private:
 
     double m_oldValue{ 0 };
     bool m_rangeBasePropertyUpdating{ false };
+    bool m_raisingValueEvent{ false };
 };
