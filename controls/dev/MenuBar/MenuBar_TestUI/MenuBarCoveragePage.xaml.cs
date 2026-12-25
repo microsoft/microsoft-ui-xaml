@@ -29,5 +29,21 @@ namespace MUXControlsTestApp
                 FocusMoveStatus.Text = "Canceled";
             }
         }
+
+        private void Menu1Item_Loaded(object sender, RoutedEventArgs e)
+        {
+            Menu1Item.Loaded -= Menu1Item_Loaded;
+
+            var flyout = ((UIElement)FindVisualChildByName(Menu1Item, "ContentButton")).ContextFlyout;
+            flyout.Opening += (s, args) =>
+            {
+                if (HideDuringOpeningCheckBox.IsChecked == true)
+                {
+                    flyout.Hide();
+                }
+            };
+            // An ordinary close finds the flyout open and goes through.
+            flyout.Closing += (s, args) => args.Cancel = CancelHideCheckBox.IsChecked == true && !flyout.IsOpen;
+        }
     }
 }

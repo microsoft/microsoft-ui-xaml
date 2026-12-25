@@ -347,6 +347,41 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // Scenario: the page hides Menu 1 in the Opening event of its flyout, so that the menu doesn't open: first after Expand,
+        //     then when Left moves on to it from the open Menu 2. After that the page cancels this Hide in the Closing event.
+        // Expected: both times the menu isn't there, a UI Automation client is told that Menu 1 is collapsed, and the item already
+        //     reports it. With the Hide canceled, Expand opens the menu, the item reports that, and Right moves on to Menu 2.
+        // Failure means: MenuBarItem doesn't look whether its flyout really opened. It keeps reporting a menu that isn't there,
+        //     because the flyout raises no Closed event then, or it gives up a menu that is open.
+        [TestMethod]
+        public void HidingMenuDuringOpeningRaisesExpandCollapseStateChange()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                var menu1 = new ExpandCollapseImplementation(FindElement.ById("Menu1Item"));
+                FindElement.ById<CheckBox>("HideDuringOpeningCheckBox").Check();
+                Wait.ForIdle();
+
+                VerifyStateChange(menu1, ExpandCollapseState.Collapsed, "a canceled Expand", menu1.Expand);
+                VerifyElement.NotFound("Menu 1 leaf", FindBy.Name);
+
+                FindElement.ById<Button>("Menu2Item").Invoke();
+                Wait.ForIdle();
+                Verify.IsTrue(FindElement.ByName("Menu 2 sub").HasKeyboardFocus, "Menu 2 should be open and have focus.");
+                VerifyStateChange(menu1, ExpandCollapseState.Collapsed, "a canceled move with Left", () => KeyboardHelper.PressKey(Key.Left));
+                VerifyElement.NotFound("Menu 1 leaf", FindBy.Name);
+
+                FindElement.ById<CheckBox>("CancelHideCheckBox").Check();
+                Wait.ForIdle();
+                VerifyStateChange(menu1, ExpandCollapseState.Expanded, "Expand with a canceled Hide", menu1.Expand);
+                VerifyElement.Found("Menu 1 leaf", FindBy.Name);
+                KeyboardHelper.PressKey(Key.Right);
+                VerifyElement.Found("Menu 2 sub", FindBy.Name);
+
+                KeyboardHelper.PressKey(Key.Escape);
+            }
+        }
+
         // Runs the action and checks that UI Automation clients are told about the new state. Like a screen reader, the filter
         // reads the state when the event arrives, so an event that is raised before the state has changed doesn't count.
         private static void VerifyStateChange(ExpandCollapseImplementation item, ExpandCollapseState newState, string trigger, Action action)
