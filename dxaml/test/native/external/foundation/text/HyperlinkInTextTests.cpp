@@ -165,11 +165,12 @@ void HyperlinkInTextTests::ValidateHyperlinkInText(bool testPointerOver, bool wi
 
     if (testPointerOver)
     {
-        // Prime pointer input after WindowContent is live (in the top-left 20px margin,
-        // away from both TextBlocks) so InputHelper::EnsureInputReady()'s cross-process move
+        // Prime pointer input after WindowContent is live so InputHelper::EnsureInputReady()'s cross-process move
         // out of the window settles before Normal verification rather than racing with the
         // subsequent hover move onto TextBlock2 and reverting the hyperlink back to Normal.
-        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        // Use a point below both TextBlocks and not the corner of the window: a move away from the corner raises an extra
+        // PointerExited on the element at the new position, and sometimes it arrives after the PointerEntered.
+        TestServices::InputHelper->MoveMouse(wf::Point(200, 200));
         TestServices::WindowHelper->WaitForIdle();
 
         TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::AllSurfaces, "Normal");
