@@ -4,6 +4,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <functional>
 #include <wrl\module.h>
 #include <UIAutomation.h>
@@ -149,6 +150,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             m_hrForHandler = S_OK;
             m_EventType = eventType;
             m_senderNamePrefix = senderNamePrefix;
+            m_hasUnknownSender = false;
+        }
+
+        // An event whose sender can't be identified could be the unwanted one, so by default it fails the check as well.
+        void ConfirmNegativeAndUnregister(bool failOnUnknownSender = true)
+        {
+            AutomationEventHandlerBase::ConfirmNegativeAndUnregister();
+            LogThrow_IfFailedWithMessage(failOnUnknownSender && m_hasUnknownSender ? E_UNEXPECTED : S_OK, L"AutomationStructureChangeHandler::ConfirmNegativeAndUnregister: An event of this type came from an element whose name could not be read.");
         }
 
         HRESULT STDMETHODCALLTYPE HandleStructureChangedEvent(
@@ -207,7 +216,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
 
     private:
-        bool IsCountedSender(_In_opt_ IUIAutomationElement* sender) const
+        bool IsCountedSender(_In_opt_ IUIAutomationElement* sender)
         {
             if (m_senderNamePrefix.empty())
             {
@@ -215,15 +224,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
 
             wil::unique_bstr name;
-            return sender != nullptr
-                && SUCCEEDED(sender->get_CurrentName(&name))
-                && name
-                && std::wstring(name.get()).compare(0, m_senderNamePrefix.size(), m_senderNamePrefix) == 0;
+            const HRESULT hr = sender ? sender->get_CurrentName(&name) : E_POINTER;
+            if (FAILED(hr) || !name)
+            {
+                LOG_OUTPUT(L"The name of the sender of a StructureChanged event of type %d could not be read: 0x%08X", m_EventType, hr);
+                m_hasUnknownSender = true;
+                return false;
+            }
+            return std::wstring(name.get()).compare(0, m_senderNamePrefix.size(), m_senderNamePrefix) == 0;
         }
 
         bool m_fStructureChangedEventHandlerEnabled;
         StructureChangeType m_EventType;
         std::wstring m_senderNamePrefix;
+        std::atomic<bool> m_hasUnknownSender{ false };
     };
 
     // Basic Implementation of Property Changed EventHandler. This handler can handle all of the generic UIA Property change events.
