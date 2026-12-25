@@ -1874,6 +1874,7 @@ DefaultDisambiguationUIConverter::Convert(
     XUINT32 numPlacesPastDecimalPoint = 0;
     const wchar_t* szFormat = nullptr;
     DOUBLE roundedValue = 0;
+    std::wstring strValue;
 
     IFCPTR(returnValue);
     *returnValue = nullptr;
@@ -1927,8 +1928,36 @@ DefaultDisambiguationUIConverter::Convert(
 
     WCHAR szValue[32];
     IFCEXPECT(swprintf_s(szValue, 32, szFormat, roundedValue) >= 0);
+    strValue = szValue;
 
-    IFC(IValueBoxer::BoxValue(&spBox, wrl_wrappers::HStringReference(szValue, wcslen(szValue)).Get()));
+    if (spSlider && numPlacesPastDecimalPoint > 0)
+    {
+        const size_t decimalPoint = strValue.find(L'.');
+        const LCID regionalFormat = GetThreadLocale(); // the user's, unless the app gives the thread another one
+        wrl_wrappers::HString strLanguage;
+        DWORD formatDigitSubstitution = 1;
+        DWORD languageDigitSubstitution = 1;
+        WCHAR szDecimalSeparator[4];
+
+        IFC(spSlider.Cast<Slider>()->get_Language(strLanguage.GetAddressOf()));
+
+        GetLocaleInfo(regionalFormat, LOCALE_IDIGITSUBSTITUTION | LOCALE_RETURN_NUMBER,
+            reinterpret_cast<LPWSTR>(&formatDigitSubstitution), sizeof(formatDigitSubstitution) / sizeof(WCHAR));
+        GetLocaleInfoEx(strLanguage.GetRawBuffer(nullptr), LOCALE_IDIGITSUBSTITUTION | LOCALE_RETURN_NUMBER,
+            reinterpret_cast<LPWSTR>(&languageDigitSubstitution), sizeof(languageDigitSubstitution) / sizeof(WCHAR));
+
+        // LOCALE_IDIGITSUBSTITUTION 1 means that digits are never substituted. Otherwise the '.' stays: where TextBlock draws
+        // other digits for the Slider's language, always (2) or only in a right-to-left text (0), it replaces the '.' too,
+        // and would draw a ',' as the thousands separator. The separator of such a regional format belongs to its own digits.
+        if (decimalPoint != std::wstring::npos &&
+            formatDigitSubstitution == 1 && languageDigitSubstitution == 1 &&
+            GetLocaleInfo(regionalFormat, LOCALE_SDECIMAL, szDecimalSeparator, ARRAYSIZE(szDecimalSeparator)) > 1 /* not empty */)
+        {
+            strValue.replace(decimalPoint, 1, szDecimalSeparator);
+        }
+    }
+
+    IFC(IValueBoxer::BoxValue(&spBox, wrl_wrappers::HStringReference(strValue.c_str(), strValue.length()).Get()));
     IFC(spBox.MoveTo(returnValue));
 
 Cleanup:

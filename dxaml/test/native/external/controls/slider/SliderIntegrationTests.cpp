@@ -1435,7 +1435,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             auto text = setAndReadText(formatCase.stepFrequency, formatCase.value);
             VERIFY_IS_NOT_NULL(text);
-            // The formatting uses the C runtime's decimal separator; compare the digits with a '.' separator.
+            // The decimal separator is the one of the regional format; compare the digits with a '.' separator.
             std::wstring normalized(text->Data());
             std::replace(normalized.begin(), normalized.end(), L',', L'.');
             VERIFY_ARE_EQUAL(std::wstring(formatCase.expected), normalized);
@@ -1443,6 +1443,116 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // Move focus away so that the thumb ToolTip does not stay open.
         ControlHelper::EnsureFocused(button);
+    }
+
+    void SliderIntegrationTests::VerifyThumbToolTipUsesDecimalSeparatorOfRegionalFormat()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        LCID previousFormat = 0;
+
+        RunOnUIThread([&]()
+        {
+            previousFormat = GetThreadLocale();
+
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Button x:Name="button" Content="Focus target" />
+                        <Slider x:Name="slider" Width="200" Minimum="-2000" Maximum="2000" Value="1" StepFrequency="0.5" SmallChange="0.5" />
+                    </StackPanel>)"));
+
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            button = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"button"));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        auto restoreFormat = wil::scope_exit([previousFormat]()
+        {
+            try
+            {
+                RunOnUIThread([previousFormat]() { SetThreadLocale(previousFormat); });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: restoring the regional format failed.");
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The ToolTip takes over the Slider's Language when it opens, so this closes it first.
+        auto openToolTip = [&](const wchar_t* regionalFormat, const wchar_t* language)
+        {
+            ControlHelper::EnsureFocused(button);
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(!!SetThreadLocale(LocaleNameToLCID(regionalFormat, 0)), regionalFormat);
+                slider->Language = ref new Platform::String(language);
+                slider->Focus(xaml::FocusState::Keyboard);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        };
+        auto readToolTip = [&]()
+        {
+            std::wstring text;
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                auto thumb = TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb");
+                auto toolTip = safe_cast<xaml_controls::ToolTip^>(xaml_controls::ToolTipService::GetToolTip(thumb));
+                auto toolTipText = SliderIntegrationTestTypes::GetThumbToolTipText(thumb);
+                text = toolTipText ? toolTipText->Data() : L"<no text>";
+                VERIFY_ARE_EQUAL(slider->Language, toolTip->Language);
+            });
+            return text;
+        };
+
+        LOG_OUTPUT(L"German format, steps of 0.5: the Right key moves the Slider from 1 to 1.5 and the thumb ToolTip shows it.");
+        openToolTip(L"de-DE", L"de-DE");
+        TestServices::KeyboardHelper->Right();
+        const std::wstring textAfterKey = readToolTip();
+        LOG_OUTPUT(L"ToolTip text '%s'", textAfterKey.c_str());
+
+        struct SeparatorCase
+        {
+            const wchar_t* regionalFormat;
+            const wchar_t* language;
+            double stepFrequency;
+            double value;
+            const wchar_t* expected;
+        };
+        const SeparatorCase cases[] = {
+            // An English app on a PC with German formats.
+            { L"de-DE", L"en-US", 0.5, -1234.5, L"-1234,5" },
+            // Pashto always has its own digits: TextBlock replaces the '.' together with the digits when it draws the text.
+            { L"de-DE", L"ps-AF", 0.5, 1.5, L"1.5" },
+            // The separator of the Persian format belongs to Persian digits.
+            { L"fa-IR", L"en-US", 0.5, 2.5, L"2.5" },
+            { L"en-US", L"en-US", 0.5, 1.5, L"1.5" },
+            { L"en-US", L"en-US", 0.5, -1234.5, L"-1234.5" },
+            { L"en-US", L"en-US", 0.1, -0.04, L"0.0" },
+        };
+        std::vector<std::wstring> texts;
+        for (const auto& separatorCase : cases)
+        {
+            openToolTip(separatorCase.regionalFormat, separatorCase.language);
+            RunOnUIThread([&]()
+            {
+                slider->StepFrequency = separatorCase.stepFrequency;
+                slider->Value = separatorCase.value;
+            });
+            texts.push_back(readToolTip());
+        }
+
+        // Move focus away before checking the texts, so that the thumb ToolTip does not stay open if a check fails.
+        ControlHelper::EnsureFocused(button);
+
+        VERIFY_ARE_EQUAL(std::wstring(L"1,5"), textAfterKey, L"The ToolTip at 1.5 in the German format");
+        for (size_t i = 0; i < ARRAYSIZE(cases); ++i)
+        {
+            VERIFY_ARE_EQUAL(std::wstring(cases[i].expected), texts[i],
+                WEX::Common::String().Format(L"Value %f, regional format %s, Language %s", cases[i].value, cases[i].regionalFormat, cases[i].language));
+        }
     }
 
     void SliderIntegrationTests::VerifyRetemplatedRightToLeftSlider()
