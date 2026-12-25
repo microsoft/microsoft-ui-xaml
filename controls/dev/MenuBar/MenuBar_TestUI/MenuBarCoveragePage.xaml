@@ -55,6 +55,7 @@
             <TextBlock x:Name="FocusMoveStatus" AutomationProperties.AutomationId="FocusMoveStatus" Text="None"/>
             <CheckBox x:Name="HideDuringOpeningCheckBox" AutomationProperties.AutomationId="HideDuringOpeningCheckBox" Content="Hide Menu 1 in the Opening event of its flyout"/>
             <CheckBox x:Name="CancelHideCheckBox" AutomationProperties.AutomationId="CancelHideCheckBox" Content="Cancel that in the Closing event"/>
+            <CheckBox x:Name="OpenNextDuringOpeningCheckBox" AutomationProperties.AutomationId="OpenNextDuringOpeningCheckBox" Content="Open Menu 2 from the same Opening event"/>
         </StackPanel>
     </Grid>
 </local:TestPage>

@@ -497,7 +497,7 @@ void MenuBarItem::OnFlyoutClosed( winrt::IInspectable const& sender, winrt::IIns
 
     if (auto menuBar = m_menuBar.get())
     {
-        winrt::get_self<MenuBar>(menuBar)->IsFlyoutOpen(false);
+        winrt::get_self<MenuBar>(menuBar)->IsFlyoutOpen(*this, false);
     }
 
     UpdateVisualStates();
@@ -526,7 +526,7 @@ void MenuBarItem::OnFlyoutOpening( winrt::IInspectable const& sender, winrt::IIn
 
     if (auto menuBar = m_menuBar.get())
     {
-        winrt::get_self<MenuBar>(menuBar)->IsFlyoutOpen(true);
+        winrt::get_self<MenuBar>(menuBar)->IsFlyoutOpen(*this, true);
     }
 
     UpdateVisualStates();

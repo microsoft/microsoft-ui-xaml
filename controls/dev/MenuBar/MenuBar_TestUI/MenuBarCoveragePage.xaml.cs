@@ -41,6 +41,11 @@ namespace MUXControlsTestApp
                 {
                     flyout.Hide();
                 }
+                if (OpenNextDuringOpeningCheckBox.IsChecked == true)
+                {
+                    var nextButton = (FrameworkElement)FindVisualChildByName(Menu2Item, "ContentButton");
+                    nextButton.ContextFlyout.ShowAt(nextButton);
+                }
             };
             // An ordinary close finds the flyout open and goes through.
             flyout.Closing += (s, args) => args.Cancel = CancelHideCheckBox.IsChecked == true && !flyout.IsOpen;
