@@ -589,7 +589,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     namespace
     {
-        // A UIA client that counts how often it is told that a button is Expanded or Collapsed, for as long as it exists.
+        // A UIA client that counts how often it is told that a button is Expanded or Collapsed. Use one for each count.
         class ExpandCollapseCounter
         {
         public:
@@ -882,9 +882,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             openedRegistration.Attach(scene.flyout, [opened]() { opened->Set(); });
         });
 
-        ExpandCollapseCounter client(scene.button);
+        // Each count has a client of its own, because a late copy of a notification from the first one must not end the second one.
         LOG_OUTPUT(L"The app cancels the opening. An assert here means that Expand opens the flyout as a submenu, as if the button were in the overflow.");
-        const auto toldWhenCanceled = client.CountDuring([&]()
+        const auto toldWhenCanceled = ExpandCollapseCounter(scene.button).CountDuring([&]()
         {
             RunOnUIThread([&]()
             {
@@ -896,7 +896,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(0, toldWhenCanceled.collapsed, L"The button was Collapsed all the time, so UI Automation clients should not be told that it is Collapsed now.");
 
         LOG_OUTPUT(L"The next Expand opens the flyout.");
-        const auto toldWhenOpened = client.CountDuring([&]()
+        const auto toldWhenOpened = ExpandCollapseCounter(scene.button).CountDuring([&]()
         {
             RunOnUIThread([&]()
             {
