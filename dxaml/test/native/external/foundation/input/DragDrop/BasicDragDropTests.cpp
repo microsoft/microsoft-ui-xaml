@@ -3738,6 +3738,25 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
 
             TestServices::WindowHelper->WaitForIdle();
             listReadyEvent->WaitForDefault();
+
+            // Drop on the middle of an item that accepts drops and stay away from the edges of the list. A drag within 100
+            // pixels of an edge scrolls the list, so items would move under the pointer, and a drop that lands between
+            // two items is handled by the ListView itself, as a reorder.
+            const float edgeScrollDistance = 100.0f;
+            int dragDistance = 0;
+            RunOnUIThread([&]()
+            {
+                auto container = safe_cast<ListViewItem^>(listView->ContainerFromIndex(9));
+                auto dropTarget = safe_cast<FrameworkElement^>(container->ContentTemplateRoot);
+                VERIFY_IS_TRUE(dropTarget->AllowDrop);
+                const auto dropPoint = dropTarget->TransformToVisual(listView)->TransformPoint(::Windows::Foundation::Point(
+                    static_cast<float>(dropTarget->ActualWidth / 2.0), static_cast<float>(dropTarget->ActualHeight / 2.0)));
+                LOG_OUTPUT(L"Drop at y=%f of %f", dropPoint.Y, listView->ActualHeight);
+                VERIFY_IS_LESS_THAN(dropPoint.Y, static_cast<float>(listView->ActualHeight) - edgeScrollDistance);
+                dragDistance = static_cast<int>(dropPoint.Y - listView->ActualHeight / 2.0);
+                VERIFY_IS_GREATER_THAN(dragDistance, 0);
+            });
+
             // Do twice the loop to check that the ListView is in good shape after first D&D
             for (int testrun = 0; testrun < 2; testrun++)
             {
@@ -3745,7 +3764,7 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 TestServices::WindowHelper->WaitForIdle();
 
                 LOG_OUTPUT(L"Dragging ListViewItem.");
-                TestServices::InputHelper->PressHoldAndPanFromCenter(listView, 0 /*relX*/, 250 /*relY*/, DefaultSpeed /*velocityFactor*/, 1000 /*holdTime*/);
+                TestServices::InputHelper->PressHoldAndPanFromCenter(listView, 0 /*relX*/, dragDistance /*relY*/, DefaultSpeed /*velocityFactor*/, 1000 /*holdTime*/);
                 LOG_OUTPUT(L"Waiting\n");
 
                 // verify we dropped on the item
