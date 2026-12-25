@@ -122,6 +122,8 @@ namespace MUXControlsTestApp
             }
         }
 
+        private static int s_isLaunched = 0;
+
         public Frame RootFrame
         {
             get;
@@ -254,6 +256,14 @@ namespace MUXControlsTestApp
         /// <param name="e">Details about the launch request and process.</param>
         protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs e)
         {
+            // XAML also calls this on every other thread that a test starts XAML on (WindowsXamlManager.InitializeForCurrentThread).
+            // The app is launched only once, on its own thread: a second start page would be created in the middle of such a test, or
+            // while its thread is shutting down, and IdleSynchronizer has to keep using the app's own thread.
+            if (Interlocked.Exchange(ref s_isLaunched, 1) != 0)
+            {
+                return;
+            }
+
             MUXControlsTestApp.Utilities.IdleSynchronizer.Init();
 
             _isRootCreated = false;
