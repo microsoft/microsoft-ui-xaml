@@ -104,7 +104,13 @@ namespace
         for (size_t index = 0; index < required / sizeof(HMODULE); ++index)
         {
             const DWORD length = GetModuleFileNameExW(process, modules[index], path.data(), static_cast<DWORD>(path.size()));
-            if (!length) return HRESULT_FROM_WIN32(GetLastError());
+            if (!length)
+            {
+                // The target can unload a DLL after it was listed, which happens while an app starts.
+                const DWORD error = GetLastError();
+                if (error == ERROR_INVALID_HANDLE) continue;
+                return HRESULT_FROM_WIN32(error);
+            }
             if (length >= path.size()) return HRESULT_FROM_WIN32(ERROR_FILENAME_EXCED_RANGE);
             hasRuntime |= _wcsicmp(path.data(), runtime.c_str()) == 0;
             hasUdk |= _wcsicmp(path.data(), udk.c_str()) == 0;
