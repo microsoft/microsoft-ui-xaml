@@ -151,10 +151,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             ComboBox comboBox = null;
             RunOnUIThread.Execute(() =>
             {
-                // The app has its own dropdown background in Light only.
+                // The app has its own dropdown background in Light only. Without a Default dictionary, a Dark element keeps
+                // using the last active Light dictionary (CResourceDictionary::EnsureActiveThemeDictionary).
                 var light = new ResourceDictionary();
                 light["ComboBoxDropDownBackground"] = new SolidColorBrush(Microsoft.UI.Colors.Red);
                 comboBox = new ComboBox { RequestedTheme = ElementTheme.Dark };
+                comboBox.Resources.ThemeDictionaries["Default"] = new ResourceDictionary();
                 comboBox.Resources.ThemeDictionaries["Light"] = light;
                 comboBox.Items.Add("Item 1");
                 comboBox.Items.Add("Item 2");
