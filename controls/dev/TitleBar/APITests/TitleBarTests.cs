@@ -675,6 +675,44 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: the back button of a TitleBar is moved by a RenderTransform, which doesn't need a layout pass; then the
+        //           window is hidden, which raises XamlRoot.Changed without changing the padding or any size.
+        // Expected: the passthrough (clickable) region matches the bounds of the back button again.
+        // A failure means: TitleBar waits for a layout pass that never comes. The same happens when the scale changes but the
+        //                  padding in DIPs doesn't: the region keeps the old scale, so clicking the button drags the window.
+        //                  The scale itself can't be changed from here: it comes from the monitor the window is on.
+        [TestMethod]
+        public void VerifyPassthroughRegionOnXamlRootChangedWithoutLayoutChange()
+        {
+            using (var host = new TitleBarWindowHost(() => new TitleBar() { IsBackButtonVisible = true }))
+            {
+                FrameworkElement backButton = null;
+                var xamlRootChanged = new AutoResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    backButton = GetTemplatePart(host.TitleBar, "PART_BackButton");
+                    VerifyRegionRects(host.GetRegionRects(NonClientRegionKind.Passthrough), backButton);
+                    host.TitleBar.RenderTransform = new TranslateTransform() { X = 20 };
+                });
+                host.WaitForLayout();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var rects = host.GetRegionRects(NonClientRegionKind.Passthrough);
+                    Verify.AreEqual(1, rects.Length, "Region rect count");
+                    Verify.IsFalse(RegionMatches(rects[0], GetExpectedRegion(backButton)), "The transform alone doesn't update the region");
+
+                    host.TitleBar.XamlRoot.Changed += (sender, args) => xamlRootChanged.Set();
+                    host.Window.AppWindow.Hide();
+                });
+                Verify.IsTrue(xamlRootChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for XamlRoot.Changed");
+                host.WaitForLayout();
+
+                RunOnUIThread.Execute(() => VerifyRegionRects(host.GetRegionRects(NonClientRegionKind.Passthrough), backButton));
+            }
+        }
+
         // Scenario: a TitleBar is removed and replaced by another one, as when navigating between pages that each have their
         //           own, while the removed one is kept in memory; then the window is resized.
         // Expected: the passthrough (clickable) region still matches the back button of the new TitleBar.

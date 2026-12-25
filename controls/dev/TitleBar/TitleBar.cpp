@@ -251,8 +251,11 @@ void TitleBar::OnXamlRootChanged(const winrt::XamlRoot& /*sender*/, const winrt:
     // keep its size in DIPs through a scale change, so SizeChanged isn't enough to refresh them.
     UpdatePadding();
 
-    // New padding moves the headers, and without a SizeChanged nothing else updates their clickable regions.
+    // New padding moves the headers, and the regions are in physical pixels, so they depend on RasterizationScale too.
+    // Without a SizeChanged nothing else updates them. The padding may not have changed, so make sure that there is a
+    // layout pass.
     m_updateRegionsAfterLayout = true;
+    InvalidateArrange();
 }
 
 // Raised after every layout pass while the TitleBar is loaded.
