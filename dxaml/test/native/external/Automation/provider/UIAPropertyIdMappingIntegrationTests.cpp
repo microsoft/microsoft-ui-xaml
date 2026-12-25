@@ -71,9 +71,8 @@ namespace
         int enumNumber = 0;                    // ValueKind::Enum: the UIA value of enumValue.
     };
 
-    // Every element and pattern automation property with a documented UIA property, except those covered by the
-    // dedicated tests below (Annotations, ControlledPeers, IsContentElement/IsControlElement and the landmark/heading
-    // properties).
+    // Every element and pattern automation property with a documented UIA property, except Annotations and the
+    // landmark/heading properties (see the tests below) and ControlledPeers (see AutomationPeerIntegrationTests).
     std::vector<PropertyCase> GetMappedPropertyCases()
     {
         using E = xa::AutomationElementIdentifiers;
@@ -88,6 +87,8 @@ namespace
             { E::ControlTypeProperty, UIA_ControlTypePropertyId, ValueKind::PlainInt, L"ControlType" },
             { E::HasKeyboardFocusProperty, UIA_HasKeyboardFocusPropertyId, ValueKind::Bool, L"HasKeyboardFocus" },
             { E::HelpTextProperty, UIA_HelpTextPropertyId, ValueKind::String, L"HelpText" },
+            { E::IsContentElementProperty, UIA_IsContentElementPropertyId, ValueKind::Bool, L"IsContentElement" },
+            { E::IsControlElementProperty, UIA_IsControlElementPropertyId, ValueKind::Bool, L"IsControlElement" },
             { E::IsEnabledProperty, UIA_IsEnabledPropertyId, ValueKind::Bool, L"IsEnabled" },
             { E::IsKeyboardFocusableProperty, UIA_IsKeyboardFocusablePropertyId, ValueKind::Bool, L"IsKeyboardFocusable" },
             { E::IsOffscreenProperty, UIA_IsOffscreenPropertyId, ValueKind::Bool, L"IsOffscreen" },
@@ -266,15 +267,6 @@ namespace
         return kind == ValueKind::PlainInt || kind == ValueKind::Float;
     }
 
-    // UIA does not pass provider-raised HasKeyboardFocus changes to property-changed handlers (clients track focus through
-    // focus-changed events), so that mapping is raised but cannot be observed. ItemStatus changes are not delivered to a
-    // handler subscribed to this many properties on the test host; their delivery is required in
-    // VerifyPropertyChangesWithoutUiaValueDoNotBreakLaterEvents instead.
-    bool IsDeliveryRequired(const PropertyCase& propertyCase)
-    {
-        return propertyCase.uiaProperty != UIA_HasKeyboardFocusPropertyId && propertyCase.uiaProperty != UIA_ItemStatusPropertyId;
-    }
-
     // Whether a delivery of the property satisfies the requirement: for properties also raised with an empty value, the
     // required delivery is the empty one.
     bool IsRequiredDelivery(const PropertyCase& propertyCase, const UiaEventRecord& record)
@@ -376,6 +368,78 @@ namespace
             });
         }
     };
+
+    // Reads both identifiers in the given order, changes both properties, and checks that each change reaches the client
+    // under its own UIA id. The identifiers live as long as the process. This class runs each test in its own process, so
+    // the order given here is the order in which they are created.
+    void VerifyItemStatusAndIsRequiredForFormChanges(bool readItemStatusFirst)
+    {
+        TestCleanupWrapper cleanup;
+        PropertyChangeScene scene;
+        auto release = wil::scope_exit([&]() { scene.Release(); });
+
+        if (!scene.Setup({ UIA_ItemStatusPropertyId, UIA_IsRequiredForFormPropertyId }))
+        {
+            return;
+        }
+
+        bool sameIdentifier = true;
+        RunOnUIThread([&]()
+        {
+            using E = xa::AutomationElementIdentifiers;
+            xa::AutomationProperty^ itemStatus = nullptr;
+            xa::AutomationProperty^ isRequiredForForm = nullptr;
+            if (readItemStatusFirst)
+            {
+                itemStatus = E::ItemStatusProperty;
+                isRequiredForForm = E::IsRequiredForFormProperty;
+            }
+            else
+            {
+                isRequiredForForm = E::IsRequiredForFormProperty;
+                itemStatus = E::ItemStatusProperty;
+            }
+            sameIdentifier = AreSameObject(itemStatus, isRequiredForForm);
+
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(scene.button);
+            VERIFY_IS_NOT_NULL(peer);
+            if (peer)
+            {
+                peer->RaisePropertyChangedEvent(itemStatus, L"Old", L"Busy");
+                peer->RaisePropertyChangedEvent(isRequiredForForm, PropertyValue::CreateBoolean(false), PropertyValue::CreateBoolean(true));
+            }
+        });
+
+        auto handler = scene.handler;
+        handler->WaitFor([](const std::vector<UiaEventRecord>& records)
+        {
+            return HasEvent(records, UiaEventKind::PropertyChanged, UIA_ItemStatusPropertyId, L"PropertySource") &&
+                HasEvent(records, UiaEventKind::PropertyChanged, UIA_IsRequiredForFormPropertyId, L"PropertySource");
+        }, c_eventTimeout);
+
+        const auto records = handler->Snapshot();
+        for (const auto& record : records)
+        {
+            LOG_OUTPUT(L"UIA property %d changed, new value type %d.", static_cast<int>(record.propertyId), static_cast<int>(record.valueType));
+        }
+        VERIFY_IS_TRUE(HasEvent(records, UiaEventKind::PropertyChanged, UIA_ItemStatusPropertyId, L"PropertySource"), L"The ItemStatus change reaches the client as ItemStatus");
+        VERIFY_IS_TRUE(HasEvent(records, UiaEventKind::PropertyChanged, UIA_IsRequiredForFormPropertyId, L"PropertySource"), L"The IsRequiredForForm change reaches the client as IsRequiredForForm");
+        for (const auto& record : records)
+        {
+            if (record.propertyId == UIA_ItemStatusPropertyId)
+            {
+                VERIFY_ARE_EQUAL(static_cast<int>(VT_BSTR), static_cast<int>(record.valueType));
+                VerifyTextEquals(L"Busy", record.text);
+            }
+            else
+            {
+                VERIFY_ARE_EQUAL(static_cast<int>(UIA_IsRequiredForFormPropertyId), static_cast<int>(record.propertyId));
+                VERIFY_ARE_EQUAL(static_cast<int>(VT_BOOL), static_cast<int>(record.valueType));
+                VERIFY_ARE_EQUAL(1.0, record.number);
+            }
+        }
+        VERIFY_IS_FALSE(sameIdentifier, L"ItemStatusProperty and IsRequiredForFormProperty are different identifiers");
+    }
 }
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Automation { namespace Provider {
@@ -417,10 +481,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_IS_NOT_NULL(cases[i].property);
                 propertyIds.push_back(cases[i].uiaProperty);
                 senderIds.push_back(CaseSenderId(i));
-                if (IsDeliveryRequired(cases[i]))
-                {
-                    requiredDeliveries.emplace_back(i, IsRaisedWithEmptyValueToo(cases[i].kind));
-                }
+                requiredDeliveries.emplace_back(i, IsRaisedWithEmptyValueToo(cases[i].kind));
             }
         });
         LOG_OUTPUT(L"Raising %u property changes, each from its own sender.", static_cast<unsigned int>(cases.size()));
@@ -484,18 +545,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     ++requiredCounts[i];
                 }
             }
-            LOG_OUTPUT(L"%s: %u event(s) from its sender (expected UIA property %d), %u of them the required delivery (required: %d).", cases[i].name,
-                static_cast<unsigned int>(fromSenders[i].size()), static_cast<int>(cases[i].uiaProperty), static_cast<unsigned int>(requiredCounts[i]), IsDeliveryRequired(cases[i]) ? 1 : 0);
+            LOG_OUTPUT(L"%s: %u event(s) from its sender (expected UIA property %d), %u of them the required delivery.", cases[i].name,
+                static_cast<unsigned int>(fromSenders[i].size()), static_cast<int>(cases[i].uiaProperty), static_cast<unsigned int>(requiredCounts[i]));
         }
         for (size_t i = 0; i < cases.size(); ++i)
         {
             LOG_OUTPUT(L"Checking %s.", cases[i].name);
-            if (IsDeliveryRequired(cases[i]))
-            {
-                // The test host may deliver one in-proc UIA event more than once, so at least one required delivery is
-                // expected from the case's sender.
-                VERIFY_IS_GREATER_THAN_OR_EQUAL(static_cast<unsigned int>(requiredCounts[i]), 1u);
-            }
+            // The test host may deliver one in-proc UIA event more than once, so at least one required delivery is
+            // expected from the case's sender. UIA may drop a change whose value does not have the type of the UIA property,
+            // so a change raised under the id of another property can be missing here instead of arriving with that id.
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(static_cast<unsigned int>(requiredCounts[i]), 1u,
+                WEX::Common::String().Format(L"%s changes reach the client as UIA property %d", cases[i].name, static_cast<int>(cases[i].uiaProperty)));
             // Every change delivered from the case's sender carries the documented UIA id of the case and a value
             // raised for it.
             for (const auto& record : fromSenders[i])
@@ -510,6 +570,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         }
         VERIFY_IS_TRUE(allReceived);
+    }
+
+    void UIAPropertyIdMappingIntegrationTests::VerifyItemStatusAndIsRequiredForFormWhenItemStatusIsReadFirst()
+    {
+        VerifyItemStatusAndIsRequiredForFormChanges(true /*readItemStatusFirst*/);
+    }
+
+    void UIAPropertyIdMappingIntegrationTests::VerifyItemStatusAndIsRequiredForFormWhenIsRequiredForFormIsReadFirst()
+    {
+        VerifyItemStatusAndIsRequiredForFormChanges(false /*readItemStatusFirst*/);
     }
 
     void UIAPropertyIdMappingIntegrationTests::VerifyAnnotationsPropertyChangedRaisesAnnotationTypesAndObjects()
@@ -582,8 +652,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 peer->RaisePropertyChangedEvent(E::NameProperty, MakeEmptyValue(), PropertyValue::CreatePoint(::Windows::Foundation::Point(1, 2)));
             }));
 
-            // These properties have no UIA property id that XAML forwards a change for (heading level, landmark type,
-            // localized landmark type), or are the content/control view flags. Raising them must not throw.
+            // XAML forwards no UIA property id for changes of the heading level, landmark type and localized landmark type.
+            // Raising them, or the content/control view flags, must not throw.
             VERIFY_ARE_EQUAL(S_OK, CaptureHResult([&]() { peer->RaisePropertyChangedEvent(E::HeadingLevelProperty, PropertyValue::CreateInt32(0), PropertyValue::CreateInt32(2)); }));
             VERIFY_ARE_EQUAL(S_OK, CaptureHResult([&]() { peer->RaisePropertyChangedEvent(E::LandmarkTypeProperty, PropertyValue::CreateInt32(0), PropertyValue::CreateInt32(3)); }));
             VERIFY_ARE_EQUAL(S_OK, CaptureHResult([&]() { peer->RaisePropertyChangedEvent(E::LocalizedLandmarkTypeProperty, MakeEmptyValue(), L"Region"); }));
