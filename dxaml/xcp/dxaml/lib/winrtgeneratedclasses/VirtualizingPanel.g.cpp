@@ -42,6 +42,12 @@ HRESULT DirectUI::VirtualizingPanelGenerated::QueryInterfaceImpl(_In_ REFIID iid
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanelOverrides*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanelFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanelFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::Panel::QueryInterfaceImpl(iid, ppObject));
@@ -124,6 +130,26 @@ Cleanup:
     ReleaseInterfaceNoNULL(pVirtuals);
     RRETURN(hr);
 }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::VirtualizingPanelGenerated::BringIndexIntoViewPublic(INT index)
+{
+    HRESULT hr = S_OK;
+    if (EventEnabledApiFunctionCallStart())
+    {
+        XamlTelemetry::PublicApiCall(true, reinterpret_cast<uint64_t>(this), "VirtualizingPanel_BringIndexIntoViewPublic", 0);
+    }
+    
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<VirtualizingPanel*>(this)->BringIndexIntoViewPublicImpl(index));
+Cleanup:
+    if (EventEnabledApiFunctionCallStop())
+    {
+        XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "VirtualizingPanel_BringIndexIntoViewPublic", hr);
+    }
+    RRETURN(hr);
+}
+#endif
 IFACEMETHODIMP DirectUI::VirtualizingPanelGenerated::InsertInternalChild(INT index, _In_ ABI::Microsoft::UI::Xaml::IUIElement* pChild)
 {
     HRESULT hr = S_OK;
@@ -259,6 +285,29 @@ HRESULT DirectUI::VirtualizingPanelFactory::QueryInterfaceImpl(_In_ REFIID iid, 
 
 
 // Factory methods.
+IFACEMETHODIMP DirectUI::VirtualizingPanelFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanel** ppInstance)
+{
+
+#if DBG
+    // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
+    // really good for binary size.  This code is a sanity check that the games we play are ok.
+    const GUID uuidofGUID = __uuidof(ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanel);
+    const GUID metadataAPIGUID = MetadataAPI::GetClassInfoByIndex(GetTypeIndex())->GetGuid();
+    const KnownTypeIndex typeIndex = GetTypeIndex();
+
+    if(uuidofGUID != metadataAPIGUID)
+    {
+        XAML_FAIL_FAST();
+    }
+#endif
+
+    // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
+    // preprocessor gets confused at the "," in the template type-list before the function's opening parenthesis.
+    // So we'll use IFC_RETURN syntax with a local hr variable, kind of weirdly.
+    const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
+    IFC_RETURN(hr);
+    return S_OK;
+}
 
 // Dependency properties.
 

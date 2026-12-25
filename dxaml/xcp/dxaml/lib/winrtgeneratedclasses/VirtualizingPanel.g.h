@@ -12,8 +12,26 @@
 #pragma once
 
 #include "Panel.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __VirtualizingPanel_GUID "56697bdf-b27c-4a4d-8af6-8fb7150d991c"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanelFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanelFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(BringIndexIntoViewPublic)(INT index) override { return This()->BringIndexIntoViewPublic(index); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -27,6 +45,9 @@ namespace DirectUI
         , public ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanel
         , public ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanelProtected
         , public ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanelOverrides
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanelFeature_ExperimentalApi, VirtualizingPanelGenerated >
+#endif
     {
         friend class DirectUI::VirtualizingPanel;
 
@@ -36,6 +57,9 @@ namespace DirectUI
             INTERFACE_ENTRY(VirtualizingPanelGenerated, ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanel)
             INTERFACE_ENTRY(VirtualizingPanelGenerated, ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanelProtected)
             INTERFACE_ENTRY(VirtualizingPanelGenerated, ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanelOverrides)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(VirtualizingPanelGenerated, ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanelFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(VirtualizingPanelGenerated, DirectUI::Panel)
 
     public:
@@ -63,6 +87,9 @@ namespace DirectUI
         IFACEMETHOD(AddInternalChild)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pChild) override;
         IFACEMETHOD(BringIndexIntoView)(INT index) override;
         _Check_return_ HRESULT BringIndexIntoViewProtected(INT index);
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE BringIndexIntoViewPublic(INT index);
+#endif
         IFACEMETHOD(InsertInternalChild)(INT index, _In_ ABI::Microsoft::UI::Xaml::IUIElement* pChild) override;
         IFACEMETHOD(OnClearChildren)() override;
         _Check_return_ HRESULT OnClearChildrenProtected();
@@ -100,6 +127,7 @@ namespace DirectUI
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanel** ppInstance);
 
         // Static properties.
 

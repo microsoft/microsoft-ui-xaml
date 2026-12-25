@@ -250,7 +250,6 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             "Microsoft.UI.Xaml.Controls.TimePickerSelectedValueChangedEventArgs",
             "Microsoft.UI.Xaml.Controls.TimePickerValueChangedEventArgs",
             "Microsoft.UI.Xaml.Controls.UIElementCollection",
-            "Microsoft.UI.Xaml.Controls.VirtualizingPanel",
             "Microsoft.UI.Xaml.Data.BindingExpression",
             "Microsoft.UI.Xaml.Data.BindingExpressionBase",
             "Microsoft.UI.Xaml.Data.FilterEventArgs",
@@ -520,8 +519,6 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                 Add("Microsoft.UI.Xaml.Documents.TextElement." + name, SweepOperation.Get, typeof(global::System.Runtime.InteropServices.COMException),
                     unchecked((int)0x80131515), "Observed: text pointers are not available for a text element outside a text container.");
             }
-            Add("Microsoft.UI.Xaml.Controls.VirtualizingPanel.ItemContainerGenerator", SweepOperation.Get, typeof(global::System.Runtime.InteropServices.COMException),
-                unchecked((int)0x8000FFFF), "Observed: a panel that is not an items host has no item container generator.");
             Add("Microsoft.UI.Xaml.Controls.Control.IsFocusEngaged", SweepOperation.SetSample, typeof(global::System.Runtime.InteropServices.COMException),
                 unchecked((int)0x800F1000), "Observed: focus engagement cannot be set on a control that is not focusable in the live tree.");
             Add("Microsoft.UI.Xaml.Controls.Primitives.Selector.IsSynchronizedWithCurrentItem", SweepOperation.SetSample, typeof(ArgumentException),
