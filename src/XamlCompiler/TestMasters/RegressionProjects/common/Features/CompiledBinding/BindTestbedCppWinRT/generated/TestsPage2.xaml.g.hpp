@@ -463,20 +463,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
-                                {
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().tbWithAttachedEmployee() != nullptr)
-                                        {
-                                            if (::winrt::BindTestbedModel::AttachedProperties::GetAttachedEmployee(GetDataRoot().tbWithAttachedEmployee()) != nullptr)
-                                            {
-                                                ::winrt::BindTestbedModel::AttachedProperties::GetAttachedEmployee(GetDataRoot().tbWithAttachedEmployee()).FirstName(obj25.Text());
-                                            }
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_25_Text();
                             }
                         });
                 }
@@ -573,17 +560,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
-                                {
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().Model() != nullptr)
-                                        {
-                                            GetDataRoot().Model().IntPropWithINPC(::winrt::Microsoft::UI::Xaml::Controls::Grid::GetColumn(obj43));
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_43_Microsoft_UI_Xaml_Controls_Grid_Column();
                             }
                         });
                 }
@@ -701,6 +678,171 @@ namespace winrt::BindTestbed::implementation
         __int64 tokenDPC_tbWithAttachedEmployee_A_BindTestbedModel_AttachedProperties_AttachedEmployee{0};
         __int64 tokenDPC_Grid1_Children_I0_Visibility{0};
         __int64 tokenDPC_OneTimeSlider3_Value{0};
+
+        template <typename T>
+        static T DefaultTargetValue()
+        {
+            if constexpr (std::is_base_of_v<::winrt::Windows::Foundation::IUnknown, T>)
+            {
+                return T{ nullptr };
+            }
+            else
+            {
+                return T{};
+            }
+        }
+
+        template <typename T>
+        struct TwoWayTargetUpdateState
+        {
+            int32_t Depth{ 0 };
+            T TargetValue{ DefaultTargetValue<T>() };
+        };
+
+        template <typename T>
+        struct TwoWayTargetUpdateScope
+        {
+            TwoWayTargetUpdateState<T>& State;
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateState<T>& state, T const& targetValue)
+                : State(state)
+            {
+                State.TargetValue = targetValue;
+                ++State.Depth;
+            }
+            ~TwoWayTargetUpdateScope()
+            {
+                --State.Depth;
+                if (State.Depth == 0)
+                {
+                    State.TargetValue = DefaultTargetValue<T>();
+                }
+            }
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateScope const&) = delete;
+            TwoWayTargetUpdateScope& operator=(TwoWayTargetUpdateScope const&) = delete;
+        };
+
+        template <typename T, typename = void>
+        struct HasEqualityOperator : std::false_type {};
+
+        template <typename T>
+        struct HasEqualityOperator<T, std::void_t<decltype(std::declval<T const&>() == std::declval<T const&>())>> : std::true_type {};
+
+        template <typename T>
+        static bool CompareValueStruct(T const& left, T const& right, long)
+        {
+            if constexpr (std::is_floating_point_v<T>)
+            {
+                return left == right || (!(left == left) && !(right == right));
+            }
+            else if constexpr (HasEqualityOperator<T>::value)
+            {
+                return left == right;
+            }
+            else if constexpr (std::is_trivially_copyable_v<T>)
+            {
+                return ::memcmp(&left, &right, sizeof(T)) == 0;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(T const& left, T const& right)
+        {
+            return CompareValueStruct(left, right, 0);
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(::winrt::Windows::Foundation::IReference<T> const& left, ::winrt::Windows::Foundation::IReference<T> const& right)
+        {
+            if (!left || !right)
+            {
+                return !left && !right;
+            }
+            return AreValuesEqual(left.Value(), right.Value());
+        }
+
+        static bool AreValuesEqual(::winrt::Windows::Foundation::IInspectable const& left, ::winrt::Windows::Foundation::IInspectable const& right)
+        {
+            if (left == right)
+            {
+                return true;
+            }
+            if (!left || !right)
+            {
+                return false;
+            }
+            if (auto leftProp = left.try_as<::winrt::Windows::Foundation::IPropertyValue>())
+            {
+                if (auto rightProp = right.try_as<::winrt::Windows::Foundation::IPropertyValue>())
+                {
+                    auto const type = leftProp.Type();
+                    if (type != rightProp.Type())
+                    {
+                        return false;
+                    }
+                    switch (type)
+                    {
+                    case ::winrt::Windows::Foundation::PropertyType::Boolean: return leftProp.GetBoolean() == rightProp.GetBoolean();
+                    case ::winrt::Windows::Foundation::PropertyType::UInt8: return leftProp.GetUInt8() == rightProp.GetUInt8();
+                    case ::winrt::Windows::Foundation::PropertyType::Int16: return leftProp.GetInt16() == rightProp.GetInt16();
+                    case ::winrt::Windows::Foundation::PropertyType::UInt16: return leftProp.GetUInt16() == rightProp.GetUInt16();
+                    case ::winrt::Windows::Foundation::PropertyType::Int32: return leftProp.GetInt32() == rightProp.GetInt32();
+                    case ::winrt::Windows::Foundation::PropertyType::UInt32: return leftProp.GetUInt32() == rightProp.GetUInt32();
+                    case ::winrt::Windows::Foundation::PropertyType::Int64: return leftProp.GetInt64() == rightProp.GetInt64();
+                    case ::winrt::Windows::Foundation::PropertyType::UInt64: return leftProp.GetUInt64() == rightProp.GetUInt64();
+                    case ::winrt::Windows::Foundation::PropertyType::Single: return AreValuesEqual(leftProp.GetSingle(), rightProp.GetSingle());
+                    case ::winrt::Windows::Foundation::PropertyType::Double: return AreValuesEqual(leftProp.GetDouble(), rightProp.GetDouble());
+                    case ::winrt::Windows::Foundation::PropertyType::Char16: return leftProp.GetChar16() == rightProp.GetChar16();
+                    case ::winrt::Windows::Foundation::PropertyType::String: return leftProp.GetString() == rightProp.GetString();
+                    case ::winrt::Windows::Foundation::PropertyType::Guid: return leftProp.GetGuid() == rightProp.GetGuid();
+                    case ::winrt::Windows::Foundation::PropertyType::DateTime: return leftProp.GetDateTime() == rightProp.GetDateTime();
+                    case ::winrt::Windows::Foundation::PropertyType::TimeSpan: return leftProp.GetTimeSpan() == rightProp.GetTimeSpan();
+                    case ::winrt::Windows::Foundation::PropertyType::Point: return AreValuesEqual(leftProp.GetPoint().X, rightProp.GetPoint().X) && AreValuesEqual(leftProp.GetPoint().Y, rightProp.GetPoint().Y);
+                    case ::winrt::Windows::Foundation::PropertyType::Size: return AreValuesEqual(leftProp.GetSize().Width, rightProp.GetSize().Width) && AreValuesEqual(leftProp.GetSize().Height, rightProp.GetSize().Height);
+                    case ::winrt::Windows::Foundation::PropertyType::Rect:
+                    {
+                        auto const lr = leftProp.GetRect();
+                        auto const rr = rightProp.GetRect();
+                        return AreValuesEqual(lr.X, rr.X) && AreValuesEqual(lr.Y, rr.Y) && AreValuesEqual(lr.Width, rr.Width) && AreValuesEqual(lr.Height, rr.Height);
+                    }
+                    default: break;
+                    }
+                }
+            }
+            return false;
+        }
+
+        template <typename T>
+        static bool AreBoxedValuesEqual(::winrt::Windows::Foundation::IInspectable const& left, ::winrt::Windows::Foundation::IInspectable const& right)
+        {
+            if (left == right)
+            {
+                return true;
+            }
+            if (!left || !right)
+            {
+                return false;
+            }
+            if (auto leftRef = left.try_as<::winrt::Windows::Foundation::IReference<T>>())
+            {
+                if (auto rightRef = right.try_as<::winrt::Windows::Foundation::IReference<T>>())
+                {
+                    return AreValuesEqual(leftRef.Value(), rightRef.Value());
+                }
+            }
+            return AreValuesEqual(left, right);
+        }
+
+        // Fields for two-way binding target update state.
+        TwoWayTargetUpdateState<::winrt::hstring> twoWayState_obj25_Text{};
+        TwoWayTargetUpdateState<int32_t> twoWayState_obj43_Microsoft_UI_Xaml_Controls_Grid_Column{};
+
+        // Number of the latest update of each path. Setting a target can start a newer update of the same path, and the rest of the older one is skipped then.
+        uint32_t updateNumber_Model{};
+        uint32_t updateNumber_Model_IntPropWithINPC{};
         ::winrt::Microsoft::UI::Xaml::ResourceDictionary localResources { nullptr };
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::FrameworkElement> converterLookupRoot;
 
@@ -795,16 +937,29 @@ namespace winrt::BindTestbed::implementation
 
         void Update_Model(::winrt::BindTestbedModel::DataModel obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_Model;
             _bindingsTracking->UpdatePropertyChangedListener(obj, cachePC_Model, tokenPC_Model);
             _bindingsTracking->UpdateDependencyPropertyChangedListener(obj, ::winrt::BindTestbedModel::DataModel::IntPropertyDPProperty(), cacheDPC_Model_IntPropertyDP, tokenDPC_Model_IntPropertyDP);
             if (obj)
             {
                 if ((phase & (NOT_PHASED | DATA_CHANGED | (1 << 0))) != 0)
                 {
-                    Update_Model_IntPropertyDP(obj.IntPropertyDP(), phase);
-                    Update_Model_IntPropWithINPC(obj.IntPropWithINPC(), phase);
-                    Update_Model_Employees(obj.Employees(), phase);
-                    Update_Model_BoolPropWithINPC(obj.BoolPropWithINPC(), phase);
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_IntPropertyDP(obj.IntPropertyDP(), phase);
+                    }
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_IntPropWithINPC(obj.IntPropWithINPC(), phase);
+                    }
+                    if (phase != DATA_CHANGED || updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_Employees(obj.Employees(), phase);
+                    }
+                    if (updateNumber == updateNumber_Model)
+                    {
+                        Update_Model_BoolPropWithINPC(obj.BoolPropWithINPC(), phase);
+                    }
                 }
                 if ((phase & (NOT_PHASED | (1 << 0))) != 0)
                 {
@@ -855,20 +1010,39 @@ namespace winrt::BindTestbed::implementation
 
         void Update_Model_IntPropWithINPC(int32_t obj, int32_t phase)
         {
+            uint32_t const updateNumber = ++updateNumber_Model_IntPropWithINPC;
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
-                // TestsPage2.xaml line 81
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(obj11, obj);
-                // TestsPage2.xaml line 121
-                Set_Microsoft_UI_Xaml_Media_TranslateTransform_X(obj38, obj);
-                // TestsPage2.xaml line 109
-                Set_Microsoft_UI_Xaml_Controls_Grid_Column(obj39, obj);
-                // TestsPage2.xaml line 64
-                Set_Microsoft_UI_Xaml_Controls_Grid_Column(obj43, obj);
-                // TestsPage2.xaml line 65
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj44, ::winrt::to_hstring(obj));
-                // TestsPage2.xaml line 50
-                Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(obj45, obj);
+                if (updateNumber == updateNumber_Model_IntPropWithINPC)
+                {
+                    // TestsPage2.xaml line 81
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(obj11, obj);
+                }
+                if (updateNumber == updateNumber_Model_IntPropWithINPC)
+                {
+                    // TestsPage2.xaml line 121
+                    Set_Microsoft_UI_Xaml_Media_TranslateTransform_X(obj38, obj);
+                }
+                if (updateNumber == updateNumber_Model_IntPropWithINPC)
+                {
+                    // TestsPage2.xaml line 109
+                    Set_Microsoft_UI_Xaml_Controls_Grid_Column(obj39, obj);
+                }
+                if (updateNumber == updateNumber_Model_IntPropWithINPC)
+                {
+                    // TestsPage2.xaml line 64
+                    SetTwoWay_43_Microsoft_UI_Xaml_Controls_Grid_Column(obj43, obj);
+                }
+                if (updateNumber == updateNumber_Model_IntPropWithINPC)
+                {
+                    // TestsPage2.xaml line 65
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj44, ::winrt::to_hstring(obj));
+                }
+                if (updateNumber == updateNumber_Model_IntPropWithINPC)
+                {
+                    // TestsPage2.xaml line 50
+                    Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(obj45, obj);
+                }
             }
         }
 
@@ -1082,7 +1256,7 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TestsPage2.xaml line 195
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj25, obj);
+                SetTwoWay_25_Text(obj25, obj);
             }
         }
 
@@ -1361,6 +1535,7 @@ namespace winrt::BindTestbed::implementation
 
         void UpdateFallback_Model(int phase)
         {
+            ++updateNumber_Model;
             UpdateFallback_Model_ManagerProp(phase);
         }
 
@@ -1440,6 +1615,69 @@ namespace winrt::BindTestbed::implementation
             }
         }
 
+        void UpdateTwoWay_25_Text()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj25_Text.Depth > 0)
+                {
+                    auto currentTargetValue = obj25.Text();
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj25_Text.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj25_Text.TargetValue = currentTargetValue;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().tbWithAttachedEmployee() != nullptr)
+                    {
+                        if (::winrt::BindTestbedModel::AttachedProperties::GetAttachedEmployee(GetDataRoot().tbWithAttachedEmployee()) != nullptr)
+                        {
+                            ::winrt::BindTestbedModel::AttachedProperties::GetAttachedEmployee(GetDataRoot().tbWithAttachedEmployee()).FirstName(obj25.Text());
+                        }
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_25_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& targetObj, ::winrt::hstring targetValue)
+        {
+            TwoWayTargetUpdateScope<::winrt::hstring> updateScope{ twoWayState_obj25_Text, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue);
+        }
+
+        void UpdateTwoWay_43_Microsoft_UI_Xaml_Controls_Grid_Column()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj43_Microsoft_UI_Xaml_Controls_Grid_Column.Depth > 0)
+                {
+                    auto currentTargetValue = ::winrt::Microsoft::UI::Xaml::Controls::Grid::GetColumn(obj43);
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj43_Microsoft_UI_Xaml_Controls_Grid_Column.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj43_Microsoft_UI_Xaml_Controls_Grid_Column.TargetValue = currentTargetValue;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().Model() != nullptr)
+                    {
+                        GetDataRoot().Model().IntPropWithINPC(::winrt::Microsoft::UI::Xaml::Controls::Grid::GetColumn(obj43));
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_43_Microsoft_UI_Xaml_Controls_Grid_Column(::winrt::Microsoft::UI::Xaml::FrameworkElement const& targetObj, int32_t targetValue)
+        {
+            TwoWayTargetUpdateScope<int32_t> updateScope{ twoWayState_obj43_Microsoft_UI_Xaml_Controls_Grid_Column, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_Grid_Column(targetObj, targetValue);
+        }
+
         virtual void ReleaseAllListeners() override
         {
             _bindingsTracking->UpdateDependencyPropertyChangedListener(nullptr, ::winrt::Microsoft::UI::Xaml::Controls::Control::BackgroundProperty(), cacheDPC_Background, tokenDPC_Background);
@@ -1465,12 +1703,25 @@ namespace winrt::BindTestbed::implementation
                 auto obj = sender.as<::winrt::BindTestbedModel::DataModel>();
                 if (propName.empty())
                 {
+                    uint32_t const updateNumber = updateNumber_Model;
                     if (obj)
                     {
-                        Update_Model_IntPropertyDP(obj.IntPropertyDP(), DATA_CHANGED);
-                        Update_Model_IntPropWithINPC(obj.IntPropWithINPC(), DATA_CHANGED);
-                        Update_Model_Employees(obj.Employees(), DATA_CHANGED);
-                        Update_Model_BoolPropWithINPC(obj.BoolPropWithINPC(), DATA_CHANGED);
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_IntPropertyDP(obj.IntPropertyDP(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_IntPropWithINPC(obj.IntPropWithINPC(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_Employees(obj.Employees(), DATA_CHANGED);
+                        }
+                        if (updateNumber == updateNumber_Model)
+                        {
+                            Update_Model_BoolPropWithINPC(obj.BoolPropWithINPC(), DATA_CHANGED);
+                        }
                     }
                 }
                 else if (propName == L"IntPropertyDP")

@@ -18,6 +18,8 @@
 
 #include <ChangeDPI.h>
 #include <TreeHelper.h>
+#include <locale>
+#include <sstream>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -1188,13 +1190,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     static const double s_incrementalViewportExtent = 200.0;
     static const double s_incrementalCrossAxisExtent = 400.0;
 
+    // XAML markup always uses '.' as the decimal separator, so format independently of the current C locale.
+    static std::wstring FormatXamlDouble(double value)
+    {
+        std::wostringstream stream;
+        stream.imbue(std::locale::classic());
+        stream << value;
+        return stream.str();
+    }
+
     // A ListView whose items host is a StackPanel with fixed-size containers along the stacking direction. The list is
     // 200 along the stacking direction and 400 across it, so the two viewport dimensions differ.
     static xaml_controls::ListView^ CreateListViewWithStackPanelItemsHost(xaml_controls::Orientation orientation, bool useEdgeTrigger, double itemExtent)
     {
         const bool isVertical = (orientation == Orientation::Vertical);
-        const std::wstring stackingExtent = std::to_wstring(s_incrementalViewportExtent);
-        const std::wstring crossAxisExtent = std::to_wstring(s_incrementalCrossAxisExtent);
+        const std::wstring stackingExtent = FormatXamlDouble(s_incrementalViewportExtent);
+        const std::wstring crossAxisExtent = FormatXamlDouble(s_incrementalCrossAxisExtent);
 
         std::wstring markup =
             L"<ListView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
@@ -1223,7 +1234,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             L"<Setter Property='UseLayoutRounding' Value='False'/>"
             L"<Setter Property='";
         markup += isVertical ? L"Height" : L"Width";
-        markup += L"' Value='" + std::to_wstring(itemExtent) + L"'/>";
+        markup += L"' Value='" + FormatXamlDouble(itemExtent) + L"'/>";
         markup +=
             L"</Style></ListView.ItemContainerStyle>"
             L"</ListView>";

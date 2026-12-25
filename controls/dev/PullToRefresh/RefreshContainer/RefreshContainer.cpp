@@ -214,6 +214,7 @@ void RefreshContainer::OnPullDirectionChangedImpl()
             m_refreshVisualizer.get().ActualHeight() == DEFAULT_PULL_DIMENSION_SIZE &&
             m_refreshVisualizer.get().ActualWidth() == DEFAULT_PULL_DIMENSION_SIZE)
         {
+            winrt::get_self<ScrollViewerIRefreshInfoProviderAdapter>(m_refreshInfoProviderAdapter.get())->ReleaseAnimations();
             m_refreshInfoProviderAdapter.set(winrt::make<ScrollViewerIRefreshInfoProviderAdapter>(PullDirection(), nullptr));
             OnRefreshInfoProviderAdapterChanged();
         }
@@ -316,6 +317,8 @@ void RefreshContainer::OnVisualizerSizeChanged(const winrt::IInspectable& /*send
     PTR_TRACE_INFO(*this, TRACE_MSG_METH_FLT_FLT_FLT_FLT, METH_NAME, this, args.PreviousSize().Width, args.PreviousSize().Height, args.NewSize().Width, args.NewSize().Height);
     if (m_hasDefaultRefreshInfoProviderAdapter)
     {
+        // The new adapter may find another ScrollViewer or none. Then nobody else would move the old content and the visualizer back.
+        winrt::get_self<ScrollViewerIRefreshInfoProviderAdapter>(m_refreshInfoProviderAdapter.get())->ReleaseAnimations();
         m_refreshInfoProviderAdapter.set(winrt::make<ScrollViewerIRefreshInfoProviderAdapter>(PullDirection(), nullptr));
         OnRefreshInfoProviderAdapterChanged();
     }

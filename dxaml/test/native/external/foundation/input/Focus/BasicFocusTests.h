@@ -82,6 +82,7 @@ namespace Microsoft::UI::Xaml::Tests {
             BEGIN_TEST_METHOD(FireEventWhenFocusedElementLeavesTree)
                 TEST_METHOD_PROPERTY(L"Description", L"On Xbox, when we a focused element is leaving the tree, we want to fire an event that allows them to change focus")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+                TEST_METHOD_PROPERTY(L"BVT", L"True")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(ValidateFocusApisWithInvalidSearchRootInUAP)
@@ -94,6 +95,7 @@ namespace Microsoft::UI::Xaml::Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies that calling FindNextFocusableElement returns the appropriate element")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+                TEST_METHOD_PROPERTY(L"BVT", L"True")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(FindNextFocusableElementForUIElement)

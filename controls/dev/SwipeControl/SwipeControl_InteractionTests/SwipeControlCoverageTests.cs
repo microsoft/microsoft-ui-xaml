@@ -22,7 +22,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     {
         // Same touch gesture as SwipeControlTests.PerformSwipe.
         private const int SwipeDistance = 150;
-        private const double StateChangeTimeoutMs = 8000;
+        // Same as the default timeout of SwipeControlTests.WaitForCheckBoxUpdated.
+        private const double StateChangeTimeoutMs = 4000;
 
         [ClassInitialize]
         [TestProperty("RunAs", "User")]

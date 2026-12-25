@@ -224,12 +224,31 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             app.Close();
 
             Log.Comment("Killing processes we might have inadvertently started...");
-            var killList = new string[] { "microsoft.photos", "HxAccounts", "HxCalendarAppImm", "HxOutlook", "HxTsr" };
-            foreach (var process in Process.GetProcesses().Where(p => killList.Contains(p.ProcessName.ToLower())))
+            TerminateProcesses(Process.GetProcessesByName("microsoft.photos"));
+        }
+
+        // This runs after the tests, so a process that cannot be terminated is logged and does not fail the run.
+        public static void TerminateProcesses(Process[] processes)
+        {
+            const int ExitTimeoutMs = 10000;
+            foreach (Process process in processes)
             {
-                Log.Comment("Killing process '{0}' ({1}).", process.ProcessName, process.Id);
-                process.Kill();
-                process.WaitForExit();
+                using (process)
+                {
+                    try
+                    {
+                        Log.Comment("Killing process '{0}' ({1}).", process.ProcessName, process.Id);
+                        process.Kill();
+                        if (!process.WaitForExit(ExitTimeoutMs))
+                        {
+                            Log.Warning("The process did not exit within {0} ms.", ExitTimeoutMs);
+                        }
+                    }
+                    catch (Exception e) when (e is InvalidOperationException || e is System.ComponentModel.Win32Exception)
+                    {
+                        Log.Warning("Could not terminate a leftover process: {0}", e.Message);
+                    }
+                }
             }
         }
 

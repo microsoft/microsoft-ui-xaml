@@ -192,9 +192,9 @@ bool CUIElement::TransformToOuter2D(const HitTestParams* hitTestParams, XRECTF_R
     const bool has3D = !transform3DMatrix.Is2D();
     const CMILMatrix4x4 projectionMatrix = GetProjectionMatrix4x4();
 
-    // This method isn't meant to be used if there's a 3D transform on this element. In that case, we should gather the
-    // transforms up to the root and transform the bounds directly to world space.
-    ASSERT(!has3D);
+    // Hit testing doesn't use this method if there's a 3D transform on this element. It gathers the transforms up to the
+    // root and transforms the bounds directly to world space. The result here leaves out the depth.
+    ASSERT(!has3D || Has3DDepth());
 
     bool transformSucceeded = true;
 
@@ -224,7 +224,7 @@ bool CUIElement::TransformToOuter2D(const HitTestParams* hitTestParams, XRECTF_R
 
         if (transformSucceeded && !transform3DMatrix.IsIdentity())
         {
-            CMILMatrix transform2DMatrix = transform3DMatrix.Get2DRepresentation();
+            CMILMatrix transform2DMatrix = transform3DMatrix.Extract2DComponents();
             transform2DMatrix.Transform(points);    // This always succeeds.
         }
 

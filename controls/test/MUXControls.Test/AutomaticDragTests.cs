@@ -168,9 +168,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             {
                 var center = new System.Drawing.Point(
                     (int)(bounds.Left + bounds.Width / 2), (int)(bounds.Top + bounds.Height / 2));
-                PointerInput.Move(center);
                 // Pen injection supports whole gestures but not separate press/release.
-                PointerInput.ClickDrag(center, PointerButtons.Primary, 100);
+                InputHelper.RunPointerGesture("PenClickDrag", () =>
+                {
+                    PointerInput.Move(center);
+                    PointerInput.ClickDrag(center, PointerButtons.Primary, 100);
+                }, inputType);
                 Wait.ForIdle();
                 Verify.AreEqual(inputType.ToString(), ReadText("LastPointerDevice"));
                 Verify.AreEqual(attempt.ToString(), ReadText("ReleaseCount"));
@@ -273,8 +276,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 using (InputController.Activate(PointerInputType.Pen))
                 {
                     int y = (int)(bounds.Top + bounds.Height / 2);
-                    PointerInput.Move(new System.Drawing.Point((int)bounds.Left + 10, y));
-                    PointerInput.ClickDrag(new System.Drawing.Point((int)bounds.Left + 60, y), PointerButtons.Primary, 1000);
+                    InputHelper.RunPointerGesture("PenDrag", () =>
+                    {
+                        PointerInput.Move(new System.Drawing.Point((int)bounds.Left + 10, y));
+                        PointerInput.ClickDrag(new System.Drawing.Point((int)bounds.Left + 60, y), PointerButtons.Primary, 1000);
+                    });
                 }
                 Wait.ForIdle();
 

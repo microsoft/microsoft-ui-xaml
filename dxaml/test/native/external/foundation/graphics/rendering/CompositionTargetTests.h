@@ -26,6 +26,7 @@ public:
 
     BEGIN_TEST_METHOD(RenderingEvent1)
         TEST_METHOD_PROPERTY(L"Description", L"Basic CompositionTarget.Rendering event tests, variation #1")
+        TEST_METHOD_PROPERTY(L"BVT", L"True")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(RenderingEvent2)
@@ -43,6 +44,7 @@ public:
 
     BEGIN_TEST_METHOD(RenderedEvent1)
         TEST_METHOD_PROPERTY(L"Description", L"Basic CompositionTarget.Rendered event tests, variation #1")
+        TEST_METHOD_PROPERTY(L"BVT", L"True")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(RenderedEvent2)

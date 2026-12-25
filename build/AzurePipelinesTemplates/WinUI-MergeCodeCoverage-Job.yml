@@ -38,7 +38,7 @@ jobs:
   # Best-effort: run even if the test job failed, so we still get whatever coverage was
   # produced. Skipped only if the run was canceled.
   condition: succeededOrFailed()
-  timeoutInMinutes: 90
+  timeoutInMinutes: 150
   pool:
     type: windows
 
