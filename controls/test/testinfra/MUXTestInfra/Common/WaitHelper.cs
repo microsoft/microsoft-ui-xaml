@@ -4,6 +4,7 @@
 using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra;
 using System;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Common;
 
 using WEX.TestExecution;
@@ -52,6 +53,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
         {
             new TimeWaiter(TimeSpan.FromMilliseconds(time)).Wait();
         }
+
+        // Waits until the UI thread of the app handles messages.
+        public static void ForUIThread()
+        {
+            const uint WM_NULL = 0;
+            const uint SMTO_NORMAL = 0;
+            const uint timeoutInMs = 60000;
+
+            Process process = TestEnvironment.Application.Process;
+            if (process == null || process.HasExited)
+            {
+                return;
+            }
+
+            process.Refresh();
+            var clock = Stopwatch.StartNew();
+            SendMessageTimeout(process.MainWindowHandle, WM_NULL, IntPtr.Zero, IntPtr.Zero, SMTO_NORMAL, timeoutInMs, out _);
+            Log.Comment("The UI thread of the app answered after {0} ms.", clock.ElapsedMilliseconds);
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
 
         private static readonly TimeSpan TextTimeout = TimeSpan.FromSeconds(20);
 
@@ -155,11 +178,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                 {
                     // If we got an element-not-available exception, we'll re-initialize our wait helper and try again.
                     // If that doesn't work, then we'll just fail.
+                    // UI Automation also reports this while the UI thread of the app is busy, so wait until that is over. The cache
+                    // has the elements that weren't available, so clear it to really find them again.
+                    ForUIThread();
                     ResetIdleHelper();
+                    ElementCache.Clear();
                     InitializeWaitHelper();
 
                     isRetrying = true;
-                    ForIdle();
+                    try
+                    {
+                        ForIdle();
+                    }
+                    finally
+                    {
+                        isRetrying = false;
+                    }
                 }
                 else
                 {
