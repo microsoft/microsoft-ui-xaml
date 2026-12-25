@@ -11,6 +11,7 @@ namespace MUXControlsTestApp
 {
     public sealed partial class HierarchicalNavigationViewMarkup : Page
     {
+        private int _itemInvokedCount;
 
         public HierarchicalNavigationViewMarkup()
         {
@@ -29,6 +30,7 @@ namespace MUXControlsTestApp
 
         private void ClickedItem(object sender, NavigationViewItemInvokedEventArgs e)
         {
+            ItemInvokedCountTextBlock.Text = (++_itemInvokedCount).ToString();
         }
 
         private void PrintSelectedItem(object sender, RoutedEventArgs e)
