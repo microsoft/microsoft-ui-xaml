@@ -1055,6 +1055,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Log.Comment("Closing tab:" + tabName);
                 FindElement.ByName(tabName).Click();
                 KeyboardHelper.PressKey(Key.F4,ModifierKey.Control);
+                Verify.AreEqual(tabName, Wait.ForText(FindElement.ByName("LastClosedTab"), text => text == tabName, "the app to close " + tabName));
                 Wait.ForIdle();
                 Log.Comment("Verifying TabView width");
                 Verify.IsTrue(Math.Abs(GetActualTabViewWidth() - expectedValue) < pixelTolerance);
