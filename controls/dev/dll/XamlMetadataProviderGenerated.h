@@ -795,6 +795,8 @@ Entry c_typeEntries[] =
                 {
                     if (fromString == L"Down") return box_value(winrt::ExpandDirection::Down);
                     if (fromString == L"Up") return box_value(winrt::ExpandDirection::Up);
+                    if (fromString == L"Left") return box_value(winrt::ExpandDirection::Left);
+                    if (fromString == L"Right") return box_value(winrt::ExpandDirection::Right);
                     throw winrt::hresult_invalid_argument();
                 });
 
@@ -864,9 +866,25 @@ Entry c_typeEntries[] =
                         false, /* isDependencyProperty */
                         false /* isAttachable */);
                     xamlType.AddMember(
+                        L"ContentWidth", /* propertyName */
+                        L"Double", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::ExpanderTemplateSettings>().ContentWidth()); },
+                        nullptr, /* setter */
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
                         L"NegativeContentHeight", /* propertyName */
                         L"Double", /* propertyType */
                         [](winrt::IInspectable instance) { return box_value(instance.as<winrt::ExpanderTemplateSettings>().NegativeContentHeight()); },
+                        nullptr, /* setter */
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"NegativeContentWidth", /* propertyName */
+                        L"Double", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::ExpanderTemplateSettings>().NegativeContentWidth()); },
                         nullptr, /* setter */
                         false, /* isContent */
                         false, /* isDependencyProperty */

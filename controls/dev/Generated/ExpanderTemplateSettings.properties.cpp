@@ -7,7 +7,9 @@
 #include "ExpanderTemplateSettings.h"
 
 GlobalDependencyProperty ExpanderTemplateSettingsProperties::s_ContentHeightProperty{ nullptr };
+GlobalDependencyProperty ExpanderTemplateSettingsProperties::s_ContentWidthProperty{ nullptr };
 GlobalDependencyProperty ExpanderTemplateSettingsProperties::s_NegativeContentHeightProperty{ nullptr };
+GlobalDependencyProperty ExpanderTemplateSettingsProperties::s_NegativeContentWidthProperty{ nullptr };
 
 ExpanderTemplateSettingsProperties::ExpanderTemplateSettingsProperties()
 {
@@ -27,6 +29,17 @@ void ExpanderTemplateSettingsProperties::EnsureProperties()
                 ValueHelper<double>::BoxedDefaultValue(),
                 nullptr);
     }
+    if (!s_ContentWidthProperty)
+    {
+        s_ContentWidthProperty =
+            InitializeDependencyProperty(
+                L"ContentWidth",
+                winrt::name_of<double>(),
+                winrt::name_of<winrt::ExpanderTemplateSettings>(),
+                false /* isAttached */,
+                ValueHelper<double>::BoxedDefaultValue(),
+                nullptr);
+    }
     if (!s_NegativeContentHeightProperty)
     {
         s_NegativeContentHeightProperty =
@@ -38,12 +51,25 @@ void ExpanderTemplateSettingsProperties::EnsureProperties()
                 ValueHelper<double>::BoxedDefaultValue(),
                 nullptr);
     }
+    if (!s_NegativeContentWidthProperty)
+    {
+        s_NegativeContentWidthProperty =
+            InitializeDependencyProperty(
+                L"NegativeContentWidth",
+                winrt::name_of<double>(),
+                winrt::name_of<winrt::ExpanderTemplateSettings>(),
+                false /* isAttached */,
+                ValueHelper<double>::BoxedDefaultValue(),
+                nullptr);
+    }
 }
 
 void ExpanderTemplateSettingsProperties::ClearProperties()
 {
     s_ContentHeightProperty = nullptr;
+    s_ContentWidthProperty = nullptr;
     s_NegativeContentHeightProperty = nullptr;
+    s_NegativeContentWidthProperty = nullptr;
 }
 
 void ExpanderTemplateSettingsProperties::ContentHeight(double value)
@@ -59,6 +85,19 @@ double ExpanderTemplateSettingsProperties::ContentHeight()
     return ValueHelper<double>::CastOrUnbox(static_cast<ExpanderTemplateSettings*>(this)->GetValue(s_ContentHeightProperty));
 }
 
+void ExpanderTemplateSettingsProperties::ContentWidth(double value)
+{
+    [[gsl::suppress(con)]]
+    {
+    static_cast<ExpanderTemplateSettings*>(this)->SetValue(s_ContentWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
+    }
+}
+
+double ExpanderTemplateSettingsProperties::ContentWidth()
+{
+    return ValueHelper<double>::CastOrUnbox(static_cast<ExpanderTemplateSettings*>(this)->GetValue(s_ContentWidthProperty));
+}
+
 void ExpanderTemplateSettingsProperties::NegativeContentHeight(double value)
 {
     [[gsl::suppress(con)]]
@@ -70,4 +109,17 @@ void ExpanderTemplateSettingsProperties::NegativeContentHeight(double value)
 double ExpanderTemplateSettingsProperties::NegativeContentHeight()
 {
     return ValueHelper<double>::CastOrUnbox(static_cast<ExpanderTemplateSettings*>(this)->GetValue(s_NegativeContentHeightProperty));
+}
+
+void ExpanderTemplateSettingsProperties::NegativeContentWidth(double value)
+{
+    [[gsl::suppress(con)]]
+    {
+    static_cast<ExpanderTemplateSettings*>(this)->SetValue(s_NegativeContentWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
+    }
+}
+
+double ExpanderTemplateSettingsProperties::NegativeContentWidth()
+{
+    return ValueHelper<double>::CastOrUnbox(static_cast<ExpanderTemplateSettings*>(this)->GetValue(s_NegativeContentWidthProperty));
 }

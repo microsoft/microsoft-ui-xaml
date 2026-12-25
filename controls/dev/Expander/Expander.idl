@@ -8,6 +8,12 @@ runtimeclass ExpanderTemplateSettings : Microsoft.UI.Xaml.DependencyObject
 {
     Double ContentHeight{ get; };
     Double NegativeContentHeight{ get; };
+
+    [MUX_PREVIEW]
+    {
+        Double ContentWidth{ get; };
+        Double NegativeContentWidth{ get; };
+    }
 }
 
 [MUX_PUBLIC]
@@ -46,7 +52,11 @@ unsealed runtimeclass Expander : Microsoft.UI.Xaml.Controls.ContentControl
 enum ExpandDirection
 {
     Down = 0,
-    Up = 1
+    Up = 1,
+    [MUX_PREVIEW]
+    Left = 2,
+    [MUX_PREVIEW]
+    Right = 3,
 };
 
 [MUX_PUBLIC]
