@@ -8,6 +8,7 @@
 #include "TextPointerWrapper.g.h"
 #include "BlockCollection.g.h"
 #include "TextControlHelper.h"
+#include "RichTextDocumentBridge.h"
 
 using namespace DirectUI;
 
@@ -315,4 +316,29 @@ _Check_return_ HRESULT RichTextBlock::QueueUpdateSelectionFlyoutVisibility(_In_ 
 _Check_return_ HRESULT RichTextBlock::UpdateSelectionFlyoutVisibility()
 {
     return TextControlHelper::UpdateSelectionFlyoutVisibility<CRichTextBlock>(this);
+}
+
+_Check_return_ HRESULT RichTextBlock::LoadFromDocumentImpl(_In_ mut::ITextDocument* pDocument)
+{
+    IFCPTR_RETURN(pDocument);
+
+    ctl::ComPtr<wfc::IVector<xaml_docs::Block*>> spBlocks;
+    IFC_RETURN(get_Blocks(&spBlocks));
+    IFC_RETURN(RichTextDocumentBridge::PopulateBlocksFromDocument(pDocument, spBlocks.Get()));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT RichTextBlock::CopyToDocumentImpl(_In_ mut::ITextDocument* pDocument)
+{
+    IFCPTR_RETURN(pDocument);
+
+    ctl::ComPtr<wfc::IVector<xaml_docs::Block*>> spBlocks;
+    IFC_RETURN(get_Blocks(&spBlocks));
+
+    ctl::ComPtr<wfc::IIterable<xaml_docs::Block*>> spIterable;
+    IFC_RETURN(spBlocks.As(&spIterable));
+    IFC_RETURN(RichTextDocumentBridge::CopyBlocksToDocument(spIterable.Get(), pDocument));
+
+    return S_OK;
 }

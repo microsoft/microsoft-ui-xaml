@@ -13,8 +13,27 @@
 
 #include "FrameworkElement.g.h"
 #include "Thickness.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __RichTextBlock_GUID "8f1f4005-7e25-4daa-b0d2-e0508079f130"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(CopyToDocument)(_In_ ABI::Microsoft::UI::Text::ITextDocument* pDocument) override { return This()->CopyToDocument(pDocument); }
+        IFACEMETHOD(LoadFromDocument)(_In_ ABI::Microsoft::UI::Text::ITextDocument* pDocument) override { return This()->LoadFromDocument(pDocument); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -30,6 +49,9 @@ namespace DirectUI
     class __declspec(novtable) RichTextBlockGenerated:
         public DirectUI::FrameworkElement
         , public ABI::Microsoft::UI::Xaml::Controls::IRichTextBlock
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockFeature_ExperimentalApi, RichTextBlockGenerated >
+#endif
     {
         friend class DirectUI::RichTextBlock;
 
@@ -37,6 +59,9 @@ namespace DirectUI
 
         BEGIN_INTERFACE_MAP(RichTextBlockGenerated, DirectUI::FrameworkElement)
             INTERFACE_ENTRY(RichTextBlockGenerated, ABI::Microsoft::UI::Xaml::Controls::IRichTextBlock)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(RichTextBlockGenerated, ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(RichTextBlockGenerated, DirectUI::FrameworkElement)
 
     public:
@@ -135,7 +160,13 @@ namespace DirectUI
 
         // Methods.
         IFACEMETHOD(CopySelectionToClipboard)() override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE CopyToDocument(_In_ ABI::Microsoft::UI::Text::ITextDocument* pDocument);
+#endif
         IFACEMETHOD(GetPositionFromPoint)(ABI::Windows::Foundation::Point point, _Outptr_ ABI::Microsoft::UI::Xaml::Documents::ITextPointer** ppReturnValue) override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE LoadFromDocument(_In_ ABI::Microsoft::UI::Text::ITextDocument* pDocument);
+#endif
         IFACEMETHOD(Select)(_In_ ABI::Microsoft::UI::Xaml::Documents::ITextPointer* pStart, _In_ ABI::Microsoft::UI::Xaml::Documents::ITextPointer* pEnd) override;
         IFACEMETHOD(SelectAll)() override;
 

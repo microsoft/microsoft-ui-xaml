@@ -39,6 +39,12 @@ HRESULT DirectUI::RichEditBoxGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Out
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITelemetryCollectionPriv*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_HeaderPlacement)) && Feature_HeaderPlacement::IsEnabled())
     {
@@ -63,6 +69,26 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_AcceptsReturn(BOOLEAN value)
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_AcceptsReturn, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RichEditBoxGenerated::get_CaretPosition(_Out_ INT* pValue)
+{
+    HRESULT hr = S_OK;
+    ARG_VALIDRETURNPOINTER(pValue);
+    *pValue={};
+    IFC(CheckThread());
+    IFC(static_cast<RichEditBox*>(this)->get_CaretPositionImpl(pValue));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RichEditBoxGenerated::put_CaretPosition(INT value)
+{
+    HRESULT hr = S_OK;
+    
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<RichEditBox*>(this)->put_CaretPositionImpl(value));
+Cleanup:
+    RRETURN(hr);
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_CharacterCasing(_Out_ ABI::Microsoft::UI::Xaml::Controls::CharacterCasing* pValue)
 {
@@ -116,6 +142,16 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_Document(_Outptr_result_maybe
     *ppValue={};
     IFC(CheckThread());
     IFC(static_cast<RichEditBox*>(this)->get_DocumentImpl(ppValue));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RichEditBoxGenerated::get_DocumentLength(_Out_ INT* pValue)
+{
+    HRESULT hr = S_OK;
+    ARG_VALIDRETURNPOINTER(pValue);
+    *pValue={};
+    IFC(CheckThread());
+    IFC(static_cast<RichEditBox*>(this)->get_DocumentLengthImpl(pValue));
 Cleanup:
     RRETURN(hr);
 }
@@ -968,6 +1004,27 @@ Cleanup:
 }
 
 // Methods.
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RichEditBoxGenerated::GetBlocks(_Outptr_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Documents::Block*>** ppReturnValue)
+{
+    HRESULT hr = S_OK;
+    if (EventEnabledApiFunctionCallStart())
+    {
+        XamlTelemetry::PublicApiCall(true, reinterpret_cast<uint64_t>(this), "RichEditBox_GetBlocks", 0);
+    }
+    ARG_VALIDRETURNPOINTER(ppReturnValue);
+    *ppReturnValue={};
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<RichEditBox*>(this)->GetBlocksImpl(ppReturnValue));
+Cleanup:
+    if (EventEnabledApiFunctionCallStop())
+    {
+        XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RichEditBox_GetBlocks", hr);
+    }
+    RRETURN(hr);
+}
+#endif
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::GetLinguisticAlternativesAsync(_Outptr_ ABI::Windows::Foundation::IAsyncOperation<ABI::Windows::Foundation::Collections::IVectorView<HSTRING>*>** ppReturnValue)
 {
     HRESULT hr = S_OK;
@@ -987,6 +1044,88 @@ Cleanup:
     }
     RRETURN(hr);
 }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RichEditBoxGenerated::GetPositionFromPoint(ABI::Windows::Foundation::Point point, _Out_ INT* pReturnValue)
+{
+    HRESULT hr = S_OK;
+    if (EventEnabledApiFunctionCallStart())
+    {
+        XamlTelemetry::PublicApiCall(true, reinterpret_cast<uint64_t>(this), "RichEditBox_GetPositionFromPoint", 0);
+    }
+    ARG_VALIDRETURNPOINTER(pReturnValue);
+    *pReturnValue={};
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<RichEditBox*>(this)->GetPositionFromPointImpl(point, pReturnValue));
+Cleanup:
+    if (EventEnabledApiFunctionCallStop())
+    {
+        XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RichEditBox_GetPositionFromPoint", hr);
+    }
+    RRETURN(hr);
+}
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RichEditBoxGenerated::GetRangeAsBlocks(INT startPosition, INT endPosition, _Outptr_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Documents::Block*>** ppReturnValue)
+{
+    HRESULT hr = S_OK;
+    if (EventEnabledApiFunctionCallStart())
+    {
+        XamlTelemetry::PublicApiCall(true, reinterpret_cast<uint64_t>(this), "RichEditBox_GetRangeAsBlocks", 0);
+    }
+    ARG_VALIDRETURNPOINTER(ppReturnValue);
+    *ppReturnValue={};
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<RichEditBox*>(this)->GetRangeAsBlocksImpl(startPosition, endPosition, ppReturnValue));
+Cleanup:
+    if (EventEnabledApiFunctionCallStop())
+    {
+        XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RichEditBox_GetRangeAsBlocks", hr);
+    }
+    RRETURN(hr);
+}
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RichEditBoxGenerated::ReplaceRangeWithBlocks(INT startPosition, INT endPosition, _In_ ABI::Windows::Foundation::Collections::IIterable<ABI::Microsoft::UI::Xaml::Documents::Block*>* pBlocks)
+{
+    HRESULT hr = S_OK;
+    if (EventEnabledApiFunctionCallStart())
+    {
+        XamlTelemetry::PublicApiCall(true, reinterpret_cast<uint64_t>(this), "RichEditBox_ReplaceRangeWithBlocks", 0);
+    }
+    ARG_NOTNULL(pBlocks, "blocks");
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<RichEditBox*>(this)->ReplaceRangeWithBlocksImpl(startPosition, endPosition, pBlocks));
+Cleanup:
+    if (EventEnabledApiFunctionCallStop())
+    {
+        XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RichEditBox_ReplaceRangeWithBlocks", hr);
+    }
+    RRETURN(hr);
+}
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RichEditBoxGenerated::SetBlocks(_In_ ABI::Windows::Foundation::Collections::IIterable<ABI::Microsoft::UI::Xaml::Documents::Block*>* pBlocks)
+{
+    HRESULT hr = S_OK;
+    if (EventEnabledApiFunctionCallStart())
+    {
+        XamlTelemetry::PublicApiCall(true, reinterpret_cast<uint64_t>(this), "RichEditBox_SetBlocks", 0);
+    }
+    ARG_NOTNULL(pBlocks, "blocks");
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<RichEditBox*>(this)->SetBlocksImpl(pBlocks));
+Cleanup:
+    if (EventEnabledApiFunctionCallStop())
+    {
+        XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RichEditBox_SetBlocks", hr);
+    }
+    RRETURN(hr);
+}
+#endif
 
 _Check_return_ HRESULT DirectUI::RichEditBoxGenerated::EventAddHandlerByIndex(_In_ KnownEventIndex nEventIndex, _In_ IInspectable* pHandler, _In_ BOOLEAN handledEventsToo)
 {

@@ -30,6 +30,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that selecting text with touch shows the selection flyout.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyDocumentBlocksRoundTripPreservesFormatting)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies bidirectional formatting conversion between RichEditBox.Document and RichTextBlock.Blocks.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyRangeBlockConversionAndReplacement)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies GetRangeAsBlocks, ReplaceRangeWithBlocks, SetBlocks, nested inline formatting, and argument validation.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCaretPositionAndGetPositionFromPoint)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies RichEditBox.CaretPosition, DocumentLength, and GetPositionFromPoint.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } }
