@@ -5,6 +5,7 @@
 - [Overview](#overview)
 - [How Window works](#how-window-works)
 - [What is AppWindow and how does it relate to Xaml Window?](#what-is-appwindow-and-how-does-it-relate-to-xaml-window)
+- [Window Close Lifecycle](#window-close-lifecycle)
 
 ## Overview
 
@@ -89,3 +90,20 @@ void DesktopWindowImpl::OnCreate() noexcept
     IFCFAILFAST(get_AppWindowImpl(&appWindow));
 }
 ```
+
+## Window Close Lifecycle
+
+When a desktop `Window` closes (either via programmatic `Window.Close()` or `WM_CLOSE` after `AppWindow.Closing` allows close), `DesktopWindowImpl::CloseImpl()` runs:
+
+1. `Window.Closing` (experimental) is raised first when subscribers are attached, passing `WindowClosingEventArgs` with `Cancel` defaulting to `false`. If any handler sets `Cancel = true`, close is aborted, `Window.Closed` does not fire, and the window remains open and closable on a subsequent attempt.
+2. Otherwise, `Window.Closed` is raised with `WindowEventArgs` (`Handled = true` continues to cancel close for backwards compatibility).
+3. On confirmed close, event sources (including `m_closingEventSource` and `m_closedEventSource`) are cleared and `Shutdown()` tears down the HWND. On `WM_CLOSE`, `AppWindow.Closing` runs first in the subclassed WndProc, so the non-canceled order is `AppWindow.Closing` → `Window.Closing` → `Window.Closed`.
+
+### Interaction with `Application.Exit()` and `DispatcherShutdownMode`
+
+`FrameworkApplication::ExitImpl()` iterates open desktop windows on the current thread (`DXamlCore::m_handleToDesktopWindowMap`) and calls `Window.Close()` on each. `Window.Closing` (`Cancel = true`) honors cancellation consistently with `Window.Closed` (`Handled = true`):
+
+- **`DispatcherShutdownMode::OnLastWindowClose` (default for desktop apps):** If a `Window.Closing` handler sets `Cancel = true`, that window remains open in `m_handleToDesktopWindowMap`, `Window.Closed` does not fire, and `WM_QUIT` (`PostQuitMessage(0)`) is not posted. The app continues running until the window is allowed to close.
+- **`DispatcherShutdownMode::OnExplicitShutdown`:** Setting `Cancel = true` still prevents that window from closing during `Close()` (and suppresses `Window.Closed`), but `FrameworkApplication::ExitImpl()` unconditionally calls `PostQuitMessage(0)` after iterating windows, so the dispatcher loop exits regardless.
+
+This matches existing WinUI 3 `Window.Closed` (`Handled = true`) behavior and intentionally differs from WPF's `Application.Shutdown()`, which ignores `Window.Closing` cancellation.

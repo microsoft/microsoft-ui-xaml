@@ -6838,6 +6838,7 @@ namespace Parser
         KnownEventIndex::WindowsXamlManager_XamlShutdownCompletedOnThread,
         KnownEventIndex::CollectionViewSource_Filter,
         KnownEventIndex::GroupDescription_PropertyChanged,
+        KnownEventIndex::Window_Closing,
     };
 
     // Map known event indexes to stable event indexes
@@ -6934,6 +6935,7 @@ namespace Parser
         StableEventIndex::VisualStateGroup_CurrentStateChanging,
         StableEventIndex::Window_Activated,
         StableEventIndex::Window_Closed,
+        StableEventIndex::Window_Closing,
         StableEventIndex::Window_SizeChanged,
         StableEventIndex::Window_VisibilityChanged,
         StableEventIndex::XamlRoot_Changed,

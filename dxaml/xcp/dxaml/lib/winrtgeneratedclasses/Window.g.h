@@ -50,6 +50,8 @@ namespace ctl
         IFACEMETHOD(put_PlacementId)(_In_opt_ HSTRING value) override { return This()->put_PlacementId(value); }
         IFACEMETHOD(get_Width)(_Out_ DOUBLE* pValue) override { return This()->get_Width(pValue); }
         IFACEMETHOD(put_Width)(DOUBLE value) override { return This()->put_Width(value); }
+        IFACEMETHOD(add_Closing)(_In_ ABI::Windows::Foundation::ITypedEventHandler<IInspectable*, ABI::Microsoft::UI::Xaml::WindowClosingEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_Closing(pValue, pToken); }
+        IFACEMETHOD(remove_Closing)(EventRegistrationToken token) override { return This()->remove_Closing(token); }
     };
 }
 #pragma endregion
@@ -138,6 +140,10 @@ namespace DirectUI
         IFACEMETHOD(remove_Activated)(EventRegistrationToken token) = 0;
         IFACEMETHOD(add_Closed)(_In_ ABI::Windows::Foundation::ITypedEventHandler<IInspectable*, ABI::Microsoft::UI::Xaml::WindowEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) = 0;
         IFACEMETHOD(remove_Closed)(EventRegistrationToken token) = 0;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE add_Closing(_In_ ABI::Windows::Foundation::ITypedEventHandler<IInspectable*, ABI::Microsoft::UI::Xaml::WindowClosingEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken);
+        _Check_return_ HRESULT STDMETHODCALLTYPE remove_Closing(EventRegistrationToken token);
+#endif
         IFACEMETHOD(add_SizeChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<IInspectable*, ABI::Microsoft::UI::Xaml::WindowSizeChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) = 0;
         IFACEMETHOD(remove_SizeChanged)(EventRegistrationToken token) = 0;
         IFACEMETHOD(add_VisibilityChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<IInspectable*, ABI::Microsoft::UI::Xaml::WindowVisibilityChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) = 0;
@@ -203,7 +209,7 @@ namespace DirectUI
         
         
         
-
+        
 
         // Attached properties.
 
