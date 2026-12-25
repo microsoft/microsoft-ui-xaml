@@ -51,7 +51,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         void ConfirmAndUnregister()
         {
             HRESULT hr = S_OK;
-            Confirm();
+            try
+            {
+                Confirm();
+            }
+            catch (...)
+            {
+                // The handler must not keep listening while later tests run.
+                WEX::SafeInvoke([&]() -> bool { RemoveEventHandler(); return true; });
+                throw;
+            }
             RemoveEventHandler();
 
             hr = m_hrForHandler;
