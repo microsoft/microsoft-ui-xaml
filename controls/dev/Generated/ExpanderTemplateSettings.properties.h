@@ -12,14 +12,24 @@ public:
     void ContentHeight(double value);
     double ContentHeight();
 
+    void ContentWidth(double value);
+    double ContentWidth();
+
     void NegativeContentHeight(double value);
     double NegativeContentHeight();
 
+    void NegativeContentWidth(double value);
+    double NegativeContentWidth();
+
     static winrt::DependencyProperty ContentHeightProperty() { return s_ContentHeightProperty; }
+    static winrt::DependencyProperty ContentWidthProperty() { return s_ContentWidthProperty; }
     static winrt::DependencyProperty NegativeContentHeightProperty() { return s_NegativeContentHeightProperty; }
+    static winrt::DependencyProperty NegativeContentWidthProperty() { return s_NegativeContentWidthProperty; }
 
     static GlobalDependencyProperty s_ContentHeightProperty;
+    static GlobalDependencyProperty s_ContentWidthProperty;
     static GlobalDependencyProperty s_NegativeContentHeightProperty;
+    static GlobalDependencyProperty s_NegativeContentWidthProperty;
 
     static void EnsureProperties();
     static void ClearProperties();
