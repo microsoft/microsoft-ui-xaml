@@ -27,6 +27,7 @@ public:
 
 
     void RaiseExpandingEvent(const winrt::Expander& container);
+    void RaiseExpandedEvent(const winrt::Expander& container);
     void RaiseCollapsedEvent(const winrt::Expander& container);
 
     void OnIsExpandedPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
@@ -34,8 +35,13 @@ public:
 
 private:
     void UpdateExpandDirection(bool useTransitions);
-    void UpdateExpandState(bool useTransitions);
+    void UpdateExpandState(bool useTransitions, bool raiseExpandedWhenCompleted = false);
     void OnContentSizeChanged(const winrt::IInspectable&, const winrt::SizeChangedEventArgs& args);
+    winrt::Storyboard GetExpandStateStoryboard(std::wstring_view stateName);
+    void CancelPendingExpandTransition();
 
     winrt::Border::SizeChanged_revoker m_expanderContentSizeChangedRevoker{};
+    winrt::Storyboard::Completed_revoker m_expandStoryboardCompletedRevoker{};
+    uint64_t m_expandTransitionGeneration{ 0 };
+    bool m_isExpandTransitionPending{ false };
 };

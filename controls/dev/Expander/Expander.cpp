@@ -13,6 +13,11 @@
 static constexpr auto c_expanderHeader = L"ExpanderHeader"sv;
 static constexpr auto c_expanderContent = L"ExpanderContent"sv;
 static constexpr auto c_expanderContentClip = L"ExpanderContentClip"sv;
+static constexpr auto c_expandStatesGroupName = L"ExpandStates"sv;
+static constexpr auto c_expandDownStateName = L"ExpandDown"sv;
+static constexpr auto c_expandUpStateName = L"ExpandUp"sv;
+static constexpr auto c_collapseUpStateName = L"CollapseUp"sv;
+static constexpr auto c_collapseDownStateName = L"CollapseDown"sv;
 
 Expander::Expander()
 {
@@ -77,8 +82,14 @@ void Expander::OnApplyTemplate()
         m_expanderContentSizeChangedRevoker = expanderContent.SizeChanged(winrt::auto_revoke, { this, &Expander::OnContentSizeChanged });
     }
 
+    const bool wasExpandTransitionPending = m_isExpandTransitionPending;
     UpdateExpandState(false);
     UpdateExpandDirection(false);
+
+    if (wasExpandTransitionPending && IsExpanded())
+    {
+        RaiseExpandedEvent(*this);
+    }
 }
 
 void Expander::OnContentSizeChanged(const winrt::IInspectable&, const winrt::SizeChangedEventArgs& args)
@@ -96,9 +107,52 @@ void Expander::RaiseExpandingEvent(const winrt::Expander& container)
     m_expandingEventSource(*this, nullptr);
 }
 
+void Expander::RaiseExpandedEvent(const winrt::Expander& container)
+{
+    m_expandedEventSource(*this, nullptr);
+}
+
 void Expander::RaiseCollapsedEvent(const winrt::Expander& container)
 {
     m_collapsedEventSource(*this, nullptr);
+}
+
+void Expander::CancelPendingExpandTransition()
+{
+    m_expandStoryboardCompletedRevoker.revoke();
+    m_isExpandTransitionPending = false;
+    ++m_expandTransitionGeneration;
+}
+
+winrt::Storyboard Expander::GetExpandStateStoryboard(std::wstring_view stateName)
+{
+    if (winrt::VisualTreeHelper::GetChildrenCount(*this) > 0)
+    {
+        if (auto templateRoot = winrt::VisualTreeHelper::GetChild(*this, 0).try_as<winrt::FrameworkElement>())
+        {
+            if (auto visualStateGroups = winrt::VisualStateManager::GetVisualStateGroups(templateRoot))
+            {
+                for (auto const& group : visualStateGroups)
+                {
+                    if (group.Name() == c_expandStatesGroupName)
+                    {
+                        if (auto states = group.States())
+                        {
+                            for (auto const& state : states)
+                            {
+                                if (state.Name() == stateName)
+                                {
+                                    return state.Storyboard();
+                                }
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    return nullptr;
 }
 
 void Expander::OnIsExpandedPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& /*args*/)
@@ -108,19 +162,21 @@ void Expander::OnIsExpandedPropertyChanged(const winrt::DependencyPropertyChange
     if (isExpanded)
     {
         RaiseExpandingEvent(*this);
+
+        // A handler on Expanding may have toggled IsExpanded back to false.
+        if (!IsExpanded())
+        {
+            return;
+        }
     }
     else
     {
         // Available for a 'Collapsing' event
     }
 
-    UpdateExpandState(true);
+    UpdateExpandState(true, isExpanded /* raiseExpandedWhenCompleted */);
 
-    if (isExpanded)
-    {
-        // Available for an 'Expanded' event
-    }
-    else
+    if (!isExpanded)
     {
         RaiseCollapsedEvent(*this);
     }
@@ -145,33 +201,54 @@ void Expander::UpdateExpandDirection(bool useTransitions)
     }
 }
 
-void Expander::UpdateExpandState(bool useTransitions)
+void Expander::UpdateExpandState(bool useTransitions, bool raiseExpandedWhenCompleted)
 {
     const auto isExpanded = IsExpanded();
     const auto direction = ExpandDirection();
+    const bool effectiveUseTransitions = useTransitions && SharedHelpers::IsAnimationsEnabled();
 
+    CancelPendingExpandTransition();
+
+    std::wstring_view stateName;
     if (isExpanded)
     {
-        if (direction == winrt::ExpandDirection::Down)
-        {
-            winrt::VisualStateManager::GoToState(*this, L"ExpandDown", useTransitions);
-        }
-        else
-        {
-            winrt::VisualStateManager::GoToState(*this, L"ExpandUp", useTransitions);
-        }
+        stateName = (direction == winrt::ExpandDirection::Down) ? c_expandDownStateName : c_expandUpStateName;
     }
     else
     {
-        if (direction == winrt::ExpandDirection::Down)
+        stateName = (direction == winrt::ExpandDirection::Down) ? c_collapseUpStateName : c_collapseDownStateName;
+    }
+
+    winrt::Storyboard expandStoryboard{ nullptr };
+    const uint64_t expectedGeneration = m_expandTransitionGeneration;
+
+    if (isExpanded && raiseExpandedWhenCompleted && effectiveUseTransitions)
+    {
+        expandStoryboard = GetExpandStateStoryboard(stateName);
+        if (expandStoryboard)
         {
-            winrt::VisualStateManager::GoToState(*this, L"CollapseUp", useTransitions);
-        }
-        else
-        {
-            winrt::VisualStateManager::GoToState(*this, L"CollapseDown", useTransitions);
+            m_isExpandTransitionPending = true;
+            m_expandStoryboardCompletedRevoker = expandStoryboard.Completed(
+                winrt::auto_revoke,
+                [weakThis = get_weak(), expectedGeneration](auto const&, auto const&)
+                {
+                    if (auto strongThis = weakThis.get())
+                    {
+                        if (strongThis->m_isExpandTransitionPending &&
+                            strongThis->m_expandTransitionGeneration == expectedGeneration)
+                        {
+                            strongThis->CancelPendingExpandTransition();
+                            if (strongThis->IsExpanded())
+                            {
+                                strongThis->RaiseExpandedEvent(*strongThis);
+                            }
+                        }
+                    }
+                });
         }
     }
+
+    const bool goToStateSucceeded = winrt::VisualStateManager::GoToState(*this, stateName, effectiveUseTransitions);
 
     if (winrt::AutomationPeer peer = winrt::FrameworkElementAutomationPeer::FromElement(*this))
     {
@@ -181,5 +258,28 @@ void Expander::UpdateExpandState(bool useTransitions)
             winrt::ExpandCollapseState::Expanded :
             winrt::ExpandCollapseState::Collapsed
         );
+    }
+
+    if (isExpanded && raiseExpandedWhenCompleted)
+    {
+        if (expandStoryboard)
+        {
+            // If GoToState failed or the storyboard did not remain active (e.g., 0-duration or already filled),
+            // raise Expanded immediately if the Completed handler did not already fire synchronously.
+            if (m_isExpandTransitionPending &&
+                m_expandTransitionGeneration == expectedGeneration &&
+                (!goToStateSucceeded || expandStoryboard.GetCurrentState() != winrt::ClockState::Active))
+            {
+                CancelPendingExpandTransition();
+                if (IsExpanded())
+                {
+                    RaiseExpandedEvent(*this);
+                }
+            }
+        }
+        else if (IsExpanded())
+        {
+            RaiseExpandedEvent(*this);
+        }
     }
 }
