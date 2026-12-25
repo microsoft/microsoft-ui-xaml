@@ -833,16 +833,25 @@ AppBarButton::RaiseAutomationPeerExpandCollapseImpl(
     // The app can keep the flyout from opening or closing, and the same change can get here twice: from the menu helper
     // or OpenAssociatedFlyout, and from the flyout's event. So we go by the real state, and tell clients only what is new.
     IFC_RETURN(get_IsSubMenuOpen(&isOpen));
-    if (m_isExpandedReported == !!isOpen)
+    if (m_isGettingPeerToReport || m_isExpandedReported == !!isOpen)
     {
         return S_OK;
     }
-    m_isExpandedReported = !!isOpen;
 
     IFC_RETURN(AutomationPeer::ListenerExistsHelper(xaml_automation_peers::AutomationEvents_PropertyChanged, &isListener));
     if (isListener)
     {
+        // An app can create the peer itself, and open, close or replace the flyout while it does. That gets here as well, and
+        // tells nothing. Only the state after it counts.
+        m_isGettingPeerToReport = true;
+        auto guard = wil::scope_exit([this]() { m_isGettingPeerToReport = false; });
         IFC_RETURN(GetOrCreateAutomationPeer(&spAutomationPeer));
+        IFC_RETURN(get_IsSubMenuOpen(&isOpen));
+    }
+
+    if (m_isExpandedReported != !!isOpen)
+    {
+        m_isExpandedReported = !!isOpen;
         if (spAutomationPeer)
         {
             IFC_RETURN(spAutomationPeer.Cast<AppBarButtonAutomationPeer>()->RaiseExpandCollapseAutomationEvent(isOpen));

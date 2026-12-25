@@ -47,6 +47,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"When the app replaces the open flyout of an AppBarButton, UI Automation clients are told that the button is Collapsed.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyClientsAreNotToldAboutCanceledOpening)
+            TEST_METHOD_PROPERTY(L"Description", L"When the app hides the Flyout of an AppBarButton in its Opening event, UI Automation clients are not told that the button is Expanded. They are told it when the next click opens the Flyout.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyClientsAreNotToldAboutCanceledClosing)
+            TEST_METHOD_PROPERTY(L"Description", L"When Collapse wants to close the sub menu of an overflow AppBarButton and the app cancels that in its Closing event, UI Automation clients are not told that the button is Collapsed. They are told it when the sub menu closes.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyClientsAreNotToldAboutFlyoutReplacedDuringPeerCreation)
+            TEST_METHOD_PROPERTY(L"Description", L"When an app replaces the open flyout of an AppBarButton while the button's automation peer is created, UI Automation clients are not told that the button is Expanded. They are told it when the new flyout opens.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifySubMenuOwnerRoleOfOverflowAppBarButton)
             TEST_METHOD_PROPERTY(L"Description", L"Through its sub-menu owner interface, an overflow AppBarButton prepares nothing without a flyout, rejects a parent owner, keeps its open sub menu open when the sub-menu direction changes, and closes it on CloseSubMenu.")
         END_TEST_METHOD()

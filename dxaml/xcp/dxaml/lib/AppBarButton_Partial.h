@@ -139,6 +139,9 @@ namespace DirectUI
         // The ExpandCollapseState that this button raised last, also when no UI Automation client listened.
         bool m_isExpandedReported{ false };
 
+        // True while this button gets its automation peer to raise the next ExpandCollapseState.
+        bool m_isGettingPeerToReport{ false };
+
         // Holds the last position that its flyout was opened at.
         // Used to reposition the flyout on size changed.
         wf::Point m_lastFlyoutPosition{};
