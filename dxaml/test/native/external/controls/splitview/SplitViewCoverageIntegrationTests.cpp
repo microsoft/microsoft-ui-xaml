@@ -142,6 +142,122 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             L"</VisualStateManager.VisualStateGroups>"
             L"</Grid>"
             L"</ControlTemplate>";
+
+        // Shows the pane and the content in a Border each, like the default template.
+        const wchar_t c_templateWithBorders[] =
+            L"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='SplitView'>"
+            L"<Grid>"
+            L"<Border x:Name='PaneHost' Width='150' HorizontalAlignment='Left' Child='{TemplateBinding Pane}'/>"
+            L"<Border x:Name='ContentHost' Margin='150,0,0,0' Child='{TemplateBinding Content}'/>"
+            L"</Grid>"
+            L"</ControlTemplate>";
+
+        // Hands the pane and the content on to another SplitView. The outer one keeps it as its PaneRoot part.
+        const wchar_t c_templateWithSplitView[] =
+            L"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='SplitView'>"
+            L"<SplitView x:Name='PaneRoot' DisplayMode='Inline' IsPaneOpen='True' OpenPaneLength='150' Pane='{TemplateBinding Pane}' Content='{TemplateBinding Content}'/>"
+            L"</ControlTemplate>";
+
+        // Must be called on the UI thread.
+        xaml_controls::ControlTemplate^ LoadSplitViewTemplate(const wchar_t* markup)
+        {
+            return safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup)));
+        }
+
+        // Must be called on the UI thread.
+        xaml_controls::Button^ CreateButton(const wchar_t* text)
+        {
+            auto button = ref new xaml_controls::Button();
+            button->Content = ref new Platform::String(text);
+            return button;
+        }
+
+        // A SplitView, and the buttons that the test uses as its Pane and Content.
+        struct RetemplatedSplitView
+        {
+            xaml_controls::SplitView^ splitView = nullptr;
+            xaml_controls::Button^ pane = nullptr;
+            xaml_controls::Button^ content = nullptr;
+        };
+
+        // Must be called on the UI thread.
+        void SetPaneAndContent(const RetemplatedSplitView& scene)
+        {
+            scene.splitView->Pane = scene.pane;
+            scene.splitView->Content = scene.content;
+        }
+
+        // Shows a SplitView with an open Inline pane in the window. Without markup it has its default template.
+        RetemplatedSplitView LoadOpenSplitView(const wchar_t* templateMarkup, bool hasPaneAndContent)
+        {
+            RetemplatedSplitView scene;
+            RunOnUIThread([&]()
+            {
+                scene.pane = CreateButton(L"Pane");
+                scene.content = CreateButton(L"Content");
+                scene.splitView = ref new xaml_controls::SplitView();
+                scene.splitView->DisplayMode = xaml_controls::SplitViewDisplayMode::Inline;
+                scene.splitView->IsPaneOpen = true;
+                scene.splitView->OpenPaneLength = 150;
+                scene.splitView->Width = 400;
+                scene.splitView->Height = 300;
+                if (templateMarkup != nullptr)
+                {
+                    scene.splitView->Template = LoadSplitViewTemplate(templateMarkup);
+                }
+                if (hasPaneAndContent)
+                {
+                    SetPaneAndContent(scene);
+                }
+
+                auto root = ref new xaml_controls::Grid();
+                root->Children->Append(scene.splitView);
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            return scene;
+        }
+
+        // Must be called on the UI thread: the named part of the current template shows this very button.
+        void VerifyShownInPart(xaml_controls::SplitView^ splitView, const wchar_t* partName, xaml_controls::Button^ button)
+        {
+            LOG_OUTPUT(L"Expected in %s", partName);
+            auto part = TreeHelper::GetVisualChildByName(splitView, ref new Platform::String(partName));
+            VERIFY_IS_NOT_NULL(part);
+            VERIFY_IS_TRUE(TreeHelper::IsAncestorOf(part, button));
+            VERIFY_IS_TRUE(button->ActualWidth > 0 && button->ActualHeight > 0);
+        }
+
+        // Runs the change and the layout pass after it, then checks that the named parts of the template show the two buttons of the test.
+        template <typename TChange>
+        void ChangeAndVerifyPaneAndContent(const RetemplatedSplitView& scene, const TChange& change, const wchar_t* panePartName, const wchar_t* contentPartName)
+        {
+            HRESULT hr = S_OK;
+            RunOnUIThread([&]()
+            {
+                try
+                {
+                    change();
+                    scene.splitView->UpdateLayout();
+                }
+                catch (Platform::Exception^ e)
+                {
+                    // A regular layout pass that fails ends the process, so don't let the next one try again.
+                    hr = e->HResult;
+                    TestServices::WindowHelper->WindowContent = nullptr;
+                }
+            });
+            VERIFY_SUCCEEDED(hr, L"The change and the layout pass that applies the template");
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(scene.pane->Equals(scene.splitView->Pane));
+                VERIFY_IS_TRUE(scene.content->Equals(scene.splitView->Content));
+                VerifyShownInPart(scene.splitView, panePartName, scene.pane);
+                VerifyShownInPart(scene.splitView, contentPartName, scene.content);
+            });
+        }
     }
 
     bool SplitViewCoverageIntegrationTests::ClassSetup()
@@ -455,6 +571,113 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LOG_OUTPUT(L"No late duplicate events arrive.");
         TestServices::WindowHelper->WaitForIdle();
         RunOnUIThread([&]() { VerifyPaneEventCounts(log, 3, 3, 3, 3); });
+    }
+
+    void SplitViewCoverageIntegrationTests::NewTemplateShowsPaneAndContent()
+    {
+        TestCleanupWrapper cleanup;
+        auto scene = LoadOpenSplitView(nullptr, true /*hasPaneAndContent*/);
+
+        LOG_OUTPUT(L"Another template instead of the default one.");
+        ChangeAndVerifyPaneAndContent(scene, [&]()
+        {
+            scene.splitView->Template = LoadSplitViewTemplate(c_templateWithBorders);
+        }, L"PaneHost", L"ContentHost");
+
+        LOG_OUTPUT(L"Back to the default template.");
+        ChangeAndVerifyPaneAndContent(scene, [&]()
+        {
+            scene.splitView->ClearValue(xaml_controls::Control::TemplateProperty);
+        }, L"PaneRoot", L"ContentRoot");
+
+        LOG_OUTPUT(L"A Style with another template.");
+        ChangeAndVerifyPaneAndContent(scene, [&]()
+        {
+            const std::wstring markup =
+                std::wstring(L"<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='SplitView'><Setter Property='Template'><Setter.Value>") +
+                c_templateWithBorders +
+                L"</Setter.Value></Setter></Style>";
+            scene.splitView->Style = safe_cast<xaml::Style^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup.c_str())));
+        }, L"PaneHost", L"ContentHost");
+    }
+
+    void SplitViewCoverageIntegrationTests::NewTemplateOutsideOfTreeShowsPaneAndContent()
+    {
+        TestCleanupWrapper cleanup;
+        auto scene = LoadOpenSplitView(nullptr, true /*hasPaneAndContent*/);
+
+        xaml_controls::Grid^ root = nullptr;
+        RunOnUIThread([&]()
+        {
+            root = safe_cast<xaml_controls::Grid^>(scene.splitView->Parent);
+            root->Children->Clear();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ChangeAndVerifyPaneAndContent(scene, [&]()
+        {
+            scene.splitView->Template = LoadSplitViewTemplate(c_templateWithBorders);
+            root->Children->Append(scene.splitView);
+        }, L"PaneHost", L"ContentHost");
+    }
+
+    void SplitViewCoverageIntegrationTests::OldTemplateThatStaysAliveGivesPaneBack()
+    {
+        TestCleanupWrapper cleanup;
+        auto scene = LoadOpenSplitView(c_templateWithBorders, true /*hasPaneAndContent*/);
+
+        xaml_controls::Border^ oldPaneHost = nullptr;
+        xaml_controls::Border^ oldContentHost = nullptr;
+        RunOnUIThread([&]()
+        {
+            oldPaneHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(scene.splitView, L"PaneHost"));
+            oldContentHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(scene.splitView, L"ContentHost"));
+            VERIFY_IS_TRUE(scene.pane->Equals(oldPaneHost->Child));
+            VERIFY_IS_TRUE(scene.content->Equals(oldContentHost->Child));
+        });
+
+        LOG_OUTPUT(L"The new template gets both, although the test keeps the Borders of the old one.");
+        ChangeAndVerifyPaneAndContent(scene, [&]()
+        {
+            scene.splitView->Template = LoadSplitViewTemplate(c_templateWithBorders);
+        }, L"PaneHost", L"ContentHost");
+
+        LOG_OUTPUT(L"The next pane goes to the new template too.");
+        ChangeAndVerifyPaneAndContent(scene, [&]()
+        {
+            scene.pane = CreateButton(L"Next pane");
+            scene.splitView->Pane = scene.pane;
+        }, L"PaneHost", L"ContentHost");
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(oldPaneHost->Child);
+            VERIFY_IS_NULL(oldContentHost->Child);
+        });
+    }
+
+    void SplitViewCoverageIntegrationTests::PaneSetRightAfterNewTemplateIsShown()
+    {
+        TestCleanupWrapper cleanup;
+        auto scene = LoadOpenSplitView(nullptr, false /*hasPaneAndContent*/);
+
+        // SplitView holds parts of the old template until the next layout pass has applied the new one.
+        ChangeAndVerifyPaneAndContent(scene, [&]()
+        {
+            scene.splitView->Template = LoadSplitViewTemplate(c_templateWithBorders);
+            SetPaneAndContent(scene);
+        }, L"PaneHost", L"ContentHost");
+    }
+
+    void SplitViewCoverageIntegrationTests::NewTemplateGetsPaneBackFromSplitViewInOldTemplate()
+    {
+        TestCleanupWrapper cleanup;
+        auto scene = LoadOpenSplitView(c_templateWithSplitView, true /*hasPaneAndContent*/);
+
+        ChangeAndVerifyPaneAndContent(scene, [&]()
+        {
+            scene.splitView->Template = LoadSplitViewTemplate(c_templateWithBorders);
+        }, L"PaneHost", L"ContentHost");
     }
 
     void SplitViewCoverageIntegrationTests::OuterDismissLayerTracksSplitViewEdges()

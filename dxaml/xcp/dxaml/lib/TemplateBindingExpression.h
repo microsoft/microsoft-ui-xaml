@@ -55,6 +55,9 @@ namespace DirectUI
         // Refresh the expression when the source property has been changed.
         _Check_return_ HRESULT OnSourcePropertyChanged();
 
+        // Release the target's value when the source has got another template.
+        _Check_return_ HRESULT OnSourceTemplateChanged();
+
         // Determine whether a value is compatible with a given source type.
         static _Check_return_ HRESULT IsValidValueForUpdate(
             _In_ IInspectable* pValue,

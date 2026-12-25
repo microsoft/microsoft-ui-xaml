@@ -4,7 +4,9 @@
 using Common;
 using MUXControlsTestApp.Utilities;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
+using System;
 using System.Linq;
 using System.Collections.Generic;
 using MUXControlsTestApp;
@@ -114,6 +116,49 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
 
             return;
+        }
+
+        [TestMethod]
+        [Description("Verifies that the TextBox of another template gets the InputScope, which the TextBox of the old template had until then.")]
+        public void VerifyNewTemplateGetsInputScope()
+        {
+            var numberBox = SetupNumberBox();
+            IdleSynchronizer.Wait();
+
+            Exception layoutException = null;
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox.Template = (ControlTemplate)XamlReader.Load(
+                    @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                       xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                       xmlns:controls='using:Microsoft.UI.Xaml.Controls'
+                                       TargetType='controls:NumberBox'>
+                        <TextBox x:Name='InputBox' InputScope='{TemplateBinding InputScope}'/>
+                      </ControlTemplate>");
+
+                try
+                {
+                    numberBox.UpdateLayout();
+                }
+                catch (Exception e)
+                {
+                    // A regular layout pass that fails ends the process, so don't let the next one try again.
+                    layoutException = e;
+                    Content = null;
+                }
+            });
+
+            Verify.IsNull(layoutException, "The layout pass that applies the new template should not fail: " + layoutException?.Message);
+            if (layoutException != null)
+            {
+                return;
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                var inputTextBox = TestUtilities.FindDescendents<TextBox>(numberBox).Where(e => e.Name == "InputBox").Single();
+                Verify.AreEqual(InputScopeNameValue.Number, inputTextBox.InputScope?.Names[0].NameValue, "The new TextBox should have the InputScope of the NumberBox.");
+            });
         }
 
         [TestMethod]
