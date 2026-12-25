@@ -88,6 +88,10 @@ namespace MUXControlsTestApp
             {
                 TouchSwipeVIdleCheckBox.IsChecked = SwipeTestHooks.GetIsIdle(sender);
             }
+            else if (sender == RetemplatedSwipeControl)
+            {
+                RetemplatedIdleCheckBox.IsChecked = SwipeTestHooks.GetIsIdle(sender);
+            }
         }
 
         private void OnSwipeItemInvoked(SwipeItem sender, SwipeItemInvokedEventArgs args)
