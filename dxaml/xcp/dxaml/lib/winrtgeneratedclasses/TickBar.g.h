@@ -15,6 +15,13 @@
 
 #define __TickBar_GUID "8e9eec1f-706a-4f47-be93-e78f9ae876d1"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class TickBar;
@@ -77,15 +84,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) TickBarFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarFactory2
     {
-        BEGIN_INTERFACE_MAP(TickBarFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(TickBarFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(TickBarFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarStatics)
-        END_INTERFACE_MAP(TickBarFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(TickBarFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarFactory2)
+        END_INTERFACE_MAP(TickBarFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBar** ppInstance);
 
         // Static properties.
 
