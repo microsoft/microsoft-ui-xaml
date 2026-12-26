@@ -16,6 +16,12 @@ public:
     void OnApplyTemplate();
     winrt::AutomationPeer OnCreateAutomationPeer();
 
+    /// <summary>
+    /// The UI Automation name for a picture that the app didn't name, based on contact name and badge state.
+    /// </summary>
+    winrt::hstring GetDefaultAutomationName();
+    bool HasDefaultAutomationName();
+
     // Property changed handler.
     void OnPropertyChanged(const winrt::DependencyPropertyChangedEventArgs &args);
 
@@ -54,7 +60,7 @@ private:
     void UpdateControlForContact(bool isNewContact);
 
     /// <summary>
-    /// Sets the UI Automation name for the control based on contact name and badge state.
+    /// Sets the default UI Automation name, unless the app names the picture.
     /// </summary>
     void UpdateAutomationName();
 
@@ -127,6 +133,11 @@ private:
     /// The initials from the Contact property.
     /// </summary>
     tracker_ref<winrt::hstring> m_contactDisplayNameInitials{ this };
+
+    /// <summary>
+    /// The UI Automation name that this control set last.
+    /// </summary>
+    winrt::hstring m_automationName;
 
     /// <summary>
     /// The ImageSource from the Contact property.

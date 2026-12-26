@@ -18,6 +18,7 @@ using MUXControlsTestApp.Utilities;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
@@ -30,8 +31,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
     // PersonPicture behaviors that need no real input: how display names and contact names in different scripts
     // become initials (PersonPicture.TemplateSettings.ActualInitials, shown by the InitialsTextBlock template part),
-    // the badge parts of a loaded control, the automation peer class name, contact thumbnails (including picture
-    // loads that are cancelled or fail) and size changes.
+    // the badge parts of a loaded control, the automation peer class name, automation names that the app gives, contact
+    // thumbnails (including picture loads that are cancelled or fail) and size changes.
     [TestClass]
     public class PersonPictureCoverageTests : ApiTestBase
     {
@@ -383,6 +384,109 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 personPicture.BadgeImageSource = null;
                 Verify.AreEqual(Visibility.Collapsed, badgeGrid.Visibility, "Clearing BadgeImageSource hides the badge");
                 Verify.AreEqual("Jane Doe", AutomationProperties.GetName(personPicture), "Automation name without a badge");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A screen reader gets the name that the app gives a picture in markup: in the property, in a style, with a label, or with a binding that delivers it after loading. A badge does not change it, also when it is the person's name itself. Without a name, the picture has its built-in name.")]
+        public void CheckPersonPictureKeepsNameFromApp()
+        {
+            StackPanel root = null;
+            PersonPicture Picture(string name) => (PersonPicture)root.FindName(name);
+
+            void VerifyNames(string builtInName)
+            {
+                VerifyPeerName(builtInName, Picture("unnamed"), "A picture without a name");
+                VerifyPeerName("Jane Doe, online", Picture("named"), "A name in the property");
+                VerifyPeerName("Jane Doe", Picture("sameName"), "The person's name itself, after DisplayName");
+                VerifyPeerName("Jane Doe", Picture("sameNameFirst"), "The person's name itself, before DisplayName");
+                VerifyPeerName("Contact photo", Picture("styled"), "A name in a style");
+                VerifyPeerName("Account owner", Picture("labeled"), "A name from a label");
+                VerifyPeerName(builtInName, Picture("bound"), "A binding that has no name yet");
+            }
+
+            RunOnUI(() =>
+            {
+                // DisplayName comes first, except in one case. So the control has already set its built-in name when the one from
+                // the app arrives.
+                root = (StackPanel)XamlReader.Load(
+                    @"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                  xmlns:controls='using:Microsoft.UI.Xaml.Controls'>
+                        <StackPanel.Resources>
+                            <Style x:Key='NamedStyle' TargetType='controls:PersonPicture'>
+                                <Setter Property='AutomationProperties.Name' Value='Contact photo'/>
+                            </Style>
+                        </StackPanel.Resources>
+                        <TextBlock x:Name='owner' Text='Account owner'/>
+                        <controls:PersonPicture x:Name='unnamed' DisplayName='Jane Doe'/>
+                        <controls:PersonPicture x:Name='named' DisplayName='Jane Doe' AutomationProperties.Name='Jane Doe, online'/>
+                        <controls:PersonPicture x:Name='sameName' DisplayName='Jane Doe' AutomationProperties.Name='Jane Doe'/>
+                        <controls:PersonPicture x:Name='sameNameFirst' AutomationProperties.Name='Jane Doe' DisplayName='Jane Doe'/>
+                        <controls:PersonPicture x:Name='styled' DisplayName='Jane Doe' Style='{StaticResource NamedStyle}'/>
+                        <controls:PersonPicture x:Name='labeled' DisplayName='Jane Doe' AutomationProperties.LabeledBy='{Binding ElementName=owner}'/>
+                        <controls:PersonPicture x:Name='bound' DisplayName='Jane Doe' AutomationProperties.Name='{Binding}'/>
+                    </StackPanel>");
+                Content = root;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                VerifyNames("Jane Doe");
+
+                foreach (var personPicture in root.Children.OfType<PersonPicture>())
+                {
+                    personPicture.BadgeNumber = 5;
+                }
+
+                VerifyNames("Jane Doe, 5 items");
+
+                Picture("bound").DataContext = "Jane Doe, away";
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() => VerifyPeerName("Jane Doe, away", Picture("bound"), "A name that the binding delivered after loading"));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A loaded picture keeps the name that the app gives it in code when the badge changes, also when that is the person's name itself. When the app takes the name away, a screen reader gets the built-in one at once, and the property has it again with the next change. A label that the app sets, changes or takes away counts at once too. A picture and a text that are the label of each other still have a name.")]
+        public void CheckPersonPictureNameFromAppAfterLoading()
+        {
+            RunOnUI(() =>
+            {
+                var personPicture = new PersonPicture { DisplayName = "Jane Doe" };
+                var label = new TextBlock { Text = "Account owner" };
+                var otherLabel = new TextBlock { Text = "Project contact" };
+                Content = new StackPanel { Children = { personPicture, label, otherLabel } };
+                Content.UpdateLayout();
+
+                // ListView has this order too: it applies the template of a new item before x:Bind gives the names and labels.
+                AutomationProperties.SetName(personPicture, "Jane Doe");
+                personPicture.BadgeNumber = 5;
+                VerifyPeerName("Jane Doe", personPicture, "The person's name itself from code, with a badge");
+
+                personPicture.ClearValue(AutomationProperties.NameProperty);
+                VerifyPeerName("Jane Doe, 5 items", personPicture, "After the app took its name away");
+
+                personPicture.BadgeNumber = 7;
+                Verify.AreEqual("Jane Doe, 7 items", AutomationProperties.GetName(personPicture), "The property has the built-in name again");
+
+                AutomationProperties.SetLabeledBy(personPicture, label);
+                VerifyPeerName("Account owner", personPicture, "A label from code");
+
+                AutomationProperties.SetLabeledBy(personPicture, otherLabel);
+                VerifyPeerName("Project contact", personPicture, "Another label from code");
+
+                personPicture.ClearValue(AutomationProperties.LabeledByProperty);
+                VerifyPeerName("Jane Doe, 7 items", personPicture, "After the app took its label away");
+
+                AutomationProperties.SetLabeledBy(personPicture, label);
+                AutomationProperties.SetLabeledBy(label, personPicture);
+                VerifyPeerName("Jane Doe, 7 items", personPicture, "A picture and a text that are the label of each other");
             });
         }
 
@@ -851,6 +955,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 throw new InvalidOperationException(what + " was not found (got " + (value == null ? "null" : value.GetType().FullName) + ").");
             }
             return typed;
+        }
+
+        // Checks the name that a screen reader gets.
+        private static void VerifyPeerName(string expected, PersonPicture personPicture, string what)
+        {
+            Verify.AreEqual(expected, FrameworkElementAutomationPeer.CreatePeerForElement(personPicture).GetName(), what);
         }
 
         private static string Words(int count)

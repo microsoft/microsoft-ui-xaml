@@ -101,6 +101,13 @@ void PersonPicture::OnApplyTemplate()
     m_badgingEllipse.set(GetTemplateChildT<winrt::Ellipse>(L"BadgingEllipse", thisAsControlProtected));
     m_badgingBackgroundEllipse.set(GetTemplateChildT<winrt::Ellipse>(L"BadgingBackgroundEllipse", thisAsControlProtected));
 
+    // A style or a label from the markup is there by now. Take our text back once, because it hides them. This can't remove a
+    // binding: our text is gone as soon as one is set, also while the binding has no text yet.
+    if (HasDefaultAutomationName())
+    {
+        ClearValue(winrt::AutomationProperties::NameProperty());
+    }
+
     UpdateBadge();
     UpdateIfReady();
 }
@@ -290,7 +297,7 @@ void PersonPicture::UpdateBadgeImageSource()
     }
 }
 
-void PersonPicture::UpdateAutomationName()
+winrt::hstring PersonPicture::GetDefaultAutomationName()
 {
     winrt::Contact contact = Contact();
     std::wstring automationName;
@@ -362,7 +369,28 @@ void PersonPicture::UpdateAutomationName()
         automationName = contactName;
     }
 
-    winrt::AutomationProperties::SetName(*this, automationName);
+    return winrt::hstring{ automationName };
+}
+
+bool PersonPicture::HasDefaultAutomationName()
+{
+    // The property gives back the very string that was set. So compare the string itself and not its words: the app can use the
+    // same words, for example the person's name.
+    return !m_automationName.empty() && winrt::get_abi(winrt::AutomationProperties::GetName(*this)) == winrt::get_abi(m_automationName);
+}
+
+void PersonPicture::UpdateAutomationName()
+{
+    // Everything but our own text belongs to the app. That includes a binding that has no text yet, and a label that is bound to
+    // an element that isn't found yet.
+    if (HasDefaultAutomationName() ||
+        (winrt::AutomationProperties::GetName(*this).empty() &&
+         !ReadLocalValue(winrt::AutomationProperties::NameProperty()).try_as<winrt::BindingExpressionBase>() &&
+         ReadLocalValue(winrt::AutomationProperties::LabeledByProperty()) == winrt::DependencyProperty::UnsetValue()))
+    {
+        m_automationName = GetDefaultAutomationName();
+        winrt::AutomationProperties::SetName(*this, m_automationName);
+    }
 }
 
 winrt::hstring PersonPicture::GetLocalizedPluralBadgeItemStringResource(unsigned int numericValue)
