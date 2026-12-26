@@ -56,6 +56,14 @@ public:
     static GlobalDependencyProperty s_ItemsSourceProperty;
     static GlobalDependencyProperty s_TreeViewItemTemplateSettingsProperty;
 
+    winrt::event_token Selected(winrt::TypedEventHandler<winrt::TreeViewItem, winrt::IInspectable> const& value);
+    void Selected(winrt::event_token const& token);
+    winrt::event_token Unselected(winrt::TypedEventHandler<winrt::TreeViewItem, winrt::IInspectable> const& value);
+    void Unselected(winrt::event_token const& token);
+
+    event_source<winrt::TypedEventHandler<winrt::TreeViewItem, winrt::IInspectable>> m_selectedEventSource;
+    event_source<winrt::TypedEventHandler<winrt::TreeViewItem, winrt::IInspectable>> m_unselectedEventSource;
+
     static void EnsureProperties();
     static void ClearProperties();
 

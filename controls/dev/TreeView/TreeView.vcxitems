@@ -28,6 +28,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)TreeViewItemDataAutomationPeer.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TreeViewItemInvokedEventArgs.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TreeViewList.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)TreeViewSelectedItemChangedEventArgs.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TreeViewSelectionChangedEventArgs.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)ViewModel.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TreeViewTrace.h" />
@@ -50,6 +51,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)TreeViewItemDataAutomationPeer.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TreeViewItemInvokedEventArgs.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TreeViewList.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)TreeViewSelectedItemChangedEventArgs.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)TreeViewSelectionChangedEventArgs.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)ViewModel.cpp" />
   </ItemGroup>

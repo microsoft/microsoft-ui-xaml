@@ -437,6 +437,7 @@ void TreeViewItem::OnCheckToggle(winrt::IInspectable const& sender, winrt::Route
             const int index = listControl->IndexFromContainer(*this);
             listControl->ListViewModel()->SelectByIndex(index, selectionState);
             UpdateTreeViewItemVisualState(selectionState);
+            UpdateSelectionEventState(selectionState == TreeNodeSelectionState::Selected);
         }
         RaiseSelectionChangeEvents(selectionState == TreeNodeSelectionState::Selected);
     }
@@ -467,7 +468,7 @@ void TreeViewItem::UpdateSelection(bool isSelected)
     }
 }
 
-void TreeViewItem::UpdateSelectionVisual(TreeNodeSelectionState const& state)
+void TreeViewItem::UpdateSelectionVisual(TreeNodeSelectionState const& state, bool raiseSelectionEvents)
 {
     if (const auto treeView = AncestorTreeView())
     {
@@ -496,11 +497,44 @@ void TreeViewItem::UpdateSelectionVisual(TreeNodeSelectionState const& state)
             }
         }
     }
+
+    const bool isSelected = state == TreeNodeSelectionState::Selected;
+    if (raiseSelectionEvents)
+    {
+        UpdateSelectionEventState(isSelected);
+    }
+    else
+    {
+        SyncSelectionEventState(isSelected);
+    }
 }
 
 void TreeViewItem::OnIsSelectedChanged(const winrt::DependencyObject& /*sender*/, const winrt::DependencyProperty& args)
 {
-    UpdateSelection(unbox_value<bool>(GetValue(args)));
+    const bool isSelected = unbox_value<bool>(GetValue(args));
+    UpdateSelection(isSelected);
+    if (!m_isPreparingContainer)
+    {
+        UpdateSelectionEventState(isSelected);
+    }
+}
+
+void TreeViewItem::UpdateSelectionEventState(bool isSelected)
+{
+    if (m_lastNotifiedIsSelected == isSelected)
+    {
+        return;
+    }
+
+    m_lastNotifiedIsSelected = isSelected;
+    if (isSelected)
+    {
+        m_selectedEventSource(*this, nullptr);
+    }
+    else
+    {
+        m_unselectedEventSource(*this, nullptr);
+    }
 }
 
 void TreeViewItem::UpdateMultipleSelection(TreeNodeSelectionState const& state)

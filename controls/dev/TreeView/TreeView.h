@@ -9,6 +9,7 @@
 #include "TreeViewCollapsedEventArgs.h"
 #include "TreeViewDragItemsStartingEventArgs.h"
 #include "TreeViewDragItemsCompletedEventArgs.h"
+#include "TreeViewSelectedItemChangedEventArgs.h"
 #include "TreeViewSelectionChangedEventArgs.h"
 
 #include "TreeView.g.h"
@@ -36,7 +37,11 @@ public:
     winrt::IVector<winrt::IInspectable> SelectedItems();
 
     void UpdateSelection(winrt::TreeViewNode const& node, bool isSelected);
-    void RaiseSelectionChanged(const winrt::IVector<winrt::IInspectable> addedItems, const winrt::IVector<winrt::IInspectable> removedItems);
+    void RaiseSelectionChanged(
+        const winrt::IVector<winrt::IInspectable> addedItems,
+        const winrt::IVector<winrt::IInspectable> removedItems,
+        const winrt::IVector<winrt::TreeViewNode> addedNodes = nullptr,
+        const winrt::IVector<winrt::TreeViewNode> removedNodes = nullptr);
 
     void Expand(winrt::TreeViewNode const& value);
     void Collapse(winrt::TreeViewNode const& value);
@@ -85,4 +90,8 @@ private:
 
     bool m_isSyncingSelection{ false };
     bool m_coalesceSelectionChange{ false };
+    tracker_ref<winrt::IInspectable> m_lastNotifiedSelectedItem{ this };
+    tracker_ref<winrt::TreeViewNode> m_lastNotifiedSelectedNode{ this };
+
+    void NotifySelectedItemChangedIfNeeded();
 };

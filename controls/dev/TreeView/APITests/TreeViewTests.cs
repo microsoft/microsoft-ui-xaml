@@ -2642,13 +2642,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 treeView.Collapsed -= onCollapsed;
                 treeView.SelectionChanged -= onSelectionChanged;
 
+                treeView.SelectedNodes.Clear();
+
                 // A second, still-subscribed handler proves the operations still raise the events.
                 int stillExpanding = 0, stillCollapsed = 0, stillSelectionChanged = 0;
                 treeView.Expanding += (s, e) => stillExpanding++;
                 treeView.Collapsed += (s, e) => stillCollapsed++;
                 treeView.SelectionChanged += (s, e) => stillSelectionChanged++;
 
-                treeView.SelectedNodes.Clear();
                 treeView.Expand(nodeA);
                 treeView.Collapse(nodeA);
                 treeView.SelectAll();
@@ -3944,6 +3945,344 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
             });
             IdleSynchronizer.Wait();
+        }
+
+        // Scenario: Node mode, Multiple selection, A(A0,A1) expanded and B; exercise real-time check/uncheck via
+        //   MultiSelectCheckBox toggles, programmatic SelectedNodes.Add/Clear, and parent/child propagation.
+        // Expected: SelectionChanged fires in real time for both user checkbox toggles and programmatic SelectedNodes
+        //   mutations with accurate AddedItems/RemovedItems and AddedNodes/RemovedNodes; TreeViewItem.Selected and
+        //   TreeViewItem.Unselected fire on affected containers without spurious duplicates.
+        [TestMethod]
+        public void TreeViewMultipleModeRealTimeSelectionEventsTest()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var nodeA0 = new TreeViewNode { Content = "A0" };
+                var nodeA1 = new TreeViewNode { Content = "A1" };
+                var nodeA = new TreeViewNode { Content = "A", IsExpanded = true };
+                nodeA.Children.Add(nodeA0);
+                nodeA.Children.Add(nodeA1);
+                var nodeB = new TreeViewNode { Content = "B" };
+
+                var treeView = new TreeView { SelectionMode = TreeViewSelectionMode.Multiple };
+                treeView.RootNodes.Add(nodeA);
+                treeView.RootNodes.Add(nodeB);
+
+                var selectionEvents = new List<TreeViewSelectionChangedEventArgs>();
+                treeView.SelectionChanged += (s, e) => selectionEvents.Add(e);
+
+                Content = treeView;
+                Content.UpdateLayout();
+
+                var tviA = (TreeViewItem)treeView.ContainerFromNode(nodeA);
+                var tviA0 = (TreeViewItem)treeView.ContainerFromNode(nodeA0);
+                var tviA1 = (TreeViewItem)treeView.ContainerFromNode(nodeA1);
+                var tviB = (TreeViewItem)treeView.ContainerFromNode(nodeB);
+
+                var itemLog = new List<string>();
+                global::Windows.Foundation.TypedEventHandler<TreeViewItem, object> onBSelected = (s, e) => itemLog.Add("B:+");
+                global::Windows.Foundation.TypedEventHandler<TreeViewItem, object> onBUnselected = (s, e) => itemLog.Add("B:-");
+                tviA.Selected += (s, e) => itemLog.Add("A:+");
+                tviA.Unselected += (s, e) => itemLog.Add("A:-");
+                tviA0.Selected += (s, e) => itemLog.Add("A0:+");
+                tviA0.Unselected += (s, e) => itemLog.Add("A0:-");
+                tviA1.Selected += (s, e) => itemLog.Add("A1:+");
+                tviA1.Unselected += (s, e) => itemLog.Add("A1:-");
+                tviB.Selected += onBSelected;
+                tviB.Unselected += onBUnselected;
+
+                // 1. User checkbox toggle on leaf B.
+                var checkBoxB = VisualTreeUtils.FindVisualChildByName(tviB, "MultiSelectCheckBox") as CheckBox;
+                Verify.IsNotNull(checkBoxB, "MultiSelectCheckBox should exist on B");
+                checkBoxB.IsChecked = true;
+                Verify.AreEqual(1, selectionEvents.Count);
+                Verify.AreEqual(1, selectionEvents[0].AddedItems.Count);
+                Verify.AreSame(nodeB, selectionEvents[0].AddedItems[0]);
+                Verify.AreEqual(1, selectionEvents[0].AddedNodes.Count);
+                Verify.AreSame(nodeB, selectionEvents[0].AddedNodes[0]);
+                Verify.AreEqual(0, selectionEvents[0].RemovedNodes.Count);
+                Verify.IsTrue(itemLog.Contains("B:+"), "TreeViewItem.Selected should fire for B");
+
+                selectionEvents.Clear();
+                itemLog.Clear();
+
+                // 2. Programmatic SelectedNodes.Add(nodeA) propagates to A0 and A1 in a single batched event.
+                treeView.SelectedNodes.Add(nodeA);
+                Verify.AreEqual(1, selectionEvents.Count, "SelectedNodes.Add should raise SelectionChanged");
+                Verify.AreEqual(3, selectionEvents[0].AddedItems.Count);
+                Verify.AreEqual(3, selectionEvents[0].AddedNodes.Count);
+                Verify.IsTrue(selectionEvents[0].AddedNodes.Contains(nodeA));
+                Verify.IsTrue(selectionEvents[0].AddedNodes.Contains(nodeA0));
+                Verify.IsTrue(selectionEvents[0].AddedNodes.Contains(nodeA1));
+                Verify.IsTrue(itemLog.Contains("A:+"));
+                Verify.IsTrue(itemLog.Contains("A0:+"));
+                Verify.IsTrue(itemLog.Contains("A1:+"));
+
+                selectionEvents.Clear();
+                itemLog.Clear();
+
+                // 3. User unchecks child A0: A0 becomes UnSelected, parent A becomes PartialSelected.
+                var checkBoxA0 = VisualTreeUtils.FindVisualChildByName(tviA0, "MultiSelectCheckBox") as CheckBox;
+                Verify.IsNotNull(checkBoxA0, "MultiSelectCheckBox should exist on A0");
+                checkBoxA0.IsChecked = false;
+                Verify.AreEqual(1, selectionEvents.Count);
+                Verify.AreEqual(0, selectionEvents[0].AddedNodes.Count);
+                Verify.IsTrue(selectionEvents[0].RemovedNodes.Contains(nodeA0));
+                Verify.IsTrue(selectionEvents[0].RemovedNodes.Contains(nodeA));
+                Verify.IsTrue(itemLog.Contains("A0:-"));
+                Verify.IsTrue(itemLog.Contains("A:-"));
+
+                selectionEvents.Clear();
+                itemLog.Clear();
+
+                // 4. User re-checks child A0: both A0 and parent A become Selected again.
+                checkBoxA0.IsChecked = true;
+                Verify.AreEqual(1, selectionEvents.Count);
+                Verify.IsTrue(selectionEvents[0].AddedNodes.Contains(nodeA0));
+                Verify.IsTrue(selectionEvents[0].AddedNodes.Contains(nodeA));
+                Verify.IsTrue(itemLog.Contains("A0:+"));
+                Verify.IsTrue(itemLog.Contains("A:+"));
+
+                selectionEvents.Clear();
+                itemLog.Clear();
+
+                // 5. Programmatic SelectedNodes.Clear() raises one batched SelectionChanged and Unselected events.
+                treeView.SelectedNodes.Clear();
+                Verify.AreEqual(1, selectionEvents.Count, "SelectedNodes.Clear should raise one batched SelectionChanged");
+                Verify.AreEqual(0, selectionEvents[0].AddedNodes.Count);
+                Verify.AreEqual(4, selectionEvents[0].RemovedNodes.Count);
+                Verify.IsTrue(itemLog.Contains("A:-"));
+                Verify.IsTrue(itemLog.Contains("A0:-"));
+                Verify.IsTrue(itemLog.Contains("A1:-"));
+                Verify.IsTrue(itemLog.Contains("B:-"));
+
+                // 6. Unsubscribing TreeViewItem.Selected/Unselected stops further callbacks.
+                itemLog.Clear();
+                tviB.Selected -= onBSelected;
+                tviB.Unselected -= onBUnselected;
+                checkBoxB.IsChecked = true;
+                checkBoxB.IsChecked = false;
+                Verify.AreEqual(0, itemLog.Count, "Unsubscribed TreeViewItem selection handlers must not run");
+            });
+        }
+
+        // Scenario: Node mode, Single selection, A/B/C; test SelectedItemChanged (OldValue/NewValue/OldNode/NewNode),
+        //   SelectionChanged AddedNodes/RemovedNodes, and TreeViewItem.Selected/Unselected across null and item transitions.
+        [TestMethod]
+        public void TreeViewSingleModeSelectedItemChangedAndItemEventsTest()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var nodeA = new TreeViewNode { Content = "A" };
+                var nodeB = new TreeViewNode { Content = "B" };
+                var nodeC = new TreeViewNode { Content = "C" };
+
+                var treeView = new TreeView { SelectionMode = TreeViewSelectionMode.Single };
+                treeView.RootNodes.Add(nodeA);
+                treeView.RootNodes.Add(nodeB);
+                treeView.RootNodes.Add(nodeC);
+
+                var selectedItemEvents = new List<TreeViewSelectedItemChangedEventArgs>();
+                var selectionChangedEvents = new List<TreeViewSelectionChangedEventArgs>();
+                global::Windows.Foundation.TypedEventHandler<TreeView, TreeViewSelectedItemChangedEventArgs> onSelectedItemChanged =
+                    (s, e) => selectedItemEvents.Add(e);
+                treeView.SelectedItemChanged += onSelectedItemChanged;
+                treeView.SelectionChanged += (s, e) => selectionChangedEvents.Add(e);
+
+                Content = treeView;
+                Content.UpdateLayout();
+
+                var tviA = (TreeViewItem)treeView.ContainerFromNode(nodeA);
+                var tviB = (TreeViewItem)treeView.ContainerFromNode(nodeB);
+                var tviC = (TreeViewItem)treeView.ContainerFromNode(nodeC);
+
+                var itemLog = new List<string>();
+                tviA.Selected += (s, e) => itemLog.Add("A:+");
+                tviA.Unselected += (s, e) => itemLog.Add("A:-");
+                tviB.Selected += (s, e) => itemLog.Add("B:+");
+                tviB.Unselected += (s, e) => itemLog.Add("B:-");
+                tviC.Selected += (s, e) => itemLog.Add("C:+");
+                tviC.Unselected += (s, e) => itemLog.Add("C:-");
+
+                // 1. null -> A
+                tviA.IsSelected = true;
+                Verify.AreEqual(1, selectedItemEvents.Count);
+                Verify.IsNull(selectedItemEvents[0].OldValue);
+                Verify.AreSame(nodeA, selectedItemEvents[0].NewValue);
+                Verify.IsNull(selectedItemEvents[0].OldNode);
+                Verify.AreSame(nodeA, selectedItemEvents[0].NewNode);
+                Verify.AreEqual(1, selectionChangedEvents[0].AddedNodes.Count);
+                Verify.AreSame(nodeA, selectionChangedEvents[0].AddedNodes[0]);
+                Verify.AreEqual(0, selectionChangedEvents[0].RemovedNodes.Count);
+                Verify.IsTrue(itemLog.Contains("A:+"));
+
+                selectedItemEvents.Clear();
+                selectionChangedEvents.Clear();
+                itemLog.Clear();
+
+                // 2. A -> B via SelectedNode
+                treeView.SelectedNode = nodeB;
+                Verify.IsTrue(selectedItemEvents.Count >= 1);
+                var lastEvent = selectedItemEvents[selectedItemEvents.Count - 1];
+                Verify.AreSame(nodeB, lastEvent.NewValue);
+                Verify.AreSame(nodeB, lastEvent.NewNode);
+                Verify.IsTrue(itemLog.Contains("A:-"));
+                Verify.IsTrue(itemLog.Contains("B:+"));
+
+                selectedItemEvents.Clear();
+                selectionChangedEvents.Clear();
+                itemLog.Clear();
+
+                // 3. B -> C via SelectedItem
+                treeView.SelectedItem = nodeC;
+                Verify.IsTrue(selectedItemEvents.Count >= 1);
+                lastEvent = selectedItemEvents[selectedItemEvents.Count - 1];
+                Verify.AreSame(nodeC, lastEvent.NewValue);
+                Verify.AreSame(nodeC, lastEvent.NewNode);
+                Verify.IsTrue(itemLog.Contains("B:-"));
+                Verify.IsTrue(itemLog.Contains("C:+"));
+
+                selectedItemEvents.Clear();
+
+                // 4. Setting same SelectedItem again should not raise SelectedItemChanged.
+                treeView.SelectedItem = nodeC;
+                Verify.AreEqual(0, selectedItemEvents.Count);
+
+                // 5. C -> null via SelectedNode = null
+                treeView.SelectedNode = null;
+                Verify.AreEqual(1, selectedItemEvents.Count);
+                Verify.AreSame(nodeC, selectedItemEvents[0].OldValue);
+                Verify.IsNull(selectedItemEvents[0].NewValue);
+                Verify.AreSame(nodeC, selectedItemEvents[0].OldNode);
+                Verify.IsNull(selectedItemEvents[0].NewNode);
+
+                // 6. Unsubscribing SelectedItemChanged stops further callbacks.
+                selectedItemEvents.Clear();
+                treeView.SelectedItemChanged -= onSelectedItemChanged;
+                treeView.SelectedNode = nodeA;
+                Verify.AreEqual(0, selectedItemEvents.Count);
+            });
+        }
+
+        // Scenario: Content mode (ItemsSource data-bound) in Single and Multiple selection modes.
+        // Expected: SelectedItemChanged reports data items in OldValue/NewValue and TreeViewNodes in OldNode/NewNode
+        //   (including when ItemsSource is cleared); in Multiple mode SelectedItems.Add/Remove/Clear fire real-time
+        //   SelectionChanged with accurate AddedItems/RemovedItems and AddedNodes/RemovedNodes plus TreeViewItem events.
+        [TestMethod]
+        public void TreeViewContentModeSelectionEventsMultipleAndSingleTest()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var child0 = new TreeViewItemSource { Content = "Child 0" };
+                var child1 = new TreeViewItemSource { Content = "Child 1" };
+                var parent = new TreeViewItemSource { Content = "Parent" };
+                parent.Children.Add(child0);
+                parent.Children.Add(child1);
+                var sibling = new TreeViewItemSource { Content = "Sibling" };
+                var data = new ObservableCollection<TreeViewItemSource> { parent, sibling };
+
+                var treeView = (TreeView)XamlReader.Load(@"
+                    <TreeView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='400' Height='400'>
+                        <TreeView.ItemTemplate>
+                            <DataTemplate>
+                                <TreeViewItem ItemsSource='{Binding Children}' Content='{Binding Content}'/>
+                            </DataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>");
+                treeView.ItemsSource = data;
+                Content = treeView;
+                Content.UpdateLayout();
+
+                var parentNode = treeView.RootNodes[0];
+                var siblingNode = treeView.RootNodes[1];
+                treeView.Expand(parentNode);
+                Content.UpdateLayout();
+                var child0Node = parentNode.Children[0];
+                var child1Node = parentNode.Children[1];
+
+                // --- Single mode ---
+                var selectedItemEvents = new List<TreeViewSelectedItemChangedEventArgs>();
+                var selectionChangedEvents = new List<TreeViewSelectionChangedEventArgs>();
+                treeView.SelectedItemChanged += (s, e) => selectedItemEvents.Add(e);
+                treeView.SelectionChanged += (s, e) => selectionChangedEvents.Add(e);
+
+                treeView.SelectedItem = parent;
+                Verify.AreEqual(1, selectedItemEvents.Count);
+                Verify.IsNull(selectedItemEvents[0].OldValue);
+                Verify.AreSame(parent, selectedItemEvents[0].NewValue);
+                Verify.IsNull(selectedItemEvents[0].OldNode);
+                Verify.AreSame(parentNode, selectedItemEvents[0].NewNode);
+                Verify.AreEqual(1, selectionChangedEvents[0].AddedItems.Count);
+                Verify.AreSame(parent, selectionChangedEvents[0].AddedItems[0]);
+                Verify.AreEqual(1, selectionChangedEvents[0].AddedNodes.Count);
+                Verify.AreSame(parentNode, selectionChangedEvents[0].AddedNodes[0]);
+
+                selectedItemEvents.Clear();
+                selectionChangedEvents.Clear();
+
+                treeView.SelectedItem = sibling;
+                Verify.IsTrue(selectedItemEvents.Count >= 1);
+                var lastSingle = selectedItemEvents[selectedItemEvents.Count - 1];
+                Verify.AreSame(sibling, lastSingle.NewValue);
+                Verify.AreSame(siblingNode, lastSingle.NewNode);
+
+                // --- Multiple mode ---
+                treeView.SelectionMode = TreeViewSelectionMode.Multiple;
+                treeView.SelectedNodes.Clear();
+                Content.UpdateLayout();
+                selectionChangedEvents.Clear();
+
+                var tviParent = (TreeViewItem)treeView.ContainerFromNode(parentNode);
+                var tviChild0 = (TreeViewItem)treeView.ContainerFromNode(child0Node);
+                var tviChild1 = (TreeViewItem)treeView.ContainerFromNode(child1Node);
+                var itemLog = new List<string>();
+                tviParent.Selected += (s, e) => itemLog.Add("Parent:+");
+                tviParent.Unselected += (s, e) => itemLog.Add("Parent:-");
+                tviChild0.Selected += (s, e) => itemLog.Add("Child0:+");
+                tviChild0.Unselected += (s, e) => itemLog.Add("Child0:-");
+                tviChild1.Selected += (s, e) => itemLog.Add("Child1:+");
+                tviChild1.Unselected += (s, e) => itemLog.Add("Child1:-");
+
+                // SelectedItems.Add(parent) selects parent + children and fires SelectionChanged with items & nodes.
+                treeView.SelectedItems.Add(parent);
+                Verify.AreEqual(1, selectionChangedEvents.Count);
+                Verify.AreEqual(3, selectionChangedEvents[0].AddedItems.Count);
+                Verify.IsTrue(selectionChangedEvents[0].AddedItems.Contains(parent));
+                Verify.IsTrue(selectionChangedEvents[0].AddedItems.Contains(child0));
+                Verify.IsTrue(selectionChangedEvents[0].AddedItems.Contains(child1));
+                Verify.AreEqual(3, selectionChangedEvents[0].AddedNodes.Count);
+                Verify.IsTrue(selectionChangedEvents[0].AddedNodes.Contains(parentNode));
+                Verify.IsTrue(selectionChangedEvents[0].AddedNodes.Contains(child0Node));
+                Verify.IsTrue(selectionChangedEvents[0].AddedNodes.Contains(child1Node));
+                Verify.IsTrue(itemLog.Contains("Parent:+"));
+                Verify.IsTrue(itemLog.Contains("Child0:+"));
+                Verify.IsTrue(itemLog.Contains("Child1:+"));
+
+                selectionChangedEvents.Clear();
+                itemLog.Clear();
+
+                // SelectedItems.Remove(child0) removes child0 and parent (PartialSelected).
+                treeView.SelectedItems.Remove(child0);
+                Verify.AreEqual(1, selectionChangedEvents.Count);
+                Verify.IsTrue(selectionChangedEvents[0].RemovedItems.Contains(child0));
+                Verify.IsTrue(selectionChangedEvents[0].RemovedItems.Contains(parent));
+                Verify.IsTrue(selectionChangedEvents[0].RemovedNodes.Contains(child0Node));
+                Verify.IsTrue(selectionChangedEvents[0].RemovedNodes.Contains(parentNode));
+                Verify.IsTrue(itemLog.Contains("Child0:-"));
+                Verify.IsTrue(itemLog.Contains("Parent:-"));
+
+                selectionChangedEvents.Clear();
+                itemLog.Clear();
+
+                // SelectedItems.Clear() removes remaining child1.
+                treeView.SelectedItems.Clear();
+                Verify.AreEqual(1, selectionChangedEvents.Count);
+                Verify.AreEqual(1, selectionChangedEvents[0].RemovedItems.Count);
+                Verify.AreSame(child1, selectionChangedEvents[0].RemovedItems[0]);
+                Verify.AreEqual(1, selectionChangedEvents[0].RemovedNodes.Count);
+                Verify.AreSame(child1Node, selectionChangedEvents[0].RemovedNodes[0]);
+                Verify.IsTrue(itemLog.Contains("Child1:-"));
+            });
         }
 
         // Benchmark. It never fails on timing, and only logs the time in ms, including layout, to collapse and expand a
