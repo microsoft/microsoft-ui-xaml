@@ -307,6 +307,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             IsAttachable = xamlMember.IsAttachable;
             IsEvent = xamlMember.IsEvent;
             DirectUIXamlMember duiMember = xamlMember as DirectUIXamlMember;
+            // FrameworkTemplate has a fictional Template content member, not a projected WinRT property.
+            IsSyntheticTemplate = xamlMember is ProxyDirectUIXamlMember && Name == "Template" && duiMember.IsTemplate;
 
             if (IsEvent)
             {
@@ -360,5 +362,6 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
         public bool IsAttachable { get; set; }
         public InternalTypeEntry TargetType { get; set; }
         public bool IsEvent { get; set; }
+        public bool IsSyntheticTemplate { get; set; }
     }
 }

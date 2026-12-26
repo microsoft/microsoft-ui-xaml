@@ -289,6 +289,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             get { return memberInfo.IsAttachable; }
         }
 
+        public bool IsSyntheticTemplate
+        {
+            get { return memberInfo.IsSyntheticTemplate; }
+        }
+
         public bool IsDeprecated
         {
             get { return memberInfo.IsDeprecated; }
@@ -405,7 +410,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                     new LanguageSpecificString(() => $"GetReferenceTypeMember_{Name.GetMemberFriendlyName()}_{DeclaringType.StandardName.GetMemberFriendlyName()}") :
                     new LanguageSpecificString(
                         () => $"GetReferenceTypeMember_{Name}<{DeclaringType.FullName.CppCXName()}>",
-                        () => $"GetReferenceType{memberName}_{Name}<{DeclaringType.FullName.CppWinRTName()}>",
+                        () => IsSyntheticTemplate ? "GetSyntheticTemplateMember" : $"GetReferenceType{memberName}_{Name}<{DeclaringType.FullName.CppWinRTName()}>",
                         null,
                         null);
             }
@@ -497,7 +502,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                     new LanguageSpecificString(() => $"SetReferenceTypeMember_{Name.GetMemberFriendlyName()}_{DeclaringType.StandardName.GetMemberFriendlyName()}") :
                     new LanguageSpecificString(
                         () => $"SetReferenceTypeMember_{Name}<{DeclaringType.FullName.CppCXName()}, {Type.FullName.CppCXName()}>",
-                        () => $"SetReferenceType{memberName}_{Name}<{DeclaringType.FullName.CppWinRTName()}, {Type.FullName.CppWinRTName()}>",
+                        () => IsSyntheticTemplate ? "SetSyntheticTemplateMember" : $"SetReferenceType{memberName}_{Name}<{DeclaringType.FullName.CppWinRTName()}, {Type.FullName.CppWinRTName()}>",
                         null,
                         null);
             }
