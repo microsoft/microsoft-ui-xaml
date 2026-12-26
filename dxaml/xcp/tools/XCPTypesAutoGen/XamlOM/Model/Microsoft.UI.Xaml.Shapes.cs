@@ -168,6 +168,8 @@ namespace Microsoft.UI.Xaml.Shapes
 
     [NativeName("CLine")]
     [Guids(ClassGuid = "d0d8a3d1-7559-4055-b841-4dd9684e2438")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class Line
      : Microsoft.UI.Xaml.Shapes.Shape
     {
@@ -215,6 +217,7 @@ namespace Microsoft.UI.Xaml.Shapes
             set;
         }
 
+        [Version(2)]
         public Line() { }
     }
 
