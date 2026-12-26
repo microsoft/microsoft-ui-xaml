@@ -1064,7 +1064,12 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass ColumnDefinitionCollection
         :[default] Windows.Foundation.Collections.IVector<Microsoft.UI.Xaml.Controls.ColumnDefinition>
     {
-        [method_name("CreateInstance")] ColumnDefinitionCollection();
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IColumnDefinitionCollectionFactory2")]
+        {
+            [method_name("CreateInstance")] ColumnDefinitionCollection();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

@@ -14,6 +14,13 @@
 
 #define __ColumnDefinitionCollection_GUID "4a83c97d-4e54-456d-a921-82b57d317445"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ColumnDefinitionCollection;
@@ -71,10 +78,10 @@ namespace DirectUI
     // care.
     class __declspec(novtable) ColumnDefinitionCollectionFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionCollectionFactory
+        , public ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionCollectionFactory2
     {
         BEGIN_INTERFACE_MAP(ColumnDefinitionCollectionFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(ColumnDefinitionCollectionFactory, ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionCollectionFactory)
+            INTERFACE_ENTRY(ColumnDefinitionCollectionFactory, ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionCollectionFactory2)
         END_INTERFACE_MAP(ColumnDefinitionCollectionFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
