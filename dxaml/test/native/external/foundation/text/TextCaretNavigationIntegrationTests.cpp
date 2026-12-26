@@ -30,11 +30,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         const wchar_t c_ctrlLeft[] = L"$d$_ctrl#$d$_left#$u$_left#$u$_ctrl";
         const wchar_t c_shiftCtrlRight[] = L"$d$_shift#$d$_ctrl#$d$_right#$u$_right#$u$_ctrl#$u$_shift";
         const wchar_t c_ctrlEnd[] = L"$d$_ctrl#$d$_end#$u$_end#$u$_ctrl";
+        const wchar_t c_shiftCtrlEnd[] = L"$d$_shift#$d$_ctrl#$d$_end#$u$_end#$u$_ctrl#$u$_shift";
         const wchar_t c_ctrlHome[] = L"$d$_ctrl#$d$_home#$u$_home#$u$_ctrl";
         const wchar_t c_right[] = L"$d$_right#$u$_right";
         const wchar_t c_left[] = L"$d$_left#$u$_left";
         const wchar_t c_up[] = L"$d$_up#$u$_up";
         const wchar_t c_down[] = L"$d$_down#$u$_down";
+        const wchar_t c_shiftRight[] = L"$d$_shift#$d$_right#$u$_right#$u$_shift";
+        const wchar_t c_shiftLeft[] = L"$d$_shift#$d$_left#$u$_left#$u$_shift";
+        const wchar_t c_shiftCtrlLeft[] = L"$d$_shift#$d$_ctrl#$d$_left#$u$_left#$u$_ctrl#$u$_shift";
 
         using VirtualKey = ::Windows::System::VirtualKey;
 
@@ -716,6 +720,654 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         VerifyCaretAt(wrapTextBlock, wrapTextBlockStart + 2, L"Wrapped TextBlock: caret in column 2");
         keys.Press(c_down, VirtualKey::Down);
         VerifyCaretAt(wrapTextBlock, wrapTextBlockStart + 2, L"Down to the wrapped line hidden by MaxLines leaves the caret in place");
+    }
+
+    namespace
+    {
+        // A RichTextBlock paragraph token: a Run's text, c_object for an inline object (a 12x12 Border in an
+        // InlineUIContainer), c_boldObject for one inside a Bold, or c_lineBreak for a LineBreak.
+        const wchar_t c_object[] = L"<obj>";
+        const wchar_t c_boldObject[] = L"<b><obj></b>";
+        const wchar_t c_lineBreak[] = L"<br>";
+
+        struct CaretStopCase
+        {
+            const wchar_t* name;
+            std::vector<std::vector<const wchar_t*>> paragraphs;
+            std::vector<int> ctrlRightStops; // content indices: one per character and object, one per paragraph break
+            std::vector<int> ctrlLeftStops;
+            bool isRightToLeft;
+        };
+
+        // A paragraph with the inlines of 'tokens'; the objects created are added to 'objects'.
+        xaml_docs::Paragraph^ CreateParagraph(const std::vector<const wchar_t*>& tokens, std::vector<xaml_docs::InlineUIContainer^>* objects)
+        {
+            auto paragraph = ref new xaml_docs::Paragraph();
+            if (tokens.empty())
+            {
+                // Use the empty paragraph's Inlines, as an app that clears a paragraph does.
+                VERIFY_ARE_EQUAL(0u, paragraph->Inlines->Size);
+            }
+            for (const wchar_t* token : tokens)
+            {
+                if (token == c_lineBreak)
+                {
+                    paragraph->Inlines->Append(ref new xaml_docs::LineBreak());
+                }
+                else if (token == c_object || token == c_boldObject)
+                {
+                    auto border = ref new xaml_controls::Border();
+                    border->Width = 12;
+                    border->Height = 12;
+                    border->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+                    auto container = ref new xaml_docs::InlineUIContainer();
+                    container->Child = border;
+                    objects->push_back(container);
+                    if (token == c_boldObject)
+                    {
+                        auto bold = ref new xaml_docs::Bold();
+                        bold->Inlines->Append(container);
+                        paragraph->Inlines->Append(bold);
+                    }
+                    else
+                    {
+                        paragraph->Inlines->Append(container);
+                    }
+                }
+                else
+                {
+                    auto run = ref new xaml_docs::Run();
+                    run->Text = ref new Platform::String(token);
+                    paragraph->Inlines->Append(run);
+                }
+            }
+            return paragraph;
+        }
+
+        // The characters and objects of 'inlines' before 'offset'; the objects found are added to 'objects'.
+        int CountBefore(xaml_docs::InlineCollection^ inlines, int offset, std::vector<xaml_docs::Inline^>* objects)
+        {
+            int count = 0;
+            for (xaml_docs::Inline^ inlineElement : inlines)
+            {
+                if (auto run = dynamic_cast<xaml_docs::Run^>(inlineElement))
+                {
+                    const int start = run->ContentStart->Offset;
+                    count += (std::max)(0, (std::min)(offset - start, static_cast<int>(run->Text->Length())));
+                }
+                else if (auto span = dynamic_cast<xaml_docs::Span^>(inlineElement))
+                {
+                    count += CountBefore(span->Inlines, offset, objects);
+                }
+                else if (dynamic_cast<xaml_docs::LineBreak^>(inlineElement) != nullptr)
+                {
+                    count += offset >= inlineElement->ElementEnd->Offset ? 1 : 0;
+                }
+                else
+                {
+                    objects->push_back(inlineElement);
+                    count += offset >= inlineElement->ElementEnd->Offset ? 1 : 0;
+                }
+            }
+            return count;
+        }
+
+        // The content index of a caret offset, and whether the offset lies between an object's two tags.
+        int CaretContentIndex(const std::vector<xaml_docs::Paragraph^>& paragraphs, int offset, bool* isInsideObject)
+        {
+            int index = 0;
+            bool done = false;
+            std::vector<xaml_docs::Inline^> objects;
+            for (xaml_docs::Paragraph^ paragraph : paragraphs)
+            {
+                const int count = CountBefore(paragraph->Inlines, offset, &objects);
+                if (!done)
+                {
+                    index += count;
+                    done = offset <= paragraph->ContentEnd->Offset;
+                    index += done ? 0 : 1;
+                }
+            }
+            *isInsideObject = std::any_of(objects.begin(), objects.end(), [offset](xaml_docs::Inline^ object)
+            {
+                return offset > object->ElementStart->Offset && offset < object->ElementEnd->Offset;
+            });
+            return index;
+        }
+
+        std::wstring FormatList(const std::vector<int>& values)
+        {
+            std::wstring text;
+            for (int value : values)
+            {
+                text += L" " + std::to_wstring(value);
+            }
+            return text;
+        }
+    }
+
+    void TextCaretNavigationIntegrationTests::VerifyCaretStopsAtInlineObjects()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(800, 900), 1.0f);
+
+        const std::vector<CaretStopCase> cases =
+        {
+            { L"alpha<obj>beta gamma", { { L"alpha", c_object, L"beta gamma" } }, { 0, 5, 6, 11, 16 }, { 16, 11, 6, 5, 0 }, false },
+            { L"<obj>alpha beta", { { c_object, L"alpha beta" } }, { 0, 1, 7, 11 }, { 11, 7, 1, 0 }, false },
+            { L"alpha beta<obj>", { { L"alpha beta", c_object } }, { 0, 6, 10, 11 }, { 11, 10, 6, 0 }, false },
+            { L"alpha <obj><obj> beta", { { L"alpha ", c_object, c_object, L" beta" } }, { 0, 6, 7, 9, 13 }, { 13, 9, 7, 6, 0 }, false },
+            { L"alpha<b><obj></b>beta gamma", { { L"alpha", c_boldObject, L"beta gamma" } }, { 0, 5, 6, 11, 16 }, { 16, 11, 6, 5, 0 }, false },
+            { L"alpha / <obj>beta", { { L"alpha" }, { c_object, L"beta" } }, { 0, 5, 6, 7, 11 }, { 11, 7, 6, 5, 0 }, false },
+            { L"alpha<obj> / beta", { { L"alpha", c_object }, { L"beta" } }, { 0, 5, 6, 7, 11 }, { 11, 7, 6, 5, 0 }, false },
+            { L"alpha beta gamma", { { L"alpha beta gamma" } }, { 0, 6, 11, 16 }, { 16, 11, 6, 0 }, false },
+            { L"alpha, beta. gamma", { { L"alpha, beta. gamma" } }, { 0, 7, 13, 18 }, { 18, 13, 7, 0 }, false },
+            { L"alpha beta / gamma delta", { { L"alpha beta" }, { L"gamma delta" } }, { 0, 6, 10, 11, 17, 22 }, { 22, 17, 11, 10, 6, 0 }, false },
+            { L"alpha / beta / gamma", { { L"alpha" }, { L"beta" }, { L"gamma" } }, { 0, 5, 6, 10, 11, 16 }, { 16, 11, 10, 6, 5, 0 }, false },
+            { L"alpha<obj><br>beta", { { L"alpha", c_object, c_lineBreak, L"beta" } }, { 0, 5, 6, 7, 11 }, { 11, 7, 6, 5, 0 }, false },
+            { L"alpha<br><obj>beta", { { L"alpha", c_lineBreak, c_object, L"beta" } }, { 0, 5, 6, 7, 11 }, { 11, 7, 6, 5, 0 }, false },
+            { L"alpha\\n<obj>beta", { { L"alpha\n", c_object, L"beta" } }, { 0, 5, 6, 7, 11 }, { 11, 7, 6, 5, 0 }, false },
+            { L"alpha<obj>\\nbeta", { { L"alpha", c_object, L"\nbeta" } }, { 0, 5, 6, 7, 11 }, { 11, 7, 6, 5, 0 }, false },
+            { L"alpha<obj>beta gamma, right to left", { { L"alpha", c_object, L"beta gamma" } }, { 0, 5, 6, 11, 16 }, { 16, 11, 6, 5, 0 }, true },
+            { L"<obj> beta", { { c_object, L" beta" } }, { 0, 2, 6 }, { 6, 2, 0 }, false },
+            { L"alpha <obj> beta", { { L"alpha ", c_object, L" beta" } }, { 0, 6, 8, 12 }, { 12, 8, 6, 0 }, false },
+            // Last: an empty paragraph whose Inlines were used.
+            { L"alpha / (empty) / beta", { { L"alpha" }, {}, { L"beta" } }, { 0, 5, 6, 7, 11 }, { 11, 7, 6, 5, 0 }, false },
+        };
+
+        xaml_controls::StackPanel^ root = nullptr;
+        std::vector<xaml_controls::RichTextBlock^> richTextBlocks;
+        std::vector<std::vector<xaml_docs::Paragraph^>> paragraphs(cases.size());
+        std::vector<xaml_docs::InlineUIContainer^> objects;
+        RunOnUIThread([&]()
+        {
+            root = CreateTopLeftPanel();
+            for (size_t i = 0; i < cases.size(); i++)
+            {
+                auto richTextBlock = CreateRichTextBlock(600, 20, L"Segoe UI");
+                richTextBlock->IsTextSelectionEnabled = true;
+                if (cases[i].isRightToLeft)
+                {
+                    richTextBlock->FlowDirection = xaml::FlowDirection::RightToLeft;
+                }
+                for (const auto& tokens : cases[i].paragraphs)
+                {
+                    auto paragraph = CreateParagraph(tokens, &objects);
+                    richTextBlock->Blocks->Append(paragraph);
+                    paragraphs[i].push_back(paragraph);
+                }
+                root->Children->Append(richTextBlock);
+                richTextBlocks.push_back(richTextBlock);
+            }
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        KeyDownWatcher keys(root);
+        CaretBrowsingScope caretBrowsing;
+
+        bool allMatch = true;
+        bool noneInsideObject = true;
+        std::wstring insideLog;
+        auto readCaret = [&](size_t i, int* offset) -> int
+        {
+            const Selection selection = ReadSelection(richTextBlocks[i]);
+            *offset = selection.start;
+            int index = 0;
+            bool isInside = false;
+            RunOnUIThread([&]()
+            {
+                index = CaretContentIndex(paragraphs[i], selection.start, &isInside);
+            });
+            if (isInside)
+            {
+                noneInsideObject = false;
+                insideLog += std::wstring(L" ") + cases[i].name + L"@" + std::to_wstring(selection.start);
+            }
+            return index;
+        };
+        auto press = [&](const wchar_t* sequence, VirtualKey key)
+        {
+            keys.Press(sequence, key);
+        };
+
+        // Selections around the object of the first case (content indices 5..6).
+        {
+            FocusTestHelper::EnsureFocus(richTextBlocks[0], xaml::FocusState::Keyboard);
+            TestServices::WindowHelper->WaitForIdle();
+            auto readSelection = [&]()
+            {
+                const Selection selection = ReadSelection(richTextBlocks[0]);
+                int start = 0;
+                int end = 0;
+                RunOnUIThread([&]()
+                {
+                    bool isInside = false;
+                    start = CaretContentIndex(paragraphs[0], selection.start, &isInside);
+                    end = CaretContentIndex(paragraphs[0], selection.end, &isInside);
+                });
+                return std::to_wstring(start) + L".." + std::to_wstring(end);
+            };
+            struct SelectionStep
+            {
+                const wchar_t* what;
+                std::vector<std::pair<const wchar_t*, VirtualKey>> keys;
+                const wchar_t* expected;
+            };
+            const std::vector<SelectionStep> steps =
+            {
+                { L"Shift+Right before the object", { { c_ctrlHome, VirtualKey::Home }, { c_ctrlRight, VirtualKey::Right }, { c_shiftRight, VirtualKey::Right } }, L"5..6" },
+                { L"then Shift+Left", { { c_shiftLeft, VirtualKey::Left } }, L"5..5" },
+                { L"Shift+Ctrl+Right before the object", { { c_ctrlHome, VirtualKey::Home }, { c_ctrlRight, VirtualKey::Right }, { c_shiftCtrlRight, VirtualKey::Right } }, L"5..6" },
+                { L"Shift+Left after the object", { { c_ctrlHome, VirtualKey::Home }, { c_ctrlRight, VirtualKey::Right }, { c_ctrlRight, VirtualKey::Right }, { c_shiftLeft, VirtualKey::Left } }, L"5..6" },
+                { L"Shift+Ctrl+Left after the object", { { c_ctrlHome, VirtualKey::Home }, { c_ctrlRight, VirtualKey::Right }, { c_ctrlRight, VirtualKey::Right }, { c_shiftCtrlLeft, VirtualKey::Left } }, L"5..6" },
+            };
+            for (const auto& step : steps)
+            {
+                for (const auto& keyPress : step.keys)
+                {
+                    press(keyPress.first, keyPress.second);
+                }
+                const std::wstring selection = readSelection();
+                const bool match = selection == step.expected;
+                LOG_OUTPUT(L"alpha<obj>beta gamma, %s: selects %s, expected %s%s", step.what, selection.c_str(), step.expected, match ? L"" : L" MISMATCH");
+                allMatch = allMatch && match;
+            }
+        }
+
+        // A caret placed between the object's two tags (TextElement.ContentStart) leaves the object with one press.
+        {
+            struct InsideStep
+            {
+                const wchar_t* what;
+                const wchar_t* sequence;
+                VirtualKey key;
+                const wchar_t* expected;
+            };
+            const std::vector<InsideStep> steps =
+            {
+                { L"Right", c_right, VirtualKey::Right, L"6..6" },
+                { L"Left", c_left, VirtualKey::Left, L"5..5" },
+                { L"Ctrl+Right", c_ctrlRight, VirtualKey::Right, L"6..6" },
+                { L"Ctrl+Left", c_ctrlLeft, VirtualKey::Left, L"5..5" },
+                { L"Shift+Right", c_shiftRight, VirtualKey::Right, L"5..6" },
+                { L"Shift+Left", c_shiftLeft, VirtualKey::Left, L"5..5" },
+            };
+            for (const auto& step : steps)
+            {
+                int placed = 0;
+                int objectStart = 0;
+                RunOnUIThread([&]()
+                {
+                    richTextBlocks[0]->Select(objects[0]->ContentStart, objects[0]->ContentStart);
+                    placed = richTextBlocks[0]->SelectionStart->Offset;
+                    objectStart = objects[0]->ElementStart->Offset;
+                });
+                press(step.sequence, step.key);
+                const Selection selection = ReadSelection(richTextBlocks[0]);
+                int start = 0;
+                int end = 0;
+                bool startInside = false;
+                bool endInside = false;
+                RunOnUIThread([&]()
+                {
+                    start = CaretContentIndex(paragraphs[0], selection.start, &startInside);
+                    end = CaretContentIndex(paragraphs[0], selection.end, &endInside);
+                });
+                const std::wstring result = std::to_wstring(start) + L".." + std::to_wstring(end);
+                // The anchor of a Shift step stays where it was placed.
+                const bool movedOut = selection.start == selection.end ? !startInside : (selection.start == placed ? !endInside : !startInside);
+                const bool match = placed == objectStart + 1 && result == step.expected && movedOut;
+                LOG_OUTPUT(L"alpha<obj>beta gamma, %s from between the object's tags (offset %d): %s (offsets %d..%d), expected %s%s", step.what,
+                    placed, result.c_str(), selection.start, selection.end, step.expected, match ? L"" : L" MISMATCH");
+                allMatch = allMatch && match;
+            }
+        }
+
+        // Shift+Ctrl+Right and Shift+Ctrl+Left select an object as they select a word: with the whitespace after it.
+        // Shift+Right and Shift+Left select the object alone.
+        {
+            using KeyList = std::vector<std::pair<const wchar_t*, VirtualKey>>;
+            const std::pair<const wchar_t*, VirtualKey> home = { c_ctrlHome, VirtualKey::Home };
+            const std::pair<const wchar_t*, VirtualKey> right = { c_right, VirtualKey::Right };
+            const std::pair<const wchar_t*, VirtualKey> ctrlRight = { c_ctrlRight, VirtualKey::Right };
+            const std::pair<const wchar_t*, VirtualKey> shiftRight = { c_shiftRight, VirtualKey::Right };
+            const std::pair<const wchar_t*, VirtualKey> shiftLeft = { c_shiftLeft, VirtualKey::Left };
+            const std::pair<const wchar_t*, VirtualKey> shiftCtrlRight = { c_shiftCtrlRight, VirtualKey::Right };
+            const std::pair<const wchar_t*, VirtualKey> shiftCtrlLeft = { c_shiftCtrlLeft, VirtualKey::Left };
+            struct WordSelectionStep
+            {
+                const wchar_t* caseName;
+                const wchar_t* what;
+                KeyList keys;
+                const wchar_t* expected;
+            };
+            const std::vector<WordSelectionStep> steps =
+            {
+                { L"<obj> beta", L"Shift+Ctrl+Right before the object", { home, shiftCtrlRight }, L"0..2" },
+                { L"<obj> beta", L"Shift+Right before the object", { home, shiftRight }, L"0..1" },
+                { L"<obj> beta", L"Shift+Ctrl+Left after the space", { home, ctrlRight, shiftCtrlLeft }, L"0..2" },
+                { L"<obj> beta", L"Shift+Ctrl+Left after the object", { home, right, shiftCtrlLeft }, L"0..1" },
+                { L"<obj> beta", L"Shift+Left after the object", { home, right, shiftLeft }, L"0..1" },
+                { L"alpha <obj> beta", L"Shift+Ctrl+Right before the object", { home, ctrlRight, shiftCtrlRight }, L"6..8" },
+                { L"alpha <obj> beta", L"Shift+Right before the object", { home, ctrlRight, shiftRight }, L"6..7" },
+                { L"alpha <obj> beta", L"Shift+Ctrl+Left after the space", { home, ctrlRight, ctrlRight, shiftCtrlLeft }, L"6..8" },
+                { L"alpha <obj> beta", L"Shift+Ctrl+Left after the object", { home, ctrlRight, right, shiftCtrlLeft }, L"6..7" },
+                { L"alpha <obj> beta", L"Shift+Left after the object", { home, ctrlRight, right, shiftLeft }, L"6..7" },
+                { L"alpha beta gamma", L"Shift+Ctrl+Right before a word", { home, shiftCtrlRight }, L"0..6" },
+                { L"alpha beta gamma", L"Shift+Ctrl+Right before the second word", { home, ctrlRight, shiftCtrlRight }, L"6..11" },
+                { L"alpha beta gamma", L"Shift+Ctrl+Left after the space", { home, ctrlRight, shiftCtrlLeft }, L"0..6" },
+                { L"alpha beta gamma", L"Shift+Ctrl+Left after the word", { home, right, right, right, right, right, shiftCtrlLeft }, L"0..5" },
+            };
+            for (const auto& step : steps)
+            {
+                size_t i = 0;
+                while (i < cases.size() && std::wstring(cases[i].name) != step.caseName)
+                {
+                    i++;
+                }
+                VERIFY_IS_LESS_THAN(i, cases.size(), step.caseName);
+                FocusTestHelper::EnsureFocus(richTextBlocks[i], xaml::FocusState::Keyboard);
+                TestServices::WindowHelper->WaitForIdle();
+                for (const auto& keyPress : step.keys)
+                {
+                    press(keyPress.first, keyPress.second);
+                }
+                const Selection selection = ReadSelection(richTextBlocks[i]);
+                int start = 0;
+                int end = 0;
+                RunOnUIThread([&]()
+                {
+                    bool isInside = false;
+                    start = CaretContentIndex(paragraphs[i], selection.start, &isInside);
+                    end = CaretContentIndex(paragraphs[i], selection.end, &isInside);
+                });
+                const std::wstring result = std::to_wstring(start) + L".." + std::to_wstring(end);
+                const bool match = result == step.expected;
+                LOG_OUTPUT(L"%s, %s: selects %s, expected %s%s", step.caseName, step.what, result.c_str(), step.expected, match ? L"" : L" MISMATCH");
+                allMatch = allMatch && match;
+            }
+        }
+
+        // Every case is measured before the check, so each one is logged.
+        for (size_t i = 0; i < cases.size(); i++)
+        {
+            FocusTestHelper::EnsureFocus(richTextBlocks[i], xaml::FocusState::Keyboard);
+            TestServices::WindowHelper->WaitForIdle();
+
+            for (bool forward : { true, false })
+            {
+                const VirtualKey key = forward ? VirtualKey::Right : VirtualKey::Left;
+                const VirtualKey backKey = forward ? VirtualKey::Left : VirtualKey::Right;
+
+                // Ctrl+Right / Ctrl+Left from the content edge.
+                press(forward ? c_ctrlHome : c_ctrlEnd, forward ? VirtualKey::Home : VirtualKey::End);
+                std::vector<int> stops;
+                std::vector<int> offsets;
+                int offset = 0;
+                int previous = -1;
+                for (int count = 0; count <= 12; count++)
+                {
+                    if (count > 0)
+                    {
+                        press(forward ? c_ctrlRight : c_ctrlLeft, key);
+                    }
+                    const int index = readCaret(i, &offset);
+                    if (offset == previous)
+                    {
+                        break;
+                    }
+                    previous = offset;
+                    stops.push_back(index);
+                    offsets.push_back(offset);
+                }
+                const std::vector<int>& expected = forward ? cases[i].ctrlRightStops : cases[i].ctrlLeftStops;
+                const bool ctrlMatch = stops == expected;
+                LOG_OUTPUT(L"%s, %s stops:%s, expected%s (offsets%s)%s", cases[i].name, forward ? L"Ctrl+Right" : L"Ctrl+Left",
+                    FormatList(stops).c_str(), FormatList(expected).c_str(), FormatList(offsets).c_str(), ctrlMatch ? L"" : L" MISMATCH");
+                allMatch = allMatch && ctrlMatch;
+
+                // Right / Left from the content edge, one character or object per press; each press is undone by the
+                // opposite key.
+                press(forward ? c_ctrlHome : c_ctrlEnd, forward ? VirtualKey::Home : VirtualKey::End);
+                std::vector<int> walk;
+                std::vector<int> walkOffsets;
+                std::wstring roundTrips;
+                previous = -1;
+                int lastIndex = readCaret(i, &offset);
+                for (int count = 0; count <= 40; count++)
+                {
+                    if (count > 0)
+                    {
+                        press(forward ? c_right : c_left, key);
+                    }
+                    const int index = readCaret(i, &offset);
+                    if (offset == previous)
+                    {
+                        break;
+                    }
+                    if (count > 0)
+                    {
+                        int backOffset = 0;
+                        press(forward ? c_left : c_right, backKey);
+                        const int backIndex = readCaret(i, &backOffset);
+                        press(forward ? c_right : c_left, key);
+                        int againOffset = 0;
+                        const int againIndex = readCaret(i, &againOffset);
+                        if (backIndex != lastIndex || againIndex != index)
+                        {
+                            roundTrips += L" " + std::to_wstring(index) + L"->" + std::to_wstring(backIndex) + L"->" + std::to_wstring(againIndex);
+                        }
+                    }
+                    previous = offset;
+                    lastIndex = index;
+                    walk.push_back(index);
+                    walkOffsets.push_back(offset);
+                }
+                const int last = cases[i].ctrlRightStops.back();
+                std::vector<int> expectedWalk;
+                for (int index = 0; index <= last; index++)
+                {
+                    expectedWalk.push_back(forward ? index : last - index);
+                }
+                const bool walkMatch = walk == expectedWalk && roundTrips.empty();
+                LOG_OUTPUT(L"%s, %s walk:%s (offsets%s)%s%s", cases[i].name, forward ? L"Right" : L"Left", FormatList(walk).c_str(),
+                    FormatList(walkOffsets).c_str(), roundTrips.empty() ? L"" : (L"; not undone by the opposite key:" + roundTrips).c_str(),
+                    walkMatch ? L"" : L" MISMATCH");
+                allMatch = allMatch && walkMatch;
+            }
+        }
+
+        LOG_OUTPUT(L"Caret offsets between an object's two tags:%s", insideLog.empty() ? L" none" : insideLog.c_str());
+        VERIFY_IS_TRUE(noneInsideObject, L"No caret stop lies inside an inline object");
+        VERIFY_IS_TRUE(allMatch, L"Left/Right, Shift+Left/Right and Ctrl+Left/Right count an inline object as one character and one word");
+    }
+
+    void TextCaretNavigationIntegrationTests::VerifyCaretStaysInDisplayedTextNextToInlineObjects()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(800, 900), 1.0f);
+
+        struct KeyStep
+        {
+            int from; // content index of the caret before the keys, or c_hiddenEnd
+            const wchar_t* what;
+            const wchar_t* sequence;
+            VirtualKey key;
+            int count;
+            const wchar_t* expected; // content indices of the selection, with an 'i' for between an object's two tags
+        };
+        struct MaxLinesCase
+        {
+            const wchar_t* name; // '|' marks the end of the displayed text
+            std::vector<std::vector<const wchar_t*>> paragraphs;
+            double width;
+            xaml::TextTrimming trimming;
+            bool hasOverflow;
+            std::vector<KeyStep> steps;
+        };
+        const auto none = xaml::TextTrimming::None;
+        const VirtualKey right = VirtualKey::Right;
+        const VirtualKey left = VirtualKey::Left;
+        const int c_hiddenEnd = -1; // the end of the content, which Select takes back to the end of the displayed text, as End does
+        // Consolas 20 is 11 px per character. A line can break on both sides of an em dash, as of an object, so the em
+        // dash is the plain text to compare with: MaxLines hides the text after it, and the caret stays before it.
+        const std::vector<MaxLinesCase> cases =
+        {
+            { L"alpha <em dash>|hidden text", { { L"alpha ", L"\u2014", L"hidden text" } }, 100, none, false,
+                {
+                    { 6, L"Right", c_right, right, 1, L"6..6" },
+                    { 6, L"Shift+Right", c_shiftRight, right, 1, L"6..6" },
+                    { 6, L"Shift+Ctrl+Right", c_shiftCtrlRight, right, 1, L"6..6" },
+                    { 0, L"Ctrl+End", c_ctrlEnd, VirtualKey::End, 1, L"6..6" },
+                } },
+            { L"alpha <obj>|hidden text", { { L"alpha ", c_object, L"hidden text" } }, 100, none, false,
+                {
+                    { 6, L"Right", c_right, right, 1, L"6..6" },
+                    { 6, L"Shift+Right", c_shiftRight, right, 1, L"6..6" },
+                    { 6, L"Ctrl+Right", c_ctrlRight, right, 1, L"6..6" },
+                    { 6, L"Shift+Ctrl+Right", c_shiftCtrlRight, right, 1, L"6..6" },
+                    { 0, L"Shift+Ctrl+Right, four times", c_shiftCtrlRight, right, 4, L"0..6" },
+                    { 0, L"Ctrl+End", c_ctrlEnd, VirtualKey::End, 1, L"6i..6i" },
+                    { 0, L"Shift+Ctrl+End", c_shiftCtrlEnd, VirtualKey::End, 1, L"0..6i" },
+                    { c_hiddenEnd, L"Left", c_left, left, 1, L"6..6" },
+                    { c_hiddenEnd, L"Ctrl+Left", c_ctrlLeft, left, 1, L"6..6" },
+                    { c_hiddenEnd, L"Ctrl+Left, twice", c_ctrlLeft, left, 2, L"0..0" },
+                    { c_hiddenEnd, L"Shift+Right", c_shiftRight, right, 1, L"6i..6i" },
+                    { c_hiddenEnd, L"Ctrl+Right", c_ctrlRight, right, 1, L"6i..6i" },
+                    { c_hiddenEnd, L"Shift+Ctrl+Right", c_shiftCtrlRight, right, 1, L"6i..6i" },
+                } },
+            { L"alpha <obj>|hidden text, trimmed", { { L"alpha ", c_object, L"hidden text" } }, 100, xaml::TextTrimming::CharacterEllipsis, false,
+                {
+                    { 6, L"Shift+Right", c_shiftRight, right, 1, L"6..6" },
+                    { 6, L"Shift+Ctrl+Right", c_shiftCtrlRight, right, 1, L"6..6" },
+                } },
+            { L"alpha <b><obj></b>|hidden text", { { L"alpha ", c_boldObject, L"hidden text" } }, 100, none, false,
+                {
+                    { 6, L"Shift+Right", c_shiftRight, right, 1, L"6..6" },
+                    { 6, L"Shift+Ctrl+Right", c_shiftCtrlRight, right, 1, L"6..6" },
+                } },
+            // The space after the object is displayed: the object can be selected, and the caret can't pass the space.
+            { L"alpha <obj> |hidden text", { { L"alpha ", c_object, L" hidden text" } }, 100, none, false,
+                {
+                    { 6, L"Shift+Right, twice", c_shiftRight, right, 2, L"6..7" },
+                    { 6, L"Ctrl+Right", c_ctrlRight, right, 1, L"7..7" },
+                    { 6, L"Shift+Ctrl+Right", c_shiftCtrlRight, right, 1, L"6..7" },
+                    { 6, L"Shift+Ctrl+Right, twice", c_shiftCtrlRight, right, 2, L"6..7" },
+                } },
+            { L"alpha <obj><obj>|hidden text", { { L"alpha ", c_object, c_object, L"hidden text" } }, 100, none, false,
+                {
+                    { 6, L"Shift+Right, twice", c_shiftRight, right, 2, L"6..7" },
+                    { 6, L"Shift+Ctrl+Right, twice", c_shiftCtrlRight, right, 2, L"6..7" },
+                } },
+            // The object is hidden too.
+            { L"alpha beta |<obj>hidden text", { { L"alpha beta ", c_object, L"hidden text" } }, 125, none, false,
+                {
+                    { 10, L"Shift+Right", c_shiftRight, right, 1, L"10..10" },
+                    { 10, L"Shift+Ctrl+Right", c_shiftCtrlRight, right, 1, L"10..10" },
+                    { 0, L"Ctrl+End", c_ctrlEnd, VirtualKey::End, 1, L"10..10" },
+                    { 0, L"Shift+Ctrl+End", c_shiftCtrlEnd, VirtualKey::End, 1, L"0..10" },
+                } },
+            // An overflow displays the rest of the text.
+            { L"alpha <obj>|hidden text, in an overflow", { { L"alpha ", c_object, L"hidden text" } }, 100, none, true,
+                {
+                    { 6, L"Shift+Right", c_shiftRight, right, 1, L"6..7" },
+                    { 6, L"Shift+Right, twice", c_shiftRight, right, 2, L"6..8" },
+                    { 6, L"Shift+Ctrl+Right", c_shiftCtrlRight, right, 1, L"6..7" },
+                    { 6, L"Shift+Ctrl+Right, twice", c_shiftCtrlRight, right, 2, L"6..14" },
+                    { 0, L"Ctrl+End", c_ctrlEnd, VirtualKey::End, 1, L"18..18" },
+                } },
+            // In a line with a multi-character cluster, not every position next to an object is an insertion
+            // position. All of the text is displayed here.
+            { L"<e + acute><obj><obj>xy", { { L"e\u0301", c_object, c_object, L"xy" } }, 300, none, false,
+                {
+                    { 0, L"Right, twice", c_right, right, 2, L"3..3" },
+                    { c_hiddenEnd, L"Left, twice", c_left, left, 2, L"3..3" },
+                    { c_hiddenEnd, L"Left, three times", c_left, left, 3, L"2..2" },
+                    { c_hiddenEnd, L"Ctrl+Left, three times", c_ctrlLeft, left, 3, L"2..2" },
+                } },
+            { L"<e + acute><obj> / beta, in an overflow", { { L"e\u0301", c_object }, { L"beta" } }, 300, none, true,
+                {
+                    { 0, L"Right, twice", c_right, right, 2, L"4..4" },
+                    { 0, L"Right, three times", c_right, right, 3, L"5..5" },
+                    { 0, L"Ctrl+Right, three times", c_ctrlRight, right, 3, L"8..8" },
+                } },
+        };
+
+        xaml_controls::StackPanel^ root = nullptr;
+        std::vector<xaml_controls::RichTextBlock^> richTextBlocks;
+        std::vector<std::vector<xaml_docs::Paragraph^>> paragraphs(cases.size());
+        RunOnUIThread([&]()
+        {
+            root = CreateTopLeftPanel();
+            std::vector<xaml_docs::InlineUIContainer^> objects;
+            for (size_t i = 0; i < cases.size(); i++)
+            {
+                auto richTextBlock = CreateRichTextBlock(cases[i].width, 20, L"Consolas");
+                richTextBlock->IsTextSelectionEnabled = true;
+                richTextBlock->TextWrapping = xaml::TextWrapping::Wrap;
+                richTextBlock->TextTrimming = cases[i].trimming;
+                richTextBlock->MaxLines = 1;
+                for (const auto& tokens : cases[i].paragraphs)
+                {
+                    auto paragraph = CreateParagraph(tokens, &objects);
+                    richTextBlock->Blocks->Append(paragraph);
+                    paragraphs[i].push_back(paragraph);
+                }
+                root->Children->Append(richTextBlock);
+                richTextBlocks.push_back(richTextBlock);
+                if (cases[i].hasOverflow)
+                {
+                    auto overflow = CreateOverflow(100);
+                    richTextBlock->OverflowContentTarget = overflow;
+                    root->Children->Append(overflow);
+                }
+            }
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        KeyDownWatcher keys(root);
+        CaretBrowsingScope caretBrowsing;
+
+        bool allMatch = true;
+        for (size_t i = 0; i < cases.size(); i++)
+        {
+            for (const KeyStep& step : cases[i].steps)
+            {
+                FocusTestHelper::EnsureFocus(richTextBlocks[i], xaml::FocusState::Keyboard);
+                keys.Press(c_ctrlHome, VirtualKey::Home);
+                if (step.from != 0)
+                {
+                    // Every case starts with text, so the caret offset is that many characters into the first run.
+                    RunOnUIThread([&]()
+                    {
+                        auto run = safe_cast<xaml_docs::Run^>(paragraphs[i][0]->Inlines->GetAt(0));
+                        auto caret = step.from == c_hiddenEnd ? paragraphs[i][0]->ContentEnd : PositionAt(run->ContentStart, step.from);
+                        richTextBlocks[i]->Select(caret, caret);
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+                }
+                for (int count = 0; count < step.count; count++)
+                {
+                    keys.Press(step.sequence, step.key);
+                }
+                const Selection selection = ReadSelection(richTextBlocks[i]);
+                RunOnUIThread([&]()
+                {
+                    bool startInside = false;
+                    bool endInside = false;
+                    const int start = CaretContentIndex(paragraphs[i], selection.start, &startInside);
+                    const int end = CaretContentIndex(paragraphs[i], selection.end, &endInside);
+                    const std::wstring result = std::to_wstring(start) + (startInside ? L"i.." : L"..") + std::to_wstring(end) + (endInside ? L"i" : L"");
+                    const bool match = result == step.expected;
+                    LOG_OUTPUT(L"%s, %s from %d: %s (offsets %d..%d), selected '%s', expected %s%s", cases[i].name, step.what, step.from,
+                        result.c_str(), selection.start, selection.end, richTextBlocks[i]->SelectedText->Data(), step.expected, match ? L"" : L" MISMATCH");
+                    allMatch = allMatch && match;
+                });
+            }
+        }
+        VERIFY_IS_TRUE(allMatch, L"The caret and the selection stay in the displayed text");
     }
 
     void TextCaretNavigationIntegrationTests::VerifyRightArrowTreatsCrLfInClusteredLineAsOneStep()
