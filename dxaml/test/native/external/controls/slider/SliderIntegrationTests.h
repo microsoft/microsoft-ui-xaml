@@ -129,7 +129,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyThumbToolTipUsesDecimalSeparatorOfRegionalFormat)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that the default thumb ToolTip shows the value with the decimal separator of the user's regional format, also if the Slider's Language is another one, that English text stays as it is, and that the '.' stays if digits can be substituted for the regional format or the Language.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the default thumb ToolTip shows the value with the decimal separator of the user's regional format, also if the Slider's Language or the locale of the C runtime is another one, that English text stays as it is, and that the '.' stays if digits can be substituted for the regional format or the Language of the thumb.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyRetemplatedRightToLeftSlider)
