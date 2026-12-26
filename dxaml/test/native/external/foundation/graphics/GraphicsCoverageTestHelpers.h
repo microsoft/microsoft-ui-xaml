@@ -237,8 +237,9 @@ struct CapturedPixels
     }
 };
 
-// Captures element; logicalWidth converts logical coordinates to capture pixels.
-inline std::shared_ptr<CapturedPixels> CaptureElement(xaml::UIElement^ element, double logicalWidth)
+// Captures element; logicalWidth converts logical coordinates to capture pixels. The capture is empty (0 x 0) while element
+// has nothing to draw, for example an image that isn't decoded yet.
+inline std::shared_ptr<CapturedPixels> CaptureElementOrNothing(xaml::UIElement^ element, double logicalWidth)
 {
     auto captured = std::make_shared<CapturedPixels>();
     RenderCaptureResult capture;
@@ -253,22 +254,34 @@ inline std::shared_ptr<CapturedPixels> CaptureElement(xaml::UIElement^ element, 
     }
     captured->scale = captured->width / logicalWidth;
     LOG_OUTPUT(L"Captured %d x %d pixels", captured->width, captured->height);
+    return captured;
+}
+
+// Like CaptureElementOrNothing, but element must have drawn something.
+inline std::shared_ptr<CapturedPixels> CaptureElement(xaml::UIElement^ element, double logicalWidth)
+{
+    auto captured = CaptureElementOrNothing(element, logicalWidth);
     VERIFY_IS_TRUE(captured->width > 0 && captured->height > 0);
     return captured;
 }
 
-// Decode and present are asynchronous: captures until ready(pixel at (x, y)) holds, for at most timeoutMs, and
-// returns the last capture. ready is called synchronously on the calling thread.
+// Decode and present are asynchronous: captures until element draws something and ready(pixel at (x, y)) holds, for at most
+// timeoutMs, and returns the last capture. ready is called synchronously on the calling thread.
 template <typename Ready>
 std::shared_ptr<CapturedPixels> CaptureElementWhen(xaml::UIElement^ element, double logicalWidth, double x, double y, const Ready& ready, ULONGLONG timeoutMs = 3000)
 {
     const ULONGLONG start = GetTickCount64();
-    auto captured = CaptureElement(element, logicalWidth);
-    while (!ready(captured->At(x, y)) && GetTickCount64() - start < timeoutMs)
+    auto isReady = [&](const CapturedPixels& capture)
+    {
+        return capture.width > 0 && capture.height > 0 && ready(capture.At(x, y));
+    };
+    auto captured = CaptureElementOrNothing(element, logicalWidth);
+    while (!isReady(*captured) && GetTickCount64() - start < timeoutMs)
     {
         Sleep(50);
-        captured = CaptureElement(element, logicalWidth);
+        captured = CaptureElementOrNothing(element, logicalWidth);
     }
+    VERIFY_IS_TRUE(captured->width > 0 && captured->height > 0);
     LOG_OUTPUT(L"Pixel (%.1f, %.1f) = %08x after %llu ms", x, y, captured->At(x, y), GetTickCount64() - start);
     return captured;
 }

@@ -432,6 +432,9 @@ void AnimatedImageTests::PlateauScale()
     TestServices::WindowHelper->WaitForIdle();
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly, L"scale_100");
 
+    // Restart the waiter, so that it only reports the end of the animation at the new scale.
+    animationEndWaiter.Start(WINDOWS_UI_XAML_ETW_PROVIDER, ImageAnimationEndInfo_value);
+
     LOG_OUTPUT(L"Change plateau scale");
     TestServices::WindowHelper->SetWindowSizeOverrideWithWindowScale(windowSize, 3.0f);
 
@@ -442,7 +445,11 @@ void AnimatedImageTests::PlateauScale()
     {
         VERIFY_IS_TRUE(bitmapImage->IsPlaying);
     });
+    // The decoding thread reports the end of the animation when it has queued the last frame to the UI thread. Let the UI thread
+    // take that frame, and then draw it.
     animationEndWaiter.WaitForDefault();
+    TestServices::WindowHelper->WaitForIdle();
+    TestServices::WindowHelper->SynchronouslyTickUIThread(1);
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly, L"scale_300");
 }
 
