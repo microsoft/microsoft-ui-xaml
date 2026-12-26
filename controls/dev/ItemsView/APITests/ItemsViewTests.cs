@@ -846,6 +846,197 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Sets the ItemsSource of a loaded ItemsView, selects all items and removes them synchronously, without a layout pass in between.")]
+        public void CanChangeItemsSourceAndRemoveSelectedItemsSynchronously()
+        {
+            ChangeItemsSourceAndEditSelectedItems(
+                bindBeforeLoad: false,
+                createItemsSource: collection => collection,
+                editItemsSource: collection =>
+                {
+                    collection.RemoveAt(2);
+                    collection.RemoveAt(1);
+                    collection.RemoveAt(0);
+                },
+                expectedSelectedItems: new int[] { });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Replaces the ItemsSource of a loaded ItemsView, selects all items and removes two of them synchronously.")]
+        public void CanReplaceItemsSourceAndRemoveSelectedItemsSynchronously()
+        {
+            ChangeItemsSourceAndEditSelectedItems(
+                bindBeforeLoad: true,
+                createItemsSource: collection => collection,
+                editItemsSource: collection =>
+                {
+                    collection.RemoveAt(0);
+                    collection.RemoveAt(0);
+                },
+                expectedSelectedItems: new int[] { 2 });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Replaces the ItemsSource of a loaded ItemsView with an ItemsSourceView, selects all items and removes two of them synchronously.")]
+        public void CanReplaceItemsSourceWithItemsSourceViewAndRemoveSelectedItemsSynchronously()
+        {
+            ChangeItemsSourceAndEditSelectedItems(
+                bindBeforeLoad: true,
+                createItemsSource: collection => new ItemsSourceView(collection),
+                editItemsSource: collection =>
+                {
+                    collection.RemoveAt(0);
+                    collection.RemoveAt(0);
+                },
+                expectedSelectedItems: new int[] { 2 });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Replaces the ItemsSource of a loaded ItemsView, selects all items, then removes and replaces selected items synchronously.")]
+        public void CanReplaceItemsSourceAndReplaceSelectedItemSynchronously()
+        {
+            ChangeItemsSourceAndEditSelectedItems(
+                bindBeforeLoad: true,
+                createItemsSource: collection => collection,
+                editItemsSource: collection =>
+                {
+                    // The removal leaves a selection change pending, and the count-preserving replacement follows it.
+                    collection.RemoveAt(0);
+                    collection[0] = 10;
+                },
+                expectedSelectedItems: new int[] { 2 });
+        }
+
+        // Sets the ItemsSource of a loaded ItemsView, which makes its inner ItemsRepeater receive collection changes before the
+        // ItemsView's SelectionModel, selects all items and edits the collection synchronously, without a layout pass in between.
+        // SelectionChanged handlers read SelectedItems.
+        private void ChangeItemsSourceAndEditSelectedItems(
+            bool bindBeforeLoad,
+            Func<ObservableCollection<int>, object> createItemsSource,
+            Action<ObservableCollection<int>> editItemsSource,
+            int[] expectedSelectedItems)
+        {
+            using (PrivateLoggingHelper privateIVLoggingHelper = new PrivateLoggingHelper("ItemsView", "ItemsRepeater"))
+            {
+                ItemsView itemsView = null;
+                ObservableCollection<int> itemsSource = null;
+                List<string> failures = new List<string>();
+                AutoResetEvent editsAppliedEvent = new AutoResetEvent(false);
+                AutoResetEvent itemsViewLoadedEvent = new AutoResetEvent(false);
+                AutoResetEvent itemsViewUnloadedEvent = new AutoResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    itemsView = new ItemsView()
+                    {
+                        SelectionMode = ItemsViewSelectionMode.Multiple
+                    };
+
+                    if (bindBeforeLoad)
+                    {
+                        Log.Comment("Setting ItemsSource before loading ItemsView");
+                        itemsView.ItemsSource = new ObservableCollection<int>(Enumerable.Range(100, 3));
+                    }
+
+                    SetupDefaultUI(itemsView, itemsViewLoadedEvent, itemsViewUnloadedEvent);
+                });
+
+                WaitForEvent("Waiting for Loaded event", itemsViewLoadedEvent);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    if (bindBeforeLoad)
+                    {
+                        itemsView.UpdateLayout();
+                        itemsView.SelectAll();
+                        Verify.AreEqual(3, itemsView.SelectedItems.Count);
+                    }
+
+                    Log.Comment("Setting ItemsSource on loaded ItemsView");
+                    itemsSource = new ObservableCollection<int>(Enumerable.Range(0, 3));
+                    itemsView.ItemsSource = createItemsSource(itemsSource);
+                    itemsView.UpdateLayout();
+
+                    Log.Comment("Selecting all items");
+                    itemsView.SelectAll();
+                    Verify.AreEqual(3, itemsView.SelectedItems.Count);
+                    List<int> initiallySelectedItems = itemsView.SelectedItems.Cast<int>().ToList();
+
+                    itemsView.SelectionChanged += (ItemsView sender, ItemsViewSelectionChangedEventArgs args) =>
+                    {
+                        try
+                        {
+                            int count = sender.SelectedItems.Count;
+                            List<int> selectedItems = sender.SelectedItems.Cast<int>().ToList();
+                            _ = sender.SelectedItem;
+                            Log.Comment($"SelectionChanged: SelectedItems.Count={count}, SelectedItems=[{string.Join(", ", selectedItems)}], ItemsSource.Count={itemsSource.Count}");
+
+                            // The edits can only deselect items. Any other item reported as selected comes from a stale selection.
+                            foreach (int selectedItem in selectedItems.Where(item => !initiallySelectedItems.Contains(item)))
+                            {
+                                failures.Add($"SelectionChanged reported item {selectedItem} as selected with ItemsSource.Count={itemsSource.Count}");
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            failures.Add($"Reading the selection in SelectionChanged threw {ex.GetType().Name} with ItemsSource.Count={itemsSource.Count}: {ex.Message}");
+                        }
+                    };
+
+                    Log.Comment("Editing the ItemsSource synchronously");
+                    try
+                    {
+                        editItemsSource(itemsSource);
+                    }
+                    catch (Exception ex)
+                    {
+                        failures.Add($"Editing the ItemsSource threw {ex.GetType().Name} with ItemsSource.Count={itemsSource.Count}: {ex.Message}");
+                    }
+
+                    // ItemsView may apply the selection change caused by the edits asynchronously at Normal priority.
+                    // Queuing this callback at Low priority ensures it runs after that update.
+                    Verify.IsTrue(itemsView.DispatcherQueue.TryEnqueue(
+                        Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                        () => editsAppliedEvent.Set()));
+                });
+
+                WaitForEvent("Waiting for the selection changes to be applied", editsAppliedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (string failure in failures)
+                    {
+                        Log.Error(failure);
+                    }
+
+                    Verify.AreEqual(0, failures.Count);
+
+                    List<int> selectedItems = itemsView.SelectedItems.Cast<int>().ToList();
+                    Log.Comment($"Final SelectedItems: [{string.Join(", ", selectedItems)}]");
+                    Verify.AreEqual(string.Join(", ", expectedSelectedItems), string.Join(", ", selectedItems));
+
+                    if (expectedSelectedItems.Length == 0)
+                    {
+                        Verify.IsNull(itemsView.SelectedItem);
+                    }
+                    else
+                    {
+                        Verify.AreEqual(expectedSelectedItems[0], (int)itemsView.SelectedItem);
+                    }
+
+                    Log.Comment("Resetting window content and ItemsView");
+                    Content = null;
+                    itemsView = null;
+                });
+
+                WaitForEvent("Waiting for Unloaded event", itemsViewUnloadedEvent);
+                IdleSynchronizer.Wait();
+                Log.Comment("Done");
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Loads an ItemsView, changes Layout property to various types.")]
         public void CanChangeLayoutProperty()
         {
