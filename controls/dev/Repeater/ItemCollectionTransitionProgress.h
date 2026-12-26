@@ -22,3 +22,5 @@ public:
 private:
     winrt::weak_ref<winrt::ItemCollectionTransition> m_transition{ nullptr };
 };
+
+CppWinRTActivatableClassWithBasicFactory(ItemCollectionTransitionProgress)
