@@ -36,4 +36,9 @@ void ItemCollectionTransitionProgress::Complete()
     }
 }
 
+namespace winrt::Microsoft::UI::Xaml::Controls
+{
+    CppWinRTActivatableClassWithBasicFactory(ItemCollectionTransitionProgress)
+}
+
 #include "ItemCollectionTransitionProgress.g.cpp"
