@@ -75,6 +75,37 @@ namespace WinRT
     }
 }
 
+namespace Microsoft.UI.Dispatching
+{
+    public delegate void DispatcherQueueHandler();
+
+    // Only runs work when a test asks for it.
+    public sealed class DispatcherQueue
+    {
+        [ThreadStatic] private static DispatcherQueue _current;
+        private readonly System.Collections.Concurrent.ConcurrentQueue<DispatcherQueueHandler> _work = new System.Collections.Concurrent.ConcurrentQueue<DispatcherQueueHandler>();
+
+        public static DispatcherQueue GetForCurrentThread() => _current ?? (_current = new DispatcherQueue());
+        public bool IsShutDown;
+        public int Attempts;
+        public int Count => _work.Count;
+        public bool HasThreadAccess => _current == this;
+
+        public bool TryEnqueue(DispatcherQueueHandler callback)
+        {
+            Attempts++;
+            if (IsShutDown) throw new InvalidOperationException(""Simulated shutdown"");
+            _work.Enqueue(callback);
+            return true;
+        }
+
+        public void Drain()
+        {
+            while (_work.TryDequeue(out var callback)) callback();
+        }
+    }
+}
+
 namespace Microsoft.UI.Xaml
 {
     public sealed class DependencyProperty
@@ -91,6 +122,7 @@ namespace Microsoft.UI.Xaml
         private readonly Dictionary<DependencyProperty, List<KeyValuePair<long, DependencyPropertyChangedCallback>>> _callbacks =
             new Dictionary<DependencyProperty, List<KeyValuePair<long, DependencyPropertyChangedCallback>>>();
         private long _nextToken = 1;
+        private readonly int _thread = Environment.CurrentManagedThreadId;
         public static int RecursionDepth = 0;
         public static int MaxAllowedDepth = 10;
 
@@ -166,6 +198,7 @@ namespace Microsoft.UI.Xaml
 
         public void UnregisterPropertyChangedCallback(DependencyProperty dp, long token)
         {
+            if (Environment.CurrentManagedThreadId != _thread) throw new InvalidOperationException(""Wrong thread"");
             if (_callbacks.TryGetValue(dp, out var list))
             {
                 list.RemoveAll(kvp => kvp.Key == token);
@@ -406,7 +439,23 @@ namespace LibManagedDll
 
     public class TwoWayModel : System.ComponentModel.INotifyPropertyChanged
     {
-        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+        // Runs after a handler is added, and before one is removed.
+        public Action HandlerAdded;
+        public Action RemovingHandler;
+        private System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+        event System.ComponentModel.PropertyChangedEventHandler System.ComponentModel.INotifyPropertyChanged.PropertyChanged
+        {
+            add
+            {
+                PropertyChanged += value;
+                HandlerAdded?.Invoke();
+            }
+            remove
+            {
+                RemovingHandler?.Invoke();
+                PropertyChanged -= value;
+            }
+        }
 
         private string _name;
         public string Name
@@ -419,7 +468,11 @@ namespace LibManagedDll
             }
         }
 
+        public void RaiseNameChanged(object sender) => PropertyChanged?.Invoke(sender, new System.ComponentModel.PropertyChangedEventArgs(nameof(Name)));
+
         public string Title { get; set; }
+
+        public System.Collections.ObjectModel.ObservableCollection<TwoWayModel> Items { get; set; }
 
         private TwoWayModel _detail;
         public TwoWayModel Detail
@@ -617,6 +670,7 @@ namespace LibManagedDll
                 MetadataReference.CreateFromFile(typeof(Uri).Assembly.Location),
                 MetadataReference.CreateFromFile(typeof(Enumerable).Assembly.Location),
                 MetadataReference.CreateFromFile(typeof(System.ComponentModel.INotifyPropertyChanged).Assembly.Location),
+                MetadataReference.CreateFromFile(typeof(System.Collections.Concurrent.ConcurrentQueue<>).Assembly.Location),
                 MetadataReference.CreateFromFile(typeof(System.CodeDom.Compiler.GeneratedCodeAttribute).Assembly.Location),
             };
 
@@ -640,7 +694,7 @@ namespace LibManagedDll
             }
         }
 
-        private static void RunCompiledScenario(string innerXaml, string scenarioBody, string extraTypes = "")
+        internal static void RunCompiledScenario(string innerXaml, string scenarioBody, string extraTypes = "")
         {
             string generated = GenerateForScenario(innerXaml);
             string harness = $@"
@@ -670,10 +724,10 @@ public static class Harness
             }
         }
 
-        private static string GenerateForScenario(string innerXaml)
+        internal static string GenerateForScenario(string innerXaml, CodeGenLanguage language = CodeGenLanguage.CSharp)
         {
             var helper = new TwoWayBindingReentrancyTests { _testHelper = new TestHelper() };
-            return helper.GeneratePageCode(innerXaml, CodeGenLanguage.CSharp);
+            return helper.GeneratePageCode(innerXaml, language);
         }
 
         [TestMethod]

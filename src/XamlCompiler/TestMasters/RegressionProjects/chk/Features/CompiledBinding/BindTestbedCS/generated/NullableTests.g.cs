@@ -74,10 +74,13 @@ namespace BindTestbed
             private int updateNumber_Model_NullableDoublePropertyDP;
 
             private NullableTests_obj1_BindingsTracking bindingsTracking;
+            private NullableTests_obj1_BindingsCleanup bindingsCleanup;
+            private global::BindTestbedModel.DataModel cache_Model = null;
 
             public NullableTests_obj1_Bindings()
             {
                 this.bindingsTracking = new NullableTests_obj1_BindingsTracking(this);
+                this.bindingsCleanup = new NullableTests_obj1_BindingsCleanup(this.bindingsTracking.WeakRefToThis);
             }
 
             public void Disable(int lineNumber, int columnNumber)
@@ -394,13 +397,55 @@ namespace BindTestbed
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private sealed class NullableTests_obj1_BindingsCleanup
+            {
+                private readonly global::System.WeakReference<NullableTests_obj1_BindingsTracking> weakRefToTracking;
+
+                public NullableTests_obj1_BindingsCleanup(global::System.WeakReference<NullableTests_obj1_BindingsTracking> weakRefToTracking)
+                {
+                    this.weakRefToTracking = weakRefToTracking;
+                }
+
+                ~NullableTests_obj1_BindingsCleanup()
+                {
+                    NullableTests_obj1_BindingsTracking tracking;
+                    if (weakRefToTracking.TryGetTarget(out tracking))
+                    {
+                        tracking.QueueReleaseOfRemainingListeners();
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
             private class NullableTests_obj1_BindingsTracking
             {
                 private global::System.WeakReference<NullableTests_obj1_Bindings> weakRefToBindingObj; 
+                private readonly global::Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                private global::System.WeakReference<global::BindTestbedModel.DataModel> source_Model = new global::System.WeakReference<global::BindTestbedModel.DataModel>(null);
 
                 public NullableTests_obj1_BindingsTracking(NullableTests_obj1_Bindings obj)
                 {
                     weakRefToBindingObj = new global::System.WeakReference<NullableTests_obj1_Bindings>(obj);
+                    WeakRefToThis = new global::System.WeakReference<NullableTests_obj1_BindingsTracking>(this);
+                }
+
+                public global::System.WeakReference<NullableTests_obj1_BindingsTracking> WeakRefToThis { get; }
+
+                public void QueueReleaseOfRemainingListeners()
+                {
+                    try
+                    {
+                        dispatcherQueue?.TryEnqueue(ReleaseRemainingListeners);
+                    }
+                    catch (global::System.Exception)
+                    {
+                    }
+                }
+
+                private void ReleaseRemainingListeners()
+                {
+                    ReleaseListeners_Model();
                 }
 
                 public NullableTests_obj1_Bindings TryGetBindingObject()
@@ -412,7 +457,6 @@ namespace BindTestbed
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -471,6 +515,10 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else
+                    {
+                        ReleaseListeners_Model();
+                    }
                 }
                 public void DependencyPropertyChanged_Model_NullableDoublePropertyDP(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
                 {
@@ -484,25 +532,51 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else
+                    {
+                        ReleaseListeners_Model();
+                    }
                 }
-                private global::BindTestbedModel.DataModel cache_Model = null;
                 private long tokenDPC_Model_NullableDoublePropertyDP = 0;
                 public void UpdateChildListeners_Model(global::BindTestbedModel.DataModel obj)
                 {
-                    if (obj != cache_Model)
+                    NullableTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Model)
                     {
-                        if (cache_Model != null)
+                        if (bindings.cache_Model != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Model).PropertyChanged -= PropertyChanged_Model;
-                            cache_Model.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.NullableDoublePropertyDPProperty, tokenDPC_Model_NullableDoublePropertyDP);
-                            cache_Model = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Model).PropertyChanged -= PropertyChanged_Model;
+                            bindings.cache_Model.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.NullableDoublePropertyDPProperty, tokenDPC_Model_NullableDoublePropertyDP);
+                            bindings.cache_Model = null;
+                            source_Model.SetTarget(null);
                         }
                         if (obj != null)
                         {
-                            cache_Model = obj;
+                            bindings.cache_Model = obj;
+                            source_Model.SetTarget(obj);
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Model;
                             tokenDPC_Model_NullableDoublePropertyDP = obj.RegisterPropertyChangedCallback(global::BindTestbedModel.DataModel.NullableDoublePropertyDPProperty, DependencyPropertyChanged_Model_NullableDoublePropertyDP);
                         }
+                    }
+                }
+                private void ReleaseListeners_Model()
+                {
+                    if (dispatcherQueue != null && !dispatcherQueue.HasThreadAccess)
+                    {
+                        return;
+                    }
+                    global::System.WeakReference<global::BindTestbedModel.DataModel> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_Model, null);
+                    try
+                    {
+                        global::BindTestbedModel.DataModel source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Model;
+                            source.UnregisterPropertyChangedCallback(global::BindTestbedModel.DataModel.NullableDoublePropertyDPProperty, tokenDPC_Model_NullableDoublePropertyDP);
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void RegisterTwoWayListener_4(global::BindTestbedModel.NullablePropertiesButton sourceObject)

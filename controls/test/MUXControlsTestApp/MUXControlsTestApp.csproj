@@ -80,6 +80,10 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="BindingLeakTestPage.xaml" Condition="$(SolutionName) != 'MUXControlsInnerLoop'">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="LeakTestPage.xaml" Condition="$(SolutionName) != 'MUXControlsInnerLoop'">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -117,6 +121,7 @@
     <None Include="$(MUXProjectRoot)build\WinUITest.pfx" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Remove="BindingLeakTestPage.xaml.cs" Condition="$(SolutionName) == 'MUXControlsInnerLoop'" />
     <Compile Remove="LeakTestPage.xaml.cs" Condition="$(SolutionName) == 'MUXControlsInnerLoop'" />
     <Compile Remove="CachedStateTriggerLeakTestPage.xaml.cs" Condition="$(SolutionName) == 'MUXControlsInnerLoop'" />
     <Compile Remove="ThemeResourcesTests.cs" Condition="$(SolutionName) == 'MUXControlsInnerLoop'" />
