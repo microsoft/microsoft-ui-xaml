@@ -48,6 +48,7 @@ public:
     void MoveItemsToList(std::vector<int> const& indexes, NavigationViewSplitVectorID vectorID);
 
     int IndexOf(const winrt::IInspectable& value, NavigationViewSplitVectorID vectorID);
+    bool IsInOverflowList(const winrt::IInspectable& value);
 
     int GetPrimaryListSize();
     int GetNavigationViewItemCountInPrimaryList();
@@ -83,5 +84,8 @@ private:
     winrt::event_token m_dataSourceChanged{};
     std::function<void(const winrt::NotifyCollectionChangedEventArgs& args)> m_dataChangeCallback;
     float m_overflowButtonCachedWidth{};
+
+    // Set after the app moved an item inside its list.
+    bool m_isInOldOrder{ false };
 };
 

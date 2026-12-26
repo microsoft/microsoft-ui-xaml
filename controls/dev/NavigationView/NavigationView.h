@@ -67,6 +67,8 @@ public:
 
     void OnPreviewKeyDown(winrt::KeyRoutedEventArgs const& args);
     void OnKeyDown(winrt::KeyRoutedEventArgs const& args);
+    void OnGotFocus(winrt::RoutedEventArgs const& args);
+    void OnLostFocus(winrt::RoutedEventArgs const& args);
 
     bool IsFullScreenOrTabletMode();
 
@@ -554,6 +556,9 @@ private:
 
     // Set while the layout moves an item that was selected in code out of the overflow menu.
     bool m_isMovingSelectedOverflowItem{ false };
+
+    // Set from GotFocus to LostFocus of a TextBox in the top bar.
+    bool m_isTextBoxInBarFocused{ false };
 
     bool m_shouldIgnoreUIASelectionRaiseAsExpandCollapseWillRaise{ false };
 

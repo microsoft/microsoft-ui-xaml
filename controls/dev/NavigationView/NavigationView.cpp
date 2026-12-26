@@ -3859,6 +3859,23 @@ void NavigationView::OnPreviewKeyDown(winrt::KeyRoutedEventArgs const& e)
     __super::OnPreviewKeyDown(e);
 }
 
+void NavigationView::OnGotFocus(winrt::RoutedEventArgs const& e)
+{
+    __super::OnGotFocus(e);
+    m_isTextBoxInBarFocused = SharedHelpers::IsAncestor(e.OriginalSource().try_as<winrt::TextBox>(), m_topNavRepeater.get());
+}
+
+void NavigationView::OnLostFocus(winrt::RoutedEventArgs const& e)
+{
+    __super::OnLostFocus(e);
+    if (m_isTextBoxInBarFocused)
+    {
+        m_isTextBoxInBarFocused = false;
+        // A selected item in the overflow menu can have waited for this, see HandleTopNavigationMeasureOverride.
+        InvalidateMeasure();
+    }
+}
+
 void NavigationView::OnKeyDown(winrt::KeyRoutedEventArgs const& e)
 {
     const auto& eventArgs = e;
@@ -4459,7 +4476,9 @@ void NavigationView::HandleTopNavigationMeasureOverride(winrt::Size const& avail
         {
             m_isMovingSelectedOverflowItem = false;
         });
-    m_isMovingSelectedOverflowItem = IsSelectedItemInClosedOverflowMenu();
+    // Text that is typed into a box in the bar gets into the app's data when the box loses the focus. If its item had to make room before, the text
+    // would be lost. So the selected item waits for that, see OnLostFocus.
+    m_isMovingSelectedOverflowItem = !m_isTextBoxInBarFocused && IsSelectedItemInClosedOverflowMenu();
     if (m_isMovingSelectedOverflowItem)
     {
         // The app can have focused something else since it selected the item, for example a box on its page. The bar gets that event after the
@@ -4906,7 +4925,7 @@ winrt::IInspectable NavigationView::GetSelectedTopLevelItem()
 bool NavigationView::IsSelectedItemInOverflowMenu()
 {
     return IsTopNavigationView() && IsTopPrimaryListVisible() && HasTopNavigationViewItemNotInPrimaryList() && m_topDataProvider.IsUpToDate() &&
-        m_topDataProvider.IndexOf(GetSelectedTopLevelItem(), NavigationViewSplitVectorID::OverflowList) != s_itemNotFound;
+        m_topDataProvider.IsInOverflowList(GetSelectedTopLevelItem());
 }
 
 // Returns true if the item has to move into the bar. It stays in the menu while that is open.
