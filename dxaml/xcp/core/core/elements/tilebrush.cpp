@@ -268,6 +268,9 @@ _Check_return_ HRESULT CTileBrush::AdjustDecodeRectForStretch(
     ASSERT(pDecodeBounds->Width != 0.0f);
     ASSERT(pDecodeBounds->Height != 0.0f);
 
+    // The aspect ratio of the render bounds, for the RelativeTransform. The stretch below changes pDecodeBounds.
+    const float renderAspect = pDecodeBounds->Width / pDecodeBounds->Height;
+
     GetNaturalBounds(&naturalBounds);
 
     // An SVG with an intrinsic size stays sharp above its natural size, so it isn't clamped to it. It also draws at its
@@ -342,6 +345,8 @@ _Check_return_ HRESULT CTileBrush::AdjustDecodeRectForStretch(
             {
                 CMILMatrix matrix(FALSE);
                 relativeTransform->GetTransform(&matrix);
+                matrix._21 *= renderAspect;
+                matrix._12 /= renderAspect;
                 brushTransform.Append(matrix);
             }
             if (auto transform = GetTransform())
