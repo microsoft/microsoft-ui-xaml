@@ -58,21 +58,21 @@ TimePickerFlyoutPresenter::TimePickerFlyoutPresenter()
 
 _Check_return_
 HRESULT
-TimePickerFlyoutPresenter::InitializeImpl()
+TimePickerFlyoutPresenter::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     wrl::ComPtr<xaml_controls::IControlFactory> spInnerFactory;
     wrl::ComPtr<xaml_controls::IControl> spInnerInstance;
     wrl::ComPtr<IInspectable> spInnerInspectable;
 
-    IFC(TimePickerFlyoutPresenterGenerated::InitializeImpl());
+    IFC(TimePickerFlyoutPresenterGenerated::InitializeImpl(pOuter));
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Control).Get(),
         &spInnerFactory));
 
     IFC(spInnerFactory->CreateInstance(
-        static_cast<IInspectable*>(static_cast<ITimePickerFlyoutPresenter*>(this)),
+        pOuter ? pOuter : static_cast<ITimePickerFlyoutPresenter*>(this),
         &spInnerInspectable,
         &spInnerInstance));
 

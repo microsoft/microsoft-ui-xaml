@@ -42,10 +42,12 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
     protected:
         _Check_return_ HRESULT OnKeyDownImpl(_In_ xaml_input::IKeyRoutedEventArgs* pEventArgs) override sealed;
 
-    private:
+    protected:
         ~TimePickerFlyoutPresenter() {}
 
-        _Check_return_ HRESULT InitializeImpl() override;
+        _Check_return_ HRESULT InitializeImpl(_In_opt_ IInspectable* pOuter) override;
+
+    private:
 
         // Formats to be used on datetimeformatters to get strings representing times
         static const WCHAR* _strHourFormat;
@@ -283,7 +285,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         EventRegistrationToken _periodSelectionChangedToken{};
     };
 
-    ActivatableClass(TimePickerFlyoutPresenter);
+    ActivatableClassWithFactory(TimePickerFlyoutPresenter, TimePickerFlyoutPresenterFactory);
 
 }
 } } } XAML_ABI_NAMESPACE_END
