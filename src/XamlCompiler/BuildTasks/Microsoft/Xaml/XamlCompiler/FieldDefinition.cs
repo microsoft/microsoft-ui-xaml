@@ -147,33 +147,44 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         }
 
         /// <summary>
-        /// Use the common base class when both field types are resolved, or keep the first declaration.
+        /// Create a new FieldDefinition with a best common base class.
         /// </summary>
         /// <param name="a"></param>
         /// <param name="b"></param>
         /// <returns></returns>
         public static FieldDefinition CreateMerged(FieldDefinition a, FieldDefinition b)
         {
+            FieldDefinition merged = new FieldDefinition();
+
             // Proper error for this should have been handleed by the caller.
             if(!a.CanBeMerged(b))
                 throw new InvalidOperationException("Field definitions cannot be merged");
 
-            // Local types are unresolved in pass 1. Keep the first declaration until
-            // pass 2 can determine the common base type across views.
-            if (a.FieldType == null || b.FieldType == null)
-            {
-                return a;
-            }
-
-            FieldDefinition merged = new FieldDefinition();
             merged.FieldName = a.FieldName;
             merged.FieldModifier = a.FieldModifier;
 
-            DirectUIXamlType baseXamlType = (DirectUIXamlType)FindCommonBaseClass(a._xamlType, b._xamlType);
+            // Pass 2 connects each view to the field declared in pass 1. If a local
+            // type is unresolved, only Object is known to accept both views.
+            XamlType baseXamlType = a.FieldType == null || b.FieldType == null
+                ? a.DirectUIXamlLanguage.Object
+                : FindCommonBaseClass(a._xamlType, b._xamlType);
 
-            merged.InitFromType(baseXamlType);
+            merged.InitFromType((DirectUIXamlType)baseXamlType);
 
             return merged;
+        }
+
+        private IDirectUIXamlLanguage DirectUIXamlLanguage
+        {
+            get
+            {
+                if (_xamlType == null)
+                {
+                    return null;
+                }
+                DirectUISchemaContext duiSchema = (DirectUISchemaContext)_xamlType.SchemaContext;
+                return duiSchema.DirectUIXamlLanguage;
+            }
         }
 
         private static XamlType FindCommonBaseClass(XamlType a, XamlType b)

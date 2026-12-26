@@ -576,7 +576,7 @@ namespace UnitTests
     xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
     xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
     xmlns:local='using:MyNamespace'
-    x:Class='MyNamespace.MyClass'>
+    x:Class='MyNamespace.MyPage'>
     <local:MyButton x:Name='button' x:FieldModifier='PRIVATE' />
 </Page>";
 
@@ -600,27 +600,41 @@ namespace UnitTests
         }
 
         [TestMethod]
-        public void CodeGenerator_MultipleViewsDeferUnresolvedFieldTypes()
+        public void CodeGenerator_MultipleViewsUseObjectForDifferentUnresolvedFieldTypes()
         {
             const string view = @"
 <Page
     xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
     xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
     xmlns:local='using:MyNamespace'
-    x:Class='MyNamespace.MyClass'>
+    x:Class='MyNamespace.MyPage'>
     <Button x:Name='button' x:FieldModifier='public' />
 </Page>";
             string localView = view.Replace("<Button ", "<local:MyButton ");
+            string otherLocalView = view.Replace("<Button ", "<local:OtherButton ");
+
             var context = new CodeGeneratorProjectContext(
                 new Version(KnownVersions.Latest), "UnresolvedFieldTypes") { IsPass1 = true };
             var schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime);
-            var output = _testHelper.GenerateCodeBehind(
-                context, new List<string> { view, localView }, schema, CodeGenLanguage.CSharp);
-            StringAssert.Contains(output.Single().Contents, "public global::Microsoft.UI.Xaml.Controls.Button button;");
+            foreach (var views in new[]
+            {
+                new List<string> { view, localView },
+                new List<string> { localView, view },
+                new List<string> { localView, otherLocalView },
+                new List<string> { localView, otherLocalView, view }
+            })
+            {
+                var csharp = _testHelper.GenerateCodeBehind(context, views, schema, CodeGenLanguage.CSharp);
+                StringAssert.Contains(csharp.Single().Contents, "public global::System.Object button;");
+                var vb = _testHelper.GenerateCodeBehind(context, views, schema, CodeGenLanguage.VisualBasic);
+                StringAssert.Contains(vb.Single().Contents, "Public WithEvents button As Global.System.Object");
+                var cpp = _testHelper.GenerateCodeBehind(context, views, schema, CodeGenLanguage.CppWinRT);
+                StringAssert.Contains(cpp.Single().Contents, "::winrt::Windows::Foundation::IInspectable _button{nullptr};");
+            }
 
-            output = _testHelper.GenerateCodeBehind(
-                context, new List<string> { localView, view }, schema, CodeGenLanguage.CSharp);
-            StringAssert.Contains(output.Single().Contents, "public global::MyNamespace.MyButton button;");
+            var sameType = _testHelper.GenerateCodeBehind(
+                context, new List<string> { localView, localView }, schema, CodeGenLanguage.CSharp);
+            StringAssert.Contains(sameType.Single().Contents, "public global::MyNamespace.MyButton button;");
         }
 
         [TestMethod]
