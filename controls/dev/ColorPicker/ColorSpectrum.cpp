@@ -540,31 +540,20 @@ void ColorSpectrum::UpdateColorFromPoint(const winrt::PointerPoint& point)
     }
 
     // Now we need to find the index into the array of HSL values at each point in the spectrum m_image.
-    int x = static_cast<int>(round(xPosition));
-    int y = static_cast<int>(round(yPosition));
-    const int width = static_cast<int>(round(m_imageWidthFromLastBitmapCreation));
-
-    if (x < 0)
+    const auto hsvValueIndex = GetHsvValueIndexAtPosition(
+        xPosition,
+        yPosition,
+        m_imageWidthFromLastBitmapCreation,
+        m_imageHeightFromLastBitmapCreation,
+        m_hsvValues.size());
+    if (!hsvValueIndex)
     {
-        x = 0;
-    }
-    else if (x >= m_imageWidthFromLastBitmapCreation)
-    {
-        x = static_cast<int>(round(m_imageWidthFromLastBitmapCreation)) - 1;
-    }
-
-    if (y < 0)
-    {
-        y = 0;
-    }
-    else if (y >= m_imageHeightFromLastBitmapCreation)
-    {
-        y = static_cast<int>(round(m_imageHeightFromLastBitmapCreation)) - 1;
+        return;
     }
 
     // The gradient image contains two dimensions of HSL information, but not the third.
     // We should keep the third where it already was.
-    Hsv hsvAtPoint = m_hsvValues[static_cast<std::vector<Hsv>::size_type>(y) * width + x];
+    Hsv hsvAtPoint = m_hsvValues[*hsvValueIndex];
 
     const auto components = Components();
     const auto hsvColor = HsvColor();
