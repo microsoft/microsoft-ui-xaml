@@ -236,6 +236,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 inputBox.ClearValue(AutomationProperties.NameProperty);
                 numberBox.DataContext = new TextBlock { Text = "Amount" };
                 Verify.AreEqual("Amount", GetPeerName(inputBox), "InputBox: A label of its own stays too, also a binding that gets its value later.");
+
+                var style = new Style(typeof(TextBox)) { BasedOn = inputBox.Style };
+                style.Setters.Add(new Setter(AutomationProperties.LabeledByProperty, new TextBlock { Text = "Mass" }));
+                inputBox.ClearValue(AutomationProperties.LabeledByProperty);
+                inputBox.Style = style;
+                numberBox.Header = new TextBlock { Text = "Volume" };
+                Verify.AreEqual("Mass", GetPeerName(inputBox), "InputBox: A label from its style stays as well.");
             });
         }
 

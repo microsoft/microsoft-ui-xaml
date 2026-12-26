@@ -415,8 +415,9 @@ void NumberBox::ReevaluateForwardedUIAProperties()
         const auto label = labeledBy ? labeledBy : Header().try_as<winrt::UIElement>();
         const auto textBoxLabel = textBox.ReadLocalValue(winrt::AutomationProperties::LabeledByProperty());
         const bool isForwardedLabel = textBoxLabel && textBoxLabel == m_forwardedLabel.get();
-        // Only a label from the app replaces one that the TextBox has on its own, for example a binding in a custom template.
-        if (label && (labeledBy || isForwardedLabel || textBoxLabel == winrt::DependencyProperty::UnsetValue()))
+        // Only a label from the app replaces one that the TextBox has on its own, for example from a binding or a style in a custom template.
+        const bool hasOwnLabel = textBoxLabel != winrt::DependencyProperty::UnsetValue() || winrt::AutomationProperties::GetLabeledBy(textBox);
+        if (label && (labeledBy || isForwardedLabel || !hasOwnLabel))
         {
             m_forwardedLabel = winrt::make_weak(label);
             winrt::AutomationProperties::SetLabeledBy(textBox, label);
