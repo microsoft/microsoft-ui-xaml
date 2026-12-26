@@ -41,6 +41,9 @@ public:
     void Expand(winrt::TreeViewNode const& value);
     void Collapse(winrt::TreeViewNode const& value);
     void SelectAll();
+    void DeselectAll();
+    void SelectItems(winrt::IIterable<winrt::IInspectable> const& items);
+    void DeselectItems(winrt::IIterable<winrt::IInspectable> const& items);
 
     void OnItemClick(const winrt::IInspectable& sender, const winrt::ItemClickEventArgs& args);
     void OnContainerContentChanging(const winrt::IInspectable& sender, const winrt::ContainerContentChangingEventArgs& args);
@@ -69,11 +72,39 @@ public:
     void OnApplyTemplate();
 
 private:
+    enum class PendingSelectionOpKind
+    {
+        SelectAll,
+        DeselectAll,
+        SelectItem,
+        DeselectItem,
+    };
+
+    struct PendingSelectionOp
+    {
+        PendingSelectionOpKind kind;
+        winrt::IInspectable item{ nullptr };
+    };
+
+    void OnPendingSelectedNodesChanged(winrt::IObservableVector<winrt::TreeViewNode> const& sender, winrt::IVectorChangedEventArgs const& args);
+    void OnPendingSelectedItemsChanged(winrt::IObservableVector<winrt::IInspectable> const& sender, winrt::IVectorChangedEventArgs const& args);
+    template <typename T>
+    void HandlePendingVectorChanged(winrt::IObservableVector<T> const& sender, winrt::IVectorChangedEventArgs const& args, std::vector<T>& mirror);
+    void ClearPendingSelectionState();
+
     tracker_ref<winrt::TreeViewNode> m_rootNode{ this };
     tracker_ref<winrt::TreeViewList> m_listControl{ this };
     // SelectedNodes vector is initialized in OnApplyTemplate, if developers try to update SelectedNodes in page constructor they'll get an exception since the vector is not ready.
-    // This pendingSelectedNodes is to temporarily hold the content before SelectedNodes is ready. It gets copied over and cleared in OnApplyTemplate.
+    // These pending collections and ordered operation log hold pre-template selection changes and replay them in exact order in OnApplyTemplate.
     tracker_ref<winrt::IVector<winrt::TreeViewNode>> m_pendingSelectedNodes{ this };
+    tracker_ref<winrt::IVector<winrt::IInspectable>> m_pendingSelectedItems{ this };
+    winrt::IObservableVector<winrt::TreeViewNode>::VectorChanged_revoker m_pendingSelectedNodesChangedRevoker{};
+    winrt::IObservableVector<winrt::IInspectable>::VectorChanged_revoker m_pendingSelectedItemsChangedRevoker{};
+    std::vector<winrt::TreeViewNode> m_pendingSelectedNodesMirror;
+    std::vector<winrt::IInspectable> m_pendingSelectedItemsMirror;
+    std::vector<PendingSelectionOp> m_pendingSelectionOps;
+    bool m_isUpdatingPendingVectors{ false };
+    uint64_t m_pendingReplayGeneration{ 0 };
 
     event_source<winrt::TypedEventHandler<winrt::ListViewBase, winrt::ContainerContentChangingEventArgs>> m_containerContentChangedSource{ this };
 

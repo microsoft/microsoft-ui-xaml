@@ -1268,8 +1268,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(0, selectionChangedEventArgs.RemovedItems.Count);
                 selectionChangedEventArgs = null;
 
-                // - 1         selected
-                //   - 11
+                // - 1         partially selected (removed from SelectedNodes)
+                //   - 11      unselected
                 //   - 12      selected
                 //   - 13      selected
                 // - 2
@@ -1280,28 +1280,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 Verify.IsNotNull(selectionChangedEventArgs);
                 Verify.AreEqual(0, selectionChangedEventArgs.AddedItems.Count);
-                Verify.AreEqual(1, selectionChangedEventArgs.RemovedItems.Count);
+                Verify.AreEqual(2, selectionChangedEventArgs.RemovedItems.Count);
                 Verify.IsTrue(selectionChangedEventArgs.RemovedItems.Contains(node11));
+                Verify.IsTrue(selectionChangedEventArgs.RemovedItems.Contains(node1));
                 selectionChangedEventArgs = null;
 
                 // - 1         selected
                 //   - 11      selected
-                //   - 12      selected
-                //   - 13      selected
+                //   - 12      selected (already selected)
+                //   - 13      selected (already selected)
                 // - 2         selected
                 //   - 21      selected
                 // - 3         selected
                 treeView.SelectAll();
                 Verify.IsNotNull(selectionChangedEventArgs);
                 var items = selectionChangedEventArgs.AddedItems.ToList();
-                Verify.AreEqual(7, selectionChangedEventArgs.AddedItems.Count);
+                Verify.AreEqual(5, selectionChangedEventArgs.AddedItems.Count);
                 Verify.IsTrue(selectionChangedEventArgs.AddedItems.Contains(node1));
                 Verify.IsTrue(selectionChangedEventArgs.AddedItems.Contains(node11));
-                Verify.IsTrue(selectionChangedEventArgs.AddedItems.Contains(node12));
-                Verify.IsTrue(selectionChangedEventArgs.AddedItems.Contains(node13));
                 Verify.IsTrue(selectionChangedEventArgs.AddedItems.Contains(node2));
                 Verify.IsTrue(selectionChangedEventArgs.AddedItems.Contains(node21));
                 Verify.IsTrue(selectionChangedEventArgs.AddedItems.Contains(node3));
+                Verify.AreEqual(7, treeView.SelectedNodes.Count);
                 Verify.AreEqual(0, selectionChangedEventArgs.RemovedItems.Count);
             });
         }
@@ -2784,13 +2784,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 treeView.RootNodes.Add(nodeB);
                 var strayContainer = new TreeViewItem();
 
-                // Without a template there is no list control: lookups return null and
-                // SelectedItems is unavailable, while SelectedNodes is a pending collection.
+                // Without a template there is no list control: lookups return null while
+                // SelectedItems and SelectedNodes are pending collections.
                 Verify.IsNull(treeView.ContainerFromNode(nodeA));
                 Verify.IsNull(treeView.ContainerFromItem(nodeA));
                 Verify.IsNull(treeView.NodeFromContainer(strayContainer));
                 Verify.IsNull(treeView.ItemFromContainer(strayContainer));
-                Verify.IsNull(treeView.SelectedItems);
+                Verify.IsNotNull(treeView.SelectedItems);
+                Verify.AreEqual(0, treeView.SelectedItems.Count);
                 Verify.AreEqual(0, treeView.SelectedNodes.Count);
                 Verify.IsNull(treeView.SelectedNode);
 
@@ -3495,6 +3496,456 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     RunRandomEdits(seed, 250);
                 }
+            });
+        }
+
+        [TestMethod]
+        public void TreeViewPendingSelectedItemsBeforeTemplateTest()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var items = new ObservableCollection<TreeViewItemSource> { new() { Content = "Item1" }, new() { Content = "Item2" }, new() { Content = "Item3" } };
+                var contentTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple, ItemsSource = items };
+                Verify.IsNotNull(contentTreeView.SelectedItems, "SelectedItems must be non-null before OnApplyTemplate");
+                contentTreeView.SelectedItems.Add(items[0]);
+                contentTreeView.SelectedItems.Add(items[2]);
+                Verify.AreEqual(2, contentTreeView.SelectedItems.Count);
+                Content = contentTreeView; Content.UpdateLayout();
+                Verify.AreEqual(2, contentTreeView.SelectedItems.Count);
+                Verify.IsTrue(contentTreeView.SelectedItems.Contains(items[0]) && contentTreeView.SelectedItems.Contains(items[2]));
+                Verify.AreEqual(2, contentTreeView.SelectedNodes.Count);
+                Verify.AreEqual(true, GetMultiSelectCheckBox(contentTreeView.ContainerFromItem(items[0]) as TreeViewItem).IsChecked);
+                Verify.AreEqual(false, GetMultiSelectCheckBox(contentTreeView.ContainerFromItem(items[1]) as TreeViewItem).IsChecked);
+                Verify.AreEqual(true, GetMultiSelectCheckBox(contentTreeView.ContainerFromItem(items[2]) as TreeViewItem).IsChecked);
+
+                var nodes = new[] { new TreeViewNode { Content = "Node1" }, new TreeViewNode { Content = "Node2" }, new TreeViewNode { Content = "Node3" } };
+                var nodeTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                foreach (var n in nodes) { nodeTreeView.RootNodes.Add(n); }
+                Verify.IsNotNull(nodeTreeView.SelectedItems, "SelectedItems must be non-null in Node mode before OnApplyTemplate");
+                nodeTreeView.SelectedItems.Add(nodes[0]);
+                nodeTreeView.SelectedItems.Add(nodes[1]);
+                Content = nodeTreeView; Content.UpdateLayout();
+                Verify.AreEqual(2, nodeTreeView.SelectedItems.Count);
+                Verify.AreEqual(2, nodeTreeView.SelectedNodes.Count);
+                Verify.AreEqual(true, IsMultiSelectCheckBoxChecked(nodeTreeView, nodes[0]));
+                Verify.AreEqual(true, IsMultiSelectCheckBoxChecked(nodeTreeView, nodes[1]));
+                Verify.AreEqual(false, IsMultiSelectCheckBoxChecked(nodeTreeView, nodes[2]));
+            });
+        }
+
+        [TestMethod]
+        public void TreeViewSelectAllBeforeTemplateAndCleanSelectedNodesTest()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var preTemplateTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var p1 = new TreeViewNode { Content = "P1", IsExpanded = true };
+                var p1a = new TreeViewNode { Content = "P1a" };
+                p1.Children.Add(p1a);
+                var p2 = new TreeViewNode { Content = "P2" };
+                preTemplateTreeView.RootNodes.Add(p1); preTemplateTreeView.RootNodes.Add(p2);
+                preTemplateTreeView.SelectAll();
+                Content = preTemplateTreeView; Content.UpdateLayout();
+                Verify.AreEqual(3, preTemplateTreeView.SelectedNodes.Count, "SelectedNodes must contain only the 3 user nodes, not m_originNode");
+                Verify.AreEqual(3, preTemplateTreeView.SelectedItems.Count);
+                Verify.IsTrue(preTemplateTreeView.SelectedNodes.Contains(p1) && preTemplateTreeView.SelectedNodes.Contains(p1a) && preTemplateTreeView.SelectedNodes.Contains(p2));
+                Verify.IsTrue(IsMultiSelectCheckBoxChecked(preTemplateTreeView, p1) == true && IsMultiSelectCheckBoxChecked(preTemplateTreeView, p1a) == true && IsMultiSelectCheckBoxChecked(preTemplateTreeView, p2) == true);
+
+                var emptyTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                Content = emptyTreeView; Content.UpdateLayout();
+                emptyTreeView.SelectAll();
+                Verify.AreEqual(0, emptyTreeView.SelectedNodes.Count, "Empty tree SelectAll must not add m_originNode");
+                Verify.AreEqual(0, emptyTreeView.SelectedItems.Count);
+
+                var singleTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Single };
+                singleTreeView.RootNodes.Add(new TreeViewNode { Content = "S1" });
+                singleTreeView.RootNodes.Add(new TreeViewNode { Content = "S2" });
+                Content = singleTreeView; Content.UpdateLayout();
+                singleTreeView.SelectAll();
+                Verify.AreEqual(0, singleTreeView.SelectedNodes.Count, "SelectAll in Single mode must be a no-op");
+                singleTreeView.SelectionMode = TreeViewSelectionMode.None;
+                singleTreeView.SelectAll();
+                Verify.AreEqual(0, singleTreeView.SelectedNodes.Count, "SelectAll in None mode must be a no-op");
+            });
+        }
+
+        [TestMethod]
+        public void TreeViewItemIsSelectedTwoWaySyncInMultipleModeTest()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var nodes = new[] { new TreeViewNode { Content = "N1" }, new TreeViewNode { Content = "N2" }, new TreeViewNode { Content = "N3" } };
+                foreach (var n in nodes) { treeView.RootNodes.Add(n); }
+                Content = treeView; Content.UpdateLayout();
+                var tvis = nodes.Select(n => treeView.ContainerFromNode(n) as TreeViewItem).ToArray();
+                treeView.SelectedNodes.Add(nodes[0]);
+                treeView.SelectedNodes.Add(nodes[2]);
+                Verify.IsTrue(tvis[0].IsSelected && !tvis[1].IsSelected && tvis[2].IsSelected);
+
+                GetMultiSelectCheckBox(tvis[0]).IsChecked = false;
+                Verify.IsFalse(tvis[0].IsSelected);
+                Verify.IsFalse(treeView.SelectedNodes.Contains(nodes[0]));
+                GetMultiSelectCheckBox(tvis[1]).IsChecked = true;
+                Verify.IsTrue(tvis[1].IsSelected);
+                Verify.IsTrue(treeView.SelectedNodes.Contains(nodes[1]));
+                treeView.SelectAll();
+                Verify.IsTrue(tvis.All(t => t.IsSelected));
+                treeView.SelectedNodes.Clear();
+                Verify.IsTrue(tvis.All(t => !t.IsSelected));
+            });
+        }
+
+        [TestMethod]
+        public void TreeViewSelectAndDeselectItemsProgrammaticallyTest()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var n = new[] { new TreeViewNode { Content = "N1" }, new TreeViewNode { Content = "N2" }, new TreeViewNode { Content = "N3" }, new TreeViewNode { Content = "N4" } };
+                var nodeTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                foreach (var x in n) { nodeTreeView.RootNodes.Add(x); }
+                nodeTreeView.SelectItems(new object[] { n[0], n[1], n[2] });
+                nodeTreeView.DeselectItems(new object[] { n[1] });
+                Verify.AreEqual(2, nodeTreeView.SelectedItems.Count);
+                Content = nodeTreeView; Content.UpdateLayout();
+                Verify.AreEqual(2, nodeTreeView.SelectedNodes.Count);
+                Verify.IsTrue(nodeTreeView.SelectedNodes.Contains(n[0]) && !nodeTreeView.SelectedNodes.Contains(n[1]) && nodeTreeView.SelectedNodes.Contains(n[2]));
+                Verify.IsTrue((nodeTreeView.ContainerFromNode(n[0]) as TreeViewItem).IsSelected && !(nodeTreeView.ContainerFromNode(n[1]) as TreeViewItem).IsSelected && (nodeTreeView.ContainerFromNode(n[2]) as TreeViewItem).IsSelected);
+
+                var events = new List<TreeViewSelectionChangedEventArgs>();
+                nodeTreeView.SelectionChanged += (s, e) => events.Add(e);
+                nodeTreeView.SelectItems(new object[] { n[0], n[1], n[3], null });
+                Verify.AreEqual(1, events.Count, "SelectItems must raise a single batched SelectionChanged");
+                Verify.AreEqual(2, events[0].AddedItems.Count);
+                Verify.IsTrue(events[0].AddedItems.Contains(n[1]) && events[0].AddedItems.Contains(n[3]) && events[0].RemovedItems.Count == 0);
+                Verify.AreEqual(4, nodeTreeView.SelectedNodes.Count);
+                events.Clear();
+
+                nodeTreeView.DeselectItems(new object[] { n[0], n[2], null });
+                Verify.AreEqual(1, events.Count, "DeselectItems must raise a single batched SelectionChanged");
+                Verify.AreEqual(0, events[0].AddedItems.Count);
+                Verify.AreEqual(2, events[0].RemovedItems.Count);
+                Verify.IsTrue(events[0].RemovedItems.Contains(n[0]) && events[0].RemovedItems.Contains(n[2]));
+                Verify.AreEqual(2, nodeTreeView.SelectedNodes.Count);
+                Verify.IsFalse((nodeTreeView.ContainerFromNode(n[0]) as TreeViewItem).IsSelected);
+                Verify.IsTrue((nodeTreeView.ContainerFromNode(n[1]) as TreeViewItem).IsSelected);
+                events.Clear();
+
+                nodeTreeView.DeselectAll();
+                Verify.AreEqual(1, events.Count, "DeselectAll must raise a single batched SelectionChanged");
+                Verify.AreEqual(2, events[0].RemovedItems.Count);
+                Verify.AreEqual(0, nodeTreeView.SelectedNodes.Count);
+                Verify.AreEqual(0, nodeTreeView.SelectedItems.Count);
+                events.Clear();
+                nodeTreeView.SelectItems(null); nodeTreeView.DeselectItems(null); nodeTreeView.DeselectAll();
+                Verify.AreEqual(0, events.Count);
+
+                var contentItems = new ObservableCollection<TreeViewItemSource> { new() { Content = "C1" }, new() { Content = "C2" }, new() { Content = "C3" } };
+                var contentTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple, ItemsSource = contentItems };
+                contentTreeView.SelectItems(new object[] { contentItems[0], contentItems[2] });
+                Content = contentTreeView; Content.UpdateLayout();
+                Verify.AreEqual(2, contentTreeView.SelectedItems.Count);
+                Verify.IsTrue(contentTreeView.SelectedItems.Contains(contentItems[0]) && contentTreeView.SelectedItems.Contains(contentItems[2]));
+                Verify.AreEqual(2, contentTreeView.SelectedNodes.Count);
+                Verify.IsTrue((contentTreeView.ContainerFromItem(contentItems[0]) as TreeViewItem).IsSelected && !(contentTreeView.ContainerFromItem(contentItems[1]) as TreeViewItem).IsSelected && (contentTreeView.ContainerFromItem(contentItems[2]) as TreeViewItem).IsSelected);
+
+                var contentEvents = new List<TreeViewSelectionChangedEventArgs>();
+                contentTreeView.SelectionChanged += (s, e) => contentEvents.Add(e);
+                contentTreeView.SelectItems(new object[] { contentItems[1] });
+                Verify.AreEqual(1, contentEvents.Count);
+                Verify.IsTrue(contentEvents[0].AddedItems.Count == 1 && contentEvents[0].AddedItems.Contains(contentItems[1]) && contentTreeView.SelectedItems.Count == 3);
+                contentEvents.Clear();
+                contentTreeView.DeselectAll();
+                Verify.AreEqual(1, contentEvents.Count);
+                Verify.IsTrue(contentEvents[0].RemovedItems.Count == 3 && contentTreeView.SelectedItems.Count == 0 && contentTreeView.SelectedNodes.Count == 0);
+
+                var singleTreeView = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Single };
+                var s1 = new TreeViewNode { Content = "S1" }; var s2 = new TreeViewNode { Content = "S2" };
+                singleTreeView.RootNodes.Add(s1); singleTreeView.RootNodes.Add(s2);
+                Content = singleTreeView; Content.UpdateLayout();
+                singleTreeView.SelectItems(new object[] { s1, s2 });
+                Verify.IsTrue(singleTreeView.SelectedNodes.Count == 1 && singleTreeView.SelectedNode == s2);
+                singleTreeView.DeselectAll();
+                Verify.IsTrue(singleTreeView.SelectedNodes.Count == 0 && singleTreeView.SelectedNode == null);
+                singleTreeView.SelectionMode = TreeViewSelectionMode.None;
+                singleTreeView.SelectItems(new object[] { s1, s2 });
+                Verify.AreEqual(0, singleTreeView.SelectedNodes.Count);
+            });
+        }
+
+        [TestMethod]
+        public void TreeViewItemIsSelectedTwoWayBindingInContentModeTest()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var item0 = new TreeViewItemSource { Content = "0", IsSelected = true };
+                var item1 = new TreeViewItemSource { Content = "1", IsSelected = false };
+                var item2 = new TreeViewItemSource { Content = "2", IsSelected = true };
+                var data = new ObservableCollection<TreeViewItemSource> { item0, item1, item2 };
+                var treeView = XamlReader.Load(@"<TreeView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='400' Height='400' SelectionMode='Multiple' ItemsSource='{Binding}'><TreeView.ItemTemplate><DataTemplate><TreeViewItem Content='{Binding Content}' IsSelected='{Binding IsSelected, Mode=TwoWay}'/></DataTemplate></TreeView.ItemTemplate></TreeView>") as TreeView;
+                treeView.DataContext = data; Content = treeView; Content.UpdateLayout();
+                Verify.IsTrue(treeView.SelectedItems.Count == 2 && treeView.SelectedItems.Contains(item0) && !treeView.SelectedItems.Contains(item1) && treeView.SelectedItems.Contains(item2));
+                Verify.AreEqual(true, GetMultiSelectCheckBox(treeView.ContainerFromItem(item0) as TreeViewItem).IsChecked);
+                Verify.AreEqual(false, GetMultiSelectCheckBox(treeView.ContainerFromItem(item1) as TreeViewItem).IsChecked);
+                Verify.AreEqual(true, GetMultiSelectCheckBox(treeView.ContainerFromItem(item2) as TreeViewItem).IsChecked);
+
+                GetMultiSelectCheckBox(treeView.ContainerFromItem(item1) as TreeViewItem).IsChecked = true;
+                Verify.IsTrue(item1.IsSelected && treeView.SelectedItems.Count == 3);
+                GetMultiSelectCheckBox(treeView.ContainerFromItem(item0) as TreeViewItem).IsChecked = false;
+                Verify.IsTrue(!item0.IsSelected && treeView.SelectedItems.Count == 2);
+                item0.IsSelected = true;
+                Verify.IsTrue(treeView.SelectedItems.Contains(item0) && GetMultiSelectCheckBox(treeView.ContainerFromItem(item0) as TreeViewItem).IsChecked == true);
+                treeView.DeselectAll();
+                Verify.IsTrue(!item0.IsSelected && !item1.IsSelected && !item2.IsSelected && treeView.SelectedItems.Count == 0);
+            });
+
+            TreeView scrollTv = null; ScrollViewer scrollViewer = null; ObservableCollection<TreeViewItemSource> longData = null;
+            RunOnUIThread.Execute(() =>
+            {
+                longData = new ObservableCollection<TreeViewItemSource>(Enumerable.Range(0, 60).Select(i => new TreeViewItemSource { Content = "Row" + i, IsSelected = (i < 4 || i == 55) }));
+                scrollTv = XamlReader.Load(@"<TreeView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='400' Height='160' SelectionMode='Multiple' ItemsSource='{Binding}'><TreeView.ItemTemplate><DataTemplate><TreeViewItem Content='{Binding Content}' IsSelected='{Binding IsSelected, Mode=TwoWay}'/></DataTemplate></TreeView.ItemTemplate></TreeView>") as TreeView;
+                scrollTv.DataContext = longData; Content = scrollTv; Content.UpdateLayout();
+                Verify.IsNull(scrollTv.ContainerFromItem(longData[55]), "Offscreen item 55 should not be realized yet");
+                scrollViewer = VisualTreeUtils.FindVisualChildByType<ScrollViewer>(scrollTv);
+                scrollViewer.ChangeView(null, scrollViewer.ScrollableHeight, null, true); Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                var tvi55 = scrollTv.ContainerFromItem(longData[55]) as TreeViewItem;
+                Verify.IsNotNull(tvi55, "Item 55 must be realized after scrolling");
+                Verify.IsTrue(tvi55.IsSelected && longData[55].IsSelected && scrollTv.SelectedItems.Contains(longData[55]), "Bound IsSelected=true on recycled container must select its node");
+                Verify.IsTrue(!longData[54].IsSelected && !scrollTv.SelectedItems.Contains(longData[54]), "Unselected item in recycled container must stay unselected");
+
+                var longData2 = new ObservableCollection<TreeViewItemSource>(Enumerable.Range(0, 60).Select(i => new TreeViewItemSource { Content = "Row" + i, IsSelected = (i < 4 || i == 55) }));
+                scrollTv = XamlReader.Load(@"<TreeView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='400' Height='160' SelectionMode='Multiple' ItemsSource='{Binding}'><TreeView.ItemTemplate><DataTemplate><TreeViewItem Content='{Binding Content}' IsSelected='{Binding IsSelected, Mode=TwoWay}'/></DataTemplate></TreeView.ItemTemplate></TreeView>") as TreeView;
+                scrollTv.DataContext = longData2; Content = scrollTv; Content.UpdateLayout();
+                scrollTv.DeselectAll();
+                scrollViewer = VisualTreeUtils.FindVisualChildByType<ScrollViewer>(scrollTv);
+                scrollViewer.ChangeView(null, scrollViewer.ScrollableHeight, null, true); Content.UpdateLayout();
+                longData = longData2;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                Verify.IsFalse(scrollTv.SelectedItems.Contains(longData[55]), "Cleared offscreen bound item must not re-select on scroll");
+                Verify.IsFalse(longData[55].IsSelected, "Cleared offscreen bound item must write false back on realization");
+            });
+        }
+
+        [TestMethod]
+        public void TreeViewMultiSelectEdgeCasesAndOrdinaryListViewNoneModeTest()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                // 1. Ordinary ListView in SelectionMode=None must keep its existing SelectedIndex/IsSelected sync.
+                var listView = new ListView { Width = 300, Height = 300, SelectionMode = ListViewSelectionMode.None, ItemsSource = new[] { "A", "B", "C" }, SelectedIndex = 1 };
+                Content = listView;
+                Content.UpdateLayout();
+                var lvi1 = listView.ContainerFromIndex(1) as ListViewItem;
+                Verify.IsNotNull(lvi1);
+                Verify.IsTrue(lvi1.IsSelected, "Ordinary ListView in None mode must sync SelectedIndex to container");
+                lvi1.IsSelected = false;
+                Verify.AreEqual(-1, listView.SelectedIndex, "Clearing IsSelected on ordinary ListView in None mode must clear SelectedIndex");
+
+                // 2. Aliasing IIterable inputs (SelectedItems, SelectedNodes, lazy Where) at runtime and pre-template.
+                var aliasTv = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var aNodes = new[] { new TreeViewNode { Content = "A0" }, new TreeViewNode { Content = "A1" }, new TreeViewNode { Content = "A2" }, new TreeViewNode { Content = "A3" } };
+                foreach (var n in aNodes) { aliasTv.RootNodes.Add(n); }
+                aliasTv.SelectItems(aNodes);
+                aliasTv.DeselectItems(aliasTv.SelectedItems);
+                Verify.AreEqual(0, aliasTv.SelectedItems.Count, "Pre-template DeselectItems(SelectedItems) must remove all items");
+                aliasTv.SelectItems(aNodes);
+                Content = aliasTv;
+                Content.UpdateLayout();
+                Verify.AreEqual(4, aliasTv.SelectedItems.Count);
+                aliasTv.DeselectItems(aliasTv.SelectedItems);
+                Verify.AreEqual(0, aliasTv.SelectedItems.Count, "Runtime DeselectItems(SelectedItems) must not skip every other item");
+                aliasTv.SelectItems(aNodes);
+                aliasTv.DeselectItems(aliasTv.SelectedNodes.Where(_ => true));
+                Verify.AreEqual(0, aliasTv.SelectedNodes.Count, "Runtime DeselectItems(lazy SelectedNodes) must remove all nodes");
+
+                // 3. Pre-template ordering, descendant exclusion, unattached node filtering, and replay cancellation.
+                var orderTv = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var parent = new TreeViewNode { Content = "Parent", IsExpanded = true };
+                var child1 = new TreeViewNode { Content = "Child1" };
+                var child2 = new TreeViewNode { Content = "Child2" };
+                parent.Children.Add(child1);
+                parent.Children.Add(child2);
+                var ghost = new TreeViewNode { Content = "Ghost" };
+                orderTv.RootNodes.Add(parent);
+                orderTv.SelectItems(new object[] { parent, ghost });
+                orderTv.DeselectItems(new object[] { child1 });
+                orderTv.DeselectItems(new object[] { child2 });
+                orderTv.SelectItems(new object[] { child2 });
+                Content = orderTv;
+                Content.UpdateLayout();
+                Verify.IsFalse(orderTv.SelectedNodes.Contains(child1), "Child deselected after parent must remain excluded");
+                Verify.IsTrue(orderTv.SelectedNodes.Contains(child2), "Re-selected child must end up selected");
+                Verify.IsFalse(orderTv.SelectedItems.Contains(ghost), "Unattached node must not be stranded in SelectedItems");
+
+                var singleOrderTv = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Single };
+                var sn1 = new TreeViewNode { Content = "SN1" };
+                var sn2 = new TreeViewNode { Content = "SN2" };
+                singleOrderTv.RootNodes.Add(sn1);
+                singleOrderTv.RootNodes.Add(sn2);
+                singleOrderTv.SelectItems(new object[] { sn1 });
+                singleOrderTv.SelectedNode = sn2;
+                Content = singleOrderTv;
+                Content.UpdateLayout();
+                Verify.AreEqual(sn2, singleOrderTv.SelectedNode);
+
+                var cancelTv = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var cn1 = new TreeViewNode { Content = "CN1" };
+                var cn2 = new TreeViewNode { Content = "CN2" };
+                cancelTv.RootNodes.Add(cn1);
+                cancelTv.RootNodes.Add(cn2);
+                cancelTv.SelectAll();
+                cancelTv.SelectItems(new object[] { cn2 });
+                bool cancelled = false;
+                cancelTv.SelectionChanged += (s, e) => { if (!cancelled) { cancelled = true; cancelTv.DeselectAll(); } };
+                Content = cancelTv;
+                Content.UpdateLayout();
+                Verify.AreEqual(0, cancelTv.SelectedNodes.Count, "DeselectAll inside SelectionChanged must cancel remaining pending replay");
+
+                // 4. ViewModel edge cases: SelectAll descendants + root removal, Single DeselectAll replacement, mid-batch mode switch.
+                var vmTv = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var r1 = new TreeViewNode { Content = "R1", IsExpanded = true };
+                var r2 = new TreeViewNode { Content = "R2" };
+                vmTv.RootNodes.Add(r1);
+                vmTv.RootNodes.Add(r2);
+                Content = vmTv;
+                Content.UpdateLayout();
+                vmTv.SelectAll();
+                var mid = new TreeViewNode { Content = "Mid", IsExpanded = true };
+                var leaf = new TreeViewNode { Content = "Leaf" };
+                mid.Children.Add(leaf);
+                r1.Children.Add(mid);
+                vmTv.SelectAll();
+                Verify.IsTrue(vmTv.SelectedNodes.Contains(leaf), "SelectAll must select grandchildren under already-selected root");
+                vmTv.RootNodes.Remove(r1);
+                Verify.AreEqual(1, vmTv.SelectedNodes.Count, "Removing root after SelectAll must clean up detached selected nodes");
+                Verify.AreEqual(r2, vmTv.SelectedNodes[0]);
+
+                vmTv.SelectionMode = TreeViewSelectionMode.Single;
+                var r3 = new TreeViewNode { Content = "R3" };
+                vmTv.RootNodes.Add(r3);
+                Content.UpdateLayout();
+                vmTv.SelectedNode = r2;
+                bool redirected = false;
+                vmTv.SelectionChanged += (s, e) => { if (!redirected && vmTv.SelectedNode == null) { redirected = true; vmTv.SelectedNode = r3; } };
+                vmTv.DeselectAll();
+                Verify.AreEqual(r3, vmTv.SelectedNode, "Single-mode DeselectAll must preserve replacement selection from SelectionChanged");
+
+                var modeTv = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var m1 = new TreeViewNode { Content = "M1" };
+                var m2 = new TreeViewNode { Content = "M2" };
+                modeTv.RootNodes.Add(m1);
+                modeTv.RootNodes.Add(m2);
+                Content = modeTv;
+                Content.UpdateLayout();
+                var tviM1 = modeTv.ContainerFromNode(m1) as TreeViewItem;
+                bool switched = false;
+                long cbToken = tviM1.RegisterPropertyChangedCallback(TreeViewItem.IsSelectedProperty, (d, dp) => { if (!switched && tviM1.IsSelected) { switched = true; modeTv.SelectionMode = TreeViewSelectionMode.Single; } });
+                modeTv.SelectItems(new object[] { m1 });
+                tviM1.UnregisterPropertyChangedCallback(TreeViewItem.IsSelectedProperty, cbToken);
+                modeTv.SelectionMode = TreeViewSelectionMode.Multiple;
+                modeTv.DeselectAll();
+                int postSwitchEvents = 0;
+                modeTv.SelectionChanged += (s, e) => postSwitchEvents++;
+                modeTv.SelectItems(new object[] { m2 });
+                Verify.AreEqual(1, postSwitchEvents, "Returning to Multiple after mid-batch mode switch must still raise SelectionChanged");
+
+                // 5. TreeViewItem.IsSelected re-entrancy when SelectionChanged cancels checkbox selection.
+                var reentTv = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var rn1 = new TreeViewNode { Content = "RN1" };
+                reentTv.RootNodes.Add(rn1);
+                Content = reentTv;
+                Content.UpdateLayout();
+                var tviRn1 = reentTv.ContainerFromNode(rn1) as TreeViewItem;
+                bool clearOnce = true;
+                reentTv.SelectionChanged += (s, e) => { if (clearOnce && reentTv.SelectedNodes.Count > 0) { clearOnce = false; reentTv.SelectedNodes.Clear(); } };
+                GetMultiSelectCheckBox(tviRn1).IsChecked = true;
+                Verify.AreEqual(0, reentTv.SelectedNodes.Count);
+                Verify.IsFalse(tviRn1.IsSelected, "IsSelected must reflect cleared state when SelectionChanged cancels checkbox selection");
+
+                // 6. Single mode with ItemsSource: SelectItems(node) and pre-template SelectedNode = RootNodes[0].
+                var scItems = new ObservableCollection<TreeViewItemSource> { new TreeViewItemSource { Content = "SC0" }, new TreeViewItemSource { Content = "SC1" }, new TreeViewItemSource { Content = "SC2" } };
+                var singleContentTv = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Single, ItemsSource = scItems };
+                singleContentTv.SelectedNode = singleContentTv.RootNodes[0];
+                Content = singleContentTv;
+                Content.UpdateLayout();
+                Verify.AreEqual(singleContentTv.RootNodes[0], singleContentTv.SelectedNode, "Pre-template SelectedNode in Single Content mode must resolve");
+                Verify.AreEqual(scItems[0], singleContentTv.SelectedItem);
+                singleContentTv.SelectItems(new object[] { singleContentTv.RootNodes[2] });
+                Verify.AreEqual(singleContentTv.RootNodes[2], singleContentTv.SelectedNode, "Runtime SelectItems(node) in Single Content mode must resolve");
+                Verify.AreEqual(scItems[2], singleContentTv.SelectedItem);
+
+                // 7. Root items added after SelectAll inherit selection until any item is deselected; deleted checked roots still clean up.
+                var saTv = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var sa1 = new TreeViewNode { Content = "SA1" };
+                saTv.RootNodes.Add(sa1);
+                Content = saTv;
+                Content.UpdateLayout();
+                saTv.SelectAll();
+                var saAdded = new TreeViewNode { Content = "SA2" };
+                var saChild = new TreeViewNode { Content = "SA2a" };
+                saAdded.Children.Add(saChild);
+                saTv.RootNodes.Add(saAdded);
+                Verify.IsTrue(saTv.SelectedNodes.Contains(saAdded), "Root added after SelectAll must inherit selection");
+                Verify.IsTrue(saTv.SelectedNodes.Contains(saChild), "Descendants of root added after SelectAll must inherit selection");
+                saTv.DeselectItems(new object[] { sa1 });
+                var saAfterDeselect = new TreeViewNode { Content = "SA3" };
+                saTv.RootNodes.Add(saAfterDeselect);
+                Verify.IsFalse(saTv.SelectedNodes.Contains(saAfterDeselect), "Root added after a deselection must not auto-select");
+                saTv.RootNodes.Remove(saAdded);
+                Verify.IsFalse(saTv.SelectedNodes.Contains(saAdded), "Removed checked root after SelectAll+deselect must leave SelectedNodes");
+                Verify.IsFalse(saTv.SelectedItems.Contains(saAdded), "Removed checked root after SelectAll+deselect must leave SelectedItems");
+
+                // 8. DeselectItems on a partially selected parent clears its checked children; Multiple->Single/None clears IsSelected.
+                var pTv = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var pRoot = new TreeViewNode { Content = "PR", IsExpanded = true };
+                var pC1 = new TreeViewNode { Content = "PC1" };
+                var pC2 = new TreeViewNode { Content = "PC2" };
+                pRoot.Children.Add(pC1);
+                pRoot.Children.Add(pC2);
+                pTv.RootNodes.Add(pRoot);
+                Content = pTv;
+                Content.UpdateLayout();
+                pTv.SelectItems(new object[] { pC1 });
+                pTv.DeselectItems(new object[] { pRoot });
+                Verify.AreEqual(0, pTv.SelectedNodes.Count, "DeselectItems on partial parent must clear its selected children");
+                Verify.AreEqual(0, pTv.SelectedItems.Count);
+                pTv.SelectItems(new object[] { pC1, pC2 });
+                var tviC1 = pTv.ContainerFromNode(pC1) as TreeViewItem;
+                var tviC2 = pTv.ContainerFromNode(pC2) as TreeViewItem;
+                Verify.IsTrue(tviC1.IsSelected && tviC2.IsSelected);
+                pTv.SelectionMode = TreeViewSelectionMode.Single;
+                Verify.IsFalse(tviC1.IsSelected || tviC2.IsSelected, "Switching Multiple->Single must clear stale container IsSelected");
+                pTv.SelectionMode = TreeViewSelectionMode.Multiple;
+                pTv.SelectItems(new object[] { pC1 });
+                pTv.SelectionMode = TreeViewSelectionMode.None;
+                Verify.IsFalse(tviC1.IsSelected, "Switching Multiple->None must clear stale container IsSelected");
+
+                // 9. Additive SelectItems inside SelectionChanged during pre-template replay must not cancel remaining ops.
+                var addTv = new TreeView { Width = 400, Height = 400, SelectionMode = TreeViewSelectionMode.Multiple };
+                var ad1 = new TreeViewNode { Content = "AD1" };
+                var ad2 = new TreeViewNode { Content = "AD2" };
+                var ad3 = new TreeViewNode { Content = "AD3" };
+                foreach (var n in new[] { ad1, ad2, ad3 }) { addTv.RootNodes.Add(n); }
+                addTv.SelectItems(new object[] { ad1 });
+                addTv.DeselectItems(new object[] { ad1 });
+                addTv.SelectItems(new object[] { ad2 });
+                bool addedOnce = false;
+                addTv.SelectionChanged += (s, e) => { if (!addedOnce) { addedOnce = true; addTv.SelectItems(new object[] { ad3 }); } };
+                Content = addTv;
+                Content.UpdateLayout();
+                Verify.IsTrue(addTv.SelectedNodes.Contains(ad2), "Remaining queued pre-template ops must still replay after additive SelectItems");
+                Verify.IsTrue(addTv.SelectedNodes.Contains(ad3));
             });
         }
 
