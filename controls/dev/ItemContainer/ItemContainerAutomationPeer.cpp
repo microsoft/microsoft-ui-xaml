@@ -87,11 +87,6 @@ winrt::AutomationControlType ItemContainerAutomationPeer::GetAutomationControlTy
     return winrt::AutomationControlType::ListItem;
 }
 
-winrt::hstring ItemContainerAutomationPeer::GetLocalizedControlTypeCore()
-{
-    return ResourceAccessor::GetLocalizedStringResource(SR_ItemContainerDefaultControlName);
-}
-
 winrt::hstring ItemContainerAutomationPeer::GetClassNameCore()
 {
     return winrt::hstring_name_of<winrt::ItemContainer>();
