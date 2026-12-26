@@ -4147,6 +4147,8 @@ namespace Microsoft.UI.Xaml.Controls
     [ClassFlags(IsObservable = true, HasBaseTypeInDXamlInterface = false)]
     [OldCodeGenBaseType(typeof(Microsoft.UI.Xaml.Collections.PresentationFrameworkCollection<Windows.Foundation.Object>))]
     [Guids(ClassGuid = "39c26b2c-d5be-4ba8-a808-61f166b9a63f")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class ItemCollection
      : Microsoft.UI.Xaml.Collections.ObservablePresentationFrameworkCollection<Windows.Foundation.Object>
     {
@@ -4158,6 +4160,7 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
+        [Version(2)]
         public ItemCollection() { }
     }
 
