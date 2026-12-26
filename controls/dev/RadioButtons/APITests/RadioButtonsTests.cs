@@ -646,6 +646,69 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: a loaded RadioButtons whose header is a TextBlock. The TextBlock gets another text and a name of its own,
+        //           then the header becomes a string, a panel without and with a name, and another TextBlock. Finally the app
+        //           gives the RadioButtons a label and a name.
+        // Expected: the automation peer returns the header's own name, else the text of the TextBlock, else the string. A
+        //           panel without a name gives none. The label and the name from the app come before the header.
+        // Failure means: RadioButtonsAutomationPeer::GetNameCore finds no name in a header that is an element, so nothing
+        //           tells what the choice is about, or the header hides a label or a name from the app.
+        [TestMethod]
+        public void VerifyAutomationNameWithElementHeader()
+        {
+            RadioButtons radioButtons = null;
+            TextBlock header = null;
+            TextBlock label = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                header = new TextBlock() { Text = "Size" };
+                label = new TextBlock() { Text = "Shirt" };
+                radioButtons = new RadioButtons()
+                {
+                    Header = header,
+                    ItemsSource = new List<string>() { "Small", "Large" }
+                };
+
+                var panel = new StackPanel();
+                panel.Children.Add(label);
+                panel.Children.Add(radioButtons);
+                Content = panel;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(radioButtons);
+                Verify.AreEqual("Size", peer.GetName(), "A TextBlock header names the group with its text.");
+
+                header.Text = "Shoe size";
+                Verify.AreEqual("Shoe size", peer.GetName(), "The name follows the text of the header.");
+
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(header, "Shoe size in inches");
+                Verify.AreEqual("Shoe size in inches", peer.GetName(), "The header's own name comes before its text.");
+
+                radioButtons.Header = "Color";
+                Verify.AreEqual("Color", peer.GetName(), "A string header names the group with the string.");
+
+                var panelHeader = new StackPanel();
+                radioButtons.Header = panelHeader;
+                Verify.AreEqual("", peer.GetName(), "A panel without a name gives none.");
+
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(panelHeader, "Material");
+                Verify.AreEqual("Material", peer.GetName(), "A panel with a name gives that name.");
+
+                radioButtons.Header = new TextBlock() { Text = "Fit" };
+                Verify.AreEqual("Fit", peer.GetName(), "A TextBlock header set after loading gives its text.");
+
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetLabeledBy(radioButtons, label);
+                Verify.AreEqual("Shirt", peer.GetName(), "The label from the app comes before the header.");
+
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(radioButtons, "Fit of the shirt");
+                Verify.AreEqual("Fit of the shirt", peer.GetName(), "The name from the app comes before the label and the header.");
+            });
+        }
+
         // Scenario: SelectedItem and test hooks set before a RadioButtons is loaded; SelectedItem changes after load
         //           (in and not in the list); a checked RadioButton added to a loaded RadioButtons; null test-hook arguments.
         // Expected: pre-load SelectedItem selects its index on load; hooks enabled before load report layout changes;
