@@ -1424,7 +1424,6 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass Border
         : Microsoft.UI.Xaml.FrameworkElement
     {
-        [method_name("CreateInstance")] Border();
         Microsoft.UI.Xaml.Media.Brush BorderBrush;
         Microsoft.UI.Xaml.Thickness BorderThickness;
         Microsoft.UI.Xaml.Media.Brush Background;
@@ -1441,6 +1440,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty CornerRadiusProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty PaddingProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty ChildTransitionsProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IBorderFactory2")]
+        {
+            [method_name("CreateInstance")] Border();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

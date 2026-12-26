@@ -17,6 +17,13 @@
 
 #define __Border_GUID "112ecdb8-acd6-4fb5-b8c8-f223d7cd94bf"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Border;
@@ -100,12 +107,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) BorderFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IBorderFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IBorderStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IBorderFactory2
     {
         BEGIN_INTERFACE_MAP(BorderFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(BorderFactory, ABI::Microsoft::UI::Xaml::Controls::IBorderFactory)
             INTERFACE_ENTRY(BorderFactory, ABI::Microsoft::UI::Xaml::Controls::IBorderStatics)
+            INTERFACE_ENTRY(BorderFactory, ABI::Microsoft::UI::Xaml::Controls::IBorderFactory2)
         END_INTERFACE_MAP(BorderFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
