@@ -383,8 +383,11 @@ namespace Microsoft.UI.Xaml.Controls
     [TypeFlags(IsCreateableFromXAML = false)]
     [CodeGen(partial: true)]
     [Guids(ClassGuid = "8e14ff78-2883-4eb5-9152-cb01c37d50d7")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class DatePickerFlyoutPresenter : Controls.Control
     {
+        [Version(2)]
         public DatePickerFlyoutPresenter() { }
 
         [PropertyInitialization(PropertyInitializationType.CallbackRetrievedValue)]
