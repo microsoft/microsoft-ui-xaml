@@ -16,6 +16,8 @@
 #include "localizedResource.h"
 #include <windows.globalization.datetimeformatting.h>
 #include "ElementSoundPlayerService_Partial.h"
+#include <RuntimeEnabledFeatures.h>
+#include <CalendarDatePickerFallbackFormat.h>
 
 REFERENCE_ELEMENT_NAME_IMPL(wf::DateTime, L"Windows.Foundation.DateTime");
 
@@ -470,7 +472,30 @@ _Check_return_ HRESULT CalendarDatePicker::FormatDate()
                 ctl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatter> spDateFormatter;
 
                 IFC_RETURN(ctl::GetActivationFactory(wrl_wrappers::HStringReference(RuntimeClass_Windows_Globalization_DateTimeFormatting_DateTimeFormatter).Get(), &spDateTimeFormatterStatics));
-                IFC_RETURN(spDateTimeFormatterStatics->get_ShortDate(&spDateFormatter));
+
+                // The user's short date format is a user setting and can be one that
+                // DateTimeFormatter rejects. Fall back to a fixed template instead of failing.
+                // SimulateShortDateFormatterFailureForTest is off by default; only tests or the
+                // HKLM\Software\Microsoft\WinUI\XAML registry key can turn it on.
+                const bool simulateShortDateFailure = RuntimeFeatureBehavior::GetRuntimeEnabledFeatureDetector()->IsFeatureEnabled(
+                    RuntimeFeatureBehavior::RuntimeEnabledFeature::SimulateShortDateFormatterFailureForTest);
+
+                const HRESULT shortDateResult = simulateShortDateFailure
+                    ? E_FAIL
+                    : spDateTimeFormatterStatics->get_ShortDate(&spDateFormatter);
+
+                if (FAILED(shortDateResult))
+                {
+                    // Trace the failure so it's visible that the fallback is in use.
+                    TRACE_HR_NORETURN(shortDateResult);
+
+                    ctl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatterFactory> spFormatterFactory;
+
+                    IFC_RETURN(spDateTimeFormatterStatics.As(&spFormatterFactory));
+                    IFC_RETURN(spFormatterFactory->CreateDateTimeFormatter(
+                        wrl_wrappers::HStringReference(CalendarDatePickerFallbackDateFormat).Get(),
+                        spDateFormatter.ReleaseAndGetAddressOf()));
+                }
                 IFC_RETURN(spDateFormatter->Format(date, dateAsString.GetAddressOf()));
             }
         }
