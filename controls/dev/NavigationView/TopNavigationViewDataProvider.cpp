@@ -7,6 +7,7 @@
 #include "SplitDataSourceBase.h"
 #include "TopNavigationViewDataProvider.h"
 #include "NavigationViewItem.h"
+#include "ItemsSourceView.h"
 
 TopNavigationViewDataProvider::TopNavigationViewDataProvider(const ITrackerHandleManager* m_owner)
     :SplitDataSourceT()
@@ -89,6 +90,14 @@ int TopNavigationViewDataProvider::Size()
         return static_cast<int>(dataSource.Count());
     }
     return 0;
+}
+
+// Returns false if the app's list has another size than the lists here. This happens while a change is handed out and we have not heard of it yet,
+// for example if a CollectionChanged handler of the app runs a layout. The indexes of the two do not match then. The same is true after a move.
+bool TopNavigationViewDataProvider::IsUpToDate()
+{
+    auto const dataSource = m_dataSource.get();
+    return !m_isInOldOrder && (!dataSource || winrt::get_self<ItemsSourceView>(dataSource)->GetSizeCore() == RawDataSize());
 }
 
 NavigationViewSplitVectorID TopNavigationViewDataProvider::DefaultVectorIDOnInsert()
@@ -276,6 +285,16 @@ int TopNavigationViewDataProvider::IndexOf(const winrt::IInspectable& value, Nav
     return IndexOfImpl(value, vectorID);
 }
 
+// The index of an item comes from the app's list. If items were moved or replaced there and we have not heard of it yet, that index belongs to another
+// item here. So look up the entry that we have, too. Comparing the objects is not enough: numbers and strings can be equal without being the same.
+bool TopNavigationViewDataProvider::IsInOverflowList(const winrt::IInspectable& value)
+{
+    auto const overflowItems = GetOverflowItems();
+    const int index = IndexOf(value, NavigationViewSplitVectorID::OverflowList);
+    return index >= 0 && index < static_cast<int>(overflowItems.Size()) &&
+        IndexOf(overflowItems.GetAt(index)) == ConvertIndexToOriginalIndex(index, NavigationViewSplitVectorID::OverflowList);
+}
+
 void TopNavigationViewDataProvider::OnDataSourceChanged(const winrt::IInspectable& sender, const winrt::NotifyCollectionChangedEventArgs& args)
 {
     switch (args.Action())
@@ -295,6 +314,26 @@ void TopNavigationViewDataProvider::OnDataSourceChanged(const winrt::IInspectabl
         case winrt::NotifyCollectionChangedAction::Reset:
         {
             OnClear();
+            m_isInOldOrder = false;
+            break;
+        }
+
+        case winrt::NotifyCollectionChangedAction::Move:
+        {
+            // Sorting a list can report moves that change nothing.
+            if (args.OldStartingIndex() != args.NewStartingIndex())
+            {
+                // The lists here and SelectionModel do not follow a move. Only the items in the overflow menu are read again, see
+                // MoveAllItemsToPrimaryList. An item that came from there into the bar goes back if its index changed, or it could be shown twice.
+                for (int i = ConvertIndexToOriginalIndex(0, NavigationViewSplitVectorID::OverflowList); i >= 0 && i < RawDataSize(); i++)
+                {
+                    if (IsItemInPrimaryList(i) && IndexOf(GetPrimaryItems().GetAt(ConvertOriginalIndexToIndex(i))) != i)
+                    {
+                        MoveItemToVector(i, NavigationViewSplitVectorID::OverflowList);
+                    }
+                }
+                m_isInOldOrder = true;
+            }
             break;
         }
 
@@ -343,6 +382,7 @@ void TopNavigationViewDataProvider::ChangeDataSource(winrt::ItemsSourceView newV
         }
 
         Clear();
+        m_isInOldOrder = false;
 
         m_dataSource.set(newValue);
         SyncAndInitVectorFlagsWithID(NavigationViewSplitVectorID::NotInitialized, DefaultAttachedData());

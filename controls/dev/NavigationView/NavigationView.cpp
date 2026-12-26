@@ -277,12 +277,22 @@ void NavigationView::OnOverflowItemsSourceCollectionChanged(const winrt::IInspec
 {
     if (m_topNavRepeaterOverflowView.get().ItemsSourceView().Count() == 0)
     {
-        SetOverflowButtonVisibility(winrt::Visibility::Collapsed);
+        // While the layout moves an item, the menu can be empty for a moment. Hiding its button then would take the focus away from it.
+        if (!m_isMovingSelectedOverflowItem)
+        {
+            SetOverflowButtonVisibility(winrt::Visibility::Collapsed);
+        }
     }
     else
     {
         SetOverflowButtonVisibility(winrt::Visibility::Visible);
     }
+}
+
+static bool IsRepeaterBusy(const winrt::ItemsRepeater& repeater)
+{
+    auto const repeaterImpl = repeater ? winrt::get_self<ItemsRepeater>(repeater) : nullptr;
+    return repeaterImpl && (repeaterImpl->IsLayoutInProgress() || repeaterImpl->IsProcessingCollectionChange());
 }
 
 void NavigationView::OnSelectionModelSelectionChanged(const winrt::SelectionModel& selectionModel, const winrt::SelectionModelSelectionChangedEventArgs& e)
@@ -330,7 +340,18 @@ void NavigationView::OnSelectionModelSelectionChanged(const winrt::SelectionMode
 
             if (itemShouldBeMoved)
             {
-                SelectandMoveOverflowItem(selectedItem, selectedIndex, true /*closeFlyout*/);
+                if (IsRepeaterBusy(m_topNavRepeater.get()) || IsRepeaterBusy(m_topNavRepeaterOverflowView.get()))
+                {
+                    // The items of a repeater cannot change now, so OnFlyoutClosing must not move the item either. The next layout does
+                    // that, as if it was selected in code.
+                    m_moveTopNavOverflowItemOnFlyoutClose = false;
+                    SetSelectedItemAndExpectItemInvokeWhenSelectionChangedIfNotInvokedFromAPI(selectedItem);
+                    CloseTopNavigationViewFlyout();
+                }
+                else
+                {
+                    SelectandMoveOverflowItem(selectedItem, selectedIndex, true /*closeFlyout*/);
+                }
                 setSelectedItem = false;
             }
             else
@@ -972,6 +993,11 @@ void NavigationView::OnFlyoutClosing(const winrt::IInspectable& sender, const wi
             SelectandMoveOverflowItem(SelectedItem(), selectedIndex, false /*closeFlyout*/);
         }
     }
+    else if (IsSelectedItemInOverflowMenu())
+    {
+        // The item was selected in code while the menu was open. The next layout moves it.
+        InvalidateTopNavPrimaryLayout();
+    }
 }
 
 void NavigationView::OnNavigationViewItemBaseVisibilityPropertyChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args)
@@ -1487,6 +1513,7 @@ void NavigationView::CreateAndHookEventsToSettings()
 
 winrt::Size NavigationView::MeasureOverride(winrt::Size const& availableSize)
 {
+    const auto generation = m_selectionChangeGeneration;
     if (IsTopNavigationView() && IsTopPrimaryListVisible())
     {
         if (availableSize.Width == std::numeric_limits<float>::infinity())
@@ -1522,7 +1549,14 @@ winrt::Size NavigationView::MeasureOverride(winrt::Size const& availableSize)
         UpdatePaneLayout();
     }
 
-    return __super::MeasureOverride(availableSize);
+    const auto desiredSize = __super::MeasureOverride(availableSize);
+    if (generation != m_selectionChangeGeneration && IsSelectedItemInClosedOverflowMenu())
+    {
+        // The app selected the item during this measure, when InvalidateMeasure does nothing. So move it here.
+        HandleTopNavigationMeasureOverride(availableSize);
+        return __super::MeasureOverride(availableSize);
+    }
+    return desiredSize;
 }
 
 void NavigationView::OnLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable& e)
@@ -2818,6 +2852,15 @@ void NavigationView::ChangeSelection(const winrt::IInspectable& prevItem, const 
         }
     }
 
+    // The next layout moves an item in the overflow menu into the bar, and the indicator is shown after that, as for a click in the menu.
+    auto const itemPendingAnimation = m_lastSelectedItemPendingAnimationInTopNav || IsSelectedItemInClosedOverflowMenu() ? GetSelectedTopLevelItem() : nullptr;
+    // Looking for the item calls into the items source (GetAt/IndexOf), which can start a new selection.
+    if (selectionOwnershipLost())
+    {
+        return;
+    }
+    m_lastSelectedItemPendingAnimationInTopNav.set(itemPendingAnimation);
+
     // If this item has an associated container, we'll raise the SelectionChanged event on it immediately.
     if (auto const nvi = NavigationViewItemOrSettingsContentFromData(nextItem))
     {
@@ -3649,9 +3692,16 @@ void NavigationView::KeyboardFocusLastItemFromItem(const winrt::NavigationViewIt
 
 void NavigationView::OnRepeaterGettingFocus(const winrt::IInspectable& sender, const winrt::GettingFocusEventArgs& args)
 {
+    auto const overflowButton = m_topNavOverflowButton.get();
+    if (m_isMovingSelectedOverflowItem && overflowButton && sender == m_topNavRepeater.get())
+    {
+        // The focused item leaves the bar to make room for the selected one, and the repeater gives the focus to another item. That one would
+        // be selected if the selection follows the focus. So focus the button of the menu, where the focused item is now.
+        args.TrySetNewFocusedElement(overflowButton);
+    }
     // Tab or Shift+Tab: focus entering a root repeater from outside goes to the selected item if it is in that repeater,
     // and focus moving within the same root repeater leaves it, whether or not an item is selected.
-    if (m_TabKeyPrecedesFocusChange && args.InputDevice() == winrt::FocusInputDeviceKind::Keyboard)
+    else if (m_TabKeyPrecedesFocusChange && args.InputDevice() == winrt::FocusInputDeviceKind::Keyboard)
     {
         if (auto const oldFocusedElement = args.OldFocusedElement())
         {
@@ -3807,6 +3857,23 @@ void NavigationView::OnPreviewKeyDown(winrt::KeyRoutedEventArgs const& e)
 {
     m_TabKeyPrecedesFocusChange = false;
     __super::OnPreviewKeyDown(e);
+}
+
+void NavigationView::OnGotFocus(winrt::RoutedEventArgs const& e)
+{
+    __super::OnGotFocus(e);
+    m_isTextBoxInBarFocused = SharedHelpers::IsAncestor(e.OriginalSource().try_as<winrt::TextBox>(), m_topNavRepeater.get());
+}
+
+void NavigationView::OnLostFocus(winrt::RoutedEventArgs const& e)
+{
+    __super::OnLostFocus(e);
+    if (m_isTextBoxInBarFocused)
+    {
+        m_isTextBoxInBarFocused = false;
+        // A selected item in the overflow menu can have waited for this, see HandleTopNavigationMeasureOverride.
+        InvalidateMeasure();
+    }
 }
 
 void NavigationView::OnKeyDown(winrt::KeyRoutedEventArgs const& e)
@@ -4015,9 +4082,9 @@ void NavigationView::OnTopNavDataSourceChanged(winrt::NotifyCollectionChangedEve
     if (m_topNavigationMode != TopNavigationViewLayoutState::Uninitialized)
     {
         m_topDataProvider.MoveAllItemsToPrimaryList();
+        // If the bar already filled the whole width, its size does not change now, and nothing else would ask for a layout.
+        InvalidateTopNavPrimaryLayout();
     }
-
-    m_lastSelectedItemPendingAnimationInTopNav.set(nullptr);
 }
 
 int NavigationView::GetNavigationViewItemCountInPrimaryList()
@@ -4160,8 +4227,7 @@ void NavigationView::OnSelectedItemPropertyChanged(winrt::DependencyPropertyChan
 
     if (m_appliedTemplate && IsTopNavigationView())
     {
-        if (!m_layoutUpdatedToken ||
-            (newItem && m_topDataProvider.IndexOf(newItem) != s_itemNotFound && m_topDataProvider.IndexOf(newItem, NavigationViewSplitVectorID::PrimaryList) == s_itemNotFound)) // selection is in overflow
+        if (!m_layoutUpdatedToken || IsSelectedItemInOverflowMenu())
         {
             InvalidateTopNavPrimaryLayout();
         }
@@ -4384,8 +4450,47 @@ void NavigationView::ResetAndRearrangeTopNavItems(winrt::Size const& availableSi
     ArrangeTopNavItems(availableSize);
 }
 
+// Moves an item that was selected in code, or the parent of such a child, into the bar, like an item that was clicked in the menu.
+void NavigationView::MoveSelectedOverflowItem()
+{
+    if (!winrt::get_self<SelectionModel>(m_selectionModel)->IsSelectedItem(SelectedItem()))
+    {
+        // A data item in the closed menu has no container, so the selection model does not know yet that it is selected.
+        auto scopeGuard = gsl::finally([this]()
+            {
+                m_shouldIgnoreNextSelectionChange = false;
+            });
+        m_shouldIgnoreNextSelectionChange = true;
+        UpdateSelectionModelSelection(IndexPath::CreateFromIndices(std::vector<int>{ c_mainMenuBlockIndex, GetSelectedItemIndex() }));
+    }
+    // An app callback can clear the selection during the update.
+    if (auto const selectedIndex = m_selectionModel.SelectedIndex())
+    {
+        SelectOverflowItem(SelectedItem(), selectedIndex);
+    }
+}
+
 void NavigationView::HandleTopNavigationMeasureOverride(winrt::Size const& availableSize)
 {
+    auto scopeGuard = gsl::finally([this]()
+        {
+            m_isMovingSelectedOverflowItem = false;
+        });
+    // Text that is typed into a box in the bar gets into the app's data when the box loses the focus. If its item had to make room before, the text
+    // would be lost. So the selected item waits for that, see OnLostFocus.
+    m_isMovingSelectedOverflowItem = !m_isTextBoxInBarFocused && IsSelectedItemInClosedOverflowMenu();
+    if (m_isMovingSelectedOverflowItem)
+    {
+        // The app can have focused something else since it selected the item, for example a box on its page. The bar gets that event after the
+        // layout, and until then it would take the focus away again when its item leaves.
+        winrt::get_self<ItemsRepeater>(m_topNavRepeater.get())->UpdateFocusedElement();
+        MoveSelectedOverflowItem();
+        if (!HasTopNavigationViewItemNotInPrimaryList())
+        {
+            SetOverflowButtonVisibility(winrt::Visibility::Collapsed);
+        }
+    }
+
     // Determine if TopNav is in Overflow
     if (HasTopNavigationViewItemNotInPrimaryList())
     {
@@ -4736,7 +4841,7 @@ std::vector<int> NavigationView::FindMovableItemsBeyondAvailableWidth(float avai
     std::vector<int> toBeMoved;
     if (auto ir = m_topNavRepeater.get())
     {
-        const int selectedItemIndexInPrimary = m_topDataProvider.IndexOf(SelectedItem(), NavigationViewSplitVectorID::PrimaryList);
+        const int selectedItemIndexInPrimary = m_topDataProvider.IndexOf(GetSelectedTopLevelItem(), NavigationViewSplitVectorID::PrimaryList);
         const int size = m_topDataProvider.GetPrimaryListSize();
 
         float requiredWidth = 0;
@@ -4792,7 +4897,47 @@ void NavigationView::KeepAtLeastOneItemInPrimaryList(std::vector<int>& itemInPri
 
 int NavigationView::GetSelectedItemIndex()
 {
-    return m_topDataProvider.IndexOf(SelectedItem());
+    return m_topDataProvider.IndexOf(GetSelectedTopLevelItem());
+}
+
+// Returns the parent in the main menu if a child is selected, null if the selected item is in the footer, and the selected item otherwise.
+winrt::IInspectable NavigationView::GetSelectedTopLevelItem()
+{
+    auto const selectedItem = SelectedItem();
+    auto const selectedIndex = m_selectionModel.SelectedIndex();
+    // Ask the selection model only about a child or an item in the footer. While a top-level item is removed, the model can still have an
+    // index that is gone, and looking for the item there costs an exception.
+    if (selectedIndex && (selectedIndex.GetSize() > 2 || selectedIndex.GetAt(0) == c_footerMenuBlockIndex) &&
+        winrt::get_self<SelectionModel>(m_selectionModel)->IsSelectedItem(selectedItem))
+    {
+        if (selectedIndex.GetAt(0) == c_footerMenuBlockIndex)
+        {
+            return nullptr;
+        }
+        if (selectedIndex.GetAt(1) < m_topDataProvider.Size() && m_topDataProvider.IsUpToDate())
+        {
+            return m_topDataProvider.GetAt(selectedIndex.GetAt(1));
+        }
+    }
+    return selectedItem;
+}
+
+bool NavigationView::IsSelectedItemInOverflowMenu()
+{
+    return IsTopNavigationView() && IsTopPrimaryListVisible() && HasTopNavigationViewItemNotInPrimaryList() && m_topDataProvider.IsUpToDate() &&
+        m_topDataProvider.IsInOverflowList(GetSelectedTopLevelItem());
+}
+
+// Returns true if the item has to move into the bar. It stays in the menu while that is open.
+bool NavigationView::IsSelectedItemInClosedOverflowMenu()
+{
+    if (!IsSelectedItemInOverflowMenu())
+    {
+        return false;
+    }
+    auto const overflowButton = m_topNavOverflowButton.get();
+    auto const flyout = overflowButton ? overflowButton.Flyout() : nullptr;
+    return !flyout || !flyout.IsOpen();
 }
 
 double NavigationView::GetPaneToggleButtonWidth()
@@ -5918,11 +6063,14 @@ winrt::IndexPath NavigationView::SearchEntireTreeForIndexPath(const winrt::Items
 {
     for (int i = 0; i < GetContainerCountInRepeater(rootRepeater); i++)
     {
-        if (auto const container = rootRepeater.TryGetElement(i))
+        // The bar and the overflow menu show only some of the items, so the position there is not the index of the item.
+        const int index = rootRepeater == m_topNavRepeater.get() ? m_topDataProvider.ConvertIndexToOriginalIndex(i, NavigationViewSplitVectorID::PrimaryList) :
+            rootRepeater == m_topNavRepeaterOverflowView.get() ? m_topDataProvider.ConvertIndexToOriginalIndex(i, NavigationViewSplitVectorID::OverflowList) : i;
+        if (auto const container = index != s_itemNotFound ? rootRepeater.TryGetElement(i) : nullptr)
         {
             if (auto const nvi = container.try_as<winrt::NavigationViewItem>())
             {
-                auto const ip = winrt::make<IndexPath>(std::vector<int>({ isFooterRepeater ? c_footerMenuBlockIndex : c_mainMenuBlockIndex, i }));
+                auto const ip = winrt::make<IndexPath>(std::vector<int>({ isFooterRepeater ? c_footerMenuBlockIndex : c_mainMenuBlockIndex, index }));
                 if (auto const indexPath = SearchEntireTreeForIndexPath(nvi, data, ip))
                 {
                     return indexPath;

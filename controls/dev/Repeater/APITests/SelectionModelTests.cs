@@ -1894,6 +1894,38 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        // Scenario: the selected last item is removed, and the app's CollectionChanged handler, which was added before the SelectionModel got the list,
+        //           reads the selection. The SelectionModel does not know about the removal yet, so it still has the old index.
+        // Expected: the item that is gone reads as null, and other selected items are still found. After the removal, the index is gone too.
+        // A failure means: reading the selection in such a handler would throw.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a CollectionChanged handler can read the selection before the SelectionModel hears of the removal.")]
+        public void VerifySelectionCanBeReadBeforeRemovalIsKnown()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (bool singleSelect in new[] { true, false })
+                {
+                    var source = new ObservableCollection<string>() { "Item 0", "Item 1", "Item 2" };
+                    var selectionModel = new SelectionModel() { SingleSelect = singleSelect };
+                    string ReadSelection() => $"{selectionModel.SelectedIndex?.GetAt(0)}: {selectionModel.SelectedItem ?? "null"} [{string.Join(", ", selectionModel.SelectedItems.Select(item => item ?? "null"))}]";
+                    string selectionInHandler = null;
+                    source.CollectionChanged += (sender, args) => selectionInHandler = ReadSelection();
+                    selectionModel.Source = source;
+                    if (!singleSelect)
+                    {
+                        selectionModel.Select(0);
+                    }
+                    selectionModel.Select(2);
+
+                    source.RemoveAt(2);
+
+                    Verify.AreEqual(singleSelect ? "2: null [null]" : "0: Item 0 [Item 0, null]", selectionInHandler, $"The selection in the handler (single: {singleSelect}).");
+                    Verify.AreEqual(singleSelect ? ": null []" : "0: Item 0 [Item 0]", ReadSelection(), $"The selection after the removal (single: {singleSelect}).");
+                }
+            });
+        }
+
         private void VerifyFlatSelectionList(SelectionModel selectionModel, List<int> source, int[] expectedSelected)
         {
             var indices = selectionModel.SelectedIndices.Select(path => path.GetAt(0)).ToArray();
