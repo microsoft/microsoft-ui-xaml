@@ -80,6 +80,22 @@ _Check_return_ HRESULT CWindow::SetValue(_In_ const SetValueParams& args)
         }
         return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP
 
+    case KnownPropertyIndex::Window_HasTransparentBackground:
+        {
+            ctl::ComPtr<DirectUI::Window> window;
+            IFC_RETURN(DirectUI::DXamlCore::GetCurrent()->GetPeer<DirectUI::Window>(this, &window));
+            IFCPTR_RETURN(window);
+
+            // A Boolean resource declared in markup arrives as an object, so unbox it first.
+            CValue convertedValue;
+            IFC_RETURN(convertedValue.CopyConverted(args.m_value));
+
+            bool value = false;
+            IFC_RETURN(convertedValue.GetBool(value));
+            IFC_RETURN(window->put_HasTransparentBackground(value));
+        }
+        return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP
+
     // Window_SystemBackdrop is a private property that can only be set by the parser.  Any put or
     // get operations at the DXaml layer do not call in to the core layer.
     case KnownPropertyIndex::Window_SystemBackdrop:

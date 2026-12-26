@@ -1559,6 +1559,7 @@ enum class KnownPropertyIndex: UINT16
     VisualTransition_Storyboard,
     VisualTransition_To,
     Window_Content,
+    Window_HasTransparentBackground,
     Window_Height,
     Window_MaxHeight,
     Window_MaxWidth,

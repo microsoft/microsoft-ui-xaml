@@ -1059,6 +1059,50 @@ _Check_return_ HRESULT DesktopWindowImpl::ValidateWidthHeightValue(DOUBLE value)
     return S_OK;
 }
 
+_Check_return_ HRESULT DesktopWindowImpl::get_HasTransparentBackgroundImpl(_Out_ BOOLEAN* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(CheckIsWindowClosed());
+    *pValue = m_hasTransparentBackground ? TRUE : FALSE;
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::put_HasTransparentBackgroundImpl(_In_ BOOLEAN value)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(CheckIsWindowClosed());
+
+    const bool enable = !!value;
+    if (m_hasTransparentBackground == enable)
+    {
+        return S_OK;
+    }
+
+    IFC_RETURN(SetDwmUsesWindowAlpha(enable));
+    m_hasTransparentBackground = enable;
+
+    // Leave the window as it was if a later step fails.
+    auto rollback = wil::scope_exit([&]()
+    {
+        m_hasTransparentBackground = !enable;
+        TRACE_HR_NORETURN(SetDwmUsesWindowAlpha(!enable));
+        TRACE_HR_NORETURN(UpdateDwmFrameRendering());
+        TRACE_HR_NORETURN(UpdateXamlIslandRootTransparency());
+        ::RedrawWindow(m_hwnd.get(), nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME);
+    });
+
+    IFC_RETURN(UpdateDwmFrameRendering());
+    IFC_RETURN(UpdateXamlIslandRootTransparency());
+
+    // The GDI surface still holds the previous fill. Repaint the client area and the frame now, so a window that
+    // is already on screen switches over completely.
+    IFCW32_RETURN(::RedrawWindow(m_hwnd.get(), nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ERASENOW));
+
+    rollback.release();
+    return S_OK;
+}
+
 // ----------------------------------------------------------------------
 //                          IWindowPrivate
 // ----------------------------------------------------------------------
@@ -1762,22 +1806,46 @@ LRESULT DesktopWindowImpl::OnMessage(
 
             auto hdc = (HDC)wParam;
             auto color = ColorUtils::GetWUColor(dxamlCore->GetHandle()->GetFrameworkTheming()->GetHwndBackground(appTheme));
+
+            // GDI writes black as all-zero pixels, including alpha. DWM blends those as fully transparent once
+            // SetDwmUsesWindowAlpha has been called.
+            const COLORREF backgroundColor = m_hasTransparentBackground ? RGB(0, 0, 0) : RGB(color.R, color.G, color.B);
             if (DesktopUtility::IsPriorToWindows11())
             {
-                if (TryEraseBackgroundForWindowTopBorder(hdc, RGB(color.R, color.G, color.B)))
+                if (TryEraseBackgroundForWindowTopBorder(hdc, backgroundColor))
                 {
                     return 1;
                 }
             }
 
             RECT rc = WindowHelpers::GetClientWindowCoordinates(m_hwnd.get());
-            auto oldColor  = ::SetBkColor(hdc, RGB(color.R, color.G, color.B));
+            auto oldColor  = ::SetBkColor(hdc, backgroundColor);
             ASSERT(oldColor != CLR_INVALID);
             ::ExtTextOut(hdc, 0, 0, ETO_OPAQUE, &rc, NULL, 0, NULL);
             // restore old color back
             ::SetBkColor(hdc, oldColor);
             return 1;
         }
+        case WM_NCPAINT:
+            if (m_isFrameHidden && TryPaintTransparentFrame())
+            {
+                return 0;
+            }
+            break;
+        case WM_NCACTIVATE:
+            if (m_isFrameHidden)
+            {
+                // -1 tells DefWindowProc not to repaint the frame for the new activation state.
+                return BaseWindow::OnMessage(uMsg, wParam, -1);
+            }
+            break;
+        case WM_STYLECHANGED:
+            // The presenter adds or removes the border by changing the window style.
+            if (wParam == static_cast<WPARAM>(GWL_STYLE))
+            {
+                TRACE_HR_NORETURN(UpdateDwmFrameRendering());
+            }
+            [[fallthrough]];
         default:
         {
             LRESULT nonClientAreaResult = 0;
@@ -2983,26 +3051,128 @@ _Check_return_ HRESULT DesktopWindowImpl::put_SystemBackdropImpl(_In_opt_ xaml::
 
 _Check_return_ HRESULT DesktopWindowImpl::SetXamlIslandRootBackground(_In_opt_ ABI::Windows::UI::Composition::ICompositionBrush* systemBackdropBrush, xaml::Media::ISystemBackdrop* systemBackdrop)
 {
+    m_hasSystemBackdrop = (systemBackdrop != nullptr) || (systemBackdropBrush != nullptr);
+    if (m_hasSystemBackdrop)
+    {
+        // Mark the top-level window as the point where HostBackdrop should be captured
+        // in case the app uses DesktopAcrylic.
+        IFC_RETURN(Theming_TryEnableHostBackdropBrush(m_hwnd.get()));
+    }
+
+    IFC_RETURN(UpdateXamlIslandRootTransparency());
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::UpdateXamlIslandRootTransparency()
+{
     ctl::ComPtr<DirectUI::XamlIslandRoot> xamlIslandRoot;
     ctl::ComPtr<xaml_hosting::IXamlIslandRoot> ixamlIslandRoot = m_desktopWindowXamlSource->GetXamlIslandRootNoRef();
     IFC_RETURN(ixamlIslandRoot.As(&xamlIslandRoot));
     CXamlIslandRoot* cXamlIslandRoot = static_cast<CXamlIslandRoot*>(xamlIslandRoot->GetHandle());
 
-    if (systemBackdrop || systemBackdropBrush)
-    {
-        // Mark the top-level window as the point where HostBackdrop should be captured
-        // in case the app uses DesktopAcrylic.
-        IFC_RETURN(Theming_TryEnableHostBackdropBrush(m_hwnd.get()));
-
-        // Remove solid color background - we need transparency for system backdrop to show through. Note that in-app
-        // acrylic will now blend against a transparent background and look wrong.
-        cXamlIslandRoot->SetHasTransparentBackground(true);
-    }
-    else
-    {
-        // Restore solid color background - we need an opaque background for in-app acrylic to blend against.
-        cXamlIslandRoot->SetHasTransparentBackground(false);
-    }
+    // The solid color background has to go when a system backdrop or the desktop shows through. Note that in-app acrylic
+    // will then blend against a transparent background and look wrong. Otherwise in-app acrylic needs the solid color.
+    cXamlIslandRoot->SetHasTransparentBackground(m_hasSystemBackdrop || m_hasTransparentBackground);
 
     return S_OK;
+}
+
+// Tells DWM whether to blend the window using the alpha channel of its GDI surface. DWM ignores that alpha by default.
+_Check_return_ HRESULT DesktopWindowImpl::SetDwmUsesWindowAlpha(bool enable)
+{
+    DWM_BLURBEHIND blurBehind = {};
+    blurBehind.dwFlags = DWM_BB_ENABLE | DWM_BB_BLURREGION;
+    blurBehind.fEnable = enable;
+
+    // Blur-behind turns on alpha blending for the whole window. An off-screen region keeps the blur itself off the
+    // window. Extending the frame with DwmExtendFrameIntoClientArea is not an alternative: DWM fills an extended frame
+    // with an opaque color, and CWindowChrome already owns those margins on Windows 10.
+    wil::unique_hrgn offscreenRegion;
+    if (enable)
+    {
+        offscreenRegion.reset(::CreateRectRgn(-2, -2, -1, -1));
+        IFCEXPECT_RETURN(offscreenRegion != nullptr);
+        blurBehind.hRgnBlur = offscreenRegion.get();
+    }
+
+    IFC_RETURN(::DwmEnableBlurBehindWindow(m_hwnd.get(), &blurBehind));
+    return S_OK;
+}
+
+// A window without a border keeps a sizing frame, and DWM draws it as a strip along the top, a thin outline and a
+// rectangular shadow. Stop DWM from drawing it while the window is transparent, so only the app's content is visible.
+// The frame stays in place for hit testing, sizing and maximizing, so OverlappedPresenter's state remains accurate.
+//
+// The app can set the same DWM policy through the HWND, and DWM has no way to read the policy back. It does report whether
+// it's drawing the frame, so only take over the policy if it is, and only give back a policy that was taken.
+_Check_return_ HRESULT DesktopWindowImpl::UpdateDwmFrameRendering()
+{
+    // Use the style rather than the presenter: the style changes before AppWindow reports the new presenter state.
+    const bool hasBorder = (::GetWindowLongPtrW(m_hwnd.get(), GWL_STYLE) & WS_BORDER) != 0;
+    const bool hideFrame = m_hasTransparentBackground && !hasBorder;
+    if (m_ownsDwmFramePolicy != hideFrame)
+    {
+        BOOL isRenderingFrame = FALSE;
+        IFC_RETURN(::DwmGetWindowAttribute(m_hwnd.get(), DWMWA_NCRENDERING_ENABLED, &isRenderingFrame, sizeof(isRenderingFrame)));
+
+        // When hiding, the frame can already be off because the app turned it off, or because a full-screen window has no
+        // frame style. A later style change brings us back here, in case DWM has started drawing a frame by then.
+        // When giving the policy back, the frame can already be on if the app turned it on in the meantime.
+        if (static_cast<bool>(isRenderingFrame) == hideFrame)
+        {
+            const DWMNCRENDERINGPOLICY policy = hideFrame ? DWMNCRP_DISABLED : DWMNCRP_USEWINDOWSTYLE;
+            IFC_RETURN(::DwmSetWindowAttribute(m_hwnd.get(), DWMWA_NCRENDERING_POLICY, &policy, sizeof(policy)));
+            m_ownsDwmFramePolicy = hideFrame;
+            RefreshChildWindowPositions();
+        }
+        else if (!hideFrame)
+        {
+            m_ownsDwmFramePolicy = false;
+        }
+    }
+
+    m_isFrameHidden = hideFrame;
+    return S_OK;
+}
+
+// On some versions of Windows, such as Windows 11 23H2, DWM doesn't reposition the content of child windows when its frame
+// rendering is turned on or off for a visible window. The Xaml content stays off by the size of the frame until something
+// else makes DWM update the child window. A frame change on the child does that without moving or resizing anything. The app
+// can have child windows of its own, such as other islands, and they need the same.
+void DesktopWindowImpl::RefreshChildWindowPositions()
+{
+    ::EnumChildWindows(m_hwnd.get(), [](HWND child, LPARAM parent) -> BOOL
+    {
+        if (::GetAncestor(child, GA_PARENT) == reinterpret_cast<HWND>(parent))
+        {
+            // Don't wait for a child window that belongs to another thread.
+            ::SetWindowPos(child, nullptr, 0, 0, 0, 0,
+                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(m_hwnd.get()));
+}
+
+// Fills the frame with all-zero pixels. Without DWM's frame, the default handler would paint an opaque one with GDI.
+bool DesktopWindowImpl::TryPaintTransparentFrame()
+{
+    RECT windowRect = {};
+    RECT clientRect = {};
+    if (!::GetWindowRect(m_hwnd.get(), &windowRect) || !::GetClientRect(m_hwnd.get(), &clientRect))
+    {
+        return false;
+    }
+    ::MapWindowPoints(m_hwnd.get(), HWND_DESKTOP, reinterpret_cast<POINT*>(&clientRect), 2);
+
+    wil::unique_hdc_window hdc(wil::GetWindowDC(m_hwnd.get()));
+    if (!hdc)
+    {
+        return false;
+    }
+
+    ::OffsetRect(&clientRect, -windowRect.left, -windowRect.top);
+    ::OffsetRect(&windowRect, -windowRect.left, -windowRect.top);
+    ::ExcludeClipRect(hdc.get(), clientRect.left, clientRect.top, clientRect.right, clientRect.bottom);
+    return !!::FillRect(hdc.get(), &windowRect, static_cast<HBRUSH>(::GetStockObject(BLACK_BRUSH)));
 }
