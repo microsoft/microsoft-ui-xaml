@@ -39,6 +39,7 @@ namespace MUXControlsTestApp
         private VisualStateGroup trackedSeparatorStates = null;
         private IScrollController trackedHorizontalScrollController = null;
         private int trackedHorizontalScrollingWithMouseChangeCount = 0;
+        private int imageWheelEventCount = 0;
 
         public ScrollViewsWithSimpleContentsPage()
         {
@@ -364,6 +365,17 @@ namespace MUXControlsTestApp
                             break;
                     }
                 }
+            }
+        }
+
+        private void Img31_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+        {
+            imageWheelEventCount++;
+            txtImageWheelEventCount.Text = imageWheelEventCount.ToString();
+
+            if (chkHandleImageWheel.IsChecked == true)
+            {
+                e.Handled = true;
             }
         }
 

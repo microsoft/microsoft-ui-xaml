@@ -400,6 +400,192 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Rotates the vertical mouse wheel over a ScrollView whose VerticalScrollMode is Disabled and verifies it scrolls horizontally (#10607).")]
+        public void ScrollHorizontallyWithMouseWheelWhenVerticalScrollModeIsDisabled()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ScrollView Tests", "navigateToSimpleContents" }))
+            {
+                UIObject img31;
+                ScrollPresenter scrollPresenter31;
+
+                SetupScrollViewTestWithImage("31", out img31, out scrollPresenter31);
+
+                Log.Comment("Rotating the mouse wheel one notch down");
+                InputHelper.RotateWheel(scrollPresenter31, -120);
+                WaitForHorizontalOffset(offset => offset > 1.0);
+
+                double horizontalOffset;
+                double verticalOffset;
+                float zoomFactor;
+                GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
+                Verify.IsGreaterThan(horizontalOffset, 1.0, "A vertical mouse wheel notch down scrolls the ScrollView horizontally");
+                Verify.AreEqual(0.0, verticalOffset, "VerticalOffset stays 0");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that 120 one-unit vertical wheel deltas over a ScrollView whose VerticalScrollMode is Disabled scroll it horizontally about as far as one full notch (#10607).")]
+        public void HighResolutionMouseWheelDeltasAccumulateHorizontally()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ScrollView Tests", "navigateToSimpleContents" }))
+            {
+                if (!AreAppAnimationsEnabledOrLogSkip())
+                {
+                    return;
+                }
+
+                UIObject img31;
+                ScrollPresenter scrollPresenter31;
+                SetupScrollViewTestWithImage("31", out img31, out scrollPresenter31);
+
+                Log.Comment("Measure horizontal movement from one full wheel notch.");
+                InputHelper.RotateWheel(scrollPresenter31, -120);
+                double coarseOffset = WaitForHorizontalOffset(offset => offset > 1.0);
+                Verify.IsGreaterThan(coarseOffset, 1.0, "A full notch scrolls horizontally.");
+
+                KeyboardHelper.PressKey(scrollPresenter31, Key.Home, modifierKey: ModifierKey.None, numPresses: 1, useDebugMode: true);
+                double resetOffset = WaitForHorizontalOffset(offset => Math.Abs(offset) < 0.001);
+                Verify.IsTrue(Math.Abs(resetOffset) < 0.001, "Precondition: returned to the starting edge.");
+
+                Log.Comment("Inject the same total wheel delta in one-unit increments.");
+                for (int index = 0; index < 120; index++)
+                {
+                    InputHelper.RotateWheel(scrollPresenter31, -1);
+                }
+
+                double fineOffset = WaitForHorizontalOffset(offset => offset > 0.0);
+                double tolerance = Math.Max(2.0, coarseOffset * 0.10);
+
+                Log.Comment("Full-notch offset: {0}; accumulated high-resolution offset: {1}; tolerance: {2}.", coarseOffset, fineOffset, tolerance);
+                Verify.IsTrue(Math.Abs(fineOffset - coarseOffset) <= tolerance, "Equal total wheel deltas produce comparable horizontal movement regardless of packet size.");
+
+                double horizontalOffset;
+                double verticalOffset;
+                float zoomFactor;
+                GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
+                Verify.AreEqual(0.0, verticalOffset, "VerticalOffset stays 0.");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "An app wheel handler on the content cancels horizontal-only ScrollView wheel scrolling; leaving the same event unhandled permits scrolling (#10607).")]
+        public void ContentHandledMouseWheelDoesNotScrollHorizontally()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ScrollView Tests", "navigateToSimpleContents" }))
+            {
+                UIObject img31;
+                ScrollPresenter scrollPresenter31;
+                SetupScrollViewTestWithImage("31", out img31, out scrollPresenter31);
+                VerifyScrollViewRemainsAtView(0.0, 0.0, 1.0f);
+
+                CheckBox chkHandleImageWheel = new CheckBox(FindElement.ById("chkHandleImageWheel"));
+                Verify.AreEqual(ToggleState.Off, chkHandleImageWheel.ToggleState);
+                chkHandleImageWheel.Toggle();
+                Wait.ForIdle();
+                Verify.AreEqual(ToggleState.On, chkHandleImageWheel.ToggleState);
+
+                // Aim at the viewport center: the image's unclipped center can be outside the viewport.
+                InputHelper.RotateWheel(scrollPresenter31, -120);
+                Verify.IsTrue(WaitForEditValue("txtImageWheelEventCount", "1"), "The content received the wheel event");
+                VerifyScrollViewRemainsAtView(0.0, 0.0, 1.0f);
+
+                chkHandleImageWheel.Toggle();
+                Wait.ForIdle();
+                Verify.AreEqual(ToggleState.Off, chkHandleImageWheel.ToggleState);
+                InputHelper.RotateWheel(scrollPresenter31, -120);
+                Verify.IsTrue(WaitForEditValue("txtImageWheelEventCount", "2"), "The same content received the unhandled control event");
+                double finalHorizontalOffset = WaitForHorizontalOffset(offset => offset > 1.0);
+                Verify.IsGreaterThan(finalHorizontalOffset, 1.0, "The unhandled wheel event scrolls horizontally");
+
+                double horizontalOffset;
+                double verticalOffset;
+                float zoomFactor;
+                GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
+                Verify.AreEqual(0.0, verticalOffset, "Neither wheel event scrolls vertically");
+                Verify.AreEqual(1.0f, zoomFactor, "Neither wheel event zooms the image");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Rotates the vertical mouse wheel over a RightToLeft ScrollView whose VerticalScrollMode is Disabled and verifies a notch down increases HorizontalOffset and a notch up decreases it (#10607). Requires OS animations: only then does ScrollView scroll through InteractionTracker velocity, whose X axis is mirrored in RightToLeft.")]
+        public void ScrollHorizontallyWithMouseWheelWhenVerticalScrollModeIsDisabledInRTL()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ScrollView Tests", "navigateToSimpleContents" }))
+            {
+                // With animations off, ScrollView scrolls with ScrollPresenter.ScrollBy, which uses HorizontalOffset
+                // directly in RightToLeft, so this scenario would not exercise the velocity mirroring.
+                if (!AreAppAnimationsEnabledOrLogSkip())
+                {
+                    return;
+                }
+
+                UIObject img32;
+                ScrollPresenter scrollPresenter32;
+
+                SetupScrollViewTestWithImage("32", out img32, out scrollPresenter32);
+
+                double horizontalOffset;
+                double verticalOffset;
+                float zoomFactor;
+                GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
+                Verify.AreEqual(0.0, horizontalOffset, "Precondition: HorizontalOffset is 0");
+
+                Log.Comment("Rotating the mouse wheel one notch down");
+                InputHelper.RotateWheel(scrollPresenter32, -120);
+                double offsetAfterNotchDown = WaitForHorizontalOffset(offset => offset > 1.0);
+                Verify.IsGreaterThan(offsetAfterNotchDown, 1.0, "A vertical mouse wheel notch down increases HorizontalOffset in RightToLeft");
+
+                Log.Comment("Rotating the mouse wheel one notch up");
+                InputHelper.RotateWheel(scrollPresenter32, 120);
+                double offsetAfterNotchUp = WaitForHorizontalOffset(offset => offset < offsetAfterNotchDown);
+                Verify.IsLessThan(offsetAfterNotchUp, offsetAfterNotchDown, "A vertical mouse wheel notch up decreases HorizontalOffset in RightToLeft");
+                GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
+                Verify.AreEqual(0.0, verticalOffset, "VerticalOffset stays 0");
+            }
+        }
+
+        // Reads UISettings.AnimationsEnabled as seen by the test app (ScrollViewsWithSimpleContentsPage) and logs a skip
+        // when animations are off.
+        private bool AreAppAnimationsEnabledOrLogSkip()
+        {
+            new Button(FindElement.ById("btnGetAnimationsEnabled")).InvokeAndWait();
+            Wait.ForIdle();
+            string appAnimationsEnabled = new Edit(FindElement.ById("txtAnimationsEnabled")).Value;
+            Log.Comment("Test app UISettings.AnimationsEnabled: " + appAnimationsEnabled);
+
+            if (appAnimationsEnabled != "True")
+            {
+                Log.Warning("Skipping: the test app reports UISettings.AnimationsEnabled=" + appAnimationsEnabled + "; this scenario requires OS animations.");
+                return false;
+            }
+
+            return true;
+        }
+
+        // Polls the HorizontalOffset until it satisfies the predicate and stops changing, or about 5 seconds elapse.
+        private double WaitForHorizontalOffset(Func<double, bool> predicate)
+        {
+            double horizontalOffset;
+            double verticalOffset;
+            float zoomFactor;
+            double previousOffset = double.NaN;
+
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                Thread.Sleep(250);
+                GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
+                if (predicate(horizontalOffset) && horizontalOffset == previousOffset)
+                {
+                    break;
+                }
+                previousOffset = horizontalOffset;
+            }
+
+            GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
+            return horizontalOffset;
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Tests GamePad interaction")]
         public void VerifyScrollViewGamePadInteraction()
         {

@@ -103,6 +103,7 @@ public:
 #pragma region IControlOverrides
     void OnGotFocus(winrt::RoutedEventArgs const& args);
     void OnKeyDown(winrt::KeyRoutedEventArgs const& args);
+    void OnPointerWheelChanged(winrt::PointerRoutedEventArgs const& args);
 #pragma endregion
 
 private:
