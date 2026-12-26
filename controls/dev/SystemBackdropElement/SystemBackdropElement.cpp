@@ -64,6 +64,7 @@ void SystemBackdropElement::OnPropertyChanged(const winrt::DependencyPropertyCha
                     oldSystemBackdrop.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
                 }
                 m_registeredWithSystemBackdrop = false;
+                m_windowContentActualThemeChangedRevoker.revoke();
             }
 
             m_systemBackdrop = newSystemBackdrop;
@@ -228,6 +229,14 @@ void SystemBackdropElement::TryConnectSystemBackdrop()
             m_systemBackdrop.OnTargetConnected(m_backdropLink.SystemBackdropTarget(), xamlRoot);
             m_registeredWithSystemBackdrop = true;
             UpdateSystemBackdropTheme();
+
+            // OnTargetConnected subscribed the backdrop to the same event first, so this handler runs after the backdrop's
+            // own one has written the window's theme.
+            if (auto windowContent = xamlRoot.Content().try_as<winrt::FrameworkElement>())
+            {
+                m_windowContentActualThemeChangedRevoker = windowContent.ActualThemeChanged(winrt::auto_revoke,
+                    [this](auto&&, auto&&) { UpdateSystemBackdropTheme(); });
+            }
         }
     }
 }
@@ -258,4 +267,5 @@ void SystemBackdropElement::ReleaseCompositionResources()
     m_compositor = nullptr;
     m_clip = nullptr;
     m_registeredWithSystemBackdrop = false;
+    m_windowContentActualThemeChangedRevoker.revoke();
 }
