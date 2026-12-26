@@ -17,6 +17,13 @@
 
 #define __VariableSizedWrapGrid_GUID "285d58ab-d64c-49f4-9740-060a0aabecb7"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class VariableSizedWrapGrid;
@@ -95,12 +102,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) VariableSizedWrapGridFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IVariableSizedWrapGridFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IVariableSizedWrapGridStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IVariableSizedWrapGridFactory2
     {
         BEGIN_INTERFACE_MAP(VariableSizedWrapGridFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(VariableSizedWrapGridFactory, ABI::Microsoft::UI::Xaml::Controls::IVariableSizedWrapGridFactory)
             INTERFACE_ENTRY(VariableSizedWrapGridFactory, ABI::Microsoft::UI::Xaml::Controls::IVariableSizedWrapGridStatics)
+            INTERFACE_ENTRY(VariableSizedWrapGridFactory, ABI::Microsoft::UI::Xaml::Controls::IVariableSizedWrapGridFactory2)
         END_INTERFACE_MAP(VariableSizedWrapGridFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:

@@ -2282,7 +2282,6 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass VariableSizedWrapGrid
         : Microsoft.UI.Xaml.Controls.Panel
     {
-        [method_name("CreateInstance")] VariableSizedWrapGrid();
         Double ItemHeight;
         Double ItemWidth;
         Microsoft.UI.Xaml.Controls.Orientation Orientation;
@@ -2301,6 +2300,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty ColumnSpanProperty{ get; };
         static Int32 GetColumnSpan(Microsoft.UI.Xaml.UIElement element);
         static void SetColumnSpan(Microsoft.UI.Xaml.UIElement element, Int32 value);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IVariableSizedWrapGridFactory2")]
+        {
+            [method_name("CreateInstance")] VariableSizedWrapGrid();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
