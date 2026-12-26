@@ -11,6 +11,8 @@ DependencyProperty^ ControlWithAttachedProperty::m_CustomAttachedProperty = null
 DependencyProperty^ ControlWithAttachedProperty::m_CustomAttachedIntProperty = nullptr;
 DependencyProperty^ ControlWithAttachedProperty::m_CustomAttachedBrushProperty = nullptr;
 DependencyProperty^ ControlWithAttachedProperty::m_CustomAttachedBrushCollectionProperty = nullptr;
+DependencyProperty^ ControlWithAttachedProperty::m_CustomAttachedGuidProperty = nullptr;
+DependencyProperty^ ControlWithAttachedProperty::m_CustomAttachedNullableGuidProperty = nullptr;
 
 void ControlWithAttachedProperty::RegisterDependencyProperties()
 {
@@ -53,6 +55,26 @@ void ControlWithAttachedProperty::RegisterDependencyProperties()
             ControlWithAttachedProperty::typeid,
             nullptr);
     }
+
+    if (!m_CustomAttachedGuidProperty)
+    {
+        m_CustomAttachedGuidProperty =
+            DependencyProperty::RegisterAttached(
+            L"CustomAttachedGuid",
+            Platform::Guid::typeid,
+            ControlWithAttachedProperty::typeid,
+            nullptr);
+    }
+
+    if (!m_CustomAttachedNullableGuidProperty)
+    {
+        m_CustomAttachedNullableGuidProperty =
+            DependencyProperty::RegisterAttached(
+            L"CustomAttachedNullableGuid",
+            Platform::IBox<Platform::Guid>::typeid,
+            ControlWithAttachedProperty::typeid,
+            nullptr);
+    }
 }
 
 void ControlWithAttachedProperty::ClearDependencyProperties()
@@ -61,4 +83,6 @@ void ControlWithAttachedProperty::ClearDependencyProperties()
     m_CustomAttachedIntProperty = nullptr;
     m_CustomAttachedBrushProperty = nullptr;
     m_CustomAttachedBrushCollectionProperty = nullptr;
+    m_CustomAttachedGuidProperty = nullptr;
+    m_CustomAttachedNullableGuidProperty = nullptr;
 }
