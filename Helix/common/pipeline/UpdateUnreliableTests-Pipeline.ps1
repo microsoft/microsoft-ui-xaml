@@ -9,6 +9,7 @@ Param(
 
     [string]$TestRunTitle,
     [string]$SubResultsDirPath,
+    [string]$TestResultsDirPath,
 
     # Don't actually update results in AzDO. Useful for testing the script locally.
     [switch]$ReadOnlyTestMode
@@ -21,9 +22,241 @@ Write-Host "TeamProject:                       $TeamProject"
 Write-Host "BuildUri:                          $BuildUri"
 Write-Host "TestRunTitle:                      $TestRunTitle"
 Write-Host "SubResultsDirPath:                 $SubResultsDirPath"
+Write-Host "TestResultsDirPath:                $TestResultsDirPath"
 Write-Host "ReadOnlyTestMode:                  $ReadOnlyTestMode"
 
 . "$PSScriptRoot/AzurePipelinesHelperScripts.ps1"
+
+function Get-SubResultsFileMapFromXUnitDir
+{
+    param(
+        [string]$TestResultsDirPath
+    )
+
+    $map = @{}
+    if ([string]::IsNullOrWhiteSpace($TestResultsDirPath))
+    {
+        return $map
+    }
+
+    if (-not (Test-Path -LiteralPath $TestResultsDirPath -PathType Container))
+    {
+        Write-Warning "TestResultsDirPath '$TestResultsDirPath' does not exist; skipping xUnit XML subresults lookup."
+        return $map
+    }
+
+    $invalidFileNameChars = [System.IO.Path]::GetInvalidFileNameChars()
+    $xmlFiles = @(Get-ChildItem -LiteralPath $TestResultsDirPath -Filter 'testResults-*.xml' -File -ErrorAction SilentlyContinue | Sort-Object -Property Name)
+    foreach ($xmlFile in $xmlFiles)
+    {
+        $doc = $null
+        try
+        {
+            $rawXml = Get-Content -LiteralPath $xmlFile.FullName -Raw
+            if (-not [string]::IsNullOrWhiteSpace($rawXml))
+            {
+                [xml]$doc = $rawXml
+            }
+        }
+        catch
+        {
+            Write-Warning "Failed to parse xUnit XML '$($xmlFile.FullName)': $($_.Exception.Message)"
+            continue
+        }
+
+        if ($null -eq $doc)
+        {
+            continue
+        }
+
+        foreach ($testNode in @($doc.SelectNodes('//test[@result="Skip" or @result="Fail"]')))
+        {
+            if ($null -eq $testNode)
+            {
+                continue
+            }
+
+            $testName = $testNode.GetAttribute('name')
+            if ([string]::IsNullOrWhiteSpace($testName))
+            {
+                continue
+            }
+
+            $resultAttr = $testNode.GetAttribute('result')
+            $adoOutcome = if ($resultAttr -eq 'Skip') { 'NotExecuted' } else { 'Failed' }
+
+            $key = "$adoOutcome|$testName"
+            if (-not $map.ContainsKey($key))
+            {
+                $map[$key] = @{
+                    TotalCount = 0
+                    SubResultsCount = 0
+                    SubResultsFileName = $null
+                }
+            }
+
+            $entry = $map[$key]
+            $entry.TotalCount++
+
+            $candidateNode = if ($resultAttr -eq 'Skip')
+            {
+                $testNode.SelectSingleNode('reason')
+            }
+            else
+            {
+                $testNode.SelectSingleNode('failure/message')
+            }
+
+            if ($null -eq $candidateNode)
+            {
+                continue
+            }
+
+            $candidate = $candidateNode.InnerText.Trim()
+            if (($candidate -like '*_subresults.json') -and ($candidate.IndexOfAny($invalidFileNameChars) -lt 0))
+            {
+                $entry.SubResultsCount++
+                if ($entry.SubResultsCount -eq 1)
+                {
+                    $entry.SubResultsFileName = $candidate
+                }
+                else
+                {
+                    $entry.SubResultsFileName = $null
+                }
+            }
+        }
+    }
+
+    return $map
+}
+
+function Get-AdoOutcomeNameCounts
+{
+    param(
+        [object[]]$PagedResults
+    )
+
+    $counts = @{}
+    foreach ($pageData in $PagedResults)
+    {
+        foreach ($testResult in $pageData.Results)
+        {
+            if (($testResult.outcome -ne 'NotExecuted') -and ($testResult.outcome -ne 'Failed'))
+            {
+                continue
+            }
+
+            $names = @()
+            if (-not [string]::IsNullOrWhiteSpace($testResult.testCaseTitle))
+            {
+                $names += $testResult.testCaseTitle
+            }
+            if ((-not [string]::IsNullOrWhiteSpace($testResult.automatedTestName)) -and ($testResult.automatedTestName -ne $testResult.testCaseTitle))
+            {
+                $names += $testResult.automatedTestName
+            }
+
+            foreach ($name in $names)
+            {
+                $key = "$($testResult.outcome)|$name"
+                if (-not $counts.ContainsKey($key))
+                {
+                    $counts[$key] = 0
+                }
+                $counts[$key]++
+            }
+        }
+    }
+
+    return $counts
+}
+
+function Resolve-SubResultsFileName
+{
+    param(
+        $TestResult,
+        [hashtable]$SubResultsMapFromXml,
+        [string]$SubResultsDirPath,
+        [hashtable]$AdoOutcomeNameCounts = $null,
+        [hashtable]$WarnedAmbiguousKeys = $null
+    )
+
+    if (($TestResult.outcome -ne 'NotExecuted') -and ($TestResult.outcome -ne 'Failed'))
+    {
+        return $null
+    }
+
+    if ($TestResult.errorMessage -like '*.json')
+    {
+        return $TestResult.errorMessage.Trim()
+    }
+
+    if (($null -eq $SubResultsMapFromXml) -or ($SubResultsMapFromXml.Count -eq 0))
+    {
+        return $null
+    }
+
+    $candidateNames = @()
+    if (-not [string]::IsNullOrWhiteSpace($TestResult.testCaseTitle))
+    {
+        $candidateNames += $TestResult.testCaseTitle
+    }
+    if ((-not [string]::IsNullOrWhiteSpace($TestResult.automatedTestName)) -and ($TestResult.automatedTestName -ne $TestResult.testCaseTitle))
+    {
+        $candidateNames += $TestResult.automatedTestName
+    }
+
+    foreach ($candidateName in $candidateNames)
+    {
+        $key = "$($TestResult.outcome)|$candidateName"
+        if (-not $SubResultsMapFromXml.ContainsKey($key))
+        {
+            continue
+        }
+
+        $entry = $SubResultsMapFromXml[$key]
+        if ($entry.SubResultsCount -eq 0)
+        {
+            return $null
+        }
+
+        # PublishTestResults@2 drops xUnit <reason> and does not expose a per-execution key or guaranteed
+        # cross-file order, so duplicate (outcome, testName) entries cannot be correlated unambiguously.
+        $adoCount = if (($null -ne $AdoOutcomeNameCounts) -and $AdoOutcomeNameCounts.ContainsKey($key)) { $AdoOutcomeNameCounts[$key] } else { 1 }
+        if (($entry.TotalCount -gt 1) -or ($adoCount -gt 1))
+        {
+            if (($null -eq $WarnedAmbiguousKeys) -or (-not $WarnedAmbiguousKeys.ContainsKey($key)))
+            {
+                if ($null -ne $WarnedAmbiguousKeys)
+                {
+                    $WarnedAmbiguousKeys[$key] = $true
+                }
+                Write-Warning "Ambiguous xUnit XML subresults lookup for test '$candidateName' (outcome '$($TestResult.outcome)'): found $($entry.TotalCount) XML entry(s) ($($entry.SubResultsCount) with _subresults.json) and $adoCount ADO result(s). Leaving subresults unattached to avoid misattributing rerun history."
+            }
+            return $null
+        }
+
+        $fileName = $entry.SubResultsFileName
+        if ([string]::IsNullOrWhiteSpace($fileName))
+        {
+            return $null
+        }
+
+        if (-not [string]::IsNullOrWhiteSpace($SubResultsDirPath))
+        {
+            $filePath = Join-Path $SubResultsDirPath $fileName
+            if (-not (Test-Path -LiteralPath $filePath -PathType Leaf))
+            {
+                Write-Warning "Subresults file '$fileName' referenced in xUnit XML for test '$candidateName' was not found at '$filePath'; falling back to updating outcome without subresults."
+                return $null
+            }
+        }
+        return $fileName
+    }
+
+    return $null
+}
 
 
 $azureDevOpsRestApiHeaders = @{
@@ -58,12 +291,18 @@ if(!$ReadOnlyTestMode)
     Invoke-RestMethod -Uri "$($testRun.url)?api-version=5.0" -Method Patch -Body (ConvertTo-Json @{ "state" = "InProgress" }) -Headers $azureDevOpsRestApiHeaders -ContentType "application/json" | Out-Null
 }
 
-# Azure DevOps Rest API returns at most 1000 results at a time. We process the results in pages of 1000.
+# PublishTestResults@2 drops xUnit <reason> for skipped (NotExecuted) tests, leaving errorMessage empty.
+# Build a fallback lookup from the published xUnit XML files so retried tests still attach their _subresults.json.
+$subResultsMapFromXml = Get-SubResultsFileMapFromXUnitDir -TestResultsDirPath $TestResultsDirPath
+
+# Azure DevOps Rest API returns at most 1000 results at a time. We retrieve all pages first so duplicate
+# (outcome, testName) counts are accurate across page boundaries before resolving xUnit XML subresults.
 $totalTests = $testrun.totalTests
 $sizeOfPage = 1000
 $pagesOfTests = [int][Math]::Ceiling($totalTests / $sizeOfPage)
 
 $totalTestsSeen = 0
+$pagedResults = @()
 For ($page=0; $page -lt $pagesOfTests; $page++) 
 {
     $numItemsToSkip = $page * $sizeOfPage
@@ -73,18 +312,22 @@ For ($page=0; $page -lt $pagesOfTests; $page++)
     $testResults = Invoke-RestMethod -Uri $testRunResultsUri -Method Get -Headers $azureDevOpsRestApiHeaders
 
     $totalTestsSeen += $testResults.count
-    
-    foreach ($testResult in $testResults.value)
+    $pagedResults += [pscustomobject]@{
+        Uri = $testRunResultsUri
+        Results = @(if ($null -ne $testResults.value) { $testResults.value })
+    }
+}
+
+$adoOutcomeNameCounts = Get-AdoOutcomeNameCounts -PagedResults $pagedResults
+$warnedAmbiguousKeys = @{}
+
+foreach ($pageData in $pagedResults)
+{
+    $testRunResultsUri = $pageData.Uri
+    foreach ($testResult in $pageData.Results)
     {
-        $testNeedsSubResultProcessing = $false
-        if ($testResult.outcome -eq "NotExecuted")
-        {
-            $testNeedsSubResultProcessing = $testResult.errorMessage -like "*.json"
-        }
-        elseif($testResult.outcome -eq "Failed")
-        {
-            $testNeedsSubResultProcessing = $testResult.errorMessage -like "*.json"
-        }
+        $subresultsFileName = Resolve-SubResultsFileName -TestResult $testResult -SubResultsMapFromXml $subResultsMapFromXml -SubResultsDirPath $SubResultsDirPath -AdoOutcomeNameCounts $adoOutcomeNameCounts -WarnedAmbiguousKeys $warnedAmbiguousKeys
+        $testNeedsSubResultProcessing = -not [string]::IsNullOrWhiteSpace($subresultsFileName)
 
         if ($testNeedsSubResultProcessing)
         {
@@ -98,9 +341,8 @@ For ($page=0; $page -lt $pagesOfTests; $page++)
                 exit 1
             }
 
-            $subresultsFileName = $testResult.errorMessage
             $subResultFilePath = Join-Path $SubResultsDirPath $subresultsFileName
-            $subResultsJson = Get-Content $subResultFilePath
+            $subResultsJson = Get-Content -LiteralPath $subResultFilePath -Raw
 
             $rerunResults = ConvertFrom-Json $subResultsJson
             
@@ -109,8 +351,10 @@ For ($page=0; $page -lt $pagesOfTests; $page++)
             $attemptCount = 0
             $passCount = 0
             $totalDuration = 0
+            $errors = @(if ($null -ne $rerunResults.errors) { $rerunResults.errors })
+            $rerunItems = @(if ($null -ne $rerunResults.results) { $rerunResults.results })
             
-            foreach ($rerun in $rerunResults.results)
+            foreach ($rerun in $rerunItems)
             {
                 $rerunData = @{
                     "displayName" = "Attempt #$($attemptCount + 1) - $($testResult.testCaseTitle)";
@@ -132,7 +376,11 @@ For ($page=0; $page -lt $pagesOfTests; $page++)
                 
                 if ($rerun.outcome -ne "Passed")
                 {
-                    $fullErrorMessage = "$($rerunResults.errors[$rerun.errorIndex - 1])"
+                    $fullErrorMessage = ""
+                    if (($rerun.errorIndex -gt 0) -and ($rerun.errorIndex -le $errors.Count))
+                    {
+                        $fullErrorMessage = "$($errors[$rerun.errorIndex - 1])"
+                    }
 
                     $rerunData["errorMessage"] = $fullErrorMessage
                 }
