@@ -1644,10 +1644,15 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass SymbolIcon
         : Microsoft.UI.Xaml.Controls.IconElement
     {
-        [method_name("CreateInstance")] SymbolIcon();
-        [method_name("CreateInstanceWithSymbol")] SymbolIcon(Microsoft.UI.Xaml.Controls.Symbol symbol);
         Microsoft.UI.Xaml.Controls.Symbol Symbol;
         static Microsoft.UI.Xaml.DependencyProperty SymbolProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.ISymbolIconFactory2")]
+        {
+            [method_name("CreateInstance")] SymbolIcon();
+            [method_name("CreateInstanceWithSymbol")] SymbolIcon(Microsoft.UI.Xaml.Controls.Symbol symbol);
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

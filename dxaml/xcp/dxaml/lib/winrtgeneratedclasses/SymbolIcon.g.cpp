@@ -55,15 +55,15 @@ IFACEMETHODIMP DirectUI::SymbolIconGenerated::put_Symbol(ABI::Microsoft::UI::Xam
 
 // Methods.
 
-HRESULT DirectUI::SymbolIconFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
+HRESULT DirectUI::SymbolIconFactoryGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISymbolIconFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ISymbolIconFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISymbolIconStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISymbolIconStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ISymbolIconStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISymbolIconFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ISymbolIconFactory2*>(this);
     }
     else
     {
@@ -76,7 +76,7 @@ HRESULT DirectUI::SymbolIconFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 
 
 // Factory methods.
-IFACEMETHODIMP DirectUI::SymbolIconFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISymbolIcon** ppInstance)
+IFACEMETHODIMP DirectUI::SymbolIconFactoryGenerated::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISymbolIcon** ppInstance)
 {
 
 #if DBG
@@ -99,7 +99,7 @@ IFACEMETHODIMP DirectUI::SymbolIconFactory::CreateInstance(_In_opt_ IInspectable
     IFC_RETURN(hr);
     return S_OK;
 }
-IFACEMETHODIMP DirectUI::SymbolIconFactory::CreateInstanceWithSymbol(ABI::Microsoft::UI::Xaml::Controls::Symbol symbol, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISymbolIcon** ppInstance)
+IFACEMETHODIMP DirectUI::SymbolIconFactoryGenerated::CreateInstanceWithSymbol(ABI::Microsoft::UI::Xaml::Controls::Symbol symbol, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISymbolIcon** ppInstance)
 {
     HRESULT hr = S_OK;
     
@@ -110,7 +110,7 @@ Cleanup:
 }
 
 // Dependency properties.
-IFACEMETHODIMP DirectUI::SymbolIconFactory::get_SymbolProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+IFACEMETHODIMP DirectUI::SymbolIconFactoryGenerated::get_SymbolProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SymbolIcon_Symbol, ppValue));
 }
