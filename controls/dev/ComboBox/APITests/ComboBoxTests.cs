@@ -6,13 +6,16 @@ using MUXControlsTestApp.Utilities;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using MUXControlsTestApp;
 
@@ -1009,6 +1012,454 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(ComboBoxPageOption.Third, (ComboBoxPageOption)comboBox.SelectedItem);
                 Verify.AreEqual(2, comboBox.SelectedIndex);
             });
+        }
+
+        private class GroupedItemGroup : ObservableCollection<string>
+        {
+            public string Key { get; set; }
+
+            public GroupedItemGroup(string key, IEnumerable<string> items) : base(items)
+            {
+                Key = key;
+            }
+        }
+
+        private partial class AlternatingGroupHeaderTemplateSelector : DataTemplateSelector
+        {
+            public DataTemplate PrimaryTemplate { get; set; }
+            public DataTemplate SecondaryTemplate { get; set; }
+
+            protected override DataTemplate SelectTemplateCore(object item)
+            {
+                return SelectTemplateCore(item, null);
+            }
+
+            protected override DataTemplate SelectTemplateCore(object item, DependencyObject container)
+            {
+                if (item is GroupedItemGroup group && group.Key == "Vegetables")
+                {
+                    return SecondaryTemplate;
+                }
+                return PrimaryTemplate;
+            }
+        }
+
+        private partial class CustomComboBoxGroupStyleSelector : GroupStyleSelector
+        {
+            public GroupStyle PrimaryStyle { get; set; }
+            public GroupStyle SecondaryStyle { get; set; }
+
+            protected override GroupStyle SelectGroupStyleCore(object group, uint level)
+            {
+                if (group is ICollectionViewGroup cvg && cvg.Group is GroupedItemGroup g && g.Key == "Vegetables")
+                {
+                    return SecondaryStyle;
+                }
+                return PrimaryStyle;
+            }
+        }
+
+        private static CollectionViewSource CreateGroupedSource(bool includeEmptyGroup = false)
+        {
+            var groups = new ObservableCollection<GroupedItemGroup>
+            {
+                new GroupedItemGroup("Fruits", new[] { "Apple", "Banana" }),
+                new GroupedItemGroup("Vegetables", new[] { "Carrot", "Broccoli" }),
+            };
+            if (includeEmptyGroup)
+            {
+                groups.Add(new GroupedItemGroup("EmptyGroup", Array.Empty<string>()));
+            }
+            groups.Add(new GroupedItemGroup("Grains", new[] { "Rice", "Oats" }));
+
+            return new CollectionViewSource
+            {
+                Source = groups,
+                IsSourceGrouped = true,
+            };
+        }
+
+        private static DataTemplate CreateHeaderTemplate(string prefix = "")
+        {
+            string textBinding = string.IsNullOrEmpty(prefix)
+                ? "<TextBlock Text='{Binding Key}'/>"
+                : $"<StackPanel Orientation='Horizontal'><TextBlock Text='{prefix}'/><TextBlock Text='{{Binding Key}}'/></StackPanel>";
+            return (DataTemplate)XamlReader.Load(
+                $"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>{textBinding}</DataTemplate>");
+        }
+
+        // Scenario: Bind a grouped CollectionViewSource to a default ComboBox with GroupStyle.HeaderTemplate.
+        // Expected: Faceplate works before opening; opening renders ItemsStackPanel with 3 non-tab-stop group headers
+        //   and 6 ComboBoxItems; selecting across groups updates SelectedIndex, SelectedItem, and SelectionBoxItem.
+        [TestMethod]
+        public void VerifyGroupedComboBoxRendersGroupHeadersAndSelection()
+        {
+            ComboBox comboBox = null;
+            CollectionViewSource cvs = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                cvs = CreateGroupedSource();
+                comboBox = new ComboBox
+                {
+                    Width = 260,
+                    ItemsSource = cvs.View,
+                };
+                comboBox.GroupStyle.Add(new GroupStyle
+                {
+                    HeaderTemplate = CreateHeaderTemplate(),
+                });
+
+                Content = comboBox;
+                Content.UpdateLayout();
+
+                // Verify selection and faceplate work before the dropdown has ever been opened.
+                comboBox.SelectedIndex = 2;
+                Content.UpdateLayout();
+                Verify.AreEqual(2, comboBox.SelectedIndex);
+                Verify.AreEqual("Carrot", comboBox.SelectedItem);
+                Verify.AreEqual("Carrot", comboBox.SelectionBoxItem);
+
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(comboBox.IsGrouping, "Expected ComboBox.IsGrouping to be true for grouped CollectionViewSource.");
+                Verify.IsNotNull(comboBox.ItemsPanelRoot, "Expected ItemsPanelRoot to be realized.");
+                Verify.IsTrue(comboBox.ItemsPanelRoot is ItemsStackPanel,
+                    $"Expected ItemsStackPanel for grouped ComboBox, got {comboBox.ItemsPanelRoot.GetType().Name}.");
+
+                var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(comboBox.XamlRoot).Last();
+                var panel = comboBox.ItemsPanelRoot;
+                var comboBoxItems = TestUtilities.FindDescendents<ComboBoxItem>(panel).ToList();
+                Verify.AreEqual(6, comboBoxItems.Count, "Expected 6 ComboBoxItem containers.");
+
+                // Group headers are ContentControls directly inside ItemsStackPanel (not ComboBoxItem).
+                var headers = panel.Children
+                    .OfType<ContentControl>()
+                    .Where(c => !(c is ComboBoxItem))
+                    .ToList();
+                Verify.AreEqual(3, headers.Count, "Expected 3 group header containers.");
+
+                foreach (var header in headers)
+                {
+                    Verify.IsFalse(header.IsTabStop, "Group headers must not be tab stops.");
+                    Verify.AreEqual(new Thickness(16, 8, 16, 4), header.Padding, "DefaultComboBoxGroupHeaderStyle should be applied.");
+                }
+
+                var headerTexts = headers
+                    .SelectMany(h => TestUtilities.FindDescendents<TextBlock>(h))
+                    .Select(tb => tb.Text)
+                    .ToList();
+                Verify.IsTrue(headerTexts.Contains("Fruits"), "Expected Fruits group header.");
+                Verify.IsTrue(headerTexts.Contains("Vegetables"), "Expected Vegetables group header.");
+                Verify.IsTrue(headerTexts.Contains("Grains"), "Expected Grains group header.");
+
+                // Select an item in the last group and close.
+                comboBox.SelectedIndex = 5;
+                comboBox.IsDropDownOpen = false;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(5, comboBox.SelectedIndex);
+                Verify.AreEqual("Oats", comboBox.SelectedItem);
+                Verify.AreEqual("Oats", comboBox.SelectionBoxItem);
+            });
+        }
+
+        // Scenario: Exercise GroupStyle.HeaderTemplateSelector, HeaderContainerStyle, HidesIfEmpty,
+        //   GroupStyleSelector, and default styling when GroupStyle has no custom HeaderTemplate.
+        // Expected: Custom templates/styles apply, empty groups are hidden when HidesIfEmpty=true and appear when populated,
+        //   and empty GroupStyle still renders non-tab-stop headers.
+        [TestMethod]
+        public void VerifyGroupedComboBoxGroupStyleFeatures()
+        {
+            ComboBox comboBox = null;
+            CollectionViewSource cvs = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                cvs = CreateGroupedSource(includeEmptyGroup: true);
+
+                var customHeaderStyle = (Style)XamlReader.Load(
+                    "<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='ContentControl'>" +
+                    "<Setter Property='IsTabStop' Value='False'/>" +
+                    "<Setter Property='Padding' Value='16,10,16,6'/>" +
+                    "</Style>");
+
+                var selector = new AlternatingGroupHeaderTemplateSelector
+                {
+                    PrimaryTemplate = CreateHeaderTemplate("P:"),
+                    SecondaryTemplate = CreateHeaderTemplate("S:"),
+                };
+
+                comboBox = new ComboBox
+                {
+                    Width = 260,
+                    ItemsSource = cvs.View,
+                };
+                comboBox.GroupStyle.Add(new GroupStyle
+                {
+                    HeaderTemplateSelector = selector,
+                    HeaderContainerStyle = customHeaderStyle,
+                    HidesIfEmpty = true,
+                });
+
+                Content = comboBox;
+                Content.UpdateLayout();
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(comboBox.IsGrouping);
+                var headers = comboBox.ItemsPanelRoot.Children
+                    .OfType<ContentControl>()
+                    .Where(c => !(c is ComboBoxItem) && c.Visibility == Visibility.Visible)
+                    .ToList();
+                Verify.AreEqual(3, headers.Count, "EmptyGroup should be hidden when HidesIfEmpty is true.");
+
+                foreach (var header in headers)
+                {
+                    Verify.AreEqual(new Thickness(16, 10, 16, 6), header.Padding, "HeaderContainerStyle should be applied.");
+                }
+
+                var headerTextJoined = string.Join("|", headers.Select(h =>
+                    string.Concat(TestUtilities.FindDescendents<TextBlock>(h).Select(tb => tb.Text))));
+                Verify.IsTrue(headerTextJoined.Contains("P:Fruits"), $"Expected P:Fruits in '{headerTextJoined}'.");
+                Verify.IsTrue(headerTextJoined.Contains("S:Vegetables"), $"Expected S:Vegetables in '{headerTextJoined}'.");
+                Verify.IsFalse(headerTextJoined.Contains("EmptyGroup"), $"Did not expect EmptyGroup in '{headerTextJoined}'.");
+
+                // Test GroupStyleSelector as well.
+                comboBox.IsDropDownOpen = false;
+                comboBox.GroupStyle.Clear();
+                comboBox.GroupStyleSelector = new CustomComboBoxGroupStyleSelector
+                {
+                    PrimaryStyle = new GroupStyle { HeaderTemplate = CreateHeaderTemplate("GS1:"), HidesIfEmpty = true },
+                    SecondaryStyle = new GroupStyle { HeaderTemplate = CreateHeaderTemplate("GS2:"), HidesIfEmpty = true },
+                };
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(comboBox.IsGrouping, "Expected IsGrouping == true when using GroupStyleSelector.");
+                var headers = comboBox.ItemsPanelRoot.Children
+                    .OfType<ContentControl>()
+                    .Where(c => !(c is ComboBoxItem) && c.Visibility == Visibility.Visible)
+                    .ToList();
+                var headerTextJoined = string.Join("|", headers.Select(h =>
+                    string.Concat(TestUtilities.FindDescendents<TextBlock>(h).Select(tb => tb.Text))));
+                Verify.IsTrue(headerTextJoined.Contains("GS1:Fruits"), $"Expected GS1:Fruits in '{headerTextJoined}'.");
+                Verify.IsTrue(headerTextJoined.Contains("GS2:Vegetables"), $"Expected GS2:Vegetables in '{headerTextJoined}'.");
+
+                comboBox.IsDropDownOpen = false;
+            });
+            IdleSynchronizer.Wait();
+        }
+
+        // Scenario: Verify editable grouped ComboBox and non-selectable group headers across group boundaries.
+        // Expected: Editable ComboBox opens grouped dropdown, displays headers, and updates Text/SelectedItem cleanly.
+        [TestMethod]
+        public void VerifyGroupedComboBoxEditableAndNonSelectableHeaders()
+        {
+            ComboBox comboBox = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var cvs = CreateGroupedSource();
+                comboBox = new ComboBox
+                {
+                    Width = 260,
+                    IsEditable = true,
+                    ItemsSource = cvs.View,
+                };
+                comboBox.GroupStyle.Add(new GroupStyle
+                {
+                    HeaderTemplate = CreateHeaderTemplate(),
+                });
+
+                Content = comboBox;
+                Content.UpdateLayout();
+                comboBox.SelectedIndex = 3; // Broccoli
+                Content.UpdateLayout();
+                Verify.AreEqual("Broccoli", comboBox.Text);
+
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(comboBox.IsGrouping);
+                Verify.IsTrue(comboBox.ItemsPanelRoot is ItemsStackPanel);
+
+                var headers = comboBox.ItemsPanelRoot.Children
+                    .OfType<ContentControl>()
+                    .Where(c => !(c is ComboBoxItem))
+                    .ToList();
+                Verify.AreEqual(3, headers.Count);
+                foreach (var header in headers)
+                {
+                    Verify.IsFalse(header is SelectorItem, "Group header must not be a SelectorItem.");
+                    Verify.IsFalse(header.IsTabStop, "Group header must not be a tab stop.");
+                }
+
+                comboBox.SelectedIndex = 0; // Apple
+                comboBox.IsDropDownOpen = false;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("Apple", comboBox.SelectedItem);
+                Verify.AreEqual("Apple", comboBox.Text);
+            });
+        }
+
+        // Scenario: Switch dynamically between flat ItemsSource (CarouselPanel) and grouped CollectionViewSource (ItemsStackPanel),
+        //   and mutate items/groups dynamically while grouped.
+        // Expected: Non-grouped ComboBox uses CarouselPanel; switching to grouped switches to ItemsStackPanel with headers;
+        //   mutating groups updates items; switching back to flat reverts to CarouselPanel with IsGrouping == false.
+        [TestMethod]
+        public void VerifyGroupedComboBoxDynamicSourceAndGroupingSwitch()
+        {
+            ComboBox comboBox = null;
+            ObservableCollection<GroupedItemGroup> groups = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                comboBox = new ComboBox
+                {
+                    Width = 260,
+                    ItemsSource = new[] { "One", "Two", "Three" },
+                };
+                Content = comboBox;
+                Content.UpdateLayout();
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(comboBox.IsGrouping);
+                Verify.IsTrue(comboBox.ItemsPanelRoot is CarouselPanel,
+                    $"Non-grouped ComboBox should preserve CarouselPanel, got {comboBox.ItemsPanelRoot?.GetType().Name}.");
+                comboBox.IsDropDownOpen = false;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var cvs = CreateGroupedSource();
+                groups = (ObservableCollection<GroupedItemGroup>)cvs.Source;
+                comboBox.GroupStyle.Add(new GroupStyle { HeaderTemplate = CreateHeaderTemplate() });
+                comboBox.ItemsSource = cvs.View;
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(comboBox.IsGrouping);
+                Verify.IsTrue(comboBox.ItemsPanelRoot is ItemsStackPanel,
+                    $"Grouped ComboBox should switch to ItemsStackPanel, got {comboBox.ItemsPanelRoot?.GetType().Name}.");
+
+                // Dynamically add an item to the first group and add a new group.
+                groups[0].Add("Cherry");
+                groups.Add(new GroupedItemGroup("Dairy", new[] { "Milk" }));
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(8, comboBox.Items.Count);
+                var headers = comboBox.ItemsPanelRoot.Children
+                    .OfType<ContentControl>()
+                    .Where(c => !(c is ComboBoxItem))
+                    .ToList();
+                Verify.AreEqual(4, headers.Count, "Expected 4 group headers after adding Dairy group.");
+
+                // Switch back to ungrouped flat source.
+                comboBox.IsDropDownOpen = false;
+                comboBox.ItemsSource = new[] { "Alpha", "Beta" };
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(comboBox.IsGrouping);
+                Verify.IsTrue(comboBox.ItemsPanelRoot is CarouselPanel,
+                    $"Reverting to flat source should restore CarouselPanel, got {comboBox.ItemsPanelRoot?.GetType().Name}.");
+                comboBox.IsDropDownOpen = false;
+            });
+            IdleSynchronizer.Wait();
+        }
+
+        // Scenario: Grouped ComboBox with many groups/items exceeding MaxDropDownHeight, plus UIA children check.
+        // Expected: Popup height respects MaxDropDownHeight, ScrollViewer is scrollable, and UIA peer exposes children when open.
+        [TestMethod]
+        public void VerifyGroupedComboBoxPopupSizingAndUIA()
+        {
+            ComboBox comboBox = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var groups = new ObservableCollection<GroupedItemGroup>();
+                for (int g = 0; g < 8; g++)
+                {
+                    var items = Enumerable.Range(0, 5).Select(i => $"Group {g} Item {i}");
+                    groups.Add(new GroupedItemGroup($"Category {g}", items));
+                }
+
+                var cvs = new CollectionViewSource
+                {
+                    Source = groups,
+                    IsSourceGrouped = true,
+                };
+
+                comboBox = new ComboBox
+                {
+                    Width = 260,
+                    MaxDropDownHeight = 200,
+                    ItemsSource = cvs.View,
+                };
+                comboBox.GroupStyle.Add(new GroupStyle { HeaderTemplate = CreateHeaderTemplate() });
+
+                Content = comboBox;
+                Content.UpdateLayout();
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(comboBox.IsGrouping);
+                var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(comboBox.XamlRoot).Last();
+                var popupBorder = TestUtilities.FindDescendents<Border>(popup).Single(e => e.Name == "PopupBorder");
+                var scrollViewer = TestUtilities.FindDescendents<ScrollViewer>(popup).Single(e => e.Name == "ScrollViewer");
+
+                Verify.IsTrue(popupBorder.ActualHeight <= 210.0,
+                    $"Expected popup height to respect MaxDropDownHeight (200), got {popupBorder.ActualHeight}.");
+                Verify.IsTrue(scrollViewer.ScrollableHeight > 0.0,
+                    $"Expected ScrollViewer.ScrollableHeight > 0 for large grouped list, got {scrollViewer.ScrollableHeight}.");
+
+                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(comboBox);
+                Verify.IsNotNull(peer);
+                var children = peer.GetChildren();
+                Verify.IsNotNull(children);
+                Verify.IsTrue(children.Count > 0, "Expected ComboBoxAutomationPeer to expose children when grouped dropdown is open.");
+
+                comboBox.IsDropDownOpen = false;
+            });
+            IdleSynchronizer.Wait();
         }
 
         private ComboBox SetupComboBox(bool useContent = true)

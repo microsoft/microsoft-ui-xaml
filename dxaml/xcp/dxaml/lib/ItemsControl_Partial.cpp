@@ -261,6 +261,8 @@ _Check_return_
     IFC_RETURN(spItems.Cast<ItemCollection>()->UpdateItemsSourceList(spSource.Get()));
 
     IFC_RETURN(AttachCollectionViewGroupingHandler(pNewValue));
+    bool panelChanged = false;
+    IFC_RETURN(OnGroupingStateChanged(&panelChanged));
     return S_OK;
 }
 
@@ -328,6 +330,8 @@ _Check_return_ HRESULT ItemsControl::OnCollectionViewPropertyChanged(_In_ xaml_d
             }
         }
         IFC_RETURN(ClearContainers(/*bHostIsReplaced*/ FALSE));
+        bool panelChanged = false;
+        IFC_RETURN(OnGroupingStateChanged(&panelChanged));
     }
     return S_OK;
 }
@@ -1327,7 +1331,13 @@ _Check_return_ HRESULT ItemsControl::OnGroupStyleSelectorChangedImpl(
     _In_ IGroupStyleSelector* oldGroupStyleSelector,
     _In_ IGroupStyleSelector* newGroupStyleSelector)
 {
-    RRETURN(RefreshContainers());
+    bool panelChanged = false;
+    IFC_RETURN(OnGroupingStateChanged(&panelChanged));
+    if (!panelChanged)
+    {
+        IFC_RETURN(RefreshContainers());
+    }
+    return S_OK;
 }
 
 _Check_return_
@@ -1427,7 +1437,13 @@ _Check_return_
     _In_ wfc::IObservableVector<xaml_controls::GroupStyle*>* pSender,
     _In_ wfc::IVectorChangedEventArgs* e)
 {
-    RRETURN(RefreshContainers());
+    bool panelChanged = false;
+    IFC_RETURN(OnGroupingStateChanged(&panelChanged));
+    if (!panelChanged)
+    {
+        IFC_RETURN(RefreshContainers());
+    }
+    return S_OK;
 }
 
 _Check_return_

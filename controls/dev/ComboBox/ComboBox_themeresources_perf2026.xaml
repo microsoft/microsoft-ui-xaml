@@ -104,6 +104,8 @@
       <StaticResource x:Key="ComboBoxFocusedDropDownBackgroundPointerPressed" ResourceKey="ControlAltFillColorQuarternaryBrush" />
       <StaticResource x:Key="ComboBoxEditableDropDownGlyphForeground" ResourceKey="TextFillColorSecondaryBrush" />
       <StaticResource x:Key="ComboBoxItemPillFillBrush" ResourceKey="AccentFillColorDefaultBrush" />
+      <StaticResource x:Key="ComboBoxGroupHeaderForeground" ResourceKey="TextFillColorSecondaryBrush" />
+      <StaticResource x:Key="ComboBoxGroupHeaderBackground" ResourceKey="SubtleFillColorTransparentBrush" />
       <Thickness x:Key="ComboBoxDropdownBorderPadding">0</Thickness>
     </ResourceDictionary>
     <ResourceDictionary x:Key="HighContrast">
@@ -209,6 +211,8 @@
       <StaticResource x:Key="ComboBoxFocusedDropDownBackgroundPointerPressed" ResourceKey="SystemControlBackgroundListMediumBrush" />
       <StaticResource x:Key="ComboBoxEditableDropDownGlyphForeground" ResourceKey="SystemControlForegroundBaseMediumHighBrush" />
       <StaticResource x:Key="ComboBoxItemPillFillBrush" ResourceKey="SystemControlHighlightListAccentLowBrush" />
+      <StaticResource x:Key="ComboBoxGroupHeaderForeground" ResourceKey="SystemControlForegroundBaseMediumHighBrush" />
+      <StaticResource x:Key="ComboBoxGroupHeaderBackground" ResourceKey="SystemControlTransparentBrush" />
       <Thickness x:Key="ComboBoxDropdownBorderPadding">0</Thickness>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Light">
@@ -314,6 +318,8 @@
       <StaticResource x:Key="ComboBoxFocusedDropDownBackgroundPointerPressed" ResourceKey="ControlAltFillColorQuarternaryBrush" />
       <StaticResource x:Key="ComboBoxEditableDropDownGlyphForeground" ResourceKey="TextFillColorSecondaryBrush" />
       <StaticResource x:Key="ComboBoxItemPillFillBrush" ResourceKey="AccentFillColorDefaultBrush" />
+      <StaticResource x:Key="ComboBoxGroupHeaderForeground" ResourceKey="TextFillColorSecondaryBrush" />
+      <StaticResource x:Key="ComboBoxGroupHeaderBackground" ResourceKey="SubtleFillColorTransparentBrush" />
       <Thickness x:Key="ComboBoxDropdownBorderPadding">0</Thickness>
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
@@ -346,6 +352,31 @@
   <CornerRadius x:Key="ComboBoxItemPillCornerRadius">1.5</CornerRadius>
   <FontWeight x:Key="ComboBoxHeaderThemeFontWeight">Normal</FontWeight>
   <FontWeight x:Key="ComboBoxPlaceholderTextThemeFontWeight">SemiLight</FontWeight>
+  <Thickness x:Key="ComboBoxGroupHeaderPadding">16,8,16,4</Thickness>
+  <x:Double x:Key="ComboBoxGroupHeaderFontSize">12</x:Double>
+  <FontWeight x:Key="ComboBoxGroupHeaderFontWeight">SemiBold</FontWeight>
+  <ItemsPanelTemplate x:Key="ComboBoxGroupedItemsPanelTemplate">
+    <ItemsStackPanel AreStickyGroupHeadersEnabled="False" />
+  </ItemsPanelTemplate>
+  <Style x:Key="DefaultComboBoxGroupHeaderStyle" TargetType="ContentControl">
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{ThemeResource ComboBoxGroupHeaderForeground}" />
+    <Setter Property="Background" Value="{ThemeResource ComboBoxGroupHeaderBackground}" />
+    <Setter Property="Padding" Value="{ThemeResource ComboBoxGroupHeaderPadding}" />
+    <Setter Property="FontSize" Value="{ThemeResource ComboBoxGroupHeaderFontSize}" />
+    <Setter Property="FontWeight" Value="{ThemeResource ComboBoxGroupHeaderFontWeight}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ContentControl">
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}" ContentTransitions="{TemplateBinding ContentTransitions}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
   <StaticResource x:Key="ComboBoxDropDownSystemBackdrop" ResourceKey="AcrylicBackgroundFillColorDefaultBackdrop" />
   <Style x:Key="ComboBoxItemPill" TargetType="Rectangle">
     <Setter Property="HorizontalAlignment" Value="Left" />

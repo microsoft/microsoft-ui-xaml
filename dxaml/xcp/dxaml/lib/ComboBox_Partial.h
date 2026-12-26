@@ -44,6 +44,10 @@ namespace DirectUI
             _In_ xaml::IDependencyObject* pContainer,
             _Out_ BOOLEAN* pIsHost) override;
 
+        _Check_return_ IFACEMETHOD(PrepareGroupContainer)(
+            _In_ xaml::IDependencyObject* pContainer,
+            _In_ xaml_data::ICollectionViewGroup* pGroup) override;
+
         // Change to the correct visual state for the ComboBox.
         _Check_return_ HRESULT ChangeVisualState(
             // true to use transitions when updating the visual state, false
@@ -138,6 +142,11 @@ namespace DirectUI
         IFACEMETHOD(GetContainerForItemOverride)(
             _Outptr_ xaml::IDependencyObject** returnValue) override;
 
+        _Check_return_ HRESULT GetHeaderForGroupOverrideImpl(
+            _Outptr_ xaml::IDependencyObject** returnValue) override;
+
+        _Check_return_ HRESULT OnGroupingStateChanged(_Out_ bool* pPanelChanged) override;
+
         // Called whenever control gets focus.
         IFACEMETHOD(OnGotFocus)(
             _In_ xaml::IRoutedEventArgs* pArgs) override;
@@ -224,6 +233,27 @@ namespace DirectUI
             _Out_ DOUBLE& popupY,
             _Inout_ DOUBLE& popupMaxHeight,
             _Out_ DOUBLE& offset);
+
+        _Check_return_ HRESULT GetGroupedPopupLayout(
+            _In_ DOUBLE cbY,
+            _In_ DOUBLE cbHeight,
+            _In_ xaml::Thickness cbPopupContentMargin,
+            _In_ wf::Size rootWindowSize,
+            _In_ bool isEditable,
+            _Out_ DOUBLE& popupY,
+            _Inout_ DOUBLE& popupMaxHeight);
+
+        _Check_return_ HRESULT ShouldUseGroupingPanel(_Out_ bool* shouldUseGroupingPanel);
+
+        _Check_return_ HRESULT UpdateGroupingItemsPanel(_Out_opt_ bool* pPanelChanged = nullptr);
+
+        _Check_return_ HRESULT IsUsingModernPanel(_Out_ bool* isUsingModernPanel);
+
+        _Check_return_ HRESULT GetGroupedItemsPanelTemplate(_Outptr_ xaml_controls::IItemsPanelTemplate** ppTemplate);
+
+        _Check_return_ HRESULT TryLookupComboBoxResource(
+            _In_z_ const WCHAR* resourceKey,
+            _Outptr_result_maybenull_ IInspectable** ppResource);
 
         _Check_return_ HRESULT GetItemLayoutHeight(
             _In_ INT index,
@@ -526,9 +556,9 @@ namespace DirectUI
 
         bool m_IsPointerOverDropDownOverlay         : 1;
         bool m_hasArrangedOpenPopup                 : 1;
-        // bool m_unused3                           : 1;
-        // bool m_unused4                           : 1;
-        // bool m_unused5                           : 1;
+        bool m_usingDefaultGroupedItemsPanel        : 1;
+        bool m_isUpdatingGroupingItemsPanel         : 1;
+        bool m_itemsPanelDirty                      : 1;
         // bool m_unused6                           : 1;
         // bool m_unused7                           : 1;
         // bool m_unused8                           : 1;

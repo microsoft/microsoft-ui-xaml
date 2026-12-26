@@ -162,6 +162,21 @@ namespace DirectUI
             _In_opt_ CDependencyObject* pNewParentCore,
             _In_ bool isNewParentAlive) override;
 
+        _Check_return_ HRESULT TryLookup(_In_ HSTRING resourceName, _Outptr_result_maybenull_ IInspectable** ppResource)
+        {
+            IFCPTR_RETURN(ppResource);
+            *ppResource = nullptr;
+
+            ctl::ComPtr<IInspectable> boxedResourceKey;
+            IFC_RETURN(PropertyValue::CreateFromString(resourceName, &boxedResourceKey));
+            if (FAILED(LookupCore(boxedResourceKey.Get(), FALSE /* originateErrorOnLookupFailure */, ppResource)))
+            {
+                *ppResource = nullptr;
+            }
+
+            return S_OK;
+        }
+
         template<typename T>
         _Check_return_ HRESULT TryLookupBoxedValue(_In_ HSTRING resourceName, _Inout_ T* pResourceValue)
         {
