@@ -437,9 +437,9 @@ _Check_return_ HRESULT ScrollContentPresenter::LineUpImpl()
     IFC(IsScrollClient(&isScrollClient));
     if (isScrollClient)
     {
-        DOUBLE offset = 0.0;
-        IFC(get_VerticalOffset(&offset));
-        IFC(SetVerticalOffset(offset - ScrollViewerLineDelta));
+        ScrollData* pScrollData = nullptr;
+        IFC(get_ScrollData(&pScrollData));
+        IFC(SetVerticalOffset(pScrollData->get_OffsetY() - ScrollViewerLineDelta));
     }
 
 Cleanup:
@@ -462,9 +462,9 @@ _Check_return_ HRESULT ScrollContentPresenter::LineDownImpl()
     IFC(IsScrollClient(&isScrollClient));
     if (isScrollClient)
     {
-        DOUBLE offset = 0.0;
-        IFC(get_VerticalOffset(&offset));
-        IFC(SetVerticalOffset(offset + ScrollViewerLineDelta));
+        ScrollData* pScrollData = nullptr;
+        IFC(get_ScrollData(&pScrollData));
+        IFC(SetVerticalOffset(pScrollData->get_OffsetY() + ScrollViewerLineDelta));
     }
 
 Cleanup:
@@ -487,9 +487,9 @@ _Check_return_ HRESULT ScrollContentPresenter::LineLeftImpl()
     IFC(IsScrollClient(&isScrollClient));
     if (isScrollClient)
     {
-        DOUBLE offset = 0.0;
-        IFC(get_HorizontalOffset(&offset));
-        IFC(SetHorizontalOffset(offset - ScrollViewerLineDelta));
+        ScrollData* pScrollData = nullptr;
+        IFC(get_ScrollData(&pScrollData));
+        IFC(SetHorizontalOffset(pScrollData->get_OffsetX() - ScrollViewerLineDelta));
     }
 
 Cleanup:
@@ -512,9 +512,9 @@ _Check_return_ HRESULT ScrollContentPresenter::LineRightImpl()
     IFC(IsScrollClient(&isScrollClient));
     if (isScrollClient)
     {
-        DOUBLE offset = 0.0;
-        IFC(get_HorizontalOffset(&offset));
-        IFC(SetHorizontalOffset(offset + ScrollViewerLineDelta));
+        ScrollData* pScrollData = nullptr;
+        IFC(get_ScrollData(&pScrollData));
+        IFC(SetHorizontalOffset(pScrollData->get_OffsetX() + ScrollViewerLineDelta));
     }
 
 Cleanup:
@@ -537,14 +537,14 @@ _Check_return_ HRESULT ScrollContentPresenter::PageUpImpl()
     IFC(IsScrollClient(&isScrollClient));
     if (isScrollClient)
     {
-        DOUBLE offset = 0.0;
+        ScrollData* pScrollData = nullptr;
         DOUBLE viewport = 0.0;
         XSIZEF sizeHeaders = {};
-        IFC(get_VerticalOffset(&offset));
+        IFC(get_ScrollData(&pScrollData));
         IFC(get_ViewportHeight(&viewport));
         IFC(GetZoomedHeadersSize(&sizeHeaders));
         viewport = DoubleUtil::Max(ScrollViewerLineDelta, viewport - sizeHeaders.height);
-        IFC(SetVerticalOffset(offset - viewport));
+        IFC(SetVerticalOffset(pScrollData->get_OffsetY() - viewport));
     }
 
 Cleanup:
@@ -567,14 +567,14 @@ _Check_return_ HRESULT ScrollContentPresenter::PageDownImpl()
     IFC(IsScrollClient(&isScrollClient));
     if (isScrollClient)
     {
-        DOUBLE offset = 0.0;
+        ScrollData* pScrollData = nullptr;
         DOUBLE viewport = 0.0;
         XSIZEF sizeHeaders = {};
-        IFC(get_VerticalOffset(&offset));
+        IFC(get_ScrollData(&pScrollData));
         IFC(get_ViewportHeight(&viewport));
         IFC(GetZoomedHeadersSize(&sizeHeaders));
         viewport = DoubleUtil::Max(ScrollViewerLineDelta, viewport - sizeHeaders.height);
-        IFC(SetVerticalOffset(offset + viewport));
+        IFC(SetVerticalOffset(pScrollData->get_OffsetY() + viewport));
     }
 
 Cleanup:
@@ -597,14 +597,14 @@ _Check_return_ HRESULT ScrollContentPresenter::PageLeftImpl()
     IFC(IsScrollClient(&isScrollClient));
     if (isScrollClient)
     {
-        DOUBLE offset = 0.0;
+        ScrollData* pScrollData = nullptr;
         DOUBLE viewport = 0.0;
         XSIZEF sizeHeaders = {};
-        IFC(get_HorizontalOffset(&offset));
+        IFC(get_ScrollData(&pScrollData));
         IFC(get_ViewportWidth(&viewport));
         IFC(GetZoomedHeadersSize(&sizeHeaders));
         viewport = DoubleUtil::Max(ScrollViewerLineDelta, viewport - sizeHeaders.width);
-        IFC(SetHorizontalOffset(offset - viewport));
+        IFC(SetHorizontalOffset(pScrollData->get_OffsetX() - viewport));
     }
 
 Cleanup:
@@ -627,14 +627,14 @@ _Check_return_ HRESULT ScrollContentPresenter::PageRightImpl()
     IFC(IsScrollClient(&isScrollClient));
     if (isScrollClient)
     {
-        DOUBLE offset = 0.0;
+        ScrollData* pScrollData = nullptr;
         DOUBLE viewport = 0.0;
         XSIZEF sizeHeaders = {};
-        IFC(get_HorizontalOffset(&offset));
+        IFC(get_ScrollData(&pScrollData));
         IFC(get_ViewportWidth(&viewport));
         IFC(GetZoomedHeadersSize(&sizeHeaders));
         viewport = DoubleUtil::Max(ScrollViewerLineDelta, viewport - sizeHeaders.width);
-        IFC(SetHorizontalOffset(offset + viewport));
+        IFC(SetHorizontalOffset(pScrollData->get_OffsetX() + viewport));
     }
 
 Cleanup:

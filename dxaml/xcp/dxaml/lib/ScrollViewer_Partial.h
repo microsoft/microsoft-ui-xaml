@@ -831,28 +831,46 @@ namespace DirectUI
             _Outptr_result_maybenull_ IScrollInfo** value) override;
 
         // Scroll content by one page to the left.
-        _Check_return_ HRESULT PageLeft();
+        _Check_return_ HRESULT PageLeftImpl();
 
         // Scroll content by one line to the left.
-        _Check_return_ HRESULT LineLeft();
+        _Check_return_ HRESULT LineLeftImpl();
 
         // Scroll content by one line to the right.
-        _Check_return_ HRESULT LineRight();
+        _Check_return_ HRESULT LineRightImpl();
 
-        // Scroll content by one page to the right
-        _Check_return_ HRESULT PageRight();
+        // Scroll content by one page to the right.
+        _Check_return_ HRESULT PageRightImpl();
 
         // Scroll content by one page to the top.
-        _Check_return_ HRESULT PageUp();
+        _Check_return_ HRESULT PageUpImpl();
 
         // Scroll content by one line to the top.
-        _Check_return_ HRESULT LineUp();
+        _Check_return_ HRESULT LineUpImpl();
 
         // Scroll content by one line to the bottom.
-        _Check_return_ HRESULT LineDown();
+        _Check_return_ HRESULT LineDownImpl();
 
         // Scroll content by one page to the bottom.
-        _Check_return_ HRESULT PageDown();
+        _Check_return_ HRESULT PageDownImpl();
+
+        // Scroll content vertically to the top.
+        _Check_return_ HRESULT ScrollToTopImpl();
+
+        // Scroll content vertically to the bottom.
+        _Check_return_ HRESULT ScrollToBottomImpl();
+
+        // Scroll content to the top-left (beginning of both axes).
+        _Check_return_ HRESULT ScrollToHomeImpl();
+
+        // Scroll content to the bottom-left (horizontal beginning, vertical end).
+        _Check_return_ HRESULT ScrollToEndImpl();
+
+        // Scroll content horizontally to the left end.
+        _Check_return_ HRESULT ScrollToLeftEndImpl();
+
+        // Scroll content horizontally to the right end.
+        _Check_return_ HRESULT ScrollToRightEndImpl();
 
         // Scroll content to the beginning.
         _Check_return_ HRESULT PageHome();

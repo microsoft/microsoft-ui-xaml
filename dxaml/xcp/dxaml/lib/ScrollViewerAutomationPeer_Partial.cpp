@@ -132,16 +132,16 @@ _Check_return_ HRESULT ScrollViewerAutomationPeer::ScrollImpl(_In_ xaml_automati
     switch(horizontalAmount)
     {
         case xaml_automation::ScrollAmount_LargeDecrement:
-            IFC((static_cast<ScrollViewer*>(pOwner))->PageLeft());
+            IFC((static_cast<ScrollViewer*>(pOwner))->PageLeftImpl());
             break;
         case xaml_automation::ScrollAmount_SmallDecrement:
-            IFC((static_cast<ScrollViewer*>(pOwner))->LineLeft());
+            IFC((static_cast<ScrollViewer*>(pOwner))->LineLeftImpl());
             break;
         case xaml_automation::ScrollAmount_SmallIncrement:
-            IFC((static_cast<ScrollViewer*>(pOwner))->LineRight());
+            IFC((static_cast<ScrollViewer*>(pOwner))->LineRightImpl());
             break;
         case xaml_automation::ScrollAmount_LargeIncrement:
-            IFC((static_cast<ScrollViewer*>(pOwner))->PageRight());
+            IFC((static_cast<ScrollViewer*>(pOwner))->PageRightImpl());
             break;
         case xaml_automation::ScrollAmount_NoAmount:
             break;
@@ -153,16 +153,16 @@ _Check_return_ HRESULT ScrollViewerAutomationPeer::ScrollImpl(_In_ xaml_automati
     switch(verticalAmount)
     {
         case xaml_automation::ScrollAmount_LargeDecrement:
-            IFC((static_cast<ScrollViewer*>(pOwner))->PageUp());
+            IFC((static_cast<ScrollViewer*>(pOwner))->PageUpImpl());
             break;
         case xaml_automation::ScrollAmount_SmallDecrement:
-            IFC((static_cast<ScrollViewer*>(pOwner))->LineUp());
+            IFC((static_cast<ScrollViewer*>(pOwner))->LineUpImpl());
             break;
         case xaml_automation::ScrollAmount_SmallIncrement:
-            IFC((static_cast<ScrollViewer*>(pOwner))->LineDown());
+            IFC((static_cast<ScrollViewer*>(pOwner))->LineDownImpl());
             break;
         case xaml_automation::ScrollAmount_LargeIncrement:
-            IFC((static_cast<ScrollViewer*>(pOwner))->PageDown());
+            IFC((static_cast<ScrollViewer*>(pOwner))->PageDownImpl());
             break;
         case xaml_automation::ScrollAmount_NoAmount:
             break;
