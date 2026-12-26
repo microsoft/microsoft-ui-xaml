@@ -918,6 +918,7 @@ namespace Microsoft.UI.Xaml
             Double MaxWidth;
             Double MaxHeight;
             String PlacementId;
+            Boolean HasTransparentBackground;
         }
     };
 

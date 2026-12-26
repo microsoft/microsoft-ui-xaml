@@ -4514,6 +4514,7 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::Window_HasTransparentBackground,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -4996,6 +4997,7 @@ namespace Parser
         StableXbfPropertyIndex::VisualTransition_Storyboard,
         StableXbfPropertyIndex::VisualTransition_To,
         StableXbfPropertyIndex::Window_Content,
+        StableXbfPropertyIndex::Window_HasTransparentBackground,
         StableXbfPropertyIndex::Window_Height,
         StableXbfPropertyIndex::Window_MaxHeight,
         StableXbfPropertyIndex::Window_MaxWidth,

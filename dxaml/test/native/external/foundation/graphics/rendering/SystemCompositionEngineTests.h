@@ -96,6 +96,12 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Uses CompositionEngine::GetForSystemEngine to verify that the selected engine's system equivalent is Windows.UI.Composition.Compositor. Because engine selection is process-wide, this proof verifies the complete CompositionEngineType.System run.")
     END_TEST_METHOD()
 
+#ifdef MUX_PRERELEASE
+    BEGIN_TEST_METHOD(TransparentWindowShowsWindowBehind)
+        TEST_METHOD_PROPERTY(L"Description", L"Screen pixels show the window behind a transparent Window when XAML renders with the system composition engine.")
+    END_TEST_METHOD()
+#endif // MUX_PRERELEASE
+
 private:
     void LoadAndVerifyWithMockDComp(
         Platform::String^ markupFile,

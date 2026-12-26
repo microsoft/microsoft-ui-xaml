@@ -3584,6 +3584,19 @@ namespace Microsoft.UI.Xaml
             set;
         }
 
+        // Lets whatever is behind the window show through where the content is transparent, with per-pixel alpha. Can be
+        // changed at any time. The frame belongs to OverlappedPresenter: a window that keeps its border and title bar
+        // still draws them, and SetBorderAndTitleBar(false, false) leaves only the content visible.
+        // See docs\design-notes\xaml-window.md.
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DependencyPropertyModifier(Modifier.Private)]
+        public Windows.Foundation.Boolean HasTransparentBackground
+        {
+            get;
+            set;
+        }
+
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
 
         public void SetTitleBar([Optional] Microsoft.UI.Xaml.UIElement titleBar)
