@@ -37,7 +37,7 @@ void DirectUI::SymbolIcon::SetFontSize(_In_ float fontSize)
     static_cast<CSymbolIcon *>(GetHandle())->SetFontSize(fontSize);
 }
 
-_Check_return_ HRESULT SymbolIconFactory::CreateInstanceWithSymbolImpl(
+_Check_return_ HRESULT SymbolIconFactoryGenerated::CreateInstanceWithSymbolImpl(
     xaml_controls::Symbol symbol,
     _In_opt_ IInspectable* pOuter,
     _Outptr_ IInspectable** ppInner,
@@ -60,4 +60,25 @@ _Check_return_ HRESULT SymbolIconFactory::CreateInstanceWithSymbolImpl(
 
     *ppInstance = spInstance.Detach();
     return S_OK;
+}
+
+// Keep the original WinUIContract 1 factory ABI available to already compiled clients.
+HRESULT SymbolIconFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
+{
+    if (InlineIsEqualGUID(iid, __uuidof(ISymbolIconLegacyFactory)))
+    {
+        *ppObject = static_cast<ISymbolIconLegacyFactory*>(this);
+        AddRefOuter();
+        return S_OK;
+    }
+
+    return SymbolIconFactoryGenerated::QueryInterfaceImpl(iid, ppObject);
+}
+
+IFACEMETHODIMP SymbolIconFactory::CreateInstanceWithSymbol(
+    xaml_controls::Symbol symbol,
+    _Outptr_ xaml_controls::ISymbolIcon** ppInstance)
+{
+    ctl::ComPtr<IInspectable> inner;
+    return SymbolIconFactoryGenerated::CreateInstanceWithSymbol(symbol, nullptr, &inner, ppInstance);
 }
