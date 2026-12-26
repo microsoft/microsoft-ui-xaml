@@ -299,13 +299,18 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass PickerFlyout
         : Microsoft.UI.Xaml.Controls.Primitives.PickerFlyoutBase
     {
-        [method_name("CreateInstance")] PickerFlyout();
         Microsoft.UI.Xaml.UIElement Content;
         Boolean ConfirmationButtonsVisible;
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.PickerFlyout,Microsoft.UI.Xaml.Controls.PickerConfirmedEventArgs> Confirmed;
         Windows.Foundation.IAsyncOperation<Boolean> ShowAtAsync(Microsoft.UI.Xaml.FrameworkElement target);
         static Microsoft.UI.Xaml.DependencyProperty ContentProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty ConfirmationButtonsVisibleProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IPickerFlyoutFactory2")]
+        {
+            [method_name("CreateInstance")] PickerFlyout();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
