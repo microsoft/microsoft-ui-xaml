@@ -18,11 +18,11 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 
         PickerFlyout();
 
-    private:
+    protected:
         ~PickerFlyout();
 
         // PickerFlyout Impl
-        _Check_return_ HRESULT InitializeImpl() override;
+        _Check_return_ HRESULT InitializeImpl(_In_opt_ IInspectable* pOuter) override;
 
     public:
         _Check_return_ HRESULT ShowAtAsyncImpl(
