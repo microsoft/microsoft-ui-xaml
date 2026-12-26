@@ -271,7 +271,9 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
 
     [CodeGen(partial: true)]
     [Guids(ClassGuid = "bf6b7629-ce9e-436c-a3c5-7b39c238ca46")]
-    public sealed class RepeatButton
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class RepeatButton
      : Microsoft.UI.Xaml.Controls.Primitives.ButtonBase
     {
         public Windows.Foundation.Int32 Delay
@@ -286,6 +288,7 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
             set;
         }
 
+        [Version(2)]
         public RepeatButton() { }
     }
 
