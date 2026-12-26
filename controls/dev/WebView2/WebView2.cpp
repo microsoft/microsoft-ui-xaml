@@ -1938,6 +1938,15 @@ void WebView2::UpdateParentWindow(HWND newParentWindow)
         // Reparent webview host
         m_coreWebViewController.ParentWindow(windowRef);
 
+        // Reparenting puts the CoreWebView2's HWND first among the new parent's child windows, ahead of the XAML
+        // island's input site HWND. UI Automation then reports the input site (and so this WebView2 again) as the
+        // next sibling of the web content, which makes the UIA tree recurse forever. Move it to the end, where it
+        // is when the CoreWebView2 is created directly under the host window.
+        if (const HWND componentHwnd = GetComponentHwnd())
+        {
+            SetWindowPos(componentHwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        }
+
         DestroyWindow(m_tempHostHwnd);
         m_tempHostHwnd = nullptr;
     }

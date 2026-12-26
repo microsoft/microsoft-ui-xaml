@@ -195,6 +195,7 @@ namespace MUXControlsTestApp
             AccessKeyTest,
             NonAsciiUriTest,
             OffTreeWebViewInputTest,
+            OffTreeWebViewSourceTest,
             HtmlDropdownTest,
             HiddenThenVisibleTest,
             ParentHiddenThenVisibleTest,
@@ -274,6 +275,7 @@ namespace MUXControlsTestApp
             { TestList.AccessKeyTest, 5 },
             { TestList.NonAsciiUriTest, 7 },
             { TestList.OffTreeWebViewInputTest, 1 },
+            { TestList.OffTreeWebViewSourceTest, 1 },
             { TestList.HtmlDropdownTest, 5 },
             { TestList.HiddenThenVisibleTest, 1 },
             { TestList.ParentHiddenThenVisibleTest, 1 },
@@ -737,6 +739,7 @@ namespace MUXControlsTestApp
                     }
                     break;
                 case TestList.OffTreeWebViewInputTest:
+                case TestList.OffTreeWebViewSourceTest:
                     {
                         Border parentBorder = RemoveExistingWebViewControl(MyWebView2);
                         parentBorder.BorderBrush = new SolidColorBrush(Colors.Pink);
@@ -837,6 +840,13 @@ namespace MUXControlsTestApp
                 _isUserInitiated = args.IsUserInitiated;
                 _isRedirected = args.IsRedirected;
             }
+        }
+
+        // WebView2 handles its own Loaded first (that is where it moves a CoreWebView2 created off-tree to the
+        // real host window), so this handler logs after that move.
+        private void LogWhenLoaded(WebView2 webView2)
+        {
+            webView2.Loaded += (sender, args) => AppendMessage(string.Format("[{0}]: Got Loaded.", webView2.Name));
         }
 
         private void OnNavigationCompleted(WebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
@@ -2186,6 +2196,27 @@ namespace MUXControlsTestApp
 
                             // Add the webview to the tree so we can see it
                             var border = FindName("MyWebView2Border") as Border;
+                            LogWhenLoaded(webView2);
+                            border.Child = webView2;
+                        }
+                        break;
+
+                    case TestList.OffTreeWebViewSourceTest:
+                        {
+                            // Set Source before the webview is in the tree, like Source set in markup
+                            ApplicationTheme appTheme = Application.Current.RequestedTheme;
+                            Color backgroundColor = (appTheme == ApplicationTheme.Light) ? Colors.White : Colors.Black;
+                            var webView2 = new WebView2() {
+                                Name = "MyWebView2",
+                                Margin = new Thickness(8, 8, 8, 8),
+                                DefaultBackgroundColor = backgroundColor
+                            };
+                            AutomationProperties.SetName(webView2, "MyWebView2");
+                            AddWebViewEventHandlers(webView2);
+                            webView2.Source = WebView2Common.GetTestPageUri(TestPageNames[TestInfoDictionary[selectedTest]]);
+
+                            var border = FindName("MyWebView2Border") as Border;
+                            LogWhenLoaded(webView2);
                             border.Child = webView2;
                         }
                         break;
