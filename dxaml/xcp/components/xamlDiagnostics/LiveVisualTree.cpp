@@ -84,6 +84,14 @@ XamlDiagnostics::SignalMutation(
             if (parent)
             {
                 runtimeParent = GetRuntimeElement(parent.Get());
+
+                // The parent can be a root that hasn't signaled Add yet, e.g. a DesktopWindowXamlSource whose
+                // Content is set before it's connected to a window. Observe it weakly here too, or a source
+                // dropped before it connects is never destroyed and its Remove is never raised.
+                if (runtimeParent && (runtimeParent->IsWindow() || runtimeParent->IsDesktopWindowXamlSource() || runtimeParent->IsXamlIsland()))
+                {
+                    runtimeParent->TryMakeBackingReferenceWeak();
+                }
             }
             auto runtimeElement = GetRuntimeElement(pReference, runtimeParent);
             AddElementToLVT(runtimeElement, runtimeParent);
@@ -122,9 +130,14 @@ void XamlDiagnostics::AddElementToLVT(const std::shared_ptr<Diagnostics::Runtime
         }
 
         wrl::ComPtr<xaml::IDependencyObject> parentDo;
-        if (SUCCEEDED(parentElement->GetBackingObject().As(&parentDo)))
+        // Resolve once: roots are observed weakly, so the parent's backing object may already be
+        // gone, and ComPtr::As dereferences the held pointer so it must not run on an empty ComPtr.
+        if (const auto parentBackingObject = parentElement->GetBackingObject())
         {
-            AddDependencyObjectToMap(parentDo.Get());
+            if (SUCCEEDED(parentBackingObject.As(&parentDo)))
+            {
+                AddDependencyObjectToMap(parentDo.Get());
+            }
         }
     }
 
@@ -237,9 +250,14 @@ XamlDiagnostics::PopulateElementAndRelationCache(
 {
     std::queue<std::shared_ptr<RuntimeElement>> processingQueue;
     wrl::ComPtr<xaml::IDependencyObject> backingDO;
-    if (SUCCEEDED(obj->GetBackingObject().As(&backingDO)))
+    // Resolve once: roots are observed weakly, so the backing object may already be gone, and
+    // ComPtr::As dereferences the held pointer so it must not run on an empty ComPtr.
+    if (const auto backingObject = obj->GetBackingObject())
     {
-        AddDependencyObjectToMap(backingDO.Get());
+        if (SUCCEEDED(backingObject.As(&backingDO)))
+        {
+            AddDependencyObjectToMap(backingDO.Get());
+        }
     }
 
     // Set up the breadth-first processor.
@@ -372,6 +390,12 @@ XamlDiagnostics::GiveRootsToCallback(
         // Since these are the top level roots, the relation is empty.
         ParentChildRelation emptyRelation = {};
         IFC_RETURN(GiveRootToCallback(rootElement, callback.Get(), emptyRelation));
+
+        // Match the Add path.
+        if (rootElement && (rootElement->IsWindow() || rootElement->IsDesktopWindowXamlSource() || rootElement->IsXamlIsland()))
+        {
+            rootElement->TryMakeBackingReferenceWeak();
+        }
     }
 
     m_enabledThreads.emplace(GetCurrentThreadId());
@@ -383,7 +407,7 @@ void XamlDiagnostics::SignalRootMutation(_In_opt_ IInspectable* root, _In_ Visua
 {
     if (root && type == VisualMutationType::Remove)
     {
-        RemoveRootObjectFromLVT(root);
+        RemoveRootObjectFromLVT(HandleMap::GetHandle(root));
     }
     else if (type == VisualMutationType::Add)
     {
@@ -394,16 +418,37 @@ void XamlDiagnostics::SignalRootMutation(_In_opt_ IInspectable* root, _In_ Visua
             ParentChildRelation emptyRelation = {};
             VERIFYHR(GiveRootToCallback(rootElement, m_visualTreeCallback.Get(), emptyRelation));
         }
+
+        // A strong reference prevents an abandoned root's destructor from raising Remove, so observe
+        // Window, DesktopWindowXamlSource and XamlIsland roots weakly. A bare XamlIslandRoot peer
+        // (reported when an island has no owner) is none of these and stays strongly held.
+        if (rootElement && (rootElement->IsWindow() || rootElement->IsDesktopWindowXamlSource() || rootElement->IsXamlIsland()))
+        {
+            rootElement->TryMakeBackingReferenceWeak();
+        }
     }
 }
 
-void XamlDiagnostics::RemoveRootObjectFromLVT(_In_ IInspectable* root)
+void XamlDiagnostics::SignalRootRemoved(_In_ InstanceHandle rootHandle)
+{
+    if (rootHandle)
+    {
+        RemoveRootObjectFromLVT(rootHandle);
+    }
+}
+
+InstanceHandle XamlDiagnostics::GetRootHandle(_In_ IInspectable* root)
+{
+    return HandleMap::GetHandle(root);
+}
+
+void XamlDiagnostics::RemoveRootObjectFromLVT(_In_ InstanceHandle rootHandle)
 {
     ParentChildRelation relation = {};
     wil::unique_visualelement element = {};
 
     std::shared_ptr<RuntimeElement> rootElement;
-    if (TryFindElementFromHandle(HandleMap::GetHandle(root), rootElement))
+    if (TryFindElementFromHandle(rootHandle, rootElement))
     {
         element.Handle = rootElement->GetHandle();
         rootElement->Close();
@@ -420,9 +465,11 @@ void XamlDiagnostics::RemoveRootObjectFromLVT(_In_ IInspectable* root)
         // But here, the DesktopWindowXamlSource has already been disassociated from the visual tree,
         // so instead we'll retrieve the XamlRoot we previously associated with the DesktopWindowXamlSource.
         wrl::ComPtr<IVisualTreeServiceCallback3> xamlRootCallback;
-        if (m_visualTreeCallback && SUCCEEDED(m_visualTreeCallback.As(&xamlRootCallback)))
+        std::shared_ptr<RuntimeObject> xamlRootRuntimeObject;
+        // The XamlRoot is only recorded once GiveRootToCallback succeeds, which can fail part way.
+        if (m_visualTreeCallback && SUCCEEDED(m_visualTreeCallback.As(&xamlRootCallback)) &&
+            rootElement->TryGetXamlRoot(xamlRootRuntimeObject))
         {
-            auto xamlRootRuntimeObject = rootElement->GetXamlRoot();
             xamlRootCallback->OnXamlRootChange(xamlRootRuntimeObject->GetHandle(), VisualMutationType::Remove);
             xamlRootRuntimeObject->Close();
         }
@@ -459,10 +506,24 @@ XamlDiagnostics::PopulateElementInfo(
     _Inout_ VisualElement& element)
 {
     wrl_wrappers::HString typeName;
+
+    // Resolve the backing object once. GetBackingObject() hands back a ComPtr by value and, for a
+    // weakly observed root, re-resolves the weak reference each time it's called, so holding it in a
+    // local is what keeps the object alive for the rest of this method. It can also already be gone,
+    // and everything below dereferences it.
+    const auto backingObject = runtimeElement->GetBackingObject();
+    if (!backingObject)
+    {
+        // Report the handle so the caller can still correlate this element with an earlier
+        // notification, and leave the descriptive fields empty.
+        element.Handle = runtimeElement->GetHandle();
+        return;
+    }
+
     if (runtimeElement->IsWindow())
     {
         wrl::ComPtr<xaml::IWindow> currentWindow;
-        IFCFAILFAST(runtimeElement->GetBackingObject().As(&currentWindow));
+        IFCFAILFAST(backingObject.As(&currentWindow));
         wil::unique_bstr windowTitle;
         VERIFYHR(GetWindowText(currentWindow, windowTitle));
         element.Name = windowTitle.release();
@@ -473,17 +534,17 @@ XamlDiagnostics::PopulateElementInfo(
         wrl_wrappers::HString strName;
         if (runtimeElement->IsDesktopWindowXamlSource() || runtimeElement->IsXamlIsland())
         {
-            VERIFYHR(runtimeElement->GetBackingObject()->GetRuntimeClassName(typeName.GetAddressOf()));
+            VERIFYHR(backingObject->GetRuntimeClassName(typeName.GetAddressOf()));
         }
         else
         {
-            VERIFYHR(m_spDiagInterop->GetTypeNameFor(runtimeElement->GetBackingObject().Get(), typeName.GetAddressOf()));
+            VERIFYHR(m_spDiagInterop->GetTypeNameFor(backingObject.Get(), typeName.GetAddressOf()));
         }
 
-        VERIFYHR(m_spDiagInterop->GetName(runtimeElement->GetBackingObject().Get(), strName.GetAddressOf()));
+        VERIFYHR(m_spDiagInterop->GetName(backingObject.Get(), strName.GetAddressOf()));
 
         wrl::ComPtr<xaml::ISourceInfoPrivate> sourceInfo;
-        if (SUCCEEDED(runtimeElement->GetBackingObject().As(&sourceInfo)))
+        if (SUCCEEDED(backingObject.As(&sourceInfo)))
         {
             element.SrcInfo = GetSourceInfo(sourceInfo.Get()).release();
         }

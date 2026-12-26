@@ -16,10 +16,14 @@ namespace Diagnostics
     {
         auto lock = m_cacheLock.lock_shared();
         auto iter = m_weakCache.find(handle);
-        if (iter != m_weakCache.end() && !iter->second.expired())
+        if (iter != m_weakCache.end())
         {
-            object = iter->second.lock();
-            return true;
+            // lock() rather than expired(): the last owner can be released on another thread between the two.
+            if (auto found = iter->second.lock())
+            {
+                object = std::move(found);
+                return true;
+            }
         }
 
         return false;
@@ -27,15 +31,7 @@ namespace Diagnostics
 
     bool RuntimeObjectCache::TryFindInCache(_In_ IInspectable* obj, std::shared_ptr<RuntimeObject>& object)
     {
-        auto lock = m_cacheLock.lock_shared();
-        auto iter = m_weakCache.find(MakeHandle(obj));
-        if (iter != m_weakCache.end() && !iter->second.expired())
-        {
-            object = iter->second.lock();
-            return true;
-        }
-
-        return false;
+        return TryFindInCache(MakeHandle(obj), object);
     }
 
     bool RuntimeObjectCache::TryFindAssociatedApplication(DWORD threadId, std::shared_ptr<RuntimeApplication>& application)
@@ -99,7 +95,24 @@ namespace Diagnostics
     void RuntimeObjectCache::InvalidateHandle(InstanceHandle handle)
     {
         auto lock = m_cacheLock.lock_exclusive();
-        m_weakCache.erase(handle);
+
+        // Called from ~RuntimeObject, where the destroyed object's own entry has already expired. A live
+        // entry belongs to a replacement created after EvictFromCache, so leave it in place.
+        auto iter = m_weakCache.find(handle);
+        if (iter != m_weakCache.end() && iter->second.expired())
+        {
+            m_weakCache.erase(iter);
+        }
+    }
+
+    void RuntimeObjectCache::EvictFromCache(const std::shared_ptr<RuntimeObject>& object)
+    {
+        auto lock = m_cacheLock.lock_exclusive();
+        auto iter = m_weakCache.find(object->GetHandle());
+        if (iter != m_weakCache.end() && iter->second.lock() == object)
+        {
+            m_weakCache.erase(iter);
+        }
     }
 
     std::shared_ptr<RuntimeObjectCache> GetRuntimeObjectCache(bool create)

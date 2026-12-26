@@ -33,6 +33,7 @@ namespace Diagnostics
         void AddToCache(std::shared_ptr<RuntimeObject>);
         void RemoveFromCache(std::shared_ptr<RuntimeObject>);
         void InvalidateHandle(InstanceHandle handle);
+        void EvictFromCache(const std::shared_ptr<RuntimeObject>& object);
 
         wil::srwlock m_cacheLock;
         // The cache keeps parentless objects alive, once they are parented, the lifetime is managed

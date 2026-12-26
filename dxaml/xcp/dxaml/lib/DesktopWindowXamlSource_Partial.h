@@ -35,6 +35,9 @@ namespace DirectUI
         void PrepareToClose() { m_xamlIsland->PrepareToClose(); }
         _Check_return_ HRESULT UpdateContentIsland(bool initialize);
 
+        // Captures the diagnostics identity used for the Remove signal. Call only while this object
+        // (and a composing outer, if any) is alive.
+        void EnsureDiagnosticsRootHandle();
         // Called by DesktopWindowImpl before Initialize(WindowId); a WinUI Window isn't a Win32 dialog host.
         void SetIsHostedByWindow() { m_isHostedByWindow = true; }
 
@@ -103,6 +106,8 @@ namespace DirectUI
         bool m_bClosed = false;
         bool m_initializedCalled = false;
         bool m_bridgeClosed {false};
+        // Diagnostics identity, captured while the (possibly composed) object can still be queried.
+        UINT64 m_diagnosticsRootHandle = 0; // InstanceHandle
         bool m_isHostedByWindow {false};
         bool m_addedBridgeTabStop {false};
         unsigned int m_navigateFocusDepth {0};
