@@ -638,6 +638,102 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
     }
+
+    void ComboBoxAutomationIntegrationTests::VerifyAutomationNameFromHeaderElement()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        xaml_controls::ComboBox^ dataHeaderComboBox = nullptr;
+        xaml_controls::TextBlock^ label = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" >
+                        <TextBlock x:Name="label" Text="Label" />
+                        <ComboBox x:Name="comboBox" Width="350">
+                            <ComboBox.Header>
+                                <TextBlock Text="Font" />
+                            </ComboBox.Header>
+                        </ComboBox>
+                        <ComboBox x:Name="dataHeaderComboBox" Width="350">
+                            <ComboBox.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding LastName}" />
+                                </DataTemplate>
+                            </ComboBox.HeaderTemplate>
+                        </ComboBox>
+                    </StackPanel>)"));
+
+            label = safe_cast<xaml_controls::TextBlock^>(rootPanel->FindName(L"label"));
+            comboBox = safe_cast<xaml_controls::ComboBox^>(rootPanel->FindName(L"comboBox"));
+            dataHeaderComboBox = safe_cast<xaml_controls::ComboBox^>(rootPanel->FindName(L"dataHeaderComboBox"));
+            dataHeaderComboBox->Header = ref new PersonObject(L"Roger", L"Federer");
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto comboBoxAP = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(comboBox);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Font"), comboBoxAP->GetName(), L"The header is a TextBlock.");
+
+            safe_cast<xaml_controls::TextBlock^>(comboBox->Header)->Text = L"Font family";
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Font family"), comboBoxAP->GetName(), L"The text of the TextBlock changed.");
+
+            comboBox->Header = L"Color";
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Color"), comboBoxAP->GetName(), L"The header is a string.");
+
+            comboBox->Header = nullptr;
+            VERIFY_ARE_EQUAL(ref new Platform::String(L""), comboBoxAP->GetName(), L"There is no header.");
+
+            auto newHeader = ref new xaml_controls::TextBlock();
+            newHeader->Text = L"Size";
+            comboBox->Header = newHeader;
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Size"), comboBoxAP->GetName(), L"The header is another TextBlock.");
+
+            xaml_automation::AutomationProperties::SetLabeledBy(comboBox, label);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Label"), comboBoxAP->GetName(), L"A label wins over the header.");
+
+            xaml_automation::AutomationProperties::SetName(comboBox, L"App name");
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"App name"), comboBoxAP->GetName(), L"A name from the app wins over both.");
+
+            auto dataHeaderComboBoxAP = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(dataHeaderComboBox);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L""), dataHeaderComboBoxAP->GetName(), L"The string form of a data object is not a name.");
+        });
+    }
+
+    void ComboBoxAutomationIntegrationTests::VerifyEditableComboBoxAndTextBoxNamesFromHeaderElement()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            comboBox = safe_cast<xaml_controls::ComboBox^>(xaml_markup::XamlReader::Load(
+                LR"(<ComboBox xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" IsEditable="True" Width="350">
+                        <ComboBox.Header>
+                            <TextBlock Text="Font" />
+                        </ComboBox.Header>
+                    </ComboBox>)"));
+
+            TestServices::WindowHelper->WindowContent = comboBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto comboBoxAP = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(comboBox);
+            auto textBoxAP = dynamic_cast<xaml_automation_peers::TextBoxAutomationPeer^>(comboBoxAP->GetChildren()->GetAt(0));
+            VERIFY_IS_NOT_NULL(textBoxAP);
+
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Font"), textBoxAP->GetName(), L"The TextBox, which has the focus while the user types.");
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Font"), comboBoxAP->GetName(), L"The ComboBox around it.");
+        });
+    }
     
     void ComboBoxAutomationIntegrationTests::VerifySelectedUIAutomationElementNameMatchesExpectedString(Platform::String^ automationId, Platform::String^ expectedString)
     {

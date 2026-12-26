@@ -57,6 +57,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that a ComboBox with IsEditable = true has a TextBox as a child in the UIA tree.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyAutomationNameFromHeaderElement)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that the text of a header that is an element names the ComboBox, that a label or a name from the app wins, and that a data object as header gives no name.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyEditableComboBoxAndTextBoxNamesFromHeaderElement)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that the text of a header that is an element names an editable ComboBox and the TextBox inside it.")
+        END_TEST_METHOD()
+
     private:
         void VerifySelectedUIAutomationElementNameMatchesExpectedString(Platform::String^ automationId, Platform::String^ expectedString);
     };

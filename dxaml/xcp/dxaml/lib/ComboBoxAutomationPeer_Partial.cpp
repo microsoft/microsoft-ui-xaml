@@ -194,6 +194,7 @@ IFACEMETHODIMP ComboBoxAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
         ctl::ComPtr<xaml::IUIElement> spOwner;
         ctl::ComPtr<xaml_controls::IComboBox> spComboBox;
         ctl::ComPtr<IInspectable> spHeader;
+        ctl::ComPtr<xaml::IFrameworkElement> spHeaderAsFE;
 
         IFC(get_Owner(&spOwner));
         IFCPTR(spOwner.Get());
@@ -202,7 +203,16 @@ IFACEMETHODIMP ComboBoxAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 
         IFC(spComboBox.Cast<ComboBox>()->get_Header(&spHeader));
 
-        IFC(IValueBoxer::UnboxValue(spHeader.Get(), returnValue));
+        // Only strings and elements give a name. The string form of a data object is often just its class name.
+        spHeaderAsFE = spHeader.AsOrNull<xaml::IFrameworkElement>();
+        if (spHeaderAsFE)
+        {
+            IFC(spHeaderAsFE.Cast<FrameworkElement>()->GetPlainText(returnValue));
+        }
+        else
+        {
+            IFC(IValueBoxer::UnboxValue(spHeader.Get(), returnValue));
+        }
     }
 
 Cleanup:
