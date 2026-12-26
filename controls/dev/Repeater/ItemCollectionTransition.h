@@ -52,3 +52,5 @@ private:
     winrt::Rect m_newBounds{};
     tracker_ref<winrt::ItemCollectionTransitionProgress> m_progress{ this };
 };
+
+CppWinRTActivatableClassWithBasicFactory(ItemCollectionTransition)
