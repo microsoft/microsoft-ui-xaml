@@ -752,7 +752,12 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass HubSectionCollection
         :[default] Windows.Foundation.Collections.IVector<Microsoft.UI.Xaml.Controls.HubSection>
     {
-        [method_name("CreateInstance")] HubSectionCollection();
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IHubSectionCollectionFactory2")]
+        {
+            [method_name("CreateInstance")] HubSectionCollection();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

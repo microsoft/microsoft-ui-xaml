@@ -14,6 +14,13 @@
 
 #define __HubSectionCollection_GUID "3df2d721-6551-47aa-8447-43da41afa38b"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class HubSectionCollection;
@@ -70,10 +77,10 @@ namespace DirectUI
     // care.
     class __declspec(novtable) HubSectionCollectionFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IHubSectionCollectionFactory
+        , public ABI::Microsoft::UI::Xaml::Controls::IHubSectionCollectionFactory2
     {
         BEGIN_INTERFACE_MAP(HubSectionCollectionFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(HubSectionCollectionFactory, ABI::Microsoft::UI::Xaml::Controls::IHubSectionCollectionFactory)
+            INTERFACE_ENTRY(HubSectionCollectionFactory, ABI::Microsoft::UI::Xaml::Controls::IHubSectionCollectionFactory2)
         END_INTERFACE_MAP(HubSectionCollectionFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
