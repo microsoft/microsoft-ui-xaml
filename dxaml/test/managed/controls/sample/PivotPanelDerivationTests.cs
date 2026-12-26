@@ -10,7 +10,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls
     [TestClass]
     public class PivotPanelDerivationTests : XamlTestsBase
     {
-        private sealed class DerivedPivotPanel : XamlControls.PivotPanel
+        private sealed class DerivedPivotPanel : XamlControls.Primitives.PivotPanel
         {
         }
 

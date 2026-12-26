@@ -23,21 +23,21 @@ PivotPanel::~PivotPanel()
 
 _Check_return_
 HRESULT
-PivotPanel::InitializeImpl()
+PivotPanel::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     wrl::ComPtr<xaml_controls::IPanelFactory> spInnerFactory;
     wrl::ComPtr<xaml_controls::IPanel> spInnerInstance;
     wrl::ComPtr<IInspectable> spInnerInspectable;
 
-    IFC(PivotPanelGenerated::InitializeImpl());
+    IFC(PivotPanelGenerated::InitializeImpl(pOuter));
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Panel).Get(),
         &spInnerFactory));
 
     IFC(spInnerFactory->CreateInstance(
-        static_cast<IInspectable*>(static_cast<IPivotPanel*>(this)),
+        pOuter ? pOuter : static_cast<IPivotPanel*>(this),
         &spInnerInspectable,
         &spInnerInstance));
 

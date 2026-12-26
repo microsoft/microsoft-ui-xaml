@@ -22,10 +22,10 @@ public:
     _Check_return_ HRESULT SetSectionWidth(_In_ FLOAT availableWidth);
     _Check_return_ HRESULT InvalidateMeasure();
 
-private:
+protected:
     ~PivotPanel();
 
-    _Check_return_ HRESULT InitializeImpl() override;
+    _Check_return_ HRESULT InitializeImpl(_In_opt_ IInspectable* pOuter) override;
 
 public:
     // IFrameworkElementOverrides methods
@@ -60,6 +60,6 @@ private:
     wrl::WeakRef m_parentPivotWeakRef;
 };
 
-ActivatableClass(PivotPanel);
+ActivatableClassWithFactory(PivotPanel, PivotPanelFactory);
 
 } } } } } XAML_ABI_NAMESPACE_END
