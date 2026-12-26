@@ -16,6 +16,13 @@
 
 #define __Image_GUID "c4d89a08-d1fc-4c96-9e52-8033e4803cf2"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Image;
@@ -93,12 +100,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) ImageFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IImageFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IImageStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IImageFactory2
     {
         BEGIN_INTERFACE_MAP(ImageFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(ImageFactory, ABI::Microsoft::UI::Xaml::Controls::IImageFactory)
             INTERFACE_ENTRY(ImageFactory, ABI::Microsoft::UI::Xaml::Controls::IImageStatics)
+            INTERFACE_ENTRY(ImageFactory, ABI::Microsoft::UI::Xaml::Controls::IImageFactory2)
         END_INTERFACE_MAP(ImageFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:

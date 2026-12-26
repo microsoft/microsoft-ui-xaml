@@ -1512,7 +1512,6 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass Image
         : Microsoft.UI.Xaml.FrameworkElement
     {
-        [method_name("CreateInstance")] Image();
         Microsoft.UI.Xaml.Media.ImageSource Source;
         Microsoft.UI.Xaml.Media.Stretch Stretch;
         Microsoft.UI.Xaml.Thickness NineGrid;
@@ -1523,6 +1522,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty SourceProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty StretchProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty NineGridProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IImageFactory2")]
+        {
+            [method_name("CreateInstance")] Image();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
