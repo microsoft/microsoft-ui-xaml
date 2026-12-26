@@ -263,7 +263,67 @@ _Check_return_ HRESULT CTextBox::OnApplyTemplate()
     IFC_RETURN(CTextBoxBase::OnApplyTemplate());
 
     IFC_RETURN(FxCallbacks::TextBox_OnApplyTemplateHandler(this));
+    IFC_RETURN(UpdateDefaultTemplateVerticalAlignment());
 
+    return S_OK;
+}
+
+_Check_return_ HRESULT CTextBox::UpdateDefaultTemplateVerticalAlignment()
+{
+    // The stock templates opt in with this part; other templates own their alignment bindings.
+    xref_ptr<CDependencyObject> defaultRoot(GetTemplateChild(XSTRING_PTR_EPHEMERAL(L"DefaultTextBoxRoot")));
+    if (!defaultRoot)
+    {
+        return S_OK;
+    }
+
+    const auto alignmentProperty = GetPropertyByIndexInline(KnownPropertyIndex::FrameworkElement_VerticalAlignment);
+
+    // Part writes can synchronously change the alignment or replace the template.
+    for (const auto& name : { XSTRING_PTR_EPHEMERAL(L"ContentElement"), XSTRING_PTR_EPHEMERAL(L"PlaceholderTextContentPresenter") })
+    {
+        xref_ptr<CDependencyObject> part(GetTemplateChild(name));
+        if (GetTemplateChild(XSTRING_PTR_EPHEMERAL(L"DefaultTextBoxRoot")) != defaultRoot.get())
+        {
+            return S_OK;
+        }
+
+        if (part)
+        {
+            if (IsPropertyDefaultByIndex(KnownPropertyIndex::Control_VerticalContentAlignment))
+            {
+                // Leave the template part's default intact when the control's alignment is unset.
+                IFC_RETURN(part->ClearValue(alignmentProperty));
+            }
+            else
+            {
+                CValue alignment;
+                alignment.SetEnum(m_verticalContentAlignment);
+                IFC_RETURN(part->SetValue(alignmentProperty, alignment));
+            }
+
+            if (GetTemplateChild(XSTRING_PTR_EPHEMERAL(L"DefaultTextBoxRoot")) != defaultRoot.get())
+            {
+                return S_OK;
+            }
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CTextBox::OnPropertySetImpl(
+    _In_ const CDependencyProperty* pDP,
+    _In_ const CValue& oldValue,
+    _In_ const CValue& value,
+    bool propertyChangedValue)
+{
+    IFC_RETURN(CTextBoxBase::OnPropertySetImpl(pDP, oldValue, value, propertyChangedValue));
+    if (pDP->GetIndex() == KnownPropertyIndex::Control_VerticalContentAlignment)
+    {
+        // Setting or clearing Center can change the value source without changing the effective value.
+        IFC_RETURN(UpdateDefaultTemplateVerticalAlignment());
+    }
     return S_OK;
 }
 

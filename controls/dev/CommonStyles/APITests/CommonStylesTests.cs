@@ -402,6 +402,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        public void VerifyTextBoxVisualTree()
+        {
+            VisualTreeTestHelper.VerifyVisualTree(
+                xaml: XamlStringForControl("TextBox"), verificationFileNamePrefix: "TextBox");
+        }
+
         // Scenario: call ConvertBack on CornerRadiusFilterConverters (Top filter and TopLeftValue filter) with values of the
         //           types their Convert produces, then call Convert again on the same converters.
         // Expected: ConvertBack is not supported: it fails with E_NOTIMPL instead of returning a value; afterwards Convert

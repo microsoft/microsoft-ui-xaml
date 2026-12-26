@@ -79,6 +79,11 @@ protected:
 
     // CDependencyObject/CUIElement/CFrameworkElement overrides.
     _Check_return_ HRESULT ArrangeOverride(_In_ XSIZEF finalSize, _Out_ XSIZEF& newFinalSize) final;
+    _Check_return_ HRESULT OnPropertySetImpl(
+        _In_ const CDependencyProperty* pDP,
+        _In_ const CValue& oldValue,
+        _In_ const CValue& value,
+        bool propertyChangedValue) final;
     _Check_return_ HRESULT OnCharacterReceived(_In_ CEventArgs* pEventArgs) final;
 
     // TextBoxBase overrides.
@@ -125,6 +130,8 @@ private:
         );
 
     bool CanInvokeDeleteButton();
+
+    _Check_return_ HRESULT UpdateDefaultTemplateVerticalAlignment();
 
     _Check_return_ HRESULT UpdateTextProperty(_In_ const bool notifyPropertyChangeOnly, _In_ const bool fTextChanged);
 };
