@@ -5655,6 +5655,8 @@ namespace Microsoft.UI.Xaml.Controls
     [NativeName("CBorder")]
     [ContentProperty("Child")]
     [Guids(ClassGuid = "112ecdb8-acd6-4fb5-b8c8-f223d7cd94bf")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class Border
      : Microsoft.UI.Xaml.FrameworkElement
     {
@@ -5744,6 +5746,7 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
+        [Version(2)]
         public Border() { }
     }
 
