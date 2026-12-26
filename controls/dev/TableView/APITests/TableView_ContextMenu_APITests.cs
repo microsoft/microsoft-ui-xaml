@@ -16,6 +16,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -570,6 +571,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 f.Recorder.HideAll();
                 f.Recorder.Clear();
             });
+            f.Recorder.WaitForAllClosed();
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
@@ -630,182 +632,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     $"Focus must be on row 5 when the row menu opens; was {Describe(f.Recorder.Opened[0].FocusAtOpening)}.");
                 Verify.AreSame(f.P(1), f.Table.SelectedItem, "Selection must be unchanged.");
             });
-            CloseMenus(f);
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "While any cell is editing, a request on another row's cell opens no menu (neither its cell, row nor table menu).")]
-        public void CellRequestOnOtherRowSuppressedWhileEditing()
-        {
-            var f = LoadEditableFixture();
-            RequestWhileEditing(f, () => GetCellPeer(f.Table, f.P(6), NameCol).ShowContextMenu());
-            VerifyNoMenuOpened(f, "UIA on row 6 / Name while row 3 / Name is editing");
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "While any cell is editing, a row request opens no menu.")]
-        public void RowRequestSuppressedWhileEditing()
-        {
-            var f = LoadEditableFixture();
-            RequestWhileEditing(f, () => ((AutomationPeer)FrameworkElementAutomationPeer.CreatePeerForElement(RowOf(f, 6))).ShowContextMenu());
-            VerifyNoMenuOpened(f, "UIA on row 6 while row 3 / Name is editing");
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "While any cell is editing, a column header request opens no menu (neither HeaderContextFlyout nor the table menu).")]
-        public void HeaderRequestSuppressedWhileEditing()
-        {
-            var f = LoadEditableFixture();
-            RequestWhileEditing(f, () => CreateColumnHeaderPeer(f.Table, f.NameColumn).ShowContextMenu());
-            VerifyNoMenuOpened(f, "UIA on the Name header while row 3 / Name is editing");
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "While any cell is editing, a group header request opens no menu (neither its style ContextFlyout nor the table menu).")]
-        public void GroupHeaderRequestSuppressedWhileEditing()
-        {
-            var f = LoadEditableFixture(grouped: true, configure: x =>
-            {
-                var style = (Style)XamlReader.Load(
-                    "<Style " + XamlNamespaces + " TargetType='tv:TableViewGroupHeader'>" +
-                    "  <Setter Property='ContextFlyout'><Setter.Value><MenuFlyout><MenuFlyoutItem Text='Group'/></MenuFlyout></Setter.Value></Setter>" +
-                    "</Style>");
-                x.Recorder.Track("GroupHeaderMenu", SetterFlyout(style));
-                x.Table.Resources[typeof(TableViewGroupHeader)] = style;
-            });
-            RequestWhileEditing(f, () => GetGroupHeaderPeer(f.Table, 0).ShowContextMenu());
-            VerifyNoMenuOpened(f, "UIA on the first group header while row 3 / Name is editing");
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "While any cell is editing, a request on the TableView itself opens no menu.")]
-        public void TableRequestSuppressedWhileEditing()
-        {
-            var f = LoadEditableFixture();
-            RequestWhileEditing(f, () => ((AutomationPeer)FrameworkElementAutomationPeer.CreatePeerForElement(f.Table)).ShowContextMenu());
-            VerifyNoMenuOpened(f, "UIA on the TableView while row 3 / Name is editing");
-        }
-
-        [TestMethod]
-        public void NativeRowMenuSuppressedAfterVetoedCommit()
-        {
-            VerifyNativeOwnerMenuSuppressedAfterVetoedCommit(grouped: false);
-        }
-
-        [TestMethod]
-        public void NativeGroupHeaderMenuSuppressedAfterVetoedCommit()
-        {
-            VerifyNativeOwnerMenuSuppressedAfterVetoedCommit(grouped: true);
-        }
-
-        [TestMethod]
-        public void SharedRowMenuRemainsAvailableOutsideTableWhileEditing()
-        {
-            Button other = null;
-            var f = LoadEditableFixture(configure: x =>
-            {
-                other = new Button { Content = "Other owner", ContextFlyout = x.RowMenu };
-                x.Root.Child = null;
-                x.Root.Child = new StackPanel { Children = { x.Table, other } };
-            });
-            bool veto = true;
-            RunOnUIThread.Execute(() =>
-            {
-                f.Table.CellEditEnding += (s, e) => e.Cancel = veto;
-                var provider = GetCellPeer(f.Table, f.P(3), NameCol).GetPattern(PatternInterface.Value) as IValueProvider;
-                Verify.IsNotNull(provider);
-                Verify.Throws<Exception>(() => provider.SetValue("Uncommitted"));
-            });
-
-            RequestOnElement(() => other);
-
-            VerifyOpened(f, "RowMenu", () => other, expectedItem: null, "a shared flyout on an unrelated control");
-            RunOnUIThread.Execute(() =>
-            {
-                Verify.IsTrue(f.Table.IsEditing, "An unrelated menu must not discard the vetoed edit.");
-                veto = false;
-                f.Table.CancelEdit();
-            });
-            CloseMenus(f);
-        }
-
-        private void VerifyNativeOwnerMenuSuppressedAfterVetoedCommit(bool grouped)
-        {
-            var f = LoadEditableFixture(grouped: grouped);
-            bool veto = true;
-            FlyoutBase menu = null;
-            int opened = 0;
-            RunOnUIThread.Execute(() =>
-            {
-                f.Table.CellEditEnding += (s, e) => e.Cancel = veto;
-                var provider = GetCellPeer(f.Table, f.P(3), NameCol).GetPattern(PatternInterface.Value) as IValueProvider;
-                Verify.IsNotNull(provider);
-                Verify.Throws<Exception>(() => provider.SetValue("Uncommitted"));
-                Verify.IsTrue(f.Table.IsEditing, "Precondition: the vetoed commit leaves an edit open.");
-
-                FrameworkElement owner = grouped ? (FrameworkElement)GetGroupHeader(f.Table, 0) : RowOf(f, 6);
-                menu = new MenuFlyout { Items = { new MenuFlyoutItem { Text = "Native menu" } } };
-                menu.Opened += (s, e) => opened++;
-                menu.Closing += (s, e) => e.Cancel = true;
-                owner.ContextFlyout = menu;
-                Verify.IsTrue(owner.Focus(FocusState.Programmatic), "Precondition: focus leaves the editor.");
-            });
-            IdleSynchronizer.Wait();
-            RunOnUIThread.Execute(() =>
-            {
-                FrameworkElement owner = grouped ? (FrameworkElement)GetGroupHeader(f.Table, 0) : RowOf(f, 6);
-                // Bypass the custom peer's guard: keyboard requests originate directly on the owner.
-                new FrameworkElementAutomationPeer(owner).ShowContextMenu();
-            });
-            IdleSynchronizer.Wait();
-            RunOnUIThread.Execute(() =>
-            {
-                Verify.IsFalse(menu.IsOpen, "An owner-originated native request must not open a menu while editing.");
-                Verify.AreEqual(0, opened, "Suppression must cancel opening before the popup becomes visible.");
-                Verify.IsTrue(f.Table.IsEditing, "Suppressing the menu must preserve the uncommitted edit.");
-                veto = false;
-                f.Table.CancelEdit();
-            });
-            CloseMenus(f);
-        }
-
-        private ContextMenuFixture LoadEditableFixture(bool grouped = false, Action<ContextMenuFixture> configure = null) => LoadFixture(grouped: grouped, configure: x =>
-        {
-            x.Table.IsReadOnly = false;
-            ((TableViewTextColumn)x.NameColumn).Binding = new Binding { Path = new PropertyPath("Name"), Mode = BindingMode.TwoWay };
-            configure?.Invoke(x);
-        });
-
-        // Raises the request from BeginningEdit, where IsEditing is already true, so the edit does not
-        // have to be held open past the SetValue call.
-        internal static void RequestWhileEditing(ContextMenuFixture f, Action request)
-        {
-            bool? wasEditing = null;
-            RunOnUIThread.Execute(() =>
-            {
-                f.Table.BeginningEdit += (s, e) =>
-                {
-                    if (wasEditing.HasValue)
-                    {
-                        return;
-                    }
-
-                    wasEditing = f.Table.IsEditing;
-                    request();
-                };
-
-                var provider = GetCellPeer(f.Table, f.P(3), NameCol).GetPattern(PatternInterface.Value) as IValueProvider;
-                Verify.IsNotNull(provider, "Precondition: the Name cell must be editable.");
-                provider.SetValue("Edited");
-            });
-            IdleSynchronizer.Wait();
-            RunOnUIThread.Execute(() => Verify.IsTrue(wasEditing == true, "Precondition: IsEditing must be true inside BeginningEdit."));
-        }
-
-        internal static void VerifyNoMenuOpened(ContextMenuFixture f, string when)
-        {
-            RunOnUIThread.Execute(() => Verify.AreEqual(0, f.Recorder.Opened.Count,
-                $"No TableView menu may open while a cell is editing ({when}). Opened: {f.Recorder.Describe()}"));
             CloseMenus(f);
         }
 
@@ -1113,6 +939,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     // Records which tracked flyout opened, its Target, focus at Opening, and what its items see.
     internal sealed class MenuRecorder
     {
+        private const int FlyoutEventTimeoutMs = 5000;
+
         internal sealed class Entry
         {
             public string Name;
@@ -1120,10 +948,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             public DependencyObject Target;
             public DependencyObject FocusAtOpening;
             public object ItemsSee;
+            public bool HasOpened;
         }
 
         private readonly List<Entry> _opened = new List<Entry>();
         private readonly List<FlyoutBase> _tracked = new List<FlyoutBase>();
+        private readonly HashSet<FlyoutBase> _unclosed = new HashSet<FlyoutBase>();
+        private ManualResetEvent _allClosedWaiter;
+        private ManualResetEvent _openedWaiter;
 
         public IReadOnlyList<Entry> Opened => _opened;
 
@@ -1151,6 +983,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             flyout.Opening += (s, e) =>
             {
+                _unclosed.Add(flyout);
                 var root = flyout.Target?.XamlRoot;
                 _opened.Add(new Entry
                 {
@@ -1163,9 +996,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             flyout.Opened += (s, e) =>
             {
                 var entry = _opened.LastOrDefault(o => o.Flyout == flyout);
-                if (entry != null && flyout is MenuFlyout menu && menu.Items.Count > 0)
+                if (entry != null)
                 {
-                    entry.ItemsSee = menu.Items[0].DataContext;
+                    entry.HasOpened = true;
+                    if (flyout is MenuFlyout menu && menu.Items.Count > 0)
+                    {
+                        entry.ItemsSee = menu.Items[0].DataContext;
+                    }
+                    _openedWaiter?.Set();
+                }
+            };
+            flyout.Closed += (s, e) =>
+            {
+                _unclosed.Remove(flyout);
+                if (_unclosed.Count == 0)
+                {
+                    _allClosedWaiter?.Set();
                 }
             };
         }
@@ -1174,7 +1020,80 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             foreach (var flyout in _tracked.Where(fl => fl.IsOpen))
             {
+                _unclosed.Add(flyout);
                 flyout.Hide();
+            }
+        }
+
+        // FlyoutBase.Hide() closes the popup synchronously, but OnPresenterUnloaded (which raises
+        // Closed and clears FlyoutMetadata's open flyout) is delivered asynchronously via
+        // FrameworkElement.Unloaded. Waiting for Closed ensures a subsequent ShowAt on the same
+        // flyout, target, and position is not ignored while unload is still queued.
+        public void WaitForAllClosed()
+        {
+            using (var allClosed = new ManualResetEvent(false))
+            {
+                bool needWait = false;
+                RunOnUIThread.Execute(() =>
+                {
+                    if (_unclosed.Count > 0)
+                    {
+                        _allClosedWaiter = allClosed;
+                        needWait = true;
+                    }
+                });
+
+                if (needWait)
+                {
+                    try
+                    {
+                        Verify.IsTrue(allClosed.WaitOne(FlyoutEventTimeoutMs), "Tracked flyouts must raise Closed after Hide.");
+                    }
+                    finally
+                    {
+                        RunOnUIThread.Execute(() =>
+                        {
+                            if (ReferenceEquals(_allClosedWaiter, allClosed))
+                            {
+                                _allClosedWaiter = null;
+                            }
+                        });
+                    }
+                }
+            }
+        }
+
+        public void WaitForPendingOpened()
+        {
+            using (var opened = new ManualResetEvent(false))
+            {
+                bool needWait = false;
+                RunOnUIThread.Execute(() =>
+                {
+                    if (_opened.Count == 1 && !_opened[0].HasOpened)
+                    {
+                        _openedWaiter = opened;
+                        needWait = true;
+                    }
+                });
+
+                if (needWait)
+                {
+                    try
+                    {
+                        Verify.IsTrue(opened.WaitOne(FlyoutEventTimeoutMs), "Tracked flyout must raise Opened after Opening.");
+                    }
+                    finally
+                    {
+                        RunOnUIThread.Execute(() =>
+                        {
+                            if (ReferenceEquals(_openedWaiter, opened))
+                            {
+                                _openedWaiter = null;
+                            }
+                        });
+                    }
+                }
             }
         }
 
@@ -1244,10 +1163,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             "                                HorizontalContentAlignment='Stretch' VerticalContentAlignment='Stretch'>" +
             "                <Grid>" +
             "                  <tv:TableViewCellsPanel x:Name='PART_CellsHost' HorizontalAlignment='Left'/>" +
-            "                  <Border x:Name='PART_RowExpanderGutter' Width='16' Background='Transparent'" +
-            "                          HorizontalAlignment='Left' Visibility='Collapsed'>" +
-            "                    <FontIcon x:Name='PART_RowExpanderIcon' FontSize='12' Glyph='&#xE76C;'/>" +
-            "                  </Border>" +
             "                </Grid>" +
             "              </ContentPresenter>" +
             "              <Rectangle x:Name='PART_SelectionIndicator' Width='3' Height='16' Fill='Blue'" +
@@ -1277,18 +1192,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             object source = f.Items;
             if (grouped)
             {
-                var grouping = TableViewSource.From(f.Items);
-                grouping.GroupBy(item => (object)((Person)item).Role);
-                source = grouping;
+                source = TableViewShapingTestHelpers.MakeShapingView(f.Items, "Role").View;
             }
 
             var cellWidth = new GridLength(150.0, GridUnitType.Pixel);
             f.Table = CreateTableViewShell(source, 600, 560);
             f.NameColumn = nameTemplate == null
-                ? MakeTextColumn("Name", width: cellWidth)
+                ? MakeTextTemplateColumn("Name", width: cellWidth)
                 : MakeTemplateColumn("Name", nameTemplate, cellWidth);
             f.DepartmentColumn = MakeTemplateColumn("Department", departmentTemplate ?? CreateBoundTextTemplate("Role"), cellWidth);
-            f.OfficeColumn = MakeTextColumn("Office", "Role", cellWidth);
+            f.OfficeColumn = MakeTextTemplateColumn("Office", "Role", cellWidth);
             f.Table.Columns.Add(f.NameColumn);
             f.Table.Columns.Add(f.DepartmentColumn);
             f.Table.Columns.Add(f.OfficeColumn);
@@ -1370,6 +1283,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 f.Recorder.HideAll();
                 f.Recorder.Clear();
             });
+            f.Recorder.WaitForAllClosed();
             IdleSynchronizer.Wait();
         }
 
@@ -1485,6 +1399,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             object expectedItem,
             string context)
         {
+            f.Recorder.WaitForPendingOpened();
             RunOnUIThread.Execute(() =>
             {
                 var opened = f.Recorder.Opened;

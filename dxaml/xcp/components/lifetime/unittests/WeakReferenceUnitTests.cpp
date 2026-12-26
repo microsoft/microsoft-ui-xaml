@@ -11,7 +11,6 @@
 #include <ComPtr.h>
 #include <WeakReferenceSourceNoThreadId.h>
 #include <wil\resource.h>
-#include <XcpAllocationDebug.h>
 
 using namespace Microsoft::WRL;
 using namespace WEX;
@@ -142,6 +141,26 @@ namespace
             return hr;
         }
     };
+
+    // Its owner lets go while Resolve asks for IStream, like another thread can do.
+    class RCReleasedDuringQueryInterface
+        : public ctl::WeakReferenceSourceNoThreadId
+    {
+    public:
+        ~RCReleasedDuringQueryInterface() override { *m_destroyed = true; }
+
+        HRESULT QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject) override
+        {
+            if (InlineIsEqualGUID(iid, __uuidof(IStream)))
+            {
+                ReleaseDirect();
+                return E_NOINTERFACE;
+            }
+            return ctl::WeakReferenceSourceNoThreadId::QueryInterfaceImpl(iid, ppObject);
+        }
+
+        bool* m_destroyed = nullptr;
+    };
 }
 
 namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace Lifetime {
@@ -152,22 +171,6 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
         wrl::ComPtr<T> instance;
         THROW_IF_FAILED(ctl::ComObject<T>::CreateInstance<T>(&instance));
         return instance;
-    }
-
-    bool WeakReferenceUnitTests::ClassSetup()
-    {
-#if XCP_MONITOR
-        InitCheckedMemoryChainLock();
-#endif
-        return true;
-    }
-
-    bool WeakReferenceUnitTests::ClassCleanup()
-    {
-#if XCP_MONITOR
-        DeleteCheckedMemoryChainLock();
-#endif
-        return true;
     }
 
     void WeakReferenceUnitTests::Test_WeakReferenceOptimization()
@@ -198,6 +201,56 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
             VERIFY_IS_TRUE(insRaw->AddRef() == 3);
             VERIFY_IS_TRUE(insRaw->Release() == 2);
         }
+    }
+
+    void WeakReferenceUnitTests::Test_WeakReferenceFailedResolveKeepsRefCount()
+    {
+        auto rc = Make<RCWithWeakReference>();
+
+        ComPtr<IWeakReference> weakReference;
+        VERIFY_SUCCEEDED(rc->GetWeakReference(&weakReference));
+
+        ComPtr<IInspectable> resolved;
+        VERIFY_ARE_EQUAL(E_NOINTERFACE, weakReference->Resolve(__uuidof(IStream), &resolved));
+        VERIFY_IS_NULL(resolved.Get());
+
+        VERIFY_ARE_EQUAL(1UL, static_cast<ctl::ComBase*>(rc.Get())->GetRefCount(), L"A failed Resolve must not keep a reference to the source, or the source is never destroyed.");
+    }
+
+    void WeakReferenceUnitTests::Test_WeakReferenceFailedResolveReleasesLastReference()
+    {
+        bool destroyed = false;
+        auto rc = Make<RCReleasedDuringQueryInterface>().Detach();
+        rc->m_destroyed = &destroyed;
+
+        ComPtr<IWeakReference> weakReference;
+        VERIFY_SUCCEEDED(rc->GetWeakReference(&weakReference));
+
+        ComPtr<IInspectable> resolved;
+        VERIFY_ARE_EQUAL(E_NOINTERFACE, weakReference->Resolve(__uuidof(IStream), &resolved));
+
+        VERIFY_IS_TRUE(destroyed, L"The source is destroyed when a failed Resolve gives back its last reference.");
+    }
+
+    void WeakReferenceUnitTests::Test_WeakReferenceFailedResolveKeepsRefCountsWhenAggregated()
+    {
+        auto outer = Make<RCWithWeakReference>();
+        ComPtr<RCWithWeakReference> secondOwner = outer;
+
+        RCWithWeakReference* inner = nullptr;
+        THROW_IF_FAILED(ctl::ComObject<RCWithWeakReference>::CreateInstance(outer.Get(), &inner));
+
+        ComPtr<IWeakReference> weakReference;
+        VERIFY_SUCCEEDED(inner->GetWeakReference(&weakReference));
+
+        ComPtr<IInspectable> resolved;
+        VERIFY_ARE_EQUAL(E_NOINTERFACE, weakReference->Resolve(__uuidof(IStream), &resolved));
+
+        VERIFY_ARE_EQUAL(1UL, static_cast<ctl::ComBase*>(inner)->GetRefCount(), L"A failed Resolve must not keep a reference to the inner object.");
+        VERIFY_ARE_EQUAL(2UL, static_cast<ctl::ComBase*>(outer.Get())->GetRefCount(), L"A failed Resolve must not release the outer object.");
+
+        // Release would go to the outer object.
+        inner->ReleaseDirect();
     }
 
     void WeakReferenceUnitTests::Test_WeakReferenceParallelAddReference()

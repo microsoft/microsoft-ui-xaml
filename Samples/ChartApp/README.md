@@ -19,13 +19,13 @@ WinUIDetails build that includes the Charts types it uses, such as
 `3.10.0-experimental.20260916.0`. The version is set as
 `WinUIDetailsNugetVersion` in [`eng/Versions.props`](../../eng/Versions.props).
 Maestro no longer updates it, so it is bumped manually. The version pinned for
-public builds does not include Charts yet, and the GitHub pull-request build
-skips this sample.
+public builds does not include Charts yet, so the GitHub pull-request build and
+public runs of `buildsamples.cmd` skip this sample.
 
 ## Building
 
-`buildsamples.cmd` builds all four hosts and publishes the C# hosts. To build
-directly from an initialized developer command prompt:
+`buildsamples.cmd` builds all four hosts and publishes the C# hosts on internal
+builds. To build directly from an initialized developer command prompt:
 
 ```cmd
 msbuild Samples\ChartApp\ChartApp.sln /restore /p:Configuration=Debug /p:Platform=x64

@@ -8,6 +8,7 @@
 #include <TestEvent.h>
 #include <SafeEventRegistration.h>
 #include <TestCleanupWrapper.h>
+#include <GeneratedClassProbe.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -96,6 +97,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 auto senderAsTextBox = dynamic_cast<xaml_controls::TextBox^>(sender);
                 LOG_OUTPUT(L"CanTextBoxFireContextMenuEvent: ContextMenuOpening event is fired. CursorLeft=%f CursorLeft=%f", args->CursorLeft, args->CursorTop);
+                // ContextMenuEventArgs.g.h: internal class IID of the generated ContextMenuEventArgs class.
+                ProbeGeneratedClass(args, L"{d466a9ef-ec4f-4570-a8ad-918d31dd6965}");
                 contextMenuOpeningEvent->Set();
             }));
 

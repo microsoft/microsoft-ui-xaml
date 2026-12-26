@@ -639,4 +639,94 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void GroupItemIntegrationTests::KeyboardNavigationBetweenGroupItemsKeepsColumn()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Three groups of four items; each group panel is a one-row VariableSizedWrapGrid with fixed 80x40 cells.
+        const int itemsPerGroup = 4;
+        auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+        groups->Append(MakeGroup({ L"A0", L"A1", L"A2", L"A3" }));
+        groups->Append(MakeGroup({ L"B0", L"B1", L"B2", L"B3" }));
+        groups->Append(MakeGroup({ L"C0", L"C1", L"C2", L"C3" }));
+
+        auto root = LoadGroupedContent(
+            L"<Grid " XAML_NAMESPACES L" Width='420' Height='420' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"  <Grid.Resources><CollectionViewSource x:Name='cvs'/></Grid.Resources>"
+            L"  <ListView x:Name='listView' Width='400' Height='400' ItemsSource='{Binding Source={StaticResource cvs}}'>"
+            L"    <ListView.ItemsPanel><ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate></ListView.ItemsPanel>"
+            L"    <ListView.ItemContainerStyle>"
+            L"      <Style TargetType='ListViewItem'>"
+            L"        <Setter Property='MinWidth' Value='0'/>"
+            L"        <Setter Property='MinHeight' Value='0'/>"
+            L"        <Setter Property='Padding' Value='0'/>"
+            L"        <Setter Property='Margin' Value='0'/>"
+            L"      </Style>"
+            L"    </ListView.ItemContainerStyle>"
+            L"    <ListView.ItemTemplate><DataTemplate><TextBlock Text='{Binding}'/></DataTemplate></ListView.ItemTemplate>"
+            L"    <ListView.GroupStyle>"
+            L"      <GroupStyle>"
+            L"        <GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text='Group' Height='20'/></DataTemplate></GroupStyle.HeaderTemplate>"
+            L"        <GroupStyle.Panel>"
+            L"          <ItemsPanelTemplate>"
+            L"            <VariableSizedWrapGrid Orientation='Horizontal' MaximumRowsOrColumns='4' ItemWidth='80' ItemHeight='40'/>"
+            L"          </ItemsPanelTemplate>"
+            L"        </GroupStyle.Panel>"
+            L"      </GroupStyle>"
+            L"    </ListView.GroupStyle>"
+            L"  </ListView>"
+            L"</Grid>",
+            groups);
+
+        xaml_controls::ListView^ listView = nullptr;
+        xaml_controls::Control^ source = nullptr;
+        RunOnUIThread([&]()
+        {
+            listView = safe_cast<xaml_controls::ListView^>(root->FindName(L"listView"));
+            VERIFY_ARE_EQUAL(static_cast<unsigned int>(3 * itemsPerGroup), listView->Items->Size);
+            VERIFY_IS_NOT_NULL(dynamic_cast<xaml_controls::StackPanel^>(listView->ItemsPanelRoot));
+            VERIFY_ARE_EQUAL(3u, CountGroupItems(listView));
+            VERIFY_IS_NOT_NULL(FindGroupItem(listView, groups->GetAt(0)));
+            source = dynamic_cast<xaml_controls::Control^>(listView->ContainerFromIndex(2));
+            VERIFY_IS_NOT_NULL(source);
+        });
+        if (!source)
+        {
+            return;
+        }
+
+        FocusTestHelper::EnsureFocus(source, xaml::FocusState::Keyboard);
+
+        auto getFocusedIndex = [&listView]()
+        {
+            int index = -1;
+            RunOnUIThread([&]()
+            {
+                auto focused = dynamic_cast<xaml::DependencyObject^>(xaml_input::FocusManager::GetFocusedElement(listView->XamlRoot));
+                if (focused)
+                {
+                    index = listView->IndexFromContainer(focused);
+                }
+            });
+            return index;
+        };
+
+        LOG_OUTPUT(L"Item 2 of group A has keyboard focus.");
+        VERIFY_ARE_EQUAL(2, getFocusedIndex());
+
+        LOG_OUTPUT(L"Down moves to item 2 of group B, then of group C.");
+        TestServices::KeyboardHelper->Down();
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(itemsPerGroup + 2, getFocusedIndex());
+
+        TestServices::KeyboardHelper->Down();
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(2 * itemsPerGroup + 2, getFocusedIndex());
+
+        LOG_OUTPUT(L"Up moves back to item 2 of group B.");
+        TestServices::KeyboardHelper->Up();
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(itemsPerGroup + 2, getFocusedIndex());
+    }
+
 } } } } } }

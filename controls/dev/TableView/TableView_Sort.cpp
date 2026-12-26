@@ -3,120 +3,26 @@
 //
 // Single-column sort for TableView.
 //
-// The control owns the ordering for every source it can display: an ItemsSource that is not
-// already a TableViewSource is projected through one, so a header click installs a sort axis on
-// that projection and the rows re-project. Sorting is raised first as a cancellable pre-event; an
-// app that would rather order its own collection cancels it and owns both the rows and the
-// column's sort state from there.
-//
-// A column supplies its key either as a property path (SortMemberPath, or the cell binding for a
-// text column) or as a CustomSortComparer. A comparer cannot be pushed into the projection - the
-// projection sorts by key - so comparer columns are ranked up front and the rank becomes the key.
+// The view sorts: a header click writes the column's sort to the view's ICollectionViewShaping (a
+// SortMemberPath as its only SortDescription, a CustomSortComparer as its CustomSort). Sorting is raised
+// first and is cancellable; an app that cancels owns the rows and the column's sort state. A view without
+// ICollectionViewShaping is not sorted by TableView: the header click raises Sorting, and the app sorts.
 
 #include "pch.h"
 #include "common.h"
-#include "GroupedEntry.h"
 #include "TableView.h"
 #include "TableViewColumn.h"
-#include "TableViewSource.h"
+#include "TableViewColumnHeader.h"
 #include "TableViewSortingEventArgs.h"
 #include "TableViewSortedEventArgs.h"
 #include "TableViewAutomationHelpers.h"
 #include "ResourceAccessor.h"
 #include "Utils.h"
-#include "ShapingHelpers.h"
-#include "SortMemberPathResolver.h"
 #include "TVDiag.h"
 
 #include <algorithm>
 #include <numeric>
 #include <unordered_map>
-
-void TableViewSourceSortBinding::ResetCustomSort()
-{
-    if (CustomSortState)
-    {
-        CustomSortState->Reset();
-    }
-}
-
-void TableViewSourceSortBinding::Clear()
-{
-    MemberPath = {};
-    AxisToken = {};
-    KeySelector = nullptr;
-    // Dropped, not reset: the axis left on a source this table no longer owns still ranks through
-    // it. The next sort mints a fresh adapter and selector.
-    CustomSortState.reset();
-}
-
-bool TableView::RepositionCustomSortItem(const winrt::IInspectable& item, bool reshapePending)
-{
-    auto const& state = m_tableViewSourceSort.CustomSortState;
-    if (!state || !state->HasComparer())
-    {
-        return false;
-    }
-    if (!item)
-    {
-        state->InvalidateRanks();
-        return false;
-    }
-    return state->Reposition(item, reshapePending);
-}
-
-void TableView::ReleaseCustomSortRows(const winrt::IInspectable& item, const std::vector<winrt::IInspectable>& liveRows)
-{
-    auto const& state = m_tableViewSourceSort.CustomSortState;
-    if (!state || !state->HasComparer())
-    {
-        return;
-    }
-    if (item)
-    {
-        state->Forget(item);
-    }
-    else
-    {
-        state->RetainOnly(liveRows);
-    }
-}
-
-// Rank() starts from the current rows, so it drops ranks rooted while released and re-reads values
-// edited meanwhile; re-declaring the axis makes the projection read the new keys.
-void TableView::RerankCustomSortAfterReclaim()
-{
-    auto const& state = m_tableViewSourceSort.CustomSortState;
-    if (!state || !state->HasComparer() || m_sortedColumns.size() != 1)
-    {
-        return;
-    }
-    auto const column = m_sortedColumns.front().get();
-    if (!column || !column.CustomSortComparer())
-    {
-        return;
-    }
-    const auto direction = column.SortDirection();
-    if (direction == winrt::SortDirection::None || !CanApplySortTo(direction))
-    {
-        return;
-    }
-
-    const auto preservedSelection = SelectedItemInternal();
-    try
-    {
-        // A rerank after reclaim is control-driven, not a user sort, so it carries no TiP operation.
-        if (SyncTableViewSourceSort(column, direction, 0) && preservedSelection)
-        {
-            ApplySelection(FindEntryIndexForDataItem(preservedSelection));
-        }
-    }
-    catch (...)
-    {
-        // Dispatcher callback: best-effort, the previous order stands.
-        TVDiag::LogRetailF(L"[TableView] Re-ranking the custom sort after reclaim failed.");
-    }
-}
 
 namespace
 {
@@ -136,10 +42,6 @@ namespace
         return winrt::hstring{ fallback };
     }
 
-    // Evaluates a property path against a row item; see SortMemberPathResolver.h. The same
-    // evaluator backs TableViewSource's path-based Sort verb, so a column and a fluent sort on
-    // the same path produce the same keys.
-
     bool HasResolvedSortMemberPath(const winrt::TableViewColumn& column)
     {
         // Dispatch on the projection, not winrt::get_self: GetSortMemberPathCore is `overridable`,
@@ -149,9 +51,10 @@ namespace
         return column && !column.GetSortMemberPathCore().empty();
     }
 
+    // CanUserSort gates user input only, so it is not checked here.
     bool CanSortColumn(const winrt::TableViewColumn& column)
     {
-        if (!column || !column.CanSort())
+        if (!column)
         {
             return false;
         }
@@ -159,34 +62,32 @@ namespace
         return column.CustomSortComparer() || HasResolvedSortMemberPath(column);
     }
 
-    // Identity-derived so two columns with the same SortMemberPath still own separate axes; falls
-    // back to the path only if the column has no usable identity.
-    winrt::hstring GetTableViewSourceSortAxisToken(const winrt::TableViewColumn& column, const winrt::hstring& sortMemberPath)
+    struct SortKey
     {
-        if (column)
-        {
-            if (auto unknown = column.try_as<::IUnknown>())
-            {
-                wchar_t buffer[48];
-                swprintf_s(buffer, L"column:%p", unknown.get());
-                return winrt::hstring{ buffer };
-            }
-        }
+        winrt::hstring MemberPath;
+        winrt::ITableViewSortComparer Comparer{ nullptr };
+    };
 
-        return L"path:" + sortMemberPath;
+    // A comparer ignores the path, and is compared by identity.
+    SortKey EffectiveSortKey(const winrt::TableViewColumn& column)
+    {
+        if (auto comparer = column.CustomSortComparer())
+        {
+            return { {}, std::move(comparer) };
+        }
+        return { column.GetSortMemberPathCore(), nullptr };
+    }
+
+    bool IsSameSortKey(const SortKey& key, const winrt::hstring& memberPath, const winrt::ITableViewSortComparer& comparer)
+    {
+        return key.Comparer ? key.Comparer == comparer : !comparer && key.MemberPath == memberPath;
     }
 }
 
-winrt::TableViewSource TableView::ShapingSourceInternal() const
-{
-    // AdoptItemsSource is the single place that decides what the source is; everything else
-    // reads the answer here rather than re-deriving it from ItemsSource.
-    return m_activeSource.get();
-}
-
+// Whether user input can sort this column: CanSortColumn does not check the CanUserSort gates.
 bool TableView::IsColumnUserSortableInternal(const winrt::TableViewColumn& column)
 {
-    return column && CanUserSortColumns() && CanSortColumn(column);
+    return column && CanUserSortColumns() && column.CanUserSort() && CanSortColumn(column);
 }
 
 bool TableView::IsSortClearStillValid() const
@@ -194,30 +95,9 @@ bool TableView::IsSortClearStillValid() const
     return !m_sortedColumns.empty();
 }
 
-// Refused a source another table owns: there is nothing to sort until it is released, and the
-// columns keep their state for the reconcile that follows.
 bool TableView::CanSortColumnNow(const winrt::TableViewColumn& column, bool requireCanSort) const
 {
-    // Unadopted after an unload, too, which no longer awaits it.
-    if (m_awaitedSource.get() || (!ShapingSourceInternal() && IsActiveSourceOwnedByOther()))
-    {
-        return false;
-    }
     return requireCanSort ? CanSortColumn(column) : static_cast<bool>(column);
-}
-
-bool TableView::CanApplySortTo(winrt::SortDirection direction) const
-{
-    if (direction == winrt::SortDirection::None)
-    {
-        return true;
-    }
-    auto const source = ShapingSourceInternal();
-    if (source && m_activeSourceReleased && winrt::get_self<::TableViewSource>(source)->IsOwnedByOther(*this))
-    {
-        return false;
-    }
-    return !source || winrt::get_self<::TableViewSource>(source)->CanApplySort();
 }
 
 bool TableView::IsSortRequestStillValid(const winrt::TableViewColumn& column, bool requireCanSort) const
@@ -227,7 +107,7 @@ bool TableView::IsSortRequestStillValid(const winrt::TableViewColumn& column, bo
         return false;
     }
 
-    // A clear that skips the CanSort gate clears only the column's own sort. A replayed or
+    // A clear that skips the sort-key check clears only the column's own sort. A replayed or
     // re-entered one may find another column sorted since, and must not clear that sort.
     if (!requireCanSort && column.SortDirection() == winrt::SortDirection::None)
     {
@@ -251,83 +131,382 @@ bool TableView::IsSortRequestStillValid(const winrt::TableViewColumn& column, bo
 
 bool TableView::SortByColumn(const winrt::TableViewColumn& column, winrt::SortDirection direction)
 {
-    // A column that opted out of sorting can still have the sort it holds cleared.
+    // A column that resolves no sort key can still have the sort it holds cleared.
     const bool clearsOwnSort = direction == winrt::SortDirection::None &&
         column && column.SortDirection() != winrt::SortDirection::None;
     return SortByColumnInternal(column, direction, true, !clearsOwnSort);
 }
 
-bool TableView::SortByColumnInternal(
-    const winrt::TableViewColumn& column, winrt::SortDirection direction, bool measureTip, bool requireCanSort)
+bool TableView::ToggleSortDirectionFromUserInput(const winrt::TableViewColumn& column)
 {
-    FlushDeferredEditReshapes();
-    // Only a clear may skip the CanSort gate.
-    requireCanSort = requireCanSort || direction != winrt::SortDirection::None;
-    if (!CanSortColumnNow(column, requireCanSort))
+    if (!column || !column.CanUserSort() || !CanUserSortColumns())
     {
         return false;
     }
+    return ToggleSortDirection(column);
+}
 
-    if (direction == winrt::SortDirection::None && m_sortedColumns.empty())
+template <typename F>
+bool TableView::RunSortTransition(F&& transition)
+{
+    const bool outermost = m_sortTransitionDepth == 0;
+    bool result;
     {
-        return false;
-    }
-
-    if (m_sortedColumns.size() == 1)
-    {
-        if (auto sortedColumn = m_sortedColumns.front().get())
+        // Declared first so it runs after the depth is restored: a throwing handler must not
+        // strand the changes made before it threw.
+        auto reconcileOnThrow = wil::scope_exit([this, outermost]() noexcept
         {
-            if (sortedColumn == column && sortedColumn.SortDirection() == direction)
+            if (outermost)
             {
-                return false;
+                ScheduleSortKeyReconcile(false);
+            }
+        });
+        ++m_sortTransitionDepth;
+        auto const leave = wil::scope_exit([this]() noexcept { --m_sortTransitionDepth; });
+        result = transition();
+        reconcileOnThrow.release();
+    }
+
+    if (outermost)
+    {
+        ScheduleSortKeyReconcile(true);
+    }
+    return result;
+}
+
+// Posted rather than run inline so a follow-up re-sort never runs inside, or recurses from, the
+// sort whose handler changed the key. A handler that changes the key on every Sorted keeps
+// re-sorting once per turn; that is an app error. Both passes run app Sorting/Sorted handlers that
+// can throw: the synchronous pass throws to the caller, and the posted one out of the DispatcherQueue
+// callback, which ends the app (it does not reach Application.UnhandledException).
+void TableView::ScheduleSortKeyReconcile(bool allowSynchronous)
+{
+    if (!m_sortKeysDirty || m_sortTransitionDepth || m_reconcilingSortKeys || m_sortKeyReconcileQueued)
+    {
+        return;
+    }
+
+    try
+    {
+        if (auto const queue = winrt::DispatcherQueue::GetForCurrentThread())
+        {
+            m_sortKeyReconcileQueued = queue.TryEnqueue([weakThis = get_weak()]()
+            {
+                if (auto const strongThis = weakThis.get())
+                {
+                    strongThis->m_sortKeyReconcileQueued = false;
+                    if (strongThis->IsReleased())
+                    {
+                        return;
+                    }
+                    // A transition in progress schedules it again when it ends.
+                    if (!strongThis->m_sortTransitionDepth)
+                    {
+                        strongThis->ReconcileSortKeys();
+                    }
+                }
+            });
+            if (m_sortKeyReconcileQueued)
+            {
+                return;
             }
         }
     }
-
-    // A null item or one object on two rows can't be sorted; refuse before any state changes.
-    if (!CanApplySortTo(direction))
+    catch (...)
     {
-        return false;
     }
 
-    // An open editor is showing a row at an index that is about to move. Close it first; if it
-    // cannot close synchronously, replay this request once it does.
-    if (!TryTerminateEditForControlInitiatedReshape())
+    // No dispatcher: one pass right after the outermost transition. Changes made by its own
+    // handlers stay dirty for the next one.
+    if (allowSynchronous)
     {
-        if (m_editState == EditState::Ending && !m_isApplyingCoalescedEditReshape)
+        ReconcileSortKeys();
+    }
+}
+
+void TableView::ReconcileSortKeys()
+{
+    m_sortKeysDirty = false;
+    m_reconcilingSortKeys = true;
+    auto const reschedule = wil::scope_exit([this]() noexcept
+    {
+        m_reconcilingSortKeys = false;
+        ScheduleSortKeyReconcile(false);
+    });
+
+    for (auto const& column : SnapshotSortedColumns())
+    {
+        // An earlier re-sort in this pass may have moved it, or unsorted it.
+        if (winrt::get_self<TableViewColumn>(column)->GetOwningTableView() == *this &&
+            column.SortDirection() != winrt::SortDirection::None)
         {
-            QueueCoalescedEditReshape(TableViewTip::Operation::Sort, [this, column, direction, measureTip, requireCanSort]()
-            {
-                SortByColumnInternal(column, direction, measureTip, requireCanSort);
-            });
+            ReconcileSortKey(column);
         }
-        return false;
     }
-    if (!IsSortRequestStillValid(column, requireCanSort))
+}
+
+bool TableView::IsInstalledSortKeyFor(const winrt::TableViewColumn& column) const
+{
+    // The app's own sort on the view (it wrote SortDescriptions or CustomSort itself) is not keyed on a column,
+    // and neither is a direction the app only displayed: that sort is the app's, so a key change never re-sorts it.
+    if (!column || !m_collectionViewShaping || !m_collectionViewSortByTable || !m_installedSortKey || m_sortDisplaySetByApp ||
+        m_installedSortKey->Column.get() != column)
     {
         return false;
     }
 
-    if (RaiseSortingAndCheckCanceled(column, direction))
+    // The view still sorts with what this table wrote. An app that set the view's CustomSort itself raised no
+    // SortDescriptions change, so this is checked here rather than tracked.
+    try
+    {
+        auto const customSort = m_collectionViewShaping.get().CustomSort();
+        if (m_collectionViewCustomSort)
+        {
+            return customSort == m_collectionViewCustomSort;
+        }
+        if (customSort)
+        {
+            return false;
+        }
+        auto const descriptions = m_collectionViewShaping.get().SortDescriptions();
+        if (descriptions.Size() != 1)
+        {
+            return false;
+        }
+        // Read once: the view may be the app's. A direction flipped on the view is the app's sort too. (A direction the
+        // app, a style or a binding writes to the column already made the sort display-only: m_sortDisplaySetByApp.)
+        auto const description = descriptions.GetAt(0);
+        auto const direction = column.SortDirection();
+        auto const expected = direction == winrt::SortDirection::Descending
+            ? winrt::Microsoft::UI::Xaml::Data::CollectionViewSortDirection::Descending
+            : winrt::Microsoft::UI::Xaml::Data::CollectionViewSortDirection::Ascending;
+        return description && direction != winrt::SortDirection::None &&
+            description.PropertyName() == m_installedSortKey->MemberPath && description.Direction() == expected;
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
+void TableView::ReconcileSortKey(const winrt::TableViewColumn& column)
+{
+    // Only a sort this table wrote to the view for the column is keyed on it.
+    if (!IsInstalledSortKeyFor(column))
+    {
+        return;
+    }
+
+    auto const key = EffectiveSortKey(column);
+    if (IsSameSortKey(key, m_installedSortKey->MemberPath, m_installedSortKey->Comparer))
+    {
+        ForgetDeclinedSortKeys(column);
+        return;
+    }
+    if (IsSortKeyStillDeclined(column))
+    {
+        return;
+    }
+
+    if (!CanSortColumn(column))
+    {
+        SortByColumnInternal(column, winrt::SortDirection::None, false, false, true /* resort */);
+        return;
+    }
+
+    // One Sorting/Sorted pair in the current direction; a cancelled Sorting keeps the current order.
+    SortByColumnInternal(column, column.SortDirection(), true, true, true /* resort */);
+}
+
+// The key the handler left: a later change to the same key is not a new request.
+void TableView::RecordDeclinedSortKey(const winrt::TableViewColumn& column)
+{
+    if (!column || column.SortDirection() == winrt::SortDirection::None)
+    {
+        return;
+    }
+    auto key = EffectiveSortKey(column);
+    ForgetDeclinedSortKeys(column);
+    DeclinedSortKey declined{ winrt::make_weak(column), std::move(key.MemberPath) };
+    declined.Generation = winrt::get_self<TableViewColumn>(column)->SortKeyGenerationInternal();
+    if (key.Comparer)
+    {
+        try
+        {
+            declined.Comparer = winrt::make_weak(key.Comparer);
+        }
+        catch (...)
+        {
+            declined.StrongComparer = key.Comparer;
+        }
+        declined.HasComparer = true;
+    }
+    m_declinedSortKeys.push_back(std::move(declined));
+}
+
+bool TableView::IsSortKeyStillDeclined(const winrt::TableViewColumn& column)
+{
+    auto const it = std::find_if(m_declinedSortKeys.begin(), m_declinedSortKeys.end(),
+        [&column](auto const& declined) { return declined.Column.get() == column; });
+    if (it == m_declinedSortKeys.end())
     {
         return false;
     }
 
-    // The edit commit and the Sorting handler are app code that can change the rows.
-    if (!IsSortRequestStillValid(column, requireCanSort) || !CanApplySortTo(direction))
+    auto const key = EffectiveSortKey(column);
+    const bool stillDeclined =
+        it->Generation == winrt::get_self<TableViewColumn>(column)->SortKeyGenerationInternal() &&
+        (it->HasComparer
+            ? key.Comparer && key.Comparer == (it->StrongComparer ? it->StrongComparer : it->Comparer.get())
+            : !key.Comparer && key.MemberPath == it->MemberPath);
+    if (!stillDeclined)
     {
-        return false;
+        m_declinedSortKeys.erase(it);
+    }
+    return stillDeclined;
+}
+
+// Null forgets every column's.
+void TableView::ForgetDeclinedSortKeys(const winrt::TableViewColumn& column)
+{
+    if (!column)
+    {
+        m_declinedSortKeys.clear();
+        return;
+    }
+    m_declinedSortKeys.erase(std::remove_if(m_declinedSortKeys.begin(), m_declinedSortKeys.end(),
+        [&column](auto const& declined)
+        {
+            auto const declinedColumn = declined.Column.get();
+            return !declinedColumn || declinedColumn == column;
+        }), m_declinedSortKeys.end());
+}
+
+void TableView::RefreshHeaderSortability(const winrt::TableViewColumn& column)
+{
+    // The chevron and the click handler are stamped at header-build time.
+    auto const host = m_headerHost.get();
+    if (!host || !column)
+    {
+        return;
     }
 
-    ApplySingleColumnSortState(column, direction);
-    RecomputeSortDPsAndRaiseInternal(column, measureTip);
-    DrainCoalescedEditReshape();
-    return true;
+    for (auto const& child : host.Children())
+    {
+        auto const header = child.try_as<winrt::TableViewColumnHeader>();
+        auto const headerImpl = header ? winrt::get_self<TableViewColumnHeader>(header) : nullptr;
+        if (headerImpl && headerImpl->Column() == column)
+        {
+            if (headerImpl->IsSortableInternal() != IsColumnUserSortableInternal(column))
+            {
+                QueueRebuildHeaders();
+            }
+            return;
+        }
+    }
+}
+
+void TableView::OnColumnSortKeyChanged(const winrt::TableViewColumn& column)
+{
+    // Queued first so it still runs when a Sorting or Sorted handler throws.
+    RefreshHeaderSortability(column);
+
+    // Checked on every change, also a deferred one: moving off the declined key ends the decline.
+    if (column)
+    {
+        IsSortKeyStillDeclined(column);
+    }
+
+    if (!column || column.SortDirection() == winrt::SortDirection::None)
+    {
+        return;
+    }
+
+    // A posted reconcile covers it too.
+    if (m_sortTransitionDepth || m_sortKeyReconcileQueued || m_reconcilingSortKeys)
+    {
+        m_sortKeysDirty = true;
+        return;
+    }
+
+    ReconcileSortKey(column);
+}
+
+bool TableView::SortByColumnInternal(
+    const winrt::TableViewColumn& column, winrt::SortDirection direction, bool measureTip, bool requireCanSort, bool resort)
+{
+    return RunSortTransition([&]()
+    {
+        // Only a clear may skip the sort-key check.
+        requireCanSort = requireCanSort || direction != winrt::SortDirection::None;
+        if (!CanSortColumnNow(column, requireCanSort))
+        {
+            return false;
+        }
+
+        if (direction == winrt::SortDirection::None && m_sortedColumns.empty())
+        {
+            // Nothing is lit over a view that cannot be sorted, but a later view must not bring this column's sort back.
+            if (m_tableSortIntent && m_tableSortIntent->Dormant &&
+                TableViewDetails::IsSameObject(m_tableSortIntent->Column.get(), column))
+            {
+                m_tableSortIntent.reset();
+            }
+            return false;
+        }
+
+        // A direction the app only displayed has not ordered the rows yet.
+        if (m_sortedColumns.size() == 1 && !m_sortDisplaySetByApp && !resort)
+        {
+            if (auto sortedColumn = m_sortedColumns.front().get())
+            {
+                if (sortedColumn == column && sortedColumn.SortDirection() == direction)
+                {
+                    // Re-sorts in place on a key the view's sort was not written with, e.g. a declined one.
+                    if (!IsInstalledSortKeyFor(column) ||
+                        IsSameSortKey(EffectiveSortKey(column), m_installedSortKey->MemberPath, m_installedSortKey->Comparer))
+                    {
+                        return false;
+                    }
+                    resort = true;
+                }
+            }
+        }
+
+        const auto sorting = RaiseSorting(column, direction, resort);
+        if (sorting == SortingOutcome::Canceled)
+        {
+            return false;
+        }
+
+        // A view that cannot take the sort through ICollectionViewShaping owns its order: the Sorting handler
+        // is where the app sorts it.
+        if (m_rowFlattener && !CanSortThroughCollectionView(column, direction))
+        {
+            if (sorting == SortingOutcome::Handled)
+            {
+                ForgetDormantSortIntentForHandledSort();
+            }
+            return false;
+        }
+
+        // The Sorting handler is app code that can change the rows.
+        if (!IsSortRequestStillValid(column, requireCanSort))
+        {
+            return false;
+        }
+
+        return RecomputeSortDPsAndRaiseInternal(column, measureTip, false, direction);
+    });
 }
 
 bool TableView::ToggleSortDirection(const winrt::TableViewColumn& column)
 {
-    FlushDeferredEditReshapes();
+    return RunSortTransition([&]() { return ToggleSortDirectionCore(column); });
+}
+
+bool TableView::ToggleSortDirectionCore(const winrt::TableViewColumn& column)
+{
     if (!CanSortColumnNow(column))
     {
         return false;
@@ -371,41 +550,27 @@ bool TableView::ToggleSortDirection(const winrt::TableViewColumn& column)
         next = opening;
     }
 
-    if (!CanApplySortTo(next))
+    const auto sorting = RaiseSorting(column, next);
+    if (sorting == SortingOutcome::Canceled)
     {
         return false;
     }
 
-    if (!TryTerminateEditForControlInitiatedReshape())
+    if (m_rowFlattener && !CanSortThroughCollectionView(column, next))
     {
-        if (m_editState == EditState::Ending && !m_isApplyingCoalescedEditReshape)
+        if (sorting == SortingOutcome::Handled)
         {
-            QueueCoalescedEditReshape(TableViewTip::Operation::Sort, [this, column]()
-            {
-                ToggleSortDirection(column);
-            });
+            ForgetDormantSortIntentForHandledSort();
         }
         return false;
     }
+
     if (!IsSortRequestStillValid(column))
     {
         return false;
     }
 
-    if (RaiseSortingAndCheckCanceled(column, next))
-    {
-        return false;
-    }
-
-    if (!IsSortRequestStillValid(column) || !CanApplySortTo(next))
-    {
-        return false;
-    }
-
-    ApplySingleColumnSortState(column, next);
-    RecomputeSortDPsAndRaiseInternal(column);
-    DrainCoalescedEditReshape();
-    return true;
+    return RecomputeSortDPsAndRaiseInternal(column, true, false, next);
 }
 
 bool TableView::ClearSort()
@@ -413,47 +578,25 @@ bool TableView::ClearSort()
     return ClearSortInternal(true, true);
 }
 
-bool TableView::IsActiveSourceOwnedByOther() const
-{
-    auto const source = ShapingSourceInternal();
-    if (!source)
-    {
-        // A refused reclaim leaves the source unadopted, also once unloaded and no longer awaiting it.
-        return static_cast<bool>(const_cast<TableView*>(this)->ItemsSource().try_as<winrt::TableViewSource>());
-    }
-    return m_activeSourceReleased && winrt::get_self<::TableViewSource>(source)->IsOwnedByOther(*this);
-}
-
 bool TableView::IsSortLitOnlyByApp() const
 {
-    if (!m_tableViewSourceSort.AxisToken.empty())
-    {
-        return false;
-    }
-    auto const source = ShapingSourceInternal();
-    if (!source)
-    {
-        return false;
-    }
-    auto const sourceImpl = winrt::get_self<::TableViewSource>(source);
-    // Released but unowned (unloaded): the axes are still the app's.
-    if (m_activeSourceReleased && sourceImpl->IsOwnedByOther(*this))
-    {
-        return false;
-    }
-    // A column: axis is one a table installed, never the app's.
-    auto const axes = sourceImpl->ActiveSortAxisInfos();
-    return std::any_of(axes.begin(), axes.end(), [](auto const& axis)
-    {
-        return !std::wstring_view{ axis.AxisToken }.starts_with(L"column:");
-    });
+    return m_sortDisplaySetByApp;
 }
 
 bool TableView::ClearSortInternal(bool measureTip, bool explicitClear)
 {
+    return RunSortTransition([&]() { return ClearSortCore(measureTip, explicitClear); });
+}
+
+bool TableView::ClearSortCore(bool measureTip, bool explicitClear)
+{
     CancelPendingSortRestore();
-    FlushDeferredEditReshapes();
-    if (m_sortedColumns.empty())
+    if (explicitClear && m_tableSortIntent && m_tableSortIntent->Dormant)
+    {
+        // Nothing is lit over a view that cannot be sorted, but a later view must not bring the sort back either.
+        m_tableSortIntent.reset();
+    }
+    if (!IsSortClearStillValid())
     {
         return false;
     }
@@ -463,23 +606,7 @@ bool TableView::ClearSortInternal(bool measureTip, bool explicitClear)
         return false;
     }
 
-    if (!TryTerminateEditForControlInitiatedReshape())
-    {
-        if (m_editState == EditState::Ending && !m_isApplyingCoalescedEditReshape)
-        {
-            QueueCoalescedEditReshape(TableViewTip::Operation::Sort, [this, measureTip, explicitClear]()
-            {
-                ClearSortInternal(measureTip, explicitClear);
-            });
-        }
-        return false;
-    }
-    if (!IsSortClearStillValid())
-    {
-        return false;
-    }
-
-    if (RaiseSortingAndCheckCanceled(nullptr, winrt::SortDirection::None))
+    if (RaiseSorting(nullptr, winrt::SortDirection::None) == SortingOutcome::Canceled)
     {
         return false;
     }
@@ -489,225 +616,279 @@ bool TableView::ClearSortInternal(bool measureTip, bool explicitClear)
         return false;
     }
 
-    for (auto const& weakColumn : m_sortedColumns)
     {
-        if (auto column = weakColumn.get())
+        auto const update = BeginSortStateUpdate();
+        auto const lit = SnapshotSortedColumns();
+        m_sortedColumns.clear();
+        m_sortDisplaySetByApp = false;
+        for (auto const& column : lit)
         {
             winrt::get_self<TableViewColumn>(column)->SetSortStateInternal(winrt::SortDirection::None);
         }
     }
-    m_sortedColumns.clear();
+    ForgetDeclinedSortKeys();
 
     // Null trigger: Sorted fires with Column=null to signal a full clear.
     RecomputeSortDPsAndRaiseInternal(nullptr, measureTip, explicitClear);
-    DrainCoalescedEditReshape();
     return true;
 }
 
 void TableView::ResetSortStateForNewItemsSource()
 {
-    // A new data set invalidates the sort, and the projection the sort was applied to is discarded
-    // with it. Left alone, the control keeps each column reporting a SortDirection and drawing the
-    // chevron for an order the new rows are not actually in. WPF DataGrid does exactly this in
-    // ClearSortDescriptionsOnItemsSourceChange, down to clearing each column's SortDirection.
+    // A new data set invalidates the sort: otherwise each column keeps reporting a SortDirection and
+    // drawing the chevron for an order the new rows are not in. WPF: ClearSortDescriptionsOnItemsSourceChange.
     //
     // Silent, unlike ClearSort: there is no reshape to perform because the source is being rebuilt
     // from scratch, and the data set is already gone by the time a handler could react, so this is
     // not a cancellable Sorting nor a Sorted the app could act on.
     CancelPendingSortRestore();
-    if (m_sortedColumns.empty() && m_tableViewSourceSort.AxisToken.empty())
+    ForgetDeclinedSortKeys();
+    // The installed key belongs to the view being discarded.
+    m_installedSortKey.reset();
+    if (m_sortedColumns.empty())
     {
+        m_sortDisplaySetByApp = false;
         return;
     }
 
+    auto const update = BeginSortStateUpdate();
+    auto const lit = SnapshotSortedColumns();
+    m_sortedColumns.clear();
+    m_sortDisplaySetByApp = false;
+    for (auto const& column : lit)
+    {
+        winrt::get_self<TableViewColumn>(column)->SetSortStateInternal(winrt::SortDirection::None);
+    }
+}
+
+// Display only: never reshapes. Single-column, so lighting one column darkens every other.
+void TableView::OnColumnSortDirectionSetByApp(const winrt::TableViewColumn& column, winrt::SortDirection direction)
+{
+    // A write from an app callback inside one of the control's own updates is applied once that
+    // update has finished, so the update never iterates state the write changed.
+    if (m_sortStateUpdateDepth > 0)
+    {
+        m_deferredAppSortWrites.push_back(winrt::make_weak(column));
+        return;
+    }
+
+    if (direction == winrt::SortDirection::None)
+    {
+        m_sortedColumns.erase(
+            std::remove_if(m_sortedColumns.begin(), m_sortedColumns.end(),
+                [&column](auto const& weakColumn) { auto const c = weakColumn.get(); return !c || c == column; }),
+            m_sortedColumns.end());
+        if (m_sortedColumns.empty())
+        {
+            m_sortDisplaySetByApp = false;
+        }
+        return;
+    }
+
+    std::vector<winrt::TableViewColumn> toDarken;
     for (auto const& weakColumn : m_sortedColumns)
     {
-        if (auto column = weakColumn.get())
+        if (auto const sortedColumn = weakColumn.get(); sortedColumn && sortedColumn != column)
         {
-            winrt::get_self<TableViewColumn>(column)->SetSortStateInternal(winrt::SortDirection::None);
+            toDarken.push_back(sortedColumn);
+        }
+    }
+    if (auto const columns = Columns())
+    {
+        for (auto const& other : columns)
+        {
+            if (other && other != column && other.SortDirection() != winrt::SortDirection::None &&
+                std::find(toDarken.begin(), toDarken.end(), other) == toDarken.end())
+            {
+                toDarken.push_back(other);
+            }
         }
     }
 
     m_sortedColumns.clear();
+    m_sortedColumns.push_back(tracker_ref<winrt::TableViewColumn>{ this, column });
+    m_sortDisplaySetByApp = true;
 
-    // The axis token and key selector belong to the projection being discarded, so carrying them
-    // into the next one would address an axis that no longer exists.
-    m_tableViewSourceSort.Clear();
+    auto const update = BeginSortStateUpdate();
+    for (auto const& other : toDarken)
+    {
+        winrt::get_self<TableViewColumn>(other)->SetSortStateInternal(winrt::SortDirection::None);
+    }
 }
 
-// v1 is single-column sort, so applying a direction always clears every other column first.
+std::vector<winrt::TableViewColumn> TableView::SnapshotSortedColumns() const
+{
+    std::vector<winrt::TableViewColumn> snapshot;
+    for (auto const& weakColumn : m_sortedColumns)
+    {
+        if (auto const column = weakColumn.get())
+        {
+            snapshot.push_back(column);
+        }
+    }
+    return snapshot;
+}
+
+void TableView::EndSortStateUpdate() noexcept
+{
+    if (--m_sortStateUpdateDepth > 0)
+    {
+        return;
+    }
+    try
+    {
+        while (!m_deferredAppSortWrites.empty())
+        {
+            auto const column = m_deferredAppSortWrites.front().get();
+            m_deferredAppSortWrites.erase(m_deferredAppSortWrites.begin());
+            if (column && winrt::get_self<TableViewColumn>(column)->GetOwningTableView() == *this)
+            {
+                OnColumnSortDirectionSetByApp(column, column.SortDirection());
+            }
+        }
+    }
+    catch (...)
+    {
+        m_deferredAppSortWrites.clear();
+        TVDiag::LogRetailF(L"[TableView] Applying a deferred SortDirection write failed.");
+    }
+}
+
+// Sorting is single-column, so applying a direction clears every other column first.
 void TableView::ApplySingleColumnSortState(const winrt::TableViewColumn& column, winrt::SortDirection direction)
 {
     CancelPendingSortRestore();
-    for (auto const& weakColumn : m_sortedColumns)
-    {
-        if (auto sortedColumn = weakColumn.get(); sortedColumn && sortedColumn != column)
-        {
-            winrt::get_self<TableViewColumn>(sortedColumn)->SetSortStateInternal(winrt::SortDirection::None);
-        }
-    }
+    ForgetDeclinedSortKeys();
+    auto const update = BeginSortStateUpdate();
+    auto const lit = SnapshotSortedColumns();
     m_sortedColumns.clear();
-
-    winrt::get_self<TableViewColumn>(column)->SetSortStateInternal(direction);
+    m_sortDisplaySetByApp = false;
     if (direction != winrt::SortDirection::None)
     {
         m_sortedColumns.push_back(tracker_ref<winrt::TableViewColumn>{ this, column });
     }
+
+    for (auto const& sortedColumn : lit)
+    {
+        if (sortedColumn != column)
+        {
+            winrt::get_self<TableViewColumn>(sortedColumn)->SetSortStateInternal(winrt::SortDirection::None);
+        }
+    }
+    winrt::get_self<TableViewColumn>(column)->SetSortStateInternal(direction);
 }
 
-bool TableView::RaiseSortingAndCheckCanceled(
+TableView::SortingOutcome TableView::RaiseSorting(
     const winrt::TableViewColumn& trigger,
-    winrt::SortDirection direction)
+    winrt::SortDirection direction,
+    bool offersKey)
 {
     if (!m_sortingEventSource)
     {
-        return false;
+        return SortingOutcome::NotRaised;
+    }
+
+    // The keys this Sorting is about, to tell a key the handler changed from one deferred earlier.
+    std::vector<std::pair<winrt::TableViewColumn, SortKey>> keysBefore;
+    if (trigger)
+    {
+        keysBefore.emplace_back(trigger, EffectiveSortKey(trigger));
+    }
+    else
+    {
+        for (auto const& column : SnapshotSortedColumns())
+        {
+            keysBefore.emplace_back(column, EffectiveSortKey(column));
+        }
     }
 
     auto args = winrt::make_self<TableViewSortingEventArgs>(trigger, direction);
     try { m_sortingEventSource(*this, *args); }
     catch (...) { TableViewTip::RethrowAppFault(TableViewTip::AppFaultKind::Callback); }
 
-    return args->Cancel();
-}
-
-winrt::TableViewKeySelector TableView::GetTableViewSourceSortKeySelector(
-    const winrt::hstring& sortMemberPath)
-{
-    const bool sortMemberPathChanged = m_tableViewSourceSort.MemberPath != sortMemberPath;
-    if (!m_tableViewSourceSort.CustomSortState)
+    const bool canceled = args->Cancel();
+    if (canceled)
     {
-        m_tableViewSourceSort.CustomSortState = std::make_shared<ShapingHelpers::CustomSortRankAdapter>();
-    }
-    m_tableViewSourceSort.MemberPath = sortMemberPath;
-    m_tableViewSourceSort.ResetCustomSort();
-
-    // Reused across re-sorts of the same path so the projection is not handed a new delegate
-    // identity every time. The selector closes over the state by shared_ptr, which is what lets
-    // ResetCustomSort swap the comparer underneath a live selector.
-    if (!m_tableViewSourceSort.KeySelector || sortMemberPathChanged)
-    {
-        auto customSortState = m_tableViewSourceSort.CustomSortState;
-        auto sortMemberPathResolver = std::make_shared<SortMemberPathResolver>(sortMemberPath);
-        m_tableViewSourceSort.KeySelector = winrt::TableViewKeySelector{
-            [sortMemberPathResolver, customSortState](const winrt::IInspectable& item) -> winrt::IInspectable
+        // At any depth: the handler's own key change must not re-sort what it just cancelled.
+        // Any other pending change stays dirty for the reconcile.
+        for (auto const& [column, before] : keysBefore)
+        {
+            if ((offersKey && column == trigger) ||
+                !IsSameSortKey(EffectiveSortKey(column), before.MemberPath, before.Comparer))
             {
-                if (customSortState && customSortState->HasComparer())
-                {
-                    return customSortState->KeyFor(item);
-                }
-                return sortMemberPathResolver->Resolve(item);
+                RecordDeclinedSortKey(column);
             }
-        };
+        }
     }
-
-    return m_tableViewSourceSort.KeySelector;
+    return canceled ? SortingOutcome::Canceled : SortingOutcome::Handled;
 }
 
-bool TableView::SyncTableViewSourceSort(
-    const winrt::TableViewColumn& trigger,
-    winrt::SortDirection direction,
-    uint64_t tipGeneration,
-    bool explicitClear)
+void TableView::ForgetDormantSortIntentForHandledSort()
 {
-    auto tableViewSource = ShapingSourceInternal();
-    if (!tableViewSource)
+    if (m_tableSortIntent && m_tableSortIntent->Dormant)
+    {
+        m_tableSortIntent.reset();
+    }
+}
+
+bool TableView::CanSortThroughCollectionView(const winrt::TableViewColumn& column, winrt::SortDirection direction) const
+{
+    // A SortMemberPath becomes a SortDescription; a CustomSortComparer becomes the view's CustomSort.
+    return m_collectionViewShaping && m_collectionViewShaping.get().CanSort() && (direction == winrt::SortDirection::None || CanSortColumn(column));
+}
+
+bool TableView::SyncCollectionViewSort(const winrt::TableViewColumn& trigger, winrt::SortDirection direction, bool explicitClear,
+    bool restoring)
+{
+    if (!m_collectionViewShaping || !m_collectionViewShaping.get().CanSort())
     {
         return false;
     }
 
-    // Released on Unloaded or before the first Loaded. While another table owns the source, this
-    // table changes only its own state; a path axis left behind re-lights the column on reclaim.
-    if (m_activeSourceReleased && winrt::get_self<::TableViewSource>(tableViewSource)->IsOwnedByOther(*this))
+    // An implicit clear (a column leaving) removes only a sort this table wrote, not the app's. An app that set
+    // the view's CustomSort itself raised no SortDescriptions change, so the installed comparer is read back.
+    if (!trigger && !explicitClear &&
+        (!m_collectionViewSortByTable || m_collectionViewShaping.get().CustomSort() != m_collectionViewCustomSort))
     {
-        if (direction == winrt::SortDirection::None)
-        {
-            m_tableViewSourceSort.Clear();
-        }
         return false;
     }
 
-    // Comparer faults contained before this sort (a live re-sort) are not its own.
-    if (auto const& rankAdapter = m_tableViewSourceSort.CustomSortState) { rankAdapter->TakeSwallowedFaults(); }
-
-    // A custom comparer that threw was contained as "equal": the sort stands, and the fault is the app's. Reported
-    // however this sort ends, from the adapter it ranked with (a reentrant sort can install another).
-    std::shared_ptr<ShapingHelpers::CustomSortRankAdapter> rankedWith;
-    auto reportContained = wil::scope_exit([this, &rankedWith]() noexcept
-    {
-        if (!rankedWith) { return; }
-        if (auto const contained = rankedWith->TakeSwallowedFaults(); contained.count)
-        {
-            TableViewTelemetry::ReportError(m_telemetrySession, 0, TableViewTip::Operation::Sort, TableViewTip::Stage::Sort,
-                true, TableViewTip::Attribution::Application, contained.firstError, TableViewTip::AppFaultKind::Callback,
-                contained.count);
-        }
-    });
-
-    winrt::TableViewKeySelector keySelector{ nullptr };
-    winrt::hstring sortAxisToken;
-    // What this axis sorts on, purely descriptive. Stays empty for a CustomSortComparer: the
-    // ordering is the comparer's, not the path's, so nothing else may claim the axis sorts by a
-    // property.
-    winrt::hstring axisSortMemberPath;
-    // A clear removes the installed axis by its token, so it must not depend on the trigger's sort
-    // path, which a Sorting handler may have changed or emptied since the axis was installed.
+    const auto adoption = m_itemsSourceAdoption;
+    namespace data = winrt::Microsoft::UI::Xaml::Data;
+    data::SortDescription description{ nullptr };
+    data::CollectionViewComparer customSort{ nullptr };
+    winrt::ITableViewSortComparer installedComparer{ nullptr };
+    auto const faults = std::make_shared<TableViewTip::ContainedFaults>();
     if (trigger && direction != winrt::SortDirection::None)
     {
-        if (const auto customComparer = trigger.CustomSortComparer())
+        const bool descending = direction == winrt::SortDirection::Descending;
+        if (auto const comparer = trigger.CustomSortComparer())
         {
-            keySelector = GetTableViewSourceSortKeySelector(L"");
-            sortAxisToken = GetTableViewSourceSortAxisToken(trigger, L"");
-
-            if (direction != winrt::SortDirection::None)
+            installedComparer = comparer;
+            customSort = data::CollectionViewComparer{ [comparer, descending, faults](winrt::IInspectable const& x, winrt::IInspectable const& y) -> int32_t
             {
-                auto rowsView = m_rowsItemsSourceView;
-                if (!rowsView)
+                try
                 {
-                    rowsView = winrt::get_self<::TableViewSource>(tableViewSource)->GetItemsSourceView();
+                    const int32_t result = comparer.Compare(x, y);
+                    const int32_t sign = (result > 0) - (result < 0);
+                    return descending ? -sign : sign;
                 }
-
-                // Snapshot the rows for the engine, which ranks over a plain vector and never sees
-                // an ItemsSourceView. The comparer is wrapped into a neutral pairwise functor; the
-                // engine catches a throw and degrades it to "equal", so this lambda stays trivial.
-                std::vector<winrt::IInspectable> rows;
-                if (rowsView)
+                catch (...)
                 {
-                    const auto count = rowsView.Count();
-                    rows.reserve(count > 0 ? static_cast<size_t>(count) : 0);
-                    for (int32_t i = 0; i < count; ++i)
+                    if (faults->count++ == 0)
                     {
-                        auto const row = rowsView.GetAt(i);
-                        // In a grouped projection the headers are the only synthesized rows; data
-                        // rows are the app's own items. Rank the data items only - a header is not
-                        // something the app's comparer has ever seen.
-                        if (row && !TryGetGroupedEntry(row))
-                        {
-                            rows.push_back(row);
-                        }
+                        faults->firstError = winrt::to_hresult();
                     }
+                    throw;
                 }
-
-                rankedWith = m_tableViewSourceSort.CustomSortState;
-                if (rankedWith)
-                {
-                    ShapingHelpers::PairwiseComparer comparer =
-                        [customComparer](winrt::IInspectable const& a, winrt::IInspectable const& b)
-                        {
-                            return static_cast<int>(customComparer.Compare(a, b));
-                        };
-                    rankedWith->Rank(comparer, rows);
-                }
-            }
+            } };
         }
         else
         {
-            // Projected dispatch - see the note in HasResolvedSortMemberPath.
             winrt::hstring sortMemberPath;
             try { sortMemberPath = trigger.GetSortMemberPathCore(); }
             catch (...)
             {
-                // An app-derived column's override is the app's code; TableView's own columns are TableView's.
                 if (TableViewDetails::IsAppDerivedColumn(trigger)) { TableViewTip::RethrowAppFault(TableViewTip::AppFaultKind::Callback); }
                 throw;
             }
@@ -715,83 +896,305 @@ bool TableView::SyncTableViewSourceSort(
             {
                 return false;
             }
-            keySelector = GetTableViewSourceSortKeySelector(sortMemberPath);
-            sortAxisToken = GetTableViewSourceSortAxisToken(trigger, sortMemberPath);
-            axisSortMemberPath = sortMemberPath;
-        }
-    }
-    else
-    {
-        // A clear: reuse whatever axis is currently installed so it can be removed by token.
-        keySelector = m_tableViewSourceSort.KeySelector;
-        sortAxisToken = m_tableViewSourceSort.AxisToken;
-        if (direction == winrt::SortDirection::None)
-        {
-            m_tableViewSourceSort.ResetCustomSort();
+            description = data::SortDescription{ sortMemberPath,
+                descending ? data::CollectionViewSortDirection::Descending : data::CollectionViewSortDirection::Ascending };
         }
     }
 
-    // Limitation: this reshapes on explicit sort and on collection notifications only.
-    // INotifyPropertyChanged-only mutations of the active sort key do not live re-sort until the
-    // next collection change.
-    auto tableViewSourceImpl = winrt::get_self<::TableViewSource>(tableViewSource);
-    // An explicit clear needs no key selector: an app-declared axis lit on a column was never
-    // installed by this control, yet clearing that column must still remove it. Any other clear
-    // removes only the axis this control installed.
-    const bool clearsAppAxes = direction == winrt::SortDirection::None && explicitClear;
-    if (clearsAppAxes
-        ? !keySelector && tableViewSourceImpl->ActiveSortAxisInfos().empty()
-        : !keySelector || (direction == winrt::SortDirection::None && sortAxisToken.empty()))
+    // The column's sort becomes the view's only sort; the view reshapes once and raises Reset. App code it runs
+    // (a comparer, a Filter, a change handler) can replace ItemsSource: only the view this started on is written
+    // and rolled back, and a replaced one is not published.
+    if (adoption != m_itemsSourceAdoption)
     {
         return false;
     }
-    // The control is the last writer here, so its axis becomes the only one. Without this an
-    // app-declared fluent Sort axis would survive alongside it and, being declared earlier, would
-    // outrank it as the primary sort while the chevron advertised this column.
-    auto const reconcileGuard = BeginControlInitiatedSortScope(tipGeneration);
-    if (clearsAppAxes)
+    auto const shaping = m_collectionViewShaping.get();
+    auto const sortDescriptions = shaping.SortDescriptions();
+    auto const previousCustomSort = shaping.CustomSort();
+    std::vector<data::SortDescription> previousDescriptions;
+    for (auto const& previous : sortDescriptions)
     {
-        // An explicit clear means "nothing is sorted", so it clears EVERY axis, not just the one
-        // this control installed. Clearing only its own token would leave an app-declared fluent
-        // axis ordering the rows while every chevron said the sort was off.
-        tableViewSourceImpl->ClearSort();
+        previousDescriptions.push_back(previous);
     }
-    else if (direction == winrt::SortDirection::None)
+
+    m_updatingCollectionViewSort = true;
+    auto const resetUpdating = wil::scope_exit([this]() noexcept { m_updatingCollectionViewSort = false; });
+    try
     {
-        tableViewSourceImpl->ClearSort(sortAxisToken);
+        auto const deferral = shaping.DeferRefresh();
+        auto closeOnThrow = wil::scope_exit([&deferral]() noexcept { try { deferral.Close(); } catch (...) {} });
+        if (customSort)
+        {
+            // Replaces the SortDescriptions.
+            shaping.CustomSort(customSort);
+        }
+        else
+        {
+            if (!description)
+            {
+                sortDescriptions.Clear();
+            }
+            else if (sortDescriptions.Size() == 1)
+            {
+                sortDescriptions.SetAt(0, description);
+            }
+            else
+            {
+                sortDescriptions.Clear();
+                sortDescriptions.Append(description);
+            }
+            shaping.CustomSort(nullptr);
+        }
+        closeOnThrow.release();
+        deferral.Close();
     }
-    else
+    catch (...)
     {
-        // Replacing rather than adding: re-sorting a column must swap its axis, not stack a
-        // second one on top of the first.
+        // Only a comparer that threw is contained, so a header tap never throws out of the input handler. Any
+        // other failure of the view (DeferRefresh, the CustomSort setter, a Filter or group converter) propagates.
+        if (!faults->count)
+        {
+            throw;
+        }
+        TVDiag::LogRetailF(L"[TableView] The column's CustomSortComparer failed (HRESULT 0x%08X) while the CollectionView sorted; keeping the previous sort.",
+            static_cast<unsigned int>(faults->firstError));
+
+        // A comparer that threw leaves the view's rows as they were; put its sort back too, so the
+        // previous sort and arrow stay, as on any other source. The deferral is closed even when that fails, so the
+        // view is not left deferred.
         try
         {
-            tableViewSourceImpl->SortReplacing(m_tableViewSourceSort.AxisToken, sortAxisToken, keySelector, axisSortMemberPath, direction);
+            auto const deferral = shaping.DeferRefresh();
+            auto closeOnThrow = wil::scope_exit([&deferral]() noexcept { try { deferral.Close(); } catch (...) {} });
+            sortDescriptions.Clear();
+            for (auto const& previous : previousDescriptions)
+            {
+                sortDescriptions.Append(previous);
+            }
+            shaping.CustomSort(previousCustomSort);
+            closeOnThrow.release();
+            deferral.Close();
         }
         catch (...)
         {
-            // The axis is declared before the projection fails; keep owning it so the next sort
-            // replaces it instead of stacking on an orphan.
-            m_tableViewSourceSort.AxisToken = sortAxisToken;
-            throw;
+            TVDiag::LogRetailF(L"[TableView] Restoring the view's sort after a comparer fault failed.");
         }
-        tableViewSourceImpl->ClearSortsExcept(sortAxisToken);
+        m_sortAbortedByComparerFault = TableViewTip::ContainedFaults{ faults->count, faults->firstError };
+        return false;
     }
 
-    if (direction == winrt::SortDirection::None)
+    if (adoption != m_itemsSourceAdoption)
     {
-        m_tableViewSourceSort.Clear();
+        return false;
+    }
+
+    m_collectionViewCustomSort = customSort;
+    m_collectionViewSortByTable = static_cast<bool>(customSort) || static_cast<bool>(description);
+    if (m_collectionViewSortByTable)
+    {
+        // The key the view sorts with: a later change to the column's key is reconciled against it.
+        m_installedSortKey = InstalledSortKey{ winrt::make_weak(trigger),
+            description ? description.PropertyName() : winrt::hstring{}, installedComparer,
+            winrt::get_self<TableViewColumn>(trigger)->SortKeyGenerationInternal() };
+        RememberTableSortIntent(trigger, direction);
     }
     else
     {
-        m_tableViewSourceSort.AxisToken = sortAxisToken;
+        m_installedSortKey.reset();
+        m_tableSortIntent.reset();
     }
-
-    // The verb mutated the active source in place, so the source lifetime is unchanged - just push
-    // its rewritten projection into the repeater.
+    if (restoring)
+    {
+        return true;
+    }
     RefreshRowsPipeline();
     UpdateEmptyState();
+    OnRowsReorderedBySort();
     return true;
+}
+
+void TableView::RememberTableSortIntent(const winrt::TableViewColumn& column, winrt::SortDirection direction)
+{
+    m_tableSortIntent.reset();
+    // A SourceCollection that cannot be weakly referenced only turns the restore off; it never fails the sort.
+    try
+    {
+        if (auto const source = m_collectionViewShaping.get().SourceCollection())
+        {
+            m_tableSortIntent = TableSortIntent{ winrt::make_weak(column), direction, winrt::make_weak(source) };
+        }
+    }
+    catch (...)
+    {
+        m_tableSortIntent.reset();
+    }
+}
+
+void TableView::ForgetReplacedTableComparerSort()
+{
+    // Another CustomSort written to the view (a CollectionViewSource copying its own) raises no SortDescriptions change
+    // when the view had none, only the rows' Reset: then the comparer column's sort is not the table's.
+    if (!m_collectionViewCustomSort || !m_collectionViewShaping || m_updatingCollectionViewSort)
+    {
+        return;
+    }
+    try
+    {
+        if (m_collectionViewShaping.get().CustomSort() == m_collectionViewCustomSort)
+        {
+            return;
+        }
+    }
+    catch (...)
+    {
+        // Unknown, so the comparer column's sort is kept, as IsInstalledSortKeyFor keeps it.
+        TVDiag::LogRetailF(L"[TableView] Reading the view's CustomSort failed (HRESULT 0x%08X).",
+            static_cast<unsigned int>(winrt::to_hresult()));
+        return;
+    }
+
+    m_collectionViewCustomSort = nullptr;
+    m_collectionViewSortByTable = false;
+    m_tableSortIntent.reset();
+    QueueReconcileSortStateWithSource();
+}
+
+std::optional<TableView::TableSortIntent> TableView::TakeTableSortIntent()
+{
+    auto intent = std::exchange(m_tableSortIntent, std::nullopt);
+    if (!intent)
+    {
+        return intent;
+    }
+    if (intent->Dormant)
+    {
+        // A column the app lit over the view that could not be sorted is the app's sort.
+        return m_sortDisplaySetByApp ? std::nullopt : intent;
+    }
+
+    // The view must still sort with what this table wrote: the app may have replaced its CustomSort, which raises no
+    // notification, or lit a column itself.
+    auto const column = intent->Column.get();
+    if (!column || column.SortDirection() != intent->Direction || !IsInstalledSortKeyFor(column))
+    {
+        return std::nullopt;
+    }
+    return intent;
+}
+
+void TableView::RestoreTableSortIntent(const TableSortIntent& intent)
+{
+    auto const column = intent.Column.get();
+    auto const shaping = m_collectionViewShaping.get();
+    const auto adoption = m_itemsSourceAdoption;
+    try
+    {
+        // Only onto a view of the same data that has no sort of its own: a CollectionViewSource's sort rule wins.
+        uint32_t index = 0;
+        auto const columns = Columns();
+        auto const source = intent.SourceCollection.get();
+        if (!column || !shaping || !columns || !columns.IndexOf(column, index) || !CanSortColumn(column) || !source ||
+            !shaping.CanSort() || shaping.SortDescriptions().Size() > 0 || shaping.CustomSort() ||
+            !TableViewDetails::IsSameObject(source, shaping.SourceCollection()))
+        {
+            return;
+        }
+        if (!SyncCollectionViewSort(column, intent.Direction, false, true /* restoring */))
+        {
+            m_sortAbortedByComparerFault.reset();
+            return;
+        }
+    }
+    catch (...)
+    {
+        TVDiag::LogRetailF(L"[TableView] Re-applying the header sort to the new view failed (HRESULT 0x%08X).",
+            static_cast<unsigned int>(winrt::to_hresult()));
+        return;
+    }
+
+    if (adoption == m_itemsSourceAdoption)
+    {
+        // Lights the arrow directly: the reconcile raises Sorted, and does not light a CustomSort column.
+        ApplySingleColumnSortState(column, intent.Direction);
+    }
+}
+
+// Lights the column whose sort path is the view's primary SortDescription, for a sort the app (or
+// another consumer of the view) applied. Raises Sorted when the lit column or direction changes.
+void TableView::ReconcileSortStateWithSource()
+{
+    if (!m_collectionViewShaping || m_sortDisplaySetByApp)
+    {
+        return;
+    }
+
+    namespace data = winrt::Microsoft::UI::Xaml::Data;
+    winrt::TableViewColumn matchedColumn{ nullptr };
+    auto direction = winrt::SortDirection::None;
+    auto const sortDescriptions = m_collectionViewShaping.get().SortDescriptions();
+    if (sortDescriptions.Size() == 0 && m_collectionViewCustomSort && m_collectionViewShaping.get().CustomSort() == m_collectionViewCustomSort)
+    {
+        // The view still sorts with the comparer this table installed; its column stays lit.
+        return;
+    }
+    if (sortDescriptions.Size() > 0)
+    {
+        if (auto const primary = sortDescriptions.GetAt(0))
+        {
+            auto const path = primary.PropertyName();
+            if (auto const columns = Columns(); columns && !path.empty())
+            {
+                for (auto const& column : columns)
+                {
+                    if (column && column.GetSortMemberPathCore() == path)
+                    {
+                        matchedColumn = column;
+                        direction = primary.Direction() == data::CollectionViewSortDirection::Descending
+                            ? winrt::SortDirection::Descending : winrt::SortDirection::Ascending;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    if (m_sortedColumns.size() == (matchedColumn ? 1u : 0u))
+    {
+        winrt::TableViewColumn lit{ nullptr };
+        if (!m_sortedColumns.empty())
+        {
+            lit = m_sortedColumns.front().get();
+        }
+        if (lit == matchedColumn && (!lit || lit.SortDirection() == direction))
+        {
+            return;
+        }
+    }
+
+    CancelPendingSortRestore();
+    {
+        auto const update = BeginSortStateUpdate();
+        auto const lit = SnapshotSortedColumns();
+        m_sortedColumns.clear();
+        for (auto const& column : lit)
+        {
+            if (column != matchedColumn)
+            {
+                winrt::get_self<TableViewColumn>(column)->SetSortStateInternal(winrt::SortDirection::None);
+            }
+        }
+        if (matchedColumn)
+        {
+            winrt::get_self<TableViewColumn>(matchedColumn)->SetSortStateInternal(direction);
+            m_sortedColumns.push_back(tracker_ref<winrt::TableViewColumn>{ this, matchedColumn });
+        }
+    }
+
+    if (m_sortedEventSource)
+    {
+        auto args = winrt::make_self<TableViewSortedEventArgs>(matchedColumn, direction);
+        m_sortedEventSource(*this, *args);
+    }
 }
 
 bool TableView::PurgeColumnFromSortState(const winrt::TableViewColumn& removedColumn)
@@ -802,7 +1205,9 @@ bool TableView::PurgeColumnFromSortState(const winrt::TableViewColumn& removedCo
     // across with it.
     if (removedColumn != nullptr)
     {
+        auto const update = BeginSortStateUpdate();
         winrt::get_self<TableViewColumn>(removedColumn)->SetSortStateInternal(winrt::SortDirection::None);
+        ForgetDeclinedSortKeys(removedColumn);
     }
 
     bool removedAny = false;
@@ -821,6 +1226,10 @@ bool TableView::PurgeColumnFromSortState(const winrt::TableViewColumn& removedCo
         {
             ++it;
         }
+    }
+    if (m_sortedColumns.empty())
+    {
+        m_sortDisplaySetByApp = false;
     }
 
     return removedAny;
@@ -841,10 +1250,10 @@ int32_t TableView::FindEntryIndexForDataItem(const winrt::IInspectable& item) co
         return -1;
     }
 
-    const auto count = m_rowsItemsSourceView.Count();
+    const auto count = m_rowsItemsSourceView.get().Count();
     for (int32_t i = 0; i < count; ++i)
     {
-        if (auto const candidate = m_rowsItemsSourceView.GetAt(i).try_as<::IUnknown>();
+        if (auto const candidate = m_rowsItemsSourceView.get().GetAt(i).try_as<::IUnknown>();
             candidate && candidate.get() == target.get())
         {
             return i;
@@ -854,8 +1263,8 @@ int32_t TableView::FindEntryIndexForDataItem(const winrt::IInspectable& item) co
     return -1;
 }
 
-void TableView::RecomputeSortDPsAndRaiseInternal(
-    const winrt::TableViewColumn& trigger, bool measureTip, bool explicitClear)
+bool TableView::RecomputeSortDPsAndRaiseInternal(
+    const winrt::TableViewColumn& trigger, bool measureTip, bool explicitClear, std::optional<winrt::SortDirection> applyDirection)
 {
     // Stale-deferred-clear guard. A null trigger means "clear", and every legitimate null-trigger
     // caller - ClearSort, SortByColumn(col, None), ToggleSortDirection cycling to None - clears
@@ -866,7 +1275,7 @@ void TableView::RecomputeSortDPsAndRaiseInternal(
     // clear - update the invariant before adding one.
     if (!trigger && !m_sortedColumns.empty())
     {
-        return;
+        return false;
     }
 
     const auto invalidatedSort = !measureTip && m_tip.operation == TableViewTip::Operation::Sort
@@ -894,14 +1303,53 @@ void TableView::RecomputeSortDPsAndRaiseInternal(
 
     try
     {
-        // Reshapes through whichever source is active. A cancelled Sorting never reaches this point,
-        // so anything that does gets both the reshape and the published state.
-        const auto requestedDirection = trigger ? trigger.SortDirection() : winrt::SortDirection::None;
+        // Sorts the view. A cancelled Sorting never reaches this point, so anything that does gets both
+        // the sort and the published state.
+        const auto requestedDirection = applyDirection ? *applyDirection
+            : trigger ? trigger.SortDirection() : winrt::SortDirection::None;
 
         // Selection is index-based, and a re-sort moves every index. Capture the item, then re-find it
         // afterwards so the selection follows the row rather than the slot.
         const auto preservedSelection = SelectedItemInternal();
-        const bool reshaped = SyncTableViewSourceSort(trigger, requestedDirection, tipGeneration, explicitClear || static_cast<bool>(trigger));
+        const auto adoption = m_itemsSourceAdoption;
+        const auto selectionRequest = m_explicitSelectionRequest;
+        m_sortAbortedByComparerFault.reset();
+        const bool reshaped = SyncCollectionViewSort(trigger, requestedDirection, explicitClear || static_cast<bool>(trigger));
+        if (reshaped)
+        {
+            // The view reordered the rows synchronously: the sort is published.
+            m_controlSortPublishedGeneration = tipGeneration;
+        }
+        if (auto const aborted = std::exchange(m_sortAbortedByComparerFault, std::nullopt))
+        {
+            TableViewTelemetry::ReportError(m_telemetrySession, 0, TableViewTip::Operation::Sort, TableViewTip::Stage::Sort,
+                true, TableViewTip::Attribution::Application, aborted->firstError, TableViewTip::AppFaultKind::Callback,
+                aborted->count);
+            if (measureTip)
+            {
+                TableViewTip::IgnoreOperation(m_tip, tipGeneration, TableViewTip::IgnoreReason::ApplicationFault,
+                    aborted->firstError, TableViewTip::AppFaultKind::Callback);
+            }
+            completed = true;
+            return false;
+        }
+        if (adoption != m_itemsSourceAdoption)
+        {
+            // The arrow, selection and Sorted belong to the replacement source.
+            completed = true;
+            return false;
+        }
+        // The arrow moves only once the source accepted the sort.
+        if (applyDirection && trigger)
+        {
+            ApplySingleColumnSortState(trigger, *applyDirection);
+            // SortDirection callbacks are app code, which can replace ItemsSource.
+            if (adoption != m_itemsSourceAdoption)
+            {
+                completed = true;
+                return false;
+            }
+        }
         if (reshaped && invalidatedSort)
         {
             TableViewTip::IgnoreOperation(m_tip, invalidatedSort, TableViewTip::IgnoreReason::Stale);
@@ -911,7 +1359,9 @@ void TableView::RecomputeSortDPsAndRaiseInternal(
             TableViewTip::IgnoreOperation(m_tip, tipGeneration, TableViewTip::IgnoreReason::Stale);
         }
 
-        if (reshaped && preservedSelection)
+        // A selection the app requested during the sort (from a SortDirection callback, a Filter or a change handler) is
+        // the newer one.
+        if (reshaped && preservedSelection && selectionRequest == m_explicitSelectionRequest)
         {
             // A row that fell out of the projection surfaces as a real deselect, which is the honest
             // answer - the selected item is no longer displayed.
@@ -920,17 +1370,15 @@ void TableView::RecomputeSortDPsAndRaiseInternal(
 
         // The app's sort remains on the source, so an implicit clear is not reported as a clear.
         bool keptSourceSort = false;
-        if (!trigger && !explicitClear && !m_activeSourceReleased)
+        if (!trigger && !explicitClear && m_collectionViewShaping)
         {
-            if (auto const source = ShapingSourceInternal())
-            {
-                keptSourceSort = !winrt::get_self<::TableViewSource>(source)->ActiveSortAxisInfos().empty();
-            }
+            keptSourceSort = m_collectionViewShaping.get().SortDescriptions().Size() > 0 || m_collectionViewShaping.get().CustomSort();
         }
 
         if (m_sortedEventSource && !keptSourceSort)
         {
-            const auto appliedDirection = trigger ? trigger.SortDirection() : winrt::SortDirection::None;
+            // The requested direction: an app write made from a SortDirection callback must not change what is reported.
+            const auto appliedDirection = trigger ? requestedDirection : winrt::SortDirection::None;
             auto args = winrt::make_self<TableViewSortedEventArgs>(trigger, appliedDirection);
             try
             {
@@ -959,7 +1407,7 @@ void TableView::RecomputeSortDPsAndRaiseInternal(
                     header = TableViewDetails::GetColumnHeaderText(trigger);
                 }
 
-                switch (trigger.SortDirection())
+                switch (requestedDirection)
                 {
                 case winrt::SortDirection::Ascending:
                     AnnounceSortChange(StringUtil::FormatString(
@@ -998,12 +1446,13 @@ void TableView::RecomputeSortDPsAndRaiseInternal(
     {
         QueueReconcileSortStateWithSource();
     }
+    return true;
 }
 
 void TableView::QueueReconcileSortStateWithSource()
 {
     // Deferred, never inline: the notification that brings us here is raised from inside the
-    // engine's own reshape, and reconciling clears an axis, which reshapes again.
+    // view's own reshape, and reconciling can write the view's sort again.
     if (m_sortReconcileQueued)
     {
         return;
@@ -1018,7 +1467,7 @@ void TableView::QueueReconcileSortStateWithSource()
             if (auto strongThis = weakThis.get())
             {
                 // An opt-out replayed in the meantime may have reconciled already.
-                if (std::exchange(strongThis->m_sortReconcileQueued, false))
+                if (std::exchange(strongThis->m_sortReconcileQueued, false) && !strongThis->IsReleased())
                 {
                     strongThis->ReconcileSortStateWithSource();
                 }
@@ -1028,156 +1477,6 @@ void TableView::QueueReconcileSortStateWithSource()
     else
     {
         m_sortReconcileQueued = false;
-    }
-}
-
-void TableView::ReconcileSortStateWithSource()
-{
-    auto tableViewSource = ShapingSourceInternal();
-    // Released on Unloaded: another table may own it now, and Loaded reconciles on reclaim.
-    if (!tableViewSource || m_activeSourceReleased)
-    {
-        return;
-    }
-    const bool rerankCustomSort = std::exchange(m_rerankCustomSortOnReconcile, false);
-
-    auto const& ownToken = m_tableViewSourceSort.AxisToken;
-    auto tableViewSourceImpl = winrt::get_self<::TableViewSource>(tableViewSource);
-    auto axes = tableViewSourceImpl->ActiveSortAxisInfos();
-
-    // A comparer axis another table (or this one, before an ItemsSource change) installed ranks
-    // through an adapter nothing here can update, so it would order rows on stale ranks.
-    bool clearedForeignComparerAxis = false;
-    for (auto const& axis : axes)
-    {
-        if (axis.AxisToken != ownToken && axis.SortMemberPath.empty() &&
-            std::wstring_view{ axis.AxisToken }.starts_with(L"column:"))
-        {
-            auto const reconcileGuard = BeginControlInitiatedSortScope();
-            tableViewSourceImpl->ClearSort(axis.AxisToken);
-            clearedForeignComparerAxis = true;
-        }
-    }
-    if (clearedForeignComparerAxis)
-    {
-        axes = tableViewSourceImpl->ActiveSortAxisInfos();
-    }
-
-    bool ownAxisPresent = false;
-    // Infos arrive in precedence order, so the first foreign axis is the one that outranks ours
-    // and is therefore the only one a single-column chevron could honestly describe.
-    ::TableViewSource::ActiveSortAxisInfo const* primaryForeignAxis = nullptr;
-    for (auto const& axis : axes)
-    {
-        if (!ownToken.empty() && axis.AxisToken == ownToken)
-        {
-            ownAxisPresent = true;
-        }
-        else if (primaryForeignAxis == nullptr)
-        {
-            primaryForeignAxis = &axis;
-        }
-    }
-
-    if (ownAxisPresent && primaryForeignAxis == nullptr)
-    {
-        // The control's axis is still the only sort: chevrons already describe it.
-        if (rerankCustomSort)
-        {
-            RerankCustomSortAfterReclaim();
-        }
-        return;
-    }
-
-    if (primaryForeignAxis != nullptr && ownAxisPresent)
-    {
-        // The app declared a sort while ours was installed. Last writer wins, so ours goes: left
-        // alone it would keep whichever axis was declared FIRST as the primary sort, which is the
-        // hidden-precedence case this reconciliation exists to prevent.
-        CancelPendingSortRestore();
-        auto const reconcileGuard = BeginControlInitiatedSortScope();
-        tableViewSourceImpl->ClearSort(ownToken);
-    }
-
-    // A path-declared axis names the property it sorts on, so the chevron can follow the app's own
-    // sort instead of going dark. A key-selector axis names nothing, and guessing which column it
-    // meant would be worse than showing no chevron at all.
-    winrt::TableViewColumn matchedColumn{ nullptr };
-    if (primaryForeignAxis != nullptr && !primaryForeignAxis->SortMemberPath.empty())
-    {
-        if (auto const columns = Columns())
-        {
-            for (auto const& column : columns)
-            {
-                if (column && column.GetSortMemberPathCore() == primaryForeignAxis->SortMemberPath)
-                {
-                    matchedColumn = column;
-                    break;
-                }
-            }
-        }
-    }
-
-    // matchedColumn can only be set from a non-null primaryForeignAxis, but that coupling is not
-    // something static analysis can prove at each use. Reading the direction once here keeps the
-    // dereference next to the null check it depends on.
-    auto const foreignDirection = primaryForeignAxis != nullptr
-        ? primaryForeignAxis->Direction
-        : winrt::SortDirection::None;
-
-    // No axis of ours, nothing a column can describe and no chevron lit. Reached on every shaping
-    // notification - a filter or group change also lands here - so it must not raise a spurious Sorted.
-    if (ownToken.empty() && !matchedColumn && m_sortedColumns.empty())
-    {
-        return;
-    }
-
-    // Already reconciled to exactly this state. Reached whenever an unrelated shaping change - a
-    // filter or a group - renotifies while an app-owned sort is standing; re-raising Sorted for it
-    // would report a sort change that did not happen.
-    if (ownToken.empty() && matchedColumn && m_sortedColumns.size() == 1)
-    {
-        if (auto const lit = m_sortedColumns[0].get();
-            lit == matchedColumn && lit.SortDirection() == foreignDirection)
-        {
-            return;
-        }
-    }
-
-    // Silent, like ResetSortStateForNewItemsSource: the app already owns the ordering by the time
-    // we get here, so there is nothing to cancel and no reshape of our own to perform. Sorted is
-    // still raised so an app tracking sort state sees the chevrons move.
-    CancelPendingSortRestore();
-    for (auto const& weakColumn : m_sortedColumns)
-    {
-        if (auto column = weakColumn.get(); column && column != matchedColumn)
-        {
-            winrt::get_self<TableViewColumn>(column)->SetSortStateInternal(winrt::SortDirection::None);
-        }
-    }
-    m_sortedColumns.clear();
-
-    // m_tableViewSourceSort stays cleared even when a column is lit: the axis belongs to the app,
-    // and recording it as ours would make the next control-initiated sort try to replace an axis
-    // it never installed.
-    m_tableViewSourceSort.Clear();
-
-    if (matchedColumn)
-    {
-        winrt::get_self<TableViewColumn>(matchedColumn)->SetSortStateInternal(foreignDirection);
-        m_sortedColumns.push_back(tracker_ref<winrt::TableViewColumn>{ this, matchedColumn });
-    }
-
-    // Raised directly rather than through RecomputeSortDPsAndRaiseInternal: that path would reshape
-    // through SyncTableViewSourceSort and re-declare the axis as the control's own, undoing the
-    // app's ownership - and its stale-clear guard would swallow the event outright now that
-    // m_sortedColumns can be non-empty here.
-    if (m_sortedEventSource)
-    {
-        auto args = winrt::make_self<TableViewSortedEventArgs>(
-            matchedColumn,
-            matchedColumn ? foreignDirection : winrt::SortDirection::None);
-        m_sortedEventSource(*this, *args);
     }
 }
 
@@ -1197,6 +1496,10 @@ void TableView::QueueClearSortAfterColumnRemoval(){
             {
                 strongThis->m_clearSortAfterColumnRemovalQueued = false;
                 strongThis->m_sortedColumnPendingRemoval = nullptr;
+                if (strongThis->IsReleased())
+                {
+                    return;
+                }
                 // RecomputeSortDPsAndRaiseInternal's stale-clear guard drops this if the app
                 // applied a new sort on a different column in the meantime.
                 strongThis->RecomputeSortDPsAndRaiseInternal(nullptr, false);
@@ -1215,6 +1518,14 @@ void TableView::PurgeLeavingColumnFromSortState(const winrt::TableViewColumn& co
     const bool wasSorted = std::any_of(m_sortedColumns.begin(), m_sortedColumns.end(),
         [&column](auto const& sorted) { return sorted.get() == column; });
     const auto direction = column.SortDirection();
+    auto const declined = std::find_if(m_declinedSortKeys.begin(), m_declinedSortKeys.end(),
+        [&column](auto const& entry) { return entry.Column.get() == column; });
+    std::optional<DeclinedSortKey> pendingDeclined;
+    if (declined != m_declinedSortKeys.end())
+    {
+        pendingDeclined = *declined;
+    }
+    const bool wasAppLit = wasSorted && m_sortDisplaySetByApp;
     if (!PurgeColumnFromSortState(column))
     {
         return;
@@ -1224,6 +1535,8 @@ void TableView::PurgeLeavingColumnFromSortState(const winrt::TableViewColumn& co
     {
         m_sortedColumnPendingRemoval = winrt::make_weak(column);
         m_sortedColumnPendingRemovalDirection = direction;
+        m_sortedColumnPendingRemovalDeclined = std::move(pendingDeclined);
+        m_sortedColumnPendingRemovalAppLit = wasAppLit;
     }
     QueueClearSortAfterColumnRemoval();
 }
@@ -1235,16 +1548,37 @@ void TableView::RestoreSortOfMovedColumn(const winrt::TableViewColumn& column)
         return;
     }
     m_sortedColumnPendingRemoval = nullptr;
+    auto declined = std::exchange(m_sortedColumnPendingRemovalDeclined, std::nullopt);
 
-    // A sort applied since the removal replaced this one. A column that opted out while detached
-    // never told the table; one lit only by the app's source sort keeps it, as when attached.
-    if (!m_sortedColumns.empty() || (!CanSortColumn(column) && !IsSortLitOnlyByApp()))
+    // A sort applied since the removal replaced this one. A column that lost its sort key while
+    // detached never told the table; one lit only by the app keeps it, as when attached.
+    const bool wasAppLit = std::exchange(m_sortedColumnPendingRemovalAppLit, false);
+    if (!m_sortedColumns.empty() || (!CanSortColumn(column) && !wasAppLit))
     {
         return;
     }
 
     winrt::get_self<TableViewColumn>(column)->SetSortStateInternal(m_sortedColumnPendingRemovalDirection);
     m_sortedColumns.push_back(tracker_ref<winrt::TableViewColumn>{ this, column });
+    // The table's own sort stays the table's (AdoptColumnSortDirection skips a column already lit), and a
+    // direction the app only displayed stays display only.
+    m_sortDisplaySetByApp = wasAppLit;
+    if (declined)
+    {
+        m_declinedSortKeys.push_back(std::move(*declined));
+    }
+
+    // A key change while detached reached no table: apply it on the next turn, unless still declined.
+    if (!IsInstalledSortKeyFor(column) || IsSortKeyStillDeclined(column))
+    {
+        return;
+    }
+    if (winrt::get_self<TableViewColumn>(column)->SortKeyGenerationInternal() != m_installedSortKey->Generation ||
+        !IsSameSortKey(EffectiveSortKey(column), m_installedSortKey->MemberPath, m_installedSortKey->Comparer))
+    {
+        m_sortKeysDirty = true;
+        ScheduleSortKeyReconcile(false);
+    }
 }
 
 // A notification rather than a live region: there is no announcement-only element in the template.

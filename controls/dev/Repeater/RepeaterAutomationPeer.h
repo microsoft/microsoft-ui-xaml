@@ -15,6 +15,7 @@ public:
 
     winrt::IVector<winrt::AutomationPeer> GetChildrenCore();
     winrt::AutomationControlType GetAutomationControlTypeCore();
+    winrt::hstring GetClassNameCore();
 
 #pragma endregion
 

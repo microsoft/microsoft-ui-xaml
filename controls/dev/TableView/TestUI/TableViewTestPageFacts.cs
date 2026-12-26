@@ -30,8 +30,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.TableViewShared
         internal const string GroupedTable = "GroupedTableView";
         internal const string GroupedPagingTable = "GroupedPagingTableView";
         internal const string ScrollingTable = "ScrollingTableView";
-        internal const string HierarchyTable = "HierarchyTable";
-        internal const string HierarchyRtlTable = "HierarchyRtlTable";
         internal const string CellControlsTable = "CellControlsTableView";
         internal const string ToggleCellControlsHeadersButton = "ToggleCellControlsHeadersButton";
 
@@ -60,7 +58,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.TableViewShared
         internal const string SelectionModeComboBox = "SelectionModeComboBox";
         internal const string SortCycleComboBox = "SortCycleComboBox";
         internal const string CanUserSortColumnsCheckBox = "CanUserSortColumnsCheckBox";
-        internal const string IsReadOnlyCheckBox = "IsReadOnlyCheckBox";
+        // Removes the fixture cell menus (and ContextMenuTable's Age tooltip) that make plain text cells actionable.
+        internal const string InactiveCellsCheckBox = "InactiveCellsCheckBox";
         internal const string CanUserResizeColumnsCheckBox = "CanUserResizeColumnsCheckBox";
         internal const string CanUserReorderColumnsCheckBox = "CanUserReorderColumnsCheckBox";
         internal const string HideColumnHeadersCheckBox = "HideColumnHeadersCheckBox";
@@ -71,19 +70,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.TableViewShared
         internal const string ScrollCityMenuCheckBox = "ScrollCityMenuCheckBox";
         internal const string ScrollScrollingBodyButton = "ScrollScrollingBodyButton";
         internal const string CellHyperlink = "CellHyperlink";
-        internal const string VetoCommitCheckBox = "VetoCommitCheckBox";
-        internal const string SortOnCommitCheckBox = "SortOnCommitCheckBox";
-        internal const string AllowGroupedEditingCheckBox = "AllowGroupedEditingCheckBox";
-        internal const string HideScoreColumnCheckBox = "HideScoreColumnCheckBox";
-        internal const string ShowExtraEditColumnsCheckBox = "ShowExtraEditColumnsCheckBox";
-        internal const string FocusHeaderInCommitCheckBox = "FocusHeaderInCommitCheckBox";
-        internal const string HideAgeInCommitCheckBox = "HideAgeInCommitCheckBox";
-        internal const string DisableSecondRowInCommitCheckBox = "DisableSecondRowInCommitCheckBox";
-        internal const string RedirectSecondRowFocusCheckBox = "RedirectSecondRowFocusCheckBox";
-        internal const string ToggleScrollingFlowDirectionButton = "ToggleScrollingFlowDirectionButton";
         internal const string HookRowStatesButton = "HookRowStatesButton";
         internal const string HookGroupHeadersButton = "HookGroupHeadersButton";
-        internal const string ResetHierarchyButton = "ResetHierarchy";
 
         // Pivot navigation buttons are "GoTo<Item>Button".
         internal const string BasicPivotItem = "Basic";
@@ -91,37 +79,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.TableViewShared
         internal const string GroupedPivotItem = "Grouped";
         internal const string GroupedPagingPivotItem = "GroupedPaging";
         internal const string ScrollingPivotItem = "Scrolling";
-        internal const string HierarchyPivotItem = "Hierarchy";
         internal const string CellControlsPivotItem = "CellControls";
 
         internal static string GoToButton(string pivotItem) => "GoTo" + pivotItem + "Button";
 
         // ---- Page readouts (AutomationId) ----
 
-        internal const string EditColumnReport = "EditColumnReportTextBlock";
-        internal const string EditorProbe = "EditorProbeTextBlock";
-        internal const string EditEndReport = "EditEndReportTextBlock";
-        internal const string FirstItemName = "FirstItemNameTextBlock";
         internal const string RowStateLog = "RowStateLogTextBlock";
         internal const string GroupHeaderStateLog = "GroupHeaderStateLogTextBlock";
         internal const string GroupToggleReport = "GroupToggleReportTextBlock";
         internal const string ScrollOffsets = "ScrollOffsetTextBlock";
         internal const string StatusText = "StatusTextBlock";
 
-        // Read-only TextBox describing HierarchyTable, as "key=value" fields joined by ';':
-        //   tree=<projection label>   rows in order as Name + Level + mark ('+' collapsed, '-' expanded,
-        //                             nothing for a leaf); group headers as [key]
-        //   rtl=<projection label>    the same for HierarchyRtlTable
-        //   selected=<name|none>      HierarchyTable.SelectedItem
-        //   beginning=<n>             BeginningEdit count since the last reset
-        //   editing=<True|False>      HierarchyTable.IsEditing
-        internal const string HierarchyReadout = "HierarchyReadout";
-
-        internal const string TreeField = "tree";
-        internal const string RtlTreeField = "rtl";
         internal const string SelectedField = "selected";
-        internal const string BeginningEditField = "beginning";
-        internal const string EditingField = "editing";
         internal const string NoneValue = "none";
 
         // ---- BasicTableView columns, in visible order ----
@@ -198,36 +168,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.TableViewShared
         // The Basic item at a given position after sorting by Age descending (ages are 20 + id, strictly increasing).
         internal static int BasicIdAtPositionWhenAgeDescending(int position) => BasicItemCount - 1 - position;
 
-        // ---- Hierarchy fixture (ParentBy(Id, ManagerId)) ----
-        //
-        //   Ada (Eng)          Eve (Ops)       Gus (Ops, ManagerId 99: orphan, so a root leaf)
-        //   +- Ben             +- Fay
-        //   |  +- Dan
-        //   +- Cy
-        //
-        // Roots start collapsed. Level is 1-based for tree rows (roots are 1).
-
-        internal static readonly int[] HierarchyIds = { 1, 2, 3, 4, 5, 6, 7 };
-        internal static readonly int?[] HierarchyManagerIds = { null, 1, 1, 2, null, 5, 99 };
-        internal static readonly string[] HierarchyNames = { "Ada", "Ben", "Cy", "Dan", "Eve", "Fay", "Gus" };
-        internal static readonly string[] HierarchyDepts = { "Eng", "Eng", "Eng", "Eng", "Ops", "Ops", "Ops" };
-        internal static readonly int[] HierarchyScores = { 90, 75, 60, 85, 70, 95, 50 };
-
-        internal const string HierarchyAllCollapsed = "Ada1+ Eve1+ Gus1";
-        internal const string HierarchyAdaExpanded = "Ada1- Ben2+ Cy2 Eve1+ Gus1";
-        internal const string HierarchyAdaSubtreeExpanded = "Ada1- Ben2- Dan3 Cy2 Eve1+ Gus1";
-
-        // Row-relative x of the centre of an UNGROUPED ROOT row's chevron. The gutter is
-        // TableViewRowExpanderSize (24) wide and a root gets no indent, so it spans [0, 24) from the row's
-        // leading edge. Like BasicColumnWidths this mirrors a XAML value by hand.
-        internal const int HierarchyRootChevronCentreX = 12;
-
-        // HierarchyTable column widths (Name, Dept, Score), authored in XAML.
-        internal static readonly int[] HierarchyColumnWidths = { 160, 100, 100 };
-
-        // Row-relative x of the centre of the Dept cell, well clear of the chevron.
-        internal static int HierarchyDeptCellCentreX => HierarchyColumnWidths[0] + (HierarchyColumnWidths[1] / 2);
-
         // ---- Context menu fixture (ContextMenuTable) ----
         // Name: CellMenu + HeaderMenu; City: TemplateMenu on its template root; Age: none (row menu applies).
         // Rows: RowMenu via implicit style (plus RowTemplateMenu on the template root, on request); table: TableMenu.
@@ -241,7 +181,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.TableViewShared
         // Reset undoes both.
         internal const string GroupContextMenuTableButton = "GroupContextMenuTable";
         internal const string MirrorContextMenuTableButton = "MirrorContextMenuTable";
-        internal const string CancelEditorMenuCloseButton = "CancelEditorMenuClose";
 
         // Puts RowTemplateMenu on each realized row's template root. Reset removes it.
         internal const string AttachRowTemplateMenuButton = "AttachRowTemplateMenu";
@@ -299,8 +238,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.TableViewShared
         }
 
         // Read-only TextBox for the last menu opened, as "key=value;...": menu, open, opens, item, target,
-        // focus (cell:<item>/<column>, row:<item>, group:<key> or header:<text>),
-        // editorMenuOpen/editorMenuClosings, editing, selected.
+        // focus (cell:<item>/<column>, row:<item>, group:<key> or header:<text>), selected.
         internal const string ContextMenuReadout = "ContextMenuReadout";
 
         internal const string MenuField = "menu";
@@ -309,8 +247,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.TableViewShared
         internal const string ItemField = "item";
         internal const string TargetField = "target";
         internal const string FocusField = "focus";
-        internal const string EditorMenuOpenField = "editorMenuOpen";
-        internal const string EditorMenuClosingsField = "editorMenuClosings";
 
         internal static string CellFocus(int id, int column) => "cell:" + ContextMenuName(id) + "/" + column;
         internal static string RowFocus(int id) => "row:" + ContextMenuName(id);

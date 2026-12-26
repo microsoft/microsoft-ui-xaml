@@ -75,7 +75,6 @@ void TableViewColumnHeader::OnApplyTemplate()
     __super::OnApplyTemplate();
 
     m_isEnabledChangedRevoker.revoke();
-    m_templateRootContextRequestedRevoker.revoke();
 
     if (auto const oldGripperHost = m_resizeGripperHost.get())
     {
@@ -108,19 +107,6 @@ void TableViewColumnHeader::OnApplyTemplate()
         }
     }
 
-    // Keeps a Style-set ContextFlyout closed while a cell is editing.
-    m_templateRootContextRequestedRevoker = TableViewDetails::HookTemplateRootContextRequested(*this,
-        [weakThis = get_weak()](auto&&, winrt::ContextRequestedEventArgs const& args)
-        {
-            if (auto strongThis = weakThis.get())
-            {
-                if (auto const owner = strongThis->GetOwningTableView())
-                {
-                    winrt::get_self<TableView>(owner)->SuppressContextRequestWhileEditing(args);
-                }
-            }
-        });
-
     m_isEnabledChangedRevoker = IsEnabledChanged(
         winrt::auto_revoke,
         [weakThis = get_weak()](auto const&, auto const&)
@@ -142,7 +128,7 @@ void TableViewColumnHeader::OnApplyTemplate()
 void TableViewColumnHeader::SetSortableInternal(bool sortable, double indicatorReserve)
 {
     m_isSortable = sortable;
-    m_indicatorReserve = sortable ? indicatorReserve : 0.0;
+    m_indicatorReserve = indicatorReserve;
     UpdateContentReserve();
     HostSortIndicator();
     UpdateVisualStates(false /* useTransitions */);
@@ -150,7 +136,13 @@ void TableViewColumnHeader::SetSortableInternal(bool sortable, double indicatorR
 
 void TableViewColumnHeader::SetSortDirectionInternal(winrt::SortDirection direction)
 {
+    const bool wasShown = ShowsSortIndicator();
     m_sortDirection = direction;
+    if (wasShown != ShowsSortIndicator())
+    {
+        UpdateContentReserve();
+        HostSortIndicator();
+    }
     UpdateVisualStates(true /* useTransitions */);
 }
 
@@ -225,7 +217,7 @@ void TableViewColumnHeader::UpdateContentReserve()
     if (auto const presenter = m_contentPresenter.get())
     {
         auto margin = m_templateContentMargin;
-        if (m_isSortable)
+        if (ShowsSortIndicator())
         {
             margin.Right += m_indicatorReserve;
             if (auto const host = m_sortIndicatorHost.get())
@@ -249,7 +241,7 @@ void TableViewColumnHeader::HostSortIndicator()
         return;
     }
 
-    if (!m_isSortable)
+    if (!ShowsSortIndicator())
     {
         host.Child(nullptr);
         return;

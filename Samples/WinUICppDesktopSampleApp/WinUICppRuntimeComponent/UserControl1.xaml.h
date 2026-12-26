@@ -13,6 +13,11 @@ namespace winrt::WinUICppRuntimeComponent::implementation
     struct UserControl1 : UserControl1T<UserControl1>
     {
         UserControl1();
+
+        SampleOption Option();
+        void Option(SampleOption value);
+        static Microsoft::UI::Xaml::DependencyProperty OptionProperty();
+        hstring GetOptionName(SampleOption option);
     };
 }
 

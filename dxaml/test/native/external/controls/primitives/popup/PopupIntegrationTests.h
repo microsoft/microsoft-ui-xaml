@@ -61,6 +61,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(ChangeOffsetWhenShown)
             TEST_METHOD_PROPERTY(L"Description", L"Verify changing offsets when the popup is shown")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(SetSameChild)
@@ -183,6 +184,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verify windowed popup doesn't use a window when it has 3D that changes the direction of x/y axes")
             TEST_METHOD_PROPERTY(L"Ignore", L"TRUE") // TODO: Move windowed popups to lifted input
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowedPopupWithProjectedChildIsNotWindowed)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify that a parented popup with ShouldConstrainToRootBounds=false is not given its own window while Popup.Child has a PlaneProjection, and is windowed once the projection is removed.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(PopupRTL)

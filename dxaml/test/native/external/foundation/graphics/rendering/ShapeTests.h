@@ -141,6 +141,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Shape.StrokeDashArray is marked as created on-demand. We hit an assert if we try to create it during the render walk, because it marks the element dirty.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(NegativeStrokeDashOffsetMatchesWrappedOffset)
+        TEST_METHOD_PROPERTY(L"Description", L"A negative StrokeDashOffset is wrapped into the dash period: a dashed line with offset -1 renders exactly like the same line with offset (period - 1), and differently from offset 0.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(PathWithLineTest)
         TEST_METHOD_PROPERTY(L"Description", L"Renders an path using old rendering code.")
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
@@ -191,6 +195,35 @@ public:
 
     BEGIN_TEST_METHOD(PathMaskOffsetWhenClampedToMaxTextureSize)
         TEST_METHOD_PROPERTY(L"Description", L"Verifies nonzero Path mask offsets when width, height, or both exceed a fixed texture limit.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(PathMarkupCommandAfterCloseUsesFigureStart)
+        TEST_METHOD_PROPERTY(L"Description", L"In Path markup, commands after 'z' are relative to the closed figure's start point, as in WPF and SVG.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(FilledRectanglesRenderWithCompositionShapes)
+        TEST_METHOD_PROPERTY(L"Description", L"With the EnableWUCShapes runtime feature on, fill-only Rectangles show their fills at their layout positions and nothing outside them.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DerivedPathWithNegativeDataDrawsInCanvas)
+        TEST_METHOD_PROPERTY(L"Description", L"In a Canvas, a class derived from Path draws a geometry with only negative y coordinates, like Path does.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DerivedPathWithPartlyNegativeDataDrawsWholeInCanvas)
+        TEST_METHOD_PROPERTY(L"Description", L"In a Canvas, a class derived from Path draws the whole of a geometry that reaches into negative coordinates, like Path does.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DerivedPathFollowsLaterGeometryTransformInCanvas)
+        TEST_METHOD_PROPERTY(L"Description", L"In a Canvas, a class derived from Path draws the whole of a geometry that its Transform enlarges after the first layout, like Path does.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DerivedPathWithExplicitSizeIsClippedInCanvas)
+        TEST_METHOD_PROPERTY(L"Description", L"In a Canvas, a class derived from Path is still clipped to its layout size when its Width and Height, or only its Width, are set.")
         TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
     END_TEST_METHOD()
 

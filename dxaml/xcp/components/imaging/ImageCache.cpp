@@ -447,16 +447,25 @@ _Check_return_ HRESULT ImageCache::BeginDecode(
 
         //
         // Check if a decode of the image with the desired parameters is already in progress.
+        // Hardware-output (BTIL) requests decode directly into their own pre-allocated hardware
+        // surfaces and return a null software surface, so they cannot share a decoder with other
+        // requests.
         //
-        for (auto &request: m_decodingRequests)
+        if (!decodeRequest->GetDecodeParams()->IsHardwareOutput() &&
+            !decodeRequest->GetDecodeParams()->IsLoadedImageSurface())
         {
-            if (!m_encodedImageData->IsAnimatedImage() &&
-                request->IsDecodeInProgress() &&
-                AreDecodeParamsEqual(request->GetDecodeParams(), decodeRequest->GetDecodeParams()))
+            for (auto &request: m_decodingRequests)
             {
-                decodeInProgress = TRUE;
+                if (!m_encodedImageData->IsAnimatedImage() &&
+                    request->IsDecodeInProgress() &&
+                    !request->GetDecodeParams()->IsHardwareOutput() &&
+                    !request->GetDecodeParams()->IsLoadedImageSurface() &&
+                    AreDecodeParamsEqual(request->GetDecodeParams(), decodeRequest->GetDecodeParams()))
+                {
+                    decodeInProgress = TRUE;
 
-                break;
+                    break;
+                }
             }
         }
 
@@ -470,10 +479,12 @@ _Check_return_ HRESULT ImageCache::BeginDecode(
         //
         // For most Xaml imaging API's, a HW Cache is used to store the realized surface, so normally
         // if a request with the same decode params is already in progress we don't need to spin up a new decoder.
-        // An exception to this is LoadedImageSurface, which does not use the HW cache and where
-        // each request expects a surface to be filled in by the AsyncImageDecoder.
+        // Exceptions are LoadedImageSurface and hardware-output (BTIL) requests, which each provide their
+        // own HW surface(s) to be filled by their AsyncImageDecoder.
         //
-        if (!decodeInProgress || decodeRequest->GetDecodeParams()->IsLoadedImageSurface())
+        if (!decodeInProgress ||
+            decodeRequest->GetDecodeParams()->IsLoadedImageSurface() ||
+            decodeRequest->GetDecodeParams()->IsHardwareOutput())
         {
             const auto& decodeParams = decodeRequest->GetDecodeParams();
 
@@ -567,8 +578,13 @@ _Check_return_ HRESULT ImageCache::HandleDecodeResponse(
         return S_OK;
     }
 
-    // Keep the copy on stack in case the completed request gets released in the callback
+    // Keep copies on stack in case the completed request gets released or re-entrantly updates
+    // its decode params via SetDecodeParams during NotifyCallback.
     xref_ptr<ImageDecodeRequest> completedDecodeRequest(*found);
+    xref_ptr<ImageDecodeParams> completedDecodeParams = completedDecodeRequest->GetDecodeParams();
+
+    const bool isSuccess = SUCCEEDED(response->GetDecodingResult());
+    const bool hasSharedSoftwareSurface = (response->GetSurface() != nullptr);
 
     //
     // Find decode requests that match the newly decoded image.
@@ -581,21 +597,29 @@ _Check_return_ HRESULT ImageCache::HandleDecodeResponse(
         // Animated images do not share decoder to allow independent playback control
         // so do not notify other callbacks even their decode params match.
         bool isOwnRequest = (completedDecodeRequest == currentRequest);
-        bool isAnimatedImage = SUCCEEDED(response->GetDecodingResult()) && m_encodedImageData->IsAnimatedImage();
+        bool isAnimatedImage = isSuccess && m_encodedImageData->IsAnimatedImage();
 
-        // LoadedImageSurface's design includes a seprate HW surface to be filled with each request,
-        // forcing separate decoders. We need to only notify the matching request here.
-        // To enforce this, skip the loop below if either the request triggering this response
-        // or the request we are currently looking at is for LoadedImageSurface. That prevents
-        // potential non-LIS responses from notifying similar LIS requests and vice versa.
-        bool isLoadedImageSurface = currentRequest->GetDecodeParams()->IsLoadedImageSurface() ||
-            completedDecodeRequest->GetDecodeParams()->IsLoadedImageSurface();
+        // LoadedImageSurface and hardware-output (BTIL) requests each have a separate HW surface
+        // filled by their own decoder (with a null software surface in the response). Only notify
+        // the matching request for them.
+        bool isPrivateHardwareRequest =
+            currentRequest->GetDecodeParams()->IsLoadedImageSurface() ||
+            completedDecodeParams->IsLoadedImageSurface() ||
+            currentRequest->GetDecodeParams()->IsHardwareOutput() ||
+            completedDecodeParams->IsHardwareOutput() ||
+            (isSuccess && !hasSharedSoftwareSurface);
 
-        if (isOwnRequest || (!isAnimatedImage && !isLoadedImageSurface && AreDecodeParamsEqual(completedDecodeRequest->GetDecodeParams(), currentRequest->GetDecodeParams())))
+        // Completed requests remain in m_decodingRequests so decoders can be reused on re-decode
+        // or handed off on release. Never re-notify an idle request from another request's completion.
+        if (isOwnRequest ||
+            (currentRequest->IsWaitingForDecode() &&
+             !isAnimatedImage &&
+             !isPrivateHardwareRequest &&
+             AreDecodeParamsEqual(completedDecodeParams, currentRequest->GetDecodeParams())))
         {
             IFC_RETURN(currentRequest->NotifyCallback(response));
 
-            if (SUCCEEDED(response->GetDecodingResult()))
+            if (isSuccess)
             {
                 ++it;
             }
@@ -618,10 +642,10 @@ _Check_return_ HRESULT ImageCache::HandleDecodeResponse(
     // to the decoded images.
     //
     auto &surface = response->GetSurface();
-    if (SUCCEEDED(response->GetDecodingResult()) && (surface != nullptr))
+    if (isSuccess && (surface != nullptr))
     {
         auto decodedImageCache = make_xref<DecodedImageCache>(static_cast<IInvalidateDecodedImageCacheCallback*>(this),
-            completedDecodeRequest->GetDecodeParams(),
+            completedDecodeParams,
             surface);
         IFC_RETURN(m_decodedImages.push_back(std::move(decodedImageCache)));
     }
@@ -692,19 +716,39 @@ _Check_return_ HRESULT ImageCache::OnRequestReleasing(_In_ const ImageDecodeRequ
 
 _Check_return_ HRESULT ImageCache::OnDecoderDetached(_In_ const ImageDecodeRequest* const request, std::unique_ptr<AsyncImageDecoder> imageDecoder)
 {
-    // See if we can hand the decoder to another request
+    // See if we can hand the decoder to another request, preferring one actively awaiting a decode.
     if ((request->GetDecodeParams() != nullptr) &&
-        !request->GetDecodeParams()->IsLoadedImageSurface())
+        !request->GetDecodeParams()->IsLoadedImageSurface() &&
+        !request->GetDecodeParams()->IsHardwareOutput())
     {
-        for (auto& existingRequest: m_decodingRequests)
+        ImageDecodeRequest* idleCandidate = nullptr;
+
+        for (auto& existingRequest : m_decodingRequests)
         {
             if (existingRequest != request &&
                 !existingRequest->HasDecoder() &&
+                existingRequest->GetImageAvailableCallback() != nullptr &&
+                existingRequest->GetDecodeParams() != nullptr &&
+                !existingRequest->GetDecodeParams()->IsLoadedImageSurface() &&
+                !existingRequest->GetDecodeParams()->IsHardwareOutput() &&
                 AreDecodeParamsEqual(existingRequest->GetDecodeParams(), request->GetDecodeParams()))
             {
-                IFC_RETURN(existingRequest->SetImageDecoder(std::move(imageDecoder)));
-                break;
+                if (existingRequest->IsWaitingForDecode())
+                {
+                    IFC_RETURN(existingRequest->SetImageDecoder(std::move(imageDecoder)));
+                    return S_OK;
+                }
+
+                if (idleCandidate == nullptr)
+                {
+                    idleCandidate = existingRequest;
+                }
             }
+        }
+
+        if (idleCandidate != nullptr)
+        {
+            IFC_RETURN(idleCandidate->SetImageDecoder(std::move(imageDecoder)));
         }
     }
 

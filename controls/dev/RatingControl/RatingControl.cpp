@@ -120,7 +120,7 @@ void RatingControl::OnApplyTemplate()
 
 double RatingControl::CoerceValueBetweenMinAndMax(double value)
 {
-    if (value < 0.0) // Force all negative values to the sentinel "unset" value.
+    if (std::isnan(value) || value < 0.0) // Force NaN and all negative values to the sentinel "unset" value.
     {
         value = c_noValueSetSentinel;
     }
@@ -142,7 +142,7 @@ double RatingControl::CoercePlaceholderValueBetweenMinAndMax(double value)
     // Clamp against an effective max of at least 1 to avoid incorrectly forcing the sentinel.
     const int effectiveMaxRating = std::max(1, MaxRating());
 
-    if (value < 0.0) // Force all negative values to the sentinel "unset" value.
+    if (std::isnan(value) || value < 0.0) // Force NaN and all negative values to the sentinel "unset" value.
     {
         value = c_noValueSetSentinel;
     }
@@ -437,7 +437,13 @@ void RatingControl::CustomizeRatingItem(const winrt::UIElement& ui, RatingContro
 
 void RatingControl::CustomizeStackPanel(const winrt::StackPanel& stackPanel, RatingControlStates state)
 {
-    for (winrt::UIElement child : stackPanel.Children())
+    const auto children = stackPanel.Children();
+    // Keep the font's peer alive across the loop. Each item still reads FontFamily
+    // so a re-entrant font change is respected.
+    [[maybe_unused]] const auto fontFamilyPeer =
+        IsItemInfoPresentAndFontInfo() && children.Size() > 1 ? FontFamily() : nullptr;
+
+    for (winrt::UIElement child : children)
     {
         CustomizeRatingItem(child, state);
     }

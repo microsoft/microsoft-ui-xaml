@@ -2,6 +2,9 @@
 <#@ assembly name="System.Core" #>
 <#@ import namespace="System.Collections.Generic" #>
 <#@ import namespace="System.Linq" #>
+<#@ import namespace="System.Reflection" #>
+<#@ import namespace="System.Xaml" #>
+<#@ import namespace="Microsoft.UI.Xaml.Markup.Compiler.Lmr" #>
 <#
     BindUniverse bindUniverse = Arguments[0] as BindUniverse;
 #>
@@ -243,6 +246,188 @@
         // Fields for binding tracking.
 <#      Output_Listener_Tracking_Fields(bindUniverse);#>
 <#  }#>
+<#  var guardedTwoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.NeedsTwoWayReentrancyGuard).ToList(); #>
+<#  if (guardedTwoWayBindAssignments.Any()) { #>
+
+        template <typename T>
+        static T DefaultTargetValue()
+        {
+            if constexpr (std::is_base_of_v<::winrt::Windows::Foundation::IUnknown, T>)
+            {
+                return T{ nullptr };
+            }
+            else
+            {
+                return T{};
+            }
+        }
+
+        template <typename T>
+        struct TwoWayTargetUpdateState
+        {
+            int32_t Depth{ 0 };
+            T TargetValue{ DefaultTargetValue<T>() };
+        };
+
+        template <typename T>
+        struct TwoWayTargetUpdateScope
+        {
+            TwoWayTargetUpdateState<T>& State;
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateState<T>& state, T const& targetValue)
+                : State(state)
+            {
+                State.TargetValue = targetValue;
+                ++State.Depth;
+            }
+            ~TwoWayTargetUpdateScope()
+            {
+                --State.Depth;
+                if (State.Depth == 0)
+                {
+                    State.TargetValue = DefaultTargetValue<T>();
+                }
+            }
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateScope const&) = delete;
+            TwoWayTargetUpdateScope& operator=(TwoWayTargetUpdateScope const&) = delete;
+        };
+
+        template <typename T, typename = void>
+        struct HasEqualityOperator : std::false_type {};
+
+        template <typename T>
+        struct HasEqualityOperator<T, std::void_t<decltype(std::declval<T const&>() == std::declval<T const&>())>> : std::true_type {};
+
+        template <typename T>
+        static bool CompareValueStruct(T const& left, T const& right, long)
+        {
+            if constexpr (std::is_floating_point_v<T>)
+            {
+                return left == right || (!(left == left) && !(right == right));
+            }
+            else if constexpr (HasEqualityOperator<T>::value)
+            {
+                return left == right;
+            }
+            else if constexpr (std::is_trivially_copyable_v<T>)
+            {
+                return ::memcmp(&left, &right, sizeof(T)) == 0;
+            }
+            else
+            {
+                return false;
+            }
+        }
+<#      foreach (var entry in GetCppWinRTValueStructTypes(guardedTwoWayBindAssignments)) { #>
+<#          string structName = XamlSchemaCodeInfo.GetFullGenericNestedName(entry.Key, ProgrammingLanguage.CppWinRT, true); #>
+
+        template <typename U = <#=structName#>, typename std::enable_if<std::is_same_v<U, <#=structName#>>, int>::type = 0>
+        static bool CompareValueStruct(U const& left, U const& right, int)
+        {
+            return <#=String.Join(" && ", entry.Value.Select(f => { string fn = GetCppProjectedFieldName(entry.Key, f.Name); return $"AreValuesEqual(left.{fn}, right.{fn})"; }))#>;
+        }
+<#      } #>
+
+        template <typename T>
+        static bool AreValuesEqual(T const& left, T const& right)
+        {
+            return CompareValueStruct(left, right, 0);
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(::winrt::Windows::Foundation::IReference<T> const& left, ::winrt::Windows::Foundation::IReference<T> const& right)
+        {
+            if (!left || !right)
+            {
+                return !left && !right;
+            }
+            return AreValuesEqual(left.Value(), right.Value());
+        }
+
+        static bool AreValuesEqual(::winrt::Windows::Foundation::IInspectable const& left, ::winrt::Windows::Foundation::IInspectable const& right)
+        {
+            if (left == right)
+            {
+                return true;
+            }
+            if (!left || !right)
+            {
+                return false;
+            }
+            if (auto leftProp = left.try_as<::winrt::Windows::Foundation::IPropertyValue>())
+            {
+                if (auto rightProp = right.try_as<::winrt::Windows::Foundation::IPropertyValue>())
+                {
+                    auto const type = leftProp.Type();
+                    if (type != rightProp.Type())
+                    {
+                        return false;
+                    }
+                    switch (type)
+                    {
+                    case ::winrt::Windows::Foundation::PropertyType::Boolean: return leftProp.GetBoolean() == rightProp.GetBoolean();
+                    case ::winrt::Windows::Foundation::PropertyType::UInt8: return leftProp.GetUInt8() == rightProp.GetUInt8();
+                    case ::winrt::Windows::Foundation::PropertyType::Int16: return leftProp.GetInt16() == rightProp.GetInt16();
+                    case ::winrt::Windows::Foundation::PropertyType::UInt16: return leftProp.GetUInt16() == rightProp.GetUInt16();
+                    case ::winrt::Windows::Foundation::PropertyType::Int32: return leftProp.GetInt32() == rightProp.GetInt32();
+                    case ::winrt::Windows::Foundation::PropertyType::UInt32: return leftProp.GetUInt32() == rightProp.GetUInt32();
+                    case ::winrt::Windows::Foundation::PropertyType::Int64: return leftProp.GetInt64() == rightProp.GetInt64();
+                    case ::winrt::Windows::Foundation::PropertyType::UInt64: return leftProp.GetUInt64() == rightProp.GetUInt64();
+                    case ::winrt::Windows::Foundation::PropertyType::Single: return AreValuesEqual(leftProp.GetSingle(), rightProp.GetSingle());
+                    case ::winrt::Windows::Foundation::PropertyType::Double: return AreValuesEqual(leftProp.GetDouble(), rightProp.GetDouble());
+                    case ::winrt::Windows::Foundation::PropertyType::Char16: return leftProp.GetChar16() == rightProp.GetChar16();
+                    case ::winrt::Windows::Foundation::PropertyType::String: return leftProp.GetString() == rightProp.GetString();
+                    case ::winrt::Windows::Foundation::PropertyType::Guid: return leftProp.GetGuid() == rightProp.GetGuid();
+                    case ::winrt::Windows::Foundation::PropertyType::DateTime: return leftProp.GetDateTime() == rightProp.GetDateTime();
+                    case ::winrt::Windows::Foundation::PropertyType::TimeSpan: return leftProp.GetTimeSpan() == rightProp.GetTimeSpan();
+                    case ::winrt::Windows::Foundation::PropertyType::Point: return AreValuesEqual(leftProp.GetPoint().X, rightProp.GetPoint().X) && AreValuesEqual(leftProp.GetPoint().Y, rightProp.GetPoint().Y);
+                    case ::winrt::Windows::Foundation::PropertyType::Size: return AreValuesEqual(leftProp.GetSize().Width, rightProp.GetSize().Width) && AreValuesEqual(leftProp.GetSize().Height, rightProp.GetSize().Height);
+                    case ::winrt::Windows::Foundation::PropertyType::Rect:
+                    {
+                        auto const lr = leftProp.GetRect();
+                        auto const rr = rightProp.GetRect();
+                        return AreValuesEqual(lr.X, rr.X) && AreValuesEqual(lr.Y, rr.Y) && AreValuesEqual(lr.Width, rr.Width) && AreValuesEqual(lr.Height, rr.Height);
+                    }
+                    default: break;
+                    }
+                }
+            }
+            return false;
+        }
+
+        template <typename T>
+        static bool AreBoxedValuesEqual(::winrt::Windows::Foundation::IInspectable const& left, ::winrt::Windows::Foundation::IInspectable const& right)
+        {
+            if (left == right)
+            {
+                return true;
+            }
+            if (!left || !right)
+            {
+                return false;
+            }
+            if (auto leftRef = left.try_as<::winrt::Windows::Foundation::IReference<T>>())
+            {
+                if (auto rightRef = right.try_as<::winrt::Windows::Foundation::IReference<T>>())
+                {
+                    return AreValuesEqual(leftRef.Value(), rightRef.Value());
+                }
+            }
+            return AreValuesEqual(left, right);
+        }
+
+        // Fields for two-way binding target update state.
+<#      foreach (var ba in guardedTwoWayBindAssignments) { #>
+        TwoWayTargetUpdateState<<#=ba.MemberType.CppWinRTName()#>> <#=ba.TwoWayStateFieldName#>{};
+<#      } #>
+<#      var numberedSteps = bindUniverse.BindPathSteps.Values.Where(step => NeedsUpdateNumber(step, bindUniverse)).ToList(); #>
+<#      if (numberedSteps.Any()) { #>
+
+        // Number of the latest update of each path. Setting a target can start a newer update of the same path, and the rest of the older one is skipped then.
+<#      } #>
+<#      foreach (var bindStep in numberedSteps) { #>
+        uint32_t updateNumber_<#=bindStep.CodeName#>{};
+<#      } #>
+<#  } #>
 <#  if (bindUniverse.DistinctConvertersUsed.Count() > 0) { #>
         <#=Projection(KnownNamespaces.Xaml)#>::ResourceDictionary localResources { nullptr };
 <#      if (!Model.CodeInfo.IsResourceDictionary) { #>
@@ -268,13 +453,16 @@
         void Update_<#=bindStep.CodeName#>(<#=bindStep.ValueType#> obj, int32_t phase)
 <#      }#>
         {
+<#      // The function of a function step is only queued here. It is called and numbered later.#>
+<#      BindPathStep numberedStep = !(bindStep is FunctionStep) && NeedsUpdateNumber(bindStep, bindUniverse) ? bindStep : null;#>
+<#      Output_StartUpdate(numberedStep, true);#>
 <#      Output_UpdateChildListeners_Call(bindStep, "obj");#>
-<#      Output_Update_Steps(bindStep.ValueType.IsNullable, bindStep.Children, true, "phase");#>
+<#      Output_Update_Steps(bindStep.ValueType.IsNullable, bindStep.Children, true, "phase", numberedStep);#>
 <#      // Dependents are function bindings: a null value is a valid argument, not an unresolved path.#>
-<#      Output_Update_Steps(false, bindStep.Dependents, false, "phase");#>
+<#      Output_Update_Steps(false, bindStep.Dependents, false, "phase", numberedStep);#>
 <#      foreach (int distinctPhase in bindStep.DistinctPhases) { #>
-<#          Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false);#>
-<#          Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false);#>
+<#          Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false, numberedStep);#>
+<#          Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false, numberedStep);#>
 <#      }#>
 <#      if (bindStep is RootStep) { #>
 <#          Output_Update_Steps(false, bindUniverse.BindPathSteps.Values.Where(s => s.Parent is StaticRootStep), false, "phase");#>
@@ -289,17 +477,22 @@
 
         void UpdateFallback_<#=bindStep.CodeName#>(int phase)
         {
-<#          foreach (BindPathStep childStep in bindStep.Children.Concat(bindStep.Dependents)) { #>
-<#              if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue)) { #>
-            UpdateFallback_<#=childStep.CodeName#>(phase);
-<#              } #>
+<#          BindPathStep numberedStep = NeedsUpdateNumber(bindStep, bindUniverse) ? bindStep : null;#>
+<#          var stepsWithFallback = bindStep.Children.Concat(bindStep.Dependents).Where(s => s.BindStatus.HasFlag(BindStatus.HasFallbackValue)).ToList();#>
+<#          Output_StartUpdate(numberedStep, stepsWithFallback.Any(s => s.IsTrackingSource) || bindStep.BindAssignments.Any(ba => ba.IsTrackingSource && ba.BindStatus.HasFlag(BindStatus.HasFallbackValue)));#>
+<#          foreach (BindPathStep childStep in stepsWithFallback) { #>
+<#              Output_Visit(numberedStep, childStep, "phase", Indent.None, () => Output_FallbackCall(childStep, "phase"));#>
 <#          }#>
 <#          foreach (int distinctPhase in bindStep.DistinctPhases)  { #>
-<#              Output_Binding_Phased_Fallback_SetValue(distinctPhase, true, bindStep);#>
-<#              Output_Binding_Phased_Fallback_SetValue(distinctPhase, false, bindStep);#>
+<#              Output_Binding_Phased_Fallback_SetValue(distinctPhase, true, bindStep, numberedStep);#>
+<#              Output_Binding_Phased_Fallback_SetValue(distinctPhase, false, bindStep, numberedStep);#>
 <#          } #>
         }
 <#      } #>
+<#  } #>
+<#  foreach (var ba in guardedTwoWayBindAssignments) { #>
+<#      Output_UpdateTwoWay(ba); #>
+<#      Output_SetTwoWay(ba); #>
 <#  } #>
 <#  if (bindUniverse.NeedsBindingsTracking) { #>
 
@@ -325,7 +518,7 @@
                 if (propName.empty())
                 {
 <#              PushIndent(Indent.TwoTabs);#>
-<#              Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, "DATA_CHANGED");#>
+<#              Output_Update_TrackingSteps(step, bindUniverse);#>
 <#              PopIndent();#>
                 }
 <#              foreach (string propertyName in step.TrackingSteps.OfType<PropertyStep>().Select(p => p.PropertyName).Distinct()) { #>
@@ -367,7 +560,7 @@
             {
                 <#=step.ValueType#> obj = sender.as<<#=step.ValueType#>>();
 <#          PushIndent();#>
-<#          Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, "DATA_CHANGED");#>
+<#          Output_Update_TrackingSteps(step, bindUniverse);#>
 <#          PopIndent();#>
             }
 <#      }#>
@@ -389,7 +582,7 @@
             {
                 <#=step.ValueType#> obj = sender.as<<#=step.ValueType#>>();
 <#              PushIndent();#>
-<#              Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, "DATA_CHANGED");#>
+<#              Output_Update_TrackingSteps(step, bindUniverse);#>
 <#              PopIndent();#>
             }
 <#          }#>
@@ -411,7 +604,7 @@
             {
                 <#=step.ValueType#> obj = sender.as<<#=step.ValueType#>>();
 <#              PushIndent();#>
-<#              Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, "DATA_CHANGED");#>
+<#              Output_Update_TrackingSteps(step, bindUniverse);#>
 <#              PopIndent();#>
             }
 <#          }#>
@@ -609,26 +802,193 @@
 <#+     } #>
                         if (auto strongThis{ weakThis.lock() })
                         {
+<#+     if (ba.NeedsTwoWayReentrancyGuard) { #>
+                            <#=ba.UpdateTwoWayMethodName#>();
+<#+     } else { #>
                             if (IsInitialized())
                             {
                                 // Update Two Way binding
-<#+     MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
-<#+     if (bindBackStep != null) { #>
-<#+         var param = bindBackStep.Parameters[0]; #>
+<#+         MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
+<#+         if (bindBackStep != null) { #>
+<#+             var param = bindBackStep.Parameters[0]; #>
                                 <#=ba.MemberType#> <#=param.Name#> = <#=ba.ReverseAssignmentExpression#>;
-<#+                         Output_NullCheckedAssignment(bindBackStep, null);#>
-<#+     } else { #>
-<#+                         Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);#>
-<#+     }#>
+<#+             PushIndent(Indent.FourTabs);#>
+<#+             Output_NullCheckedAssignment(bindBackStep, null);#>
+<#+             PopIndent();#>
+<#+         } else { #>
+<#+             PushIndent(Indent.FourTabs);#>
+<#+             Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);#>
+<#+             PopIndent();#>
+<#+         }#>
                             }
+<#+     } #>
                         }
                     });
 <#+     Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.None); #>
 <#+ } #>
 
+<#+ private static string GetCppProjectedFieldName(Type structType, string fieldName)#>
+<#+ {#>
+<#+     string fullName = structType?.FullName;#>
+<#+     switch (fullName)#>
+<#+     {#>
+<#+         case "Windows.Foundation.Numerics.Vector2":#>
+<#+         case "Windows.Foundation.Numerics.Vector3":#>
+<#+         case "Windows.Foundation.Numerics.Vector4":#>
+<#+         case "Windows.Foundation.Numerics.Quaternion":#>
+<#+         case "Windows.Foundation.Numerics.Matrix3x2":#>
+<#+         case "Windows.Foundation.Numerics.Matrix4x4":#>
+<#+         case "System.Numerics.Vector2":#>
+<#+         case "System.Numerics.Vector3":#>
+<#+         case "System.Numerics.Vector4":#>
+<#+         case "System.Numerics.Quaternion":#>
+<#+         case "System.Numerics.Matrix3x2":#>
+<#+         case "System.Numerics.Matrix4x4":#>
+<#+             return fieldName.ToLowerInvariant();#>
+<#+         default:#>
+<#+             return fieldName;#>
+<#+     }#>
+<#+ }#>
+
+<#+ private List<KeyValuePair<Type, FieldInfo[]>> GetCppWinRTValueStructTypes(IEnumerable<BindAssignment> assignments)#>
+<#+ {#>
+<#+     var seen = new HashSet<string>(StringComparer.Ordinal);#>
+<#+     var ordered = new List<KeyValuePair<Type, FieldInfo[]>>();#>
+<#+     Action<Type> visit = null;#>
+<#+     visit = (Type t) =>#>
+<#+     {#>
+<#+         if (t == null)#>
+<#+         {#>
+<#+             return;#>
+<#+         }#>
+<#+         if (t.IsBoxedType())#>
+<#+         {#>
+<#+             visit(t.GetBoxedType());#>
+<#+             return;#>
+<#+         }#>
+<#+         if (!t.IsValueType || t.IsPrimitive || t.IsEnum)#>
+<#+         {#>
+<#+             return;#>
+<#+         }#>
+<#+         string fullName = t.FullName;#>
+<#+         if (string.IsNullOrEmpty(fullName) ||#>
+<#+             fullName == "System.Guid" ||#>
+<#+             fullName == "System.TimeSpan" ||#>
+<#+             fullName == "System.DateTimeOffset" ||#>
+<#+             fullName == "Windows.Foundation.TimeSpan" ||#>
+<#+             fullName == "Windows.Foundation.DateTime" ||#>
+<#+             fullName == "Windows.Foundation.HResult" ||#>
+<#+             fullName == "Windows.Foundation.EventRegistrationToken")#>
+<#+         {#>
+<#+             return;#>
+<#+         }#>
+<#+         if (t.IsGenericType)#>
+<#+         {#>
+<#+             if (fullName.StartsWith("System.Nullable`1", StringComparison.Ordinal))#>
+<#+             {#>
+<#+                 foreach (Type arg in t.GetGenericArguments())#>
+<#+                 {#>
+<#+                     visit(arg);#>
+<#+                 }#>
+<#+             }#>
+<#+             return;#>
+<#+         }#>
+<#+         if (!seen.Add(fullName))#>
+<#+         {#>
+<#+             return;#>
+<#+         }#>
+<#+         FieldInfo[] fields = t.GetFieldsLmr(BindingFlags.Public | BindingFlags.Instance)#>
+<#+             .Where(f => !f.IsStatic && !f.IsLiteral)#>
+<#+             .ToArray();#>
+<#+         if (fields.Length == 0)#>
+<#+         {#>
+<#+             return;#>
+<#+         }#>
+<#+         foreach (FieldInfo field in fields)#>
+<#+         {#>
+<#+             visit(field.FieldType);#>
+<#+         }#>
+<#+         ordered.Add(new KeyValuePair<Type, FieldInfo[]>(t, fields));#>
+<#+     };#>
+<#+     foreach (BindAssignment ba in assignments)#>
+<#+     {#>
+<#+         visit(ba.MemberType?.UnderlyingType);#>
+<#+         visit(ba.ValueType?.UnderlyingType);#>
+<#+     }#>
+<#+     return ordered;#>
+<#+ }#>
+
+<#+ private XamlType GetBoxedCompareInnerType(BindAssignment ba)#>
+<#+ {#>
+<#+     if (ba.BindStatus.HasFlag(BindStatus.HasConverter))#>
+<#+     {#>
+<#+         return null;#>
+<#+     }#>
+<#+     if (ba.NeedsBox && !ba.ValueType.IsBoxedType())#>
+<#+     {#>
+<#+         return ba.ValueType;#>
+<#+     }#>
+<#+     if (ba.MemberType.IsObject() && ba.ValueType.IsBoxedType())#>
+<#+     {#>
+<#+         return ba.ValueType.SchemaContext.GetXamlType(ba.ValueType.GetBoxedType());#>
+<#+     }#>
+<#+     return null;#>
+<#+ }#>
+
+<#+ private void Output_UpdateTwoWay(BindAssignment ba)#>
+<#+ {#>
+<#+     XamlType boxedCompareType = GetBoxedCompareInnerType(ba); #>
+<#+     string equalityCall = boxedCompareType != null ? $"AreBoxedValuesEqual<{boxedCompareType.CppWinRTName()}>(currentTargetValue, {ba.TwoWayStateFieldName}.TargetValue)" : $"AreValuesEqual(currentTargetValue, {ba.TwoWayStateFieldName}.TargetValue)"; #>
+
+        void <#=ba.UpdateTwoWayMethodName#>()
+        {
+            if (IsInitialized())
+            {
+                if (<#=ba.TwoWayStateFieldName#>.Depth > 0)
+                {
+                    auto currentTargetValue = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba).CppWinRTName()#>;
+                    if (<#=equalityCall#>)
+                    {
+                        return;
+                    }
+                    <#=ba.TwoWayStateFieldName#>.TargetValue = currentTargetValue;
+                }
+                // Update Two Way binding
+<#+     MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
+<#+     if (bindBackStep != null) { #>
+<#+         var param = bindBackStep.Parameters[0]; #>
+                <#=ba.MemberType#> <#=param.Name#> = <#=ba.ReverseAssignmentExpression#>;
+<#+         Output_NullCheckedAssignment(bindBackStep, null);#>
+<#+     } else { #>
+<#+         Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);#>
+<#+     }#>
+            }
+        }
+<#+ } #>
+
+<#+ private void Output_SetTwoWay(BindAssignment ba)#>
+<#+ {#>
+
+        void <#=ba.SetTwoWayMethodName#>(<#=ba.MemberTargetType#> const& targetObj, <#=ba.MemberType#> targetValue)
+        {
+<#+     if (ba.MemberType.IsNullable && ba.BindStatus.HasFlag(BindStatus.HasTargetNullValue)) { #>
+            if (!targetValue)
+            {
+                targetValue = <#=ba.MemberType.GetStringToThing(ba.TargetNullValueExpression, false).CppWinRTName()#>;
+            }
+<#+     } #>
+            TwoWayTargetUpdateScope<<#=ba.MemberType#>> updateScope{ <#=ba.TwoWayStateFieldName#>, targetValue };
+<#+     if (ba.MemberType.IsNullable) { #>
+            Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue, std::nullopt);
+<#+     } else { #>
+            Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue);
+<#+     } #>
+        }
+<#+ } #>
+
 <#+ void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) #>
 <#+ { #>
-<#+     PushIndent(Indent.FourTabs);#>
+<#+     PushIndent(Indent.None);#>
 <#+     foreach (var parent in step.Parents.Where(parent => parent.NeedsCheckForNull)) { #>
                 if (<#=parent.CodeGen().PathExpression#> != nullptr)
                 {
@@ -706,7 +1066,60 @@
 <#+         }#>
 <#+     }#>
 
-<#+ private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult)#>
+<#+ private void Output_StartUpdate(BindPathStep numberedStep, bool isNumberUsed)#>
+<#+ {#>
+<#+     if (numberedStep != null && isNumberUsed)#>
+<#+     {#>
+            uint32_t const updateNumber = ++updateNumber_<#=numberedStep.CodeName#>;
+<#+     }#>
+<#+     else if (numberedStep != null)#>
+<#+     {#>
+            ++updateNumber_<#=numberedStep.CodeName#>;
+<#+     }#>
+<#+ }#>
+
+<#+ // Writes an action of an update, which is skipped if a newer update of the same path has started in the meantime.#>
+<#+ private void Output_UnlessOutdated(BindPathStep numberedStep, Indent indent, Action output, bool goesOnInitially = false)#>
+<#+ {#>
+<#+     if (numberedStep == null)#>
+<#+     {#>
+<#+         output();#>
+<#+         return;#>
+<#+     }#>
+<#+     PushIndent(indent);#>
+            if (<#=goesOnInitially ? "phase != DATA_CHANGED || " : ""#>updateNumber == updateNumber_<#=numberedStep.CodeName#>)
+            {
+<#+     PopIndent();#>
+<#+     PushIndent();#>
+<#+     output();#>
+<#+     PopIndent();#>
+<#+     PushIndent(indent);#>
+            }
+<#+     PopIndent();#>
+<#+ }#>
+
+<#+ private void Output_Visit(BindPathStep numberedStep, BindPathStep next, string phaseParam, Indent indent, Action outputCall)#>
+<#+ {#>
+<#+     bool goesOnInitially = phaseParam == "phase" && GoesOnInitially(numberedStep, next);#>
+<#+     Output_UnlessOutdated(GetStepToCheck(numberedStep, next.IsTrackingSource), indent, outputCall, goesOnInitially);#>
+<#+ }#>
+
+<#+ private void Output_Update_TrackingSteps(BindPathStep step, BindUniverse bindUniverse)#>
+<#+ {#>
+<#+     BindPathStep numberedStep = step.TrackingSteps.Any() && NeedsUpdateNumber(step, bindUniverse) ? step : null;#>
+<#+     if (numberedStep != null)#>
+<#+     {#>
+            uint32_t const updateNumber = updateNumber_<#=step.CodeName#>;
+<#+     }#>
+<#+     Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, KnownStrings.DataChanged, numberedStep);#>
+<#+ }#>
+
+<#+ private void Output_FallbackCall(BindPathStep step, string phaseParam)#>
+<#+ {#>
+            UpdateFallback_<#=step.CodeName#>(<#=phaseParam#>);
+<#+ }#>
+
+<#+ private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult, BindPathStep numberedStep)#>
 <#+ {#>
 <#+     var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking select ba;#>
 <#+     if (matchingBindAssignments.Count() > 0)#>
@@ -717,14 +1130,14 @@
 <#+         PushIndent();#>
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
-<#+             Output_Binding_SetValue(bindAssignment, isFunctionResult);#>
+<#+             Output_UnlessOutdated(GetStepToCheck(numberedStep, isTracking), Indent.None, () => Output_Binding_SetValue(bindAssignment, isFunctionResult));#>
 <#+         }#>
 <#+         PopIndent();#>
             }
 <#+     }#>
 <#+ }#>
 
-<#+ private void Output_Binding_Phased_Fallback_SetValue(int phase, bool isTracking, BindPathStep bindStep)#>
+<#+ private void Output_Binding_Phased_Fallback_SetValue(int phase, bool isTracking, BindPathStep bindStep, BindPathStep numberedStep)#>
 <#+ {#>
 <#+     var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking && ba.BindStatus.HasFlag(BindStatus.HasFallbackValue) select ba;#>
 <#+     if (matchingBindAssignments.Count() > 0)#>
@@ -735,7 +1148,7 @@
 <#+         PushIndent();#>
 <#+         foreach (BindAssignment bindAssignment in matchingBindAssignments)#>
 <#+         {#>
-<#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CppWinRTName(), true);#>
+<#+             Output_UnlessOutdated(GetStepToCheck(numberedStep, isTracking), Indent.None, () => Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CppWinRTName(), true, true));#>
 <#+         }#>
 <#+         PopIndent();#>
             }
@@ -755,7 +1168,7 @@
 <#+         }#>
 <#+     }#>
 
-<#+ private void Output_Binding_SetValue_Non_Function_Call(BindAssignment ba, String value, bool includeDeferredSet)#>
+<#+ private void Output_Binding_SetValue_Non_Function_Call(BindAssignment ba, String value, bool includeDeferredSet, bool isFallback = false)#>
 <#+ {#>
 <#+     var element = ba.ConnectionIdElement;#>
             // <#=element.LineNumberAndXamlFile#>
@@ -785,6 +1198,22 @@
                 DisconnectUnloadedObject(<#=element.ConnectionId#>);
 <#+         }#>
             }
+<#+     } else if (ba.NeedsTwoWayReentrancyGuard) { #>
+<#+         var potentiallyBoxedValue = ba.NeedsBox ? $"::winrt::box_value({value})" : value; #>
+<#+         if (element.NeedsNullCheckBeforeSetValue) {#>
+            if (auto targetObj = <#=element.ReferenceExpression#>)
+            {
+                <#=ba.SetTwoWayMethodName#>(targetObj, <#=potentiallyBoxedValue#>);
+            }
+<#+             if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
+            else
+            {
+                <#=ba.ObjectDeferredAssignmentCodeName#> = <#=potentiallyBoxedValue#>;
+            }
+<#+             }#>
+<#+         } else { #>
+            <#=ba.SetTwoWayMethodName#>(<#=element.ReferenceExpression#>, <#=potentiallyBoxedValue#>);
+<#+         }#>
 <#+     } else { #>
 <#+         if (element.NeedsNullCheckBeforeSetValue) {#>
             if (<#=element.ObjectCodeName#>)
@@ -832,7 +1261,7 @@
 <#+     }#>
 <#+ }#>
 
-<#+ private void Output_Update_Steps(bool checkForNull, IEnumerable<BindPathStep> steps, bool checkPhaseCondition, string phaseParam)#>
+<#+ private void Output_Update_Steps(bool checkForNull, IEnumerable<BindPathStep> steps, bool checkPhaseCondition, string phaseParam, BindPathStep numberedStep = null)#>
 <#+ {#>
 <#+     if (steps.Count() > 0) #>
 <#+     {#>
@@ -843,7 +1272,7 @@
 <#+         }#>
 <#+         List<BindPathStep> stepsWithFallback = new List<BindPathStep>();#>
 <#+         string lastCondition = null;#>
-<#+         foreach (BindPathStep childStep in steps.Where(step => step.IsIncludedInUpdate).OrderBy(step => step.PhaseList, StringComparer.Ordinal))#>
+<#+         foreach (BindPathStep childStep in GetVisitedSteps(steps))#>
 <#+         {#>
 <#+             if(checkPhaseCondition) #>
 <#+             { #>
@@ -859,7 +1288,7 @@
                 {
 <#+                 }#>
 <#+                 PushIndent();#>
-<#+                 Output_UpdateCall(childStep, phaseParam); #>
+<#+                 Output_Visit(numberedStep, childStep, phaseParam, Indent.OneTab, () => Output_UpdateCall(childStep, phaseParam));#>
 <#+                 PopIndent();#>
 <#+             }#>
 <#+             else#>
@@ -869,7 +1298,7 @@
                 }
 <#+                 }#>
 <#+                 lastCondition = null;#>
-<#+                 Output_UpdateCall(childStep, phaseParam); #>
+<#+                 Output_Visit(numberedStep, childStep, phaseParam, Indent.OneTab, () => Output_UpdateCall(childStep, phaseParam));#>
 <#+             } #>
 <#+             if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue)) #>
 <#+             {#>
@@ -893,12 +1322,16 @@
 <#+                     { #>
                 if (<#=GetPhaseCondition(childStep)#>)
                 {
-                    UpdateFallback_<#=childStep.CodeName#>(<#=phaseParam#>);
+<#+                         PushIndent(Indent.TwoTabs);#>
+<#+                         Output_Visit(numberedStep, childStep, phaseParam, Indent.None, () => Output_FallbackCall(childStep, phaseParam));#>
+<#+                         PopIndent();#>
                 }
 <#+                     } #>
 <#+                     else #>
 <#+                     { #>
-                UpdateFallback_<#=childStep.CodeName#>(<#=phaseParam#>);
+<#+                         PushIndent();#>
+<#+                         Output_Visit(numberedStep, childStep, phaseParam, Indent.None, () => Output_FallbackCall(childStep, phaseParam));#>
+<#+                         PopIndent();#>
 <#+                     } #>
 <#+                 }#>
             }
@@ -979,6 +1412,8 @@
 
         void Invoke_<#=functionStep.CodeName#>(int phase)
         {
+<#+         BindPathStep numberedStep = NeedsUpdateNumber(functionStep, bindUniverse) ? functionStep : null;#>
+<#+         Output_StartUpdate(numberedStep, true);#>
 <#+         foreach (var param in functionStep.Parameters.OrderBy(p => p.HasTryGetValue)) {#>
 <#+             if (param.HasTryGetValue && functionStep.RequiresSafeParameterRetrieval) {#>
 <#+                 if (param.AssignmentType.IsNullable) {#>
@@ -1003,8 +1438,8 @@
 <#+         }#>
             <#=functionStep.ValueType#> result = <#= instanceStep == null ? functionStep.CodeGen().PathExpression : functionStep.CodeGen().InstanceCallExpression(KnownStrings.FunctionInstanceName) #>;
 <#+         foreach (int distinctPhase in functionStep.DistinctPhases) {#>
-<#+             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true);#>
-<#+             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true);#>
+<#+             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true, numberedStep);#>
+<#+             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true, numberedStep);#>
 <#+         }#>
         }
 <#+     }#>

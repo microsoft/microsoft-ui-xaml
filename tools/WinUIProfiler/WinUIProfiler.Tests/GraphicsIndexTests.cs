@@ -1,9 +1,12 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using WinUIProfiler.Contracts;
 using WinUIProfiler.Engine.Events;
+using WinUIProfiler.Engine.Ingestion;
 using WinUIProfiler.Engine.Storage;
 
 internal static class GraphicsIndexTests
@@ -13,6 +16,7 @@ internal static class GraphicsIndexTests
 
     internal static void Run()
     {
+        RunComposition();
         UnsignedHandleSearch();
         KindChangingStops();
         HistoricalObservations();
@@ -39,6 +43,9 @@ internal static class GraphicsIndexTests
         CompleteLifetimes(reverse: true);
         IncompleteLifetimes();
         ReusedHandles();
+        ForeignWriterStops();
+        OutOfOrderForeignStops();
+        SharedRundownStops();
         DelayedObservations();
         AmbiguousAndChangingBridges();
         DisjointLifetimes();
@@ -46,6 +53,16 @@ internal static class GraphicsIndexTests
         RefinedGlobalEnds();
         SinglePassGraphicsTrim();
         TrimmedLifetimes();
+    }
+
+    internal static void RunComposition()
+    {
+        CompositionLifetimes();
+        CompositionSequenceCandidates();
+        CompositionCandidateBoundaries();
+        CompositionCandidateScaling();
+        CompositionRetention();
+        CompositionSnapshots();
     }
 
     private static void UnsignedHandleSearch()
@@ -1373,6 +1390,212 @@ internal static class GraphicsIndexTests
         Console.WriteLine("Passed: reused resource and allocation handles produce separate, bounded lifetimes.");
     }
 
+    // Windows writes most frees of an app's allocations from the System process, or from DWM for those it shares, and
+    // names that process in hProcessId. Each event goes through GpuAllocationOwners as XamlEventSubscription.Match sends
+    // it for target process 10, in time order, and the events it gives to 10 are stored.
+    private static void ForeignWriterStops()
+    {
+        const int Target = 10, SystemProcess = 4, Dwm = 500, Other = 600;
+        var owners = new XamlEventSubscription.GpuAllocationOwners();
+        var stored = new List<ProfilerEvent>();
+        var skipped = 0;
+        double time = 0;
+        void Write(int writer, int id, ulong handle, ulong global)
+        {
+            if (!Deliver(owners, stored, writer, id, handle, global, time += 100)) skipped++;
+        }
+
+        Write(Target, 36, 2, 3);        // Seq 1: DeviceAllocation (2, Device).
+        Write(Target, 33, 2, 3);        // Seq 2: AdapterAllocation (3, Adapter).
+        Write(SystemProcess, 37, 2, 3); // Seq 3: System frees the target's device allocation.
+        Write(Dwm, 34, 2, 3);           // Seq 4: DWM frees the target's adapter allocation.
+        Write(SystemProcess, 34, 2, 3); // Already freed.
+        Write(SystemProcess, 37, 9, 9); // System's own allocation, which the target never created.
+        Write(Other, 33, 2, 3);         // Another process reuses the freed handle...
+        Write(SystemProcess, 34, 2, 3); // ...and System frees its allocation.
+        Write(Target, 35, 4, 5);        // Seq 5: the target's allocation (5, Adapter) in rundown.
+        Write(Other, 35, 4, 5);         // Another process's rundown of it doesn't take it.
+        Write(SystemProcess, 34, 4, 5); // Seq 6.
+        Write(Target, 36, 6, 7);        // Seq 7: (6, Device), whose Stop is lost...
+        Write(Other, 36, 6, 7);         // ...so another process's Start of it bounds the target's allocation...
+        Write(SystemProcess, 37, 6, 7); // ...and a later free is the other process's.
+        Write(Target, 36, 8, 9);        // Seq 8.
+        Write(Target, 37, 8, 9);        // Seq 9: the target's own Stop.
+        Expect(stored.Count == 9 && skipped == 7,
+            "Only Stops of allocations the target held may be taken from System or DWM.");
+
+        WithRecording(stored, connection =>
+        {
+            Expect(Count(connection, "GraphicsObjects", "Kind IN ('DeviceAllocation', 'AdapterAllocation')") == 5 &&
+                Count(connection, "GraphicsObjects",
+                    $"Kind = 'DeviceAllocation' AND Handle = '{Hex(2)}' AND StartSeq = 1 AND StopSeq = 3 AND EndReason = 'Stop'") == 1 &&
+                Count(connection, "GraphicsObjects",
+                    $"Kind = 'AdapterAllocation' AND Handle = '{Hex(3)}' AND Qualifier = '{Hex(Adapter)}' AND StartSeq = 2 AND StopSeq = 4") == 1 &&
+                Count(connection, "GraphicsObjects",
+                    $"Kind = 'AdapterAllocation' AND Handle = '{Hex(5)}' AND FirstObservation = 'Rundown' AND StopSeq = 6") == 1 &&
+                Count(connection, "GraphicsObjects", $"Kind = 'DeviceAllocation' AND Handle = '{Hex(6)}' AND EndSeq IS NULL") == 1 &&
+                Count(connection, "GraphicsObjects", $"Kind = 'DeviceAllocation' AND Handle = '{Hex(8)}' AND StopSeq = 9") == 1,
+                "A free written by System or DWM must close the target's allocation lifetime, and no other free may close one.");
+            Expect(Count(connection, "EventDetails", "Seq = 3 AND json_extract(Fields, '$.hProcessId') = 4") == 1 &&
+                Count(connection, "EventDetails", "Seq = 4 AND json_extract(Fields, '$.hProcessId') = 500") == 1,
+                "A stored free must keep the hProcessId of the process that wrote it.");
+        });
+        Console.WriteLine("Passed: GPU allocation frees written by System or DWM close the target's lifetimes; foreign and reused frees don't.");
+    }
+
+    // A live session gets the kernel's buffers out of time order, so events of one handle can be read in any order within
+    // the reorder window. Each free must still go to the allocation the handle held just before it.
+    private static void OutOfOrderForeignStops()
+    {
+        const int Target = 10, SystemProcess = 4, Other = 600;
+        var owners = new XamlEventSubscription.GpuAllocationOwners();
+        var stored = new List<ProfilerEvent>();
+        bool Write(int writer, int id, ulong global, double milliseconds) =>
+            Deliver(owners, stored, writer, id, 1, global, milliseconds);
+
+        // The target's allocation of handle 3 is freed at 200 and the target reuses the handle at 300.
+        Expect(Write(Target, 33, 3, 100) && Write(Target, 33, 3, 300) &&
+            Write(SystemProcess, 34, 3, 200) && Write(SystemProcess, 34, 3, 400),
+            "A late free must not take the target's newer allocation of the same handle, whose own free must still count.");
+        // The target's allocation of handle 5 is freed at 600 and another process reuses the handle at 700.
+        Expect(Write(Target, 33, 5, 500) && !Write(Other, 33, 5, 700) &&
+            Write(SystemProcess, 34, 5, 600) && !Write(SystemProcess, 34, 5, 800),
+            "A late free of the target's allocation must count after another process reused its handle; that process's free must not.");
+        // As before, but the other process's Start is read before the target's earlier one, and its free first.
+        Expect(!Write(Other, 33, 11, 1_300) && Write(Target, 33, 11, 1_100) &&
+            !Write(SystemProcess, 34, 11, 1_400) && Write(SystemProcess, 34, 11, 1_200),
+            "Another process's Start read before the target's earlier one must still bound the target's allocation.");
+        // The target's allocation A of handle 13 (1600-1800) is read, then its free; then another process's Start at
+        // 1900, then the target's older allocation B (1500-1550) and the other process's free at 2000.
+        Expect(Write(Target, 33, 13, 1_600) && !Write(Other, 33, 13, 1_900) && Write(SystemProcess, 34, 13, 1_800) &&
+            Write(Target, 33, 13, 1_500) && !Write(SystemProcess, 34, 13, 2_000) && Write(SystemProcess, 34, 13, 1_550),
+            "A freed allocation and another process's Start must still bound an older allocation read after them.");
+        // A free and the reuse of its handle at one timestamp: the free ends the earlier allocation, read in either order.
+        Expect(Write(Target, 33, 15, 3_000) && !Write(SystemProcess, 34, 15, 3_000) && Write(SystemProcess, 34, 15, 3_100),
+            "At one timestamp a free must end the earlier allocation, not the one that reuses its handle.");
+        // The target's allocations of handle 17 live 3200-3300 and 3350-3375, another process's 3400-3500; its Start and
+        // free are read before the target's later allocation and free.
+        Expect(Write(Target, 33, 17, 3_200) && !Write(Other, 33, 17, 3_400) && Write(SystemProcess, 34, 17, 3_300) &&
+            Write(Target, 33, 17, 3_350) && !Write(SystemProcess, 34, 17, 3_500) && Write(SystemProcess, 34, 17, 3_375),
+            "Another process's Start must bound a target allocation read after it, once the allocation before was freed.");
+        WithRecording(stored, connection =>
+        {
+            Expect(Count(connection, "GraphicsObjects", "Kind = 'AdapterAllocation'") == 9 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(3)}' AND StartQpc = 100 AND StopQpc = 200") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(3)}' AND StartQpc = 300 AND StopQpc = 400") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(5)}' AND StartQpc = 500 AND StopQpc = 600") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(11)}' AND StartQpc = 1100 AND StopQpc = 1200") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(13)}' AND StartQpc = 1600 AND StopQpc = 1800") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(13)}' AND StartQpc = 1500 AND StopQpc = 1550") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(15)}' AND StartQpc = 3000 AND StopQpc = 3100") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(17)}' AND StartQpc = 3200 AND StopQpc = 3300") == 1 &&
+                Count(connection, "GraphicsObjects", $"Handle = '{Hex(17)}' AND StartQpc = 3350 AND StopQpc = 3375") == 1,
+                "Out-of-order frees must close the allocation the handle held at their timestamps.");
+        });
+
+        // Events are forgotten by their own time, not the order they were read in: an older Start read after a newer one
+        // goes once it's older than the window, while the newer one stays.
+        var window = XamlEventSubscription.GpuAllocationOwners.ReorderWindowMilliseconds;
+        var aging = new XamlEventSubscription.GpuAllocationOwners();
+        Deliver(aging, [], Other, 33, 1, 20, 5_000);
+        Deliver(aging, [], Other, 33, 1, 21, 5_000 - window / 2);
+        Expect(aging.Identities == 2, "Other processes' Starts must be kept for the reorder window.");
+        Deliver(aging, [], SystemProcess, 34, 1, 22, 5_000 + window * 3 / 4);
+        Expect(aging.Identities == 2 && aging.Observations == 2,
+            "An older Start read behind a newer one must be forgotten by its own time.");
+
+        // A target's allocation that lives far longer than the window keeps its Start, and its free still counts; an
+        // allocation whose free was lost is forgotten once a later Start of the handle is older than the window, and so
+        // is a free at the same timestamp as a reuse of its handle.
+        var lasting = new XamlEventSubscription.GpuAllocationOwners();
+        Deliver(lasting, [], Target, 33, 1, 30, 100);
+        for (var generation = 0; generation < 5; generation++)
+        {
+            Deliver(lasting, [], Target, 33, 1, 31, 100 + generation * window);
+        }
+        Expect(Deliver(lasting, [], Target, 33, 1, 33, 100 + 4 * window) &&
+            !Deliver(lasting, [], SystemProcess, 34, 1, 33, 100 + 4 * window),
+            "At one timestamp a free must end the earlier allocation, not the one that reuses its handle.");
+        Deliver(lasting, [], SystemProcess, 34, 1, 32, 100 + 20 * window);
+        Expect(lasting.Identities == 4 && lasting.Observations == 4,
+            "Only the open allocations' last Starts may outlive the window, beside the event just read.");
+        Expect(Deliver(lasting, [], SystemProcess, 34, 1, 30, 100 + 20 * window) &&
+            Deliver(lasting, [], SystemProcess, 34, 1, 31, 100 + 20 * window) &&
+            Deliver(lasting, [], SystemProcess, 34, 1, 33, 100 + 20 * window),
+            "Frees of allocations that outlive the window must still count.");
+        Console.WriteLine("Passed: late GPU allocation frees close the allocation live at their timestamps across handle reuse.");
+    }
+
+    // A startup group records several processes. Another selected process's rundown of a selected process's allocation
+    // reports the same, shared allocation, so its free goes to both processes' recordings.
+    private static void SharedRundownStops()
+    {
+        const int Target = 10, SystemProcess = 4, Other = 600;
+        int[] group = [Target, Other];
+        var owners = new XamlEventSubscription.GpuAllocationOwners();
+        Expect(Route(owners, Target, 33, 3, 100, group).SequenceEqual([Target]) &&
+            Route(owners, Other, 35, 3, 200, group).SequenceEqual([Other]) &&
+            Route(owners, SystemProcess, 34, 3, 300, group).SequenceEqual([Target, Other]),
+            "A free of a shared allocation must reach the owner's recording and the recordings of the processes sharing it.");
+        Expect(Route(owners, Other, 35, 5, 400, group).SequenceEqual([Other]) &&
+            Route(owners, SystemProcess, 34, 5, 500, group).SequenceEqual([Other]),
+            "Rundown of an allocation no selected process created must make it the reporter's.");
+        // Process 10's allocation of handle 7 is freed at 750 and process 600 reuses it at 800; 600's rundown at 900 is
+        // read before the free and 600's Start.
+        Expect(Route(owners, Target, 33, 7, 700, group).SequenceEqual([Target]) &&
+            Route(owners, Other, 35, 7, 900, group).SequenceEqual([Other]) &&
+            Route(owners, SystemProcess, 34, 7, 750, group).SequenceEqual([Target]) &&
+            Route(owners, Other, 33, 7, 800, group).SequenceEqual([Other]) &&
+            Route(owners, SystemProcess, 34, 7, 1_000, group).SequenceEqual([Other]),
+            "A rundown must not share an allocation freed before it.");
+        // A rundown at the same timestamp as the Start it reports, read first.
+        Expect(Route(owners, Other, 35, 9, 1_100, group).SequenceEqual([Other]) &&
+            Route(owners, Target, 33, 9, 1_100, group).SequenceEqual([Target]) &&
+            Route(owners, SystemProcess, 34, 9, 1_200, group).SequenceEqual([Target, Other]),
+            "A rundown at the timestamp of the Start it reports must still share the allocation.");
+        // A rundown read before the earlier Start of the allocation it reports.
+        Expect(Route(owners, Other, 35, 11, 1_400, group).SequenceEqual([Other]) &&
+            Route(owners, Target, 33, 11, 1_300, group).SequenceEqual([Target]) &&
+            Route(owners, SystemProcess, 34, 11, 1_500, group).SequenceEqual([Target, Other]),
+            "A rundown read before the Start of the allocation it reports must still share it.");
+
+        var single = new XamlEventSubscription.GpuAllocationOwners();
+        Expect(Route(single, Target, 33, 3, 100, [Target]).SequenceEqual([Target]) &&
+            Route(single, Other, 35, 3, 200, [Target]).Count == 0 &&
+            Route(single, SystemProcess, 34, 3, 300, [Target]).SequenceEqual([Target]),
+            "Selecting only the owner, the same events must give it the free.");
+        Console.WriteLine("Passed: frees of GPU allocations shared through rundown reach every selected process sharing them.");
+    }
+
+    // Sends a DxgKrnl allocation event that writer wrote at milliseconds through owners, as XamlEventSubscription.Match
+    // does for target process 10, and stores it when owners gives it to 10.
+    private static bool Deliver(XamlEventSubscription.GpuAllocationOwners owners, List<ProfilerEvent> stored, int writer, int id,
+        ulong handle, ulong global, double milliseconds)
+    {
+        var allocation = Allocation(id, handle, global, 0, writer: writer) with { TimestampQpc = (long)milliseconds };
+        if (!Route(owners, allocation, milliseconds, [10]).Contains(10)) return false;
+        stored.Add(allocation);
+        return true;
+    }
+
+    private static List<int> Route(XamlEventSubscription.GpuAllocationOwners owners, int writer, int id, ulong global,
+        double milliseconds, IReadOnlyCollection<int> targets) =>
+        Route(owners, Allocation(id, 1, global, 0, writer: writer), milliseconds, targets);
+
+    // The target processes an allocation event at milliseconds is delivered to, as XamlEventSubscription.Match delivers
+    // it when targets are recorded.
+    private static List<int> Route(XamlEventSubscription.GpuAllocationOwners owners, ProfilerEvent allocation,
+        double milliseconds, IReadOnlyCollection<int> targets)
+    {
+        ulong Field(string name) => (ulong)allocation.Fields.Single(field => field.Name == name).Value!;
+        var id = allocation.EventId!.Value;
+        var writer = (int)Field("hProcessId");
+        var (handleField, qualifierField) = XamlEventSubscription.AllocationIdentityFields(id);
+        var delivered = new List<int>();
+        owners.Owners(id, writer, targets.Contains(writer), Field(handleField), Field(qualifierField), milliseconds, delivered);
+        return [.. delivered.Where(process => targets.Contains(process))];
+    }
+
     private static void DelayedObservations()
     {
         ProfilerEvent[] events =
@@ -1595,7 +1818,9 @@ internal static class GraphicsIndexTests
                     AND TargetId = (SELECT GraphicsObjectId FROM GraphicsObjects
                         WHERE Kind = 'AdapterAllocation' AND StartQpc = 5000)
                     """) == (otherLifetime ? 0 : 1),
-                    "Refining a reuse end must remove its superseded bound, but preserve independent retained and trimmed ends.");
+                    $"Refining a reuse end must remove its superseded bound, but preserve independent retained and trimmed ends " +
+                    $"(other lifetime: {otherLifetime}; trim: {trim}; keep refined: {keepRefined}; " +
+                    $"complete from: {Sql.Scalar(connection, "SELECT COALESCE(CompleteFromSeq, 0) FROM SessionInfo")}).");
                 if (trim)
                 {
                     Expect(Sql.Scalar(connection, "SELECT CompleteFromSeq FROM SessionInfo") > 5,
@@ -1606,7 +1831,8 @@ internal static class GraphicsIndexTests
                 if (!trim || keepRefined)
                     Expect(Count(connection, "GraphicsObjects", "StartQpc = 1000 AND StopQpc = 3000 AND EndQpc = 3000") == 1,
                         "Retained lifetime ends must remain refinable rather than becoming permanent trimmed-history bounds.");
-            }, limitBytes: trim ? 1024 * 1024 : SessionWriter.DefaultLimitBytes);
+                // Leave room for one encoded writer batch and the schema while still forcing the original evidence to trim.
+            }, limitBytes: trim ? 2 * 1024 * 1024 : SessionWriter.DefaultLimitBytes);
         }
         Console.WriteLine("Passed: refined global ends preserve independent history without freezing retained reuse boundaries.");
     }
@@ -1701,6 +1927,333 @@ internal static class GraphicsIndexTests
         Console.WriteLine("Passed: rolling retention prunes closed graphics history and preserves open lifetime continuity.");
     }
 
+    private static void CompositionLifetimes()
+    {
+        WithRecording(
+        [
+            NativeComposition(1, Device, 0xf1234567, 2),
+            NativeComposition(30, Device, 0xf1234567, 0x20342520) with { ThreadId = 70 },
+            NativeComposition(1, Device, 0xf1234567, 3),
+            NativeComposition(30, Device, 0xf1234567, 0x20342530),
+            NativeComposition(1, Device + 1, 0xf1234567, 2),
+            NativeComposition(30, Device + 2, 0xf1234567, 0x20342520),
+            NativeComposition(1, Device + 1, 0xf1234568, 2),
+            Direct3D(12, Device + 1),
+            NativeComposition(1, 0, 1, 2),
+            NativeComposition(30, Device, 0, 0x20342520),
+            NativeComposition(1, Device, 1, 2) with { ProcessId = 11 }
+        ], connection =>
+        {
+            var recording = SessionFile.ReadComposition(connection.DataSource);
+            Expect(recording.NativeCreationObservations == 5 && recording.NativeReleaseObservations == 4 &&
+                recording.MatchedReleaseObservations == 2 && recording.NativeLifetimes.Count == 5,
+                "Native counts must include unkeyed observations, exclude launcher events and distinguish unmatched releases.");
+            var generations = recording.NativeLifetimes.Where(row => row.ResourcePointer == Hex(Device)).ToArray();
+            Expect(generations.Length == 2 && generations[0].NativeResourceId != generations[1].NativeResourceId &&
+                generations.All(row => row.Status == "ReleaseObserved" && row.ObservedDurationMilliseconds == 1),
+                "Reused native pointer/handle pairs must have distinct generations with their own observed endpoints.");
+            Expect(generations[0] is
+            {
+                CreationChannel: "0x0000000000000002", ReleaseChannel: "0x0000000020342520",
+                ResourceType: 180, CreateShared: false, OpenShared: false
+            } &&
+                generations[0].ResourceHandle == Hex(0xf1234567),
+                "Original unsigned IDs, channel domains, resource types and sharing metadata must remain separate and exact.");
+            Expect(recording.NativeLifetimes.Count(row => row.Status == "EndNotObserved") == 2 &&
+                recording.NativeLifetimes.Single(row => row.Status == "ReleaseObservedCreationUnknown").CreationSeq is null &&
+                Count(connection, "GraphicsObjects", "Kind = 'Texture2D' AND StopSeq IS NULL") == 1 &&
+                SessionFile.ReadObjects(connection.DataSource).Count == 0,
+                "Missing endpoints, different native handles and D3D/XAML pointer domains must not fabricate native releases.");
+        });
+
+        WithRecording(
+        [
+            NativeComposition(1, Device, 1, 2) with { TimestampQpc = 1_000 },
+            NativeComposition(1, Device, 1, 2) with { TimestampQpc = 3_000 },
+            NativeComposition(30, Device, 1, 0x20342520) with { TimestampQpc = 2_000 },
+            NativeComposition(30, Device, 1, 0x20342520) with { TimestampQpc = 4_000 }
+        ], connection =>
+        {
+            var lifetimes = SessionFile.ReadComposition(connection.DataSource).NativeLifetimes;
+            Expect(lifetimes.Count == 2 && lifetimes[0] is { CreationSeq: 1, ReleaseSeq: 3 } &&
+                lifetimes[1] is { CreationSeq: 2, ReleaseSeq: 4 } && lifetimes.All(row => row.Status == "ReleaseObserved"),
+                "Delayed native releases must close the matching historical generation, not its replacement.");
+        });
+        WithRecording(
+        [
+            NativeComposition(30, Device, 1, 0x20342520) with { TimestampQpc = 2_000 },
+            NativeComposition(1, Device, 1, 2) with { TimestampQpc = 1_000 }
+        ], connection =>
+        {
+            var recording = SessionFile.ReadComposition(connection.DataSource);
+            Expect(recording.NativeLifetimes is [{ CreationSeq: 2, ReleaseSeq: 1, Status: "ReleaseObserved" }] &&
+                recording.MatchedReleaseObservations == 1,
+                "A delayed creation can complete unique native release-only history without inventing another generation.");
+        });
+        WithRecording(
+        [
+            NativeComposition(1, Device, 1, 2),
+            NativeComposition(1, Device, 1, 2)
+        ], connection =>
+        {
+            var lifetimes = SessionFile.ReadComposition(connection.DataSource).NativeLifetimes;
+            Expect(lifetimes.Count == 2 && lifetimes.All(row => row.Status == "EndNotObserved" && row.ReleaseSeq is null) &&
+                lifetimes[0].BoundReason == "HandleReuse",
+                "An intervening creation bounds reused identity without fabricating a native release.");
+        });
+        WithRecording(
+        [
+            NativeComposition(30, Device, 1, 0x20342520) with { TimestampQpc = 3_000 },
+            NativeComposition(30, Device, 1, 0x20342520) with { TimestampQpc = 4_000 },
+            NativeComposition(1, Device, 1, 2) with { TimestampQpc = 1_000 }
+        ], connection =>
+        {
+            var recording = SessionFile.ReadComposition(connection.DataSource);
+            Expect(recording.NativeLifetimes.Count == 3 && recording.MatchedReleaseObservations == 0 &&
+                recording.NativeLifetimes.All(row => row.CreationSeq is null || row.ReleaseSeq is null),
+                "Multiple plausible historical native releases must remain ambiguous rather than manufacture a complete lifetime.");
+        });
+        Console.WriteLine("Passed: native composition releases match process-local identity generations, not channel representations or COM destruction.");
+    }
+
+    private static void CompositionSequenceCandidates()
+    {
+        WithRecording(
+        [
+            NativeComposition(1, Device, 1, 2) with { TimestampQpc = 1_000 },
+            WinUIComposition() with { TimestampQpc = 1_100 },
+            NativeComposition(30, Device, 1, 0x20342520) with { TimestampQpc = 2_000, ThreadId = 70 },
+            WinUIComposition() with { TimestampQpc = 2_100 },
+            NativeComposition(1, Device + 1, 2, 2) with { TimestampQpc = 3_000 },
+            NativeComposition(1, Device + 2, 3, 2) with { TimestampQpc = 3_100 },
+            WinUIComposition() with { TimestampQpc = 3_200 },
+            WinUIComposition() with { TimestampQpc = 3_250 },
+            NativeComposition(1, Device + 3, 4, 2) with { TimestampQpc = 4_000, ThreadId = 70 },
+            WinUIComposition() with { TimestampQpc = 4_100 },
+            NativeComposition(1, Device + 4, 5, 2) with { TimestampQpc = 5_000 },
+            WinUIComposition() with { TimestampQpc = 7_000 },
+            NativeComposition(1, Device + 5, 6, 2) with { TimestampQpc = 7_100 },
+            WinUIComposition() with { TimestampQpc = 7_110, Fields =
+                [new("ResourceName", "Composition.ContainerVisual"), new("HasLifetime", true)] },
+            WinUIComposition() with { TimestampQpc = 7_120, Provider = XamlProvider.XamlDiagnostics },
+            WinUIComposition() with { TimestampQpc = 7_130, TraceLogging = false },
+            WinUIComposition() with { TimestampQpc = 7_140, Fields =
+                [new("ResourceName", "Direct2D.Factory"), new("HasLifetime", false)] },
+            WinUIComposition() with { TimestampQpc = 7_150 },
+            NativeComposition(1, Device + 6, 7, 2) with { TimestampQpc = 8_000 },
+            NativeComposition(30, Device + 6, 7, 0x20342520) with { TimestampQpc = 8_100 },
+            WinUIComposition() with { TimestampQpc = 8_200 },
+            NativeComposition(1, Device + 7, 8, 2) with { TimestampQpc = 9_000, ProcessId = 11 },
+            WinUIComposition() with { TimestampQpc = 9_100 }
+        ], connection =>
+        {
+            var recording = SessionFile.ReadComposition(connection.DataSource);
+            var observations = recording.WinUICreations;
+            Expect(observations.Count == 9 && observations.Count(row => row.Correlation == "InferredSequence") == 2 &&
+                observations.Count(row => row.Correlation == "Ambiguous") == 1 &&
+                observations.Count(row => row.Correlation == "Unattributed") == 6,
+                "Only creation-only WinUI Composition counters may infer a unique recent same-thread native candidate.");
+            Expect(observations[0] is
+            {
+                CreationSeq: 1, ReleaseSeq: 3, CandidateCount: 1,
+                Correlation: "InferredSequence", NativeStatus: "ReleaseObserved", GapMilliseconds: 0.1
+            },
+                "An inferred WinUI/native creation link must carry the ID-matched native release, even on a different thread.");
+            Expect(observations.Single(row => row.WinUISeq == 7) is
+            {
+                CandidateCount: 2, NativeResourceId: null,
+                Correlation: "Ambiguous", NativeStatus: null
+            } &&
+                Count(connection, "WinUICompositionCandidates", "WinUISeq = 7") == 2,
+                "Multiple native creations remain visible candidates, never a nearest-event ownership assertion.");
+            Expect(observations.Where(row => row.Correlation == "Unattributed").All(row => row.NativeResourceId is null) &&
+                observations.Single(row => row.WinUISeq == 18) is { CreationSeq: 13, NativeStatus: "EndNotObserved" },
+                "A creation cannot be borrowed across counters, threads, processes, long gaps or already-ended generations.");
+            Expect(Count(connection, "QueryCatalog", "Name LIKE '%Composition%'") == 3,
+                "The native lifetime and inferred-attribution views must be discoverable in the shared query catalog.");
+        });
+        WithRecording(
+        [
+            WinUIComposition() with { TimestampQpc = 1_100 },
+            NativeComposition(1, Device, 1, 2) with { TimestampQpc = 1_000 },
+            NativeComposition(30, Device, 1, 0x20342520) with { TimestampQpc = 2_000 }
+        ], connection =>
+        {
+            Expect(SessionFile.ReadComposition(connection.DataSource).WinUICreations is
+                [{ Correlation: "InferredSequence", CreationSeq: 2, ReleaseSeq: 3 }],
+                "Sequence candidates use event-clock order, not an assumption that provider arrivals were already ordered.");
+        });
+        Console.WriteLine("Passed: WinUI/native sequence attribution distinguishes inferred, ambiguous and unattributed observations.");
+    }
+
+    private static void CompositionCandidateBoundaries()
+    {
+        foreach (var frequency in new[] { 1_000_000L, 1_000_999L })
+        {
+            WithRecording(
+            [
+                WinUIComposition() with { TimestampQpc = 10_000 },
+                NativeComposition(1, Device, 1, 2) with { TimestampQpc = 10_000 },
+                WinUIComposition() with { TimestampQpc = 10_000 },
+                NativeComposition(1, Device + 1, 2, 2) with { TimestampQpc = 10_000 },
+                NativeComposition(1, Device + 2, 3, 2) with { TimestampQpc = 9_999 },
+                WinUIComposition() with { TimestampQpc = 10_000 },
+                NativeComposition(1, Device + 3, 4, 2) with { TimestampQpc = 11_000 },
+                WinUIComposition() with { TimestampQpc = 12_000 },
+                NativeComposition(1, Device + 4, 5, 2) with { TimestampQpc = 12_999 },
+                WinUIComposition() with { TimestampQpc = 14_000 }
+            ], connection =>
+            {
+                Sql.Execute(connection, "UPDATE SessionInfo SET QpcFrequency = $frequency", null, ("$frequency", frequency));
+                Expect(SessionFile.ReadComposition(connection.DataSource).WinUICreations is
+                [
+                    { Correlation: "InferredSequence", CreationSeq: 5 },
+                    { Correlation: "InferredSequence", CreationSeq: 2 },
+                    { Correlation: "InferredSequence", CreationSeq: 4 },
+                    { Correlation: "InferredSequence", CreationSeq: 7 },
+                    { Correlation: "Unattributed" }
+                ], "Candidate time bounds must preserve same-QPC sequence ordering and the inclusive 1 ms window, without rounding it up.");
+            });
+        }
+        Console.WriteLine("Passed: composition candidate range boundaries preserve timestamp ties and fractional QPC frequencies.");
+    }
+
+    private static void CompositionCandidateScaling()
+    {
+        const int creations = 10_000;
+        var events = new List<ProfilerEvent>(creations * 2);
+        for (var index = 0; index < creations; index++)
+        {
+            var qpc = 1_000L + index * 2_000L;
+            events.Add(NativeComposition(1, Device + (ulong)index, (uint)index + 1, 2) with { TimestampQpc = qpc });
+            events.Add(WinUIComposition() with { TimestampQpc = qpc + 100 });
+        }
+        WithRecording(events, connection =>
+        {
+            var watch = Stopwatch.StartNew();
+            var recording = SessionFile.ReadComposition(connection.DataSource);
+            watch.Stop();
+            Expect(recording.NativeLifetimes.Count == creations && recording.WinUICreations.Count == creations &&
+                recording.WinUICreations.All(row => row is { Correlation: "InferredSequence", CandidateCount: 1 } &&
+                    row.CreationSeq == row.WinUISeq - 1),
+                "A large same-thread recording must preserve each counter's unique native creation.");
+            Console.WriteLine($"Composition read: {creations * 2:N0} events in {watch.Elapsed.TotalMilliseconds:N0} ms.");
+
+            using var command = connection.CreateCommand();
+            command.CommandText = "EXPLAIN QUERY PLAN SELECT * FROM WinUICompositionLifetimes";
+            using var reader = command.ExecuteReader();
+            var plan = new List<string>();
+            while (reader.Read()) plan.Add(reader.GetString(3));
+            Expect(plan.Any(detail => detail.Contains("ThreadId=? AND Qpc>? AND Qpc<?", StringComparison.Ordinal)),
+                "Composition candidates must seek both timestamp bounds, not compare every same-thread pair: " + string.Join("; ", plan));
+        });
+        Console.WriteLine("Passed: composition candidate lookup seeks the same-thread timestamp window in a 20,000-event recording.");
+    }
+
+    private static void CompositionRetention()
+    {
+        List<ProfilerEvent> events =
+        [
+            NativeComposition(1, Device, 1, 2),
+            NativeComposition(30, Device, 1, 0x20342520),
+            NativeComposition(1, Device + 1, 2, 2),
+            WinUIComposition()
+        ];
+        events.AddRange(Enumerable.Range(0, 6_000).Select(_ =>
+            new ProfilerEvent(0, 0, 10, 7, XamlProvider.Xaml, false, "UnrelatedEvent", 0,
+                [new("Value", new string('x', 256))])));
+        events.Add(WinUIComposition());
+        events.Add(NativeComposition(30, Device + 1, 2, 0x20342520));
+        WithRecording(events, connection =>
+        {
+            var recording = SessionFile.ReadComposition(connection.DataSource);
+            Expect(recording.Session.CompleteFromSeq > 4 && recording.NativeCreationObservations == 0 &&
+                recording.NativeReleaseObservations == 1 && recording.MatchedReleaseObservations == 1,
+                "Rolling retention must actually trim raw creations while preserving known open native identity continuity.");
+            Expect(recording.NativeLifetimes is [{ CreationSeq: 3, ReleaseSeq: 6006, Status: "ReleaseObserved", Trimmed: true }] &&
+                recording.WinUICreations is [{ WinUISeq: 6005, Correlation: "Unattributed", NativeResourceId: null }],
+                "Closed native history must leave with its evidence, and missing raw creation evidence must not fabricate new WinUI attribution.");
+        }, limitBytes: 1024 * 1024);
+        Console.WriteLine("Passed: native composition continuity survives trimming without retaining stale WinUI sequence associations.");
+    }
+
+    private static void CompositionSnapshots()
+    {
+        var created = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        TreeSnapshotDocument Snapshot(long qpc) => new(1, Guid.NewGuid(), 10, created.ToFileTimeUtc(),
+            1_000_000, 1_000, qpc, [], [], [], [], []);
+        WithRecording(
+        [
+            NativeComposition(1, Device, 1, 2) with { TimestampQpc = 1_000 },
+            WinUIComposition() with { TimestampQpc = 1_100 },
+            NativeComposition(30, Device, 1, 0x20342520) with { TimestampQpc = 2_000 },
+            NativeComposition(1, Device + 1, 2, 2) with { TimestampQpc = 2_500 },
+            WinUIComposition() with { TimestampQpc = 2_600 },
+            NativeComposition(1, Device, 1, 2) with { TimestampQpc = 2_800 },
+            NativeComposition(30, Device + 2, 3, 0x20342520) with { TimestampQpc = 1_400 }
+        ], connection =>
+        {
+            Sql.Execute(connection, "UPDATE SessionInfo SET Source = 'Live', ProcessCreatedUtc = $created",
+                null, ("$created", created.ToString("O", CultureInfo.InvariantCulture)));
+            var before = SessionFile.ReadCompositionSnapshot(connection.DataSource, Snapshot(1_500));
+            var after = SessionFile.ReadCompositionSnapshot(connection.DataSource, Snapshot(2_750));
+            Expect(before.Available && before.Recording is
+            { NativeCreationObservations: 1, NativeReleaseObservations: 1, MatchedReleaseObservations: 0 } &&
+                before.Recording.NativeLifetimes.Count == 2 && before.Recording.WinUICreations.Count == 1,
+                "Snapshot counts must include only prior evidence, including an orphan release, not future creations or reuse.");
+            var original = before.Recording!.NativeLifetimes.Single(row => row.CreationSeq == 1);
+            Expect(original.Status == "EndNotObserved" && original.ReleaseSeq is null && original.ReleaseQpc is null &&
+                original.ReleaseMilliseconds is null && original.ReleaseChannel is null && original.BoundQpc is null &&
+                before.Recording.WinUICreations.Single() is { NativeStatus: "EndNotObserved", ReleaseSeq: null },
+                "A later release must not leak into native state, WinUI inference, original channel fields or reuse bounds.");
+            Expect(after.Available && after.Recording is
+            { NativeCreationObservations: 2, NativeReleaseObservations: 2, MatchedReleaseObservations: 1 } &&
+                after.Recording.NativeLifetimes.Single(row => row.NativeResourceId == original.NativeResourceId) is
+                { Status: "ReleaseObserved", ReleaseSeq: 3, ReleaseQpc: 2_000 } &&
+                after.Recording.WinUICreations.Single(row => row.WinUISeq == 2).ReleaseSeq == 3,
+                "A later snapshot must show the same native generation's observed release without including future reuse.");
+            Expect(SessionFile.ReadCompositionSnapshot(connection.DataSource, Snapshot(1_500) with { ProcessId = 11 }).Status
+                    == SnapshotCompositionStatus.DifferentProcess &&
+                SessionFile.ReadCompositionSnapshot(connection.DataSource,
+                    Snapshot(1_500) with { CreationTimeFileTime = created.ToFileTimeUtc() + 1 }).Status
+                    == SnapshotCompositionStatus.DifferentProcess &&
+                SessionFile.ReadCompositionSnapshot(connection.DataSource,
+                    Snapshot(1_500) with { QpcFrequency = 10_000_000 }).Status == SnapshotCompositionStatus.DifferentClock &&
+                SessionFile.ReadCompositionSnapshot(connection.DataSource, Snapshot(999)).Status
+                    == SnapshotCompositionStatus.OutsideRecording,
+                "Snapshot evidence must fail closed for another process incarnation, clock or pre-recording timestamp.");
+            Sql.Execute(connection, "UPDATE SessionInfo SET CompleteFromQpc = 2000");
+            Expect(SessionFile.ReadCompositionSnapshot(connection.DataSource, Snapshot(1_500)).Status
+                == SnapshotCompositionStatus.HistoryTrimmed, "Trimmed snapshot history must not be replaced with newer state.");
+            Sql.Execute(connection, "UPDATE SessionInfo SET Source = 'Trace', CompleteFromQpc = NULL");
+            Expect(SessionFile.ReadCompositionSnapshot(connection.DataSource, Snapshot(1_500)).Status
+                == SnapshotCompositionStatus.DifferentClock, "Trace replay must not borrow a live snapshot's clock.");
+        });
+        WithRecording([new(1_000, 1, 10, 7, XamlProvider.Xaml, false, "UnrelatedEvent", 0, [])], connection =>
+        {
+            Sql.Execute(connection, "UPDATE SessionInfo SET Source = 'Live', ProcessCreatedUtc = $created",
+                null, ("$created", created.ToString("O", CultureInfo.InvariantCulture)));
+            Expect(SessionFile.ReadCompositionSnapshot(connection.DataSource, Snapshot(1_500)).Status
+                == SnapshotCompositionStatus.NoEvents, "No native evidence must remain unknown, not a fabricated empty lifetime count.");
+        });
+        Expect(SessionFile.ReadCompositionSnapshot(null, Snapshot(1_500)).Status == SnapshotCompositionStatus.NotRecorded,
+            "A snapshot without an associated recording must not fabricate Composition evidence.");
+        Console.WriteLine("Passed: selected-snapshot Composition state excludes future events and validates process, clock and retention.");
+    }
+
+    private static ProfilerEvent NativeComposition(int id, ulong pointer, uint handle, uint channel) =>
+        new(0, 0, 10, 7, XamlProvider.DirectComposition, false, id == 1 ? "RESOURCE_CREATION" : "RESOURCE_RELEASE", 0,
+            id == 1
+                ? [new("channelHandle", channel), new("resourceHandle", handle), new("resourcePointer", pointer),
+                    new("resourceType", 180U), new("createShared", false), new("openShared", false),
+                    new("externalHandleAndChannel", 0xffff000000000001UL)]
+                : [new("channelHandle", channel), new("resourceHandle", handle), new("resourcePointer", pointer)],
+            EventId: id, Version: 0);
+
+    private static ProfilerEvent WinUIComposition() => new(0, 0, 10, 7, XamlProvider.XamlProfiler, true,
+        "GraphicsResourceCreated", 0,
+        [new("ResourceKind", 0), new("ResourceName", "Composition.ContainerVisual"), new("HasLifetime", false)]);
+
     private static ProfilerEvent Direct3D(int id, ulong handle, ulong parent = 0, uint kernelResource = 0)
     {
         var kind = (id - 3) / 3;
@@ -1713,10 +2266,10 @@ internal static class GraphicsIndexTests
             (id - 3) % 3 + 1, fields, EventId: id, Version: 0);
     }
 
-    private static ProfilerEvent Allocation(int id, ulong handle, ulong global, uint resource, ulong adapter = Adapter) =>
+    private static ProfilerEvent Allocation(int id, ulong handle, ulong global, uint resource, ulong adapter = Adapter, int writer = 10) =>
         new(0, 0, 10, 70, XamlProvider.DxgKrnl, false, id < 36 ? "AdapterAllocation" : "DeviceAllocation", (id - 33) % 3 + 1,
         [
-            new("hProcessId", 10UL), new("hVidMmAlloc", handle), new("hVidMmGlobalAlloc", global),
+            new("hProcessId", (ulong)writer), new("hVidMmAlloc", handle), new("hVidMmGlobalAlloc", global),
             new("hDevice", Device), new("pDxgAdapter", adapter), new("hThunkResource", (ulong)resource),
             new("hThunkAllocation", handle + 10), new("hDxgResource", handle + 20),
             new("hDxgSharedResource", handle + 30), new("allocSize", ulong.MaxValue)

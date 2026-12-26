@@ -830,14 +830,14 @@ void ItemsView::OnItemsViewItemContainerItemInvoked(
     {
         case winrt::ItemContainerInteractionTrigger::PointerReleased:
         {
-            handled |= ProcessInteraction(itemContainer, winrt::FocusState::Pointer);
+            handled |= ProcessInteraction(itemContainer, winrt::FocusState::Pointer, interactionTrigger);
             break;
         }
 
         case winrt::ItemContainerInteractionTrigger::EnterKey:
         case winrt::ItemContainerInteractionTrigger::SpaceKey:
         {
-            handled |= ProcessInteraction(itemContainer, winrt::FocusState::Keyboard);
+            handled |= ProcessInteraction(itemContainer, winrt::FocusState::Keyboard, interactionTrigger);
             break;
         }
 
@@ -881,7 +881,8 @@ void ItemsView::OnItemsViewItemContainerSizeChangedDbg(
 
 bool ItemsView::ProcessInteraction(
     const winrt::UIElement& element,
-    const winrt::FocusState& focusState)
+    const winrt::FocusState& focusState,
+    const winrt::ItemContainerInteractionTrigger& interactionTrigger)
 {
     MUX_ASSERT(element != nullptr);
 
@@ -911,7 +912,7 @@ bool ItemsView::ProcessInteraction(
 
         if (isIndexPathValid)
         {
-            m_selector->OnInteractedAction(indexPath, isCtrlDown, isShiftDown);
+            m_selector->OnInteractedAction(indexPath, isCtrlDown, isShiftDown, interactionTrigger);
         }
     }
 

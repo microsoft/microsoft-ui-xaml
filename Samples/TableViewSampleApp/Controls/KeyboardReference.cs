@@ -22,16 +22,9 @@ public sealed partial class KeyboardReference : RailSection
         ("Tab / Shift+Tab", "The column headers and the table body are one tab stop each: Tab goes to the headers, then the body, then out. Shift+Tab back into the body resumes the row or cell you left, or lands on the last visible row without scrolling. While editing, Tab / Shift+Tab commit and edit the next / previous editable cell, wrapping to the next / previous row"),
         ("Enter / Esc", "On a template cell: into its control / back to the cell"),
         ("Space", "Selects the focused row; toggles a check box once focus is inside it"),
-        ("F2", "Edits the focused text cell where editing is allowed; Enter commits, Tab / Shift+Tab move to the next / previous editable cell, Esc cancels"),
         ("Enter / Space", "On a focused column header: sorts by that column"),
         ("Right / Left", "On a group header: expands / collapses the group"),
         ("Space / Enter", "On a group header: toggles the group"),
-    };
-
-    private static readonly (string Keys, string Action)[] HierarchyKeys =
-    {
-        ("Right / Left", "On a parent row: expands / collapses it; Left on a collapsed row moves to its parent"),
-        ("*", "Expands the whole subtree of the focused row"),
     };
 
     private readonly Grid _grid;
@@ -54,16 +47,6 @@ public sealed partial class KeyboardReference : RailSection
         BuildRows();
     }
 
-    public bool IncludeHierarchy
-    {
-        get => (bool)GetValue(IncludeHierarchyProperty);
-        set => SetValue(IncludeHierarchyProperty, value);
-    }
-
-    public static readonly DependencyProperty IncludeHierarchyProperty =
-        DependencyProperty.Register(nameof(IncludeHierarchy), typeof(bool), typeof(KeyboardReference),
-            new PropertyMetadata(false, (d, e) => ((KeyboardReference)d).BuildRows()));
-
     private void BuildRows()
     {
         _grid.Children.Clear();
@@ -71,14 +54,6 @@ public sealed partial class KeyboardReference : RailSection
         foreach (var (keys, action) in CommonKeys)
         {
             AddRow(keys, action);
-        }
-
-        if (IncludeHierarchy)
-        {
-            foreach (var (keys, action) in HierarchyKeys)
-            {
-                AddRow(keys, action);
-            }
         }
     }
 

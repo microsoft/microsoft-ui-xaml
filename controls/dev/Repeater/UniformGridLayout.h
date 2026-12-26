@@ -11,12 +11,14 @@
 #include "UniformGridLayoutState.h"
 
 class UniformGridLayout :
-    public ReferenceTracker<UniformGridLayout, winrt::implementation::UniformGridLayoutT, VirtualizingLayout>,
+    public winrt::implementation::UniformGridLayoutT<UniformGridLayout, VirtualizingLayout>,
     public IFlowLayoutAlgorithmDelegates,
     public OrientationBasedMeasures,
     public UniformGridLayoutProperties
 {
 public:
+    ForwardRefToBaseReferenceTracker(VirtualizingLayout)
+
     UniformGridLayout();
 
 #pragma region IVirtualizingLayoutOverrides
@@ -53,6 +55,10 @@ public:
         const winrt::VirtualizingLayoutContext& context) override;
     winrt::FlowLayoutAnchorInfo Algorithm_GetAnchorForTargetElement(
         int targetIndex,
+        const winrt::Size& availableSize,
+        const winrt::VirtualizingLayoutContext& context) override;
+    float Algorithm_GetAnchorMinorOffset(
+        int anchorIndex,
         const winrt::Size& availableSize,
         const winrt::VirtualizingLayoutContext& context) override;
     winrt::Rect Algorithm_GetExtent(

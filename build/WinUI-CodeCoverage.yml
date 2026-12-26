@@ -14,10 +14,12 @@ name: $(versionFinal)
 #
 # Both Microsoft.ui.xaml.dll (MUX) and Microsoft.UI.Xaml.Controls.dll (MUXC) are instrumented,
 # each with its own independent session id/collector/.coverage file - there is no shared
-# listener between the two, so one module's data can never mix into the other's. The merge job
-# publishes to the Code Coverage tab with each DLL under its own top-level folder (MUX / MUXC;
-# see CoverageTabLayout), and writes a coverage-report.html with a Combined/MUX/MUXC drop-down
-# plus one standalone folder-tree HTML page per view into the MergeCodeCoverage artifact.
+# listener between the two, so one module's data can never mix into the other's. Only source
+# files tracked in git count (build output, NuGet packages and files outside the repo are left
+# out). The merge job publishes line coverage to the Code Coverage tab with each DLL under its own
+# top-level folder (MUX / MUXC; see CoverageTabLayout), and writes a coverage-report.html with a
+# Combined/MUX/MUXC drop-down, one standalone folder-tree HTML page per view and a function
+# coverage HTML page into the MergeCodeCoverage artifact.
 #
 # EXPERIMENTAL QUALITY.
 
@@ -53,6 +55,18 @@ parameters:
 variables:
 - template: AzurePipelinesTemplates\WinUI-Versions.yml
 - template: AzurePipelinesTemplates\WinUI-BuildVariables.yml
+# Use the build image the OneBranch hosts pre-cache instead of the digest pinned in
+# WinUI-BuildVariables.yml. Pulling an un-cached image takes 50-67 minutes, and this pipeline's
+# GitHub App service connection issues a token at job start that expires after 60 minutes, so the
+# checkout that follows the pull fails with "could not read Username for 'https://github.com'".
+- name: WindowsContainerImage
+  value: 'onebranch.azurecr.io/windows/ltsc2025/vse2026:latest'
+# The pin exists because newer images' STL headers reject the LKG compiler override (STL1001). These
+# binaries never ship, so build with the image's own compiler, which always matches its headers.
+- name: compilerOverridePackageName
+  value: ''
+- name: compilerOverrideNupkgVersion
+  value: ''
 - group: WinUITeamKeyVault-Secrets  # This pipeline must be granted access to this group, or
                                     # secret-dependent steps fail.
 - group: WinUI-Variable-Library
@@ -74,7 +88,7 @@ extends:
     featureFlags:
       EnableCDPxPAT: false
       WindowsHostVersion:
-        Version: 2022
+        Version: 2025
         Network: KS3
     platform:
       name: 'windows_undocked' # windows undocked

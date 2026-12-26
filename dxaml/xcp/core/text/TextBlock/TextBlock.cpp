@@ -908,8 +908,9 @@ _Check_return_ HRESULT CTextBlock::OnContentChanged(
     {
         InvalidateContent();
 
-        // Clear selection, since content has changed selection start/end may no longer be valid.
-        if (IsSelectionEnabled() &&
+        // Decoration changes do not invalidate selection offsets.
+        if ((dp == nullptr || dp->GetIndex() != KnownPropertyIndex::TextElement_TextDecorations) &&
+            IsSelectionEnabled() &&
             m_pSelectionManager->GetTextSelection() != nullptr)
         {
             IFC_RETURN(m_pSelectionManager->GetTextSelection()->Select(0, 0, LineForwardCharacterBackward));
@@ -1842,6 +1843,10 @@ _Check_return_ HRESULT CTextBlock::ArrangeOverride(
                     m_pTextDrawingContext->Clear();
                     IFC_RETURN(m_pTextLayout->Draw(nullptr, &dWriteRenderer, 0, 0));
                     CUIElement::NWSetContentDirty(this, DirtyFlags::Render);
+                }
+                else
+                {
+                    m_redrawForArrange = true;  // Force redraw during render pass
                 }
 
                 IFC_RETURN(UpdateIsTextTrimmedFastPath(&m));

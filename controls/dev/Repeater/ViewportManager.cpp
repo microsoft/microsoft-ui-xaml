@@ -232,31 +232,49 @@ void ViewportManager::SetLayoutExtent(const winrt::Rect& layoutExtent)
     TraceFieldsDbg();
 #endif // DBG
 
-    const float expectedViewportShiftX = m_expectedViewportShift.X + m_layoutExtent.X - layoutExtent.X;
-    const float expectedViewportShiftY = m_expectedViewportShift.Y + m_layoutExtent.Y - layoutExtent.Y;
+    const bool extentChanged =
+        layoutExtent.X != m_layoutExtent.X || layoutExtent.Y != m_layoutExtent.Y ||
+        layoutExtent.Width != m_layoutExtent.Width || layoutExtent.Height != m_layoutExtent.Height;
 
-    SetExpectedViewportShift(expectedViewportShiftX, expectedViewportShiftY);
-
-    // We tolerate viewport imprecisions up to 1 pixel to avoid invaliding layout too much.
-    if (std::abs(m_expectedViewportShift.X) > 1.f || std::abs(m_expectedViewportShift.Y) > 1.f)
+    const bool isDisconnectedAnchorRebase = m_makeAnchorElement && m_isAnchorOutsideRealizedRange;
+    if (isDisconnectedAnchorRebase)
     {
-        // There are cases where we might be expecting a shift but not get it. We will
-        // be waiting for the effective viewport event but if the scroller is not able
-        // to perform the shift (perhaps because it cannot scroll in negative offset),
-        // then we will end up not realizing elements in the visible window.
-        // To avoid this, we register to layout updated for this layout pass. If we 
-        // get an effective viewport, we know we have a new viewport and we unregister from
-        // layout updated. If we get the layout updated handler, then we know that the 
-        // scroller was unable to perform the shift and we invalidate measure and unregister
-        // from the layout updated event.
-        if (!m_layoutUpdatedRevoker)
+        // GetLayoutVisibleWindow() positioned the disconnected anchor at (0, 0) rather than relative
+        // to m_visibleWindow. The jump from the previous m_layoutExtent to layoutExtent is a
+        // coordinate-origin rebase for the disconnected anchor, so do not accumulate it into
+        // expected/pending/unshiftable viewport shift state.
+        ResetExpectedViewportShift();
+        ResetPendingViewportShift();
+        ResetUnshiftableShift();
+        m_layoutUpdatedRevoker.revoke();
+    }
+    else
+    {
+        const float expectedViewportShiftX = m_expectedViewportShift.X + m_layoutExtent.X - layoutExtent.X;
+        const float expectedViewportShiftY = m_expectedViewportShift.Y + m_layoutExtent.Y - layoutExtent.Y;
+
+        SetExpectedViewportShift(expectedViewportShiftX, expectedViewportShiftY);
+
+        // We tolerate viewport imprecisions up to 1 pixel to avoid invaliding layout too much.
+        if (std::abs(m_expectedViewportShift.X) > 1.f || std::abs(m_expectedViewportShift.Y) > 1.f)
         {
-            m_layoutUpdatedRevoker = m_owner->LayoutUpdated(winrt::auto_revoke, { this, &ViewportManager::OnLayoutUpdated });
+            // There are cases where we might be expecting a shift but not get it. We will
+            // be waiting for the effective viewport event but if the scroller is not able
+            // to perform the shift (perhaps because it cannot scroll in negative offset),
+            // then we will end up not realizing elements in the visible window.
+            // To avoid this, we register to layout updated for this layout pass. If we
+            // get an effective viewport, we know we have a new viewport and we unregister from
+            // layout updated. If we get the layout updated handler, then we know that the
+            // scroller was unable to perform the shift and we invalidate measure and unregister
+            // from the layout updated event.
+            if (!m_layoutUpdatedRevoker)
+            {
+                m_layoutUpdatedRevoker = m_owner->LayoutUpdated(winrt::auto_revoke, { this, &ViewportManager::OnLayoutUpdated });
+            }
         }
     }
 
-    if (layoutExtent.X != m_layoutExtent.X || layoutExtent.Y != m_layoutExtent.Y ||
-        layoutExtent.Width != m_layoutExtent.Width || layoutExtent.Height != m_layoutExtent.Height)
+    if (extentChanged)
     {
         ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
             GetLayoutId().data(), L"m_layoutExtent set:",
@@ -265,7 +283,10 @@ void ViewportManager::SetLayoutExtent(const winrt::Rect& layoutExtent)
         m_layoutExtent = layoutExtent;
     }
 
-    SetPendingViewportShift(m_expectedViewportShift);
+    if (!isDisconnectedAnchorRebase)
+    {
+        SetPendingViewportShift(m_expectedViewportShift);
+    }
 
     if (m_scroller)
     {
@@ -552,24 +573,54 @@ void ViewportManager::OnOwnerArranged()
 
         if (HasScroller())
         {
+            // A side of the cache buffer that reaches past the layout extent realizes nothing more, for example
+            // sideways in a vertical list as wide as its viewport, or below a list that fits in it. Grow each side only
+            // up to the distance from the visible window to the farther edge of the extent on that axis.
+            const winrt::Rect visibleWindow = GetLayoutVisibleWindowDiscardAnchor();
+            const double horizontalExtentReach = std::max(
+                static_cast<double>(visibleWindow.X - m_layoutExtent.X),
+                static_cast<double>((m_layoutExtent.X + m_layoutExtent.Width) - (visibleWindow.X + visibleWindow.Width)));
+            const double verticalExtentReach = std::max(
+                static_cast<double>(visibleWindow.Y - m_layoutExtent.Y),
+                static_cast<double>((m_layoutExtent.Y + m_layoutExtent.Height) - (visibleWindow.Y + visibleWindow.Height)));
+
             const double maximumHorizontalCacheBufferPerSide = m_maximumHorizontalCacheLength * m_visibleWindow.Width / 2.0;
             const double maximumVerticalCacheBufferPerSide = m_maximumVerticalCacheLength * m_visibleWindow.Height / 2.0;
+            const double usefulHorizontalCacheBufferPerSide = std::max(0.0, std::min(maximumHorizontalCacheBufferPerSide, horizontalExtentReach));
+            const double usefulVerticalCacheBufferPerSide = std::max(0.0, std::min(maximumVerticalCacheBufferPerSide, verticalExtentReach));
 
             const bool continueBuildingCache =
-                m_horizontalCacheBufferPerSide < maximumHorizontalCacheBufferPerSide ||
-                m_verticalCacheBufferPerSide < maximumVerticalCacheBufferPerSide;
+                m_horizontalCacheBufferPerSide < usefulHorizontalCacheBufferPerSide ||
+                m_verticalCacheBufferPerSide < usefulVerticalCacheBufferPerSide;
 
             if (continueBuildingCache)
             {
-                m_horizontalCacheBufferPerSide += CacheBufferPerSideInflationPixelDelta;
-                m_verticalCacheBufferPerSide += CacheBufferPerSideInflationPixelDelta;
-
-                m_horizontalCacheBufferPerSide = std::min(m_horizontalCacheBufferPerSide, maximumHorizontalCacheBufferPerSide);
-                m_verticalCacheBufferPerSide = std::min(m_verticalCacheBufferPerSide, maximumVerticalCacheBufferPerSide);
+                m_horizontalCacheBufferPerSide = m_horizontalCacheBufferPerSide < usefulHorizontalCacheBufferPerSide ?
+                    std::min(m_horizontalCacheBufferPerSide + CacheBufferPerSideInflationPixelDelta, usefulHorizontalCacheBufferPerSide) :
+                    std::min(m_horizontalCacheBufferPerSide, maximumHorizontalCacheBufferPerSide);
+                m_verticalCacheBufferPerSide = m_verticalCacheBufferPerSide < usefulVerticalCacheBufferPerSide ?
+                    std::min(m_verticalCacheBufferPerSide + CacheBufferPerSideInflationPixelDelta, usefulVerticalCacheBufferPerSide) :
+                    std::min(m_verticalCacheBufferPerSide, maximumVerticalCacheBufferPerSide);
 
                 // Since we grow the cache buffer at the end of the arrange pass,
                 // we need to register work even if we just reached cache potential.
                 RegisterCacheBuildWork();
+                m_anchorRegistrationPasses = 0;
+            }
+            else if (!m_preparedElements.empty() || !m_preparedAndArrangedElements.empty())
+            {
+                // Elements become scroll anchor candidates at the start of a measure pass, which cache growth used to cause.
+                // Ask for that pass, at most twice in a row: elements prepared during a view change are first arranged,
+                // then registered.
+                if (m_anchorRegistrationPasses < 2)
+                {
+                    m_anchorRegistrationPasses++;
+                    RegisterCacheBuildWork();
+                }
+            }
+            else
+            {
+                m_anchorRegistrationPasses = 0;
             }
         }
     }

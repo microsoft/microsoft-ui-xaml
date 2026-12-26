@@ -4457,6 +4457,7 @@ CUIElement::ArrangeInternal(XRECTF finalRect)
     HRESULT hr = S_OK;
     HRESULT hr2 = S_OK;
     XUINT32 fEnteredArrange = FALSE;
+    bool layoutOffsetChanged = false;
 
     CLayoutManager* pLayoutManager = VisualTree::GetLayoutManagerForElement(this);
 
@@ -4546,15 +4547,18 @@ CUIElement::ArrangeInternal(XRECTF finalRect)
             }
         }
 
+        const XPOINTF previousOffset = { GetActualOffsetX(), GetActualOffsetY() };
         IFC(ArrangeCore(finalRect));
+        layoutOffsetChanged = (GetActualOffsetX() != previousOffset.x || GetActualOffsetY() != previousOffset.y);
 
         TraceArrangeElementEnd((XUINT64)this, VisualOffset.x, VisualOffset.y, RenderSize.width, RenderSize.height);
     }
 
-    if (IsTransformDirty() && CanUseHandOffVisualTransformGroupForLocalTransform())
+    if (layoutOffsetChanged && CanUseHandOffVisualTransformGroupForLocalTransform())
     {
         // If layout computed a new VisualOffset, and the HandOff visual is in use,
         // forcefully update the HandOff visual transform information to reflect the new VisualOffset.
+        // Skip this when the offset is unchanged: the RenderWalk won't push it either, so an Offset the app set on the HandOff visual stays in effect.
         // Not doing this will cause GetLocalTransform to return a stale value until after the RenderWalk
         // has pushed this value into the HandOff visual, and a callback is received from the DWM,
         // which can affect apps that use TransformToVisual just after layout.
@@ -10364,6 +10368,11 @@ IUnknown* CUIElement::GetSharedPrimaryContentTransform() const
     return m_pCompositionPeer ? m_pCompositionPeer->GetSharedPrimaryContentTransform() : nullptr;
 }
 
+IUnknown* CUIElement::GetSharedSecondaryContentTransform() const
+{
+    return m_pCompositionPeer ? m_pCompositionPeer->GetSharedSecondaryContentTransform() : nullptr;
+}
+
 float CUIElement::GetDirectManipulationContentOffsetX() const
 {
     return m_pCompositionPeer ? m_pCompositionPeer->GetDirectManipulationContentOffsetX() : 0;
@@ -14093,6 +14102,48 @@ _Check_return_ HRESULT CUIElement::GetGlobalBoundsIn3DDescendants(
     }
 
     *pBounds = combinedGlobalBounds;
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CUIElement::GetInnerBoundsWith3DDescendants(_Out_ XRECTF_RB* pBounds)
+{
+    IFC_RETURN(GetInnerBounds(pBounds));
+
+    if (Has3DDepthInSubtree() && IsVisible() && m_pChildren != nullptr)
+    {
+        for (CDependencyObject* childDO : *m_pChildren)
+        {
+            CUIElement* child = static_cast<CUIElement*>(childDO);
+
+            // Skip the same children as GenerateChildOuterBounds.
+            if (child->Has3DDepthOnSelfOrSubtree()
+                && !child->OfTypeByIndex<KnownTypeIndex::Popup>()
+                && !child->IsHiddenForLayoutTransition())
+            {
+                // Z translation and Z scale keep the bounds flat. With another 3D transform or a projection, the Z of a
+                // descendant also changes its X and Y, so leave out the branch like GetInnerBounds does.
+                CMILMatrix4x4 localTransform4x4 = child->GetLocalTransform4x4();
+                localTransform4x4.SetM33(1);
+                localTransform4x4.SetM43(0);
+
+                // Before the first frame, the matrix of a Transform3D can be out of date. HasDepth is not.
+                const xref_ptr<CTransform3D> transform3D = child->GetTransform3D();
+                if (!localTransform4x4.Is2D() || (transform3D != nullptr && transform3D->HasDepth()))
+                {
+                    continue;
+                }
+
+                XRECTF_RB childBounds = { };
+                IFC_RETURN(child->GetInnerBoundsWith3DDescendants(&childBounds));
+
+                if (child->TransformToOuter2D(nullptr /* hitTestParams */, childBounds))
+                {
+                    UnionRectF(pBounds, &childBounds);
+                }
+            }
+        }
+    }
 
     return S_OK;
 }

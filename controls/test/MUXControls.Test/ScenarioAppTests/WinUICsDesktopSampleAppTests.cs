@@ -89,6 +89,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("BVT", "True")]
         [Description("Invoke a Button coming from a separate class library.")]
         public void SimpleLaunchTest()
         {
@@ -698,6 +699,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("BVT", "True")]
         [Description("Test if you launch an app with custom titlebar, the first element automatically gets focus")]
         public void TestFirstControlHasFocusOnAppLaunch()
         {
