@@ -1729,7 +1729,6 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass AutoSuggestBox
         : Microsoft.UI.Xaml.Controls.ItemsControl
     {
-        [method_name("CreateInstance")] AutoSuggestBox();
         Double MaxSuggestionListHeight;
         Boolean IsSuggestionListOpen;
         String TextMemberPath;
@@ -1757,6 +1756,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty QueryIconProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty LightDismissOverlayModeProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty DescriptionProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IAutoSuggestBoxFactory2")]
+        {
+            [method_name("CreateInstance")] AutoSuggestBox();
+        }
     
         [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         [feature(Feature_HeaderPlacement)]

@@ -25,6 +25,13 @@
 #endif
 #define __AutoSuggestBox_GUID "d7fdbb3a-ed1a-4f96-91da-6666402a8971"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class AutoSuggestBox;
@@ -172,15 +179,15 @@ namespace DirectUI
     // care.
     class __declspec(novtable) AutoSuggestBoxFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IAutoSuggestBoxFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IAutoSuggestBoxStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IAutoSuggestBoxFactory2
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::IAutoSuggestBoxStaticsFeature_HeaderPlacement
 #endif
     {
         BEGIN_INTERFACE_MAP(AutoSuggestBoxFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(AutoSuggestBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IAutoSuggestBoxFactory)
             INTERFACE_ENTRY(AutoSuggestBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IAutoSuggestBoxStatics)
+            INTERFACE_ENTRY(AutoSuggestBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IAutoSuggestBoxFactory2)
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(AutoSuggestBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IAutoSuggestBoxStaticsFeature_HeaderPlacement)
 #endif
