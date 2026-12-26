@@ -18,7 +18,26 @@
 #else
 #define FEATURE_HEADERPLACEMENT_OVERRIDE
 #endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __RichEditBox_GUID "a2752cbb-f8d0-46f1-96d1-9c900da05b12"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_IsCtrlTabEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsCtrlTabEnabled(pValue); }
+        IFACEMETHOD(put_IsCtrlTabEnabled)(BOOLEAN value) override { return This()->put_IsCtrlTabEnabled(value); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -32,6 +51,9 @@ namespace DirectUI
         public DirectUI::Control
         , public ABI::Microsoft::UI::Xaml::Controls::IRichEditBox
         , public ABI::Microsoft::UI::Xaml::Controls::ITelemetryCollectionPriv
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi, RichEditBoxGenerated >
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_HeaderPlacement
 #endif
@@ -43,6 +65,9 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(RichEditBoxGenerated, DirectUI::Control)
             INTERFACE_ENTRY(RichEditBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::IRichEditBox)
             INTERFACE_ENTRY(RichEditBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITelemetryCollectionPriv)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(RichEditBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(RichEditBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_HeaderPlacement)
 #endif
@@ -102,6 +127,8 @@ namespace DirectUI
         IFACEMETHOD(put_InputScope)(_In_opt_ ABI::Microsoft::UI::Xaml::Input::IInputScope* pValue) override;
         IFACEMETHOD(get_IsColorFontEnabled)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_IsColorFontEnabled)(BOOLEAN value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsCtrlTabEnabled(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_IsCtrlTabEnabled(BOOLEAN value);
         IFACEMETHOD(get_IsReadOnly)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_IsReadOnly)(BOOLEAN value) override;
         IFACEMETHOD(get_IsSpellCheckEnabled)(_Out_ BOOLEAN* pValue) override;
@@ -198,6 +225,9 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStaticsFeature_ExperimentalApi
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStaticsFeature_HeaderPlacement
 #endif
@@ -205,6 +235,9 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(RichEditBoxFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(RichEditBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFactory)
             INTERFACE_ENTRY(RichEditBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(RichEditBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStaticsFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(RichEditBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStaticsFeature_HeaderPlacement)
 #endif
@@ -242,6 +275,7 @@ namespace DirectUI
         IFACEMETHOD(get_ProofingMenuFlyoutProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_DescriptionProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_HeaderPlacementProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_HEADERPLACEMENT_OVERRIDE;
+        IFACEMETHOD(get_IsCtrlTabEnabledProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
         
 
         // Attached properties.

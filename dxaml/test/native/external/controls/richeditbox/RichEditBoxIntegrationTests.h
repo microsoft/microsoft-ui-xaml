@@ -30,6 +30,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that selecting text with touch shows the selection flyout.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCtrlTabDefaultAndDisabledBehavior)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies RichEditBox.IsCtrlTabEnabled default behavior, disabling Ctrl+Tab and Ctrl+Shift+Tab for KeyboardAccelerator/KeyDown propagation, dynamic toggling, and ClearValue.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCtrlTabDisabledInXamlAndParentPivot)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies RichEditBox IsCtrlTabEnabled=\"False\" in XAML allows a parent Pivot to switch items on Ctrl+Tab without inserting a tab character.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
     };
 
 } } } } } }
