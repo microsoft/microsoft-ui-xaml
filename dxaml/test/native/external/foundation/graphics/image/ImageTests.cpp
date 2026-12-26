@@ -1927,15 +1927,15 @@ void ImageTests::ImageBrushDecodeSizeOfCulledElementsWithSharedBrush()
 {
     TestCleanupWrapper cleanup;
     TestServices::WindowHelper->SetWindowSizeOverrideWithWindowScale(wf::Size(400, 400), 1.0f);
-    ETWWaiterProxy decodeWaiter(WINDOWS_UI_XAML_ETW_PROVIDER, DecodeToRenderSizeBegin_value, L"@DecodeWidth=80 AND @DecodeHeight=80");
+    ETWWaiterProxy decodeWaiter(WINDOWS_UI_XAML_ETW_PROVIDER, DecodeToRenderSizeBegin_value, L"@DecodeWidth=60 AND @DecodeHeight=60");
     RunOnUIThread([&]()
     {
         auto brush = ref new ImageBrush();
         brush->ImageSource = ref new BitmapImage(ref new Uri(GetResourcesPath() + L"80x80Checker.png"));
         auto canvas = ref new Canvas();
         canvas->Clip = ref new RectangleGeometry();
-        // The wide rectangle needs the 80x80 natural size. The 40x40 ones must not replace its request.
-        for (const auto& size : { wf::Size(40, 40), wf::Size(160, 20), wf::Size(40, 40) })
+        // One decode has to cover both rectangles: the larger width and the larger height, below the 80x80 natural size.
+        for (const auto& size : { wf::Size(60, 20), wf::Size(20, 60) })
         {
             auto rectangle = ref new xaml_shapes::Rectangle();
             rectangle->Width = size.Width;
