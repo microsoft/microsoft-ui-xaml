@@ -1560,6 +1560,19 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty TextReadingOrderProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty ClipboardCopyFormatProperty{ get; };
     
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [interface_name("Microsoft.UI.Xaml.Controls.IRichEditBoxFeature_ExperimentalApi")]
+        {
+            Int32 DocumentLength{ get; };
+            Int32 CaretPosition;
+            Int32 GetPositionFromPoint(Windows.Foundation.Point point);
+            Windows.Foundation.Collections.IVector<Microsoft.UI.Xaml.Documents.Block> GetBlocks();
+            Windows.Foundation.Collections.IVector<Microsoft.UI.Xaml.Documents.Block> GetRangeAsBlocks(Int32 startPosition, Int32 endPosition);
+            void SetBlocks(Windows.Foundation.Collections.IIterable<Microsoft.UI.Xaml.Documents.Block> blocks);
+            void ReplaceRangeWithBlocks(Int32 startPosition, Int32 endPosition, Windows.Foundation.Collections.IIterable<Microsoft.UI.Xaml.Documents.Block> blocks);
+        }
+    
         [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         [feature(Feature_HeaderPlacement)]
         [static_name("Microsoft.UI.Xaml.Controls.IRichEditBoxStaticsFeature_HeaderPlacement")]

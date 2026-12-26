@@ -29,6 +29,8 @@ namespace DirectUI
             _Check_return_ HRESULT SelectImpl(_In_ xaml_docs::ITextPointer* start, _In_ xaml_docs::ITextPointer* end);
             _Check_return_ HRESULT GetPositionFromPointImpl(_In_ wf::Point point, _Outptr_ xaml_docs::ITextPointer** returnValue);
             _Check_return_ HRESULT CopySelectionToClipboardImpl();
+            _Check_return_ HRESULT LoadFromDocumentImpl(_In_ mut::ITextDocument* pDocument);
+            _Check_return_ HRESULT CopyToDocumentImpl(_In_ mut::ITextDocument* pDocument);
 
             static _Check_return_ HRESULT OnContextMenuOpeningHandler(_In_ CDependencyObject* const pNativeRichTextBlock, _In_ XFLOAT cursorLeft, _In_ XFLOAT cursorTop, _Out_ bool& handled);
             static _Check_return_ HRESULT QueueUpdateSelectionFlyoutVisibility(_In_ CDependencyObject *pNativeTextBox);

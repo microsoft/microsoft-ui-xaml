@@ -17,6 +17,7 @@
 #include "StaticStore.h"
 #include "TextBoxPlaceholderTextHelper.h"
 #include "TextControlHelper.h"
+#include "RichTextDocumentBridge.h"
 #include "Launcher.h"
 #include "TextBoxView.h"
 
@@ -929,4 +930,152 @@ _Check_return_ HRESULT RichEditBox::QueueUpdateSelectionFlyoutVisibility(_In_ CD
 _Check_return_ HRESULT RichEditBox::UpdateSelectionFlyoutVisibility()
 {
     return TextControlHelper::UpdateSelectionFlyoutVisibility<CRichEditBox>(this);
+}
+
+_Check_return_ HRESULT RichEditBox::get_DocumentLengthImpl(_Out_ INT* pValue)
+{
+    IFCPTR_RETURN(pValue);
+    *pValue = 0;
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_DocumentImpl(&spDocument));
+    IFC_RETURN(RichTextDocumentBridge::GetDocumentLength(spDocument.Get(), pValue));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT RichEditBox::get_CaretPositionImpl(_Out_ INT* pValue)
+{
+    IFCPTR_RETURN(pValue);
+    *pValue = 0;
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_DocumentImpl(&spDocument));
+
+    ctl::ComPtr<mut::ITextSelection> spSelection;
+    IFC_RETURN(spDocument->get_Selection(&spSelection));
+
+    ctl::ComPtr<mut::ITextRange> spSelectionRange;
+    IFC_RETURN(spSelection.As(&spSelectionRange));
+
+    INT32 endPosition = 0;
+    IFC_RETURN(spSelectionRange->get_EndPosition(&endPosition));
+
+    INT32 docLength = 0;
+    IFC_RETURN(RichTextDocumentBridge::GetDocumentLength(spDocument.Get(), &docLength));
+
+    *pValue = std::clamp(endPosition, 0, docLength);
+    return S_OK;
+}
+
+_Check_return_ HRESULT RichEditBox::put_CaretPositionImpl(INT value)
+{
+    if (value < 0)
+    {
+        return E_INVALIDARG;
+    }
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_DocumentImpl(&spDocument));
+
+    INT32 docLength = 0;
+    IFC_RETURN(RichTextDocumentBridge::GetDocumentLength(spDocument.Get(), &docLength));
+
+    const INT32 clamped = std::min(value, docLength);
+
+    ctl::ComPtr<mut::ITextSelection> spSelection;
+    IFC_RETURN(spDocument->get_Selection(&spSelection));
+
+    ctl::ComPtr<mut::ITextRange> spSelectionRange;
+    IFC_RETURN(spSelection.As(&spSelectionRange));
+    IFC_RETURN(spSelectionRange->SetRange(clamped, clamped));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT RichEditBox::GetPositionFromPointImpl(_In_ wf::Point point, _Out_ INT* pReturnValue)
+{
+    IFCPTR_RETURN(pReturnValue);
+    *pReturnValue = 0;
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_DocumentImpl(&spDocument));
+
+    ctl::ComPtr<mut::ITextRange> spRange;
+    HRESULT hr = spDocument->GetRangeFromPoint(
+        point,
+        mut::PointOptions_ClientCoordinates,
+        &spRange);
+    if (FAILED(hr) || !spRange)
+    {
+        // Retry with PointOptions_None (default) if client-coordinate hit-testing rejects out-of-bounds points.
+        IFC_RETURN(spDocument->GetRangeFromPoint(
+            point,
+            mut::PointOptions_None,
+            &spRange));
+    }
+
+    INT32 startPosition = 0;
+    IFC_RETURN(spRange->get_StartPosition(&startPosition));
+
+    INT32 docLength = 0;
+    IFC_RETURN(RichTextDocumentBridge::GetDocumentLength(spDocument.Get(), &docLength));
+
+    *pReturnValue = std::clamp(startPosition, 0, docLength);
+    return S_OK;
+}
+
+_Check_return_ HRESULT RichEditBox::GetBlocksImpl(_Outptr_ wfc::IVector<xaml_docs::Block*>** ppReturnValue)
+{
+    IFCPTR_RETURN(ppReturnValue);
+    *ppReturnValue = nullptr;
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_DocumentImpl(&spDocument));
+
+    INT32 docLength = 0;
+    IFC_RETURN(RichTextDocumentBridge::GetDocumentLength(spDocument.Get(), &docLength));
+
+    IFC_RETURN(RichTextDocumentBridge::ExtractBlocksFromDocument(spDocument.Get(), 0, docLength, ppReturnValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT RichEditBox::GetRangeAsBlocksImpl(
+    INT startPosition,
+    INT endPosition,
+    _Outptr_ wfc::IVector<xaml_docs::Block*>** ppReturnValue)
+{
+    IFCPTR_RETURN(ppReturnValue);
+    *ppReturnValue = nullptr;
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_DocumentImpl(&spDocument));
+
+    IFC_RETURN(RichTextDocumentBridge::ExtractBlocksFromDocument(spDocument.Get(), startPosition, endPosition, ppReturnValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT RichEditBox::SetBlocksImpl(_In_ wfc::IIterable<xaml_docs::Block*>* pBlocks)
+{
+    IFCPTR_RETURN(pBlocks);
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_DocumentImpl(&spDocument));
+
+    IFC_RETURN(RichTextDocumentBridge::CopyBlocksToDocument(pBlocks, spDocument.Get()));
+    return S_OK;
+}
+
+_Check_return_ HRESULT RichEditBox::ReplaceRangeWithBlocksImpl(
+    INT startPosition,
+    INT endPosition,
+    _In_ wfc::IIterable<xaml_docs::Block*>* pBlocks)
+{
+    IFCPTR_RETURN(pBlocks);
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_DocumentImpl(&spDocument));
+
+    IFC_RETURN(RichTextDocumentBridge::ReplaceRangeWithBlocksInDocument(spDocument.Get(), startPosition, endPosition, pBlocks));
+    return S_OK;
 }

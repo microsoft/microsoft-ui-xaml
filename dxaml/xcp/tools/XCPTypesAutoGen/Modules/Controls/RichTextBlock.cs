@@ -8,6 +8,7 @@ namespace Microsoft.UI.Xaml.Controls
 {
     [CodeGen(partial: true)]
     [InstanceCountTelemetry]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "8f1f4005-7e25-4daa-b0d2-e0508079f130")]
     [NativeName("CRichTextBlock")]
     [ContentProperty("Blocks")]
@@ -431,6 +432,20 @@ namespace Microsoft.UI.Xaml.Controls
 
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
         public void CopySelectionToClipboard()
+        {
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public void LoadFromDocument(Microsoft.UI.Text.RichEditTextDocument document)
+        {
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public void CopyToDocument(Microsoft.UI.Text.RichEditTextDocument document)
         {
         }
 
