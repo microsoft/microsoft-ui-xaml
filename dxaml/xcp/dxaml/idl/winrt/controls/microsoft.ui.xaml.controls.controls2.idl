@@ -2202,10 +2202,9 @@ namespace Microsoft.UI.Xaml.Controls
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass WrapGrid
+    unsealed runtimeclass WrapGrid
         : Microsoft.UI.Xaml.Controls.Primitives.OrientedVirtualizingPanel
     {
-        WrapGrid();
         Double ItemWidth;
         Double ItemHeight;
         Microsoft.UI.Xaml.Controls.Orientation Orientation;
@@ -2218,6 +2217,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty HorizontalChildrenAlignmentProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty VerticalChildrenAlignmentProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty MaximumRowsOrColumnsProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IWrapGridFactory2")]
+        {
+            [method_name("CreateInstance")] WrapGrid();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
