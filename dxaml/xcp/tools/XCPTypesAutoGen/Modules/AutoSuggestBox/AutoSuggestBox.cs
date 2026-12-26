@@ -17,9 +17,14 @@ namespace Microsoft.UI.Xaml.Controls
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IInputValidationControl), Velocity = "Feature_InputValidation")]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IInputValidationControl2), Velocity = "Feature_InputValidation")]
     [InputProperty("Text")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class AutoSuggestBox
         : Microsoft.UI.Xaml.Controls.ItemsControl
     {
+        [Version(2)]
+        public AutoSuggestBox() { }
+
         #region Properties
 
         // Version 1
