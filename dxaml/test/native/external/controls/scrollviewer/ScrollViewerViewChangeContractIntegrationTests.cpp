@@ -10,9 +10,11 @@
 #include <TestEvent.h>
 #include <SafeEventRegistration.h>
 #include <RuntimeEnabledFeatureOverride.h>
+#include <DisableErrorReportingScopeGuard.h>
 #include <ControlHelper.h>
 #include <TreeHelper.h>
 #include <ScrollingCoverageTestHelpers.h>
+#include <xcperrorresource.h>
 #include <collection.h>
 #include <functional>
 #include <limits>
@@ -112,6 +114,123 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             sh::VerifyNear(horizontalOffset, view.horizontalOffset, L"HorizontalOffset", tolerance);
             sh::VerifyNear(verticalOffset, view.verticalOffset, L"VerticalOffset", tolerance);
             VERIFY_ARE_EQUAL(zoomFactor, view.zoomFactor);
+        }
+
+        const std::wstring c_tallScrollViewer = L"<ScrollViewer Width='200' Height='200'><Rectangle Width='100' Height='5000' Fill='Red'/></ScrollViewer>";
+
+        std::wstring TallListView()
+        {
+            std::wstring markup = L"<ListView Width='200' Height='200'>";
+            for (int i = 0; i < 50; ++i)
+            {
+                markup += L"<ListViewItem Height='100'/>";
+            }
+            return markup + L"</ListView>";
+        }
+
+        // A StackPanel with an element that is or contains a ScrollViewer, a 40 px high sibling below it and an empty panel.
+        struct ScrollPage
+        {
+            xaml_controls::StackPanel^ root = nullptr;
+            xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+            xaml_controls::Border^ sibling = nullptr;
+            xaml_controls::StackPanel^ otherPanel = nullptr;
+        };
+
+        ScrollPage LoadScrollPage(const std::wstring& firstElement)
+        {
+            const std::wstring markup = L"<StackPanel" + c_ns + L"HorizontalAlignment='Left' VerticalAlignment='Top'>" + firstElement +
+                L"<Border x:Name='sibling' Width='200' Height='40' Background='Blue'/><StackPanel x:Name='otherPanel'/></StackPanel>";
+            ScrollPage page;
+            page.root = sh::LoadContent<xaml_controls::StackPanel>(ref new Platform::String(markup.c_str()));
+            if (page.root)
+            {
+                RunOnUIThread([&]()
+                {
+                    page.scrollViewer = TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(page.root);
+                    page.sibling = dynamic_cast<xaml_controls::Border^>(page.root->FindName(L"sibling"));
+                    page.otherPanel = dynamic_cast<xaml_controls::StackPanel^>(page.root->FindName(L"otherPanel"));
+                });
+            }
+            VERIFY_IS_NOT_NULL(page.scrollViewer);
+            return page;
+        }
+
+        // Scrolls to 3000 and runs action once in ViewChanged, in the middle of a layout: in the first intermediate event of an animation, or
+        // in the only event of a jump. Returns the HRESULT of a WinRT exception that action threw, S_OK otherwise.
+        HRESULT ScrollAndRunInViewChanged(xaml_controls::ScrollViewer^ scrollViewer, bool animate, const std::function<void()>& action)
+        {
+            // ChangeView jumps when Windows animations are off.
+            RuntimeEnabledFeatureOverride enableAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
+            struct Run { bool started = false; HRESULT hr = S_OK; };
+            auto run = std::make_shared<Run>();
+            auto finished = std::make_shared<Event>();
+            auto changedRegistration = CreateSafeEventRegistration(xaml_controls::ScrollViewer, ViewChanged);
+            changedRegistration.Attach(scrollViewer, ref new wf::EventHandler<xaml_controls::ScrollViewerViewChangedEventArgs^>(
+                [run, finished, animate, action](Platform::Object^, xaml_controls::ScrollViewerViewChangedEventArgs^ args)
+            {
+                // A ScrollViewer that leaves the tree ends its animation, and its final ViewChanged comes while action still runs.
+                if (run->started || args->IsIntermediate != animate)
+                {
+                    return;
+                }
+                run->started = true;
+                try
+                {
+                    action();
+                }
+                catch (Platform::Exception^ e)
+                {
+                    run->hr = e->HResult;
+                }
+                finished->Set();
+            }));
+            RunOnUIThread([&]() { scrollViewer->ChangeView(nullptr, D(3000), nullptr, !animate); });
+            VERIFY_IS_TRUE(finished->WaitForNoThrow(std::chrono::milliseconds(10000)));
+            TestServices::WindowHelper->WaitForIdle();
+            changedRegistration.Detach();
+            return run->hr;
+        }
+
+        // The first element left the page, and the layout went on: the sibling moved up into the gap.
+        void VerifyFirstElementIsGone(const ScrollPage& page)
+        {
+            unsigned int count = 0;
+            double siblingTop = -1;
+            RunOnUIThread([&]()
+            {
+                count = page.root->Children->Size;
+                siblingTop = sh::TopIn(page.sibling, page.root);
+            });
+            VERIFY_ARE_EQUAL(2u, count);
+            sh::VerifyNear(0, siblingTop, L"Top of the sibling");
+        }
+
+        // Removes the first element of the page in the ViewChanged event of the ScrollViewer that it is or contains.
+        void RemoveFirstElementInViewChanged(const ScrollPage& page, bool animate)
+        {
+            if (page.scrollViewer)
+            {
+                const HRESULT hr = ScrollAndRunInViewChanged(page.scrollViewer, animate, [&]() { page.root->Children->RemoveAt(0); });
+                VERIFY_ARE_EQUAL(S_OK, hr);
+                VerifyFirstElementIsGone(page);
+            }
+        }
+
+        // Does the same with a Border around content. Only the layout that is going on inside of the Border keeps it alive then.
+        void RemoveBorderInViewChanged(const std::wstring& content)
+        {
+            const auto page = LoadScrollPage(L"<Border>" + content + L"</Border>");
+            xaml::FrameworkElement^ child = nullptr;
+            RunOnUIThread([&]()
+            {
+                child = safe_cast<xaml::FrameworkElement^>(safe_cast<xaml_controls::Border^>(page.root->Children->GetAt(0))->Child);
+                VERIFY_IS_NOT_NULL(child->Parent);
+            });
+            RemoveFirstElementInViewChanged(page, true /*animate*/);
+
+            // The Border stays the parent of its child for as long as it lives.
+            RunOnUIThread([&]() { VERIFY_IS_NULL(child->Parent); });
         }
     }
 
@@ -573,6 +692,109 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         sh::VerifyNear(alignedWidth, first.X + first.Width, L"right", 1.0);
         sh::VerifyNear(alignedHeight, first.Y + 2 * first.Height, L"bottom", 1.0);
         VERIFY_IS_GREATER_THAN(first.X, 100.0f);
+    }
+
+    void ScrollViewerViewChangeContractIntegrationTests::ValidateScrollViewerRemovedInIntermediateViewChanged()
+    {
+        TestCleanupWrapper cleanup;
+        RemoveFirstElementInViewChanged(LoadScrollPage(c_tallScrollViewer), true /*animate*/);
+    }
+
+    void ScrollViewerViewChangeContractIntegrationTests::ValidateScrollViewerRemovedInViewChangedOfJump()
+    {
+        TestCleanupWrapper cleanup;
+        RemoveFirstElementInViewChanged(LoadScrollPage(c_tallScrollViewer), false /*animate*/);
+    }
+
+    void ScrollViewerViewChangeContractIntegrationTests::ValidateListViewRemovedInViewChanged()
+    {
+        TestCleanupWrapper cleanup;
+        RemoveFirstElementInViewChanged(LoadScrollPage(TallListView()), true /*animate*/);
+    }
+
+    void ScrollViewerViewChangeContractIntegrationTests::ValidateBorderAroundScrollViewerRemovedInViewChanged()
+    {
+        TestCleanupWrapper cleanup;
+        RemoveBorderInViewChanged(c_tallScrollViewer);
+    }
+
+    void ScrollViewerViewChangeContractIntegrationTests::ValidateBorderAroundListViewRemovedInViewChanged()
+    {
+        TestCleanupWrapper cleanup;
+        RemoveBorderInViewChanged(TallListView());
+    }
+
+    void ScrollViewerViewChangeContractIntegrationTests::ValidateScrollViewerMovedToOtherPanelInViewChanged()
+    {
+        TestCleanupWrapper cleanup;
+        auto page = LoadScrollPage(c_tallScrollViewer);
+        if (!page.scrollViewer)
+        {
+            return;
+        }
+        double offsetWhenMoved = -1;
+        const HRESULT hr = ScrollAndRunInViewChanged(page.scrollViewer, true /*animate*/, [&]()
+        {
+            offsetWhenMoved = page.scrollViewer->VerticalOffset;
+            page.root->Children->RemoveAt(0);
+            page.otherPanel->Children->Append(page.scrollViewer);
+        });
+        VERIFY_ARE_EQUAL(S_OK, hr);
+        VerifyFirstElementIsGone(page);
+
+        // It is laid out in its new place below the sibling, shows the same part of its content and scrolls.
+        const auto bounds = sh::BoundsIn(page.scrollViewer, page.root);
+        sh::VerifyNear(40, bounds.Y, L"Top of the ScrollViewer");
+        sh::VerifyNear(200, bounds.Height, L"Height of the ScrollViewer");
+        sh::VerifyNear(offsetWhenMoved, sh::ReadView(page.scrollViewer).verticalOffset, L"VerticalOffset after the move", 1.0);
+        VERIFY_IS_TRUE(sh::ChangeViewAndWait(page.scrollViewer, nullptr, D(1000), nullptr, true));
+        VerifyView(sh::ReadView(page.scrollViewer), 0, 1000, 1.0f);
+    }
+
+    void ScrollViewerViewChangeContractIntegrationTests::ValidateScrollViewerPutBackInViewChangedFailsWithError()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+        auto page = LoadScrollPage(c_tallScrollViewer);
+        if (!page.scrollViewer)
+        {
+            return;
+        }
+        // The panel is in the middle of its layout and takes no new children. The app gets an error for that and goes on.
+        const HRESULT hr = ScrollAndRunInViewChanged(page.scrollViewer, true /*animate*/, [&]()
+        {
+            page.root->Children->RemoveAt(0);
+            page.root->Children->InsertAt(0, page.scrollViewer);
+        });
+        VERIFY_ARE_EQUAL(static_cast<HRESULT>(E_NER_INVALID_OPERATION), hr);
+        VerifyFirstElementIsGone(page);
+
+        // Outside of the layout the ScrollViewer comes back and scrolls.
+        RunOnUIThread([&]() { page.root->Children->InsertAt(0, page.scrollViewer); });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_TRUE(sh::ChangeViewAndWait(page.scrollViewer, nullptr, D(1000), nullptr, true));
+        VerifyView(sh::ReadView(page.scrollViewer), 0, 1000, 1.0f);
+    }
+
+    void ScrollViewerViewChangeContractIntegrationTests::ValidateOtherElementRemovedInViewChanged()
+    {
+        TestCleanupWrapper cleanup;
+        auto page = LoadScrollPage(c_tallScrollViewer);
+        if (!page.scrollViewer)
+        {
+            return;
+        }
+        ViewEventRecorder recorder(page.scrollViewer);
+        const HRESULT hr = ScrollAndRunInViewChanged(page.scrollViewer, true /*animate*/, [&]() { page.root->Children->RemoveAt(1); });
+        VERIFY_ARE_EQUAL(S_OK, hr);
+        bool isSiblingGone = false;
+        RunOnUIThread([&]() { isSiblingGone = xaml_media::VisualTreeHelper::GetParent(page.sibling) == nullptr; });
+        VERIFY_IS_TRUE(isSiblingGone);
+
+        // The ScrollViewer stays, and its animation goes on to the end.
+        VERIFY_IS_TRUE(recorder.finalChanged->WaitForNoThrow(std::chrono::milliseconds(10000)));
+        TestServices::WindowHelper->WaitForIdle();
+        sh::VerifyNear(3000, sh::ReadView(page.scrollViewer).verticalOffset, L"VerticalOffset at the end", 1.0);
     }
 
 } } } } } }

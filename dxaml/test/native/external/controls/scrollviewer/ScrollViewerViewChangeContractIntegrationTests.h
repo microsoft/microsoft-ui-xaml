@@ -41,6 +41,38 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(ValidateLogicalScrollingZoomKeepsLogicalOffsets)
             TEST_METHOD_PROPERTY(L"Description", L"Zooming a ScrollViewer over a logically scrolling VirtualizingStackPanel keeps the logical (item-based) offsets and extent with the first visible item at the leading edge; zoomed-out logical content follows the ScrollViewer content alignments.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateScrollViewerRemovedInIntermediateViewChanged)
+            TEST_METHOD_PROPERTY(L"Description", L"An app can remove a ScrollViewer from its panel in an intermediate ViewChanged event, which comes in the middle of a layout.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateScrollViewerRemovedInViewChangedOfJump)
+            TEST_METHOD_PROPERTY(L"Description", L"An app can remove a ScrollViewer from its panel in the ViewChanged event of a ChangeView without animation.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateListViewRemovedInViewChanged)
+            TEST_METHOD_PROPERTY(L"Description", L"An app can remove a ListView from its panel in an intermediate ViewChanged event of the ListView's ScrollViewer.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateBorderAroundScrollViewerRemovedInViewChanged)
+            TEST_METHOD_PROPERTY(L"Description", L"An app can remove a Border around a ScrollViewer in an intermediate ViewChanged event. The Border lives until the layout is over and not longer.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateBorderAroundListViewRemovedInViewChanged)
+            TEST_METHOD_PROPERTY(L"Description", L"An app can remove a Border around a ListView in an intermediate ViewChanged event. The Border lives until the layout is over and not longer.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateScrollViewerMovedToOtherPanelInViewChanged)
+            TEST_METHOD_PROPERTY(L"Description", L"A ScrollViewer that an app moves to another panel in an intermediate ViewChanged event is laid out there, keeps its offset and scrolls.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateScrollViewerPutBackInViewChangedFailsWithError)
+            TEST_METHOD_PROPERTY(L"Description", L"Removing a ScrollViewer and inserting it into the same panel in one intermediate ViewChanged event gives an error that the app can catch. Inserting it later works.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateOtherElementRemovedInViewChanged)
+            TEST_METHOD_PROPERTY(L"Description", L"An app can remove another element of the panel in an intermediate ViewChanged event, and the ScrollViewer scrolls on to its target.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
