@@ -194,8 +194,10 @@ namespace MU_XC_NAMESPACE
     [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
     [MUX_PROPERTY_CHANGED_CALLBACK_METHODNAME("OnPropertyChanged")]
     [MUX_PUBLIC]
+    [MUX_HAS_CUSTOM_FACTORY]
     unsealed runtimeclass XamlControlsResources : Microsoft.UI.Xaml.ResourceDictionary
     {
+        [MUX_PUBLIC_V12]
         XamlControlsResources();
         static void EnsureRevealLights(Microsoft.UI.Xaml.UIElement element);
 
