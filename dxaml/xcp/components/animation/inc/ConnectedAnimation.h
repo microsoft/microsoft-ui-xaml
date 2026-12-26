@@ -58,7 +58,7 @@ public:
     void GetScaleAnimationEnabled (_Out_ BOOLEAN * enabled) const;
     void PutScaleAnimationEnabled(_In_ BOOLEAN enabled);
     void GetConfiguration(_Out_ IConnectedAnimationCoreConfiguration** configuration);
-    void PutConfiguration(_In_ IConnectedAnimationCoreConfiguration* configuration);
+    void PutConfiguration(_In_opt_ IConnectedAnimationCoreConfiguration* configuration);
 
     ConnectedAnimationState GetState() { return m_state; }
     xstring_ptr GetKey() const { return m_key; }

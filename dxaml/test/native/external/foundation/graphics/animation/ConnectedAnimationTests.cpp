@@ -2876,6 +2876,44 @@ void ConnectedAnimationTests::ProcessConfigurationTest(_In_ xaml_animation::Conn
     TestServices::WindowHelper->WaitForIdle();
 }
 
+void ConnectedAnimationTests::ConfigurationIsNullUntilSet()
+{
+    WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
+    ConnectedAnimationServiceDurationHelper durationHelper;
+
+    xaml_controls::Grid^ rootPanel = CreateTestPageContent();
+    auto caCompletedRegistration = CreateSafeEventRegistration(xaml_animation::ConnectedAnimation, Completed);
+    auto caCompletedEvent = std::make_shared<Event>();
+
+    RunOnUIThread([&]()
+    {
+        auto source = safe_cast<xaml_controls::TextBlock^>(rootPanel->FindName(L"SourceElement"));
+        auto destination = safe_cast<xaml_controls::TextBlock^>(rootPanel->FindName(L"DestinationElement"));
+        auto animation = xaml_animation::ConnectedAnimationService::GetForCurrentView()->PrepareToAnimate(L"Test", source);
+        VERIFY_IS_NOT_NULL(animation);
+
+        LOG_OUTPUT(L"Reading Configuration when none was set");
+        VERIFY_IS_NULL(animation->Configuration);
+        LOG_OUTPUT(L"Setting Configuration to null when none was set");
+        animation->Configuration = nullptr;
+        VERIFY_IS_NULL(animation->Configuration);
+
+        LOG_OUTPUT(L"Setting Configuration, and then back to null");
+        auto configuration = ref new xaml_animation::DirectConnectedAnimationConfiguration();
+        animation->Configuration = configuration;
+        VERIFY_IS_TRUE(configuration->Equals(animation->Configuration));
+        animation->Configuration = nullptr;
+        VERIFY_IS_NULL(animation->Configuration);
+
+        caCompletedRegistration.Attach(animation, [caCompletedEvent]() { caCompletedEvent->Set(); });
+        LOG_OUTPUT(L"Starting the animation without a Configuration");
+        VERIFY_IS_TRUE(animation->TryStart(destination));
+    });
+
+    durationHelper.WaitForCompletionEvent(caCompletedEvent.get());
+    TestServices::WindowHelper->WaitForIdle();
+}
+
 void ConnectedAnimationTests::AnimateFromContentDialog()
 {
     WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);

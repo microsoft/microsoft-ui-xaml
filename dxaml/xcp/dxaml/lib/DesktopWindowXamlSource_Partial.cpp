@@ -284,7 +284,10 @@ IFACEMETHODIMP DesktopWindowXamlSource::get_SystemBackdrop(_Outptr_result_mayben
 
     IFC_RETURN(CheckThread());
 
-    IFC_RETURN(m_xamlIsland->get_SystemBackdrop(systemBackdropBrush));
+    if (m_xamlIsland)
+    {
+        IFC_RETURN(m_xamlIsland->get_SystemBackdrop(systemBackdropBrush));
+    }
 
     return S_OK;
 }
@@ -293,20 +296,47 @@ IFACEMETHODIMP DesktopWindowXamlSource::put_SystemBackdrop(_In_opt_ ABI::Windows
 {
     IFC_RETURN(CheckThread());
 
-    IFC_RETURN(m_xamlIsland->put_SystemBackdrop(systemBackdropBrush));
+    if (m_xamlIsland)
+    {
+        IFC_RETURN(m_xamlIsland->put_SystemBackdrop(systemBackdropBrush));
+    }
+    else if (systemBackdropBrush)
+    {
+        IFC_RETURN(ErrorHelper::OriginateError(
+            E_UNEXPECTED,
+            wrl_wrappers::HStringReference(L"Cannot set non-null SystemBackdrop when the DesktopWindowXamlSource instance has been closed").Get()));
+    }
 
     return S_OK;
 }
 
 _Check_return_ HRESULT DesktopWindowXamlSource::get_SystemBackdropImpl(_Outptr_result_maybenull_ xaml::Media::ISystemBackdrop** iSystemBackdrop)
 {
-    IFC_RETURN(m_xamlIsland->get_SystemBackdropImpl(iSystemBackdrop))
-    
+    *iSystemBackdrop = nullptr;
+
+    if (m_xamlIsland)
+    {
+        IFC_RETURN(m_xamlIsland->get_SystemBackdropImpl(iSystemBackdrop));
+    }
+
     return S_OK;
 }
 
 _Check_return_ HRESULT DesktopWindowXamlSource::put_SystemBackdropImpl(_In_opt_ xaml::Media::ISystemBackdrop* iSystemBackdrop)
 {
+    if (m_bClosed)
+    {
+        if (iSystemBackdrop == nullptr)
+        {
+            // Close disconnects the backdrop itself.
+            return S_OK;
+        }
+
+        IFC_RETURN(ErrorHelper::OriginateError(
+            E_UNEXPECTED,
+            wrl_wrappers::HStringReference(L"Cannot set non-null SystemBackdrop when the DesktopWindowXamlSource instance has been closed").Get()));
+    }
+
     IFC_RETURN(m_xamlIsland->put_SystemBackdropImpl(iSystemBackdrop));
 
     return S_OK;
@@ -316,7 +346,10 @@ _Check_return_ HRESULT DesktopWindowXamlSource::get_ContentImpl(_Outptr_ xaml::I
 {
     *ppValue = nullptr;
 
-    IFC_RETURN(m_xamlIsland->get_ContentImpl(ppValue));
+    if (m_xamlIsland)
+    {
+        IFC_RETURN(m_xamlIsland->get_ContentImpl(ppValue));
+    }
 
     return S_OK;
 }
@@ -1088,14 +1121,21 @@ _Check_return_ HRESULT DesktopWindowXamlSource::get_ShouldConstrainPopupsToWorkA
 {
     *pValue = true;
 
-    IFC_RETURN(m_xamlIsland->get_ShouldConstrainPopupsToWorkAreaImpl(pValue));
+    // As for an island that is closing: a closed source says the default, and setting it does nothing.
+    if (m_xamlIsland)
+    {
+        IFC_RETURN(m_xamlIsland->get_ShouldConstrainPopupsToWorkAreaImpl(pValue));
+    }
 
     return S_OK;
 }
 
 _Check_return_ HRESULT DesktopWindowXamlSource::put_ShouldConstrainPopupsToWorkAreaImpl(_In_ boolean value)
 {
-    IFC_RETURN(m_xamlIsland->put_ShouldConstrainPopupsToWorkAreaImpl(value));
+    if (m_xamlIsland)
+    {
+        IFC_RETURN(m_xamlIsland->put_ShouldConstrainPopupsToWorkAreaImpl(value));
+    }
 
     return S_OK;
 }

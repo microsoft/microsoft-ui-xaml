@@ -698,8 +698,6 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                 ConnectedAnimation animation = null;
                 if (recorder.Run("ConnectedAnimationService.PrepareToAnimate", () => animation = ConnectedAnimationService.GetForCurrentView().PrepareToAnimate("sweep", animationSource)))
                 {
-                    // ConnectedAnimation::get_ConfigurationImpl dereferences the core configuration without a null check,
-                    // so Configuration is only read after one was assigned.
                     recorder.Run("ConnectedAnimation.Configuration = Direct", () => animation.Configuration = new DirectConnectedAnimationConfiguration());
                     recorder.ReadMembers(animation, "ConnectedAnimation");
                     recorder.Run("ConnectedAnimation.Cancel", () => animation.Cancel());

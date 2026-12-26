@@ -56,7 +56,7 @@ CRenderTargetBitmap::PixelWidth(
     CRenderTargetBitmap* renderTargetBitmap = nullptr;
     IFC_RETURN(DoPointerCast(renderTargetBitmap, object));
 
-    result->SetSigned(renderTargetBitmap->m_impl->GetPixelWidth());
+    result->SetSigned(renderTargetBitmap->GetPixelWidth());
 
     return S_OK;
 }
@@ -75,7 +75,7 @@ CRenderTargetBitmap::PixelHeight(
     CRenderTargetBitmap* renderTargetBitmap = nullptr;
     IFC_RETURN(DoPointerCast(renderTargetBitmap, object));
 
-    result->SetSigned(renderTargetBitmap->m_impl->GetPixelHeight());
+    result->SetSigned(renderTargetBitmap->GetPixelHeight());
 
     return S_OK;
 }

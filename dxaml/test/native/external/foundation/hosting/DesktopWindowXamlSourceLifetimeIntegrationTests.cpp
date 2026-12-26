@@ -7,10 +7,12 @@
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <TestEvent.h>
+#include <SafeEventRegistration.h>
 #include <ControlHelper.h>
 #include <DisableErrorReportingScopeGuard.h>
 #include <Microsoft.UI.Xaml.h>
 #include <Microsoft.UI.Interop.h>
+#include <windows.ui.composition.h>
 #include <algorithm>
 #include <string>
 #include <thread>
@@ -50,6 +52,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     namespace
     {
         const HRESULT c_eUnexpected = static_cast<HRESULT>(0x8000FFFF);
+
+        // A closed source turns every brush away, so this one needs no Compositor.
+        class CompositionBrushDouble : public Microsoft::WRL::RuntimeClass<ABI::Windows::UI::Composition::ICompositionBrush>
+        {
+            InspectableClass(L"Microsoft.UI.Xaml.Tests.Foundation.Hosting.CompositionBrushDouble", BaseTrust);
+        };
 
         LRESULT CALLBACK DwxsLifetimeWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         {
@@ -384,6 +392,75 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(1, disconnectedAfterClear);
         VERIFY_IS_TRUE(backdropNullAfterClear);
         VERIFY_IS_TRUE(targetsMatch);
+    }
+
+    void DesktopWindowXamlSourceLifetimeIntegrationTests::VerifyMembersOfClosedSource()
+    {
+        TestCleanupWrapper cleanup;
+        LoadMainWindowContent();
+
+        std::vector<xaml_hosting::DesktopWindowXamlSource^> sources(1);
+        std::vector<HWND> windows;
+        auto closeAll = wil::scope_exit([&]() { CloseOnUIThreadNoThrow(sources, windows); });
+
+        DisableErrorReportingScopeGuard expectedErrors;
+        RunOnUIThread([&]()
+        {
+            HWND hwnd = CreateHostWindow(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, WS_POPUP, 40, 40, 260, 180);
+            windows.push_back(hwnd);
+            ::ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+
+            auto source = ref new xaml_hosting::DesktopWindowXamlSource();
+            sources[0] = source;
+            source->Initialize(WindowIdOf(hwnd));
+            source->Content = ref new xaml_controls::Grid();
+            auto backdrop = ref new DwxsLifetimeTrackingBackdrop();
+            source->SystemBackdrop = backdrop;
+            delete source; // IClosable.Close
+
+            // Each member is logged before it is used, so the log names the one that ends the process.
+            LOG_OUTPUT(L"Closed source: Content");
+            VERIFY_IS_NULL(source->Content);
+            VERIFY_ARE_EQUAL(S_OK, CaptureHResult([&]() { source->Content = nullptr; }));
+            VERIFY_ARE_EQUAL(c_eUnexpected, CaptureHResult([&]() { source->Content = ref new xaml_controls::Grid(); }));
+
+            LOG_OUTPUT(L"Closed source: SystemBackdrop");
+            auto lateBackdrop = ref new DwxsLifetimeTrackingBackdrop();
+            VERIFY_IS_NULL(source->SystemBackdrop);
+            VERIFY_ARE_EQUAL(S_OK, CaptureHResult([&]() { source->SystemBackdrop = nullptr; }));
+            VERIFY_ARE_EQUAL(c_eUnexpected, CaptureHResult([&]() { source->SystemBackdrop = lateBackdrop; }));
+            VERIFY_ARE_EQUAL(1, backdrop->DisconnectedCount);
+            VERIFY_ARE_EQUAL(0, lateBackdrop->ConnectedCount);
+
+            LOG_OUTPUT(L"Closed source: ICompositionSupportsSystemBackdrop.SystemBackdrop");
+            auto target = safe_cast<Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop^>(source);
+            Microsoft::WRL::ComPtr<ABI::Windows::UI::Composition::ICompositionBrush> brush = Microsoft::WRL::Make<CompositionBrushDouble>();
+            VERIFY_IS_NULL(target->SystemBackdrop);
+            VERIFY_ARE_EQUAL(S_OK, CaptureHResult([&]() { target->SystemBackdrop = nullptr; }));
+            VERIFY_ARE_EQUAL(c_eUnexpected, CaptureHResult([&]() { target->SystemBackdrop = reinterpret_cast<::Windows::UI::Composition::CompositionBrush^>(brush.Get()); }));
+
+            LOG_OUTPUT(L"Closed source: ShouldConstrainPopupsToWorkArea");
+            VERIFY_IS_TRUE(source->ShouldConstrainPopupsToWorkArea);
+            VERIFY_ARE_EQUAL(S_OK, CaptureHResult([&]() { source->ShouldConstrainPopupsToWorkArea = false; }));
+            VERIFY_IS_TRUE(source->ShouldConstrainPopupsToWorkArea);
+
+            LOG_OUTPUT(L"Closed source: HasFocus, NavigateFocus, SiteBridge, Initialize");
+            VERIFY_IS_FALSE(source->HasFocus);
+            VERIFY_IS_FALSE(source->NavigateFocus(ref new xaml_hosting::XamlSourceFocusNavigationRequest(xaml_hosting::XamlSourceFocusNavigationReason::First))->WasFocusMoved);
+            VERIFY_IS_NULL(source->SiteBridge);
+            VERIFY_ARE_EQUAL(c_eUnexpected, CaptureHResult([&]() { source->Initialize(WindowIdOf(hwnd)); }));
+
+            LOG_OUTPUT(L"Closed source: GotFocus, TakeFocusRequested");
+            auto gotFocus = CreateSafeEventRegistration(xaml_hosting::DesktopWindowXamlSource, GotFocus);
+            gotFocus.Attach(source, []() {});
+            gotFocus.Detach();
+            auto takeFocusRequested = CreateSafeEventRegistration(xaml_hosting::DesktopWindowXamlSource, TakeFocusRequested);
+            takeFocusRequested.Attach(source, []() {});
+            takeFocusRequested.Detach();
+
+            LOG_OUTPUT(L"Closed source: Close");
+            VERIFY_ARE_EQUAL(S_OK, CaptureHResult([&]() { delete source; }));
+        });
     }
 
 } } } } } }

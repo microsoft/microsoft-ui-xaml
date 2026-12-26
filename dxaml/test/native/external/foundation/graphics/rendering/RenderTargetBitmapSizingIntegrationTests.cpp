@@ -305,27 +305,30 @@ void RenderTargetBitmapSizingIntegrationTests::PixelBufferRejectsLengthChangeAnd
     }));
     TestServices::WindowHelper->WaitForIdle();
 
-    // RenderTargetBitmap.PixelWidth/PixelHeight are not read before the first RenderAsync: their property getters
-    // (CRenderTargetBitmap::PixelWidth/PixelHeight) call the implementation object that only RenderAsync creates,
-    // without the null check GetPixelWidth has, and crash the process. Once fixed, also verify both are 0 here.
     double imageWidth = -1;
     double imageHeight = -1;
+    int pixelWidth = -1;
+    int pixelHeight = -1;
     VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
     {
         imageWidth = image->ActualWidth;
         imageHeight = image->ActualHeight;
+        LOG_OUTPUT(L"Reading PixelWidth before the first RenderAsync");
+        pixelWidth = state->bitmap->PixelWidth;
+        LOG_OUTPUT(L"Reading PixelHeight before the first RenderAsync");
+        pixelHeight = state->bitmap->PixelHeight;
     }));
-    LOG_OUTPUT(L"Unrendered: image %.1f x %.1f", imageWidth, imageHeight);
+    LOG_OUTPUT(L"Unrendered: image %.1f x %.1f, bitmap %d x %d", imageWidth, imageHeight, pixelWidth, pixelHeight);
     VERIFY_ARE_EQUAL(0.0, imageWidth);
     VERIFY_ARE_EQUAL(0.0, imageHeight);
+    VERIFY_ARE_EQUAL(0, pixelWidth);
+    VERIFY_ARE_EQUAL(0, pixelHeight);
 
     VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { StartRender(state, border); }));
     VERIFY_IS_TRUE(WaitFor(state->renderDone, L"RenderAsync"));
     VERIFY_ARE_EQUAL(S_OK, static_cast<HRESULT>(state->renderHr));
 
     // The Image measures again once the bitmap has content.
-    int pixelWidth = -1;
-    int pixelHeight = -1;
     const ULONGLONG start = GetTickCount64();
     do
     {

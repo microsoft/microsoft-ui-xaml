@@ -362,7 +362,7 @@ void CConnectedAnimation::GetConfiguration(_Out_ IConnectedAnimationCoreConfigur
     Microsoft::WRL::ComPtr<IConnectedAnimationCoreConfiguration> config = m_configuration;
     *configuration = config.Detach();
 }
-void CConnectedAnimation::PutConfiguration(_In_ IConnectedAnimationCoreConfiguration* configuration)
+void CConnectedAnimation::PutConfiguration(_In_opt_ IConnectedAnimationCoreConfiguration* configuration)
 {
     m_configuration = configuration;
 }

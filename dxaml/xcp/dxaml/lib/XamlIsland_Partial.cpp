@@ -249,13 +249,30 @@ _Check_return_ HRESULT XamlIsland::UpdateContentIsland(bool initialize)
 _Check_return_ HRESULT XamlIsland::get_ContentImpl(_Outptr_ xaml::IUIElement** ppValue)
 {
     *ppValue = nullptr;
-    IFC_RETURN(m_spXamlIsland->get_Content(ppValue));
+
+    if (m_spXamlIsland)
+    {
+        IFC_RETURN(m_spXamlIsland->get_Content(ppValue));
+    }
 
     return S_OK;
 }
 
 _Check_return_ HRESULT XamlIsland::put_ContentImpl(_In_opt_ xaml::IUIElement* pValue)
 {
+    if (m_bClosed)
+    {
+        if (pValue == nullptr)
+        {
+            // Close lets go of the content, so there is nothing left to clear.
+            return S_OK;
+        }
+
+        IFC_RETURN(ErrorHelper::OriginateError(
+            E_UNEXPECTED,
+            wrl_wrappers::HStringReference(L"Cannot set non-null Content when the XamlIsland instance has been closed").Get()));
+    }
+
     // Determine and set the content's layout direction.
     if (pValue)
     {
@@ -286,7 +303,7 @@ _Check_return_ HRESULT XamlIsland::put_ContentImpl(_In_opt_ xaml::IUIElement* pV
 
 _Check_return_ HRESULT XamlIsland::get_ContentIslandImpl(_Outptr_ ixp::IContentIsland **ppValue)
 {
-    ctl::ComPtr<ixp::IContentIsland> contentIsland = m_pXamlIslandCore->GetContentIsland();
+    ctl::ComPtr<ixp::IContentIsland> contentIsland = m_pXamlIslandCore ? m_pXamlIslandCore->GetContentIsland() : nullptr;
     *ppValue = contentIsland.Detach(); 
 
     return S_OK;
@@ -297,7 +314,7 @@ _Check_return_ HRESULT XamlIsland::get_ShouldConstrainPopupsToWorkAreaImpl(_Out_
     *pValue = true;
 
     // Note: XamlIslandRoot won't have a ContentRoot (and VisualTree) if it's closing. No-op this case.
-    auto visualTreeNoRef = m_pXamlIslandCore->GetVisualTreeNoRef();
+    auto visualTreeNoRef = m_pXamlIslandCore ? m_pXamlIslandCore->GetVisualTreeNoRef() : nullptr;
     if (visualTreeNoRef)
     {
         *pValue = visualTreeNoRef->ShouldConstrainPopupsToWorkArea();
@@ -308,7 +325,7 @@ _Check_return_ HRESULT XamlIsland::get_ShouldConstrainPopupsToWorkAreaImpl(_Out_
 _Check_return_ HRESULT XamlIsland::put_ShouldConstrainPopupsToWorkAreaImpl(_In_opt_ boolean value)
 {
     // Note: XamlIslandRoot won't have a ContentRoot (and VisualTree) if it's closing. No-op this case.
-    auto visualTreeNoRef = m_pXamlIslandCore->GetVisualTreeNoRef();
+    auto visualTreeNoRef = m_pXamlIslandCore ? m_pXamlIslandCore->GetVisualTreeNoRef() : nullptr;
     if (visualTreeNoRef)
     {
         visualTreeNoRef->SetShouldConstrainPopupsToWorkArea(!!value);
@@ -325,11 +342,14 @@ IFACEMETHODIMP XamlIsland::get_SystemBackdrop(_Outptr_result_maybenull_ ABI::Win
     IFC_RETURN(CheckThread());
 
     ctl::ComPtr<ABI::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop> compositionSupportsSystemBackdrop;
-    ctl::ComPtr<ixp::IContentIsland> contentIsland = m_pXamlIslandCore->GetContentIsland();
+    ctl::ComPtr<ixp::IContentIsland> contentIsland = m_pXamlIslandCore ? m_pXamlIslandCore->GetContentIsland() : nullptr;
 
-    IFC_RETURN(contentIsland.As(&compositionSupportsSystemBackdrop));
+    if (contentIsland)
+    {
+        IFC_RETURN(contentIsland.As(&compositionSupportsSystemBackdrop));
 
-    IFC_RETURN(compositionSupportsSystemBackdrop->get_SystemBackdrop(systemBackdropBrush));
+        IFC_RETURN(compositionSupportsSystemBackdrop->get_SystemBackdrop(systemBackdropBrush));
+    }
 
     return S_OK;
 }
@@ -339,11 +359,21 @@ IFACEMETHODIMP XamlIsland::put_SystemBackdrop(_In_opt_ ABI::Windows::UI::Composi
     IFC_RETURN(CheckThread());
 
     ctl::ComPtr<ABI::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop> compositionSupportsSystemBackdrop;
-    ctl::ComPtr<ixp::IContentIsland> contentIsland = m_pXamlIslandCore->GetContentIsland();
+    ctl::ComPtr<ixp::IContentIsland> contentIsland = m_pXamlIslandCore ? m_pXamlIslandCore->GetContentIsland() : nullptr;
 
-    IFC_RETURN(contentIsland.As(&compositionSupportsSystemBackdrop));
+    // Ask for the island and not for m_bClosed: a SystemBackdrop takes its brush back while Close is running.
+    if (contentIsland)
+    {
+        IFC_RETURN(contentIsland.As(&compositionSupportsSystemBackdrop));
 
-    IFC_RETURN(compositionSupportsSystemBackdrop->put_SystemBackdrop(systemBackdropBrush));
+        IFC_RETURN(compositionSupportsSystemBackdrop->put_SystemBackdrop(systemBackdropBrush));
+    }
+    else if (systemBackdropBrush)
+    {
+        IFC_RETURN(ErrorHelper::OriginateError(
+            E_UNEXPECTED,
+            wrl_wrappers::HStringReference(L"Cannot set non-null SystemBackdrop when the XamlIsland instance has been closed").Get()));
+    }
 
     return S_OK;
 }
@@ -355,6 +385,19 @@ _Check_return_ HRESULT XamlIsland::get_SystemBackdropImpl(_Outptr_result_maybenu
 
 _Check_return_ HRESULT XamlIsland::put_SystemBackdropImpl(_In_opt_ xaml::Media::ISystemBackdrop *iSystemBackdrop)
 {
+    if (m_bClosed)
+    {
+        if (iSystemBackdrop == nullptr)
+        {
+            // Close disconnects the backdrop itself.
+            return S_OK;
+        }
+
+        IFC_RETURN(ErrorHelper::OriginateError(
+            E_UNEXPECTED,
+            wrl_wrappers::HStringReference(L"Cannot set non-null SystemBackdrop when the XamlIsland instance has been closed").Get()));
+    }
+
     // If nothing changed then do nothing. Otherwise we'd call OnTargetDisconnected and OnTargetConnected
     // back-to-back on the same SystemBackdrop.
     if (m_systemBackdrop.Get() != iSystemBackdrop)
@@ -452,6 +495,7 @@ IFACEMETHODIMP XamlIsland::Close()
     if (m_spXamlIsland.Get() != nullptr)
     {
         m_pXamlIslandCore->Dispose();
+        m_pXamlIslandCore = nullptr;
         m_spXamlIsland = nullptr;
     }
 
