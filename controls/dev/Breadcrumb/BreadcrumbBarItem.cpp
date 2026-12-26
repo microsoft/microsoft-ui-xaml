@@ -189,7 +189,22 @@ void BreadcrumbBarItem::RaiseItemClickedEvent(const winrt::IInspectable& content
 
 void BreadcrumbBarItem::OnBreadcrumbBarItemClick(const winrt::IInspectable&, const winrt::RoutedEventArgs&)
 {
-    RaiseItemClickedEvent(Content(), m_index - 1);
+    RaiseItemClickedEvent(GetClickedContent(), m_index - 1);
+}
+
+winrt::IInspectable BreadcrumbBarItem::GetClickedContent()
+{
+    if (auto const element = m_representedElement.get())
+    {
+        // Report what the represented item would. This one may only show the text of it.
+        if (auto const item = element.try_as<winrt::BreadcrumbBarItem>())
+        {
+            return item.Content();
+        }
+        return element;
+    }
+
+    return Content();
 }
 
 void BreadcrumbBarItem::OnFlyoutElementPreparedEvent(winrt::ItemsRepeater sender, winrt::ItemsRepeaterElementPreparedEventArgs args)
@@ -719,7 +734,7 @@ void BreadcrumbBarItem::OnClickEvent(const winrt::IInspectable& sender, const wi
             if (const auto& ellipsisItemImpl = winrt::get_self<BreadcrumbBarItem>(ellipsisItem))
             {
                 ellipsisItemImpl->CloseFlyout();
-                ellipsisItemImpl->RaiseItemClickedEvent(Content(), m_index - 1);
+                ellipsisItemImpl->RaiseItemClickedEvent(GetClickedContent(), m_index - 1);
             }
         }
     }

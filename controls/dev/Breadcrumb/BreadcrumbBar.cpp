@@ -45,6 +45,11 @@ void BreadcrumbBar::OnApplyTemplate()
     RevokeListeners();
     ResetLastBreadcrumbBarItem();
     m_ellipsisBreadcrumbBarItem.set(nullptr);
+    if (auto const oldItemsRepeater = m_itemsRepeater.get())
+    {
+        // Items that the app supplies have to leave the old repeater before the new one can take them.
+        oldItemsRepeater.ItemsSource(nullptr);
+    }
     m_itemsRepeaterElementFactory.get()->ClearRecyclePool();
     auto const itemsRepeaterElementFactory = winrt::make_self<BreadcrumbElementFactory>(true /* recycleItems */);
     itemsRepeaterElementFactory->UserElementFactory(ItemTemplate());
