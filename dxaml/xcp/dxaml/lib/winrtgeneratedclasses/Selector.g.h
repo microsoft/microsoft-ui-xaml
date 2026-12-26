@@ -16,6 +16,13 @@
 
 #define __Selector_GUID "ea21182d-8ec7-468c-998f-2cd20f52f288"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Selector;
@@ -100,10 +107,12 @@ namespace DirectUI
        public ctl::BetterAggregableAbstractCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorFactory
         , public ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorFactory2
     {
         BEGIN_INTERFACE_MAP(SelectorFactory, ctl::BetterAggregableAbstractCoreObjectActivationFactory)
             INTERFACE_ENTRY(SelectorFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorFactory)
             INTERFACE_ENTRY(SelectorFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorStatics)
+            INTERFACE_ENTRY(SelectorFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorFactory2)
         END_INTERFACE_MAP(SelectorFactory, ctl::BetterAggregableAbstractCoreObjectActivationFactory)
 
     public:
