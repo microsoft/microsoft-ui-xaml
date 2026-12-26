@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 
@@ -260,11 +261,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 rating.Value = 2;
                 Verify.AreEqual(2.0, rating.Value, "Value still works while ItemInfo is null");
 
-                // Going back to a RatingItemFontInfo before the control is loaded is not covered here. Per source the
-                // info type then stays "none" (RatingControl::OnItemInfoChanged only switches back to the font type once
-                // the template parts exist), so RatingControl::StampOutRatingItems stamps no items and then reads the
-                // first item of an empty panel when the template is applied. That crash is reported as a product concern
-                // in the pull request that adds this test.
                 rating.ItemInfo = new RatingItemImageInfo { Image = Bitmap("rating_set.png"), UnsetImage = Bitmap("rating_unset.png") };
                 Content = rating;
                 Content.UpdateLayout();
@@ -283,6 +279,109 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
 
                 VerifyFilledItems(foreground.Cast<UIElement>().ToList(), 2, "Value 2");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Glyphs that are set after clearing ItemInfo on a RatingControl that has no template yet are shown when the control loads: those of a new RatingItemFontInfo, or after ClearValue the stars of the control's style.")]
+        public void CheckRatingItemInfoClearedThenFontInfoBeforeLoad()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl { ItemInfo = new RatingItemFontInfo { Glyph = "A", UnsetGlyph = "a" } };
+                rating.ItemInfo = null;
+                rating.ItemInfo = new RatingItemFontInfo { Glyph = "B", UnsetGlyph = "b" };
+                var styledRating = new RatingControl { ItemInfo = new RatingItemFontInfo { Glyph = "A", UnsetGlyph = "a" } };
+                styledRating.ClearValue(RatingControl.ItemInfoProperty);
+
+                var host = new StackPanel();
+                host.Children.Add(rating);
+                host.Children.Add(styledRating);
+                Content = host;
+                Content.UpdateLayout();
+
+                VerifyGlyphs(rating, "B", "b", "New info after null");
+                VerifyGlyphs(styledRating, "\uE735", "\uE734", "ClearValue");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A RatingItemFontInfo that replaces a RatingItemImageInfo on a RatingControl that has no template yet is used for the glyphs when the control loads.")]
+        public void CheckRatingImageInfoThenFontInfoBeforeLoad()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl { ItemInfo = new RatingItemImageInfo { Image = Bitmap("rating_set.png") } };
+                rating.ItemInfo = new RatingItemFontInfo { Glyph = "A", UnsetGlyph = "a" };
+                Content = rating;
+                Content.UpdateLayout();
+
+                VerifyGlyphs(rating, "A", "a", "Font info after image info");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Setting ItemInfo of a loaded RatingControl to null takes its items away. An ItemInfo that comes afterwards is shown: glyphs, images, or after ClearValue the stars of the control's style.")]
+        public void CheckRatingItemInfoClearedOnLoadedControl()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl { ItemInfo = new RatingItemFontInfo { Glyph = "A", UnsetGlyph = "a" } };
+                Content = rating;
+                Content.UpdateLayout();
+
+                rating.ItemInfo = null;
+                VerifyNoItems(rating, "Null after a font info");
+
+                rating.ItemInfo = new RatingItemFontInfo { Glyph = "B", UnsetGlyph = "b" };
+                VerifyGlyphs(rating, "B", "b", "Font info after null");
+
+                rating.ItemInfo = null;
+                double widthWithoutItems = rating.Width;
+                rating.ItemInfo = new RatingItemImageInfo { Image = Bitmap("rating_set.png") };
+                Verify.AreEqual(DefaultMaxRating, ImageItems(rating, BackgroundPanelName).Count, "Background image count after null");
+                Verify.AreEqual(DefaultMaxRating, ImageItems(rating, ForegroundPanelName).Count, "Foreground image count after null");
+                VerifyClose(widthWithoutItems, rating.Width, "Width without items and with images");
+
+                rating.ItemInfo = null;
+                VerifyNoItems(rating, "Null after an image info");
+
+                rating.ClearValue(RatingControl.ItemInfoProperty);
+                VerifyGlyphs(rating, "\uE735", "\uE734", "ClearValue after null");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A RatingControl whose ItemInfo is bound to a value that isn't there yet loads without items. It works without them, also for UI Automation, and shows the glyphs when the value comes.")]
+        public void CheckRatingItemInfoBindingWithoutValueOnLoad()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl();
+                rating.SetBinding(RatingControl.ItemInfoProperty, new Binding());
+                Content = rating;
+                Content.UpdateLayout();
+                VerifyNoItems(rating, "No value yet");
+
+                // With items, each of these restyles, replaces or measures them.
+                rating.FontFamily = new FontFamily("Times New Roman");
+                rating.MaxRating = 1;
+                rating.Caption = "Cap";
+                Content.UpdateLayout();
+                rating.MaxRating = DefaultMaxRating;
+
+                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(rating);
+                var rangeValue = Require<IRangeValueProvider>(peer.GetPattern(PatternInterface.RangeValue), "IRangeValueProvider without items");
+                var value = Require<IValueProvider>(peer.GetPattern(PatternInterface.Value), "IValueProvider without items");
+                rangeValue.SetValue(3);
+                Verify.AreEqual(3.0, rangeValue.Value, "RangeValue after SetValue(3) without items");
+                string valueWithoutItems = value.Value;
+                VerifyNoItems(rating, "Still no value");
+
+                rating.DataContext = new RatingItemFontInfo { Glyph = "A", UnsetGlyph = "a" };
+                VerifyGlyphs(rating, "A", "a", "The value came");
+                VerifyFilledItems(Panel(rating, ForegroundPanelName).Children.ToList(), 3, "Value 3");
+                Verify.AreEqual(value.Value, valueWithoutItems, "The value string is the same without and with items");
             });
         }
 
@@ -594,6 +693,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Verify.AreEqual(expected, items[i].Text, what + ": item " + i);
             }
+        }
+
+        private static void VerifyGlyphs(RatingControl rating, string glyph, string unsetGlyph, string what)
+        {
+            VerifyTexts(TextItems(rating, BackgroundPanelName), unsetGlyph, what + ": background glyphs");
+            VerifyTexts(TextItems(rating, ForegroundPanelName), glyph, what + ": foreground glyphs");
+        }
+
+        private static void VerifyNoItems(RatingControl rating, string what)
+        {
+            Verify.AreEqual(0, Panel(rating, BackgroundPanelName).Children.Count, what + ": background item count");
+            Verify.AreEqual(0, Panel(rating, ForegroundPanelName).Children.Count, what + ": foreground item count");
         }
 
         // Re-queries the items after the change: every background and foreground glyph uses the font and keeps its glyph.

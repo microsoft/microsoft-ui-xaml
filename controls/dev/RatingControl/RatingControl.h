@@ -146,7 +146,7 @@ private:
     double m_mousePercentage{ 0.0 };
     double m_firstItemOffset{ 0.0 };
 
-    RatingInfoType m_infoType{ RatingInfoType::Font };
+    RatingInfoType m_infoType{ RatingInfoType::None };
 
     // Holds the value of the Rating control at the moment of engagement,
     // used to handle cancel-disengagements where we reset the value.

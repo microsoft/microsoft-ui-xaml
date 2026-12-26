@@ -194,10 +194,12 @@ void RatingControl::StampOutRatingItems()
         textBlock.Measure({ std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity() });
         m_scaledFontSizeForRendering = textBlock.DesiredSize().Width;
     }
-    else if (IsItemInfoPresentAndImageInfo())
+    else
     {
-        // If we're using images rather than glyphs, then there's no text scaling
-        // that will be happening.
+        EnsureResourcesLoaded();
+
+        // If we're using images rather than glyphs, or no items at all, then there's
+        // no text scaling that will be happening.
         m_scaledFontSizeForRendering = m_fontSizeForRendering;
     }
 
@@ -241,7 +243,7 @@ void RatingControl::StampOutRatingItems()
     }
 
     // If we have at least one item, we'll use the first item of the foreground stack panel as a representative element to determine some values.
-    if (MaxRating() >= 1)
+    if (m_foregroundStackPanel.get().Children().Size() > 0)
     {
         const auto firstItem = m_foregroundStackPanel.get().Children().GetAt(0).as<winrt::UIElement>();
         firstItem.Measure({ std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity() });
@@ -712,7 +714,7 @@ void RatingControl::OnFontFamilyChanged(const winrt::DependencyObject& /*sender*
 {
     if (m_backgroundStackPanel) // We don't want to do this for the initial property set
     {
-        for (int i = 0; i < MaxRating(); i++)
+        for (uint32_t i = 0; i < m_backgroundStackPanel.get().Children().Size(); i++)
         {
             // FUTURE: handle image rating items
             if (auto backgroundTB = m_backgroundStackPanel.get().Children().GetAt(i).try_as<winrt::TextBlock>())
@@ -752,10 +754,12 @@ void RatingControl::OnItemInfoChanged(const winrt::DependencyPropertyChangedEven
     if (!ItemInfo())
     {
         m_infoType = RatingInfoType::None;
+        StampOutRatingItems();
+        changedType = true;
     }
     else if (ItemInfo().try_as<winrt::RatingItemFontInfo>())
     {
-        if (m_infoType != RatingInfoType::Font && m_backgroundStackPanel /* prevent calling StampOutRatingItems() twice at initialisation */)
+        if (m_infoType != RatingInfoType::Font)
         {
             m_infoType = RatingInfoType::Font;
             StampOutRatingItems();
@@ -776,14 +780,14 @@ void RatingControl::OnItemInfoChanged(const winrt::DependencyPropertyChangedEven
     // Or if we just stamped them out
     if (m_backgroundStackPanel && !changedType)
     {
-        for (int i = 0; i < MaxRating(); i++)
+        for (uint32_t i = 0; i < m_backgroundStackPanel.get().Children().Size(); i++)
         {
             CustomizeRatingItem(m_backgroundStackPanel.get().Children().GetAt(i), RatingControlStates::Unset);
             CustomizeRatingItem(m_foregroundStackPanel.get().Children().GetAt(i), RatingControlStates::Set);
         }
-    }
 
-    UpdateRatingItemsAppearance();
+        UpdateRatingItemsAppearance();
+    }
 }
 
 void RatingControl::OnMaxRatingChanged(const winrt::DependencyPropertyChangedEventArgs& /*args*/)
@@ -864,7 +868,7 @@ void RatingControl::OnPointerEnteredBackgroundStackPanel(const winrt::IInspectab
 
         if (auto backgroundStackPanel = m_backgroundStackPanel.get())
         {
-            if (MaxRating() >= 1)
+            if (backgroundStackPanel.Children().Size() > 0)
             {
                 auto firstItem = backgroundStackPanel.Children().GetAt(0).as<winrt::UIElement>();
                 auto firstItemOffsetPoint = firstItem.TransformToVisual(backgroundStackPanel).TransformPoint({ 0, 0 });
@@ -922,7 +926,7 @@ void RatingControl::OnPointerPressedBackgroundStackPanel(const winrt::IInspectab
 
 void RatingControl::OnPointerReleasedBackgroundStackPanel(const winrt::IInspectable& /*sender*/, const winrt::PointerRoutedEventArgs& args)
 {
-    if (!IsReadOnly())
+    if (!IsReadOnly() && m_backgroundStackPanel.get().Children().Size() > 0)
     {
         const auto point = args.GetCurrentPoint(m_backgroundStackPanel.get());
         const auto xPosition = point.Position().X;
