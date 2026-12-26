@@ -48,6 +48,12 @@ void SelectorBar::OnApplyTemplate()
 
     m_itemsViewSelectedItemPropertyChangedRevoker.revoke();
 
+    // The items are elements and can only be in one list, so the one of the old template has to let go of them.
+    if (const auto& oldItemsView = m_itemsView.get())
+    {
+        oldItemsView.ItemsSource(nullptr);
+    }
+
     __super::OnApplyTemplate();
 
     winrt::IControlProtected controlProtected{ *this };
