@@ -3249,6 +3249,22 @@ IFACEMETHODIMP ListPickerFlyoutFactory::CreateInstance(_In_opt_ IInspectable* pO
 Cleanup:
     RRETURN(hr);
 }
+IFACEMETHODIMP
+ListPickerFlyoutFactory::ActivateInstance(
+    _Outptr_ IInspectable** ppInspectable)
+{
+    HRESULT hr = S_OK;
+    wrl::ComPtr<ABI::Microsoft::UI::Xaml::Controls::IListPickerFlyout> listPickerFlyout;
+
+    IFCPTR(ppInspectable);
+    IFC(wrl::MakeAndInitialize<ListPickerFlyout>(&listPickerFlyout));
+
+    *ppInspectable = listPickerFlyout.Detach();
+
+Cleanup:
+    RRETURN(hr);
+}
+
 // Static properties.
 
 // Dependency properties initializing functions

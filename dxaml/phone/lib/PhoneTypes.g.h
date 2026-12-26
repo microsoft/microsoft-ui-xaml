@@ -693,7 +693,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
     };
     class ListPickerFlyoutFactory
         :
-        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::IListPickerFlyoutFactory, ABI::Microsoft::UI::Xaml::Controls::IListPickerFlyoutStatics>
+        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::IListPickerFlyoutStatics, ABI::Microsoft::UI::Xaml::Controls::IListPickerFlyoutFactory2>
     {
 
     friend class ListPickerFlyoutGenerated;
@@ -704,6 +704,8 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
          static _Check_return_ HRESULT EnsureProperties();
          static void ClearProperties();
         IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IListPickerFlyout** ppInstance);
+        IFACEMETHOD(ActivateInstance)(
+            _Outptr_ IInspectable** ppInspectable);
 
         // Properties.
 
