@@ -28,6 +28,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"LineHeight and MaxLines supplied by Style setters are validated and applied (two 30 px lines are shown), and local values then override them.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyVisualStateKeyFramesSetLineHeightAndMaxLines)
+            TEST_METHOD_PROPERTY(L"Description", L"A visual state whose key frames give LineHeight and MaxLines as text limits a TextBlock and a RichTextBlock to two 40 px lines and its RichTextBlockOverflow to one, until the state ends.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyLineHeightAndMaxLinesKeyFramesAreValidated)
+            TEST_METHOD_PROPERTY(L"Description", L"Key frames of LineHeight and MaxLines of TextBlock, RichTextBlock and RichTextBlockOverflow take a number of another type, and fail for 'abc' and '-1' with the error that Width gives, without a change of the value. Null is refused too.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyParagraphMarginAppliesStringResourceAndRejectsBrushThemeResource)
+            TEST_METHOD_PROPERTY(L"Description", L"Markup that sets the Margin of a Paragraph from a String resource applies the margin on all sides, and a Brush ThemeResource fails to load with an error.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyParagraphMarginAndTextIndentChangesRemeasure)
             TEST_METHOD_PROPERTY(L"Description", L"Changing a laid-out paragraph's Margin grows the RichTextBlock by the vertical margin and moves its text by the margin; changing TextIndent moves only the first line's text horizontally.")
         END_TEST_METHOD()

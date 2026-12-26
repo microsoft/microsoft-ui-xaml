@@ -190,6 +190,7 @@ _Check_return_ HRESULT CRichTextBlockOverflow::SetValue(_In_ const SetValueParam
         break;
 
     case KnownPropertyIndex::RichTextBlockOverflow_MaxLines:
+        // Only a number can be checked here. Text, for example from a key frame, is checked in ValidateSignedValue after its conversion.
         {
             if (args.m_value.GetType() == valueSigned)
             {
@@ -198,7 +199,7 @@ _Check_return_ HRESULT CRichTextBlockOverflow::SetValue(_In_ const SetValueParam
                     IFC_RETURN(E_INVALIDARG);
                 }
             }
-            else
+            else if (args.m_value.AsObject())
             {
                 const CInt32* pInt32 = nullptr;
                 if (FAILED(DoPointerCast(pInt32, args.m_value)) ||
