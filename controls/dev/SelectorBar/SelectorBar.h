@@ -31,6 +31,10 @@ public:
     void OnPropertyChanged(winrt::DependencyPropertyChangedEventArgs const& args);
 
 private:
+    void OnItemsVectorChanged(
+        const winrt::IObservableVector<winrt::SelectorBarItem>& sender,
+        const winrt::IVectorChangedEventArgs& args);
+
     void OnItemsViewSelectedItemPropertyChanged(
         const winrt::DependencyObject& sender,
         const winrt::DependencyProperty& args);
@@ -39,6 +43,7 @@ private:
         const winrt::IInspectable& sender,
         const winrt::RoutedEventArgs& args);
 
+    bool IsSelectedItemInItems();
     void RaiseSelectionChanged();
     void SelectFirstFocusableItem();
     void UpdateItemsViewSelectionFromSelectedItem();
@@ -47,7 +52,12 @@ private:
 
     tracker_ref<winrt::ItemsView> m_itemsView{ this };
 
+    // SelectedItem can also hold an item that was rejected because it isn't in Items, or not yet. Such an item can't leave Items.
+    bool m_isSelectedItemInItems{ false };
+
     winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
+
+    winrt::IObservableVector<winrt::SelectorBarItem>::VectorChanged_revoker m_itemsVectorChangedRevoker{};
 
     PropertyChanged_revoker m_itemsViewSelectedItemPropertyChangedRevoker{};
 
