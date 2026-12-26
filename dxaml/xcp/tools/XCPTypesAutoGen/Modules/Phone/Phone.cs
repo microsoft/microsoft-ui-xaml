@@ -440,8 +440,11 @@ namespace Microsoft.UI.Xaml.Controls
     [CodeGen(partial: true)]
     [PropertyChange(PropertyChangeCallbackType.NoCallback)]
     [Guids(ClassGuid = "d44de20b-6ea6-450d-a487-fc55ba279531")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class TimePickerFlyoutPresenter : Controls.Control
     {
+        [Version(2)]
         public TimePickerFlyoutPresenter() { }
 
         [PropertyInitialization(PropertyInitializationType.CallbackRetrievedValue)]
