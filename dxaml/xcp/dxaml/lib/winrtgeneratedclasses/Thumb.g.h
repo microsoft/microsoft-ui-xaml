@@ -15,6 +15,13 @@
 
 #define __Thumb_GUID "dfe8786a-b69e-4138-9bc6-8cc643ba04b4"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Thumb;
@@ -95,12 +102,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) ThumbFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IThumbFactory
         , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IThumbStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IThumbFactory2
     {
         BEGIN_INTERFACE_MAP(ThumbFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(ThumbFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IThumbFactory)
             INTERFACE_ENTRY(ThumbFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IThumbStatics)
+            INTERFACE_ENTRY(ThumbFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IThumbFactory2)
         END_INTERFACE_MAP(ThumbFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
