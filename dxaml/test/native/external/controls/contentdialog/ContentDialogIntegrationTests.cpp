@@ -3192,6 +3192,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         runScenario(xaml_controls::ContentDialogButton::Close);
     }
 
+    void ContentDialogIntegrationTests::DoesSpaceInvokeFocusedCommandButton()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto contentDialog = SetupContentDialogTest(ContentDialogContent::Empty);
+        auto primaryButtonClickEvent = std::make_shared<Event>();
+        auto primaryButtonClickRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, PrimaryButtonClick);
+
+        RunOnUIThread([&]()
+        {
+            contentDialog->PrimaryButtonText = "Primary";
+            contentDialog->CloseButtonText = "Close";
+            primaryButtonClickRegistration.Attach(contentDialog, [primaryButtonClickEvent]() { primaryButtonClickEvent->Set(); });
+            TestServices::WindowHelper->WindowContent = contentDialog;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto task = create_task(OpenContentDialog(contentDialog));
+
+        RunOnUIThread([&]()
+        {
+            GetButton(contentDialog, xaml_controls::ContentDialogButton::Primary)->Focus(xaml::FocusState::Keyboard);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Space();
+        primaryButtonClickEvent->WaitForDefault();
+        VERIFY_ARE_EQUAL(xaml_controls::ContentDialogResult::Primary, task.get());
+    }
+
     void ContentDialogIntegrationTests::ValidateDefaultButtonStyleAppliedCorrectly()
     {
         TestCleanupWrapper cleanup;

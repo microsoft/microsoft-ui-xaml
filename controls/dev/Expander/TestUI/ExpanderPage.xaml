@@ -112,6 +112,13 @@
                 </controls:Expander.Header>
                 <Button AutomationProperties.AutomationId="ExpandedExpanderContent">ExpanderWithToggleSwitch Content</Button>
             </controls:Expander>
+
+            <controls:Expander AutomationProperties.Name="ExpanderWithTextBox" IsExpanded="False" Margin="12" HorizontalAlignment="Left">
+                <controls:Expander.Header>
+                    <TextBox AutomationProperties.Name="ExpanderHeaderTextBox" Width="200"/>
+                </controls:Expander.Header>
+                <TextBlock Text="ExpanderWithTextBox Content"/>
+            </controls:Expander>
             
         </StackPanel>
 
