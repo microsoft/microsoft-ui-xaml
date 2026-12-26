@@ -44,6 +44,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyHyperlinkToolTipSetBeforeAttachingCanBeCleared)
             TEST_METHOD_PROPERTY(L"Description", L"Clearing a ToolTip that was set on a Hyperlink before it had a containing element does not crash; a ToolTip set afterwards shows on keyboard focus, and nothing shows once it is cleared.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyWpfParityAttachedPropertyDefaultsValidationAndClearValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies InitialShowDelay, ShowDuration, BetweenShowDelay, IsEnabled, and ShowOnDisabled defaults, DP metadata, E_INVALIDARG rejection of negative values for both typed and boxed SetValue, and ClearValue restoration.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyIsEnabledSuppressesAndClosesAutomaticToolTip)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies ToolTipService.IsEnabled=False prevents mouse and keyboard tooltips, cancels pending tooltips, and immediately closes an open automatic tooltip when toggled to False.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyInitialShowDelayAndShowDurationControlTiming)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies InitialShowDelay controls automatic tooltip open delay, ShowDuration auto-closes open tooltips via the close timer, and unset ShowDuration preserves safe-zone behavior.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyBetweenShowDelayControlsReshowWindow)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies BetweenShowDelay enables immediate reshow within the configured window and disables reshow when set to 0.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyShowOnDisabledShowsToolTipOnDisabledControlWithoutEnablingClicks)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies ToolTipService.ShowOnDisabled=True shows tooltips when hovering disabled controls (including MenuFlyoutItem) without enabling clicks, respects IsEnabled=False, and closes when moving away or toggling ShowOnDisabled off.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

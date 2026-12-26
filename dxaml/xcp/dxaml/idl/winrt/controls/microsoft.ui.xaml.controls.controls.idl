@@ -1328,6 +1328,27 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty ToolTipProperty{ get; };
         static Object GetToolTip(Microsoft.UI.Xaml.DependencyObject element);
         static void SetToolTip(Microsoft.UI.Xaml.DependencyObject element, Object value);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IToolTipServiceStaticsFeature_ExperimentalApi")]
+        {
+            static Microsoft.UI.Xaml.DependencyProperty InitialShowDelayProperty{ get; };
+            static Int32 GetInitialShowDelay(Microsoft.UI.Xaml.DependencyObject element);
+            static void SetInitialShowDelay(Microsoft.UI.Xaml.DependencyObject element, Int32 value);
+            static Microsoft.UI.Xaml.DependencyProperty ShowDurationProperty{ get; };
+            static Int32 GetShowDuration(Microsoft.UI.Xaml.DependencyObject element);
+            static void SetShowDuration(Microsoft.UI.Xaml.DependencyObject element, Int32 value);
+            static Microsoft.UI.Xaml.DependencyProperty BetweenShowDelayProperty{ get; };
+            static Int32 GetBetweenShowDelay(Microsoft.UI.Xaml.DependencyObject element);
+            static void SetBetweenShowDelay(Microsoft.UI.Xaml.DependencyObject element, Int32 value);
+            static Microsoft.UI.Xaml.DependencyProperty IsEnabledProperty{ get; };
+            static Boolean GetIsEnabled(Microsoft.UI.Xaml.DependencyObject element);
+            static void SetIsEnabled(Microsoft.UI.Xaml.DependencyObject element, Boolean value);
+            static Microsoft.UI.Xaml.DependencyProperty ShowOnDisabledProperty{ get; };
+            static Boolean GetShowOnDisabled(Microsoft.UI.Xaml.DependencyObject element);
+            static void SetShowOnDisabled(Microsoft.UI.Xaml.DependencyObject element, Boolean value);
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

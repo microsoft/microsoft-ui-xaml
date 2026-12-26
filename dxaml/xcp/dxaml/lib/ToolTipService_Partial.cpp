@@ -79,6 +79,8 @@ ToolTipServiceMetadata::~ToolTipServiceMetadata()
     m_tpOpenTimer.Clear();
     m_tpCloseTimer.Clear();
     m_tpSafeZoneCheckTimer.Clear();
+    m_showOnDisabledOwners.clear();
+    m_showOnDisabledRoots.clear();
 
     // avoid nested destroy if deleting m_nestedOwners trig another ToolTipService call.
     std::list<ctl::WeakRefPtr>* nestedOwners = m_nestedOwners;
@@ -104,7 +106,8 @@ BOOLEAN ToolTipService::s_bOpeningAutomaticToolTip = FALSE;
 AutomaticToolTipInputMode ToolTipService::s_lastEnterInputMode = AutomaticToolTipInputMode::None;
 wf::Point ToolTipService::s_lastPointerEnteredPoint = {};
 POINT ToolTipService::s_pointerPointWhenSafeZoneTimerStart = {};
-INT64 ToolTipService::s_lastToolTipOpenedTime = 0;
+ULONGLONG ToolTipService::s_lastToolTipClosedTime = 0;
+INT32 ToolTipService::s_lastBetweenShowDelayMs = BETWEEN_SHOW_DELAY_MS;
 
 
 _Check_return_
@@ -217,6 +220,13 @@ ToolTipService::RegisterToolTip(
         pToolTipNoRef->m_bInputEventsHookedUp = TRUE;
     }
 
+    BOOLEAN showOnDisabled = FALSE;
+    IFC_RETURN(ToolTipServiceFactory::GetShowOnDisabledStatic(pOwner, &showOnDisabled));
+    if (showOnDisabled)
+    {
+        IFC_RETURN(RegisterShowOnDisabledOwner(pOwner));
+    }
+
     return S_OK;
 }
 
@@ -302,6 +312,13 @@ ToolTipService::UnregisterToolTip(
                                                                              KnownPropertyIndex::ToolTipService_ToolTipObject;
     IFC_RETURN(spOwnerConcrete->ClearValue(
         MetadataAPI::GetDependencyPropertyByIndex(toolTipPropertyIndex)));
+
+    ctl::ComPtr<IToolTip> remainingToolTip;
+    ToolTipService::GetActualToolTipObjectStatic(pOwner, &remainingToolTip);
+    if (!remainingToolTip)
+    {
+        IFC_RETURN(UnregisterShowOnDisabledOwner(pOwner));
+    }
 
     return S_OK;
 }
@@ -433,10 +450,8 @@ ToolTipService::OpenAutomaticToolTip(
 {
     HRESULT hr = S_OK;
     ctl::ComPtr<IToolTip> spToolTipObject;
-    ctl::ComPtr<wf::IEventHandler<IInspectable*>> spCloseTimerTickEventHandler;
+    ctl::ComPtr<xaml::IDependencyObject> spOwner;
     ToolTipServiceMetadata* pToolTipServiceMetadataNoRef = NULL;
-    ULONG showDurationSeconds = 0;
-    wf::TimeSpan showDurationTimeSpan = {};
 
     IFC(DXamlCore::GetCurrent()->GetToolTipServiceMetadata(pToolTipServiceMetadataNoRef));
 
@@ -453,18 +468,6 @@ ToolTipService::OpenAutomaticToolTip(
         goto Cleanup;
     }
 
-    if (!::SystemParametersInfo(SPI_GETMESSAGEDURATION, 0, &showDurationSeconds, 0))
-    {
-#ifdef DBG
-        Trace(L"Failed to fetch SPI_GETMESSAGEDURATION. Falling back to DEFAULT_SHOW_DURATION_SECONDS.");
-        WCHAR szTrace[32];
-        IFCEXPECT(swprintf_s(szTrace, 32, L"Last Error: 0x%08X", HRESULT_FROM_WIN32(GetLastError())));
-        Trace(szTrace);
-#endif
-        showDurationSeconds = DEFAULT_SHOW_DURATION_SECONDS;
-    }
-    showDurationTimeSpan.Duration = (showDurationSeconds * 1000) * TICKS_PER_MILLISECOND;
-
     {
         CStaticLock lock;
 
@@ -480,7 +483,26 @@ ToolTipService::OpenAutomaticToolTip(
             goto Cleanup;
         }
 
-        ToolTipService::GetActualToolTipObjectStatic(pToolTipServiceMetadataNoRef->m_tpOwner.Get(), &spToolTipObject);
+        spOwner = pToolTipServiceMetadataNoRef->m_tpOwner.Get();
+
+        bool isToolTipEnabled = true;
+        IFC(IsToolTipEnabled(spOwner.Get(), &isToolTipEnabled));
+        if (!isToolTipEnabled)
+        {
+            goto Cleanup;
+        }
+
+        if (pToolTipServiceMetadataNoRef->m_isCurrentOwnerDisabled)
+        {
+            BOOLEAN showOnDisabled = FALSE;
+            IFC(ToolTipServiceFactory::GetShowOnDisabledStatic(spOwner.Get(), &showOnDisabled));
+            if (!showOnDisabled)
+            {
+                goto Cleanup;
+            }
+        }
+
+        ToolTipService::GetActualToolTipObjectStatic(spOwner.Get(), &spToolTipObject);
         ASSERT(spToolTipObject.Get(), L"ToolTip must have been registered");
         IFCPTR(spToolTipObject);
 
@@ -493,6 +515,36 @@ ToolTipService::OpenAutomaticToolTip(
     }
 
     IFC(StartSafeZoneCheckTimer(pToolTipServiceMetadataNoRef));
+
+    if (spOwner && IsAttachedPropertySet(spOwner.Get(), KnownPropertyIndex::ToolTipService_ShowDuration))
+    {
+        INT32 showDurationMs = INT_MAX;
+        IFC(ToolTipServiceFactory::GetShowDurationStatic(spOwner.Get(), &showDurationMs));
+        if (showDurationMs < INT_MAX)
+        {
+            if (pToolTipServiceMetadataNoRef->m_tpCloseTimer.Get() == nullptr)
+            {
+                ctl::ComPtr<DispatcherTimer> spNewCloseTimer;
+                ctl::ComPtr<wf::IEventHandler<IInspectable*>> spCloseTimerTickEventHandler;
+                EventRegistrationToken closeTimerTickToken;
+
+                IFC(ctl::make<DispatcherTimer>(&spNewCloseTimer));
+                pToolTipServiceMetadataNoRef->SetCloseTimer(spNewCloseTimer.Get());
+
+                spCloseTimerTickEventHandler.Attach(
+                    new StaticMemberEventHandler<
+                        wf::IEventHandler<IInspectable*>,
+                        IInspectable,
+                        IInspectable>(&ToolTipService::CloseAutomaticToolTip));
+                IFC(pToolTipServiceMetadataNoRef->m_tpCloseTimer->add_Tick(spCloseTimerTickEventHandler.Get(), &closeTimerTickToken));
+            }
+
+            wf::TimeSpan showDurationTimeSpan = {};
+            showDurationTimeSpan.Duration = static_cast<INT64>(showDurationMs) * TICKS_PER_MILLISECOND;
+            IFC(pToolTipServiceMetadataNoRef->m_tpCloseTimer->put_Interval(showDurationTimeSpan));
+            IFC(pToolTipServiceMetadataNoRef->m_tpCloseTimer->Start());
+        }
+    }
 
 Cleanup:
     RRETURN(hr);
@@ -522,10 +574,24 @@ ToolTipService::CloseAutomaticToolTip(
     if (pToolTipServiceMetadataNoRef->m_tpCurrentToolTip)
     {
         ASSERT(pToolTipServiceMetadataNoRef->m_tpCurrentPopup != nullptr);
+
+        s_lastBetweenShowDelayMs = BETWEEN_SHOW_DELAY_MS;
+        if (pToolTipServiceMetadataNoRef->m_tpOwner &&
+            IsAttachedPropertySet(pToolTipServiceMetadataNoRef->m_tpOwner.Get(), KnownPropertyIndex::ToolTipService_BetweenShowDelay))
+        {
+            INT32 betweenShowDelayMs = BETWEEN_SHOW_DELAY_MS;
+            if (SUCCEEDED(ToolTipServiceFactory::GetBetweenShowDelayStatic(pToolTipServiceMetadataNoRef->m_tpOwner.Get(), &betweenShowDelayMs)))
+            {
+                s_lastBetweenShowDelayMs = betweenShowDelayMs;
+            }
+        }
+
         pToolTipServiceMetadataNoRef->m_tpCurrentToolTip->put_IsOpen(FALSE);
 
-        s_lastToolTipOpenedTime = GetTickCount();
+        s_lastToolTipClosedTime = GetTickCount64();
     }
+
+    pToolTipServiceMetadataNoRef->m_isCurrentOwnerDisabled = false;
 
     if (pToolTipServiceMetadataNoRef->m_lastToolTipOwnerInSafeZone)
     {
@@ -590,13 +656,24 @@ HRESULT
 ToolTipService::OnOwnerEnterInternal(
     _In_ IInspectable* pSender,
     _In_ IInspectable* pSource,
-    _In_ AutomaticToolTipInputMode mode)
+    _In_ AutomaticToolTipInputMode mode,
+    _In_ bool isDisabledOwner)
 {
     ToolTipServiceMetadata* pToolTipServiceMetadataNoRef = nullptr;
 
     EventRegistrationToken openTimerTickToken;
     wf::TimeSpan initialShowDelayTimeSpan = {};
     bool isSenderLastEnterSource = false;
+
+    ctl::ComPtr<xaml::IDependencyObject> spSenderAsDO;
+    IFC_RETURN(ctl::do_query_interface(spSenderAsDO, pSender));
+
+    bool isToolTipEnabled = true;
+    IFC_RETURN(IsToolTipEnabled(spSenderAsDO.Get(), &isToolTipEnabled));
+    if (!isToolTipEnabled)
+    {
+        return S_OK;
+    }
 
     IFC_RETURN(DXamlCore::GetCurrent()->GetToolTipServiceMetadata(pToolTipServiceMetadataNoRef));
 
@@ -612,10 +689,8 @@ ToolTipService::OnOwnerEnterInternal(
     if (pToolTipServiceMetadataNoRef->m_tpCurrentToolTip.Get() != nullptr)
     {
         ctl::ComPtr<IToolTip> spToolTipObject;
-        ctl::ComPtr<xaml::IDependencyObject> spSenderAsIDO;
 
-        IFC_RETURN(ctl::do_query_interface(spSenderAsIDO, pSender));
-        ToolTipService::GetActualToolTipObjectStatic(spSenderAsIDO.Get(), &spToolTipObject);
+        ToolTipService::GetActualToolTipObjectStatic(spSenderAsDO.Get(), &spToolTipObject);
 
         if (spToolTipObject.Get() != pToolTipServiceMetadataNoRef->m_tpCurrentToolTip.Get())
         {
@@ -631,15 +706,14 @@ ToolTipService::OnOwnerEnterInternal(
 
     {
         CStaticLock lock;
-        ctl::ComPtr<xaml::IDependencyObject> spSenderAsDO;
         ctl::ComPtr<xaml::IFrameworkElement> spContainer;
 
-        IFC_RETURN(ctl::do_query_interface(spSenderAsDO, pSender));
         IFC_RETURN(GetContainerFromOwner(spSenderAsDO.Get(), &spContainer));
 
         pToolTipServiceMetadataNoRef->SetOwner(spSenderAsDO.Get());
         pToolTipServiceMetadataNoRef->SetContainer(spContainer.Get());
         pToolTipServiceMetadataNoRef->SetLastEnterSource(pSource);
+        pToolTipServiceMetadataNoRef->m_isCurrentOwnerDisabled = isDisabledOwner;
     }
 
     ASSERT(pToolTipServiceMetadataNoRef->m_tpCurrentToolTip.Get() == nullptr);
@@ -663,8 +737,12 @@ ToolTipService::OnOwnerEnterInternal(
 
     s_lastEnterInputMode = mode;
 
-    BOOLEAN useReshowTimer = GetTickCount() - s_lastToolTipOpenedTime < BETWEEN_SHOW_DELAY_MS;
-    IFC_RETURN(GetInitialShowDelay(mode, useReshowTimer, &initialShowDelayTimeSpan));
+    const ULONGLONG now = GetTickCount64();
+    const BOOLEAN useReshowTimer =
+        (s_lastToolTipClosedTime != 0) &&
+        (s_lastBetweenShowDelayMs > 0) &&
+        ((now - s_lastToolTipClosedTime) < static_cast<ULONGLONG>(s_lastBetweenShowDelayMs));
+    IFC_RETURN(GetInitialShowDelay(spSenderAsDO.Get(), mode, useReshowTimer, &initialShowDelayTimeSpan));
     IFC_RETURN(pToolTipServiceMetadataNoRef->m_tpOpenTimer->put_Interval(initialShowDelayTimeSpan));
     IFC_RETURN(pToolTipServiceMetadataNoRef->m_tpOpenTimer->Start());
 
@@ -742,6 +820,7 @@ ToolTipService::CancelAutomaticToolTip()
         }
         pToolTipServiceMetadataNoRef->m_tpContainer.Clear();
         pToolTipServiceMetadataNoRef->m_tpLastEnterSource.Clear();
+        pToolTipServiceMetadataNoRef->m_isCurrentOwnerDisabled = false;
     }
 
 Cleanup:
@@ -1421,6 +1500,14 @@ ToolTipService::OnOwnerPointerEntered(
     BOOLEAN isAlreadyOpen = FALSE;
 
     IFC(ctl::do_query_interface(spSenderAsDO, pSender));
+
+    bool isToolTipEnabled = true;
+    IFC(IsToolTipEnabled(spSenderAsDO.Get(), &isToolTipEnabled));
+    if (!isToolTipEnabled)
+    {
+        goto Cleanup;
+    }
+
     ToolTipService::GetActualToolTipObjectStatic(spSenderAsDO.Get(), &spToolTipObject);
     IFCEXPECT(spToolTipObject);
     IFC(spToolTipObject->get_IsOpen(&isAlreadyOpen));
@@ -1687,6 +1774,411 @@ _Check_return_ HRESULT ToolTipService::OnToolTipChanged(
     return S_OK;
 }
 
+bool ToolTipService::IsAttachedPropertySet(
+    _In_opt_ xaml::IDependencyObject* pOwner,
+    _In_ KnownPropertyIndex propertyIndex)
+{
+    if (!pOwner)
+    {
+        return false;
+    }
+
+    CDependencyObject* coreOwner = static_cast<DependencyObject*>(pOwner)->GetHandle();
+    if (!coreOwner)
+    {
+        return false;
+    }
+
+    const CDependencyProperty* dp = MetadataAPI::GetDependencyPropertyByIndex(propertyIndex);
+    return coreOwner->GetBaseValueSource(dp) != BaseValueSourceDefault;
+}
+
+_Check_return_ HRESULT ToolTipService::IsToolTipEnabled(
+    _In_opt_ xaml::IDependencyObject* pOwner,
+    _Out_ bool* pIsEnabled)
+{
+    *pIsEnabled = true;
+
+    if (pOwner)
+    {
+        BOOLEAN isEnabled = TRUE;
+        IFC_RETURN(ToolTipServiceFactory::GetIsEnabledStatic(pOwner, &isEnabled));
+        *pIsEnabled = !!isEnabled;
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ToolTipService::OnIsEnabledChanged(
+    _In_ xaml::IDependencyObject* pSender,
+    _In_ const PropertyChangedParams& /*args*/)
+{
+    bool isEnabled = true;
+    IFC_RETURN(IsToolTipEnabled(pSender, &isEnabled));
+
+    if (!isEnabled)
+    {
+        IFC_RETURN(OnOwnerLeaveInternal(pSender));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ToolTipService::OnShowOnDisabledChanged(
+    _In_ xaml::IDependencyObject* pSender,
+    _In_ const PropertyChangedParams& /*args*/)
+{
+    BOOLEAN showOnDisabled = FALSE;
+    IFC_RETURN(ToolTipServiceFactory::GetShowOnDisabledStatic(pSender, &showOnDisabled));
+
+    if (showOnDisabled)
+    {
+        IFC_RETURN(RegisterShowOnDisabledOwner(pSender));
+    }
+    else
+    {
+        IFC_RETURN(UnregisterShowOnDisabledOwner(pSender));
+
+        ToolTipServiceMetadata* pToolTipServiceMetadataNoRef = nullptr;
+        IFC_RETURN(DXamlCore::GetCurrent()->GetToolTipServiceMetadata(pToolTipServiceMetadataNoRef));
+
+        bool isCurrentOwner = false;
+        if (pToolTipServiceMetadataNoRef->m_tpOwner)
+        {
+            IFC_RETURN(ctl::are_equal(pSender, pToolTipServiceMetadataNoRef->m_tpOwner.Get(), &isCurrentOwner));
+        }
+
+        if (isCurrentOwner && pToolTipServiceMetadataNoRef->m_isCurrentOwnerDisabled)
+        {
+            IFC_RETURN(OnOwnerLeaveInternal(pSender));
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ToolTipService::RegisterShowOnDisabledOwner(
+    _In_ xaml::IDependencyObject* pOwner)
+{
+    ToolTipServiceMetadata* pToolTipServiceMetadataNoRef = nullptr;
+    IFC_RETURN(DXamlCore::GetCurrent()->GetToolTipServiceMetadata(pToolTipServiceMetadataNoRef));
+
+    bool alreadyTracked = false;
+    auto& owners = pToolTipServiceMetadataNoRef->m_showOnDisabledOwners;
+    for (auto it = owners.begin(); it != owners.end(); )
+    {
+        ctl::ComPtr<xaml::IDependencyObject> existingOwner;
+        IFC_RETURN(it->As(&existingOwner));
+        if (!existingOwner)
+        {
+            it = owners.erase(it);
+            continue;
+        }
+
+        bool areEqual = false;
+        IFC_RETURN(ctl::are_equal(pOwner, existingOwner.Get(), &areEqual));
+        if (areEqual)
+        {
+            alreadyTracked = true;
+            break;
+        }
+        ++it;
+    }
+
+    if (!alreadyTracked)
+    {
+        ctl::WeakRefPtr wrOwner;
+        IFC_RETURN(ctl::AsWeak(pOwner, &wrOwner));
+        owners.push_back(wrOwner);
+
+        ctl::ComPtr<xaml::IFrameworkElement> ownerAsFE;
+        if (SUCCEEDED(ctl::do_query_interface(ownerAsFE, pOwner)))
+        {
+            EventRegistrationToken loadedToken;
+            IFC_RETURN(ownerAsFE->add_Loaded(
+                wrl::Callback<xaml::IRoutedEventHandler>(
+                    [wrOwner](IInspectable* /*sender*/, xaml::IRoutedEventArgs* /*args*/) mutable -> HRESULT
+                    {
+                        ctl::ComPtr<xaml::IDependencyObject> owner;
+                        IFC_RETURN(wrOwner.As(&owner));
+                        if (owner)
+                        {
+                            BOOLEAN showOnDisabled = FALSE;
+                            IFC_RETURN(ToolTipServiceFactory::GetShowOnDisabledStatic(owner.Get(), &showOnDisabled));
+                            if (showOnDisabled)
+                            {
+                                IFC_RETURN(ToolTipService::EnsureShowOnDisabledRootHandler(owner.Get()));
+                            }
+                        }
+                        return S_OK;
+                    }).Get(),
+                &loadedToken));
+        }
+    }
+
+    IFC_RETURN(EnsureShowOnDisabledRootHandler(pOwner));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ToolTipService::UnregisterShowOnDisabledOwner(
+    _In_ xaml::IDependencyObject* pOwner)
+{
+    ToolTipServiceMetadata* pToolTipServiceMetadataNoRef = nullptr;
+    IFC_RETURN(DXamlCore::GetCurrent()->GetToolTipServiceMetadata(pToolTipServiceMetadataNoRef, false /*createIfNeeded*/));
+    if (!pToolTipServiceMetadataNoRef)
+    {
+        return S_OK;
+    }
+
+    auto& owners = pToolTipServiceMetadataNoRef->m_showOnDisabledOwners;
+    for (auto it = owners.begin(); it != owners.end(); )
+    {
+        ctl::ComPtr<xaml::IDependencyObject> existingOwner;
+        IFC_RETURN(it->As(&existingOwner));
+        if (!existingOwner)
+        {
+            it = owners.erase(it);
+            continue;
+        }
+
+        bool areEqual = false;
+        IFC_RETURN(ctl::are_equal(pOwner, existingOwner.Get(), &areEqual));
+        if (areEqual)
+        {
+            it = owners.erase(it);
+            break;
+        }
+        ++it;
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ToolTipService::EnsureShowOnDisabledRootHandler(
+    _In_ xaml::IDependencyObject* pOwner)
+{
+    CDependencyObject* coreOwner = static_cast<DependencyObject*>(pOwner)->GetHandle();
+    if (!coreOwner)
+    {
+        return S_OK;
+    }
+
+    VisualTree* visualTree = VisualTree::GetForElementNoRef(coreOwner);
+    if (!visualTree)
+    {
+        return S_OK;
+    }
+
+    CUIElement* coreRootElement = visualTree->GetRootElementNoRef();
+    if (!coreRootElement)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<DependencyObject> rootPeer;
+    IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(coreRootElement, &rootPeer));
+    ctl::ComPtr<UIElement> rootUIElement = rootPeer.AsOrNull<UIElement>();
+    if (!rootUIElement)
+    {
+        return S_OK;
+    }
+
+    ToolTipServiceMetadata* pToolTipServiceMetadataNoRef = nullptr;
+    IFC_RETURN(DXamlCore::GetCurrent()->GetToolTipServiceMetadata(pToolTipServiceMetadataNoRef));
+
+    auto& roots = pToolTipServiceMetadataNoRef->m_showOnDisabledRoots;
+    for (auto it = roots.begin(); it != roots.end(); )
+    {
+        ctl::ComPtr<xaml::IUIElement> existingRoot;
+        IFC_RETURN(it->As(&existingRoot));
+        if (!existingRoot)
+        {
+            it = roots.erase(it);
+            continue;
+        }
+
+        bool areEqual = false;
+        IFC_RETURN(ctl::are_equal(static_cast<xaml::IUIElement*>(rootUIElement.Get()), existingRoot.Get(), &areEqual));
+        if (areEqual)
+        {
+            return S_OK;
+        }
+        ++it;
+    }
+
+    ctl::ComPtr<IPointerEventHandler> spRootPointerMovedHandler;
+    spRootPointerMovedHandler.Attach(
+        new StaticMemberEventHandler<
+            IPointerEventHandler,
+            IInspectable,
+            IPointerRoutedEventArgs>(&ToolTipService::OnRootPointerMovedForShowOnDisabled));
+
+    UIElement::PointerMovedEventSourceType* pointerMovedEventSource = nullptr;
+    IFC_RETURN(rootUIElement->GetPointerMovedEventSourceNoRef(&pointerMovedEventSource));
+    IFC_RETURN(pointerMovedEventSource->AddHandler(spRootPointerMovedHandler.Get(), TRUE /* handledEventsToo */));
+
+    ctl::WeakRefPtr wrRoot;
+    IFC_RETURN(ctl::AsWeak(static_cast<xaml::IUIElement*>(rootUIElement.Get()), &wrRoot));
+    roots.push_back(wrRoot);
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ToolTipService::OnRootPointerMovedForShowOnDisabled(
+    _In_ IInspectable* pSender,
+    _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
+{
+    ToolTipServiceMetadata* pToolTipServiceMetadataNoRef = nullptr;
+    IFC_RETURN(DXamlCore::GetCurrent()->GetToolTipServiceMetadata(pToolTipServiceMetadataNoRef));
+
+    // Fast path: if no live owners have ShowOnDisabled == true, skip disabled hit-testing completely.
+    auto& owners = pToolTipServiceMetadataNoRef->m_showOnDisabledOwners;
+    for (auto it = owners.begin(); it != owners.end(); )
+    {
+        ctl::ComPtr<xaml::IDependencyObject> existingOwner;
+        IFC_RETURN(it->As(&existingOwner));
+        if (!existingOwner)
+        {
+            it = owners.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+
+    if (owners.empty())
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<xaml::IUIElement> rootElement;
+    if (FAILED(ctl::do_query_interface(rootElement, pSender)) || !rootElement)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<ixp::IPointerPoint> spPointerPoint;
+    wf::Point position = {};
+    IFC_RETURN(pArgs->GetCurrentPoint(nullptr, &spPointerPoint));
+    IFCPTR_RETURN(spPointerPoint);
+    IFC_RETURN(spPointerPoint->get_Position(&position));
+
+    ctl::ComPtr<wfc::IIterable<xaml::UIElement*>> elementsAtPosition;
+    IFC_RETURN(VisualTreeHelper::FindElementsInHostCoordinatesPointStatic(
+        position,
+        rootElement.Get(),
+        TRUE /* canHitDisabledElements */,
+        FALSE /* canHitInvisibleElements */,
+        &elementsAtPosition));
+
+    ctl::ComPtr<wfc::IIterator<xaml::UIElement*>> iterator;
+    IFC_RETURN(elementsAtPosition->First(&iterator));
+
+    BOOLEAN hasCurrent = FALSE;
+    IFC_RETURN(iterator->get_HasCurrent(&hasCurrent));
+
+    ctl::ComPtr<xaml::IDependencyObject> disabledTarget;
+    bool pointerOverCurrentToolTip = false;
+    ctl::ComPtr<xaml::IUIElement> currentToolTipAsUIE;
+    if (pToolTipServiceMetadataNoRef->m_tpCurrentToolTip)
+    {
+        IGNOREHR(pToolTipServiceMetadataNoRef->m_tpCurrentToolTip.As(&currentToolTipAsUIE));
+    }
+
+    while (hasCurrent)
+    {
+        ctl::ComPtr<xaml::IUIElement> elementAtPosition;
+        IFC_RETURN(iterator->get_Current(&elementAtPosition));
+
+        if (elementAtPosition)
+        {
+            if (currentToolTipAsUIE && ctl::are_equal(elementAtPosition.Get(), currentToolTipAsUIE.Get()))
+            {
+                pointerOverCurrentToolTip = true;
+                break;
+            }
+
+            ctl::ComPtr<xaml::IDependencyObject> elementAsDO;
+            if (SUCCEEDED(elementAtPosition.As(&elementAsDO)) && elementAsDO)
+            {
+                ctl::ComPtr<IToolTip> spToolTip;
+                ToolTipService::GetActualToolTipObjectStatic(elementAsDO.Get(), &spToolTip);
+
+                if (spToolTip)
+                {
+                    CUIElement* coreElement = static_cast<CUIElement*>(elementAsDO.Cast<DependencyObject>()->GetHandle());
+                    if (coreElement && coreElement->IsEnabled())
+                    {
+                        // Enabled tooltip owner in front: let normal pointer events handle it.
+                        break;
+                    }
+
+                    BOOLEAN showOnDisabled = FALSE;
+                    IFC_RETURN(ToolTipServiceFactory::GetShowOnDisabledStatic(elementAsDO.Get(), &showOnDisabled));
+
+                    bool isToolTipEnabled = true;
+                    IFC_RETURN(IsToolTipEnabled(elementAsDO.Get(), &isToolTipEnabled));
+
+                    if (showOnDisabled && isToolTipEnabled)
+                    {
+                        disabledTarget = elementAsDO;
+                        break;
+                    }
+                }
+            }
+        }
+
+        IFC_RETURN(iterator->MoveNext(&hasCurrent));
+    }
+
+    if (pointerOverCurrentToolTip)
+    {
+        return S_OK;
+    }
+
+    if (disabledTarget)
+    {
+        bool isAlreadyOwner = false;
+        if (pToolTipServiceMetadataNoRef->m_tpOwner)
+        {
+            IFC_RETURN(ctl::are_equal(disabledTarget.Get(), pToolTipServiceMetadataNoRef->m_tpOwner.Get(), &isAlreadyOwner));
+        }
+
+        if (!isAlreadyOwner)
+        {
+            mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Mouse;
+            IFC_RETURN(spPointerPoint->get_PointerDeviceType(&pointerDeviceType));
+            const AutomaticToolTipInputMode inputMode =
+                (pointerDeviceType == mui::PointerDeviceType_Touch)
+                    ? AutomaticToolTipInputMode::Touch
+                    : AutomaticToolTipInputMode::Mouse;
+
+            s_lastPointerEnteredPoint = position;
+            IFC_RETURN(OnOwnerEnterInternal(
+                disabledTarget.Get(),
+                disabledTarget.Get(),
+                inputMode,
+                true /* isDisabledOwner */));
+        }
+    }
+    else if (pToolTipServiceMetadataNoRef->m_isCurrentOwnerDisabled && pToolTipServiceMetadataNoRef->m_tpOwner)
+    {
+        if (!pToolTipServiceMetadataNoRef->m_tpCurrentToolTip)
+        {
+            IFC_RETURN(CancelAutomaticToolTip());
+        }
+        else if (currentToolTipAsUIE)
+        {
+            ctl::ComPtr<xaml::IDependencyObject> ownerDO(pToolTipServiceMetadataNoRef->m_tpOwner.Get());
+            IFC_RETURN(HandleToolTipSafeZone(position, currentToolTipAsUIE, ownerDO));
+        }
+    }
+
+    return S_OK;
+}
+
 // Used to handle GotFocus on a ToolTip's owner FrameworkElement.
 _Check_return_
 HRESULT
@@ -1699,6 +2191,14 @@ ToolTipService::OnOwnerGotFocus(
     BOOLEAN isAlreadyOpen = FALSE;
 
     IFC_RETURN(ctl::do_query_interface(spSenderAsDO, pSender));
+
+    bool isToolTipEnabled = true;
+    IFC_RETURN(IsToolTipEnabled(spSenderAsDO.Get(), &isToolTipEnabled));
+    if (!isToolTipEnabled)
+    {
+        return S_OK;
+    }
+
     ToolTipService::GetActualToolTipObjectStatic(spSenderAsDO.Get(), &spToolTipObject);
     IFCEXPECT_RETURN(spToolTipObject);
     IFC_RETURN(spToolTipObject->get_IsOpen(&isAlreadyOpen));
@@ -1800,6 +2300,7 @@ ToolTipService::OnOwnerLostFocusFromCore(
 //  where x = SPI_GETMOUSEHOVERTIME (400 ms by default)
 _Check_return_ HRESULT
 ToolTipService::GetInitialShowDelay(
+    _In_opt_ xaml::IDependencyObject* pOwner,
     _In_ AutomaticToolTipInputMode mode,
     _In_ BOOLEAN isReshow,
     _Out_ wf::TimeSpan* pDelay)
@@ -1810,6 +2311,23 @@ ToolTipService::GetInitialShowDelay(
     wf::TimeSpan initialShowDelayTimeSpan = {};
 
     IFCPTR(pDelay);
+
+    if (IsAttachedPropertySet(pOwner, KnownPropertyIndex::ToolTipService_InitialShowDelay))
+    {
+        if (isReshow)
+        {
+            initialShowDelayTimeSpan.Duration = 0;
+        }
+        else
+        {
+            INT32 initialShowDelayMs = 0;
+            IFC(ToolTipServiceFactory::GetInitialShowDelayStatic(pOwner, &initialShowDelayMs));
+            initialShowDelayTimeSpan.Duration = static_cast<INT64>(initialShowDelayMs) * TICKS_PER_MILLISECOND;
+        }
+
+        *pDelay = initialShowDelayTimeSpan;
+        goto Cleanup;
+    }
 
     if (!::SystemParametersInfo(SPI_GETMOUSEHOVERTIME, 0, &ulSPIGetMouseHoverTimeMS, 0))
     {

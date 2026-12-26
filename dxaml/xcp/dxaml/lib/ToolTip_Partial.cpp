@@ -391,6 +391,11 @@ _Check_return_ HRESULT ToolTip::OnIsOpenChanged(
 
         if (m_bIsOpenAsAutomaticToolTip)
         {
+            if (pToolTipServiceMetadata->m_tpCloseTimer)
+            {
+                IFC(pToolTipServiceMetadata->m_tpCloseTimer->Stop());
+            }
+
             pToolTipServiceMetadata->m_tpCurrentToolTip.Clear();
             pToolTipServiceMetadata->m_tpCurrentPopup.Clear();
             if (pToolTipServiceMetadata->m_tpContainer)
