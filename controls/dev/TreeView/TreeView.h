@@ -41,6 +41,9 @@ public:
     void Expand(winrt::TreeViewNode const& value);
     void Collapse(winrt::TreeViewNode const& value);
     void SelectAll();
+    void DeselectAll();
+    void SelectItems(winrt::IIterable<winrt::IInspectable> const& items);
+    void DeselectItems(winrt::IIterable<winrt::IInspectable> const& items);
 
     void OnItemClick(const winrt::IInspectable& sender, const winrt::ItemClickEventArgs& args);
     void OnContainerContentChanging(const winrt::IInspectable& sender, const winrt::ContainerContentChangingEventArgs& args);
@@ -74,6 +77,9 @@ private:
     // SelectedNodes vector is initialized in OnApplyTemplate, if developers try to update SelectedNodes in page constructor they'll get an exception since the vector is not ready.
     // This pendingSelectedNodes is to temporarily hold the content before SelectedNodes is ready. It gets copied over and cleared in OnApplyTemplate.
     tracker_ref<winrt::IVector<winrt::TreeViewNode>> m_pendingSelectedNodes{ this };
+    tracker_ref<winrt::IVector<winrt::IInspectable>> m_pendingSelectedItems{ this };
+    tracker_ref<winrt::IVector<winrt::IInspectable>> m_pendingDeselectedItems{ this };
+    bool m_pendingSelectAll{ false };
 
     event_source<winrt::TypedEventHandler<winrt::ListViewBase, winrt::ContainerContentChangingEventArgs>> m_containerContentChangedSource{ this };
 

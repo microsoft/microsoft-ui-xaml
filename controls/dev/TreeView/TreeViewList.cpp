@@ -324,6 +324,7 @@ void TreeViewList::PrepareContainerForItemOverride(winrt::DependencyObject const
     winrt::TreeViewItem itemContainer = element.as<winrt::TreeViewItem>();
 
     const auto selectionState = itemNodeImplNoRef->SelectionState();
+    const bool wasItemSelected = IsMultiselect() && itemContainer.IsSelected();
     
 
     //Set the expanded property to match that of the Node, and enable Drop by default
@@ -366,6 +367,15 @@ void TreeViewList::PrepareContainerForItemOverride(winrt::DependencyObject const
     if (selectionState != itemNodeImplNoRef->SelectionState())
     {
         ListViewModel()->UpdateSelection(*itemNodeImplNoRef, selectionState);
+    }
+
+    if (IsMultiselect())
+    {
+        if ((wasItemSelected || itemContainer.IsSelected()) && itemNodeImplNoRef->SelectionState() == TreeNodeSelectionState::UnSelected)
+        {
+            ListViewModel()->UpdateSelection(*itemNodeImplNoRef, TreeNodeSelectionState::Selected);
+        }
+        winrt::get_self<TreeViewItem>(itemContainer)->UpdateSelectionVisual(itemNodeImplNoRef->SelectionState());
     }
 }
 

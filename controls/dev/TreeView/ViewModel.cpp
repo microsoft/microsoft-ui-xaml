@@ -530,10 +530,175 @@ void ViewModel::NodeCollapsed(const winrt::event_token token)
 
 void ViewModel::SelectAll()
 {
+    const auto treeView = m_TreeView.get();
+    if (treeView && treeView.SelectionMode() != winrt::TreeViewSelectionMode::Multiple)
+    {
+        return;
+    }
+
+    if (const auto originNode = m_originNode.get())
+    {
+        auto trackSelection = gsl::finally([this]() { EndSelectionChanges(); });
+        BeginSelectionChanges();
+
+        for (auto const& childNode : originNode.Children())
+        {
+            UpdateSelection(childNode, TreeNodeSelectionState::Selected);
+            NotifyContainerOfSelectionChange(childNode, TreeNodeSelectionState::Selected);
+        }
+    }
+}
+
+void ViewModel::DeselectAll()
+{
+    if (IsInSingleSelectionMode())
+    {
+        if (const auto listControl = m_TreeViewList.get())
+        {
+            if (listControl.SelectedIndex() != -1)
+            {
+                listControl.SelectedIndex(-1);
+            }
+        }
+        auto selectedNodes = GetSelectedNodes();
+        if (selectedNodes.Size() > 0)
+        {
+            selectedNodes.Clear();
+        }
+        auto selectedItems = GetSelectedItems();
+        if (selectedItems.Size() > 0)
+        {
+            selectedItems.Clear();
+        }
+        return;
+    }
+
     auto trackSelection = gsl::finally([this]() { EndSelectionChanges(); });
     BeginSelectionChanges();
 
-    UpdateSelection(m_originNode.get(), TreeNodeSelectionState::Selected);
+    auto selectedNodes = GetSelectedNodes();
+    if (selectedNodes.Size() > 0)
+    {
+        selectedNodes.Clear();
+    }
+    auto selectedItems = GetSelectedItems();
+    if (selectedItems.Size() > 0)
+    {
+        selectedItems.Clear();
+    }
+}
+
+void ViewModel::SelectItems(winrt::IIterable<winrt::IInspectable> const& items)
+{
+    if (!items)
+    {
+        return;
+    }
+
+    const auto treeView = m_TreeView.get();
+    if (treeView && treeView.SelectionMode() == winrt::TreeViewSelectionMode::None)
+    {
+        return;
+    }
+
+    if (IsInSingleSelectionMode())
+    {
+        winrt::IInspectable lastItem{ nullptr };
+        for (auto const& item : items)
+        {
+            if (item)
+            {
+                lastItem = item;
+            }
+        }
+        if (lastItem)
+        {
+            SelectSingleItem(lastItem);
+        }
+        return;
+    }
+
+    auto trackSelection = gsl::finally([this]() { EndSelectionChanges(); });
+    BeginSelectionChanges();
+
+    auto selectedNodes = GetSelectedNodes();
+    for (auto const& item : items)
+    {
+        if (item)
+        {
+            winrt::TreeViewNode node = NodeFromItem(item);
+            if (!node && m_isContentMode)
+            {
+                node = item.try_as<winrt::TreeViewNode>();
+            }
+            if (node && !IsNodeSelected(node))
+            {
+                selectedNodes.Append(node);
+            }
+        }
+    }
+}
+
+void ViewModel::DeselectItems(winrt::IIterable<winrt::IInspectable> const& items)
+{
+    if (!items)
+    {
+        return;
+    }
+
+    if (IsInSingleSelectionMode())
+    {
+        auto selectedNodes = GetSelectedNodes();
+        auto selectedItems = GetSelectedItems();
+        for (auto const& item : items)
+        {
+            if (!item)
+            {
+                continue;
+            }
+            uint32_t idx = 0;
+            if (selectedItems.IndexOf(item, idx))
+            {
+                DeselectAll();
+                return;
+            }
+            if (auto const node = item.try_as<winrt::TreeViewNode>())
+            {
+                if (selectedNodes.IndexOf(node, idx))
+                {
+                    DeselectAll();
+                    return;
+                }
+            }
+        }
+        return;
+    }
+
+    auto trackSelection = gsl::finally([this]() { EndSelectionChanges(); });
+    BeginSelectionChanges();
+
+    auto selectedNodes = GetSelectedNodes();
+    auto selectedItems = GetSelectedItems();
+    for (auto const& item : items)
+    {
+        if (item)
+        {
+            winrt::TreeViewNode node = NodeFromItem(item);
+            if (!node && m_isContentMode)
+            {
+                node = item.try_as<winrt::TreeViewNode>();
+            }
+            uint32_t index = 0;
+            if (node && selectedNodes.IndexOf(node, index))
+            {
+                selectedNodes.RemoveAt(index);
+            }
+            else if (selectedItems.IndexOf(item, index))
+            {
+                selectedItems.RemoveAt(index);
+            }
+        }
+    }
 }
 
 void ViewModel::SelectSingleItem(winrt::IInspectable const& item)

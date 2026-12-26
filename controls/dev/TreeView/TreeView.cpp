@@ -23,6 +23,8 @@ TreeView::TreeView()
 
     m_rootNode.set(winrt::TreeViewNode());
     m_pendingSelectedNodes.set(winrt::make<Vector<winrt::TreeViewNode>>());
+    m_pendingSelectedItems.set(winrt::make<Vector<winrt::IInspectable>>());
+    m_pendingDeselectedItems.set(winrt::make<Vector<winrt::IInspectable>>());
 }
 
 winrt::IVector<winrt::TreeViewNode> TreeView::RootNodes()
@@ -120,7 +122,7 @@ winrt::IVector<winrt::IInspectable> TreeView::SelectedItems()
         }
     }
 
-    return nullptr;
+    return m_pendingSelectedItems.get();
 }
 
 void TreeView::UpdateSelection(winrt::TreeViewNode const& node, bool isSelected)
@@ -151,8 +153,151 @@ void TreeView::Collapse(winrt::TreeViewNode const& value)
 
 void TreeView::SelectAll()
 {
-    const auto vm = ListControl()->ListViewModel();
-    vm->SelectAll();
+    if (SelectionMode() != winrt::TreeViewSelectionMode::Multiple)
+    {
+        return;
+    }
+
+    if (const auto listControl = ListControl())
+    {
+        if (const auto vm = listControl->ListViewModel())
+        {
+            vm->SelectAll();
+            return;
+        }
+    }
+
+    m_pendingSelectAll = true;
+    if (m_pendingDeselectedItems)
+    {
+        m_pendingDeselectedItems.get().Clear();
+    }
+}
+
+void TreeView::DeselectAll()
+{
+    if (const auto listControl = ListControl())
+    {
+        if (const auto vm = listControl->ListViewModel())
+        {
+            vm->DeselectAll();
+            return;
+        }
+    }
+
+    m_pendingSelectAll = false;
+    if (m_pendingSelectedNodes)
+    {
+        m_pendingSelectedNodes.get().Clear();
+    }
+    if (m_pendingSelectedItems)
+    {
+        m_pendingSelectedItems.get().Clear();
+    }
+    if (m_pendingDeselectedItems)
+    {
+        m_pendingDeselectedItems.get().Clear();
+    }
+}
+
+void TreeView::SelectItems(winrt::IIterable<winrt::IInspectable> const& items)
+{
+    if (!items || SelectionMode() == winrt::TreeViewSelectionMode::None)
+    {
+        return;
+    }
+
+    if (const auto listControl = ListControl())
+    {
+        if (const auto vm = listControl->ListViewModel())
+        {
+            vm->SelectItems(items);
+            return;
+        }
+    }
+
+    if (SelectionMode() == winrt::TreeViewSelectionMode::Single)
+    {
+        winrt::IInspectable lastItem{ nullptr };
+        for (auto const& item : items)
+        {
+            if (item)
+            {
+                lastItem = item;
+            }
+        }
+        if (lastItem)
+        {
+            m_pendingSelectAll = false;
+            m_pendingSelectedNodes.get().Clear();
+            m_pendingSelectedItems.get().Clear();
+            m_pendingDeselectedItems.get().Clear();
+            m_pendingSelectedItems.get().Append(lastItem);
+        }
+    }
+    else
+    {
+        const auto pendingSelectedItems = m_pendingSelectedItems.get();
+        const auto pendingDeselectedItems = m_pendingDeselectedItems.get();
+        for (auto const& item : items)
+        {
+            if (item)
+            {
+                uint32_t index = 0;
+                if (pendingDeselectedItems.IndexOf(item, index))
+                {
+                    pendingDeselectedItems.RemoveAt(index);
+                }
+                if (!pendingSelectedItems.IndexOf(item, index))
+                {
+                    pendingSelectedItems.Append(item);
+                }
+            }
+        }
+    }
+}
+
+void TreeView::DeselectItems(winrt::IIterable<winrt::IInspectable> const& items)
+{
+    if (!items)
+    {
+        return;
+    }
+
+    if (const auto listControl = ListControl())
+    {
+        if (const auto vm = listControl->ListViewModel())
+        {
+            vm->DeselectItems(items);
+            return;
+        }
+    }
+
+    const auto pendingSelectedItems = m_pendingSelectedItems.get();
+    const auto pendingSelectedNodes = m_pendingSelectedNodes.get();
+    const auto pendingDeselectedItems = m_pendingDeselectedItems.get();
+    for (auto const& item : items)
+    {
+        if (item)
+        {
+            uint32_t index = 0;
+            if (pendingSelectedItems.IndexOf(item, index))
+            {
+                pendingSelectedItems.RemoveAt(index);
+            }
+            if (auto const node = item.try_as<winrt::TreeViewNode>())
+            {
+                if (pendingSelectedNodes.IndexOf(node, index))
+                {
+                    pendingSelectedNodes.RemoveAt(index);
+                }
+            }
+            if (m_pendingSelectAll && !pendingDeselectedItems.IndexOf(item, index))
+            {
+                pendingDeselectedItems.Append(item);
+            }
+        }
+    }
 }
 
 
@@ -586,6 +731,15 @@ void TreeView::OnApplyTemplate()
         m_dragItemsCompletedRevoker = listControl.DragItemsCompleted(winrt::auto_revoke, { this, &TreeView::OnListControlDragItemsCompleted });
         m_selectionChangedRevoker = listControl.SelectionChanged(winrt::auto_revoke, { this, &TreeView::OnListControlSelectionChanged });
 
+        if (m_pendingSelectAll)
+        {
+            m_pendingSelectAll = false;
+            if (selectionMode == winrt::TreeViewSelectionMode::Multiple)
+            {
+                viewModel->SelectAll();
+            }
+        }
+
         if (m_pendingSelectedNodes && m_pendingSelectedNodes.get().Size() > 0)
         {
             const auto selectedNodes = viewModel->GetSelectedNodes();
@@ -594,6 +748,30 @@ void TreeView::OnApplyTemplate()
                 selectedNodes.Append(node);
             }
             m_pendingSelectedNodes.get().Clear();
+        }
+
+        if (m_pendingSelectedItems && m_pendingSelectedItems.get().Size() > 0)
+        {
+            if (selectionMode == winrt::TreeViewSelectionMode::Single)
+            {
+                const auto lastItem = m_pendingSelectedItems.get().GetAt(m_pendingSelectedItems.get().Size() - 1);
+                viewModel->SelectSingleItem(lastItem);
+            }
+            else if (selectionMode == winrt::TreeViewSelectionMode::Multiple)
+            {
+                const auto selectedItems = viewModel->GetSelectedItems();
+                for (auto&& item : m_pendingSelectedItems.get())
+                {
+                    selectedItems.Append(item);
+                }
+            }
+            m_pendingSelectedItems.get().Clear();
+        }
+
+        if (m_pendingDeselectedItems && m_pendingDeselectedItems.get().Size() > 0)
+        {
+            viewModel->DeselectItems(m_pendingDeselectedItems.get());
+            m_pendingDeselectedItems.get().Clear();
         }
     }
 }

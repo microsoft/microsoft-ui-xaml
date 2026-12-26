@@ -54,9 +54,11 @@ void TreeViewItem::OnKeyDown(winrt::KeyRoutedEventArgs const& e)
         else if (key == winrt::VirtualKey::Space &&
                  treeView->ListControl()->IsMultiselect())
         {
-            const auto selectionBox = m_selectionBox.get();
-            const bool isSelected = CheckBoxSelectionState(selectionBox) == TreeNodeSelectionState::Selected;
-            selectionBox.IsChecked(!isSelected);
+            if (const auto selectionBox = m_selectionBox.get())
+            {
+                const bool isSelected = CheckBoxSelectionState(selectionBox) == TreeNodeSelectionState::Selected;
+                selectionBox.IsChecked(!isSelected);
+            }
             e.Handled(true);
         }
     }
@@ -276,17 +278,37 @@ void TreeViewItem::OnApplyTemplate()
         m_expandCollapseChevron.set(chevron);
     }
     const auto node = TreeNode();
-    if (node && IsInContentMode())
+    m_hasAppliedTemplate = true;
+    if (node)
     {
-        // Copy the row's IsExpanded (for example from a binding in the item template) to its node only when they
-        // differ, as OnPropertyChanged does. The copy runs later, so copying an equal value could only undo a change
-        // that the app makes to the node in between, such as expanding it in TreeView.Loaded.
-        const bool isExpanded = IsExpanded();
-        if (node.IsExpanded() != isExpanded)
+        if (IsInContentMode())
         {
-            UpdateNodeIsExpandedAsync(node, isExpanded);
+            // Copy the row's IsExpanded (for example from a binding in the item template) to its node only when they
+            // differ, as OnPropertyChanged does. The copy runs later, so copying an equal value could only undo a change
+            // that the app makes to the node in between, such as expanding it in TreeView.Loaded.
+            const bool isExpanded = IsExpanded();
+            if (node.IsExpanded() != isExpanded)
+            {
+                UpdateNodeIsExpandedAsync(node, isExpanded);
+            }
+            node.HasUnrealizedChildren(HasUnrealizedChildren());
         }
-        node.HasUnrealizedChildren(HasUnrealizedChildren());
+
+        if (const auto treeView = AncestorTreeView())
+        {
+            if (const auto listControl = treeView->ListControl())
+            {
+                if (listControl->IsMultiselect())
+                {
+                    const auto viewModel = listControl->ListViewModel();
+                    if (IsSelected() && !viewModel->IsNodeSelected(node))
+                    {
+                        UpdateSelection(true);
+                    }
+                    UpdateSelectionVisual(winrt::get_self<TreeViewNode>(node)->SelectionState());
+                }
+            }
+        }
     }
 
     __super::OnApplyTemplate();
@@ -437,6 +459,15 @@ void TreeViewItem::OnCheckToggle(winrt::IInspectable const& sender, winrt::Route
             const int index = listControl->IndexFromContainer(*this);
             listControl->ListViewModel()->SelectByIndex(index, selectionState);
             UpdateTreeViewItemVisualState(selectionState);
+
+            const bool isSelected = (selectionState == TreeNodeSelectionState::Selected);
+            if (IsSelected() != isSelected)
+            {
+                const bool wasUpdatingIsSelected = m_isUpdatingIsSelected;
+                m_isUpdatingIsSelected = true;
+                auto restoreIsSelected = gsl::finally([this, wasUpdatingIsSelected]() { m_isUpdatingIsSelected = wasUpdatingIsSelected; });
+                IsSelected(isSelected);
+            }
         }
         RaiseSelectionChangeEvents(selectionState == TreeNodeSelectionState::Selected);
     }
@@ -475,12 +506,29 @@ void TreeViewItem::UpdateSelectionVisual(TreeNodeSelectionState const& state)
         {
             if (listControl->IsMultiselect())
             {
+                // If template has not been applied yet and IsSelected was already set to true (for example via XAML
+                // or a binding in an ItemTemplate), preserve it by syncing to the node instead of resetting IsSelected.
+                if (!m_hasAppliedTemplate && state == TreeNodeSelectionState::UnSelected && IsSelected())
+                {
+                    UpdateSelection(true);
+                    return;
+                }
+
                 // When the node already has this selection state, the CheckBox's Checked or Unchecked event, raised
                 // while UpdateMultipleSelection sets it, doesn't select the row again.
                 const bool wasUpdatingSelectionBox = m_isUpdatingSelectionBox;
                 m_isUpdatingSelectionBox = true;
                 auto restore = gsl::finally([this, wasUpdatingSelectionBox]() { m_isUpdatingSelectionBox = wasUpdatingSelectionBox; });
                 UpdateMultipleSelection(state);
+
+                const bool isSelected = (state == TreeNodeSelectionState::Selected);
+                if (IsSelected() != isSelected)
+                {
+                    const bool wasUpdatingIsSelected = m_isUpdatingIsSelected;
+                    m_isUpdatingIsSelected = true;
+                    auto restoreIsSelected = gsl::finally([this, wasUpdatingIsSelected]() { m_isUpdatingIsSelected = wasUpdatingIsSelected; });
+                    IsSelected(isSelected);
+                }
             }
             else
             {
@@ -500,22 +548,28 @@ void TreeViewItem::UpdateSelectionVisual(TreeNodeSelectionState const& state)
 
 void TreeViewItem::OnIsSelectedChanged(const winrt::DependencyObject& /*sender*/, const winrt::DependencyProperty& args)
 {
-    UpdateSelection(unbox_value<bool>(GetValue(args)));
+    if (!m_isUpdatingIsSelected)
+    {
+        UpdateSelection(unbox_value<bool>(GetValue(args)));
+    }
 }
 
 void TreeViewItem::UpdateMultipleSelection(TreeNodeSelectionState const& state)
 {
-    switch(state)
+    if (const auto selectionBox = m_selectionBox.get())
     {
-    case TreeNodeSelectionState::Selected:
-        m_selectionBox.get().IsChecked(true);
-        break;
-    case TreeNodeSelectionState::PartialSelected:
-        m_selectionBox.get().IsChecked(nullptr);
-        break;
-    case TreeNodeSelectionState::UnSelected:
-        m_selectionBox.get().IsChecked(false);
-        break;
+        switch (state)
+        {
+        case TreeNodeSelectionState::Selected:
+            selectionBox.IsChecked(true);
+            break;
+        case TreeNodeSelectionState::PartialSelected:
+            selectionBox.IsChecked(nullptr);
+            break;
+        case TreeNodeSelectionState::UnSelected:
+            selectionBox.IsChecked(false);
+            break;
+        }
     }
     UpdateTreeViewItemVisualState(state);
 }
@@ -530,8 +584,11 @@ bool TreeViewItem::IsSelectedInternal()
         const auto listControl = treeView->ListControl();
         if (listControl && listControl->IsMultiselect())
         {
-            const TreeNodeSelectionState state = CheckBoxSelectionState(m_selectionBox.get());
-            isSelected = state == TreeNodeSelectionState::Selected;
+            if (const auto selectionBox = m_selectionBox.get())
+            {
+                const TreeNodeSelectionState state = CheckBoxSelectionState(selectionBox);
+                isSelected = state == TreeNodeSelectionState::Selected;
+            }
         }
     }
 
@@ -615,7 +672,8 @@ void TreeViewItem::HandleGamepadAInMultiselectMode(const winrt::TreeViewNode& no
 
 bool TreeViewItem::ToggleSelection()
 {
-    const auto currentState = CheckBoxSelectionState(m_selectionBox.get());
+    const auto selectionBox = m_selectionBox.get();
+    const auto currentState = selectionBox ? CheckBoxSelectionState(selectionBox) : (IsSelected() ? TreeNodeSelectionState::Selected : TreeNodeSelectionState::UnSelected);
     const auto newState = currentState == TreeNodeSelectionState::Selected ? TreeNodeSelectionState::UnSelected : TreeNodeSelectionState::Selected;
     UpdateMultipleSelection(newState);
     return newState == TreeNodeSelectionState::Selected;

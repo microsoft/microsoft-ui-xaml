@@ -48,6 +48,9 @@ public:
     winrt::event_token NodeCollapsed(const winrt::TypedEventHandler<winrt::TreeViewNode, winrt::IInspectable>& handler);
     void NodeCollapsed(const winrt::event_token token);
     void SelectAll();
+    void DeselectAll();
+    void SelectItems(winrt::IIterable<winrt::IInspectable> const& items);
+    void DeselectItems(winrt::IIterable<winrt::IInspectable> const& items);
     void SelectSingleItem(winrt::IInspectable const& item);
     void SelectNode(const winrt::TreeViewNode& node, bool isSelected);
     void SelectByIndex(int index, TreeNodeSelectionState const& state);
