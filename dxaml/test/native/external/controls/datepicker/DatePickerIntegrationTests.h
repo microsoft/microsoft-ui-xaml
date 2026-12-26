@@ -123,6 +123,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verify that the DatePicker's Automation Name is empty when no date is selected")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateAutomationNameDoesNotDuplicateParentLabel)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify the DatePicker peer stays in Control/Content views with accurate Name/IsEnabled and the inner FlyoutButton does not duplicate the parent label (GitHub issue #8296)")
+        END_TEST_METHOD()
+
     private:
         static Microsoft::UI::Xaml::Controls::DatePicker^ SetupDatePickerTest();
 
