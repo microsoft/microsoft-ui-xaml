@@ -80,12 +80,26 @@ TickBar::ArrangeOverride(
     if (spParentSlider)
     {
         ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spChildren;
+        std::vector<DOUBLE> validTicks;
+        bool hasTicksCollection = false;
 
-        // If tickFrequency <= 0, do nothing.
-        IFC(spParentSlider->get_TickFrequency(&tickFrequency));
-        if (DoubleUtil::LessThanOrClose(tickFrequency, 0))
+        IFC(spParentSlider.Cast<Slider>()->GetValidTicks(validTicks, &hasTicksCollection));
+
+        if (!hasTicksCollection)
         {
-            goto Cleanup;
+            // If tickFrequency <= 0, clear any stale tick marks and do nothing.
+            IFC(spParentSlider->get_TickFrequency(&tickFrequency));
+            if (DoubleUtil::LessThanOrClose(tickFrequency, 0))
+            {
+                IFC(get_ChildrenInternal(&spChildren));
+                IFC(spChildren->get_Size(&childrenSize));
+                while (childrenSize > 0)
+                {
+                    IFC(spChildren->RemoveAtEnd());
+                    --childrenSize;
+                }
+                goto Cleanup;
+            }
         }
 
         zoomScale = RootScale::GetRasterizationScaleForElement(GetHandle());
@@ -115,56 +129,69 @@ TickBar::ArrangeOverride(
         // Determine visualRange, the range in which we lay out the tick marks.  This distance
         // is equal to the track length of the Slider minus the Thumb length in the direction of orientation.
         IFC(spParentSlider.Cast<Slider>()->GetThumbLength(&thumbLength));
-        visualRange = finalLength - thumbLength;
+        visualRange = DoubleUtil::Max(0.0, finalLength - thumbLength);
 
         // Determine tickInterval, the amount of space that goes between visual tick marks.
         IFC(spParentSlider.Cast<Slider>()->get_Minimum(&min));
         IFC(spParentSlider.Cast<Slider>()->get_Maximum(&max));
 
-        // Determine the number of intervals between tick marks, and then the number of tick marks.
-        // There is one tick mark at the end of each full interval, and an additional tick mark at the start.
-        numIntervals = DoubleUtil::Max(1, (max - min)/tickFrequency);
-        tickMarkNumber = static_cast<UINT>(DoubleUtil::Floor(numIntervals));
+        DOUBLE logicalRange = max - min;
 
-        tickMarkInterval = DoubleUtil::Max(1, visualRange / numIntervals);
-
-#ifdef TICKBAR_DBG
-        swprintf_s(g_szTickBarDbg, g_szTickBarDbgLen,
-            L"finalLength=%.2f, thumbLength=%.2f", finalLength, thumbLength);
-        Trace(g_szTickBarDbg);
-        swprintf_s(g_szTickBarDbg, g_szTickBarDbgLen,
-            L"visualRange=%.2f, numIntervals=%.2f", visualRange, numIntervals);
-        Trace(g_szTickBarDbg);
-        swprintf_s(g_szTickBarDbg, g_szTickBarDbgLen,
-            L"tickMarkNumber=%d, tickMarkInterval=%.2f", tickMarkNumber, tickMarkInterval);
-        Trace(g_szTickBarDbg);
-#endif // TICKBAR_DBG
-
-        if (DoubleUtil::LessThan(tickMarkInterval, MIN_TICKMARK_GAP))
+        if (hasTicksCollection)
         {
-            // Windows has a requirement we must honor that visual tick marks are not closer than MIN_TICKMARK_GAP.
-            // If our calculated tickMarkInterval does not meet this requirement, we find the smallest multiple
-            // of tickMarkInterval > MIN_TICKMARK_GAP, and omit drawing tick marks whose values are not multiples
-            // of that multiple.
-            ratioOfLogicalToVisibleTickMarks = static_cast<UINT>(DoubleUtil::Ceil(MIN_TICKMARK_GAP / tickMarkInterval));
-            tickMarkInterval *= ratioOfLogicalToVisibleTickMarks;
-            tickMarkNumber /= ratioOfLogicalToVisibleTickMarks;
+            if (DoubleUtil::LessThanOrClose(logicalRange, 0.0))
+            {
+                validTicks.clear();
+            }
+            tickMarkNumber = static_cast<UINT>(validTicks.size());
+        }
+        else
+        {
+            // Determine the number of intervals between tick marks, and then the number of tick marks.
+            // There is one tick mark at the end of each full interval, and an additional tick mark at the start.
+            numIntervals = DoubleUtil::Max(1, logicalRange / tickFrequency);
+            tickMarkNumber = static_cast<UINT>(DoubleUtil::Floor(numIntervals));
+
+            tickMarkInterval = DoubleUtil::Max(1, visualRange / numIntervals);
 
 #ifdef TICKBAR_DBG
-            Trace(L"tickMarkInterval < MIN_TICKMARK_GAP... will use smallest multiple of tickMarkInterval that is > MIN_TICKMARK_GAP");
             swprintf_s(g_szTickBarDbg, g_szTickBarDbgLen,
-                L"ratioOfLogicalToVisibleTickMarks=%d", ratioOfLogicalToVisibleTickMarks);
+                L"finalLength=%.2f, thumbLength=%.2f", finalLength, thumbLength);
+            Trace(g_szTickBarDbg);
+            swprintf_s(g_szTickBarDbg, g_szTickBarDbgLen,
+                L"visualRange=%.2f, numIntervals=%.2f", visualRange, numIntervals);
             Trace(g_szTickBarDbg);
             swprintf_s(g_szTickBarDbg, g_szTickBarDbgLen,
                 L"tickMarkNumber=%d, tickMarkInterval=%.2f", tickMarkNumber, tickMarkInterval);
             Trace(g_szTickBarDbg);
 #endif // TICKBAR_DBG
-        }
 
-        // Draw the first tick mark. We need to account for this after doing the division by ratioOfLogicalToVisibleTickMarks,
-        // so that it's not lost in that division.
-        ++tickMarkNumber;
-        Trace(L"++tickMarkNumber, to draw the first tick mark");
+            if (DoubleUtil::LessThan(tickMarkInterval, MIN_TICKMARK_GAP))
+            {
+                // Windows has a requirement we must honor that visual tick marks are not closer than MIN_TICKMARK_GAP.
+                // If our calculated tickMarkInterval does not meet this requirement, we find the smallest multiple
+                // of tickMarkInterval > MIN_TICKMARK_GAP, and omit drawing tick marks whose values are not multiples
+                // of that multiple.
+                ratioOfLogicalToVisibleTickMarks = static_cast<UINT>(DoubleUtil::Ceil(MIN_TICKMARK_GAP / tickMarkInterval));
+                tickMarkInterval *= ratioOfLogicalToVisibleTickMarks;
+                tickMarkNumber /= ratioOfLogicalToVisibleTickMarks;
+
+#ifdef TICKBAR_DBG
+                Trace(L"tickMarkInterval < MIN_TICKMARK_GAP... will use smallest multiple of tickMarkInterval that is > MIN_TICKMARK_GAP");
+                swprintf_s(g_szTickBarDbg, g_szTickBarDbgLen,
+                    L"ratioOfLogicalToVisibleTickMarks=%d", ratioOfLogicalToVisibleTickMarks);
+                Trace(g_szTickBarDbg);
+                swprintf_s(g_szTickBarDbg, g_szTickBarDbgLen,
+                    L"tickMarkNumber=%d, tickMarkInterval=%.2f", tickMarkNumber, tickMarkInterval);
+                Trace(g_szTickBarDbg);
+#endif // TICKBAR_DBG
+            }
+
+            // Draw the first tick mark. We need to account for this after doing the division by ratioOfLogicalToVisibleTickMarks,
+            // so that it's not lost in that division.
+            ++tickMarkNumber;
+            Trace(L"++tickMarkNumber, to draw the first tick mark");
+        }
 
         // Create the tick marks in the Children collection.
         IFC(get_ChildrenInternal(&spChildren));
@@ -232,20 +259,30 @@ TickBar::ArrangeOverride(
 
             IFC(spChildren->GetAt(j, &spChild));
 
+            DOUBLE positionOffset = 0.0;
+            if (hasTicksCollection)
+            {
+                positionOffset = ((validTicks[j] - min) / logicalRange) * visualRange;
+            }
+            else
+            {
+                positionOffset = j * tickMarkInterval;
+            }
+
             DOUBLE tickOffset;
             if (bVerticalMode == bIsDirectionReversed)
             {
                 // For horizontal Slider or vertical Slider with IsDirectionReversed, thumb and tick marks
                 // start at the beginning of the track rect.
                 // Distribution is important because the final gap between ticks may be only a partial interval.
-                tickOffset = thumbOffset + j*tickMarkInterval;
+                tickOffset = thumbOffset + positionOffset;
             }
             else
             {
                 // For vertical Slider or horizontal Slider with IsDirectionReversed, thumb and tick marks
                 // start at the end of the track rect.
                 // Distribution is important because the final gap between ticks may be only a partial interval.
-                tickOffset = finalLength - (thumbOffset + singlePixelWidthScaled) - j*tickMarkInterval;
+                tickOffset = finalLength - (thumbOffset + singlePixelWidthScaled) - positionOffset;
             }
 
             if (bVerticalMode)

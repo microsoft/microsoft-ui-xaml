@@ -1634,4 +1634,431 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ControlHelper::EnsureFocused(button);
     }
 
+    namespace
+    {
+        std::vector<double> GetTickBarChildOffsets(xaml::FrameworkElement^ tickBar, bool vertical)
+        {
+            std::vector<double> offsets;
+            const int count = xaml_media::VisualTreeHelper::GetChildrenCount(tickBar);
+            offsets.reserve(count);
+            for (int i = 0; i < count; ++i)
+            {
+                auto child = safe_cast<xaml::UIElement^>(xaml_media::VisualTreeHelper::GetChild(tickBar, i));
+                auto transform = child->TransformToVisual(tickBar);
+                auto pt = transform->TransformPoint(wf::Point(0, 0));
+                offsets.push_back(vertical ? pt.Y : pt.X);
+            }
+            return offsets;
+        }
+    }
+
+    void SliderIntegrationTests::VerifyTicksPropertyRenderingAndXamlParsing()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Slider x:Name="slider" Width="300" Minimum="0" Maximum="10" TickPlacement="BottomRight" TickFrequency="5" Ticks="0, 2, 7, 10" />
+                    </StackPanel>)"));
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        unsigned int ticksCount = 0;
+        std::vector<double> offsets;
+        double tickBarWidth = 0;
+        double thumbWidth = 0;
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NOT_NULL(slider->Ticks);
+            ticksCount = slider->Ticks->Size;
+            auto tickBar = TreeHelper::GetVisualChildByName(slider, L"BottomTickBar");
+            auto thumb = TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb");
+            VERIFY_IS_NOT_NULL(tickBar);
+            VERIFY_IS_NOT_NULL(thumb);
+            tickBarWidth = tickBar->ActualWidth;
+            thumbWidth = thumb->ActualWidth;
+            offsets = GetTickBarChildOffsets(tickBar, false);
+        });
+
+        VERIFY_ARE_EQUAL(4u, ticksCount);
+        VERIFY_ARE_EQUAL(4u, static_cast<unsigned int>(offsets.size()));
+        const double visualRange = tickBarWidth - thumbWidth;
+        VERIFY_IS_GREATER_THAN(visualRange, 0.0);
+
+        const double expectedRatios[] = { 0.0, 0.2, 0.7, 1.0 };
+        const double baseOffset = offsets[0];
+        for (size_t i = 0; i < 4; ++i)
+        {
+            const double expected = baseOffset + expectedRatios[i] * visualRange;
+            VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(offsets[i] - expected), 2.0);
+        }
+
+        LOG_OUTPUT(L"Ticks renders even when TickFrequency is 0.");
+        RunOnUIThread([&]() { slider->TickFrequency = 0; });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto tickBar = TreeHelper::GetVisualChildByName(slider, L"BottomTickBar");
+            offsets = GetTickBarChildOffsets(tickBar, false);
+        });
+        VERIFY_ARE_EQUAL(4u, static_cast<unsigned int>(offsets.size()));
+
+        LOG_OUTPUT(L"Fallback to TickFrequency when Ticks is null or empty.");
+        RunOnUIThread([&]()
+        {
+            slider->TickFrequency = 5;
+            slider->Ticks = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto tickBar = TreeHelper::GetVisualChildByName(slider, L"BottomTickBar");
+            offsets = GetTickBarChildOffsets(tickBar, false);
+        });
+        VERIFY_ARE_EQUAL(3u, static_cast<unsigned int>(offsets.size()));
+
+        RunOnUIThread([&]()
+        {
+            slider->Ticks = ref new xaml_media::DoubleCollection();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto tickBar = TreeHelper::GetVisualChildByName(slider, L"BottomTickBar");
+            offsets = GetTickBarChildOffsets(tickBar, false);
+        });
+        VERIFY_ARE_EQUAL(3u, static_cast<unsigned int>(offsets.size()));
+    }
+
+    void SliderIntegrationTests::VerifyTicksPropertyDynamicCollectionChanges()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_media::DoubleCollection^ ticks = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            slider = ref new xaml_controls::Slider();
+            slider->Width = 300;
+            slider->Minimum = 0;
+            slider->Maximum = 10;
+            slider->TickPlacement = xaml_primitives::TickPlacement::BottomRight;
+            slider->TickFrequency = 5;
+
+            ticks = ref new xaml_media::DoubleCollection();
+            ticks->Append(0.0);
+            ticks->Append(5.0);
+            ticks->Append(10.0);
+            slider->Ticks = ticks;
+
+            auto rootPanel = ref new xaml_controls::StackPanel();
+            rootPanel->HorizontalAlignment = xaml::HorizontalAlignment::Center;
+            rootPanel->VerticalAlignment = xaml::VerticalAlignment::Center;
+            rootPanel->Children->Append(slider);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto readOffsets = [&]()
+        {
+            std::vector<double> result;
+            RunOnUIThread([&]()
+            {
+                auto tickBar = TreeHelper::GetVisualChildByName(slider, L"BottomTickBar");
+                result = GetTickBarChildOffsets(tickBar, false);
+            });
+            return result;
+        };
+
+        VERIFY_ARE_EQUAL(3u, static_cast<unsigned int>(readOffsets().size()));
+
+        LOG_OUTPUT(L"Append invalidates TickBar arrange.");
+        RunOnUIThread([&]() { ticks->Append(2.0); });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(4u, static_cast<unsigned int>(readOffsets().size()));
+
+        LOG_OUTPUT(L"InsertAt invalidates TickBar arrange.");
+        RunOnUIThread([&]() { ticks->InsertAt(1, 8.0); });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(5u, static_cast<unsigned int>(readOffsets().size()));
+
+        LOG_OUTPUT(L"RemoveAt invalidates TickBar arrange.");
+        RunOnUIThread([&]() { ticks->RemoveAt(0); });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(4u, static_cast<unsigned int>(readOffsets().size()));
+
+        LOG_OUTPUT(L"SetAt invalidates TickBar arrange.");
+        auto beforeSetAt = readOffsets();
+        RunOnUIThread([&]() { ticks->SetAt(0, 1.0); });
+        TestServices::WindowHelper->WaitForIdle();
+        auto afterSetAt = readOffsets();
+        VERIFY_ARE_EQUAL(4u, static_cast<unsigned int>(afterSetAt.size()));
+        VERIFY_IS_GREATER_THAN(std::abs(afterSetAt[0] - beforeSetAt[0]), 5.0);
+
+        LOG_OUTPUT(L"Clear falls back to TickFrequency (3 ticks for 0..10 step 5).");
+        RunOnUIThread([&]() { ticks->Clear(); });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(3u, static_cast<unsigned int>(readOffsets().size()));
+
+        LOG_OUTPUT(L"ReplaceAll invalidates TickBar arrange.");
+        RunOnUIThread([&]()
+        {
+            double values[] = { 3.0, 9.0 };
+            auto replacement = ref new Platform::Array<double>(values, 2);
+            ticks->ReplaceAll(replacement);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(readOffsets().size()));
+    }
+
+    void SliderIntegrationTests::VerifyTicksPropertyOrientationReversedAndEdgeCases()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        RunOnUIThread([&]()
+        {
+            slider = ref new xaml_controls::Slider();
+            slider->Width = 300;
+            slider->Minimum = 0;
+            slider->Maximum = 10;
+            slider->TickPlacement = xaml_primitives::TickPlacement::BottomRight;
+            slider->TickFrequency = 5;
+            slider->IsDirectionReversed = true;
+
+            auto ticks = ref new xaml_media::DoubleCollection();
+            ticks->Append(0.0);
+            ticks->Append(2.0);
+            ticks->Append(7.0);
+            ticks->Append(10.0);
+            slider->Ticks = ticks;
+
+            auto rootPanel = ref new xaml_controls::StackPanel();
+            rootPanel->HorizontalAlignment = xaml::HorizontalAlignment::Center;
+            rootPanel->VerticalAlignment = xaml::VerticalAlignment::Center;
+            rootPanel->Children->Append(slider);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Horizontal reversed: tick 0 is at the right end, tick 10 is at the left end.");
+        std::vector<double> offsets;
+        RunOnUIThread([&]()
+        {
+            auto tickBar = TreeHelper::GetVisualChildByName(slider, L"BottomTickBar");
+            offsets = GetTickBarChildOffsets(tickBar, false);
+        });
+        VERIFY_ARE_EQUAL(4u, static_cast<unsigned int>(offsets.size()));
+        VERIFY_IS_GREATER_THAN(offsets[0], offsets[1]);
+        VERIFY_IS_GREATER_THAN(offsets[1], offsets[2]);
+        VERIFY_IS_GREATER_THAN(offsets[2], offsets[3]);
+        // Gap between 2 and 7 (0.5) should be larger than gap between 0 and 2 (0.2).
+        VERIFY_IS_GREATER_THAN(offsets[1] - offsets[2], offsets[0] - offsets[1]);
+
+        LOG_OUTPUT(L"Vertical normal: tick 0 is at the bottom (larger Y), tick 10 is at the top (smaller Y).");
+        RunOnUIThread([&]()
+        {
+            slider->IsDirectionReversed = false;
+            slider->Orientation = xaml_controls::Orientation::Vertical;
+            slider->Width = std::numeric_limits<double>::quiet_NaN();
+            slider->Height = 300;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto tickBar = TreeHelper::GetVisualChildByName(slider, L"RightTickBar");
+            offsets = GetTickBarChildOffsets(tickBar, true);
+        });
+        VERIFY_ARE_EQUAL(4u, static_cast<unsigned int>(offsets.size()));
+        VERIFY_IS_GREATER_THAN(offsets[0], offsets[1]);
+        VERIFY_IS_GREATER_THAN(offsets[1], offsets[2]);
+        VERIFY_IS_GREATER_THAN(offsets[2], offsets[3]);
+
+        LOG_OUTPUT(L"Vertical reversed: tick 0 is at the top (smaller Y), tick 10 is at the bottom (larger Y).");
+        RunOnUIThread([&]() { slider->IsDirectionReversed = true; });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto tickBar = TreeHelper::GetVisualChildByName(slider, L"RightTickBar");
+            offsets = GetTickBarChildOffsets(tickBar, true);
+        });
+        VERIFY_ARE_EQUAL(4u, static_cast<unsigned int>(offsets.size()));
+        VERIFY_IS_LESS_THAN(offsets[0], offsets[1]);
+        VERIFY_IS_LESS_THAN(offsets[1], offsets[2]);
+        VERIFY_IS_LESS_THAN(offsets[2], offsets[3]);
+
+        LOG_OUTPUT(L"Unsorted, duplicate, out-of-range, and NaN ticks are filtered and sorted.");
+        RunOnUIThread([&]()
+        {
+            auto ticks = ref new xaml_media::DoubleCollection();
+            ticks->Append(15.0);
+            ticks->Append(std::numeric_limits<double>::quiet_NaN());
+            ticks->Append(7.0);
+            ticks->Append(-3.0);
+            ticks->Append(2.0);
+            ticks->Append(7.0);
+            ticks->Append(0.0);
+            slider->Ticks = ticks;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto tickBar = TreeHelper::GetVisualChildByName(slider, L"RightTickBar");
+            offsets = GetTickBarChildOffsets(tickBar, true);
+        });
+        VERIFY_ARE_EQUAL(3u, static_cast<unsigned int>(offsets.size()));
+        VERIFY_IS_LESS_THAN(offsets[0], offsets[1]);
+        VERIFY_IS_LESS_THAN(offsets[1], offsets[2]);
+
+        LOG_OUTPUT(L"Non-empty Ticks with no valid in-range values renders 0 ticks.");
+        RunOnUIThread([&]()
+        {
+            auto ticks = ref new xaml_media::DoubleCollection();
+            ticks->Append(-5.0);
+            ticks->Append(std::numeric_limits<double>::quiet_NaN());
+            ticks->Append(20.0);
+            slider->Ticks = ticks;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto tickBar = TreeHelper::GetVisualChildByName(slider, L"RightTickBar");
+            offsets = GetTickBarChildOffsets(tickBar, true);
+        });
+        VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(offsets.size()));
+    }
+
+    void SliderIntegrationTests::VerifyTicksPropertySnappingAndKeyboardStepping()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        xaml::FrameworkElement^ track = nullptr;
+        double trackWidth = 0;
+        double thumbWidth = 0;
+
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Slider x:Name="slider" Width="300" Minimum="0" Maximum="10" Value="0" SnapsTo="Ticks" TickFrequency="5" SmallChange="1" LargeChange="4" Ticks="0, 2, 7, 10" />
+                        <Button x:Name="button" Content="Focus target" />
+                    </StackPanel>)"));
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            button = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"button"));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            track = TreeHelper::GetVisualChildByName(slider, L"HorizontalTemplate");
+            auto thumb = TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb");
+            trackWidth = track->ActualWidth;
+            thumbWidth = thumb->ActualWidth;
+            slider->Focus(xaml::FocusState::Keyboard);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto readValue = [&]()
+        {
+            double val = -1;
+            RunOnUIThread([&]() { val = slider->Value; });
+            return val;
+        };
+        auto pressAndRead = [&](std::function<void()> press)
+        {
+            press();
+            TestServices::WindowHelper->WaitForIdle();
+            return readValue();
+        };
+
+        LOG_OUTPUT(L"Arrow keys step through irregular Ticks 0 -> 2 -> 7 -> 10 and back.");
+        VERIFY_ARE_EQUAL(2.0, pressAndRead([]() { TestServices::KeyboardHelper->Right(); }));
+        VERIFY_ARE_EQUAL(7.0, pressAndRead([]() { TestServices::KeyboardHelper->Right(); }));
+        VERIFY_ARE_EQUAL(10.0, pressAndRead([]() { TestServices::KeyboardHelper->Right(); }));
+        VERIFY_ARE_EQUAL(10.0, pressAndRead([]() { TestServices::KeyboardHelper->Right(); }));
+        VERIFY_ARE_EQUAL(7.0, pressAndRead([]() { TestServices::KeyboardHelper->Left(); }));
+        VERIFY_ARE_EQUAL(2.0, pressAndRead([]() { TestServices::KeyboardHelper->Left(); }));
+        VERIFY_ARE_EQUAL(0.0, pressAndRead([]() { TestServices::KeyboardHelper->Left(); }));
+
+        LOG_OUTPUT(L"Up/Down arrow keys also step through irregular ticks.");
+        VERIFY_ARE_EQUAL(2.0, pressAndRead([]() { TestServices::KeyboardHelper->Up(); }));
+        VERIFY_ARE_EQUAL(7.0, pressAndRead([]() { TestServices::KeyboardHelper->Up(); }));
+        VERIFY_ARE_EQUAL(2.0, pressAndRead([]() { TestServices::KeyboardHelper->Down(); }));
+        VERIFY_ARE_EQUAL(0.0, pressAndRead([]() { TestServices::KeyboardHelper->Down(); }));
+
+        LOG_OUTPUT(L"Pointer click on track snaps to nearest irregular tick.");
+        const double clickableLength = trackWidth - thumbWidth;
+        const int clickAt30Pct = static_cast<int>(std::lround(thumbWidth / 2 + 0.3 * clickableLength - trackWidth / 2));
+        TestServices::InputHelper->ClickMouseButton(MouseButton::Left, track, clickAt30Pct, 0);
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(2.0, readValue());
+
+        const int clickAt60Pct = static_cast<int>(std::lround(thumbWidth / 2 + 0.6 * clickableLength - trackWidth / 2));
+        TestServices::InputHelper->ClickMouseButton(MouseButton::Left, track, clickAt60Pct, 0);
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(7.0, readValue());
+
+        LOG_OUTPUT(L"Unsorted, out-of-range, and NaN ticks step cleanly in sorted order.");
+        RunOnUIThread([&]()
+        {
+            auto ticks = ref new xaml_media::DoubleCollection();
+            ticks->Append(15.0);
+            ticks->Append(std::numeric_limits<double>::quiet_NaN());
+            ticks->Append(8.0);
+            ticks->Append(-2.0);
+            ticks->Append(3.0);
+            slider->Ticks = ticks;
+            slider->Value = 0.0;
+            slider->Focus(xaml::FocusState::Keyboard);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        VERIFY_ARE_EQUAL(3.0, pressAndRead([]() { TestServices::KeyboardHelper->Right(); }));
+        VERIFY_ARE_EQUAL(8.0, pressAndRead([]() { TestServices::KeyboardHelper->Right(); }));
+        VERIFY_ARE_EQUAL(3.0, pressAndRead([]() { TestServices::KeyboardHelper->Left(); }));
+
+        LOG_OUTPUT(L"Fallback to TickFrequency when Ticks has no valid in-range ticks or is null.");
+        RunOnUIThread([&]()
+        {
+            auto ticks = ref new xaml_media::DoubleCollection();
+            ticks->Append(-5.0);
+            ticks->Append(std::numeric_limits<double>::quiet_NaN());
+            ticks->Append(20.0);
+            slider->Ticks = ticks;
+            slider->Value = 0.0;
+            slider->Focus(xaml::FocusState::Keyboard);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(5.0, pressAndRead([]() { TestServices::KeyboardHelper->Right(); }));
+
+        RunOnUIThread([&]()
+        {
+            slider->Ticks = nullptr;
+            slider->Value = 0.0;
+            slider->Focus(xaml::FocusState::Keyboard);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(5.0, pressAndRead([]() { TestServices::KeyboardHelper->Right(); }));
+
+        ControlHelper::EnsureFocused(button);
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider

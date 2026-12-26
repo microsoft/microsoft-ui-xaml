@@ -134,6 +134,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         TEST_METHOD(MinMaxValueSetThroughMarkupWork)
 
+        BEGIN_TEST_METHOD(VerifyTicksPropertyRenderingAndXamlParsing)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Slider.Ticks XAML parsing, irregular TickBar rendering, TickFrequency=0 handling, and fallback when Ticks is null or empty.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyTicksPropertyDynamicCollectionChanges)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Append, InsertAt, RemoveAt, SetAt, Clear, and ReplaceAll on Slider.Ticks invalidate TickBar arrange automatically.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyTicksPropertyOrientationReversedAndEdgeCases)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Slider.Ticks rendering with IsDirectionReversed, Vertical orientation, unsorted/duplicate/out-of-range/NaN ticks, and all-invalid collections.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyTicksPropertySnappingAndKeyboardStepping)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Slider snapping and keyboard stepping with irregular Ticks, unsorted/out-of-range/NaN entries, and fallback to TickFrequency.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop") // Mouse input
+        END_TEST_METHOD()
+
     private:
         static xaml_controls::Panel^ ValidateUIETreeTestSetup(xaml_controls::Orientation orientation);
 

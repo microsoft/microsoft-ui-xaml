@@ -9,6 +9,10 @@
 
 #include "Slider.g.h"
 #include "SliderKeyProcess.h"
+#include <memory>
+#include <vector>
+
+struct ICollectionChangeCallback;
 
 #define SLIDER_DEFAULT_MAXIMUM              100
 #define SLIDER_DEFAULT_SMALL_CHANGE         1
@@ -142,6 +146,8 @@ namespace DirectUI
         wf::TimeSpan m_currentPosition;
         wf::TimeSpan m_currentDuration;
 
+        std::shared_ptr<ICollectionChangeCallback> m_spTicksChangeCallback;
+
     public:
 
         // Called when the Value value changed.
@@ -163,6 +169,12 @@ namespace DirectUI
         //  e.g. returns the thumb width for horizontal orientation.
         _Check_return_ HRESULT GetThumbLength(
             _Out_ DOUBLE* pThumbLength);
+
+        _Check_return_ HRESULT GetValidTicks(
+            _Out_ std::vector<DOUBLE>& validTicks,
+            _Out_ bool* pHasTicksCollection);
+
+        _Check_return_ HRESULT OnTicksCollectionChanged();
 
         _Check_return_ HRESULT UpdateThumbToolTipVisibility(
             _In_ BOOLEAN bIsVisible,
@@ -346,6 +358,12 @@ namespace DirectUI
             _In_ DOUBLE stepDelta,
             _In_ DOUBLE fromValue,
             _Out_ DOUBLE* pValue);
+
+        _Check_return_ HRESULT GetClosestTick(
+            _In_ DOUBLE fromValue,
+            _Out_ DOUBLE* pValue);
+
+        _Check_return_ HRESULT OnTicksChanged();
 
         // Helper function to translate the thumb based on an input point.
         // Calculates what percentage of the track the point represents, and sets the Slider's
