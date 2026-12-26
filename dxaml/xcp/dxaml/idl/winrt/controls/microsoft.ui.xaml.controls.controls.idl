@@ -1964,7 +1964,6 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass PasswordBox
         : Microsoft.UI.Xaml.Controls.Control
     {
-        [method_name("CreateInstance")] PasswordBox();
         String Password;
         String PasswordChar;
         [deprecated("IsPasswordRevealButtonEnabledProperty may be altered or unavailable for releases after Windows 10.0. Instead, use PasswordRevealModeProperty.", deprecate, Microsoft.UI.Xaml.WinUIContract, 1)]
@@ -2003,6 +2002,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty CanPasteClipboardContentProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty SelectionFlyoutProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty DescriptionProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IPasswordBoxFactory2")]
+        {
+            [method_name("CreateInstance")] PasswordBox();
+        }
     
         [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         [feature(Feature_HeaderPlacement)]
