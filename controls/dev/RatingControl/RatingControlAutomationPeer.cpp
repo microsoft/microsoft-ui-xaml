@@ -200,7 +200,13 @@ winrt::hstring RatingControlAutomationPeer::GenerateValue_ValueString(const winr
     std::wstring maxRatingString = std::to_wstring(GetRatingControl().MaxRating());
 
     const int fractionDigits = DetermineFractionDigits(ratingValue);
-    const int sigDigits = DetermineSignificantDigits(ratingValue, fractionDigits);
+    int sigDigits = DetermineSignificantDigits(ratingValue, fractionDigits);
+    if (sigDigits == 0)
+    {
+        // Too small for two decimals, so it reads as 0. The rounder needs at least one digit.
+        ratingValue = 0;
+        sigDigits = 1;
+    }
     formatter.FractionDigits(fractionDigits);
     rounder.SignificantDigits(sigDigits);
     winrt::hstring ratingString = formatter.Format(ratingValue);
