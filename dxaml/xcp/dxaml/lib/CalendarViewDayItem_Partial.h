@@ -16,6 +16,9 @@ namespace DirectUI
 
         _Check_return_ HRESULT GetBuildTreeArgs(_Out_ ctl::ComPtr<xaml_controls::ICalendarViewDayItemChangingEventArgs>* pspArgs);
 
+        // Called when a pointer enters a CalendarViewDayItem.
+        IFACEMETHOD(OnPointerEntered)(_In_ xaml_input::IPointerRoutedEventArgs* pArgs) override;
+
         // Called when a pointer makes a tap gesture on a CalendarViewBaseItem.
         IFACEMETHOD(OnTapped)(_In_ xaml_input::ITappedRoutedEventArgs* pArgs) override;
 

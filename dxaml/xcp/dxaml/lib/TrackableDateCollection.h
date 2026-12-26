@@ -62,14 +62,28 @@ namespace DirectUI
         IFACEMETHOD(IndexOf)(_In_ wf::DateTime value, _Out_ UINT *index, _Out_ BOOLEAN *found) override;
 
     private:
+        void EnsureBaselineCaptured();
+        template <typename TAction>
+        _Check_return_ HRESULT RunTrackedMutation(TAction&& action)
+        {
+            const bool hadBaseline = m_hasBaseline;
+            EnsureBaselineCaptured();
+            HRESULT hr = action();
+            if (FAILED(hr) && !hadBaseline)
+            {
+                m_baselineDates.clear();
+                m_hasBaseline = false;
+            }
+            return hr;
+        }
         _Check_return_ HRESULT RaiseCollectionChanging(_In_ TrackableDateCollection_CollectionChanging action, _In_ wf::DateTime addingDate);
 
     private:
         std::unique_ptr<DateComparer> m_dateComparer;
         std::function<bool(wf::DateTime, wf::DateTime)> m_lessThanComparer;
         std::function<bool(wf::DateTime, wf::DateTime)> m_areEquivalentComparer;
-        DateSetType m_addedDates;
-        DateSetType m_removedDates;
+        DateSetType m_baselineDates;
+        bool m_hasBaseline;
         CollectionChangingCallback m_collectionChanging;
     };
 }

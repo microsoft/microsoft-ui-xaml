@@ -163,7 +163,7 @@ _Check_return_ HRESULT CalendarViewDayItemAutomationPeer::AddToSelectionImpl()
     IFC_RETURN(pParent->IsSelected(date, &isSelected));
     if (!isSelected)
     {
-        IFC_RETURN(pParent->OnSelectDayItem(spOwner.Cast<CalendarViewDayItem>()));
+        IFC_RETURN(pParent->OnAddToSelectionDayItem(spOwner.Cast<CalendarViewDayItem>()));
     }
 
     return S_OK;
@@ -184,7 +184,7 @@ _Check_return_ HRESULT CalendarViewDayItemAutomationPeer::RemoveFromSelectionImp
     IFC_RETURN(pParent->IsSelected(date, &isSelected));
     if (isSelected)
     {
-        IFC_RETURN(pParent->OnSelectDayItem(spOwner.Cast<CalendarViewDayItem>()));
+        IFC_RETURN(pParent->OnDeselectDayItem(spOwner.Cast<CalendarViewDayItem>()));
     }
 
     return S_OK;
