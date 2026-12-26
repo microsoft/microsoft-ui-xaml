@@ -2776,6 +2776,19 @@ HRESULT WindowHelper::ShutdownXaml()
             LogThrow_IfFailed(testHooks->ShutdownXaml());
         });
 
+        if (hostingMode == Hosting::HostingMode::UAP)
+        {
+            // Rendering was enabled again above, so the render thread may have queued a tick that the UI thread has not
+            // processed yet. XAML's dispatcher outlives the shutdown, but the frame scheduler that queued the tick does
+            // not. The tick is dispatched at input priority, so the next InitializeXaml, which runs at normal priority,
+            // can overtake it. The tick then reaches the new frame scheduler, which never queued one, and asserts.
+            // Low priority work runs only after everything that is already queued, so wait for that.
+            RunOnDispatcherThread(
+                HostingDispatcher::Get()->GetDispatcher(),
+                []() {},
+                msy::DispatcherQueuePriority::DispatcherQueuePriority_Low);
+        }
+
         LOG_OUTPUT(L"Shutdown complete");
 
         LOG_OUTPUT(L"Resetting Host");
