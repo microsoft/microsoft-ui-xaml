@@ -1215,7 +1215,12 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass RowDefinitionCollection
         :[default] Windows.Foundation.Collections.IVector<Microsoft.UI.Xaml.Controls.RowDefinition>
     {
-        [method_name("CreateInstance")] RowDefinitionCollection();
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IRowDefinitionCollectionFactory2")]
+        {
+            [method_name("CreateInstance")] RowDefinitionCollection();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
