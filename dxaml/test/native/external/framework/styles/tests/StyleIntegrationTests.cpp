@@ -1176,6 +1176,67 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void StyleIntegrationTests::CanReadUntouchedSettersOfSealedBasedOnStyle()
+    {
+        TestCleanupWrapper cleanup;
+        WEX::Common::String optimization;
+        VERIFY_SUCCEEDED(WEX::TestExecution::TestData::TryGetValue(L"StyleOptimization", optimization));
+        const bool optimizeStyle = optimization.CompareNoCase(L"true") == 0;
+
+        RunOnUIThread([&]()
+        {
+            RuntimeEnabledFeatureOverride diagnostics(RuntimeFeatureBehavior::RuntimeEnabledFeature::XamlDiagnostics, false);
+            RuntimeEnabledFeatureOverride styleOptimization(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableStyleOptimization, false);
+
+            auto basedOn = ref new Style();
+            basedOn->TargetType = Border::typeid;
+            auto widthSetter = ref new Setter();
+            widthSetter->Property = FrameworkElement::WidthProperty;
+            widthSetter->Value = 48.0;
+            basedOn->Setters->Append(widthSetter);
+            auto heightSetter = ref new Setter();
+            heightSetter->Property = FrameworkElement::HeightProperty;
+            heightSetter->Value = 32.0;
+            basedOn->Setters->Append(heightSetter);
+
+            auto derived = ref new Style();
+            derived->TargetType = Border::typeid;
+            derived->BasedOn = basedOn;
+            // Do not access derived->Setters before sealing: its collection must still be unmaterialized.
+            {
+                RuntimeEnabledFeatureOverride initialStyleOptimization(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableStyleOptimization, optimizeStyle);
+                derived->Seal();
+            }
+
+            auto first = ref new Border();
+            first->Style = derived;
+            VERIFY_ARE_EQUAL(48.0, first->Width);
+            VERIFY_ARE_EQUAL(32.0, first->Height);
+
+            auto setters = derived->Setters;
+            VERIFY_ARE_EQUAL(0U, setters->Size);
+            VERIFY_IS_TRUE(setters == derived->Setters);
+            VERIFY_IS_TRUE(derived->IsSealed);
+            VERIFY_IS_TRUE(basedOn->IsSealed);
+            VERIFY_ARE_EQUAL(48.0, first->Width);
+            VERIFY_ARE_EQUAL(32.0, first->Height);
+
+            auto second = ref new Border();
+            second->Style = derived;
+            VERIFY_ARE_EQUAL(48.0, second->Width);
+            VERIFY_ARE_EQUAL(32.0, second->Height);
+
+            auto additionalSetter = ref new Setter();
+            additionalSetter->Property = FrameworkElement::WidthProperty;
+            additionalSetter->Value = 96.0;
+            VERIFY_THROWS_WINRT(setters->Append(additionalSetter), Platform::COMException^);
+            VERIFY_ARE_EQUAL(0U, setters->Size);
+            VERIFY_IS_TRUE(derived->IsSealed);
+            VERIFY_ARE_EQUAL(48.0, first->Width);
+            VERIFY_ARE_EQUAL(48.0, second->Width);
+        });
+    }
+
     void StyleIntegrationTests::CanUseRegularStyleWithOptimizedBasedOnStyle()
     {
         TestCleanupWrapper cleanup;
