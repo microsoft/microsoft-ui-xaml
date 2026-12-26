@@ -127,6 +127,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyDisplayMemberPathRefreshesRealizedContent)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that changing DisplayMemberPath updates a realized ItemsControl and the closed ComboBox selection box without changing selection.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateSelectedValuePathProperty)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that SelectedValuePath property behaves as expected")
         END_TEST_METHOD()

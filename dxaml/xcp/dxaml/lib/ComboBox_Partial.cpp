@@ -9,6 +9,7 @@
 #include "Border.g.h"
 #include "CarouselPanel.g.h"
 #include "ContentPresenter.g.h"
+#include "DisplayMemberTemplate.g.h"
 #include "ComboBoxLightDismiss.g.h"
 #include "SolidColorBrush.g.h"
 #include "Canvas.g.h"
@@ -1306,9 +1307,35 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
         break;
 
     case KnownPropertyIndex::ItemsControl_DisplayMemberPath:
+    {
         m_spPropertyPathListener.Reset();
         ResetItemLayoutHeightCache();
+
+        if (m_tpContentPresenterPart && !IsInline() && !IsEditable())
+        {
+            BOOLEAN isDropDownOpen = FALSE;
+            IFC_RETURN(get_IsDropDownOpen(&isDropDownOpen));
+            if (!isDropDownOpen)
+            {
+                ctl::ComPtr<IDataTemplate> oldTemplate;
+                IFC_RETURN(get_SelectionBoxItemTemplate(&oldTemplate));
+                if (oldTemplate.AsOrNull<DisplayMemberTemplate>())
+                {
+                    // Refresh only the synthesized template. The selected item and its container stay in place.
+                    wrl_wrappers::HString path;
+                    ctl::ComPtr<DisplayMemberTemplate> displayTemplate;
+                    ctl::ComPtr<IDataTemplate> newTemplate;
+                    IFC_RETURN(get_DisplayMemberPath(path.GetAddressOf()));
+                    IFC_RETURN(ctl::make(&displayTemplate));
+                    IFC_RETURN(displayTemplate->put_DisplayMemberPath(path.Get()));
+                    IFC_RETURN(displayTemplate.As(&newTemplate));
+                    IFC_RETURN(m_tpContentPresenterPart->put_ContentTemplate(newTemplate.Get()));
+                    IFC_RETURN(put_SelectionBoxItemTemplate(newTemplate.Get()));
+                }
+            }
+        }
         break;
+    }
 
     case KnownPropertyIndex::ItemsControl_ItemTemplate:
     case KnownPropertyIndex::ItemsControl_ItemTemplateSelector:
