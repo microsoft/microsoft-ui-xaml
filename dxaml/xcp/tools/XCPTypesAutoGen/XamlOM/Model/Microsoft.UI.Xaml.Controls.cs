@@ -3792,6 +3792,8 @@ namespace Microsoft.UI.Xaml.Controls
     [Guids(ClassGuid = "e74b21a7-8081-4f19-bade-3fb9abda1ce5")]
     [ClassFlags(HasTypeConverter = true)]
     [ContentProperty(nameof(Height))]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class RowDefinition
      : Microsoft.UI.Xaml.DependencyObject
     {
@@ -3832,6 +3834,7 @@ namespace Microsoft.UI.Xaml.Controls
             private set;
         }
 
+        [Version(2)]
         public RowDefinition() { }
     }
 
