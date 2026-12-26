@@ -405,6 +405,50 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validates that two InPlace dialogs that aren't under the same parent can be shown at the same time.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(DialogFinishesClosingWhenItsPopupCloses)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog finishes closing with None when the app closes its popup, removes the dialog from the page, or closes the flyout that holds it, and can be shown again.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(PopupClosingDuringButtonClickDeferralKeepsResult)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog whose popup closes while the app holds a button click deferral finishes closing when the deferral completes: with the button's result, or with None if the click was canceled.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(PopupClosedAndHideCalledFromButtonClickFinishesClosing)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog finishes closing with None when the app closes its popup and calls Hide from a button click handler, and that it can be shown again.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ButtonClickCanceledBeforePopupOpensKeepsDialogOpen)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a button click that the app cancels in the same tick as ShowAsync, before the dialog's popup opens, doesn't close the dialog.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogRemovedFromPageCanBeShownAgain)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog shown from the page can be shown again after the app removed it from the page, whether it was open or closed when removed.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogShownAgainWhileItsPopupClosesOpensInItsPopup)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog that isn't in the tree, closed and shown again while its popup still plays the closing transition, opens in its popup again.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogShownAgainInOneTickCanBeClosed)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog that is shown, hidden and shown again in one tick closes when it is hidden right after its popup opens.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogCanBeShownAfterShowAsyncFailed)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog whose ShowAsync failed because its parent was not in the tree doesn't crash when the parent enters the tree, and can then be shown.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogClosedRightAfterItsPopupOpensFinishesClosing)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog whose popup closes right after it opens, before its Opened event arrives, finishes closing once, with None, and leaves no popup.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(CanNotShowTwoPopupDialogsAtSameTime)
         TEST_METHOD_PROPERTY(L"Description", L"Validates that popup dialogs can't be shown at the same time.")
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
@@ -592,6 +636,23 @@ private:
     static Platform::String^ GetResourcesPath();
 
     static bool IsInWPFHostingMode();
+
+    struct TestDialog
+    {
+        xaml_controls::ContentDialog^ Dialog = nullptr;
+        wf::IAsyncOperation<xaml_controls::ContentDialogResult>^ Operation = nullptr;
+    };
+
+    static xaml_controls::ContentDialog^ CreateTestDialog(Platform::String^ name, bool withContent);
+    static Platform::String^ DescribeElement(Platform::Object^ element);
+    static Platform::String^ DescribeFocusedElement();
+    static void VerifyFocusIs(const wchar_t* expected);
+    static bool IsDialogShowing(xaml_controls::ContentDialog^ dialog);
+    static void ShowTestDialog(TestDialog& entry, xaml_controls::ContentDialogPlacement placement = xaml_controls::ContentDialogPlacement::Popup);
+    static void HideAndWaitForClose(TestDialog& entry);
+    static xaml_controls::Button^ CreatePageWithButton();
+    static void CloseDialogPopupDirectly(xaml_controls::ContentDialog^ dialog);
+    static void HideTestDialogsIfShowing(std::vector<TestDialog*> entries);
 
     void CanOpenAndClose();
     void VerifyContentDialogSmokeBackgroundPart(xaml_controls::ContentDialogPlacement placement);
