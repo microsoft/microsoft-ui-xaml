@@ -412,6 +412,8 @@ namespace Microsoft.UI.Xaml.Documents
     [DXamlIdlGroup("Controls2")]
     [NativeName("CGlyphs")]
     [Guids(ClassGuid = "a1ba5ea2-aee8-4085-b254-6c97a8de1afe")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class Glyphs
      : Microsoft.UI.Xaml.FrameworkElement
     {
@@ -517,6 +519,7 @@ namespace Microsoft.UI.Xaml.Documents
             set;
         }
 
+        [Version(2)]
         public Glyphs() { }
 
         [CodeGen(CodeGenLevel.CoreOnly)]
