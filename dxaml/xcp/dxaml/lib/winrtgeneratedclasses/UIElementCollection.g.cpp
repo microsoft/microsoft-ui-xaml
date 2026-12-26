@@ -78,9 +78,9 @@ Cleanup:
 
 HRESULT DirectUI::UIElementCollectionFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IUIElementCollectionFactory)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IUIElementCollectionFactory3)))
     {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IUIElementCollectionFactory*>(this);
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IUIElementCollectionFactory3*>(this);
     }
     else
     {

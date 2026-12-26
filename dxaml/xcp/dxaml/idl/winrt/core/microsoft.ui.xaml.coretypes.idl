@@ -3957,11 +3957,16 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass UIElementCollection
         :[default] Windows.Foundation.Collections.IVector<Microsoft.UI.Xaml.UIElement>
     {
-        [method_name("CreateInstance")] UIElementCollection();
     
         [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         {
             void Move(UInt32 oldIndex, UInt32 newIndex);
+        }
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IUIElementCollectionFactory3")]
+        {
+            [method_name("CreateInstance")] UIElementCollection();
         }
     };
 
