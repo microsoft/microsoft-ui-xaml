@@ -15,6 +15,13 @@
 
 #define __MenuFlyoutSubItem_GUID "cb6688cb-2d2c-4270-9a0b-32cf8d447c9c"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class MenuFlyoutSubItem;
@@ -97,15 +104,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) MenuFlyoutSubItemFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItemStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItemFactory2
     {
-        BEGIN_INTERFACE_MAP(MenuFlyoutSubItemFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(MenuFlyoutSubItemFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(MenuFlyoutSubItemFactory, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItemStatics)
-        END_INTERFACE_MAP(MenuFlyoutSubItemFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(MenuFlyoutSubItemFactory, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItemFactory2)
+        END_INTERFACE_MAP(MenuFlyoutSubItemFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItem** ppInstance);
 
         // Static properties.
 
