@@ -3273,7 +3273,7 @@ _Check_return_ HRESULT CTextBlock::GetTightInnerBounds(
         xref_ptr<CTextPointerWrapper> contentEnd;
         int32_t contentStartOffset;
         int32_t contentEndOffset;
-        XRECTF textMetricsBound;
+        XRECTF textMetricsBound = {};
 
         IFC_RETURN(GetContentStart(contentStart.ReleaseAndGetAddressOf()));
         IFC_RETURN(GetContentEnd(contentEnd.ReleaseAndGetAddressOf()));
@@ -3294,6 +3294,18 @@ _Check_return_ HRESULT CTextBlock::GetTightInnerBounds(
             for (uint32_t i = 1; i < cBoundRects; i++)
             {
                 UnionRectF(&textMetricsBound, &pBoundRects[i]);
+            }
+
+            // The block layout's bounds already include the page's content offset, the padding and the layout rounding
+            // adjustment that contentRenderingOffset adds again below: take it out, so it is counted once, as for the DWrite
+            // metrics. In RightToLeft, contentRenderingOffset.x is -padding.left, so the padding is counted zero times
+            // horizontally; that value is the one the connected animation's RightToLeft adjustment places on the text, so
+            // only the vertical part is corrected there.
+            const XPOINTF pageContentOffset = m_pPageNode->GetContentRenderingOffset();
+            textMetricsBound.Y -= pageContentOffset.y;
+            if (flowDirection != DirectUI::FlowDirection::RightToLeft)
+            {
+                textMetricsBound.X -= pageContentOffset.x;
             }
         }
         delete [] pBoundRects;
