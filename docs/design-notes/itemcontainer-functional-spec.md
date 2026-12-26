@@ -743,7 +743,11 @@ returns "ItemContainer"
 
 #### Automation peer Name
 
-returns string from markup `AutomationProperties.Name`, or default string `ItemContainer` if not specified.
+returns, in order of priority:
+- the name that the app gives the `ItemContainer`, with `AutomationProperties.Name` or `AutomationProperties.LabeledBy`,
+- the `AutomationProperties.Name` of `Child`,
+- the text of `Child` if it is a `TextBlock`, else its textual representation if it has one,
+- the default string `ItemContainer`.
 
 #### Automation peer ControlType
 

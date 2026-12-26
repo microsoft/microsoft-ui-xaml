@@ -249,6 +249,56 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             IdleSynchronizer.Wait();
         }
 
+        // Scenario: a screen reader asks two ItemContainers without a name of their own for their name. One shows a text, the other
+        //   a picture that the app gave a name. Then the text and the child change, and the app gives the container a label and a name.
+        // Expected: the name is the current text, or the name that the app gave the child. The container's own label and name win.
+        // A failure means: a screen reader calls every item of a list "ItemContainer".
+        [TestMethod]
+        [TestProperty("Description", "Verifies an ItemContainer without a name of its own gets its automation name from its child.")]
+        public void VerifyAutomationNameComesFromChild()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var text = new TextBlock() { Text = "Ann" };
+                var textItem = new ItemContainer() { Child = text };
+                var picture = new Image();
+                AutomationProperties.SetName(picture, "Sunset");
+                var pictureItem = new ItemContainer() { Child = picture };
+                var label = new TextBlock() { Text = "Contact" };
+
+                var panel = new StackPanel();
+                panel.Children.Add(label);
+                panel.Children.Add(textItem);
+                panel.Children.Add(pictureItem);
+                Content = panel;
+                Content.UpdateLayout();
+
+                AutomationPeer textItemPeer = FrameworkElementAutomationPeer.CreatePeerForElement(textItem);
+                AutomationPeer pictureItemPeer = FrameworkElementAutomationPeer.CreatePeerForElement(pictureItem);
+
+                Verify.AreEqual("Ann", textItemPeer.GetName(), "The name is the text of the child.");
+                Verify.AreEqual("Sunset", pictureItemPeer.GetName(), "The name is the automation name of the child.");
+
+                text.Text = "Ann Lee";
+                Verify.AreEqual("Ann Lee", textItemPeer.GetName(), "The name follows the text.");
+
+                AutomationProperties.SetName(text, "Ann Lee, online");
+                Verify.AreEqual("Ann Lee, online", textItemPeer.GetName(), "The automation name of the child wins over its text.");
+
+                textItem.Child = new TextBlock() { Text = "Ben" };
+                Verify.AreEqual("Ben", textItemPeer.GetName(), "The name follows the child.");
+
+                AutomationProperties.SetLabeledBy(textItem, label);
+                Verify.AreEqual("Contact", textItemPeer.GetName(), "The label of the container wins over its child.");
+
+                AutomationProperties.SetName(textItem, "Favorite");
+                Verify.AreEqual("Favorite", textItemPeer.GetName(), "The automation name of the container wins.");
+
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
 #if MUX_PRERELEASE
         // Scenario: an ItemContainer in MultiSelectMode=Multiple (which loads the selection check box of its default template)
         //   gets a new, minimal ControlTemplate after the default one was applied; it is then selected and disabled.
