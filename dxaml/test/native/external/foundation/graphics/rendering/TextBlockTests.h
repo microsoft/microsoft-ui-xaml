@@ -261,6 +261,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(IsTextTrimmedClearsWhenMaxLinesStopsCutting)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a TextBlock in a short slot reports IsTextTrimmed and lays out its lines as an identical new TextBlock does after MaxLines, the width or TextTrimming changes")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(StartEndHorizontalTextAlignment)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies new TextAlignment enums and new HorizontalTextAlignment property")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
