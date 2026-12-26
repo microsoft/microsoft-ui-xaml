@@ -78,6 +78,14 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"A right-to-left Canvas captured at twice its width fills the bitmap, which is not empty (GitHub issue 13603).")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(RenderAsyncIgnoresOwnTranslation)
+        TEST_METHOD_PROPERTY(L"Description", L"The captured element has a Translation with X and Y, once with Scale and Rotation and once with FlowDirection RightToLeft. The picture is not shifted by it (GitHub issue 13601).")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(RenderAsyncIgnoresOwnTranslationOfZoomedContent)
+        TEST_METHOD_PROPERTY(L"Description", L"The same for the content of a ScrollViewer that is zoomed to 0.5.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(PixelBufferRejectsLengthChangeAndUnrenderedBitmapHasNoSize)
         TEST_METHOD_PROPERTY(L"Description", L"An Image showing a RenderTargetBitmap that was never rendered has no size; after a render it takes the rendered size, which the bitmap reports as its pixel size. The GetPixelsAsync operation returns the Completed handler it was given, and its pixel buffer accepts its own Length, rejects any other Length with E_FAIL and lists IBuffer and IBufferByteAccess in GetIids.")
     END_TEST_METHOD()
