@@ -500,6 +500,148 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TestServices::WindowHelper->WaitForIdle();
         }
 
+        //------------------------------------------------------------------------
+        // Test case: verify that ActualHeight matches the measured height with
+        // LineStackingStrategy BaselineToBaseline, on the fast and slow paths.
+        //------------------------------------------------------------------------
+        void TextBlockTests::ActualHeightMatchesDesiredHeightWithBaselineToBaseline()
+        {
+            TestCleanupWrapper cleanup;
+
+            const float tolerance = 0.05f;
+            StackPanel^ rootPanel = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                // Plain Text uses the fast path, a Run the slow path. Layout rounding is off to compare unrounded values.
+                rootPanel = safe_cast<xaml_controls::StackPanel^> (xaml_markup::XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='14'/>"
+                    L"      <Setter Property='UseLayoutRounding' Value='False'/>"
+                    L"      <Setter Property='LineHeight' Value='28'/>"
+                    L"      <Setter Property='LineStackingStrategy' Value='BaselineToBaseline'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"  <TextBlock x:Name='oneLineText' Text='Ag'/>"
+                    L"  <TextBlock x:Name='oneLineRun'><Run Text='Ag'/></TextBlock>"
+                    L"  <TextBlock x:Name='twoLinesText'/>"
+                    L"  <TextBlock x:Name='twoLinesRun'><Run x:Name='twoLinesRunContent'/></TextBlock>"
+                    L"  <TextBlock x:Name='paddedText' Padding='0,10,0,5' Text='Ag'/>"
+                    L"  <TextBlock x:Name='smallLineHeightText' LineHeight='10' Text='Ag'/>"
+                    L"  <TextBlock x:Name='emptyText'/>"
+                    L"</StackPanel>"));
+                safe_cast<TextBlock^>(rootPanel->FindName(L"twoLinesText"))->Text = L"Ag\nAg";
+                safe_cast<Run^>(rootPanel->FindName(L"twoLinesRunContent"))->Text = L"Ag\nAg";
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto getTextBlock = [&](Platform::String^ name)
+                {
+                    return safe_cast<TextBlock^>(rootPanel->FindName(name));
+                };
+
+                for (const wchar_t* name : { L"oneLineText", L"twoLinesText", L"paddedText", L"smallLineHeightText", L"emptyText" })
+                {
+                    TextBlock^ textBlock = getTextBlock(ref new Platform::String(name));
+                    const float actualHeight = static_cast<float>(textBlock->ActualHeight);
+                    LOG_OUTPUT(L"%s: ActualHeight %f, DesiredSize.Height %f", name, actualHeight, textBlock->DesiredSize.Height);
+                    VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(textBlock->DesiredSize.Height - actualHeight), tolerance, L"ActualHeight is the measured height");
+                }
+
+                const float oneLineText = static_cast<float>(getTextBlock(L"oneLineText")->ActualHeight);
+                const float oneLineRun = static_cast<float>(getTextBlock(L"oneLineRun")->ActualHeight);
+                const float twoLinesText = static_cast<float>(getTextBlock(L"twoLinesText")->ActualHeight);
+                const float twoLinesRun = static_cast<float>(getTextBlock(L"twoLinesRun")->ActualHeight);
+                const float paddedText = static_cast<float>(getTextBlock(L"paddedText")->ActualHeight);
+                LOG_OUTPUT(L"ActualHeight: one line Text %f, Run %f; two lines Text %f, Run %f; padded Text %f", oneLineText, oneLineRun, twoLinesText, twoLinesRun, paddedText);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(oneLineRun - oneLineText), tolerance, L"One line: Text and Run report the same ActualHeight");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(twoLinesRun - twoLinesText), tolerance, L"Two lines: Text and Run report the same ActualHeight");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(oneLineText + 15.0f - paddedText), tolerance, L"ActualHeight includes the padding");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: verify that ActualHeight with LineStackingStrategy
+        // BaselineToBaseline keeps describing the last layout when LineHeight or
+        // FontSize changes, until the next measure.
+        //------------------------------------------------------------------------
+        void TextBlockTests::ActualHeightKeepsTheLaidOutHeightUntilTheNextMeasure()
+        {
+            TestCleanupWrapper cleanup;
+
+            const float tolerance = 0.05f;
+            StackPanel^ rootPanel = nullptr;
+            const wchar_t* names[] = { L"oneLineText", L"twoLinesText", L"autoLineHeightText", L"fontSizeText" };
+            float laidOutHeights[ARRAYSIZE(names)] = {};
+
+            RunOnUIThread([&]()
+            {
+                // Plain Text uses the fast path. Layout rounding is off to compare unrounded values.
+                rootPanel = safe_cast<xaml_controls::StackPanel^> (xaml_markup::XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='14'/>"
+                    L"      <Setter Property='UseLayoutRounding' Value='False'/>"
+                    L"      <Setter Property='LineHeight' Value='28'/>"
+                    L"      <Setter Property='LineStackingStrategy' Value='BaselineToBaseline'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"  <TextBlock x:Name='oneLineText' Text='Ag'/>"
+                    L"  <TextBlock x:Name='twoLinesText'/>"
+                    L"  <TextBlock x:Name='autoLineHeightText'/>"
+                    L"  <TextBlock x:Name='fontSizeText'/>"
+                    L"  <Border x:Name='follower'/>"
+                    L"</StackPanel>"));
+                safe_cast<TextBlock^>(rootPanel->FindName(L"twoLinesText"))->Text = L"Ag\nAg";
+                safe_cast<TextBlock^>(rootPanel->FindName(L"autoLineHeightText"))->Text = L"Ag\nAg";
+                safe_cast<TextBlock^>(rootPanel->FindName(L"fontSizeText"))->Text = L"Ag\nAg";
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                for (size_t i = 0; i < ARRAYSIZE(names); i++)
+                {
+                    laidOutHeights[i] = static_cast<float>(safe_cast<TextBlock^>(rootPanel->FindName(ref new Platform::String(names[i])))->ActualHeight);
+                }
+
+                safe_cast<TextBlock^>(rootPanel->FindName(L"oneLineText"))->LineHeight = 100;
+                safe_cast<TextBlock^>(rootPanel->FindName(L"twoLinesText"))->LineHeight = 100;
+                safe_cast<TextBlock^>(rootPanel->FindName(L"autoLineHeightText"))->LineHeight = 0;
+                safe_cast<TextBlock^>(rootPanel->FindName(L"fontSizeText"))->FontSize = 28;
+
+                // Before the next measure, the text layout and its metrics are still the old ones.
+                for (size_t i = 0; i < ARRAYSIZE(names); i++)
+                {
+                    const float actualHeight = static_cast<float>(safe_cast<TextBlock^>(rootPanel->FindName(ref new Platform::String(names[i])))->ActualHeight);
+                    LOG_OUTPUT(L"%s: ActualHeight %f before the change, %f after it and before the next measure", names[i], laidOutHeights[i], actualHeight);
+                    VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(laidOutHeights[i] - actualHeight), tolerance, L"ActualHeight still describes the last layout");
+                    safe_cast<Border^>(rootPanel->FindName(L"follower"))->Height = actualHeight;
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                for (const wchar_t* name : names)
+                {
+                    TextBlock^ textBlock = safe_cast<TextBlock^>(rootPanel->FindName(ref new Platform::String(name)));
+                    const float actualHeight = static_cast<float>(textBlock->ActualHeight);
+                    LOG_OUTPUT(L"%s: ActualHeight %f, DesiredSize.Height %f after the next measure", name, actualHeight, textBlock->DesiredSize.Height);
+                    VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(textBlock->DesiredSize.Height - actualHeight), tolerance, L"ActualHeight is the new measured height");
+                }
+            });
+        }
+
         void TextBlockTests::HitTestTightBoundTextBlock()
         {
             TestCleanupWrapper cleanup;
