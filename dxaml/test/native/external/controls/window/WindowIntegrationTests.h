@@ -523,6 +523,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Window size constraint setters constrain maximized windows without restoring them, and do not resize minimized windows.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TaskbarItemInfoDefaultsCoercionAndRoundTrip)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates TaskbarItemInfo and ThumbButtonInfo defaults, property coercion, truncation, and round-trip behavior.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TaskbarItemInfoXamlMarkupAndResources)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates setting Window.TaskbarItemInfo and ThumbButtonInfos in XAML markup.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TaskbarItemInfoThumbButtonClickAndCommand)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates WM_COMMAND/THBN_CLICKED dispatches ThumbButtonInfo.Click and Command respecting Visibility, IsEnabled, IsInteractive, and CanExecuteChanged.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TaskbarItemInfoLiveUpdatesOverlayExplorerRestartAndLifecycle)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates WriteableBitmap overlay/button icons, live updates, WM_TASKBARBUTTONCREATED re-application, swapping, and clearing Window.TaskbarItemInfo.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TaskbarItemInfoClosedWindowAndCrossThread)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.TaskbarItemInfo enforces thread affinity, rejects closed windows with E_INVALID_OPERATION, and detaches on Shutdown.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
 #endif // MUX_PRERELEASE
 
         BEGIN_TEST_METHOD(ContentSetInMarkupIsReleasedWhenCleared)

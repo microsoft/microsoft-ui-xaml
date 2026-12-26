@@ -3584,10 +3584,167 @@ namespace Microsoft.UI.Xaml
             set;
         }
 
+        // Experimental taskbar progress, overlay, thumbnail clip, tooltip, and thumbnail toolbar buttons.
+        // A private DP supports markup; CWindow::SetValue forwards it to the custom setter.
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DependencyPropertyModifier(Modifier.Private)]
+        public Microsoft.UI.Xaml.TaskbarItemInfo TaskbarItemInfo
+        {
+            get;
+            set;
+        }
+
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
 
         public void SetTitleBar([Optional] Microsoft.UI.Xaml.UIElement titleBar)
         {
+        }
+    }
+
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [DXamlIdlGroup("coretypes2")]
+    [TypeTable(IsExcludedFromCore = true)]
+    public enum TaskbarItemProgressState
+    {
+        None = 0,
+        Indeterminate = 1,
+        Normal = 2,
+        Error = 3,
+        Paused = 4,
+    }
+
+    [DXamlIdlGroup("coretypes2")]
+    [CodeGen(partial: true)]
+    [FrameworkTypePattern]
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [Guids(ClassGuid = "7c4f31b8-9e2a-4c6d-8b14-2f5a6d8e9c11")]
+    public sealed class ThumbButtonInfo
+        : Microsoft.UI.Xaml.DependencyObject
+    {
+        public ThumbButtonInfo() { }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Microsoft.UI.Xaml.Visibility Visibility
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Boolean DismissWhenClicked
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Microsoft.UI.Xaml.Media.ImageSource ImageSource
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Boolean IsBackgroundVisible
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.String Description
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Boolean IsEnabled
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Boolean IsInteractive
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Microsoft.UI.Xaml.Input.ICommand Command
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Object CommandParameter
+        {
+            get;
+            set;
+        }
+
+        public event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.ThumbButtonInfo, Windows.Foundation.Object> Click;
+    }
+
+    [DXamlIdlGroup("coretypes2")]
+    [CodeGen(partial: true)]
+    [FrameworkTypePattern]
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [Guids(ClassGuid = "4e9a2c71-3b85-4f10-a6d2-8c7e1f4b9a22")]
+    public sealed class TaskbarItemInfo
+        : Microsoft.UI.Xaml.DependencyObject
+    {
+        public TaskbarItemInfo() { }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Microsoft.UI.Xaml.TaskbarItemProgressState ProgressState
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Double ProgressValue
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Microsoft.UI.Xaml.Media.ImageSource Overlay
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.String Description
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Microsoft.UI.Xaml.Thickness ThumbnailClipMargin
+        {
+            get;
+            set;
+        }
+
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        [CollectionType(CollectionKind.Observable, NewCodeGenCollectionType = typeof(Windows.Foundation.Collections.IObservableVector<Microsoft.UI.Xaml.ThumbButtonInfo>))]
+        public Windows.Foundation.Collections.IObservableVector<Microsoft.UI.Xaml.ThumbButtonInfo> ThumbButtonInfos
+        {
+            get;
+            set;
         }
     }
 

@@ -202,6 +202,27 @@ _Check_return_ HRESULT Window::put_PlacementIdImpl(_In_opt_ HSTRING value)
     return S_OK;
 }
 
+_Check_return_ HRESULT Window::get_TaskbarItemInfoImpl(_Outptr_result_maybenull_ xaml::ITaskbarItemInfo** ppValue)
+{
+    *ppValue = nullptr;
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
+    IFC_RETURN(m_spWindowImpl->get_TaskbarItemInfoImpl(ppValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::put_TaskbarItemInfoImpl(_In_opt_ xaml::ITaskbarItemInfo* pValue)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
+    IFC_RETURN(m_spWindowImpl->put_TaskbarItemInfoImpl(pValue));
+    return S_OK;
+}
+
 IFACEMETHODIMP Window::add_Activated(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
 {
     IFC_RETURN(m_spWindowImpl->add_Activated(pHandler, pToken));

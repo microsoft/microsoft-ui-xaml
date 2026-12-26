@@ -138,6 +138,7 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::CollectionViewSource_LiveGroupingProperties:
     case KnownPropertyIndex::GroupDescription_SortDescriptions:
     case KnownPropertyIndex::GroupDescription_GroupNames:
+    case KnownPropertyIndex::TaskbarItemInfo_ThumbButtonInfos:
     case KnownPropertyIndex::ToggleSwitch_OnContent:
     case KnownPropertyIndex::ToggleSwitch_OffContent:
     {
@@ -1023,6 +1024,9 @@ CDependencyProperty::GetDefaultValue(
         defaultValue->SetBool(TRUE);
         return S_OK;
     case KnownPropertyIndex::MenuFlyoutPresenter_IsDefaultShadowEnabled:
+    case KnownPropertyIndex::ThumbButtonInfo_IsBackgroundVisible:
+    case KnownPropertyIndex::ThumbButtonInfo_IsEnabled:
+    case KnownPropertyIndex::ThumbButtonInfo_IsInteractive:
         defaultValue->SetBool(TRUE);
         return S_OK;
     }

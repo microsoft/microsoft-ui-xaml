@@ -34,6 +34,16 @@ HRESULT OnCoreCreatePVLStaggerFunction(_Outptr_ CDependencyObject **ppObject, _I
     RRETURN(CPVLStaggerFunction::Create(ppObject, pCreate));
 }
 
+HRESULT OnCoreCreateTaskbarItemInfo(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
+{
+    RRETURN(CTaskbarItemInfo::Create(ppObject, pCreate));
+}
+
+HRESULT OnCoreCreateThumbButtonInfo(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
+{
+    RRETURN(CThumbButtonInfo::Create(ppObject, pCreate));
+}
+
 HRESULT OnCoreCreateAddDeleteThemeTransition(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
 {
     RRETURN(CAddDeleteThemeTransition::Create(ppObject, pCreate));

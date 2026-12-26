@@ -138,6 +138,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::UnknownType, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor)), // Type flags
     },
+    // Windows.Foundation.Collections.IObservableVector`1[Microsoft.UI.Xaml.ThumbButtonInfo]
+    {
+        KnownTypeIndex::IObservableVectorOfThumbButtonInfo, // Index name
+        KnownTypeIndex::UnknownType, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsInterface) | static_cast<UINT>(MetaDataTypeInfoFlags::IsCollection)), // Type flags
+    },
     // Windows.Foundation.Collections.IObservableVector`1[Windows.Foundation.Object]
     {
         KnownTypeIndex::IObservableVectorOfObject, // Index name
@@ -1632,6 +1638,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::DependencyObject, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter)), // Type flags
     },
+    // Microsoft.UI.Xaml.TaskbarItemInfo
+    {
+        KnownTypeIndex::TaskbarItemInfo, // Index name
+        KnownTypeIndex::DependencyObject, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible) | static_cast<UINT>(MetaDataTypeInfoFlags::RequiresPeerActivation)), // Type flags
+    },
     // Microsoft.UI.Xaml.Internal.TemplateContent
     {
         KnownTypeIndex::TemplateContent, // Index name
@@ -1745,6 +1757,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::Thickness, // Index name
         KnownTypeIndex::DependencyObject, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter) | static_cast<UINT>(MetaDataTypeInfoFlags::IsValueType)), // Type flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo
+    {
+        KnownTypeIndex::ThumbButtonInfo, // Index name
+        KnownTypeIndex::DependencyObject, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible) | static_cast<UINT>(MetaDataTypeInfoFlags::RequiresPeerActivation)), // Type flags
     },
     // Microsoft.UI.Xaml.Media.Animation.Timeline
     {
@@ -6000,6 +6018,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::UnknownType, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::IsValueType) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter) | static_cast<UINT>(MetaDataTypeInfoFlags::IsEnum) | static_cast<UINT>(MetaDataTypeInfoFlags::IsCompactEnum)), // Type flags
     },
+    // Microsoft.UI.Xaml.TaskbarItemProgressState
+    {
+        KnownTypeIndex::TaskbarItemProgressState, // Index name
+        KnownTypeIndex::UnknownType, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::IsValueType) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter) | static_cast<UINT>(MetaDataTypeInfoFlags::IsEnum) | static_cast<UINT>(MetaDataTypeInfoFlags::IsCompactEnum)), // Type flags
+    },
     // Microsoft.UI.Xaml.TextAlignment
     {
         KnownTypeIndex::TextAlignment, // Index name
@@ -6172,6 +6196,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         { /* empty string */ }, // Name
         { /* empty string */ }, // Full name
         KnownNamespaceIndex::UnknownNamespace, // Declaring namespace index
+    },
+    // Windows.Foundation.Collections.IObservableVector`1[Microsoft.UI.Xaml.ThumbButtonInfo]
+    {
+        { /* empty string */ }, // Name
+        { /* empty string */ }, // Full name
+        KnownNamespaceIndex::Windows_Foundation_Collections, // Declaring namespace index
     },
     // Windows.Foundation.Collections.IObservableVector`1[Windows.Foundation.Object]
     {
@@ -7667,6 +7697,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.TargetPropertyPath"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml, // Declaring namespace index
     },
+    // Microsoft.UI.Xaml.TaskbarItemInfo
+    {
+        XSTRING_PTR_STORAGE(L"TaskbarItemInfo"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.TaskbarItemInfo"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml, // Declaring namespace index
+    },
     // Microsoft.UI.Xaml.Internal.TemplateContent
     {
         XSTRING_PTR_STORAGE(L"TemplateContent"), // Name
@@ -7779,6 +7815,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
     {
         XSTRING_PTR_STORAGE(L"Thickness"), // Name
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Thickness"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml, // Declaring namespace index
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo
+    {
+        XSTRING_PTR_STORAGE(L"ThumbButtonInfo"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.ThumbButtonInfo"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml, // Declaring namespace index
     },
     // Microsoft.UI.Xaml.Media.Animation.Timeline
@@ -12035,6 +12077,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Automation.SynchronizedInputType"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml_Automation, // Declaring namespace index
     },
+    // Microsoft.UI.Xaml.TaskbarItemProgressState
+    {
+        XSTRING_PTR_STORAGE(L"TaskbarItemProgressState"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.TaskbarItemProgressState"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml, // Declaring namespace index
+    },
     // Microsoft.UI.Xaml.TextAlignment
     {
         XSTRING_PTR_STORAGE(L"TextAlignment"), // Name
@@ -12203,6 +12251,15 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
 extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
 {
     // UnknownType
+    {
+        KnownPropertyIndex::UnknownType_UnknownProperty, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property = UnknownObject.UnknownProperty
+        0, // First render property = UnknownObject.UnknownProperty
+        0, // First object property = UnknownObject.UnknownProperty
+        0, // Property slot count
+    },
+    // Windows.Foundation.Collections.IObservableVector`1[Microsoft.UI.Xaml.ThumbButtonInfo]
     {
         KnownPropertyIndex::UnknownType_UnknownProperty, // First property
         KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
@@ -14452,6 +14509,15 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First object property = UnknownObject.UnknownProperty
         11, // Property slot count
     },
+    // Microsoft.UI.Xaml.TaskbarItemInfo
+    {
+        KnownPropertyIndex::TaskbarItemInfo_Description, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property = UnknownObject.UnknownProperty
+        0, // First render property = UnknownObject.UnknownProperty
+        0, // First object property = UnknownObject.UnknownProperty
+        14, // Property slot count
+    },
     // Microsoft.UI.Xaml.Internal.TemplateContent
     {
         KnownPropertyIndex::DependencyObject_Column, // First property
@@ -14622,6 +14688,15 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First render property = UnknownObject.UnknownProperty
         0, // First object property = UnknownObject.UnknownProperty
         12, // Property slot count
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo
+    {
+        KnownPropertyIndex::ThumbButtonInfo_Command, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property = UnknownObject.UnknownProperty
+        0, // First render property = UnknownObject.UnknownProperty
+        0, // First object property = UnknownObject.UnknownProperty
+        17, // Property slot count
     },
     // Microsoft.UI.Xaml.Media.Animation.Timeline
     {
@@ -14801,7 +14876,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First enter property = UnknownObject.UnknownProperty
         0, // First render property = UnknownObject.UnknownProperty
         0, // First object property = UnknownObject.UnknownProperty
-        19, // Property slot count
+        20, // Property slot count
     },
     // Microsoft.UI.Xaml.WindowCreatedEventArgs
     {
@@ -20846,6 +20921,14 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First object property
         0, // Property slot count
     },
+    // Microsoft.UI.Xaml.TaskbarItemProgressState
+    {
+        KnownPropertyIndex::UnknownType_UnknownProperty, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property
+        0, // First object property
+        0, // Property slot count
+    },
     // Microsoft.UI.Xaml.TextAlignment
     {
         KnownPropertyIndex::UnknownType_UnknownProperty, // First property
@@ -21068,6 +21151,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
 extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
 {
     GUID{} /*GUID_NULL*/,
+    __uuidof(ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::ThumbButtonInfo*>),
     __uuidof(ABI::Windows::Foundation::Collections::IObservableVector<IInspectable*>),
     __uuidof(ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Controls::GroupStyle*>),
     __uuidof(ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Data::SortDescription*>),
@@ -21317,6 +21401,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Microsoft::UI::Xaml::Media::Imaging::ISvgImageSourceOpenedEventArgs),
     __uuidof(ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop),
     __uuidof(ABI::Microsoft::UI::Xaml::ITargetPropertyPath),
+    __uuidof(ABI::Microsoft::UI::Xaml::ITaskbarItemInfo),
     GUID{} /*GUID_NULL*/,
     GUID{} /*GUID_NULL*/,
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITextBoxBeforeTextChangingEventArgs),
@@ -21336,6 +21421,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     GUID{} /*GUID_NULL*/,
     GUID{} /*GUID_NULL*/,
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Thickness>),
+    __uuidof(ABI::Microsoft::UI::Xaml::IThumbButtonInfo),
     __uuidof(ABI::Microsoft::UI::Xaml::Media::Animation::ITimeline),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITimePickerSelectedValueChangedEventArgs),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITimePickerValueChangedEventArgs),
@@ -22045,6 +22131,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Media::SweepDirection>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::Symbol>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Automation::SynchronizedInputType>),
+    __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::TaskbarItemProgressState>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::TextAlignment>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Windows::UI::Text::TextDecorations>),
     GUID{} /*GUID_NULL*/,
@@ -22075,7 +22162,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
 };
 
 // Types that can be referenced from XAML.
-extern const MetaDataTypeName c_aTypeNames[947] =
+extern const MetaDataTypeName c_aTypeNames[950] =
 {
     { KnownTypeIndex::UnknownType },
     { KnownTypeIndex::Hub },
@@ -22417,11 +22504,13 @@ extern const MetaDataTypeName c_aTypeNames[947] =
     { KnownTypeIndex::ScrollEventType },
     { KnownTypeIndex::SolidColorBrush },
     { KnownTypeIndex::SortDescription },
+    { KnownTypeIndex::TaskbarItemInfo },
     { KnownTypeIndex::TemplateBinding },
     { KnownTypeIndex::TemplateContent },
     { KnownTypeIndex::TextDecorations },
     { KnownTypeIndex::TextHighlighter },
     { KnownTypeIndex::TextHintingMode },
+    { KnownTypeIndex::ThumbButtonInfo },
     { KnownTypeIndex::WriteableBitmap },
     { KnownTypeIndex::ApplicationTheme },
     { KnownTypeIndex::AutomationEvents },
@@ -22791,6 +22880,7 @@ extern const MetaDataTypeName c_aTypeNames[947] =
     { KnownTypeIndex::SplitCloseThemeAnimation },
     { KnownTypeIndex::SvgImageSourceLoadStatus },
     { KnownTypeIndex::SwapChainBackgroundPanel },
+    { KnownTypeIndex::TaskbarItemProgressState },
     { KnownTypeIndex::TimePickerAutomationPeer },
     { KnownTypeIndex::VectorViewCollectionView },
     { KnownTypeIndex::XamlCompositionBrushBase },
@@ -25757,6 +25847,54 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::TargetPropertyPath, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPropMethodCall) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
     },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.Description
+    {
+        KnownPropertyIndex::TaskbarItemInfo_Description, // Index name
+        KnownTypeIndex::String, // Property type
+        KnownTypeIndex::TaskbarItemInfo, // Declaring type
+        KnownTypeIndex::TaskbarItemInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.Overlay
+    {
+        KnownPropertyIndex::TaskbarItemInfo_Overlay, // Index name
+        KnownTypeIndex::ImageSource, // Property type
+        KnownTypeIndex::TaskbarItemInfo, // Declaring type
+        KnownTypeIndex::TaskbarItemInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.ProgressState
+    {
+        KnownPropertyIndex::TaskbarItemInfo_ProgressState, // Index name
+        KnownTypeIndex::TaskbarItemProgressState, // Property type
+        KnownTypeIndex::TaskbarItemInfo, // Declaring type
+        KnownTypeIndex::TaskbarItemInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.ProgressValue
+    {
+        KnownPropertyIndex::TaskbarItemInfo_ProgressValue, // Index name
+        KnownTypeIndex::Double, // Property type
+        KnownTypeIndex::TaskbarItemInfo, // Declaring type
+        KnownTypeIndex::TaskbarItemInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.ThumbButtonInfos
+    {
+        KnownPropertyIndex::TaskbarItemInfo_ThumbButtonInfos, // Index name
+        KnownTypeIndex::IObservableVectorOfThumbButtonInfo, // Property type
+        KnownTypeIndex::TaskbarItemInfo, // Declaring type
+        KnownTypeIndex::TaskbarItemInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.ThumbnailClipMargin
+    {
+        KnownPropertyIndex::TaskbarItemInfo_ThumbnailClipMargin, // Index name
+        KnownTypeIndex::Thickness, // Property type
+        KnownTypeIndex::TaskbarItemInfo, // Declaring type
+        KnownTypeIndex::TaskbarItemInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Automation.Peers.TextAdapter.Owner
     {
         KnownPropertyIndex::TextAdapter_Owner, // Index name
@@ -25964,6 +26102,78 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Thickness, // Declaring type
         KnownTypeIndex::Thickness, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::StoreDoubleAsFloat)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.Command
+    {
+        KnownPropertyIndex::ThumbButtonInfo_Command, // Index name
+        KnownTypeIndex::ICommand, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.CommandParameter
+    {
+        KnownPropertyIndex::ThumbButtonInfo_CommandParameter, // Index name
+        KnownTypeIndex::Object, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.Description
+    {
+        KnownPropertyIndex::ThumbButtonInfo_Description, // Index name
+        KnownTypeIndex::String, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.DismissWhenClicked
+    {
+        KnownPropertyIndex::ThumbButtonInfo_DismissWhenClicked, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.ImageSource
+    {
+        KnownPropertyIndex::ThumbButtonInfo_ImageSource, // Index name
+        KnownTypeIndex::ImageSource, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.IsBackgroundVisible
+    {
+        KnownPropertyIndex::ThumbButtonInfo_IsBackgroundVisible, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.IsEnabled
+    {
+        KnownPropertyIndex::ThumbButtonInfo_IsEnabled, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.IsInteractive
+    {
+        KnownPropertyIndex::ThumbButtonInfo_IsInteractive, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.Visibility
+    {
+        KnownPropertyIndex::ThumbButtonInfo_Visibility, // Index name
+        KnownTypeIndex::Visibility, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
     // Microsoft.UI.Xaml.Media.Animation.Timeline.AutoReverse
     {
@@ -26900,6 +27110,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Window, // Declaring type
         KnownTypeIndex::Window, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::RequiresMultipleAssociationCheck) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Window.TaskbarItemInfo
+    {
+        KnownPropertyIndex::Window_TaskbarItemInfo, // Index name
+        KnownTypeIndex::TaskbarItemInfo, // Property type
+        KnownTypeIndex::Window, // Declaring type
+        KnownTypeIndex::Window, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
     },
     // Microsoft.UI.Xaml.Window.Title
     {
@@ -39151,6 +39369,12 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::TargetPropertyPath_Path, // TargetPropertyPath_CachedStyleSetterProperty
     KnownPropertyIndex::TargetPropertyPath_Target, // TargetPropertyPath_Path
     KnownPropertyIndex::DependencyObject_Column, // TargetPropertyPath_Target
+    KnownPropertyIndex::TaskbarItemInfo_Overlay, // TaskbarItemInfo_Description
+    KnownPropertyIndex::TaskbarItemInfo_ProgressState, // TaskbarItemInfo_Overlay
+    KnownPropertyIndex::TaskbarItemInfo_ProgressValue, // TaskbarItemInfo_ProgressState
+    KnownPropertyIndex::TaskbarItemInfo_ThumbButtonInfos, // TaskbarItemInfo_ProgressValue
+    KnownPropertyIndex::TaskbarItemInfo_ThumbnailClipMargin, // TaskbarItemInfo_ThumbButtonInfos
+    KnownPropertyIndex::DependencyObject_Column, // TaskbarItemInfo_ThumbnailClipMargin
     KnownPropertyIndex::DependencyObject_Column, // TextAdapter_Owner
     KnownPropertyIndex::TextElement_AccessKeyScopeOwner, // TextElement_AccessKey
     KnownPropertyIndex::TextElement_AllowFocusOnInteraction, // TextElement_AccessKeyScopeOwner
@@ -39177,6 +39401,15 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Thickness_Right, // Thickness_Left
     KnownPropertyIndex::Thickness_Top, // Thickness_Right
     KnownPropertyIndex::DependencyObject_Column, // Thickness_Top
+    KnownPropertyIndex::ThumbButtonInfo_CommandParameter, // ThumbButtonInfo_Command
+    KnownPropertyIndex::ThumbButtonInfo_Description, // ThumbButtonInfo_CommandParameter
+    KnownPropertyIndex::ThumbButtonInfo_DismissWhenClicked, // ThumbButtonInfo_Description
+    KnownPropertyIndex::ThumbButtonInfo_ImageSource, // ThumbButtonInfo_DismissWhenClicked
+    KnownPropertyIndex::ThumbButtonInfo_IsBackgroundVisible, // ThumbButtonInfo_ImageSource
+    KnownPropertyIndex::ThumbButtonInfo_IsEnabled, // ThumbButtonInfo_IsBackgroundVisible
+    KnownPropertyIndex::ThumbButtonInfo_IsInteractive, // ThumbButtonInfo_IsEnabled
+    KnownPropertyIndex::ThumbButtonInfo_Visibility, // ThumbButtonInfo_IsInteractive
+    KnownPropertyIndex::DependencyObject_Column, // ThumbButtonInfo_Visibility
     KnownPropertyIndex::Timeline_BeginTime, // Timeline_AutoReverse
     KnownPropertyIndex::Timeline_Duration, // Timeline_BeginTime
     KnownPropertyIndex::Timeline_FillBehavior, // Timeline_Duration
@@ -39293,7 +39526,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Window_MinWidth, // Window_MinHeight
     KnownPropertyIndex::Window_PlacementId, // Window_MinWidth
     KnownPropertyIndex::Window_SystemBackdrop, // Window_PlacementId
-    KnownPropertyIndex::Window_Title, // Window_SystemBackdrop
+    KnownPropertyIndex::Window_TaskbarItemInfo, // Window_SystemBackdrop
+    KnownPropertyIndex::Window_Title, // Window_TaskbarItemInfo
     KnownPropertyIndex::Window_TransparentBackground, // Window_Title
     KnownPropertyIndex::Window_Width, // Window_TransparentBackground
     KnownPropertyIndex::DependencyObject_Column, // Window_Width
@@ -41128,6 +41362,12 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     8, // TargetPropertyPath_CachedStyleSetterProperty
     9, // TargetPropertyPath_Path
     10, // TargetPropertyPath_Target
+    8, // TaskbarItemInfo_Description
+    9, // TaskbarItemInfo_Overlay
+    10, // TaskbarItemInfo_ProgressState
+    11, // TaskbarItemInfo_ProgressValue
+    12, // TaskbarItemInfo_ThumbButtonInfos
+    13, // TaskbarItemInfo_ThumbnailClipMargin
     8, // TextAdapter_Owner
     8, // TextElement_AccessKey
     9, // TextElement_AccessKeyScopeOwner
@@ -41154,6 +41394,15 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     9, // Thickness_Left
     10, // Thickness_Right
     11, // Thickness_Top
+    8, // ThumbButtonInfo_Command
+    9, // ThumbButtonInfo_CommandParameter
+    10, // ThumbButtonInfo_Description
+    11, // ThumbButtonInfo_DismissWhenClicked
+    12, // ThumbButtonInfo_ImageSource
+    13, // ThumbButtonInfo_IsBackgroundVisible
+    14, // ThumbButtonInfo_IsEnabled
+    15, // ThumbButtonInfo_IsInteractive
+    16, // ThumbButtonInfo_Visibility
     8, // Timeline_AutoReverse
     9, // Timeline_BeginTime
     10, // Timeline_Duration
@@ -41271,9 +41520,10 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     13, // Window_MinWidth
     14, // Window_PlacementId
     15, // Window_SystemBackdrop
-    16, // Window_Title
-    17, // Window_TransparentBackground
-    18, // Window_Width
+    16, // Window_TaskbarItemInfo
+    17, // Window_Title
+    18, // Window_TransparentBackground
+    19, // Window_Width
     8, // XamlUICommand_AccessKey
     9, // XamlUICommand_Command
     10, // XamlUICommand_Description
@@ -43105,6 +43355,12 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"CachedStyleSetterProperty"),
     XSTRING_PTR_STORAGE(L"Path"),
     XSTRING_PTR_STORAGE(L"Target"),
+    XSTRING_PTR_STORAGE(L"Description"),
+    XSTRING_PTR_STORAGE(L"Overlay"),
+    XSTRING_PTR_STORAGE(L"ProgressState"),
+    XSTRING_PTR_STORAGE(L"ProgressValue"),
+    XSTRING_PTR_STORAGE(L"ThumbButtonInfos"),
+    XSTRING_PTR_STORAGE(L"ThumbnailClipMargin"),
     XSTRING_PTR_STORAGE(L"Owner"),
     XSTRING_PTR_STORAGE(L"AccessKey"),
     XSTRING_PTR_STORAGE(L"AccessKeyScopeOwner"),
@@ -43131,6 +43387,15 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"Left"),
     XSTRING_PTR_STORAGE(L"Right"),
     XSTRING_PTR_STORAGE(L"Top"),
+    XSTRING_PTR_STORAGE(L"Command"),
+    XSTRING_PTR_STORAGE(L"CommandParameter"),
+    XSTRING_PTR_STORAGE(L"Description"),
+    XSTRING_PTR_STORAGE(L"DismissWhenClicked"),
+    XSTRING_PTR_STORAGE(L"ImageSource"),
+    XSTRING_PTR_STORAGE(L"IsBackgroundVisible"),
+    XSTRING_PTR_STORAGE(L"IsEnabled"),
+    XSTRING_PTR_STORAGE(L"IsInteractive"),
+    XSTRING_PTR_STORAGE(L"Visibility"),
     XSTRING_PTR_STORAGE(L"AutoReverse"),
     XSTRING_PTR_STORAGE(L"BeginTime"),
     XSTRING_PTR_STORAGE(L"Duration"),
@@ -43248,6 +43513,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"MinWidth"),
     XSTRING_PTR_STORAGE(L"PlacementId"),
     XSTRING_PTR_STORAGE(L"SystemBackdrop"),
+    XSTRING_PTR_STORAGE(L"TaskbarItemInfo"),
     XSTRING_PTR_STORAGE(L"Title"),
     XSTRING_PTR_STORAGE(L"TransparentBackground"),
     XSTRING_PTR_STORAGE(L"Width"),
@@ -44780,98 +45046,98 @@ UINT MapTypeNameLengthToSearchRange(_In_ UINT nLength, _Out_ UINT* pnEndIndex)
             *pnEndIndex = 299;
             return 261;
         case 15:
-            *pnEndIndex = 346;
+            *pnEndIndex = 348;
             return 299;
         case 16:
-            *pnEndIndex = 385;
-            return 346;
+            *pnEndIndex = 387;
+            return 348;
         case 17:
-            *pnEndIndex = 419;
-            return 385;
+            *pnEndIndex = 421;
+            return 387;
         case 18:
-            *pnEndIndex = 459;
-            return 419;
+            *pnEndIndex = 461;
+            return 421;
         case 19:
-            *pnEndIndex = 512;
-            return 459;
+            *pnEndIndex = 514;
+            return 461;
         case 20:
-            *pnEndIndex = 560;
-            return 512;
+            *pnEndIndex = 562;
+            return 514;
         case 21:
-            *pnEndIndex = 594;
-            return 560;
+            *pnEndIndex = 596;
+            return 562;
         case 22:
-            *pnEndIndex = 645;
-            return 594;
+            *pnEndIndex = 647;
+            return 596;
         case 23:
-            *pnEndIndex = 685;
-            return 645;
+            *pnEndIndex = 687;
+            return 647;
         case 24:
-            *pnEndIndex = 719;
-            return 685;
+            *pnEndIndex = 722;
+            return 687;
         case 25:
-            *pnEndIndex = 754;
-            return 719;
+            *pnEndIndex = 757;
+            return 722;
         case 26:
-            *pnEndIndex = 782;
-            return 754;
+            *pnEndIndex = 785;
+            return 757;
         case 27:
-            *pnEndIndex = 797;
-            return 782;
+            *pnEndIndex = 800;
+            return 785;
         case 28:
-            *pnEndIndex = 818;
-            return 797;
+            *pnEndIndex = 821;
+            return 800;
         case 29:
-            *pnEndIndex = 838;
-            return 818;
+            *pnEndIndex = 841;
+            return 821;
         case 30:
-            *pnEndIndex = 860;
-            return 838;
+            *pnEndIndex = 863;
+            return 841;
         case 31:
-            *pnEndIndex = 872;
-            return 860;
+            *pnEndIndex = 875;
+            return 863;
         case 32:
-            *pnEndIndex = 889;
-            return 872;
+            *pnEndIndex = 892;
+            return 875;
         case 33:
-            *pnEndIndex = 903;
-            return 889;
+            *pnEndIndex = 906;
+            return 892;
         case 34:
-            *pnEndIndex = 916;
-            return 903;
+            *pnEndIndex = 919;
+            return 906;
         case 35:
-            *pnEndIndex = 922;
-            return 916;
+            *pnEndIndex = 925;
+            return 919;
         case 36:
-            *pnEndIndex = 928;
-            return 922;
+            *pnEndIndex = 931;
+            return 925;
         case 37:
-            *pnEndIndex = 933;
-            return 928;
-        case 38:
             *pnEndIndex = 936;
-            return 933;
-        case 39:
-            *pnEndIndex = 941;
+            return 931;
+        case 38:
+            *pnEndIndex = 939;
             return 936;
-        case 40:
-            *pnEndIndex = 942;
-            return 941;
-        case 41:
-            *pnEndIndex = 943;
-            return 942;
-        case 42:
+        case 39:
             *pnEndIndex = 944;
-            return 943;
-        case 43:
+            return 939;
+        case 40:
             *pnEndIndex = 945;
             return 944;
-        case 49:
+        case 41:
             *pnEndIndex = 946;
             return 945;
-        case 50:
+        case 42:
             *pnEndIndex = 947;
             return 946;
+        case 43:
+            *pnEndIndex = 948;
+            return 947;
+        case 49:
+            *pnEndIndex = 949;
+            return 948;
+        case 50:
+            *pnEndIndex = 950;
+            return 949;
         default:
             *pnEndIndex = 0;
             return 0;
@@ -45514,6 +45780,10 @@ _Check_return_ HRESULT GetEnumValueTable(_In_ KnownTypeIndex nTypeIndex, _Out_ U
         case KnownTypeIndex::SynchronizedInputType:
             *pnCount = ARRAY_SIZE(satSynchronizedInputType);
             *ppTable = satSynchronizedInputType;
+            return S_OK;
+        case KnownTypeIndex::TaskbarItemProgressState:
+            *pnCount = ARRAY_SIZE(satTaskbarItemProgressState);
+            *ppTable = satTaskbarItemProgressState;
             return S_OK;
         case KnownTypeIndex::TextAlignment:
             *pnCount = ARRAY_SIZE(satTextAlignment);

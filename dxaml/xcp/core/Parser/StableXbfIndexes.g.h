@@ -1004,6 +1004,9 @@ namespace Parser
         PropertyGroupDescription = 986,
         CollectionViewSortDirection = 987,
         CollectionViewStringComparison = 988,
+        TaskbarItemInfo = 989,
+        ThumbButtonInfo = 990,
+        TaskbarItemProgressState = 991,
     };
 
     enum class StableXbfPropertyIndex: UINT16
@@ -3500,6 +3503,22 @@ namespace Parser
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        TaskbarItemInfo_Description = 2492,
+        TaskbarItemInfo_Overlay = 2493,
+        TaskbarItemInfo_ProgressState = 2494,
+        TaskbarItemInfo_ProgressValue = 2495,
+        TaskbarItemInfo_ThumbButtonInfos = 2496,
+        TaskbarItemInfo_ThumbnailClipMargin = 2497,
+        ThumbButtonInfo_Command = 2498,
+        ThumbButtonInfo_CommandParameter = 2499,
+        ThumbButtonInfo_Description = 2500,
+        ThumbButtonInfo_DismissWhenClicked = 2501,
+        ThumbButtonInfo_ImageSource = 2502,
+        ThumbButtonInfo_IsBackgroundVisible = 2503,
+        ThumbButtonInfo_IsEnabled = 2504,
+        ThumbButtonInfo_IsInteractive = 2505,
+        ThumbButtonInfo_Visibility = 2506,
+        Window_TaskbarItemInfo = 2507,
     };
 
     enum class StableEventIndex: UINT16
@@ -3846,9 +3865,10 @@ namespace Parser
         WindowsXamlManager_XamlShutdownCompletedOnThread = 339,
         CollectionViewSource_Filter = 340,
         GroupDescription_PropertyChanged = 341,
+        ThumbButtonInfo_Click = 342,
     };
 
-    static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::CollectionViewStringComparison) + 1;
-    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::CollectionViewSource_Culture) + 1;
-    static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::GroupDescription_PropertyChanged) + 1;
+    static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::TaskbarItemProgressState) + 1;
+    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::Window_TaskbarItemInfo) + 1;
+    static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::ThumbButtonInfo_Click) + 1;
 }

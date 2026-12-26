@@ -802,6 +802,11 @@ _Check_return_ HRESULT CSynchronizedInputType::Create(_Outptr_ CDependencyObject
     return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satSynchronizedInputType), satSynchronizedInputType, KnownTypeIndex::SynchronizedInputType, /* IsFlagsEnumeration */ false);
 }
 
+_Check_return_ HRESULT CTaskbarItemProgressState::Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate)
+{
+    return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satTaskbarItemProgressState), satTaskbarItemProgressState, KnownTypeIndex::TaskbarItemProgressState, /* IsFlagsEnumeration */ false);
+}
+
 _Check_return_ HRESULT CTextAlignment::Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate)
 {
     return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satTextAlignment), satTextAlignment, KnownTypeIndex::TextAlignment, /* IsFlagsEnumeration */ false);
