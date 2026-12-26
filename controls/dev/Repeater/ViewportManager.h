@@ -60,6 +60,7 @@ private:
     void ResetExpectedViewportShift();
     void ResetPendingViewportShift();
     void ResetUnshiftableShift();
+    void ResetOriginDirectionChanges();
     void ResetLastScrollPresenterViewChangeCorrelationId();
 
     void OnCacheBuildActionCompleted();
@@ -81,6 +82,10 @@ private:
     void RegisterPreparedAndArrangedElementsAsScrollAnchorCandidates();
     void RegisterCacheBuildWork();
     void TryInvalidateMeasure();
+    bool InvalidateMeasureUnlessCycling();
+    void OnLayoutSettled();
+    void CountOriginDirectionChange(float originMoveX, float originMoveY);
+    bool IsVisibleWindowRealized() const;
     void UnregisterScrollAnchorCandidates(winrt::UIElement const& exceptionElement, bool registerAsPreparedAndArrangedElements);
     winrt::Rect GetLayoutVisibleWindowDiscardAnchor() const;
 
@@ -113,6 +118,8 @@ private:
     bool m_cacheBuildActionOutstanding{};
 
     winrt::Rect m_lastLayoutRealizationWindow{};
+    // The window that the layout got for the last measure pass, after a possible reset of the cache buffer.
+    winrt::Rect m_measuredRealizationWindow{};
     winrt::Rect m_visibleWindow{};
     winrt::Rect m_layoutExtent{};
 
@@ -129,6 +136,11 @@ private:
     // actually happened. This can happen in cases where no scroller
     // in the parent chain can scroll in the shift direction.
     winrt::Point m_unshiftableShift{};
+
+    // How often the layout origin has changed its direction in the current layout pass at the current viewport,
+    // and its last move on each axis. Too many changes are a layout cycle, see InvalidateMeasureUnlessCycling.
+    int m_originDirectionChangeCount{};
+    winrt::Point m_lastOriginMove{};
 
     int m_lastScrollPresenterViewChangeCorrelationId{ -1 };
 

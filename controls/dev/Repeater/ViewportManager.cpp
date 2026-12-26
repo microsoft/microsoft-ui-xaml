@@ -14,6 +14,10 @@
 // properties.
 constexpr double CacheBufferPerSideInflationPixelDelta = 40.0;
 
+// How often the layout origin can change its direction in one layout pass before that counts as a layout cycle. Lists with thousands of items
+// can need about ten changes until their estimated origin settles, so a lower limit would stop them too early and leave their viewport empty.
+constexpr int MaximumOriginDirectionChangeCount = 12;
+
 ViewportManager::ViewportManager(ItemsRepeater* owner) :
     m_owner(owner),
     m_scroller(owner),
@@ -145,6 +149,13 @@ winrt::Rect ViewportManager::GetLayoutRealizationWindow() const
         realizationWindow.Height += static_cast<float>(m_verticalCacheBufferPerSide) * 2.0f;
     }
 
+    if (m_originDirectionChangeCount > MaximumOriginDirectionChangeCount &&
+        SharedHelpers::DoRectsIntersect(m_lastLayoutRealizationWindow, realizationWindow))
+    {
+        // In a layout cycle, also keep the items of the last measure pass, because the layout origin can move back there.
+        realizationWindow = winrt::RectHelper::Union(m_lastLayoutRealizationWindow, realizationWindow);
+    }
+
     return realizationWindow;
 }
 
@@ -158,6 +169,7 @@ void ViewportManager::SetVisibleWindow(const winrt::Rect& visibleWindow)
             visibleWindow.X, visibleWindow.Y, visibleWindow.Width, visibleWindow.Height);
 
         m_visibleWindow = visibleWindow;
+        ResetOriginDirectionChanges();
     }
 }
 
@@ -255,8 +267,11 @@ void ViewportManager::SetLayoutExtent(const winrt::Rect& layoutExtent)
 
         SetExpectedViewportShift(expectedViewportShiftX, expectedViewportShiftY);
 
+        CountOriginDirectionChange(layoutExtent.X - m_layoutExtent.X, layoutExtent.Y - m_layoutExtent.Y);
+
         // We tolerate viewport imprecisions up to 1 pixel to avoid invaliding layout too much.
-        if (std::abs(m_expectedViewportShift.X) > 1.f || std::abs(m_expectedViewportShift.Y) > 1.f)
+        // OnLayoutUpdated also has to end the count of direction changes.
+        if (std::abs(m_expectedViewportShift.X) > 1.f || std::abs(m_expectedViewportShift.Y) > 1.f || m_originDirectionChangeCount > 0)
         {
             // There are cases where we might be expecting a shift but not get it. We will
             // be waiting for the effective viewport event but if the scroller is not able
@@ -494,6 +509,9 @@ void ViewportManager::OnOwnerMeasuring()
 
     SetLastLayoutRealizationWindow(currentLayoutRealizationWindow);
 
+    // When the cache buffer was just reset, the layout can get a smaller window than the one stored above.
+    m_measuredRealizationWindow = GetLayoutRealizationWindow();
+
     if (m_skipScrollAnchorRegistrationsDuringNextMeasurePass)
     {
         ITEMSREPEATER_TRACE_VERBOSE_DBG(nullptr, TRACE_MSG_METH_STR, METH_NAME, this, L"m_skipScrollAnchorRegistrationsDuringNextMeasurePass reset.");
@@ -560,7 +578,7 @@ void ViewportManager::OnOwnerArranged()
             // Reset m_unshiftableShift & trigger measure path. This situation arises for example when the first item
             // in a collection is removed and the layout origin is increased.
             ResetUnshiftableShift();
-            TryInvalidateMeasure();
+            InvalidateMeasureUnlessCycling();
         }
     }
 
@@ -640,8 +658,8 @@ void ViewportManager::OnLayoutUpdated(winrt::IInspectable const& sender, winrt::
     // We were expecting a viewport shift but we never got one and we are not going to in this
     // layout pass. We likely will never get this shift, so lets assume that we are never going to get it and
     // adjust our expected shift to track that. One case where this can happen is when there is no scroller
-    // that can scroll in the direction where the shift is expected.
-    if (m_pendingViewportShift.X != 0.0f || m_pendingViewportShift.Y != 0.0f)
+    // that can scroll in the direction where the shift is expected. Like in SetLayoutExtent, shifts up to 1 pixel do not count.
+    if (std::abs(m_pendingViewportShift.X) > 1.f || std::abs(m_pendingViewportShift.Y) > 1.f)
     {
         ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
             GetLayoutId().data(), L"Layout Updated with pending shift - invalidating measure",
@@ -653,8 +671,13 @@ void ViewportManager::OnLayoutUpdated(winrt::IInspectable const& sender, winrt::
         ResetPendingViewportShift();
         ResetExpectedViewportShift();
 
-        TryInvalidateMeasure();
+        if (InvalidateMeasureUnlessCycling())
+        {
+            return;
+        }
     }
+
+    OnLayoutSettled();
 }
 
 void ViewportManager::OnMakeAnchor(const winrt::UIElement& anchor, const bool isAnchorOutsideRealizedRange)
@@ -789,17 +812,21 @@ void ViewportManager::ResetScrollers()
     ResetExpectedViewportShift();
     ResetPendingViewportShift();
     ResetUnshiftableShift();
+    ResetOriginDirectionChanges();
     ResetLastScrollPresenterViewChangeCorrelationId();
 }
 
 void ViewportManager::OnCacheBuildActionCompleted()
 {
-    if (m_cacheBuildActionOutstanding)
+    if (!m_cacheBuildActionOutstanding)
     {
-        ITEMSREPEATER_TRACE_VERBOSE_DBG(nullptr, TRACE_MSG_METH_STR_STR, METH_NAME, this, GetLayoutId().data(), L"m_cacheBuildActionOutstanding reset.");
-
-        m_cacheBuildActionOutstanding = false;
+        // OnLayoutSettled dropped this measure pass.
+        return;
     }
+
+    ITEMSREPEATER_TRACE_VERBOSE_DBG(nullptr, TRACE_MSG_METH_STR_STR, METH_NAME, this, GetLayoutId().data(), L"m_cacheBuildActionOutstanding reset.");
+
+    m_cacheBuildActionOutstanding = false;
 
     if (!m_managingViewportDisabled)
     {
@@ -981,9 +1008,9 @@ void ViewportManager::OnEffectiveViewportChanged(winrt::FrameworkElement const& 
         invalidateMeasure = true;
     }
 
-    if (invalidateMeasure && !invalidatedMeasure)
+    if (!invalidatedMeasure && (!invalidateMeasure || !InvalidateMeasureUnlessCycling()))
     {
-        TryInvalidateMeasure();
+        OnLayoutSettled();
     }
 
     // We got a new viewport, we don't need to wait for layout updated anymore to 
@@ -1217,6 +1244,80 @@ void ViewportManager::TryInvalidateMeasure()
 
         m_owner->InvalidateMeasure();
     }
+}
+
+// Requests another measure pass because the scroller did not follow the layout origin. That would not always end: the origin is an estimate that
+// depends on the realized items, and which items are realized depends on the origin. So when the origin has changed its direction too often, this
+// requests a pass only if visible items are missing, and after one more change none at all.
+// Returns False when the layout is in such a cycle and gets no other measure pass.
+bool ViewportManager::InvalidateMeasureUnlessCycling()
+{
+    if (m_originDirectionChangeCount > MaximumOriginDirectionChangeCount)
+    {
+        // The scroller will not follow anymore, so use the window that is really visible.
+        ResetUnshiftableShift();
+
+        if (m_originDirectionChangeCount > MaximumOriginDirectionChangeCount + 1 || IsVisibleWindowRealized())
+        {
+            ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR, METH_NAME, this, GetLayoutId().data(), L"Not invalidating measure due to layout cycle.");
+
+            return false;
+        }
+    }
+
+    TryInvalidateMeasure();
+    return true;
+}
+
+// Called at the end of a layout pass, when there is nothing left to measure.
+void ViewportManager::OnLayoutSettled()
+{
+    if (m_originDirectionChangeCount > MaximumOriginDirectionChangeCount)
+    {
+        // Drop the queued measure pass. It would only start the same cycle again. The cache buffer continues to grow with the next layout pass.
+        m_cacheBuildActionOutstanding = false;
+
+        // That pass would have registered the elements that were arranged last.
+        RegisterPreparedAndArrangedElementsAsScrollAnchorCandidates();
+    }
+
+    ResetOriginDirectionChanges();
+}
+
+void ViewportManager::CountOriginDirectionChange(float originMoveX, float originMoveY)
+{
+    if (originMoveX * m_lastOriginMove.X < 0.0f || originMoveY * m_lastOriginMove.Y < 0.0f)
+    {
+        m_originDirectionChangeCount++;
+    }
+
+    if (originMoveX != 0.0f)
+    {
+        m_lastOriginMove.X = originMoveX;
+    }
+
+    if (originMoveY != 0.0f)
+    {
+        m_lastOriginMove.Y = originMoveY;
+    }
+}
+
+void ViewportManager::ResetOriginDirectionChanges()
+{
+    m_lastOriginMove = {};
+    m_originDirectionChangeCount = 0;
+}
+
+// Returns True when the last measure pass covered the visible window, up to 1 pixel.
+bool ViewportManager::IsVisibleWindowRealized() const
+{
+    const winrt::Rect visibleWindow = GetLayoutVisibleWindow();
+    const winrt::Rect& realizedWindow = m_measuredRealizationWindow;
+
+    return visibleWindow.X >= realizedWindow.X - 1.0f &&
+        visibleWindow.Y >= realizedWindow.Y - 1.0f &&
+        visibleWindow.X + visibleWindow.Width <= realizedWindow.X + realizedWindow.Width + 1.0f &&
+        visibleWindow.Y + visibleWindow.Height <= realizedWindow.Y + realizedWindow.Height + 1.0f;
 }
 
 void ViewportManager::UnregisterScrollAnchorCandidates(winrt::UIElement const& exceptionElement, bool registerAsPreparedAndArrangedElements)
