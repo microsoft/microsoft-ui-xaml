@@ -38,10 +38,12 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
     protected:
         _Check_return_ HRESULT OnKeyDownImpl(_In_ xaml_input::IKeyRoutedEventArgs* pEventArgs) override sealed;
 
-    private:
+    protected:
         ~DatePickerFlyoutPresenter() {}
 
-        _Check_return_ HRESULT InitializeImpl() override;
+        _Check_return_ HRESULT InitializeImpl(_In_opt_ IInspectable* pOuter) override;
+
+    private:
 
         // Creates a new DateTimeFormatter with the given parameters.
         _Check_return_ HRESULT CreateNewFormatter(
@@ -326,7 +328,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
          static const WCHAR _yearLoopingSelectorAutomationId[];
     };
 
-    ActivatableClass(DatePickerFlyoutPresenter);
+    ActivatableClassWithFactory(DatePickerFlyoutPresenter, DatePickerFlyoutPresenterFactory);
 
 }
 } } } XAML_ABI_NAMESPACE_END

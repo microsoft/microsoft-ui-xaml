@@ -38,21 +38,21 @@ DatePickerFlyoutPresenter::DatePickerFlyoutPresenter() :
 {}
 
 _Check_return_ HRESULT
-DatePickerFlyoutPresenter::InitializeImpl()
+DatePickerFlyoutPresenter::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     wrl::ComPtr<xaml_controls::IControlFactory> spInnerFactory;
     wrl::ComPtr<xaml_controls::IControl> spInnerInstance;
     wrl::ComPtr<IInspectable> spInnerInspectable;
 
-    IFC(DatePickerFlyoutPresenterGenerated::InitializeImpl());
+    IFC(DatePickerFlyoutPresenterGenerated::InitializeImpl(pOuter));
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Control).Get(),
         &spInnerFactory));
 
     IFC(spInnerFactory->CreateInstance(
-        static_cast<IInspectable*>(static_cast<IDatePickerFlyoutPresenter*>(this)),
+        pOuter ? pOuter : static_cast<IDatePickerFlyoutPresenter*>(this),
         &spInnerInspectable,
         &spInnerInstance));
 
