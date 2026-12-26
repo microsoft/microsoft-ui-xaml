@@ -16,6 +16,12 @@ NavigationViewAutomationPeer::NavigationViewAutomationPeer(winrt::NavigationView
 {
 }
 
+winrt::AutomationControlType NavigationViewAutomationPeer::GetAutomationControlTypeCore()
+{
+    // It holds the menu and the page, so a role for the menu alone would be wrong.
+    return winrt::AutomationControlType::Pane;
+}
+
 winrt::IInspectable NavigationViewAutomationPeer::GetPatternCore(winrt::PatternInterface const& patternInterface)
 {
     if (patternInterface == winrt::PatternInterface::Selection)

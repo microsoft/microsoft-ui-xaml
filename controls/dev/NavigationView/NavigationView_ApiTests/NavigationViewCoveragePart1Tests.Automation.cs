@@ -335,5 +335,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
             }
         }
+
+        [TestMethod]
+        public void PeerReportsPaneInLeftTopAndMinimalMode()
+        {
+            RunFixtureAction(() =>
+            {
+                foreach (var mode in new[] { NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.LeftMinimal })
+                {
+                    var nav = CreateNavigationView(mode);
+                    nav.MenuItems.Add(Item("Home"));
+                    Show(nav);
+
+                    var peer = FrameworkElementAutomationPeer.CreatePeerForElement(nav);
+                    Verify.AreEqual(AutomationControlType.Pane, peer.GetAutomationControlType(),
+                        mode + " mode: UI Automation must get a role that says what NavigationView is.");
+
+                    AutomationProperties.SetAutomationControlType(nav, AutomationControlType.Group);
+                    Verify.AreEqual(AutomationControlType.Group, peer.GetAutomationControlType(),
+                        mode + " mode: A role that the app sets comes first.");
+                }
+            });
+        }
     }
 }
