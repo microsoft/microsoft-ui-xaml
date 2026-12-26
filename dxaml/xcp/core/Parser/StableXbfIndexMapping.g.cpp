@@ -4514,6 +4514,7 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::MenuFlyoutItem_StaysOpenOnClick,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -6275,6 +6276,7 @@ namespace Parser
         StableXbfPropertyIndex::MenuFlyoutItem_Icon,
         StableXbfPropertyIndex::MenuFlyoutItem_KeyboardAcceleratorTextOverride,
         StableXbfPropertyIndex::MenuFlyoutItem_PreventDismissOnPointer,
+        StableXbfPropertyIndex::MenuFlyoutItem_StaysOpenOnClick,
         StableXbfPropertyIndex::MenuFlyoutItem_TemplateSettings,
         StableXbfPropertyIndex::MenuFlyoutItem_Text,
         StableXbfPropertyIndex::MenuFlyoutPresenter_IsDefaultShadowEnabled,

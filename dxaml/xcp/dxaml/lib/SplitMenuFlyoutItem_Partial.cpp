@@ -1477,11 +1477,22 @@ SplitMenuFlyoutItem::OnPrimaryButtonClick(_In_ IInspectable* sender, _In_ xaml::
 
     IFC_RETURN(Invoke());
 
-    // There is an intermittent issue where the primary button remains in the
-    // "PointerOver" visual state after clicking it. This probably happens because
-    // on click the Flyout closes immediately, so the PointerExited event doesn't get
-    // raised. To workaround this, we explicitly reset the button states here.
-    IFC_RETURN(ResetButtonStates());
+    BOOLEAN staysOpenOnClick = FALSE;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    if (Feature_ExperimentalApi::IsEnabled())
+    {
+        IFC_RETURN(get_StaysOpenOnClick(&staysOpenOnClick));
+    }
+#endif
+
+    if (!staysOpenOnClick)
+    {
+        // There is an intermittent issue where the primary button remains in the
+        // "PointerOver" visual state after clicking it. This probably happens because
+        // on click the Flyout closes immediately, so the PointerExited event doesn't get
+        // raised. To workaround this, we explicitly reset the button states here.
+        IFC_RETURN(ResetButtonStates());
+    }
     return S_OK;
 }
 

@@ -19121,7 +19121,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         69, // First enter property = Microsoft.UI.Xaml.Controls.Control.Background
         59, // First render property = Microsoft.UI.Xaml.Controls.Control.Background
         66, // First object property = Microsoft.UI.Xaml.Controls.Control.Background
-        167, // Property slot count
+        168, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.MenuFlyoutPresenter
     {
@@ -19463,7 +19463,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         69, // First enter property = Microsoft.UI.Xaml.Controls.Control.Background
         59, // First render property = Microsoft.UI.Xaml.Controls.Control.Background
         66, // First object property = Microsoft.UI.Xaml.Controls.Control.Background
-        170, // Property slot count
+        171, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.Primitives.ToggleButton
     {
@@ -19481,7 +19481,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         69, // First enter property = Microsoft.UI.Xaml.Controls.Control.Background
         59, // First render property = Microsoft.UI.Xaml.Controls.Control.Background
         66, // First object property = Microsoft.UI.Xaml.Controls.Control.Background
-        168, // Property slot count
+        169, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.VirtualizingStackPanel
     {
@@ -37077,6 +37077,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::MenuFlyoutItem, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.MenuFlyoutItem.StaysOpenOnClick
+    {
+        KnownPropertyIndex::MenuFlyoutItem_StaysOpenOnClick, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::MenuFlyoutItem, // Declaring type
+        KnownTypeIndex::MenuFlyoutItem, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.MenuFlyoutItem.TemplateSettings
     {
         KnownPropertyIndex::MenuFlyoutItem_TemplateSettings, // Index name
@@ -40565,7 +40573,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::MenuFlyoutItem_Icon, // MenuFlyoutItem_CommandParameter
     KnownPropertyIndex::MenuFlyoutItem_KeyboardAcceleratorTextOverride, // MenuFlyoutItem_Icon
     KnownPropertyIndex::MenuFlyoutItem_PreventDismissOnPointer, // MenuFlyoutItem_KeyboardAcceleratorTextOverride
-    KnownPropertyIndex::MenuFlyoutItem_TemplateSettings, // MenuFlyoutItem_PreventDismissOnPointer
+    KnownPropertyIndex::MenuFlyoutItem_StaysOpenOnClick, // MenuFlyoutItem_PreventDismissOnPointer
+    KnownPropertyIndex::MenuFlyoutItem_TemplateSettings, // MenuFlyoutItem_StaysOpenOnClick
     KnownPropertyIndex::MenuFlyoutItem_Text, // MenuFlyoutItem_TemplateSettings
     KnownPropertyIndex::Control_Background, // MenuFlyoutItem_Text
     KnownPropertyIndex::MenuFlyoutPresenter_SystemBackdrop, // MenuFlyoutPresenter_IsDefaultShadowEnabled
@@ -42543,8 +42552,9 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     162, // MenuFlyoutItem_Icon
     163, // MenuFlyoutItem_KeyboardAcceleratorTextOverride
     164, // MenuFlyoutItem_PreventDismissOnPointer
-    165, // MenuFlyoutItem_TemplateSettings
-    166, // MenuFlyoutItem_Text
+    165, // MenuFlyoutItem_StaysOpenOnClick
+    166, // MenuFlyoutItem_TemplateSettings
+    167, // MenuFlyoutItem_Text
     174, // MenuFlyoutPresenter_IsDefaultShadowEnabled
     175, // MenuFlyoutPresenter_SystemBackdrop
     176, // MenuFlyoutPresenter_TemplateSettings
@@ -42692,12 +42702,12 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     0, // ScrollViewer_ZoomMode
     188, // ScrollViewer_ZoomSnapPoints
     189, // ScrollViewer_ZoomSnapPointsType
-    167, // SplitMenuFlyoutItem_Items
-    168, // SplitMenuFlyoutItem_SubMenuItemStyle
-    169, // SplitMenuFlyoutItem_SubMenuPresenterStyle
+    168, // SplitMenuFlyoutItem_Items
+    169, // SplitMenuFlyoutItem_SubMenuItemStyle
+    170, // SplitMenuFlyoutItem_SubMenuPresenterStyle
     170, // ToggleButton_IsChecked
     171, // ToggleButton_IsThreeState
-    167, // ToggleMenuFlyoutItem_IsChecked
+    168, // ToggleMenuFlyoutItem_IsChecked
     142, // VirtualizingStackPanel_AreScrollSnapPointsRegular
     0, // VirtualizingStackPanel_IsContainerGeneratedForInsert
     0, // VirtualizingStackPanel_IsVirtualizing
@@ -44520,6 +44530,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"Icon"),
     XSTRING_PTR_STORAGE(L"KeyboardAcceleratorTextOverride"),
     XSTRING_PTR_STORAGE(L"PreventDismissOnPointer"),
+    XSTRING_PTR_STORAGE(L"StaysOpenOnClick"),
     XSTRING_PTR_STORAGE(L"TemplateSettings"),
     XSTRING_PTR_STORAGE(L"Text"),
     XSTRING_PTR_STORAGE(L"IsDefaultShadowEnabled"),

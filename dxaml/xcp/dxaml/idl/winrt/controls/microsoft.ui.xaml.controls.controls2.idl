@@ -1900,6 +1900,15 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty CommandParameterProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty IconProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty KeyboardAcceleratorTextOverrideProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IMenuFlyoutItemStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IMenuFlyoutItemFeature_ExperimentalApi")]
+        {
+            Boolean StaysOpenOnClick;
+            static Microsoft.UI.Xaml.DependencyProperty StaysOpenOnClickProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

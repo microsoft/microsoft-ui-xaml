@@ -2838,6 +2838,7 @@ enum class KnownPropertyIndex: UINT16
     MenuFlyoutItem_Icon,
     MenuFlyoutItem_KeyboardAcceleratorTextOverride,
     MenuFlyoutItem_PreventDismissOnPointer,
+    MenuFlyoutItem_StaysOpenOnClick,
     MenuFlyoutItem_TemplateSettings,
     MenuFlyoutItem_Text,
     MenuFlyoutPresenter_IsDefaultShadowEnabled,
