@@ -2116,7 +2116,8 @@ _Check_return_ bool CUIElement::GetLocalTransform(
         bool preferAnimatingValue = HasFacadeAnimation() && includePropertySetInComposition;
 
         // Facades_TODO:  Need to handle translation.Z in combination with perspective
-        wfn::Vector3 translation = GetTranslation(preferAnimatingValue);
+        const bool excludeTranslation = (transformRetrievalOptions & TransformRetrievalOptions::ExcludeTranslation) == TransformRetrievalOptions::ExcludeTranslation;
+        wfn::Vector3 translation = excludeTranslation ? wfn::Vector3{} : GetTranslation(preferAnimatingValue);
         XFLOAT offsetX = GetActualOffsetX() + translation.X;
         XFLOAT offsetY = GetActualOffsetY() + translation.Y;
 

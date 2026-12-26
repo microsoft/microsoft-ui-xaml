@@ -107,7 +107,8 @@ enum class TransformRetrievalOptions : unsigned char
 {
     None = 0x0,
     IncludePropertiesSetInComposition = 0x1,
-    UseManipulationTargets = 0x2                // When getting a transform that is in the process of being manipulated return the target offsets instead of the current values
+    UseManipulationTargets = 0x2,               // When getting a transform that is in the process of being manipulated return the target offsets instead of the current values
+    ExcludeTranslation = 0x4                    // Leave out X and Y of UIElement.Translation, which are not on the element's hand-off visual. Its Z still counts. Not for use with IncludePropertiesSetInComposition
 };
 DEFINE_ENUM_FLAG_OPERATORS(TransformRetrievalOptions);
 

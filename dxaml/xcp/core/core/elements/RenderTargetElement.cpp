@@ -332,7 +332,8 @@ CRenderTargetElementData::UpdateMetrics()
 
     // When rendering, we don't care about properties set by composition on the handoff visual. That will prevent problems like
     // creating a tiny mask because there's a WUC scale animation going on.
-    if (!m_pRenderElement->GetLocalTransform(TransformRetrievalOptions::None, &localTransformInverse))
+    // Translation is on the visual above the handoff visual, so it is not in the picture and must not be undone.
+    if (!m_pRenderElement->GetLocalTransform(TransformRetrievalOptions::ExcludeTranslation, &localTransformInverse))
     {
         if (!localTransformInverse.Invert())
         {
