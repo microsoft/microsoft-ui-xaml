@@ -24,6 +24,7 @@ TitleBar::TitleBar()
     SetDefaultStyleKey(this);
 
     m_sizeChangedRevoker = SizeChanged(winrt::auto_revoke, { this, &TitleBar::OnSizeChanged });
+    m_loadedRevoker = Loaded(winrt::auto_revoke, { this, &TitleBar::OnLoaded });
     m_flowDirectionChangedRevoker = RegisterPropertyChanged(*this, winrt::FrameworkElement::FlowDirectionProperty(), { this, &TitleBar::OnFlowDirectionChanged });
 }
 
@@ -32,6 +33,8 @@ TitleBar::~TitleBar()
     TITLEBAR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
 
     m_sizeChangedRevoker.revoke();
+    m_loadedRevoker.revoke();
+    m_xamlRootChangedRevoker.revoke();
     m_flowDirectionChangedRevoker.revoke();
 
     if (m_inputActivationChangedToken.value)
@@ -190,6 +193,122 @@ void TitleBar::OnSizeChanged(const winrt::IInspectable& sender, const winrt::Siz
 
     UpdateDragRegion();
     UpdateIconRegion();
+}
+
+void TitleBar::OnLoaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
+{
+    TITLEBAR_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
+
+    // Loaded is raised again when the TitleBar moves to another XamlRoot. Assigning the revoker drops the
+    // subscription to the previous one.
+    if (const auto xamlRoot = XamlRoot())
+    {
+        // XamlRoot can outlive the TitleBar and may already be raising Changed while the TitleBar is destroyed, so don't
+        // capture a raw this. As elsewhere, use make_weak instead of get_weak, which can over-release a composed object.
+        const auto weakThis = winrt::make_weak(static_cast<winrt::TitleBar>(*this));
+        m_xamlRootChangedRevoker = xamlRoot.Changed(winrt::auto_revoke,
+            [weakThis](const winrt::XamlRoot& sender, const winrt::XamlRootChangedEventArgs& args)
+            {
+                if (const auto strongThis = weakThis.get())
+                {
+                    winrt::get_self<TitleBar>(strongThis)->OnXamlRootChanged(sender, args);
+                }
+            });
+    }
+    else
+    {
+        m_xamlRootChangedRevoker.revoke();
+    }
+
+    UpdatePadding();
+
+    // New padding moves the headers after SizeChanged has updated their clickable regions, and the TitleBar can be in
+    // another window now. The padding may not have changed, so make sure that there is a layout pass.
+    m_updateRegionsAfterLayout = true;
+    InvalidateArrange();
+
+    // Another TitleBar can have set the regions of the window since this one was unloaded. Don't do this the first time, so
+    // that a TitleBar without buttons doesn't clear regions that the app has set.
+    m_forceDragRegionUpdate = m_hasBeenLoaded;
+    m_hasBeenLoaded = true;
+
+    const auto weakThis = winrt::make_weak(static_cast<winrt::TitleBar>(*this));
+    m_layoutUpdatedRevoker = LayoutUpdated(winrt::auto_revoke,
+        [weakThis](const winrt::IInspectable&, const winrt::IInspectable&)
+        {
+            if (const auto strongThis = weakThis.get())
+            {
+                winrt::get_self<TitleBar>(strongThis)->OnLayoutUpdated();
+            }
+        });
+}
+
+void TitleBar::OnXamlRootChanged(const winrt::XamlRoot& /*sender*/, const winrt::XamlRootChangedEventArgs& /*args*/)
+{
+    TITLEBAR_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
+
+    // The caption insets are in physical pixels, so the padding columns depend on RasterizationScale. A TitleBar can
+    // keep its size in DIPs through a scale change, so SizeChanged isn't enough to refresh them.
+    UpdatePadding();
+
+    // New padding moves the headers, and the regions are in physical pixels, so they depend on RasterizationScale too.
+    // Without a SizeChanged nothing else updates them. The padding may not have changed, so make sure that there is a
+    // layout pass.
+    m_updateRegionsAfterLayout = true;
+    InvalidateArrange();
+}
+
+// Raised after every layout pass while the TitleBar is loaded.
+void TitleBar::OnLayoutUpdated()
+{
+    if (!IsLoaded())
+    {
+        // OnLoaded subscribes again. This releases the calling lambda, so it has to come last.
+        m_layoutUpdatedRevoker.revoke();
+    }
+    else if (!IsVisibleInTree())
+    {
+        // Another TitleBar can set the regions of the window in the meantime. There is no event for an ancestor being
+        // collapsed, so this is where it's noticed.
+        m_updateRegionsAfterLayout = true;
+        m_forceDragRegionUpdate = true;
+    }
+    else if (m_updateRegionsAfterLayout)
+    {
+        m_updateRegionsAfterLayout = false;
+        UpdateDragRegion();
+        UpdateIconRegion();
+    }
+}
+
+// The regions belong to the window, so a TitleBar that was removed (it can stay in memory) or collapsed must not overwrite
+// the ones of the TitleBar that is shown instead. OnLayoutUpdated updates the regions once it's shown.
+bool TitleBar::CanUpdateRegions()
+{
+    if (IsLoaded() && IsVisibleInTree())
+    {
+        return true;
+    }
+
+    m_updateRegionsAfterLayout = true;
+    return false;
+}
+
+// True if neither the TitleBar nor any of its ancestors is collapsed.
+bool TitleBar::IsVisibleInTree()
+{
+    winrt::DependencyObject current = static_cast<winrt::TitleBar>(*this);
+    while (current)
+    {
+        const auto element = current.try_as<winrt::UIElement>();
+        if (element && element.Visibility() == winrt::Visibility::Collapsed)
+        {
+            return false;
+        }
+        current = winrt::VisualTreeHelper::GetParent(current);
+    }
+
+    return true;
 }
 
 void TitleBar::OnFlowDirectionChanged(const winrt::DependencyObject& /*sender*/, const winrt::DependencyProperty& /*args*/)
@@ -446,14 +565,34 @@ void TitleBar::UpdatePadding()
         // TODO 50724421: Bind to appTitleBar Left and Right inset changed event.
         if (const auto appTitleBar = appWindow.TitleBar())
         {
+            const auto leftInset = appTitleBar.LeftInset();
+            const auto rightInset = appTitleBar.RightInset();
+
+            // The insets can be negative while the window is minimized, and a column can't have a negative width.
+            // Keep the current padding: XamlRoot.Changed is raised again when the window is restored.
+            if (leftInset < 0 || rightInset < 0)
+            {
+                return;
+            }
+
+            // AppWindowTitleBar's LeftInset and RightInset are in physical pixels, but column widths
+            // are in DIPs. Convert them, or the padding is too wide on displays scaled above 100%.
+            double scale = 1.0;
+            if (const auto xamlRoot = XamlRoot())
+            {
+                const double rasterizationScale = xamlRoot.RasterizationScale();
+                if (rasterizationScale > 0.0)
+                {
+                    scale = rasterizationScale;
+                }
+            }
+
             if (const auto leftColumn = m_leftPaddingColumn.get())
             {
                 const auto leftColumnInset =
-                    FlowDirection() == winrt::FlowDirection::LeftToRight ?
-                    appTitleBar.LeftInset() :
-                    appTitleBar.RightInset();
+                    (FlowDirection() == winrt::FlowDirection::LeftToRight ? leftInset : rightInset) / scale;
 
-                TITLEBAR_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this,
+                TITLEBAR_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_DBL, METH_NAME, this,
                     L"LeftColumn width:",
                     leftColumnInset);
                 
@@ -463,11 +602,9 @@ void TitleBar::UpdatePadding()
             if (const auto rightColumn = m_rightPaddingColumn.get())
             {
                 const auto rightColumnInset =
-                    FlowDirection() == winrt::FlowDirection::LeftToRight ?
-                    appTitleBar.RightInset() :
-                    appTitleBar.LeftInset();
+                    (FlowDirection() == winrt::FlowDirection::LeftToRight ? rightInset : leftInset) / scale;
 
-                TITLEBAR_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this,
+                TITLEBAR_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_DBL, METH_NAME, this,
                     L"RightColumn width:",
                     rightColumnInset);
               
@@ -661,8 +798,15 @@ winrt::Windows::Graphics::RectInt32 const TitleBar::GetBounds(const winrt::Frame
 // and becomes non interactable. We need to punch out a hole for each interactable region in TitleBar. 
 void TitleBar::UpdateDragRegion()
 {
+    if (!CanUpdateRegions())
+    {
+        return;
+    }
+
     if (const auto& nonClientPointerSource = GetInputNonClientPointerSource())
     {
+        const bool forceUpdate = std::exchange(m_forceDragRegionUpdate, false);
+
         if (!m_interactableElementsList.empty())
         {
             std::vector<winrt::Windows::Graphics::RectInt32> passthroughRects;
@@ -679,7 +823,8 @@ void TitleBar::UpdateDragRegion()
             }
 
             // Skip the SetRegionRects call if the rects haven't changed since last update.
-            if (passthroughRects.size() == m_previousPassthroughRects.size() &&
+            if (!forceUpdate &&
+                passthroughRects.size() == m_previousPassthroughRects.size() &&
                 std::equal(passthroughRects.begin(), passthroughRects.end(),
                     m_previousPassthroughRects.begin(),
                     [](const winrt::Windows::Graphics::RectInt32& a, const winrt::Windows::Graphics::RectInt32& b)
@@ -701,7 +846,7 @@ void TitleBar::UpdateDragRegion()
         else
         {
             // Skip if we already had no rects previously.
-            if (m_previousPassthroughRects.empty())
+            if (!forceUpdate && m_previousPassthroughRects.empty())
             {
                 return;
             }
@@ -718,6 +863,11 @@ void TitleBar::UpdateDragRegion()
 
 void TitleBar::UpdateIconRegion()
 {
+    if (!CanUpdateRegions())
+    {
+        return;
+    }
+
     if (const auto& nonClientPointerSource = GetInputNonClientPointerSource())
     {
         if (IconSource())
@@ -925,6 +1075,9 @@ winrt::WindowId TitleBar::GetAppWindowId()
         m_inputNonClientPointerSource = nullptr;
 
         m_appWindow = nullptr;
+
+        // These were set on the previous window. Forget them, or UpdateDragRegion skips setting the same ones on this window.
+        m_previousPassthroughRects.clear();
     }
 
     return appWindowId;
