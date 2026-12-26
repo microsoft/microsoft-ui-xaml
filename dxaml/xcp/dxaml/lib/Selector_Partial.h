@@ -234,6 +234,9 @@ namespace DirectUI
         virtual _Check_return_ HRESULT IsSelectionPatternApplicable(
             _Out_ bool* selectionPatternApplicable);
 
+        _Check_return_ HRESULT IsTreeViewOwnedSelection(
+            _Out_ bool* isTreeViewOwnedSelection);
+
         _Check_return_ HRESULT ScrollIntoViewInternal(
             _In_ IInspectable* item,
             _In_ BOOLEAN isHeader,

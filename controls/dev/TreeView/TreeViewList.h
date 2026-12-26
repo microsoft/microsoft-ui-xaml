@@ -24,6 +24,7 @@ public:
 
     // IItemsControlOverrides
     void PrepareContainerForItemOverride(winrt::DependencyObject const& element, winrt::IInspectable const& item);
+    void ClearContainerForItemOverride(winrt::DependencyObject const& element, winrt::IInspectable const& item);
     winrt::DependencyObject GetContainerForItemOverride();
 
     // IFrameworkElementOverrides
