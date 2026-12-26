@@ -5,6 +5,7 @@
 
 #include "XbfWriter.h"
 #include "MemoryStreamBuffer.h"
+#include "ObjectWriter.h"
 #include "ObjectWriterNodeList.h"
 #include "ParserSettings.h"
 #include "XamlBinaryFormatWriter.h"
@@ -33,6 +34,8 @@ HRESULT XbfWriter::ProcessXamlTextBuffer(
 {
     HRESULT hr = S_OK;
     std::shared_ptr<XamlTextReader> spXamlTextReader;
+    ObjectWriterSettings objectWriterSettings;
+    std::shared_ptr<ObjectWriter> spObjectWriter;
     std::shared_ptr<ObjectWriterNodeList> spObjectNodeList;
     xstring_ptr ssSourceAssemblyName;
     std::shared_ptr<ParserErrorService> spErrorService;
@@ -64,6 +67,20 @@ HRESULT XbfWriter::ProcessXamlTextBuffer(
         cXamlTextBufferSize,
         pXamlTextBuffer,
         spXamlTextReader));
+
+    objectWriterSettings.set_EnableEncoding(true);
+    // A property that is set twice is an error here, with its place in the text, and not only when the binary form is loaded.
+    objectWriterSettings.set_CheckDuplicateProperty(true);
+    IFC(ObjectWriter::Create(spContext, objectWriterSettings, spObjectWriter));
+
+    while ((hr = spXamlTextReader->Read()) == S_OK)
+    {
+        IFC(spObjectWriter->WriteNode(spXamlTextReader->CurrentNode()));
+    }
+    IFC(hr);
+
+    spObjectNodeList = spObjectWriter->GetNodeList();
+    IFC(spObjectNodeList->Optimize());
 
     IFC(GetOptimizedBinaryEncodingFromReader(
         std::static_pointer_cast<XamlReader>(spXamlTextReader), 
