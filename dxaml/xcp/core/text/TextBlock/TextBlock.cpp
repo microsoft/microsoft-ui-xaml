@@ -3123,6 +3123,63 @@ _Check_return_ HRESULT CTextBlock::GetContentRenderTransform(_Out_ CMILMatrix* p
     return S_OK;
 }
 
+// The DWriteLayout mode has no IDWriteTextLayout for an empty TextBlock, which is laid out as one empty line.
+// Gets that line's origin (inside the padding, aligned within the content width by TextAlignment) and its height.
+_Check_return_ HRESULT CTextBlock::GetEmptyLineBounds(_Out_ XPOINTF* lineOrigin, _Out_ float* lineHeight)
+{
+    ASSERT(m_textMode == TextMode::DWriteLayout);
+    *lineOrigin = {0.0f, 0.0f};
+    *lineHeight = 0.0f;
+
+    if (m_hasBeenMeasured)
+    {
+        // The height MeasureOverride gives the empty line.
+        float baseline;
+        float lineAdvance;
+        float lineStackingOffset;
+        IFC_RETURN(GetLineHeight(&baseline, &lineAdvance));
+        IFC_RETURN(GetLineStackingOffset(1, &lineStackingOffset));
+        *lineHeight = lineAdvance - lineStackingOffset;
+
+        // The empty line is aligned within the content width, as the slow path does.
+        float alignmentFactor = 0.0f;
+        switch (m_textAlignment)
+        {
+            case DirectUI::TextAlignment::Center:
+                alignmentFactor = 0.5f;
+                break;
+            case DirectUI::TextAlignment::Right:
+                alignmentFactor = 1.0f;
+                break;
+            default:
+                break;
+        }
+        // The arranged width; CTextBlock::GetActualWidth gives only the padding for empty text.
+        const float contentWidth = MAX(0.0f, CFrameworkElement::GetActualWidth() - m_padding.left - m_padding.right);
+        lineOrigin->x = m_padding.left + alignmentFactor * contentWidth;
+        // MeasureOverride doesn't round an empty TextBlock's height, so there is no rounding offset to add.
+        lineOrigin->y = m_padding.top;
+    }
+    return S_OK;
+}
+
+// Whether the TextBlock has no text. Once the inlines exist they hold the content, and m_strText follows them only
+// when Text is read (see GetValue), so ask them.
+_Check_return_ HRESULT CTextBlock::IsContentEmpty(_Out_ bool* isEmpty)
+{
+    if (m_pInlines != nullptr)
+    {
+        xref_ptr<CString> text;
+        IFC_RETURN(m_pInlines->GetText(true /*insertNewlines*/, text.ReleaseAndGetAddressOf()));
+        *isEmpty = text->m_strString.GetCount() == 0;
+    }
+    else
+    {
+        *isEmpty = m_strText.GetCount() == 0;
+    }
+    return S_OK;
+}
+
 _Check_return_ HRESULT CTextBlock::DeferredCreateInlineCollection()
 {
     if (m_pInlines == nullptr)
