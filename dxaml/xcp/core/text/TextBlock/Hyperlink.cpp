@@ -432,6 +432,20 @@ _Check_return_ HRESULT CHyperlink::EnterImpl(
 {
     CEventManager *pEventManager = nullptr;
 
+    // Non-visual property values need the link's context notification even when the link has no binding of its own.
+    if (const auto& values = GetValueTable(); params.fIsLive && !GetWantsInheritanceContextChanged() && values)
+    {
+        for (const auto& entry : *values)
+        {
+            if (entry.second.value.AsObject() &&
+                !DirectUI::MetadataAPI::GetDependencyPropertyByIndex(entry.first)->IsVisualTreeProperty())
+            {
+                SetWantsInheritanceContextChanged(true);
+                break;
+            }
+        }
+    }
+
     IFC_RETURN(CSpan::EnterImpl(pNamescopeOwner, params));
 
     if (params.fIsLive)

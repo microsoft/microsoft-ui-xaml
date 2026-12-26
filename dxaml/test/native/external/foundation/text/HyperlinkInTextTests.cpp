@@ -58,6 +58,43 @@ bool HyperlinkInTextTests::TestCleanup()
     return true;
 }
 
+void HyperlinkInTextTests::VerifyBindingOnHyperlinkAttachedValueUsesHostDataContext()
+{
+    TestCleanupWrapper cleanup;
+    TextBlock^ host = nullptr;
+    SolidColorBrush^ attachedBrush = nullptr;
+
+    RunOnUIThread([&]()
+    {
+        auto brushProperty = DependencyProperty::RegisterAttached(
+            L"HyperlinkInTextTests_AttachedBrush", SolidColorBrush::typeid, Hyperlink::typeid, nullptr);
+        attachedBrush = ref new SolidColorBrush();
+        auto binding = ref new xaml_data::Binding();
+        binding->Path = ref new PropertyPath(L"Color");
+        xaml_data::BindingOperations::SetBinding(attachedBrush, SolidColorBrush::ColorProperty, binding);
+
+        auto hyperlink = ref new Hyperlink();
+        auto run = ref new Run();
+        run->Text = L"Link";
+        hyperlink->Inlines->Append(run);
+        hyperlink->SetValue(brushProperty, attachedBrush);
+
+        host = ref new TextBlock();
+        host->DataContext = ref new SolidColorBrush(Microsoft::UI::Colors::OrangeRed);
+        host->Inlines->Append(hyperlink);
+        TestServices::WindowHelper->WindowContent = host;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        VERIFY_ARE_EQUAL(Microsoft::UI::Colors::OrangeRed, attachedBrush->Color);
+        host->DataContext = ref new SolidColorBrush(Microsoft::UI::Colors::Blue);
+    });
+    TestServices::WindowHelper->WaitForIdle();
+    RunOnUIThread([&]() { VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Blue, attachedBrush->Color); });
+}
+
 //------------------------------------------------------------------------
 // Test case: Verifies that hyperlink in text appears correctly for
 // both desktop and phone (both should have an underline due to
