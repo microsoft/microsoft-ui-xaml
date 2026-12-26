@@ -36,6 +36,7 @@
 #include <windowing.h>
 
 #include <IHwndComponentHost.h>
+#include <RuntimeEnabledFeatures.h>
 
 #include <Theme.h>
 #include "Value.h"
@@ -739,28 +740,13 @@ _Check_return_ HRESULT CXamlIslandRoot::OnIslandLostFocus()
         HWND focusedHwnd = ::GetFocus();
         if (focusedHwnd)
         {
-            // In the case where we're losing focus to a hosted component, we don't want Xaml to think it lost focus
-            CDependencyObject* focusedObject = contentRoot->GetFocusManagerNoRef()->GetFocusedElementNoRef();
-            // For now, the only use of this is not wanting to lose focus to CoreWebView2
-            // WebView2 derives from Panel, scope to QI only on Panel elements
-            if (focusedObject && focusedObject->GetTypeIndex() == KnownTypeIndex::Panel)
+            // In the case where we're losing focus to a hosted component (e.g. WebView2), we don't want Xaml to think it
+            // lost focus. Matching the component's descendant HWNDs too is part of LightDismissFocusRestoreKeepsIslandWin32Focus.
+            const bool includeComponentDescendants = RuntimeFeatureBehavior::GetRuntimeEnabledFeatureDetector()->IsFeatureEnabled(
+                RuntimeFeatureBehavior::RuntimeEnabledFeature::LightDismissFocusRestoreKeepsIslandWin32Focus);
+            if (contentRoot->GetFocusManagerNoRef()->FocusedElementHostsWin32Focus(focusedHwnd, includeComponentDescendants))
             {
-                ctl::ComPtr<DirectUI::DependencyObject> peer;
-                IFC_RETURN(DirectUI::DXamlCore::GetCurrent()->TryGetPeer(focusedObject, &peer));
-                if (peer)
-                {
-                    ctl::ComPtr<IHwndComponentHost> host;
-                    HRESULT qiResult = ctl::iinspectable_cast(peer.Get())->QueryInterface(__uuidof(IHwndComponentHost), reinterpret_cast<void**>(host.ReleaseAndGetAddressOf()));
-                    if (SUCCEEDED(qiResult) && host != nullptr)
-                    {
-                        // Check if focus actually went to the correct hosted hwnd
-                        HWND hwndChild = host->GetComponentHwnd();
-                        if (focusedHwnd == hwndChild)
-                        {
-                            return S_OK;
-                        }
-                    }
-                }
+                return S_OK;
             }
 
             // Like with WebView, we don't want Xaml to think it lost focus if focus shifted to a windowed popup.

@@ -24,6 +24,7 @@
 #include "XamlRoot.g.h"
 #include "ElementSoundPlayerService_Partial.h"
 #include "WrlHelper.h"
+#include <ContentRoot.h>
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -521,6 +522,18 @@ _In_ BOOLEAN isOpen)
 
     if (isOpen != isOpened)
     {
+        CPopup* popupCore = static_cast<CPopup*>(m_tpPopup.Cast<Popup>()->GetHandle());
+
+        // Captured before the sub menu popup is closed below: a closed popup may no longer be in a content root, and
+        // hiding a windowed popup moves Win32 focus away.
+        xref_ptr<CContentRoot> focusRestoreContentRoot;
+        HWND subMenuWin32FocusRoot = nullptr;
+        if (!isOpen && CPopup::IsLightDismissFocusRestoreFeatureEnabled())
+        {
+            focusRestoreContentRoot = VisualTree::GetContentRootForElement(popupCore);
+            subMenuWin32FocusRoot = CPopup::GetPopupWin32FocusRoot(focusRestoreContentRoot.get(), popupCore);
+        }
+
         IFC_RETURN(m_tpPresenter.Cast<MenuFlyoutPresenter>()->put_Owner(isOpen ? this : nullptr));
 
         ctl::ComPtr<MenuFlyoutPresenter> parentPresenter;
@@ -570,12 +583,21 @@ _In_ BOOLEAN isOpen)
         {
             ctl::ComPtr<xaml::IDependencyObject> spThisAsDO = this;
 
-            // Set the focus to the sub menu item
-            IFC_RETURN(DependencyObject::SetFocusedElement(
+            // Set the focus to the sub menu item. Like CPopup::Close's focus restore, this doesn't take Win32 focus back
+            // into a XAML island when it has moved to another HWND (e.g. the sub menu is closing because the island lost focus).
+            const InputActivationBehavior inputActivationBehavior =
+                (!focusRestoreContentRoot ||
+                 CPopup::ShouldRestoreFocusRequestInputActivation(focusRestoreContentRoot.get(), subMenuWin32FocusRoot))
+                    ? InputActivationBehavior::RequestActivation
+                    : InputActivationBehavior::NoActivate;
+            IFC_RETURN(DependencyObject::SetFocusedElementWithDirection(
                 spThisAsDO.Cast<DependencyObject>(),
                 xaml::FocusState_Programmatic,
                 FALSE /*animateIfBringIntoView*/,
-                &focusUpdated));
+                &focusUpdated,
+                xaml_input::FocusNavigationDirection::FocusNavigationDirection_None,
+                false /*forceBringIntoView*/,
+                inputActivationBehavior));
         }
 
         IFC_RETURN(UpdateVisualState());
