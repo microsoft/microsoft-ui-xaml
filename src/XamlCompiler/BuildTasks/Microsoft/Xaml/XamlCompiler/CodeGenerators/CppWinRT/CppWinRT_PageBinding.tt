@@ -466,6 +466,8 @@
 <#      }#>
 <#      if (bindStep is RootStep) { #>
 <#          Output_Update_Steps(false, bindUniverse.BindPathSteps.Values.Where(s => s.Parent is StaticRootStep), false, "phase");#>
+<#          // Native code has no field for the root element, so steps that start at it are updated with the data root.#>
+<#          Output_Update_Steps(false, bindUniverse.BindPathSteps.Values.Where(s => s is RootNamedElementStep namedStep && namedStep.IsDataRootElement), false, "phase");#>
 <#          if (bindUniverse.NeedsCompleteUpdate) { #>
             CompleteUpdate(phase);
 <#          }#>
@@ -508,7 +510,7 @@
 <#      foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { #>
 <#          if (step.RequiresChildNotification && (step is PropertyStep || step is CastStep || step is RootStep || step is RootNamedElementStep || step is ArrayIndexStep || step is MapIndexStep) && step.ImplementsINPC) { #>
 <#              string cacheName = "GetDataRoot()";#>
-<#              if (step.RequiresChildNotification && !(step is RootStep)) { #>
+<#              if (step.RequiresChildNotification && !IsDataRootStep(step)) { #>
 <#                  cacheName="cachePC_" + step.CodeName;#>
 <#              }#>
             if (<#=cacheName#> && <#=cacheName#> == sender)
@@ -620,7 +622,7 @@
             {
 <#      foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { #>
 <#          foreach (var child in step.TrackingSteps.OfType<DependencyPropertyStep>()) { #>
-                if (sender == cacheDPC_<#=child.CodeName#><#= step is RootStep ? ".get()" : "" #> && <#=child.OwnerType.CppWinRTLocalElseRef()#>::<#=child.PropertyName#>Property() == prop)
+                if (sender == cacheDPC_<#=child.CodeName#><#= IsDataRootStep(step) ? ".get()" : "" #> && <#=child.OwnerType.CppWinRTLocalElseRef()#>::<#=child.PropertyName#>Property() == prop)
                 {
                     auto obj = sender.as<<#=step.ValueType#>>();
 <#              PushIndent(Indent.TwoTabs);#>
