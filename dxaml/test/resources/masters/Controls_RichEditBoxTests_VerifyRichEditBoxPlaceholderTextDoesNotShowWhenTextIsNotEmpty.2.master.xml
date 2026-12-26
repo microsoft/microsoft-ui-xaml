@@ -271,6 +271,7 @@
                     <Property Name="Content" Value="[NULL]" />
                     <Property Name="Foreground" Value="#99FFFFFF" />
                     <Property Name="Grid.Row" Value="2" />
+                    <Property Name="TextWrapping" Value="2" />
                     <Property Name="Visibility" Value="0" />
                   </Properties>
                 </Element>

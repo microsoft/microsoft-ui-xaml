@@ -103,6 +103,7 @@
                     <Property Name="Grid.Column" Value="1" />
                     <Property Name="Grid.ColumnSpan" Value="2" />
                     <Property Name="Grid.Row" Value="2" />
+                    <Property Name="TextWrapping" Value="2" />
                     <Property Name="Visibility" Value="0" />
                   </Properties>
                 </Element>
