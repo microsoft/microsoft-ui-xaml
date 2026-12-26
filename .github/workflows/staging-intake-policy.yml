@@ -3,7 +3,9 @@
 # fails closed when the PR's changed-file list cannot be read completely.
 # Kill switch and freeze come from repository variables that the staging controller maintains:
 #   STAGING_INTAKE_ENABLED (default "true"), STAGING_FROZEN (default "false"),
-#   STAGING_AUTHOR_ALLOWLIST (comma-separated GitHub logins allowed to open agent PRs).
+#   STAGING_AUTHOR_ALLOWLIST (comma-separated GitHub logins admitted besides organization members/owners; list only
+#   automation accounts owned by the organization, never outside collaborators or personal accounts).
+# Only authors whose author_association is MEMBER or OWNER (organization members) or allowlisted pass intake.
 # STAGING_BANNED_WORDS (secret, newline-separated) mirrors the WinUI-PRBannedWords list (WI-20b).
 
 name: Staging Intake Policy
