@@ -201,11 +201,16 @@ namespace Microsoft.UI.Xaml.Controls
         , [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         Microsoft.UI.Xaml.Data.ICustomPropertyProvider
     {
-        [method_name("CreateInstance")] DatePickerFlyoutItem();
         String PrimaryText;
         String SecondaryText;
         static Microsoft.UI.Xaml.DependencyProperty PrimaryTextProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty SecondaryTextProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IDatePickerFlyoutItemFactory2")]
+        {
+            [method_name("CreateInstance")] DatePickerFlyoutItem();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
