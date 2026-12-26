@@ -872,6 +872,11 @@ _Check_return_ HRESULT CUpdateSourceTrigger::Create(_Outptr_ CDependencyObject**
     return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satUpdateSourceTrigger), satUpdateSourceTrigger, KnownTypeIndex::UpdateSourceTrigger, /* IsFlagsEnumeration */ false);
 }
 
+_Check_return_ HRESULT CValidationErrorEventAction::Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate)
+{
+    return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satValidationErrorEventAction), satValidationErrorEventAction, KnownTypeIndex::ValidationErrorEventAction, /* IsFlagsEnumeration */ false);
+}
+
 _Check_return_ HRESULT CVector3TransitionComponents::Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate)
 {
     return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satVector3TransitionComponents), satVector3TransitionComponents, KnownTypeIndex::Vector3TransitionComponents, /* IsFlagsEnumeration */ true);

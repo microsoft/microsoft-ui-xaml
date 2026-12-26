@@ -2086,6 +2086,10 @@ HRESULT OnCoreCreateUpdateSourceTrigger(_Outptr_ CDependencyObject **ppObject, _
 {
     RRETURN(CUpdateSourceTrigger::Create(ppObject, pCreate));
 }
+HRESULT OnCoreCreateValidationErrorEventAction(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
+{
+    RRETURN(CValidationErrorEventAction::Create(ppObject, pCreate));
+}
 HRESULT OnCoreCreateVector3TransitionComponents(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
 {
     RRETURN(CVector3TransitionComponents::Create(ppObject, pCreate));

@@ -322,6 +322,9 @@
             <SolidColorBrush x:Key="SystemControlPageTextChromeBlackMediumLowBrush" Color="{StaticResource SystemChromeBlackMediumLowColor}" />
             <SolidColorBrush x:Key="SystemControlTransparentBrush" Color="Transparent" />
             <SolidColorBrush x:Key="SystemControlErrorTextForegroundBrush" Color="{StaticResource SystemErrorTextColor}" />
+            <SolidColorBrush x:Key="ValidationErrorBorderBrush" Color="Red" />
+            <Thickness x:Key="ValidationErrorBorderThickness">1</Thickness>
+            <Thickness x:Key="ValidationErrorBorderMargin">-1</Thickness>
             <SolidColorBrush x:Key="SystemControlTransientBorderBrush" Color="#000000" Opacity="0.36" />
             <SolidColorBrush x:Key="SystemControlTransientBackgroundBrush" Color="{StaticResource SystemChromeMediumLowColor}" />
             <StaticResource x:Key="SystemControlDescriptionTextForegroundBrush" ResourceKey="SystemControlPageTextBaseMediumBrush" />
@@ -2098,6 +2101,9 @@
             <SolidColorBrush x:Key="SystemControlPageTextChromeBlackMediumLowBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="SystemControlTransparentBrush" Color="Transparent" />
             <SolidColorBrush x:Key="SystemControlErrorTextForegroundBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="ValidationErrorBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <Thickness x:Key="ValidationErrorBorderThickness">2</Thickness>
+            <Thickness x:Key="ValidationErrorBorderMargin">-2</Thickness>
             <StaticResource x:Key="SystemControlTransientBorderBrush" ResourceKey="SystemControlForegroundChromeHighBrush" />
             <StaticResource x:Key="SystemControlTransientBackgroundBrush" ResourceKey="SystemChromeMediumLowColor" />
             <StaticResource x:Key="SystemControlDescriptionTextForegroundBrush" ResourceKey="SystemControlPageTextBaseMediumBrush" />
@@ -4247,6 +4253,9 @@
             <SolidColorBrush x:Key="SystemControlPageTextChromeBlackMediumLowBrush" Color="{StaticResource SystemChromeBlackMediumLowColor}" />
             <SolidColorBrush x:Key="SystemControlTransparentBrush" Color="Transparent" />
             <SolidColorBrush x:Key="SystemControlErrorTextForegroundBrush" Color="{StaticResource SystemErrorTextColor}" />
+            <SolidColorBrush x:Key="ValidationErrorBorderBrush" Color="Red" />
+            <Thickness x:Key="ValidationErrorBorderThickness">1</Thickness>
+            <Thickness x:Key="ValidationErrorBorderMargin">-1</Thickness>
             <SolidColorBrush x:Key="SystemControlTransientBorderBrush" Color="#000000" Opacity="0.14" />
             <SolidColorBrush x:Key="SystemControlTransientBackgroundBrush" Color="{StaticResource SystemChromeMediumLowColor}" />
             <StaticResource x:Key="SystemControlDescriptionTextForegroundBrush" ResourceKey="SystemControlPageTextBaseMediumBrush" />
@@ -5969,6 +5978,11 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
     </DataTemplate>
+
+    <!-- Validation.ErrorTemplate for elements that do not set it. As in WPF, an outline just outside of the element. -->
+    <ControlTemplate x:Key="DefaultValidationErrorTemplate">
+        <Border Margin="{ThemeResource ValidationErrorBorderMargin}" BorderBrush="{ThemeResource ValidationErrorBorderBrush}" BorderThickness="{ThemeResource ValidationErrorBorderThickness}" />
+    </ControlTemplate>
 
     <!-- Default DataTemplate used for the compact presentation of errors -->
     <DataTemplate x:Key="DefaultCompactErrorIconTemplate">

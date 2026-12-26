@@ -250,6 +250,8 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             "Microsoft.UI.Xaml.Controls.TimePickerSelectedValueChangedEventArgs",
             "Microsoft.UI.Xaml.Controls.TimePickerValueChangedEventArgs",
             "Microsoft.UI.Xaml.Controls.UIElementCollection",
+            "Microsoft.UI.Xaml.Controls.ValidationError",
+            "Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs",
             "Microsoft.UI.Xaml.Controls.VirtualizingPanel",
             "Microsoft.UI.Xaml.Data.BindingExpression",
             "Microsoft.UI.Xaml.Data.BindingExpressionBase",

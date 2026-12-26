@@ -21,6 +21,14 @@ namespace DirectUI
         virtual _Check_return_ HRESULT OnAttach(_In_ DependencyObject *pTarget, _In_ const CDependencyProperty *pdp) { return E_UNEXPECTED; }
         virtual _Check_return_ HRESULT OnDetach() { return E_UNEXPECTED; }
 
+        // Called after OnDetach, once the target's property has its new value. Unlike OnDetach, this can run app code.
+        virtual _Check_return_ HRESULT OnDetached(_In_ DependencyObject* target) { return S_OK; }
+
+        // Around a refresh of the property that does not come from this expression. EndRefresh returns result, or its own
+        // failure if there is none. Unlike the refresh, it can run app code that removes this expression.
+        virtual void BeginRefresh() { }
+        virtual _Check_return_ HRESULT EndRefresh(HRESULT result) { return result; }
+
         virtual _Check_return_ HRESULT GetCanSetValue(_Out_ bool *pValue) { return E_UNEXPECTED; }
         virtual bool GetIsAssociated() { return true; }
 

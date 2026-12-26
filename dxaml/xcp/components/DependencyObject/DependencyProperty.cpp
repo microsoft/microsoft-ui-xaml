@@ -140,6 +140,7 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::GroupDescription_GroupNames:
     case KnownPropertyIndex::ToggleSwitch_OnContent:
     case KnownPropertyIndex::ToggleSwitch_OffContent:
+    case KnownPropertyIndex::Validation_Errors:
     {
         IFC_RETURN(GetDefaultValueFromPeer(referenceObject, defaultValue));
         return S_OK;
@@ -338,6 +339,7 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::RepositionThemeTransition_IsStaggeringEnabled:
     case KnownPropertyIndex::ComboBox_IsTextSearchEnabled:
     case KnownPropertyIndex::AutomationProperties_IsDataValidForForm:
+    case KnownPropertyIndex::Binding_ValidatesOnNotifyDataErrors:
     case KnownPropertyIndex::Frame_IsNavigationStackEnabled:
     case KnownPropertyIndex::GridViewItemPresenter_SelectionCheckMarkVisualEnabled:
     case KnownPropertyIndex::ListViewItemPresenter_SelectionCheckMarkVisualEnabled:
@@ -403,6 +405,14 @@ CDependencyProperty::GetDefaultValue(
             referenceObject,
             spFocusBorderBrush.ReleaseAndGetAddressOf()));
         defaultValue->SetObjectAddRef(spFocusBorderBrush.get());
+        return S_OK;
+    }
+
+    case KnownPropertyIndex::Validation_ErrorTemplate:
+    {
+        xref_ptr<CDependencyObject> errorTemplate;
+        IFC_RETURN(GetDefaultValidationErrorTemplate(core, referenceObject, errorTemplate.ReleaseAndGetAddressOf()));
+        defaultValue->SetObjectAddRef(errorTemplate.get());
         return S_OK;
     }
 

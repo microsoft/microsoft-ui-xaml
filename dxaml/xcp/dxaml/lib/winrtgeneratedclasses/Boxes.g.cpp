@@ -183,6 +183,7 @@ REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Automation::ToggleState, L
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Windows::UI::Xaml::Interop::TypeKind, L"Windows.UI.Xaml.Interop.TypeKind");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Documents::UnderlineStyle, L"Microsoft.UI.Xaml.Documents.UnderlineStyle");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Data::UpdateSourceTrigger, L"Microsoft.UI.Xaml.Data.UpdateSourceTrigger");
+REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Controls::ValidationErrorEventAction, L"Microsoft.UI.Xaml.Controls.ValidationErrorEventAction");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Vector3TransitionComponents, L"Microsoft.UI.Xaml.Vector3TransitionComponents");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::VerticalAlignment, L"Microsoft.UI.Xaml.VerticalAlignment");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Controls::VirtualizationMode, L"Microsoft.UI.Xaml.Controls.VirtualizationMode");
@@ -2440,6 +2441,19 @@ Cleanup:
     return hr;
 }
 
+__declspec(noinline) HRESULT GetValueFor_KnownTypeIndex_ValidationErrorEventAction(_In_ IInspectable* pBox, REFIID guid, _Out_ UINT* pnValue)
+{
+    HRESULT hr = S_OK;
+    ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::ValidationErrorEventAction>* ptr = nullptr;
+    IFC(pBox->QueryInterface(guid, reinterpret_cast<void**>(&ptr)));
+    ABI::Microsoft::UI::Xaml::Controls::ValidationErrorEventAction value;
+    IFC(ptr->get_Value(&value));
+    *pnValue = static_cast<uint32_t>(value);
+Cleanup:
+    ReleaseInterfaceNoNULL(ptr);
+    return hr;
+}
+
 __declspec(noinline) HRESULT GetValueFor_KnownTypeIndex_Vector3TransitionComponents(_In_ IInspectable* pBox, REFIID guid, _Out_ UINT* pnValue)
 {
     HRESULT hr = S_OK;
@@ -2960,6 +2974,8 @@ _Check_return_ HRESULT GetEnumValueFromKnownWinRTBox(_In_ IInspectable* pBox, _I
             return GetValueFor_KnownTypeIndex_UnderlineStyle(pBox, typeGuid, pnValue);
         case KnownTypeIndex::UpdateSourceTrigger:
             return GetValueFor_KnownTypeIndex_UpdateSourceTrigger(pBox, typeGuid, pnValue);
+        case KnownTypeIndex::ValidationErrorEventAction:
+            return GetValueFor_KnownTypeIndex_ValidationErrorEventAction(pBox, typeGuid, pnValue);
         case KnownTypeIndex::Vector3TransitionComponents:
             return GetValueFor_KnownTypeIndex_Vector3TransitionComponents(pBox, typeGuid, pnValue);
         case KnownTypeIndex::VerticalAlignment:
@@ -3343,6 +3359,8 @@ _Check_return_ HRESULT GetKnownWinRTBoxFromEnumValue(_In_ UINT nValue, _In_ cons
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::Documents::UnderlineStyle>(static_cast<ABI::Microsoft::UI::Xaml::Documents::UnderlineStyle>(nValue), ppBox);
         case KnownTypeIndex::UpdateSourceTrigger:
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::Data::UpdateSourceTrigger>(static_cast<ABI::Microsoft::UI::Xaml::Data::UpdateSourceTrigger>(nValue), ppBox);
+        case KnownTypeIndex::ValidationErrorEventAction:
+            return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::Controls::ValidationErrorEventAction>(static_cast<ABI::Microsoft::UI::Xaml::Controls::ValidationErrorEventAction>(nValue), ppBox);
         case KnownTypeIndex::Vector3TransitionComponents:
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::Vector3TransitionComponents>(static_cast<ABI::Microsoft::UI::Xaml::Vector3TransitionComponents>(nValue), ppBox);
         case KnownTypeIndex::VerticalAlignment:

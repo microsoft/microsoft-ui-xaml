@@ -21,7 +21,10 @@ namespace DirectUI
         Binding(): 
             m_fIsFrozen(FALSE),
             m_fHasConverter(FALSE),
-            m_fHasExplicitMode(FALSE)
+            m_fHasExplicitMode(FALSE),
+            m_validatesOnNotifyDataErrors(TRUE),
+            m_validatesOnExceptions(FALSE),
+            m_notifyOnValidationError(FALSE)
         { }
 
         ~Binding() override = default;
@@ -71,6 +74,17 @@ namespace DirectUI
         _Check_return_ HRESULT put_PathImpl(_In_ xaml::IPropertyPath *pValue);
         _Check_return_ HRESULT get_PathImpl(_Outptr_ xaml::IPropertyPath **ppValue);
 
+        _Check_return_ HRESULT get_ValidatesOnNotifyDataErrorsImpl(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT put_ValidatesOnNotifyDataErrorsImpl(BOOLEAN value);
+        _Check_return_ HRESULT get_ValidatesOnExceptionsImpl(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT put_ValidatesOnExceptionsImpl(BOOLEAN value);
+        _Check_return_ HRESULT get_NotifyOnValidationErrorImpl(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT put_NotifyOnValidationErrorImpl(BOOLEAN value);
+
+        bool ValidatesOnNotifyDataErrors() const { return m_validatesOnNotifyDataErrors; }
+        bool ValidatesOnExceptions() const { return m_validatesOnExceptions; }
+        bool NotifyOnValidationError() const { return m_notifyOnValidationError; }
+
         // Customized methods.
         _Check_return_ HRESULT BeginInitImpl();
         _Check_return_ HRESULT EndInitImpl(_In_opt_ XamlServiceProviderContext* context);
@@ -85,7 +99,9 @@ namespace DirectUI
         BOOLEAN m_fHasConverter : 1;
         BOOLEAN m_fHasExplicitMode : 1;
         BOOLEAN m_fIsFrozen : 1;
-        BOOLEAN __padding : 1;
+        BOOLEAN m_validatesOnNotifyDataErrors : 1;
+        BOOLEAN m_validatesOnExceptions : 1;
+        BOOLEAN m_notifyOnValidationError : 1;
 
         PropertyPathParser m_propertyPathParser;
 

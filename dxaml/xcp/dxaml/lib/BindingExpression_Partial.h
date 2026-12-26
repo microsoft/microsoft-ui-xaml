@@ -64,6 +64,8 @@ namespace DirectUI
     class BindingExpressionInheritanceContextChangedHandler;
     class BindingExpressionTargetLoadedHandler;
     class BindingExpressionCVSViewChangedHandler;
+    class BindingValidationState;
+    class ValidationError;
     interface IValueConverterInternal;
 
     PARTIAL_CLASS(BindingExpression),
@@ -100,10 +102,13 @@ namespace DirectUI
 
         _Check_return_ HRESULT OnAttach(_In_ DependencyObject *pTarget, _In_ const CDependencyProperty* pDP) override;
         _Check_return_ HRESULT OnDetach() override;
+        _Check_return_ HRESULT OnDetached(_In_ DependencyObject* target) override;
 
         _Check_return_ HRESULT GetCanSetValue(_Out_ bool *pValue) override;
 
         bool GetIsAssociated() override;
+        void BeginRefresh() override;
+        _Check_return_ HRESULT EndRefresh(HRESULT result) override;
 
         // IBindingExpression interface
         // Override the property getters to get them from the internal value store instead of the static dependency properties
@@ -183,6 +188,7 @@ namespace DirectUI
         void BeginSetBinding()
         {
             m_state = BEState::SettingBinding;
+            ++m_transferDepth; // OnBindingSet ends this
         }
 
         void EndSetBinding()
@@ -273,6 +279,24 @@ namespace DirectUI
             SetPtrValue(m_tpBinding, pValue);
         }
 
+        // Validation (BindingExpression_Validation.cpp)
+        void InitializeValidation();
+        _Check_return_ HRESULT EnsureValidationState();
+        void CaptureDataErrorValue(_In_opt_ IInspectable* value);
+        _Check_return_ HRESULT OnBindingSet();
+        _Check_return_ HRESULT FinishTransfer(HRESULT result);
+        _Check_return_ HRESULT OnTargetUpdated();
+        _Check_return_ HRESULT RefreshDataErrors(_In_opt_ xaml_data::INotifyDataErrorInfo* value, UINT32 revision);
+        _Check_return_ HRESULT OnDataErrorsChanged();
+        _Check_return_ HRESULT UpdateDataErrorSources(_In_opt_ xaml_data::INotifyDataErrorInfo* value, UINT32 revision);
+        _Check_return_ HRESULT UpdateDataErrors();
+        _Check_return_ HRESULT SetDataErrors(_In_ const std::vector<ctl::ComPtr<IInspectable>>& errors);
+        _Check_return_ HRESULT SetUpdateError(_In_opt_ ValidationError* error);
+        _Check_return_ HRESULT ReportConversionError(HRESULT exception, _In_opt_ IInspectable* value);
+        _Check_return_ HRESULT ReportUpdateResult(HRESULT result);
+        _Check_return_ HRESULT OnSourceUpdated(_In_opt_ IInspectable* value, UINT32 revision);
+        void DisconnectDataErrorSources();
+
     private:
 
         const CDependencyProperty* m_pDP = nullptr;
@@ -280,6 +304,18 @@ namespace DirectUI
         TrackerPtr<Binding> m_tpBinding;
         TrackerPtr<PropertyPathListener> m_tpListener;
         TrackerPtr<IInspectable> m_tpEffectiveSource;
+
+        // Validation. The state is null until there is something to validate.
+        TrackerPtr<BindingValidationState> m_tpValidation;
+        ctl::ComPtr<xaml_data::INotifyDataErrorInfo> m_spDataErrorValue; // The latest value. Only set during a transfer
+        UINT32 m_leafSourceVersion = 0;
+        UINT32 m_valueRevision = 0; // Changes with each update of the target, and each value that reaches the source
+        bool m_isValidationEnabled = false;
+        bool m_validatesOnNotifyDataErrors = false;
+        UINT32 m_transferDepth = 0; // See FinishTransfer
+        bool m_isValuePending = false;
+        bool m_isUpdateErrorOutdated = false; // The target has been updated since the update error was set
+        bool m_haveDataErrorsChanged = false;
 
         bool m_fListeningToLostFocus = false;
         TrackerPtr<BindingExpressionDPChangedHandler> m_tpSyncHandler;
@@ -343,6 +379,7 @@ namespace DirectUI
         BindingValueSource m_bindingValueSource = BindingValueSource::Unknown;
 
         friend class PropertyPathListener;
+        friend class DataErrorsChangedHandler;
         friend class BindingExpressionDPChangedHandler;
         friend class BindingExpressionLostFocusHandler;
         friend class BindingExpressionDataContextChangedHandler;

@@ -7876,6 +7876,151 @@ namespace Microsoft.UI.Xaml.Controls
         }
     }
 
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [DXamlIdlGroup("coretypes2")]
+    [TypeTable(IsExcludedFromCore = true)]
+    public enum ValidationErrorEventAction
+    {
+        Added = 0,
+        Removed = 1,
+    }
+
+    // One validation error of a binding. A DependencyObject so that an ErrorTemplate can bind to its properties.
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [DXamlIdlGroup("coretypes2")]
+    [CodeGen(partial: true)]
+    [TypeFlags(IsCreateableFromXAML = false)]
+    [Guids(ClassGuid = "4825fdcc-9653-4490-849c-44a5002174e7")]
+    public sealed class ValidationError
+        : Microsoft.UI.Xaml.DependencyObject
+    {
+        internal ValidationError() { }
+
+        [ReadOnly]
+        [TypeTable(IsExcludedFromCore = true)]
+        [DependencyPropertyModifier(Modifier.Internal)]
+        [PropertyFlags(IsExcludedFromVisualTree = true)]
+        public Windows.Foundation.Object ErrorContent
+        {
+            get;
+            internal set;
+        }
+
+        // The BindingExpression that reported the error, held weakly. Null once the binding is gone.
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromDXaml = true)]
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        [ReadOnly]
+        public Windows.Foundation.Object BindingInError
+        {
+            get;
+            private set;
+        }
+
+        // Success unless the source property's setter failed. C# sees a System.Exception, or null.
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromDXaml = true)]
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        [ReadOnly]
+        public Windows.Foundation.HRESULT Exception
+        {
+            get;
+            private set;
+        }
+    }
+
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [DXamlIdlGroup("coretypes2")]
+    [TypeFlags(IsCreateableFromXAML = false)]
+    [FrameworkTypePattern]
+    [Guids(ClassGuid = "a4282630-b798-4bb5-a17c-399bef920cbd")]
+    public sealed class ValidationErrorEventArgs
+        : Microsoft.UI.Xaml.RoutedEventArgs
+    {
+        internal ValidationErrorEventArgs() { }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        public Microsoft.UI.Xaml.Controls.ValidationErrorEventAction Action
+        {
+            get;
+            internal set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        public Microsoft.UI.Xaml.Controls.ValidationError Error
+        {
+            get;
+            internal set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        public Windows.Foundation.Boolean Handled
+        {
+            get;
+            set;
+        }
+    }
+
+    // WPF's System.Windows.Controls.Validation. See docs\design-notes\input-validation.md.
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental, ForcePrimaryInterfaceGeneration = true)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [DXamlIdlGroup("coretypes2")]
+    [CodeGen(partial: true)]
+    [FrameworkTypePattern]
+    [Guids(ClassGuid = "52b46b12-b56f-40de-8e9c-980153dc9ab4")]
+    public static class Validation
+    {
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        [ReadOnly]
+        public static Windows.Foundation.Boolean AttachedHasError
+        {
+            get;
+            internal set;
+        }
+
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        [PropertyFlags(IsExcludedFromVisualTree = true)]
+        [ReadOnly]
+        public static Windows.Foundation.Collections.IVectorView<Microsoft.UI.Xaml.Controls.ValidationError> AttachedErrors
+        {
+            get;
+            internal set;
+        }
+
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        [PropertyFlags(IsExcludedFromVisualTree = true)]
+        public static Microsoft.UI.Xaml.Controls.ControlTemplate AttachedErrorTemplate
+        {
+            get;
+            set;
+        }
+
+        // The element that shows ErrorTemplate. It enters and leaves the tree with the element it is set on.
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.UIElement))]
+        [DependencyPropertyModifier(Modifier.Private)]
+        internal static Microsoft.UI.Xaml.Controls.ContentControl AttachedErrorVisual
+        {
+            get;
+            set;
+        }
+
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public static void AddErrorHandler(Microsoft.UI.Xaml.UIElement element, Windows.Foundation.EventHandler<Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs> handler)
+        {
+        }
+
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public static void RemoveErrorHandler(Microsoft.UI.Xaml.UIElement element, Windows.Foundation.EventHandler<Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs> handler)
+        {
+        }
+    }
+
     [global::System.AttributeUsage(global::System.AttributeTargets.Class, AllowMultiple = false, Inherited = true)]
     [IdlAttributeTarget(global::System.AttributeTargets.Class)]
     public class InputPropertyAttribute : global::System.Attribute

@@ -1195,6 +1195,10 @@ namespace Microsoft.UI.Xaml
         [TypeTable(IsExcludedFromCore = true)]
         public event Microsoft.UI.Xaml.DropCompletedEventHandler DropCompleted;
 
+        // Storage for Validation.AddErrorHandler. The framework raises and bubbles it synchronously, so it is not a core routed event.
+        [TypeTable(IsExcludedFromCore = true)]
+        internal event Windows.Foundation.EventHandler<Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs> BindingValidationError;
+
         [EventFlags(IsControlEvent = true)]
         public event Windows.Foundation.TypedEventHandler<UIElement, Microsoft.UI.Xaml.Input.CharacterReceivedRoutedEventArgs> CharacterReceived;
 

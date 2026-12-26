@@ -3,6 +3,7 @@
 
 #include "precomp.h"
 #include "BindingExpression.g.h"
+#include "BindingValidationState.h"
 #include "TextBox.g.h"
 #include "UserControl.g.h"
 #include "PropertyPath.h"
@@ -132,6 +133,7 @@ BindingExpression::GetValue(_In_ DependencyObject* pObject, _In_ const CDependen
         ctl::ComPtr<IInspectable> spExpValue;
 
         IFC_RETURN(m_tpListener->GetValue(&spExpValue));
+        CaptureDataErrorValue(spExpValue.Get());
         IFC_RETURN(ConvertToTarget(spExpValue.Get(), true /* useTargetNullValue */, ppValue));
     }
 
@@ -156,6 +158,8 @@ BindingExpression::OnAttach(_In_ DependencyObject* pTarget, _In_ const CDependen
     IFC(ctl::AsWeak(pTarget, &m_spTargetRef));
 
     m_pDP = pDP; // This is a strong reference, we want the DP to stay alive
+
+    InitializeValidation();
 
     // Ensure that the target is pegged at this stage
     IFC(PegTargetReference());
@@ -198,6 +202,10 @@ BindingExpression::OnDetach()
 {
     HRESULT hr = S_OK;
 
+    // Nothing finishes this transfer: OnDetached removes the errors.
+    ++m_transferDepth;
+    DisconnectDataErrorSources();
+
     if (!m_spTargetRef || !TryPegTargetReference())
     {
         // target has already been detached or it has been collected
@@ -227,6 +235,8 @@ Cleanup:
 
     // Forget the reference to the target
     m_spTargetRef = nullptr;
+    m_spDataErrorValue = nullptr;
+    --m_transferDepth;
 
     RRETURN(hr);
 }
@@ -1273,6 +1283,8 @@ BindingExpression::DisconnectFromEffectiveSource()
     // initial attach), and therefore don't need to do anything
     if (m_effectiveSourceType != xaml_data::EffectiveSourceType_None)
     {
+        DisconnectDataErrorSources();
+
         // Make sure the listener no longer tries to use us.
         if (m_tpListener != nullptr)
         {
@@ -1325,12 +1337,15 @@ BindingExpression::RefreshBindingValue()
 {
     HRESULT hr = S_OK;
 
+    ++m_transferDepth;
     IFC(ConnectToEffectiveSource());
 
     // Update the target with the new value
     IFC(UpdateTarget());
 
 Cleanup:
+    --m_transferDepth;
+    hr = FinishTransfer(hr);
 
     RRETURN(hr);
 }
@@ -1340,28 +1355,50 @@ _Check_return_
 HRESULT
 BindingExpression::UpdateTarget()
 {
-    if (EventEnabledUpdateTargetBindingBegin())
+    const UINT32 previousRevision = m_valueRevision;
+    ctl::ComPtr<xaml_data::INotifyDataErrorInfo> previousValue = std::move(m_spDataErrorValue);
+    ++m_transferDepth;
+
+    const HRESULT hr = [&]() -> HRESULT
     {
-        TraceUpdateBindingStart(true/*updateTarget*/);
+        if (EventEnabledUpdateTargetBindingBegin())
+        {
+            TraceUpdateBindingStart(true/*updateTarget*/);
+        }
+
+        auto guard = wil::scope_exit([&]
+        {
+            m_state = BEState::Normal;
+            if (EventEnabledUpdateTargetBindingEnd())
+            {
+                TraceUpdateBindingEnd(true/*updateTarget*/);
+            }
+        });
+
+        // The binding must be set by now
+        IFCEXPECT_RETURN(GetTargetNoRef());
+        IFCEXPECT_RETURN(m_pDP);
+
+        // Update the target with the new value
+        m_state = BEState::SettingTarget;
+        IFC_RETURN(GetTargetNoRef()->RefreshExpression(m_pDP));
+        return S_OK;
+    }();
+
+    --m_transferDepth;
+    if (SUCCEEDED(hr))
+    {
+        ++m_valueRevision;
+        m_isValuePending = true;
+        m_isUpdateErrorOutdated = true;
+    }
+    else if (m_valueRevision == previousRevision)
+    {
+        m_spDataErrorValue = std::move(previousValue);
     }
 
-    auto guard = wil::scope_exit([&]
-    {
-        m_state = BEState::Normal;
-        if (EventEnabledUpdateTargetBindingEnd())
-        {
-            TraceUpdateBindingEnd(true/*updateTarget*/);
-        }
-    });
-
-    // The binding must be set by now
-    IFCEXPECT_RETURN(GetTargetNoRef());
-    IFCEXPECT_RETURN(m_pDP);
-
-    // Update the target with the new value
-    m_state = BEState::SettingTarget;
-    IFC_RETURN(GetTargetNoRef()->RefreshExpression(m_pDP));
-
+    // Outside of the block above, because this can call the app, and changes it makes to the source must not be ignored.
+    IFC_RETURN(FinishTransfer(hr));
     return S_OK;
 }
 
@@ -1381,6 +1418,19 @@ BindingExpression::UpdateSourceInternal()
     wxaml_interop::TypeName sTargetType = {0};
     wrl_wrappers::HString strConverterLanguage;
     ctl::ComPtr<IInspectable> spTargetNullValue;
+    bool isResultReported = false;
+    UINT32 previousRevision = 0;
+    ctl::ComPtr<IInspectable> spPreviousSource;
+
+    // Reporting the result can run app code. If that changes the target or the source, the change must not be ignored.
+    auto prepareToReport = [&]
+    {
+        m_state = BEState::Normal;
+        m_targetPropertyState = TargetPropertyState::Clean;
+        isResultReported = true;
+        --m_transferDepth;
+    };
+    ++m_transferDepth;
 
     if (EventEnabledUpdateSourceBindingBegin())
     {
@@ -1467,6 +1517,8 @@ BindingExpression::UpdateSourceInternal()
                 // this means that we have determine with certainty that the value is not
                 // a valid value for the source
                 TraceConvertFailed(spValue.Get(), pSourceType);
+                prepareToReport();
+                IFC(ReportConversionError(xr, spValue.Get()));
 
                 // Converter errors are swallowed here
                 goto Cleanup;
@@ -1485,13 +1537,63 @@ BindingExpression::UpdateSourceInternal()
         spValueConverted = spValue;
     }
 
-    // TODO: Add all of the validation logic
+    previousRevision = m_valueRevision;
+    if (m_isValidationEnabled)
+    {
+        IFC(m_tpListener->GetLeafSource(&spPreviousSource));
+    }
     m_state = BEState::SettingSource;
     xr = m_tpListener->SetValue(spValueConverted.Get());
+
     if (FAILED(xr))
     {
         TraceSetterFailed();
-        IFC(ErrorHelper::ClearError());
+    }
+    prepareToReport();
+    {
+        // If an event handler fails, finish the update before reporting that.
+        HRESULT reportResult = S_OK;
+        ctl::ComPtr<IInspectable> spSource;
+        if (m_isValidationEnabled && m_tpListener)
+        {
+            IFC(m_tpListener->GetLeafSource(&spSource));
+        }
+
+        // The setter can have changed the source. Then the result of this update does not matter anymore.
+        if (m_valueRevision != previousRevision || !m_tpListener)
+        {
+            // It was the DataContext, for example, and the target already has the new value. Or the binding is gone.
+        }
+        else if (!ctl::are_equal(spSource.Get(), spPreviousSource.Get()))
+        {
+            // It was another object in the path, for example because the setter saves an item and selects the next one.
+            // That was ignored until now. As in WPF, the target gets the new value unless the setter failed.
+            if (FAILED(xr))
+            {
+                m_spDataErrorValue = nullptr;
+                m_isValuePending = true;
+                m_isUpdateErrorOutdated = true;
+                ++m_valueRevision;
+            }
+            else
+            {
+                reportResult = UpdateTarget();
+            }
+        }
+        else
+        {
+            const UINT32 revision = SUCCEEDED(xr) ? ++m_valueRevision : m_valueRevision;
+            reportResult = ReportUpdateResult(xr);
+            if (SUCCEEDED(xr))
+            {
+                IFC(OnSourceUpdated(spValueConverted.Get(), revision));
+            }
+        }
+        if (FAILED(xr) && SUCCEEDED(reportResult))
+        {
+            IFC(ErrorHelper::ClearError());
+        }
+        IFC(reportResult);
     }
 
 Cleanup:
@@ -1499,8 +1601,11 @@ Cleanup:
     {
         TraceUpdateBindingEnd(false/*updateTarget*/);
     }
-    m_state = BEState::Normal;
-    m_targetPropertyState = TargetPropertyState::Clean;
+    if (!isResultReported)
+    {
+        prepareToReport();
+    }
+    hr = FinishTransfer(hr);
     DELETE_STRING(sTargetType.Name);
     RRETURN(hr);
 }
@@ -1568,6 +1673,9 @@ BindingExpression::TargetChanged()
 {
     HRESULT hr = S_OK;
 
+    // Updating the source can run app code that removes this binding, for example a handler of the validation error event.
+    ctl::ComPtr<BindingExpression> spSelfRef(this);
+
     // Ignore the target change if we can't peg the target
     if (!TryPegTargetReference())
     {
@@ -1621,6 +1729,9 @@ _Check_return_
 HRESULT
 BindingExpression::TargetLostFocus()
 {
+    // See TargetChanged.
+    ctl::ComPtr<BindingExpression> spSelfRef(this);
+
     // Ignore the target event change if we can't peg the target
     if (!TryPegTargetReference())
     {

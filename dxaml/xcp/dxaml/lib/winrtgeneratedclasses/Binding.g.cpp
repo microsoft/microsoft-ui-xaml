@@ -37,6 +37,12 @@ HRESULT DirectUI::BindingGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
     {
         *ppObject = static_cast<DirectUI::ISupportInitialize*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Data::IBindingFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Data::IBindingFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::BindingBase::QueryInterfaceImpl(iid, ppObject));
@@ -101,6 +107,26 @@ IFACEMETHODIMP DirectUI::BindingGenerated::put_Mode(ABI::Microsoft::UI::Xaml::Da
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Binding_Mode, value));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::BindingGenerated::get_NotifyOnValidationError(_Out_ BOOLEAN* pValue)
+{
+    HRESULT hr = S_OK;
+    ARG_VALIDRETURNPOINTER(pValue);
+    *pValue={};
+    IFC(CheckThread());
+    IFC(static_cast<Binding*>(this)->get_NotifyOnValidationErrorImpl(pValue));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::BindingGenerated::put_NotifyOnValidationError(BOOLEAN value)
+{
+    HRESULT hr = S_OK;
+    
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<Binding*>(this)->put_NotifyOnValidationErrorImpl(value));
+Cleanup:
+    RRETURN(hr);
+}
 IFACEMETHODIMP DirectUI::BindingGenerated::get_Path(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IPropertyPath** ppValue)
 {
     HRESULT hr = S_OK;
@@ -156,6 +182,46 @@ IFACEMETHODIMP DirectUI::BindingGenerated::put_UpdateSourceTrigger(ABI::Microsof
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Binding_UpdateSourceTrigger, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::BindingGenerated::get_ValidatesOnExceptions(_Out_ BOOLEAN* pValue)
+{
+    HRESULT hr = S_OK;
+    ARG_VALIDRETURNPOINTER(pValue);
+    *pValue={};
+    IFC(CheckThread());
+    IFC(static_cast<Binding*>(this)->get_ValidatesOnExceptionsImpl(pValue));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::BindingGenerated::put_ValidatesOnExceptions(BOOLEAN value)
+{
+    HRESULT hr = S_OK;
+    
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<Binding*>(this)->put_ValidatesOnExceptionsImpl(value));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::BindingGenerated::get_ValidatesOnNotifyDataErrors(_Out_ BOOLEAN* pValue)
+{
+    HRESULT hr = S_OK;
+    ARG_VALIDRETURNPOINTER(pValue);
+    *pValue={};
+    IFC(CheckThread());
+    IFC(static_cast<Binding*>(this)->get_ValidatesOnNotifyDataErrorsImpl(pValue));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::BindingGenerated::put_ValidatesOnNotifyDataErrors(BOOLEAN value)
+{
+    HRESULT hr = S_OK;
+    
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<Binding*>(this)->put_ValidatesOnNotifyDataErrorsImpl(value));
+Cleanup:
+    RRETURN(hr);
 }
 
 // Events.
@@ -240,6 +306,9 @@ IFACEMETHODIMP DirectUI::BindingFactory::CreateInstance(_In_opt_ IInspectable* p
 }
 
 // Dependency properties.
+
+
+
 
 
 

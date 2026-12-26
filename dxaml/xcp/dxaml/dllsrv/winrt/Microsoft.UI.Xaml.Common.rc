@@ -502,6 +502,9 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
     // Narrator says "<character_typed> not added because the maximum character count was reached.
     UIA_TEXT_MAX_CHARACTER_COUNT_REACHED "not added because the maximum character count was reached."
+
+    // A validation error, for example when the user types letters into a field that needs a number. %1 is what the user typed.
+    TEXT_VALIDATION_CONVERSION_FAILED "Value '%1' could not be converted."
 }
 
 // Increment this prior to any public release of WinUI Previews.

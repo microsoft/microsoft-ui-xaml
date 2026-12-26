@@ -1599,6 +1599,60 @@ _Check_return_ HRESULT DirectUI::UIElementGenerated::remove_AnimatedTranslationC
 Cleanup:
     RRETURN(hr);
 }
+_Check_return_ HRESULT DirectUI::UIElementGenerated::GetBindingValidationErrorEventSourceNoRef(_Outptr_ BindingValidationErrorEventSourceType** ppEventSource)
+{
+    HRESULT hr = S_OK;
+
+    IFC(GetEventSourceNoRefWithArgumentValidation(KnownEventIndex::UIElement_BindingValidationError, reinterpret_cast<IUntypedEventSource**>(ppEventSource)));
+
+    if (*ppEventSource == nullptr)
+    {
+        IFC(ctl::ComObject<BindingValidationErrorEventSourceType>::CreateInstance(ppEventSource, TRUE /* fDisableLeakChecks */));
+        (*ppEventSource)->Initialize(KnownEventIndex::UIElement_BindingValidationError, this, /* bUseEventManager */ false);
+        IFC(StoreEventSource(KnownEventIndex::UIElement_BindingValidationError, *ppEventSource));
+
+        // The caller doesn't expect a ref, this function ends in "NoRef".  The ref is now owned by the map (inside StoreEventSource)
+        ReleaseInterfaceNoNULL(ctl::iunknown_cast(*ppEventSource));
+    }
+
+Cleanup:
+    return hr;
+}
+
+_Check_return_ HRESULT DirectUI::UIElementGenerated::add_BindingValidationError(_In_ ABI::Windows::Foundation::IEventHandler<ABI::Microsoft::UI::Xaml::Controls::ValidationErrorEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
+{
+    HRESULT hr = S_OK;
+    BindingValidationErrorEventSourceType* pEventSource = nullptr;
+
+    IFC(EventAddPreValidation(pValue, ptToken));
+
+    IFC(GetBindingValidationErrorEventSourceNoRef(&pEventSource));
+    IFC(pEventSource->AddHandler(pValue));
+
+    ptToken->value = (INT64)pValue;
+
+Cleanup:
+    return hr;
+}
+
+_Check_return_ HRESULT DirectUI::UIElementGenerated::remove_BindingValidationError(EventRegistrationToken tToken)
+{
+    HRESULT hr = S_OK;
+    BindingValidationErrorEventSourceType* pEventSource = nullptr;
+    ABI::Windows::Foundation::IEventHandler<ABI::Microsoft::UI::Xaml::Controls::ValidationErrorEventArgs*>* pValue = (ABI::Windows::Foundation::IEventHandler<ABI::Microsoft::UI::Xaml::Controls::ValidationErrorEventArgs*>*)tToken.value;
+
+    IFC(CheckThread());
+    IFC(GetBindingValidationErrorEventSourceNoRef(&pEventSource));
+    IFC(pEventSource->RemoveHandler(pValue));
+
+    if (!pEventSource->HasHandlers())
+    {
+        IFC(RemoveEventSource(KnownEventIndex::UIElement_BindingValidationError));
+    }
+
+Cleanup:
+    RRETURN(hr);
+}
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetBringIntoViewRequestedEventSourceNoRef(_Outptr_ BringIntoViewRequestedEventSourceType** ppEventSource)
 {
     HRESULT hr = S_OK;

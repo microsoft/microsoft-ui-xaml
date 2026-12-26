@@ -87,6 +87,15 @@ _Check_return_ HRESULT CDependencyProperty::GetDefaultFocusVisualBrush(
     return E_NOTIMPL;
 }
 
+_Check_return_ HRESULT CDependencyProperty::GetDefaultValidationErrorTemplate(
+    _In_ CCoreServices* core,
+    _In_opt_ CDependencyObject* targetObject,
+    _Outptr_result_maybenull_ CDependencyObject** errorTemplate)
+{
+    *errorTemplate = nullptr;
+    return E_NOTIMPL;
+}
+
 _Check_return_ HRESULT CDependencyProperty::GetDefaultFontIconFontFamily(
     _In_ CCoreServices* core,
     _Outptr_ CDependencyObject** fontFamily)
