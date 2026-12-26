@@ -61,9 +61,17 @@ void MenuBar::RequestPassThroughElement(const winrt::Microsoft::UI::Xaml::Contro
     winrt::get_self<MenuBarItem>(menuBarItem)->AddPassThroughElement(m_layoutRoot.get());
 }
 
-void MenuBar::IsFlyoutOpen(bool state)
+void MenuBar::IsFlyoutOpen(const winrt::MenuBarItem& item, bool state)
 {
-    m_isFlyoutOpen = state;
+    // An item can close late, after an app has opened another one from its Opening event. That one is still open then.
+    if (state)
+    {
+        m_itemWithOpenFlyout = winrt::make_weak(item);
+    }
+    else if (m_itemWithOpenFlyout.get() == item)
+    {
+        m_itemWithOpenFlyout = nullptr;
+    }
 }
 
 // Automation Properties

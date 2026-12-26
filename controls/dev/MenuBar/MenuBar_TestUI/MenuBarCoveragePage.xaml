@@ -29,7 +29,7 @@
 
             <TextBlock Text="Submenu arrow navigation menu bar" Style="{ThemeResource StandardGroupHeader}" Margin="0,12,0,0"/>
             <muxc:MenuBar x:Name="SubMenuNavMenuBar" AutomationProperties.AutomationId="SubMenuNavMenuBar">
-                <muxc:MenuBarItem x:Name="Menu1Item" AutomationProperties.AutomationId="Menu1Item" Title="Menu 1">
+                <muxc:MenuBarItem x:Name="Menu1Item" AutomationProperties.AutomationId="Menu1Item" Title="Menu 1" Loaded="Menu1Item_Loaded">
                     <MenuFlyoutItem Text="Menu 1 leaf"/>
                 </muxc:MenuBarItem>
                 <muxc:MenuBarItem x:Name="Menu2Item" AutomationProperties.AutomationId="Menu2Item" Title="Menu 2">
@@ -53,6 +53,9 @@
             <CheckBox x:Name="CancelFocusMoveCheckBox" AutomationProperties.AutomationId="CancelFocusMoveCheckBox" Content="Try to move focus from Sub leaf to the button, and cancel it"/>
             <Button x:Name="FocusMoveTarget" AutomationProperties.AutomationId="FocusMoveTarget" Content="Focus move target" GettingFocus="FocusMoveTarget_GettingFocus"/>
             <TextBlock x:Name="FocusMoveStatus" AutomationProperties.AutomationId="FocusMoveStatus" Text="None"/>
+            <CheckBox x:Name="HideDuringOpeningCheckBox" AutomationProperties.AutomationId="HideDuringOpeningCheckBox" Content="Hide Menu 1 in the Opening event of its flyout"/>
+            <CheckBox x:Name="CancelHideCheckBox" AutomationProperties.AutomationId="CancelHideCheckBox" Content="Cancel that in the Closing event"/>
+            <CheckBox x:Name="OpenNextDuringOpeningCheckBox" AutomationProperties.AutomationId="OpenNextDuringOpeningCheckBox" Content="Open Menu 2 from the same Opening event"/>
         </StackPanel>
     </Grid>
 </local:TestPage>

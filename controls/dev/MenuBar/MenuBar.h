@@ -15,8 +15,8 @@ public:
 
     void OnApplyTemplate();
 
-    bool IsFlyoutOpen() { return m_isFlyoutOpen; };
-    void IsFlyoutOpen(bool state);
+    bool IsFlyoutOpen() { return m_itemWithOpenFlyout.get() != nullptr; };
+    void IsFlyoutOpen(const winrt::MenuBarItem& item, bool state);
 
     void RequestPassThroughElement(const winrt::Microsoft::UI::Xaml::Controls::MenuBarItem& menuBarItem);
 
@@ -29,7 +29,7 @@ private:
     void SetUpTemplateParts();
     void UpdateAutomationSizeAndPosition();
 
-    bool m_isFlyoutOpen{ false };
+    weak_ref<winrt::MenuBarItem> m_itemWithOpenFlyout;
     winrt::IObservableVector<winrt::MenuBarItem>::VectorChanged_revoker m_itemsVectorChangedRevoker{};
 
     // Visual components

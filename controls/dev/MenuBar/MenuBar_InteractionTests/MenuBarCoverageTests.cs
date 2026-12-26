@@ -22,6 +22,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     [TestClass]
     public class MenuBarCoverageTests
     {
+        private static readonly TimeSpan EventTimeout = TimeSpan.FromSeconds(5);
+
         [ClassInitialize]
         [TestProperty("RunAs", "User")]
         [TestProperty("Classification", "Integration")]
@@ -294,6 +296,148 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 KeyboardHelper.PressKey(Key.Escape);
             }
+        }
+
+        // Scenario: a UI Automation client listens to Menu 1 while its menu opens and closes: with Enter and Escape, through the
+        //     ExpandCollapse pattern, and with a click and a second click.
+        // Expected: each time the client is told about the new ExpandCollapseState, and the item already reports it.
+        // Failure means: MenuBarItem doesn't raise the property change, so a screen reader can't say that its menu opened or closed.
+        [TestMethod]
+        public void OpeningAndClosingMenuRaisesExpandCollapseStateChange()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                var menu1 = FindElement.ById<Button>("Menu1Item");
+                var pattern = new ExpandCollapseImplementation(menu1);
+                FocusHelper.SetFocus(menu1);
+
+                VerifyStateChange(pattern, ExpandCollapseState.Expanded, "Enter", () => KeyboardHelper.PressKey(Key.Enter));
+                VerifyStateChange(pattern, ExpandCollapseState.Collapsed, "Escape", () => KeyboardHelper.PressKey(Key.Escape));
+
+                VerifyStateChange(pattern, ExpandCollapseState.Expanded, "Expand", pattern.Expand);
+                VerifyStateChange(pattern, ExpandCollapseState.Collapsed, "Collapse", pattern.Collapse);
+
+                VerifyStateChange(pattern, ExpandCollapseState.Expanded, "a click", () => InputHelper.LeftClick(menu1));
+                VerifyStateChange(pattern, ExpandCollapseState.Collapsed, "a second click", () => InputHelper.LeftClick(menu1));
+            }
+        }
+
+        // Scenario: a UI Automation client listens to Menu 1 and Menu 2. Menu 1 is open, then Right moves on to Menu 2.
+        // Expected: the client is told that Menu 1 is collapsed and that Menu 2 is expanded.
+        // Failure means: MenuBarItem doesn't raise the property change when one open menu replaces another.
+        [TestMethod]
+        public void MovingToNextOpenMenuRaisesExpandCollapseStateChangeOnBothItems()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                var menu1 = new ExpandCollapseImplementation(FindElement.ById("Menu1Item"));
+                var menu2 = new ExpandCollapseImplementation(FindElement.ById("Menu2Item"));
+                menu1.Expand();
+                Wait.ForIdle();
+
+                using (var menu1Collapsed = menu1.GetCollapsedWaiter())
+                using (var menu2Expanded = menu2.GetExpandedWaiter())
+                {
+                    KeyboardHelper.PressKey(Key.Right);
+                    Verify.IsTrue(menu1Collapsed.TryWait(EventTimeout), "After Right, UI Automation clients should be told that Menu 1 is Collapsed.");
+                    Verify.IsTrue(menu2Expanded.TryWait(EventTimeout), "After Right, UI Automation clients should be told that Menu 2 is Expanded.");
+                }
+
+                KeyboardHelper.PressKey(Key.Escape);
+            }
+        }
+
+        // Scenario: the page hides Menu 1 in the Opening event of its flyout and opens Menu 2 from there. Click Menu 1, then move
+        //     the mouse to Menu 3.
+        // Expected: a UI Automation client is told that Menu 1 is collapsed and that Menu 2 is expanded, and Menu 3 opens in place
+        //     of Menu 2.
+        // Failure can mean: Menu 1 closes late and makes the MenuBar forget that Menu 2 is open, so moving the mouse no longer
+        //     switches menus.
+        [TestMethod]
+        public void HoverSwitchesMenusAfterOpeningRedirectsToAnotherMenu()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                var menu1Item = FindElement.ById<Button>("Menu1Item");
+                var menu3Item = FindElement.ById<Button>("Menu3Item");
+                var menu1 = new ExpandCollapseImplementation(menu1Item);
+                var menu2 = new ExpandCollapseImplementation(FindElement.ById("Menu2Item"));
+                var menu3 = new ExpandCollapseImplementation(menu3Item);
+                FindElement.ById<CheckBox>("HideDuringOpeningCheckBox").Check();
+                FindElement.ById<CheckBox>("OpenNextDuringOpeningCheckBox").Check();
+                Wait.ForIdle();
+
+                using (var menu1Collapsed = menu1.GetCollapsedWaiter())
+                using (var menu2Expanded = menu2.GetExpandedWaiter())
+                {
+                    InputHelper.LeftClick(menu1Item);
+                    Verify.IsTrue(menu2Expanded.TryWait(EventTimeout), "After a click on Menu 1, UI Automation clients should be told that Menu 2 is Expanded.");
+                    Verify.IsTrue(menu1Collapsed.TryWait(EventTimeout), "After a click on Menu 1, UI Automation clients should be told that Menu 1 is Collapsed.");
+                }
+                Verify.IsTrue(FindElement.ByName("Menu 2 sub").HasKeyboardFocus, "Menu 2 should be open and have focus.");
+                VerifyElement.NotFound("Menu 1 leaf", FindBy.Name);
+                Verify.AreEqual(ExpandCollapseState.Collapsed, menu1.ExpandCollapseState, "Menu 1 should report that it is closed.");
+                Verify.AreEqual(ExpandCollapseState.Expanded, menu2.ExpandCollapseState, "Menu 2 should report that it is open.");
+
+                using (var menu3Expanded = menu3.GetExpandedWaiter())
+                {
+                    InputHelper.MoveMouse(menu3Item, 0, 0);
+                    InputHelper.MoveMouse(menu3Item, 1, 1);
+                    Verify.IsTrue(menu3Expanded.TryWait(EventTimeout), "While Menu 2 is open, moving the mouse to Menu 3 should open Menu 3.");
+                }
+                VerifyElement.Found("Menu 3 sub", FindBy.Name);
+                VerifyElement.NotFound("Menu 2 sub", FindBy.Name);
+
+                KeyboardHelper.PressKey(Key.Escape);
+            }
+        }
+
+        // Scenario: the page hides Menu 1 in the Opening event of its flyout, so that the menu doesn't open: first after Expand,
+        //     then when Left moves on to it from the open Menu 2. After that the page cancels this Hide in the Closing event.
+        // Expected: both times the menu isn't there, a UI Automation client is told that Menu 1 is collapsed, and the item already
+        //     reports it. With the Hide canceled, Expand opens the menu, the item reports that, and Right moves on to Menu 2.
+        // Failure means: MenuBarItem doesn't look whether its flyout really opened. It keeps reporting a menu that isn't there,
+        //     because the flyout raises no Closed event then, or it gives up a menu that is open.
+        [TestMethod]
+        public void HidingMenuDuringOpeningRaisesExpandCollapseStateChange()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                var menu1 = new ExpandCollapseImplementation(FindElement.ById("Menu1Item"));
+                FindElement.ById<CheckBox>("HideDuringOpeningCheckBox").Check();
+                Wait.ForIdle();
+
+                VerifyStateChange(menu1, ExpandCollapseState.Collapsed, "a canceled Expand", menu1.Expand);
+                VerifyElement.NotFound("Menu 1 leaf", FindBy.Name);
+
+                FindElement.ById<Button>("Menu2Item").Invoke();
+                Wait.ForIdle();
+                Verify.IsTrue(FindElement.ByName("Menu 2 sub").HasKeyboardFocus, "Menu 2 should be open and have focus.");
+                VerifyStateChange(menu1, ExpandCollapseState.Collapsed, "a canceled move with Left", () => KeyboardHelper.PressKey(Key.Left));
+                VerifyElement.NotFound("Menu 1 leaf", FindBy.Name);
+
+                FindElement.ById<CheckBox>("CancelHideCheckBox").Check();
+                Wait.ForIdle();
+                VerifyStateChange(menu1, ExpandCollapseState.Expanded, "Expand with a canceled Hide", menu1.Expand);
+                VerifyElement.Found("Menu 1 leaf", FindBy.Name);
+                KeyboardHelper.PressKey(Key.Right);
+                VerifyElement.Found("Menu 2 sub", FindBy.Name);
+
+                KeyboardHelper.PressKey(Key.Escape);
+            }
+        }
+
+        // Runs the action and checks that UI Automation clients are told about the new state. Like a screen reader, the filter
+        // reads the state when the event arrives, so an event that is raised before the state has changed doesn't count.
+        private static void VerifyStateChange(ExpandCollapseImplementation item, ExpandCollapseState newState, string trigger, Action action)
+        {
+            using (var waiter = newState == ExpandCollapseState.Expanded ? item.GetExpandedWaiter() : item.GetCollapsedWaiter())
+            {
+                waiter.AddFilter(args => item.ExpandCollapseState == newState);
+                action();
+                Verify.IsTrue(waiter.TryWait(EventTimeout), $"After {trigger}, UI Automation clients should be told that the menu is {newState}.");
+            }
+            Wait.ForIdle();
         }
 
         // Returns the AutomationId of the menu bar item that has keyboard focus, or "none".
