@@ -5400,9 +5400,14 @@ namespace Microsoft.UI.Xaml.Controls
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IOrientedPanel))]
     [NativeName("CItemsStackPanel")]
     [Guids(ClassGuid = "9a58eb99-67ae-4361-b09f-6901cb9da053")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class ItemsStackPanel
         : Microsoft.UI.Xaml.Controls.ModernCollectionBasePanel
     {
+        [Version(2)]
+        public ItemsStackPanel() { }
+
         [TypeTable(IsExcludedFromCore = true)]
         public Microsoft.UI.Xaml.Thickness GroupPadding
         {
