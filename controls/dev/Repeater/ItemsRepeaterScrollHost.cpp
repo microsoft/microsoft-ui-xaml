@@ -8,8 +8,6 @@
 #include "DoubleUtil.h"
 #include "RuntimeProfiler.h"
 
-#include "ItemsRepeaterScrollHost.properties.cpp"
-
 namespace winrt::Microsoft::UI::Xaml::Controls
 {
     struct ItemsRepeaterScrollHostFactory : public winrt::factory_implementation::ItemsRepeaterScrollHostT<ItemsRepeaterScrollHostFactory, ::ItemsRepeaterScrollHost>
