@@ -66,8 +66,11 @@ void TwoPaneView::SetScrollViewerProperties(std::wstring_view const& scrollViewe
 
 void TwoPaneView::OnScrollViewerLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args)
 {
-    if (auto scrollViewer = sender.as<winrt::FrameworkElement>())
+    if (auto scrollViewer = sender.try_as<winrt::Control>())
     {
+        // A pane hidden by UpdateMode in OnApplyTemplate has not been measured yet when Loaded runs.
+        scrollViewer.ApplyTemplate();
+
         auto scrollContentPresenterFE = SharedHelpers::FindInVisualTreeByName(scrollViewer, L"ScrollContentPresenter");
         if (scrollContentPresenterFE)
         {
