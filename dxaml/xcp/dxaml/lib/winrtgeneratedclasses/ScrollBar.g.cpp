@@ -296,13 +296,13 @@ _Check_return_ HRESULT DirectUI::ScrollBarGenerated::EventRemoveHandlerByIndex(_
 
 HRESULT DirectUI::ScrollBarFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollBarFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollBarFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollBarStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollBarStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollBarStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollBarFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollBarFactory2*>(this);
     }
     else
     {

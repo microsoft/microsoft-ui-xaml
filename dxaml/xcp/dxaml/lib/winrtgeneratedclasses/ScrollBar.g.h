@@ -15,6 +15,13 @@
 
 #define __ScrollBar_GUID "463a80e0-2629-420c-a58b-ca2a049a669b"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ScrollBar;
@@ -95,12 +102,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) ScrollBarFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollBarFactory
         , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollBarStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollBarFactory2
     {
         BEGIN_INTERFACE_MAP(ScrollBarFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(ScrollBarFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollBarFactory)
             INTERFACE_ENTRY(ScrollBarFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollBarStatics)
+            INTERFACE_ENTRY(ScrollBarFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollBarFactory2)
         END_INTERFACE_MAP(ScrollBarFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
