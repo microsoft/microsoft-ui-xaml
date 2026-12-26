@@ -39,10 +39,12 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
             _In_ xaml::IFrameworkElement* pTarget,
             _Outptr_ wf::IAsyncOperation<wfc::IVectorView<IInspectable*>*>** returnValue);
 
-    private:
+    protected:
         ~ListPickerFlyout() { }
 
-        _Check_return_ HRESULT InitializeImpl() override;
+        _Check_return_ HRESULT InitializeImpl(_In_opt_ IInspectable* pOuter) override;
+
+    private:
 
         // ListPickerFlyout Impl
 
