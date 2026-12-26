@@ -1322,13 +1322,13 @@ _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::EventRemoveHandlerByInde
 
 HRESULT DirectUI::ScrollViewerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IScrollViewerFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IScrollViewerFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IScrollViewerStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IScrollViewerStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IScrollViewerStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IScrollViewerFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IScrollViewerFactory2*>(this);
     }
     else
     {

@@ -15,6 +15,13 @@
 
 #define __ScrollViewer_GUID "71d529d6-3a4e-4a1f-8b40-6f1e6cdce52c"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ScrollViewer;
@@ -199,12 +206,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) ScrollViewerFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IScrollViewerFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IScrollViewerStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IScrollViewerFactory2
     {
         BEGIN_INTERFACE_MAP(ScrollViewerFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(ScrollViewerFactory, ABI::Microsoft::UI::Xaml::Controls::IScrollViewerFactory)
             INTERFACE_ENTRY(ScrollViewerFactory, ABI::Microsoft::UI::Xaml::Controls::IScrollViewerStatics)
+            INTERFACE_ENTRY(ScrollViewerFactory, ABI::Microsoft::UI::Xaml::Controls::IScrollViewerFactory2)
         END_INTERFACE_MAP(ScrollViewerFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
