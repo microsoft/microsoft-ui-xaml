@@ -50,6 +50,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.DirectUI
         private Lazy<Type> _textBox;
         private Lazy<Type> _validationCommand;
         private Lazy<Type> _window;
+        private Lazy<Type> _application;
 
         public DirectUISystem(IList<Assembly> referenceAssemblies)
         {
@@ -89,6 +90,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.DirectUI
             this._Delegate = new Lazy<Type>(() => this.DirectUISystemGetType("System.Delegate"));
             this._validationCommand = new Lazy<Type>(() => this.DirectUISystemGetType(KnownTypes.InputValidationCommand));
             this._window = new Lazy<Type>(() => this.DirectUISystemGetType(KnownTypes.Window));
+            this._application = new Lazy<Type>(() => this.DirectUISystemGetType(KnownTypes.Application));
         }
 
         internal Type Void { get { return this._Void.Value; } }
@@ -125,6 +127,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.DirectUI
         internal Type TextBox { get { return this._textBox.Value; } }
         internal Type ValidationCommand { get { return this._validationCommand.Value; } }
         internal Type Window { get { return this._window.Value; } }
+        internal Type Application { get { return this._application.Value; } }
         internal List<DirectUIAssembly> DirectUIBaseAssemblies
         {
             get

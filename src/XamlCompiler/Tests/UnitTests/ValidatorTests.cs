@@ -620,6 +620,144 @@ namespace UnitTests
             Assert.IsTrue(validator.Warnings[0].ErrorCode == "WMC1501"); // XamlValidationWarningExperimental
         }
 
+        // In an app project with no ApplicationDefinition, an Application XAML file that is a Page item (for example App.xaml
+        // moved into a subfolder, where the default items make it a Page) gets no entry point or XAML type information, and
+        // the app fails at startup without an error (#11949). Pass 2 reports it.
+        private const string AppXamlWithApplicationRoot = @"
+<Application x:Class='Foo.App'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+</Application>";
+
+        [TestMethod]
+        public void WMC1512_ApplicationXamlNotApplicationDefinition()
+        {
+            var validator = _testHelper.ValidateXAML(AppXamlWithApplicationRoot);
+            string result = _testHelper.MatchErrors(validator, null, new[] { "WMC1512" });
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void WMC1512_ApplicationXamlNotApplicationDefinition_RootDerivesFromApplication()
+        {
+            string xaml = @"
+<dll:CustomApplicationBase x:Class='Foo.App'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+</dll:CustomApplicationBase>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+            string result = _testHelper.MatchErrors(validator, null, new[] { "WMC1512" });
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void WMC1512_NotReportedForInheritedMetadataProviderWithoutApplicationDefinition()
+        {
+            string xaml = @"
+<dll:ApplicationWithMetadataProvider x:Class='Foo.App'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+</dll:ApplicationWithMetadataProvider>";
+            // A custom Main supplies the entry point, and the base class already supplies the
+            // metadata provider. This empty Application needs no generated user-type metadata.
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+            string result = _testHelper.MatchErrors(validator, null, null);
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void WMC1512_NotReportedInPass1()
+        {
+            var validator = _testHelper.ValidateXAML(AppXamlWithApplicationRoot, isPass1: true);
+            string result = _testHelper.MatchErrors(validator, null, null);
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void WMC1512_NotReportedForApplicationDefinition()
+        {
+            var validator = new XamlDomValidator();
+            validator.IsPass1 = false;
+            validator.ProjectHasApplicationDefinition = true;
+            validator.Validate(_testHelper.LoadXamlDom(AppXamlWithApplicationRoot, SchemaMode.ManagedRuntime));
+            string result = _testHelper.MatchErrors(validator, null, null);
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void WMC1512_NotReportedForLibrary()
+        {
+            var validator = new XamlDomValidator();
+            validator.IsPass1 = false;
+            validator.IsLibrary = true;
+            validator.Validate(_testHelper.LoadXamlDom(AppXamlWithApplicationRoot, SchemaMode.ManagedRuntime));
+            string result = _testHelper.MatchErrors(validator, null, null);
+            Assert.IsNull(result, result);
+        }
+
+        // #13354 review: BaseApp.xaml is a Page whose root is <Application>, and App.xaml (App : BaseApp) is the project's
+        // ApplicationDefinition. The real App gets its entry point, so neither file is reported.
+        [TestMethod]
+        public void WMC1512_NotReportedForApplicationBaseClassPageWithApplicationDefinition()
+        {
+            string baseAppXaml = @"
+<Application x:Class='Foo.BaseApp'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+</Application>";
+            // CustomApplicationBase stands in for BaseApp, which this test schema can't resolve.
+            string appXaml = @"
+<dll:CustomApplicationBase x:Class='Foo.App'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+</dll:CustomApplicationBase>";
+
+            var baseAppValidator = new XamlDomValidator();
+            baseAppValidator.IsPass1 = false;
+            baseAppValidator.ProjectHasApplicationDefinition = true;
+            baseAppValidator.Validate(_testHelper.LoadXamlDom(baseAppXaml, SchemaMode.ManagedRuntime));
+            string result = _testHelper.MatchErrors(baseAppValidator, null, null);
+            Assert.IsNull(result, "BaseApp.xaml (Page): " + result);
+
+            var appValidator = new XamlDomValidator();
+            appValidator.IsPass1 = false;
+            appValidator.ProjectHasApplicationDefinition = true;
+            appValidator.Validate(_testHelper.LoadXamlDom(appXaml, SchemaMode.LoadUserDll));
+            result = _testHelper.MatchErrors(appValidator, null, null);
+            Assert.IsNull(result, "App.xaml (ApplicationDefinition): " + result);
+        }
+
+        // The x:Class itself implements IXamlMetadataProvider by hand (the root element is plain Application), as in
+        // `partial class App : Application, IXamlMetadataProvider` with a custom Main. The app can start, so no warning.
+        [TestMethod]
+        public void WMC1512_NotReportedForClassImplementingMetadataProviderWithoutApplicationDefinition()
+        {
+            string xaml = @"
+<Application x:Class='LibManagedDll.ApplicationWithMetadataProvider'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+</Application>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+            string result = _testHelper.MatchErrors(validator, null, null);
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void WMC1512_NotReportedForNonApplicationRoot()
+        {
+            string xaml = @"
+<Page x:Class='Foo.MainPage'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml);
+            string result = _testHelper.MatchErrors(validator, null, null);
+            Assert.IsNull(result, result);
+        }
+
         [TestMethod]
         public void WMC0001_UnresolvedAssemblyForwardedType()
         {
