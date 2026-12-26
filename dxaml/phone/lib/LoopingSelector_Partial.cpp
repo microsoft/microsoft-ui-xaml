@@ -59,7 +59,7 @@ LoopingSelector::LoopingSelector()
 
 _Check_return_
 HRESULT
-LoopingSelector::InitializeImpl()
+LoopingSelector::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     wrl::ComPtr<xaml_controls::IControlFactory> spInnerFactory;
@@ -67,14 +67,14 @@ LoopingSelector::InitializeImpl()
     wrl::ComPtr<IInspectable> spInnerInspectable;
     wrl::ComPtr<xaml::IUIElement> spUIElement;
 
-    IFC(LoopingSelectorGenerated::InitializeImpl());
+    IFC(LoopingSelectorGenerated::InitializeImpl(pOuter));
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Control).Get(),
         &spInnerFactory));
 
     IFC(spInnerFactory->CreateInstance(
-        static_cast<IInspectable*>(static_cast<ILoopingSelector*>(this)),
+        pOuter ? pOuter : static_cast<ILoopingSelector*>(this),
         &spInnerInspectable,
         &spInnerInstance));
 
@@ -86,7 +86,7 @@ LoopingSelector::InitializeImpl()
             spInnerInspectable.Get(),
             L"Microsoft.UI.Xaml.Controls.Primitives.LoopingSelector"));
 
-    IFC(QueryInterface(__uuidof(xaml::IUIElement), &spUIElement));
+    IFC(spInnerInspectable.As(&spUIElement));
 
     // These events are automatically removed when the
     // UIElement's destructor is called.
