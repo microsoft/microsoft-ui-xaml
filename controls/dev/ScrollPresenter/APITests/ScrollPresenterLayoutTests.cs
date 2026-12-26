@@ -7,6 +7,7 @@ using MUXControlsTestApp.Utilities;
 using System;
 using System.Numerics;
 using System.Threading;
+using Windows.Foundation;
 using Windows.UI;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml.Controls;
@@ -87,6 +88,154 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 isAnimationsEnabledOverride: null,
                 expectedFinalHorizontalOffset: c_defaultUIScrollPresenterContentWidth - 2 * c_Margin - c_defaultUIScrollPresenterWidth,
                 expectedFinalVerticalOffset: c_defaultUIScrollPresenterContentHeight - 2 * c_Margin - c_defaultUIScrollPresenterHeight);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Sets ScrollPresenter.Content.Margin to fractions of a physical pixel and verifies that layout rounding does not make the content scrollable.")]
+        public void FractionalPixelMarginDoesNotMakeContentScrollable()
+        {
+            ScrollPresenter scrollPresenter = null;
+            Border content = null;
+            AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                content = new Border();
+                scrollPresenter = new ScrollPresenter()
+                {
+                    Content = content,
+                    ContentOrientation = ScrollingContentOrientation.Both,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                scrollPresenter.Loaded += (sender, args) => scrollPresenterLoadedEvent.Set();
+
+                Grid root = new Grid();
+                root.Children.Add(scrollPresenter);
+                Content = root;
+            });
+
+            WaitForEvent("Waiting for Loaded event", scrollPresenterLoadedEvent);
+
+            RunOnUIThread.Execute(() =>
+            {
+                double pixel = 1.0 / scrollPresenter.XamlRoot.RasterizationScale;
+
+                content.Width = 60.0 * pixel;
+                content.Height = 40.0 * pixel;
+
+                // The content determines how its size is rounded, whether or not the ScrollPresenter itself uses layout rounding.
+                content.UseLayoutRounding = true;
+
+                foreach (bool useLayoutRounding in new bool[] { true, false })
+                {
+                    scrollPresenter.UseLayoutRounding = useLayoutRounding;
+
+                    foreach (double marginInPixels in new double[] { 0.25, 0.4, 0.5, 1.25, 1.5, -0.5, -0.75, -1.5 })
+                    {
+                        content.Margin = new Thickness(marginInPixels * pixel, marginInPixels * pixel, 0.0, 0.0);
+                        scrollPresenter.UpdateLayout();
+
+                        Log.Comment($"ScrollPresenter.UseLayoutRounding={useLayoutRounding}, Margin in pixels={marginInPixels}, Extent={scrollPresenter.ExtentWidth}x{scrollPresenter.ExtentHeight}, Viewport={scrollPresenter.ViewportWidth}x{scrollPresenter.ViewportHeight}");
+                        Verify.IsLessThan(scrollPresenter.ScrollableWidth, 0.0001);
+                        Verify.IsLessThan(scrollPresenter.ScrollableHeight, 0.0001);
+                    }
+                }
+
+                // Unrounded content keeps its exact extent in a ScrollPresenter that uses layout rounding.
+                content.UseLayoutRounding = false;
+                scrollPresenter.UseLayoutRounding = true;
+
+                foreach (double marginInPixels in new double[] { 0.25, 0.4, -0.75 })
+                {
+                    content.Margin = new Thickness(marginInPixels * pixel, marginInPixels * pixel, 0.0, 0.0);
+                    scrollPresenter.UpdateLayout();
+
+                    Log.Comment($"Unrounded content, Margin in pixels={marginInPixels}, Extent={scrollPresenter.ExtentWidth}x{scrollPresenter.ExtentHeight}");
+                    Verify.IsLessThan(Math.Abs(scrollPresenter.ExtentWidth - (60.0 + marginInPixels) * pixel), 0.001);
+                    Verify.IsLessThan(Math.Abs(scrollPresenter.ExtentHeight - (40.0 + marginInPixels) * pixel), 0.001);
+                }
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Combines a fractional ScrollPresenter.Content.Margin with a fractional viewport or content size and verifies that the separate roundings do not make the content scrollable.")]
+        public void FractionalPixelMarginAndSizeDoNotMakeContentScrollable()
+        {
+            ScrollPresenter stretchedContentScrollPresenter = null;
+            ScrollPresenter unroundedContentScrollPresenter = null;
+            Border stretchedContent = null;
+            FixedRenderSizePanel unroundedContent = null;
+            AutoResetEvent rootLoadedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                stretchedContent = new Border() { UseLayoutRounding = true };
+                stretchedContentScrollPresenter = new ScrollPresenter()
+                {
+                    Content = stretchedContent,
+                    ContentOrientation = ScrollingContentOrientation.Both,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    UseLayoutRounding = false
+                };
+
+                unroundedContent = new FixedRenderSizePanel() { UseLayoutRounding = true };
+                unroundedContentScrollPresenter = new ScrollPresenter()
+                {
+                    Content = unroundedContent,
+                    ContentOrientation = ScrollingContentOrientation.Both,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+
+                Grid root = new Grid();
+                root.Children.Add(stretchedContentScrollPresenter);
+                root.Children.Add(unroundedContentScrollPresenter);
+                root.Loaded += (sender, args) => rootLoadedEvent.Set();
+                Content = root;
+            });
+
+            WaitForEvent("Waiting for Loaded event", rootLoadedEvent);
+
+            RunOnUIThread.Execute(() =>
+            {
+                double pixel = 1.0 / stretchedContentScrollPresenter.XamlRoot.RasterizationScale;
+
+                // The stretched content's rendering size gets rounded up to 101x61 physical pixels, except at 100% where it is not rounded.
+                stretchedContentScrollPresenter.Width = 100.6 * pixel;
+                stretchedContentScrollPresenter.Height = 60.6 * pixel;
+
+                // The panel's desired size gets rounded down to 60x40 physical pixels, but its rendering size is not rounded at 100%.
+                unroundedContent.FixedSize = new Size(60.4 * pixel, 40.4 * pixel);
+                unroundedContent.InvalidateMeasure();
+
+                foreach (double marginInPixels in new double[] { 0.4, 1.4, -0.6 })
+                {
+                    Thickness margin = new Thickness(marginInPixels * pixel, marginInPixels * pixel, 0.0, 0.0);
+
+                    stretchedContent.Margin = margin;
+                    unroundedContent.Margin = margin;
+                    stretchedContentScrollPresenter.UpdateLayout();
+
+                    foreach (ScrollPresenter scrollPresenter in new ScrollPresenter[] { stretchedContentScrollPresenter, unroundedContentScrollPresenter })
+                    {
+                        Log.Comment($"Content={scrollPresenter.Content.GetType().Name}, Margin in pixels={marginInPixels}, RenderSize={scrollPresenter.Content.RenderSize}, Extent={scrollPresenter.ExtentWidth}x{scrollPresenter.ExtentHeight}, Viewport={scrollPresenter.ViewportWidth}x{scrollPresenter.ViewportHeight}");
+                        Verify.IsLessThan(scrollPresenter.ScrollableWidth, 0.0001);
+                        Verify.IsLessThan(scrollPresenter.ScrollableHeight, 0.0001);
+                    }
+                }
+            });
+        }
+
+        // Panel that requests and renders at FixedSize, regardless of the size it is arranged with.
+        public sealed partial class FixedRenderSizePanel : Panel
+        {
+            public Size FixedSize { get; set; }
+
+            protected override Size MeasureOverride(Size availableSize) => FixedSize;
+
+            protected override Size ArrangeOverride(Size finalSize) => FixedSize;
         }
 
         [TestMethod]

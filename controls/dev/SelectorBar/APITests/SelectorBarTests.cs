@@ -156,6 +156,46 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Sets SelectorBar.Padding to fractions of a physical pixel and verifies that no scroll bar shows up and that no layout cycle occurs.")]
+        public void FractionalPixelPaddingDoesNotShowScrollBars()
+        {
+            SelectorBar selectorBar = null;
+            AutoResetEvent selectorBarLoadedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                selectorBar = new SelectorBar()
+                {
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                selectorBar.Items.Add(new SelectorBarItem() { Text = "Item 1", IsSelected = true });
+                selectorBar.Items.Add(new SelectorBarItem() { Text = "Item 2" });
+
+                SetupDefaultUI(selectorBar, selectorBarLoadedEvent, useParentGrid: true);
+            });
+
+            WaitForEvent("Waiting for Loaded event", selectorBarLoadedEvent);
+
+            RunOnUIThread.Execute(() =>
+            {
+                double pixel = 1.0 / selectorBar.XamlRoot.RasterizationScale;
+                ScrollView scrollView = selectorBar.FindVisualChildByType<ScrollView>();
+                Verify.IsNotNull(scrollView);
+
+                foreach (double paddingInPixels in new double[] { 0.25, 0.4, 0.5, 1.25, -0.5, -0.75 })
+                {
+                    Log.Comment($"Padding in pixels={paddingInPixels}");
+                    selectorBar.Padding = new Thickness(paddingInPixels * pixel, paddingInPixels * pixel, 0.0, 0.0);
+                    selectorBar.UpdateLayout();
+
+                    Verify.AreEqual(Visibility.Collapsed, scrollView.ComputedHorizontalScrollBarVisibility);
+                    Verify.AreEqual(Visibility.Collapsed, scrollView.ComputedVerticalScrollBarVisibility);
+                }
+            });
+        }
+
         public sealed class TabDocItem
         {
             public string Title { get; set; }

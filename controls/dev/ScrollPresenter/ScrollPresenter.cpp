@@ -844,16 +844,46 @@ winrt::Size ScrollPresenter::ArrangeOverride(winrt::Size const& finalSize)
 
         // Take into account the actual resulting rendering size, in case it's larger than the desired size.
         // But the extent must not exceed the size explicitly set on the content, if any.
-        newUnzoomedExtentWidth = std::max(
-            newUnzoomedExtentWidth,
-            std::max(0.0, content.RenderSize().Width + contentMargin.Left + contentMargin.Right));
+        // When the content uses layout rounding, CFrameworkElement::ArrangeCore rounds its summed margins and its rendering size separately.
+        // The summed margins are rounded the same way here, which leaves a difference of up to half a physical pixel from the rendering size.
+        // That difference must not grow the extent, as it would incorrectly make the content scrollable and could cause layout cycles when
+        // the scroll controllers affect the layout.
+        // The content's UseLayoutRounding value applies here, and it can differ from this ScrollPresenter's.
+        double contentMarginWidth = contentMargin.Left + contentMargin.Right;
+        double contentMarginHeight = contentMargin.Top + contentMargin.Bottom;
+        double layoutRoundingTolerance = 0.0;
+
+        if (const auto xamlRoot = XamlRoot(); xamlRoot && content.UseLayoutRounding())
+        {
+            constexpr double c_floatingPointTolerance{ 0.001 };
+            const double rasterizationScale = xamlRoot.RasterizationScale();
+
+            // Matches CUIElement::LayoutRound, which operates on single-precision values and rounds midpoints up, including negative ones.
+            const auto layoutRound = [rasterizationScale](double value)
+                {
+                    return std::floor(static_cast<float>(value) * rasterizationScale + 0.5) / rasterizationScale;
+                };
+
+            contentMarginWidth = layoutRound(contentMarginWidth);
+            contentMarginHeight = layoutRound(contentMarginHeight);
+            layoutRoundingTolerance = 0.5 / rasterizationScale + c_floatingPointTolerance;
+        }
+
+        const double unzoomedRenderWidth = std::max(0.0, content.RenderSize().Width + contentMarginWidth);
+        const double unzoomedRenderHeight = std::max(0.0, content.RenderSize().Height + contentMarginHeight);
+
+        if (unzoomedRenderWidth > newUnzoomedExtentWidth + layoutRoundingTolerance)
+        {
+            newUnzoomedExtentWidth = unzoomedRenderWidth;
+        }
         newUnzoomedExtentWidth = std::min(
             newUnzoomedExtentWidth,
             maxUnzoomedExtentWidth);
 
-        newUnzoomedExtentHeight = std::max(
-            newUnzoomedExtentHeight,
-            std::max(0.0, content.RenderSize().Height + contentMargin.Top + contentMargin.Bottom));
+        if (unzoomedRenderHeight > newUnzoomedExtentHeight + layoutRoundingTolerance)
+        {
+            newUnzoomedExtentHeight = unzoomedRenderHeight;
+        }
         newUnzoomedExtentHeight = std::min(
             newUnzoomedExtentHeight,
             maxUnzoomedExtentHeight);
