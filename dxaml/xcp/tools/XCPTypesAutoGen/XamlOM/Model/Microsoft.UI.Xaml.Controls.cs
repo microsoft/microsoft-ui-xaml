@@ -4026,7 +4026,9 @@ namespace Microsoft.UI.Xaml.Controls
     [TypeFlags(IsCreateableFromXAML = false)]
     [NativeName("CRowDefinitionCollection")]
     [Guids(ClassGuid = "1d4e2cf0-d66f-47d2-87f5-1516520a5ea5")]
-    public sealed class RowDefinitionCollection
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class RowDefinitionCollection
      : Microsoft.UI.Xaml.Collections.PresentationFrameworkCollection<RowDefinition>
     {
         [NativeStorageType(ValueType.valueObject)]
@@ -4036,7 +4038,8 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
-        internal RowDefinitionCollection() { }
+        [Version(2)]
+        public RowDefinitionCollection() { }
     }
 
     [ClassFlags(HasBaseTypeInDXamlInterface = false, HasTypeConverter = true)]
