@@ -8,6 +8,7 @@ using MUXControlsTestApp.Utilities;
 
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.AnimatedVisuals;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -832,6 +833,112 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Shows IconSourceElements with a symbol, font, bitmap and path source, then changes properties of each source.
+        // Expected: the icon inside each IconSourceElement has the new values.
+        // Failure means: IconSource doesn't tell bindings that its properties changed, so the element keeps showing the old icon.
+        [TestMethod]
+        public void IconSourceElementFollowsIconSourceProperties()
+        {
+            SymbolIconSource symbolSource = null;
+            FontIconSource fontSource = null;
+            BitmapIconSource bitmapSource = null;
+            PathIconSource pathSource = null;
+            StackPanel panel = null;
+            var newForeground = default(SolidColorBrush);
+            var newData = default(RectangleGeometry);
+
+            RunOnUIThread.Execute(() =>
+            {
+                symbolSource = new SymbolIconSource { Symbol = Symbol.Accept };
+                fontSource = new FontIconSource { Glyph = "\uE8FB", Foreground = new SolidColorBrush(Microsoft.UI.Colors.Red) };
+                bitmapSource = new BitmapIconSource { ShowAsMonochrome = true };
+                pathSource = new PathIconSource { Data = new RectangleGeometry() };
+
+                panel = new StackPanel();
+                foreach (var source in new IconSource[] { symbolSource, fontSource, bitmapSource, pathSource })
+                {
+                    panel.Children.Add(new IconSourceElement { IconSource = source });
+                }
+                Content = panel;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var symbolIcon = panel.Children[0].FindVisualChildByType<SymbolIcon>();
+                var fontIcon = panel.Children[1].FindVisualChildByType<FontIcon>();
+                var bitmapIcon = panel.Children[2].FindVisualChildByType<BitmapIcon>();
+                var pathIcon = panel.Children[3].FindVisualChildByType<PathIcon>();
+                Verify.AreEqual(Symbol.Accept, symbolIcon.Symbol);
+
+                newForeground = new SolidColorBrush(Microsoft.UI.Colors.Blue);
+                newData = new RectangleGeometry();
+                symbolSource.Symbol = Symbol.Cancel;
+                fontSource.Glyph = "\uE711";
+                fontSource.FontSize = 32;
+                fontSource.Foreground = newForeground;
+                bitmapSource.ShowAsMonochrome = false;
+                pathSource.Data = newData;
+
+                Verify.AreEqual(Symbol.Cancel, symbolIcon.Symbol);
+                Verify.AreEqual("\uE711", symbolIcon.FindVisualChildByType<TextBlock>().Text);
+                Verify.AreEqual("\uE711", fontIcon.Glyph);
+                Verify.AreEqual(32.0, fontIcon.FontSize);
+                Verify.AreEqual(newForeground, fontIcon.Foreground);
+                Verify.IsFalse(bitmapIcon.ShowAsMonochrome);
+                Verify.AreEqual(newData, pathIcon.Data);
+            });
+        }
+
+        // Scenario: An app's OneWay binding to SymbolIconSource.Symbol has a converter that answers Cancel by setting Home on the source.
+        // Expected: the binding is told about both changes, and the icons of CreateIconElement and IconSourceElement both show Home.
+        // Failure means: bindings to an IconSource are not updated, or IconSource tells them before it updates its created icons,
+        // which then get the older value last.
+        [TestMethod]
+        public void IconsMatchIconSourceWhenABindingChangesIt()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var source = new SymbolIconSource { Symbol = Symbol.Accept };
+                var target = new Border();
+                BindingOperations.SetBinding(target, FrameworkElement.TagProperty, new Binding
+                {
+                    Source = source,
+                    Path = new PropertyPath("Symbol"),
+                    Converter = new CancelToHomeConverter(source),
+                });
+                var createdIcon = (SymbolIcon)source.CreateIconElement();
+                var element = new IconSourceElement { IconSource = source };
+                Content = element;
+                Content.UpdateLayout();
+
+                source.Symbol = Symbol.Cancel;
+
+                Verify.AreEqual(Symbol.Home, source.Symbol);
+                Verify.AreEqual(Symbol.Home, createdIcon.Symbol);
+                Verify.AreEqual(Symbol.Home, element.FindVisualChildByType<SymbolIcon>().Symbol);
+            });
+        }
+
+        private sealed class CancelToHomeConverter : IValueConverter
+        {
+            private readonly SymbolIconSource _source;
+
+            public CancelToHomeConverter(SymbolIconSource source) => _source = source;
+
+            public object Convert(object value, Type targetType, object parameter, string language)
+            {
+                if (Equals(value, Symbol.Cancel))
+                {
+                    _source.Symbol = Symbol.Home;
+                }
+                return value;
+            }
+
+            public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new NotImplementedException();
+        }
         [TestMethod]
         public void CreateIconElementPreservesIconSourceProperties()
         {
