@@ -36,6 +36,16 @@ template<typename T>
 {
     return ::winrt::box_value(static_cast<T>(userType.CreateEnumUIntFromString(input)));
 }
+<#  if (Model.HasSyntheticTemplateMember) { #>
+<#=Projection(KnownNamespaces.WindowsFoundation)#>::IInspectable GetSyntheticTemplateMember(<#=Projection(KnownNamespaces.WindowsFoundation)#>::IInspectable const&)
+{
+    return nullptr;
+}
+
+void SetSyntheticTemplateMember(<#=Projection(KnownNamespaces.WindowsFoundation)#>::IInspectable const&, <#=Projection(KnownNamespaces.WindowsFoundation)#>::IInspectable const&)
+{
+}
+<#  } #>
 <#  foreach(String name in Model.AttachableMemberGetterUniqueNames) #>
 <#  { #>
 

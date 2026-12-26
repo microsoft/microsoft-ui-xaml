@@ -138,12 +138,19 @@ _Check_return_ HRESULT ObjectWriterRuntimeEncoder::TypeConvertValueImpl(
                 {
                     spTargetType = frame.get_CompressedStack()->get_TargetTypeForEncoder();
                 }
-                else if (frame.exists_Type() && frame.get_Type()->get_TypeToken() == XamlTypeToken(tpkNative, KnownTypeIndex::ControlTemplate))
+                else if (frame.exists_Type())
                 {
-                    // default to Control TargetType for a ControlTemplate
                     std::shared_ptr<XamlSchemaContext> spSchemaContext;
                     IFC_RETURN(m_spContext->get_SchemaContext(spSchemaContext));
-                    IFC_RETURN(spSchemaContext->GetXamlType(XamlTypeToken(tpkNative, KnownTypeIndex::Control), spTargetType));
+                    std::shared_ptr<XamlType> spControlTemplateType;
+                    IFC_RETURN(spSchemaContext->GetXamlType(XamlTypeToken(tpkNative, KnownTypeIndex::ControlTemplate), spControlTemplateType));
+                    bool isControlTemplate = false;
+                    IFC_RETURN(spControlTemplateType->IsAssignableFrom(frame.get_Type(), isControlTemplate));
+                    if (isControlTemplate)
+                    {
+                        // Default to Control TargetType for ControlTemplate and its derived types.
+                        IFC_RETURN(spSchemaContext->GetXamlType(XamlTypeToken(tpkNative, KnownTypeIndex::Control), spTargetType));
+                    }
                 }
 
                 frameIterator++;

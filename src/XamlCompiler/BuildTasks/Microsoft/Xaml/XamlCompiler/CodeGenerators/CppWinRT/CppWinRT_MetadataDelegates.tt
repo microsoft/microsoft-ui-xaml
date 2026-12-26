@@ -115,7 +115,12 @@ extern <#=Projection(KnownNamespaces.WindowsFoundation)#>::IInspectable <#=membe
 <#          } else { #>
 <#=Projection(KnownNamespaces.WindowsFoundation)#>::IInspectable <#=member.GetReferenceTypeMemberName#>(<#=Projection(KnownNamespaces.WindowsFoundation)#>::IInspectable const& instance)
 {
+<#              if (member.IsSyntheticTemplate) { #>
+    (void)instance;
+    return nullptr;
+<#              } else { #>
     return ::winrt::box_value(instance.as<<#=member.DeclaringType.FullName#>>().<#=member.Name#>());
+<#              } #>
 }
 <#          } #>
 <#      } #>
@@ -126,7 +131,12 @@ extern void <#=member.SetReferenceTypeMemberName#>(<#=Projection(KnownNamespaces
 <#          } else { #>
 void <#=member.SetReferenceTypeMemberName#>(<#=Projection(KnownNamespaces.WindowsFoundation)#>::IInspectable const& instance, <#=Projection(KnownNamespaces.WindowsFoundation)#>::IInspectable const& value)
 {
+<#              if (member.IsSyntheticTemplate) { #>
+    (void)instance;
+    (void)value;
+<#              } else { #>
     instance.as<<#=member.DeclaringType.FullName#>>().<#=member.Name#>(::winrt::unbox_value<<#=member.Type.FullName#>>(value));
+<#              } #>
 }
 <#          } #>
 <#      } #>
