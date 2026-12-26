@@ -595,6 +595,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         TestServices::WindowHelper->WaitForIdle();
 
+        // The mouse can still be where an earlier test or process left it. If that is over the CalendarDatePicker, the
+        // tree has the PointerOver background. Move it to an empty part of the panel.
+        PointerMoveWaiter pointerMoves;
+        RunOnUIThread([&]()
+        {
+            pointerMoves.Attach(rootPanel);
+        });
+        pointerMoves.MoveMouseAndWait(rootPanel);
+
         RunOnUIThread([&]()
         {
             cdp->Focus(Microsoft::UI::Xaml::FocusState::Pointer);

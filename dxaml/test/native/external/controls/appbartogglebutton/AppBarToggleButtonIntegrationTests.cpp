@@ -13,6 +13,7 @@
 #include <CommandHelper.h>
 #include <ControlHelper.h>
 #include <TestEvent.h>
+#include <InputRoutingHelper.h>
 #include <TestCleanupWrapper.h>
 #include "KeyboardInjectionOverride.h"
 
@@ -733,6 +734,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto closedEvent = std::make_shared<Event>();
         auto openedRegistration = CreateSafeEventRegistration(xaml_controls::AppBar, Opened);
         auto closedRegistration = CreateSafeEventRegistration(xaml_controls::AppBar, Closed);
+        auto checkedEnteredEvent = std::make_shared<Event>();
+        auto uncheckedEnteredEvent = std::make_shared<Event>();
+        auto checkedEnteredRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerEntered);
+        auto uncheckedEnteredRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerEntered);
 
         RunOnUIThread([&]()
         {
@@ -751,6 +756,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             openedRegistration.Attach(cmdBar, [openedEvent]() { openedEvent->Set(); });
             closedRegistration.Attach(cmdBar, [closedEvent]() { closedEvent->Set(); });
+            checkedEnteredRegistration.Attach(checkedButton, [checkedEnteredEvent]() { checkedEnteredEvent->Set(); });
+            uncheckedEnteredRegistration.Attach(uncheckedButton, [uncheckedEnteredEvent]() { uncheckedEnteredEvent->Set(); });
 
             rootPanel = ref new xaml_controls::Grid();
             rootPanel->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::White);
@@ -766,7 +773,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             cmdBar->IsOpen = true;
         });
         openedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         auto getCommonState = [](xaml_controls::AppBarToggleButton^ button) -> Platform::String^
         {
@@ -790,8 +797,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(ref new Platform::String(L"OverflowNormal"), getCommonState(uncheckedButton));
         });
 
+        // WaitForIdle doesn't wait for injected input to reach Xaml, so wait for PointerEntered first.
         LOG_OUTPUT(L"Hover the checked overflow item.");
         TestServices::InputHelper->MoveMouse(checkedButton);
+        checkedEnteredEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
@@ -803,6 +812,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"Hover the unchecked overflow item.");
         TestServices::InputHelper->MoveMouse(uncheckedButton);
+        uncheckedEnteredEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
