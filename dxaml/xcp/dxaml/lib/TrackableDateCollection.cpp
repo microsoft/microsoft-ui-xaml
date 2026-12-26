@@ -13,124 +13,123 @@ TrackableDateCollection::TrackableDateCollection()
     : m_dateComparer(new DateComparer())
     , m_lessThanComparer(m_dateComparer->GetLessThanComparer())
     , m_areEquivalentComparer(m_dateComparer->GetAreEquivalentComparer())
-    , m_addedDates(m_lessThanComparer)
-    , m_removedDates(m_lessThanComparer)
+    , m_baselineDates(m_lessThanComparer)
+    , m_hasBaseline(false)
 {
 }
 
 _Check_return_ HRESULT TrackableDateCollection::SetCalendarForComparison(_In_ wg::ICalendar* pCalendar)
 {
-    // addedDates and removedDates must be empty while we could change the comparison function.
-    ASSERT(m_addedDates.empty() && m_removedDates.empty());
+    // There must be no pending changes while changing the comparison function.
+    ASSERT(!m_hasBaseline);
 
     IFC_RETURN(m_dateComparer->SetCalendarForComparison(pCalendar));
 
     return S_OK;
 }
 
+void TrackableDateCollection::EnsureBaselineCaptured()
+{
+    if (!m_hasBaseline)
+    {
+        m_baselineDates.clear();
+        for (const auto& date : m_vector)
+        {
+            m_baselineDates.emplace(date);
+        }
+        m_hasBaseline = true;
+    }
+}
 
 void TrackableDateCollection::FetchAndResetChange(
     _In_ DateSetType& addedDates,
     _In_ DateSetType& removedDates)
 {
+    addedDates.clear();
+    removedDates.clear();
 
-#ifdef DBG
+    if (!m_hasBaseline)
     {
-        // currently there is no case could cause addedDates and removedDates overlap.
-        // just for sure to double check
+        return;
+    }
 
-        for (auto it = m_addedDates.begin(); it != m_addedDates.end(); ++it)
+    // Reconcile the original baseline selection against the final vector state so
+    // duplicate dates and re-entrant VectorChanged mutations produce exact net changes.
+    DateSetType finalDates(m_lessThanComparer);
+    for (const auto& date : m_vector)
+    {
+        finalDates.emplace(date);
+    }
+
+    auto baseIt = m_baselineDates.begin();
+    auto finalIt = finalDates.begin();
+    while (baseIt != m_baselineDates.end() && finalIt != finalDates.end())
+    {
+        if (m_lessThanComparer(*baseIt, *finalIt))
         {
-            ASSERT(!std::binary_search(m_removedDates.begin(), m_removedDates.end(), *it, m_lessThanComparer));
+            removedDates.emplace(*baseIt);
+            ++baseIt;
+        }
+        else if (m_lessThanComparer(*finalIt, *baseIt))
+        {
+            addedDates.emplace(*finalIt);
+            ++finalIt;
+        }
+        else
+        {
+            ++baseIt;
+            ++finalIt;
         }
     }
-#endif
 
-    addedDates.swap(m_addedDates);
-    m_addedDates.clear();
+    for (; baseIt != m_baselineDates.end(); ++baseIt)
+    {
+        removedDates.emplace(*baseIt);
+    }
 
-    removedDates.swap(m_removedDates);
-    m_removedDates.clear();
+    for (; finalIt != finalDates.end(); ++finalIt)
+    {
+        addedDates.emplace(*finalIt);
+    }
+
+    m_baselineDates.clear();
+    m_hasBaseline = false;
 }
 
 IFACEMETHODIMP TrackableDateCollection::RemoveAt(UINT index)
 {
+    unsigned size = 0;
+    IFC_RETURN(get_Size(&size));
+    if (index >= size) { IFC_RETURN(E_BOUNDS); }
     IFC_RETURN(RaiseCollectionChanging(TrackableDateCollection_CollectionChanging::ItemRemoving, wf::DateTime()));
-
-    wf::DateTime date;
-
-    IFC_RETURN(GetAt(index, &date));
-    m_removedDates.emplace(date);
-
-    IFC_RETURN(ValueTypeObservableCollection<wf::DateTime>::RemoveAt(index));
-
-    return S_OK;
+    return RunTrackedMutation([&]() { return ValueTypeObservableCollection<wf::DateTime>::RemoveAt(index); });
 }
 
 IFACEMETHODIMP TrackableDateCollection::Clear()
 {
     IFC_RETURN(RaiseCollectionChanging(TrackableDateCollection_CollectionChanging::Resetting, wf::DateTime()));
-
-    unsigned size = 0;
-
-    IFC_RETURN(get_Size(&size));
-
-    for (unsigned i = 0; i < size; ++i)
-    {
-        wf::DateTime date;
-
-        IFC_RETURN(GetAt(i, &date));
-        m_removedDates.emplace(date);
-    }
-
-    IFC_RETURN(ValueTypeObservableCollection<wf::DateTime>::Clear());
-
-    return S_OK;
-
+    return RunTrackedMutation([&]() { return ValueTypeObservableCollection<wf::DateTime>::Clear(); });
 }
 
 IFACEMETHODIMP TrackableDateCollection::Append(_In_ wf::DateTime item)
 {
     IFC_RETURN(RaiseCollectionChanging(TrackableDateCollection_CollectionChanging::ItemInserting, item));
-
-    m_addedDates.emplace(item);
-
-    IFC_RETURN(ValueTypeObservableCollection<wf::DateTime>::Append(item));
-    return S_OK;
+    return RunTrackedMutation([&]() { return ValueTypeObservableCollection<wf::DateTime>::Append(item); });
 }
 
 IFACEMETHODIMP TrackableDateCollection::SetAt(UINT index, _In_ wf::DateTime item)
 {
+    unsigned size = 0;
+    IFC_RETURN(get_Size(&size));
+    if (index >= size) { IFC_RETURN(E_BOUNDS); }
     IFC_RETURN(RaiseCollectionChanging(TrackableDateCollection_CollectionChanging::ItemChanging, item));
-
-    wf::DateTime date;
-
-    IFC_RETURN(GetAt(index, &date));
-
-    // here is the only possible case could cause addedDates and removedDates overlap
-    // e.g. replace a date by the same date.
-    // in this case we just don't record the changes hence we don't raise SelectedDatesChangedEvent
-
-    if (!m_areEquivalentComparer(date, item))
-    {
-        m_addedDates.emplace(item);
-        m_removedDates.emplace(date);
-    }
-    
-    IFC_RETURN(ValueTypeObservableCollection<wf::DateTime>::SetAt(index, item));
-
-    return S_OK;
+    return RunTrackedMutation([&]() { return ValueTypeObservableCollection<wf::DateTime>::SetAt(index, item); });
 }
 
 IFACEMETHODIMP TrackableDateCollection::InsertAt(UINT index, _In_ wf::DateTime item)
 {
     IFC_RETURN(RaiseCollectionChanging(TrackableDateCollection_CollectionChanging::ItemInserting, item));
-
-    m_addedDates.emplace(item);
-
-    IFC_RETURN(ValueTypeObservableCollection<wf::DateTime>::InsertAt(index, item));
-
-    return S_OK;
+    return RunTrackedMutation([&]() { return ValueTypeObservableCollection<wf::DateTime>::InsertAt(index, item); });
 }
 
 IFACEMETHODIMP TrackableDateCollection::IndexOf(_In_ wf::DateTime value, _Out_ UINT *index, _Out_ BOOLEAN *found)

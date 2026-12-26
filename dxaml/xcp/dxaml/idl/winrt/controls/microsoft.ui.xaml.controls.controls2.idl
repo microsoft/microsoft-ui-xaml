@@ -76,6 +76,9 @@ namespace Microsoft.UI.Xaml.Controls
         None,
         Single,
         Multiple,
+        [feature(Feature_ExperimentalApi)]
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        SingleRange,
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

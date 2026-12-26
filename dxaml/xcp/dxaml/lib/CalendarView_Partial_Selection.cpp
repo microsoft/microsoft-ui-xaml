@@ -52,6 +52,135 @@ Cleanup:
     return hr;
 }
 
+/*static*/ bool CalendarView::IsSingleRangeSelectionMode(_In_ xaml_controls::CalendarViewSelectionMode selectionMode)
+{
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    return selectionMode == xaml_controls::CalendarViewSelectionMode::CalendarViewSelectionMode_SingleRange;
+#else
+    return false;
+#endif
+}
+
+_Check_return_ HRESULT CalendarView::IsDateBlackout(_In_ wf::DateTime date, _Out_ bool* pIsBlackout)
+{
+    *pIsBlackout = false;
+
+    ctl::ComPtr<CalendarViewDayItem> spChild;
+    IFC_RETURN(GetContainerByDate(date, &spChild));
+    if (spChild)
+    {
+        BOOLEAN isBlackout = FALSE;
+        IFC_RETURN(spChild->get_IsBlackout(&isBlackout));
+        *pIsBlackout = !!isBlackout;
+    }
+    else if (m_knownBlackoutDates)
+    {
+        *pIsBlackout = (m_knownBlackoutDates->find(date) != m_knownBlackoutDates->end());
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CalendarView::SelectDateRange(_In_ wf::DateTime startDate, _In_ wf::DateTime endDate)
+{
+    if (m_dateComparer->LessThan(endDate, startDate)) { std::swap(startDate, endDate); }
+    int startIndex = -1, endIndex = -1;
+    IFC_RETURN(m_tpMonthViewItemHost->CalculateOffsetFromMinDate(startDate, &startIndex));
+    IFC_RETURN(m_tpMonthViewItemHost->CalculateOffsetFromMinDate(endDate, &endIndex));
+    if (startIndex > endIndex) { std::swap(startIndex, endIndex); }
+
+    unsigned hostSize = 0;
+    IFC_RETURN(m_tpMonthViewItemHost->get_Size(&hostSize));
+    std::vector<wf::DateTime> datesToSelect;
+    if (hostSize > 0 && endIndex >= 0)
+    {
+        const int clampedStart = std::max(0, startIndex);
+        const int clampedEnd = std::min(static_cast<int>(hostSize) - 1, endIndex);
+        if (clampedStart <= clampedEnd)
+        {
+            datesToSelect.reserve(static_cast<size_t>(clampedEnd - clampedStart + 1));
+            for (int index = clampedStart; index <= clampedEnd; ++index)
+            {
+                wf::DateTime currentDate{}; bool isBlackout = false;
+                IFC_RETURN(m_tpMonthViewItemHost->GetDateAt(static_cast<UINT>(index), &currentDate));
+                IFC_RETURN(IsDateBlackout(currentDate, &isBlackout));
+                if (!isBlackout) { datesToSelect.push_back(currentDate); }
+            }
+        }
+    }
+
+    m_isSelectedDatesChangingInternally = true;
+    auto resetInternalFlag = wil::scope_exit([this]() { m_isSelectedDatesChangingInternally = false; });
+    IFC_RETURN(m_tpSelectedDates->Clear());
+    for (const auto& currentDate : datesToSelect) { IFC_RETURN(m_tpSelectedDates->Append(currentDate)); }
+    IFC_RETURN(RaiseSelectionChangedEventIfChanged());
+    return S_OK;
+}
+
+_Check_return_ HRESULT CalendarView::OnDayItemPointerEntered(_In_ CalendarViewDayItem* pItem)
+{
+    xaml_controls::CalendarViewSelectionMode selectionMode = xaml_controls::CalendarViewSelectionMode_None;
+    IFC_RETURN(get_SelectionMode(&selectionMode));
+    if (IsSingleRangeSelectionMode(selectionMode) && m_hasRangeSelectionStart && !m_isShiftRangeSelection)
+    {
+        wf::DateTime date{};
+        IFC_RETURN(pItem->get_Date(&date));
+        IFC_RETURN(UpdateRangeHoverPreview(date));
+    }
+    return S_OK;
+}
+
+_Check_return_ HRESULT CalendarView::IsInRangePreview(_In_ wf::DateTime date, _Out_ bool* pIsInRangePreview)
+{
+    *pIsInRangePreview = false;
+    if (!m_hasRangeSelectionStart || !m_hasRangeHoverEnd) { return S_OK; }
+
+    wf::DateTime rangeStart = m_rangeSelectionStart, rangeEnd = m_rangeHoverEnd;
+    if (m_dateComparer->LessThan(rangeEnd, rangeStart)) { std::swap(rangeStart, rangeEnd); }
+    if (!m_dateComparer->LessThan(date, rangeStart) && !m_dateComparer->LessThan(rangeEnd, date))
+    {
+        bool isBlackout = false;
+        IFC_RETURN(IsDateBlackout(date, &isBlackout));
+        *pIsInRangePreview = !isBlackout;
+    }
+    return S_OK;
+}
+
+_Check_return_ HRESULT CalendarView::UpdateRangeHoverPreview(_In_ wf::DateTime hoverEndDate)
+{
+    if (m_hasRangeHoverEnd && m_dateComparer->AreEquivalent(m_rangeHoverEnd, hoverEndDate)) { return S_OK; }
+    m_rangeHoverEnd = hoverEndDate;
+    m_hasRangeHoverEnd = true;
+
+    wf::DateTime rangeStart = m_rangeSelectionStart, rangeEnd = m_rangeHoverEnd;
+    if (m_dateComparer->LessThan(rangeEnd, rangeStart)) { std::swap(rangeStart, rangeEnd); }
+    if (auto pMonthPanel = m_tpMonthViewItemHost->GetPanel())
+    {
+        IFC_RETURN(ForeachChildInPanel(pMonthPanel, [this, rangeStart, rangeEnd](_In_ CalendarViewBaseItem* pItem) -> HRESULT
+        {
+            auto pDayItem = static_cast<CalendarViewDayItem*>(pItem);
+            wf::DateTime itemDate{}; BOOLEAN isBlackout = FALSE;
+            IFC_RETURN(pDayItem->get_Date(&itemDate));
+            IFC_RETURN(pDayItem->get_IsBlackout(&isBlackout));
+            const bool inPreview = !isBlackout && !m_dateComparer->LessThan(itemDate, rangeStart) && !m_dateComparer->LessThan(rangeEnd, itemDate);
+            return pDayItem->SetIsRangePreview(inPreview);
+        }));
+    }
+    return S_OK;
+}
+
+_Check_return_ HRESULT CalendarView::ClearRangeHoverPreview()
+{
+    if (!m_hasRangeHoverEnd) { return S_OK; }
+    m_hasRangeHoverEnd = false;
+    m_rangeHoverEnd.UniversalTime = 0;
+    if (auto pMonthPanel = m_tpMonthViewItemHost->GetPanel())
+    {
+        IFC_RETURN(ForeachChildInPanel(pMonthPanel, [](_In_ CalendarViewBaseItem* pItem) -> HRESULT { return pItem->SetIsRangePreview(false); }));
+    }
+    return S_OK;
+}
+
 _Check_return_ HRESULT CalendarView::OnSelectDayItem(_In_ CalendarViewDayItem* pItem)
 {
     HRESULT hr = S_OK;
@@ -74,42 +203,145 @@ _Check_return_ HRESULT CalendarView::OnSelectDayItem(_In_ CalendarViewDayItem* p
             boolean found = false;
 
             IFC(m_tpSelectedDates->get_Size(&size));
-
-            m_isSelectedDatesChangingInternally = true;
-
-            ASSERT(size <= 1 || selectionMode == xaml_controls::CalendarViewSelectionMode::CalendarViewSelectionMode_Multiple);
-
             IFC(pItem->get_Date(&date));
 
-            IFC(m_tpSelectedDates->IndexOf(date, &index, &found));
-            if (found)
+            if (IsSingleRangeSelectionMode(selectionMode))
             {
-                // when user deselect an item, we remove all equivalent dates from selectedDates.
-                // so the item will be unselected.
-                // (the opposite case is when developer removes a date from selectedDates,
-                // we only remove that date from selectedDates, so the corresponding item
-                // will be still selected until all equivalent dates are removed from selectedDates)
+                wsy::VirtualKeyModifiers modifiers = wsy::VirtualKeyModifiers_None;
+                IFC(GetKeyboardModifiers(&modifiers));
+                const bool isShiftPressed = (modifiers & wsy::VirtualKeyModifiers_Shift) != 0;
 
-                IFC(m_tpSelectedDates.Cast<TrackableDateCollection>()->RemoveAll(date, &index));
+                if (m_hasRangeSelectionStart && !m_isShiftRangeSelection)
+                {
+                    const wf::DateTime anchorDate = m_rangeSelectionStart;
+                    IFC(ClearRangeHoverPreview());
+                    m_hasRangeSelectionStart = false;
+                    IFC(SelectDateRange(anchorDate, date));
+                }
+                else if (isShiftPressed && (m_hasRangeSelectionStart || size > 0))
+                {
+                    wf::DateTime anchorDate = m_rangeSelectionStart;
+                    if (!m_hasRangeSelectionStart)
+                    {
+                        IFC(m_tpSelectedDates->GetAt(0, &anchorDate));
+                    }
+                    IFC(ClearRangeHoverPreview());
+                    m_hasRangeSelectionStart = false;
+                    m_isShiftRangeSelection = false;
+                    IFC(SelectDateRange(anchorDate, date));
+                }
+                else
+                {
+                    IFC(ClearRangeHoverPreview());
+                    m_rangeSelectionStart = date;
+                    m_hasRangeSelectionStart = true;
+                    m_isShiftRangeSelection = false;
+
+                    m_isSelectedDatesChangingInternally = true;
+                    IFC(m_tpSelectedDates->Clear());
+                    IFC(m_tpSelectedDates->Append(date));
+                    IFC(RaiseSelectionChangedEventIfChanged());
+                }
             }
             else
             {
-                if (selectionMode == xaml_controls::CalendarViewSelectionMode::CalendarViewSelectionMode_Single && size == 1)
+                m_isSelectedDatesChangingInternally = true;
+
+                ASSERT(size <= 1 || selectionMode == xaml_controls::CalendarViewSelectionMode::CalendarViewSelectionMode_Multiple);
+
+                IFC(m_tpSelectedDates->IndexOf(date, &index, &found));
+                if (found)
                 {
-                    // there was one selected date, remove it.
-                    IFC(m_tpSelectedDates->Clear());
+                    // when user deselect an item, we remove all equivalent dates from selectedDates.
+                    // so the item will be unselected.
+                    // (the opposite case is when developer removes a date from selectedDates,
+                    // we only remove that date from selectedDates, so the corresponding item
+                    // will be still selected until all equivalent dates are removed from selectedDates)
+
+                    IFC(m_tpSelectedDates.Cast<TrackableDateCollection>()->RemoveAll(date, &index));
+                }
+                else
+                {
+                    if (selectionMode == xaml_controls::CalendarViewSelectionMode::CalendarViewSelectionMode_Single && size == 1)
+                    {
+                        // there was one selected date, remove it.
+                        IFC(m_tpSelectedDates->Clear());
+                    }
+
+                    IFC(m_tpSelectedDates->Append(date));
                 }
 
-                IFC(m_tpSelectedDates->Append(date));
+                IFC(RaiseSelectionChangedEventIfChanged());
             }
-
-            IFC(RaiseSelectionChangedEventIfChanged());
         }
     }
 
 Cleanup:
     m_isSelectedDatesChangingInternally = false;
     return hr;
+}
+
+void CalendarView::ClearKnownBlackoutDate(_In_ wf::DateTime date)
+{
+    if (m_knownBlackoutDates)
+    {
+        m_knownBlackoutDates->erase(date);
+    }
+}
+
+_Check_return_ HRESULT CalendarView::OnAddToSelectionDayItem(_In_ CalendarViewDayItem* pItem)
+{
+    xaml_controls::CalendarViewSelectionMode selectionMode = xaml_controls::CalendarViewSelectionMode_None;
+    IFC_RETURN(get_SelectionMode(&selectionMode));
+    if (!IsSingleRangeSelectionMode(selectionMode)) { return OnSelectDayItem(pItem); }
+
+    BOOLEAN isBlackout = FALSE;
+    IFC_RETURN(pItem->get_IsBlackout(&isBlackout));
+    if (isBlackout) { return S_OK; }
+
+    m_hasRangeSelectionStart = false;
+    m_isShiftRangeSelection = false;
+    IFC_RETURN(ClearRangeHoverPreview());
+
+    wf::DateTime targetDate{};
+    IFC_RETURN(pItem->get_Date(&targetDate));
+    unsigned size = 0;
+    IFC_RETURN(m_tpSelectedDates->get_Size(&size));
+    wf::DateTime minDate = targetDate, maxDate = targetDate;
+    for (unsigned i = 0; i < size; ++i)
+    {
+        wf::DateTime current{};
+        IFC_RETURN(m_tpSelectedDates->GetAt(i, &current));
+        if (m_dateComparer->LessThan(current, minDate)) { minDate = current; }
+        if (m_dateComparer->LessThan(maxDate, current)) { maxDate = current; }
+    }
+    return SelectDateRange(minDate, maxDate);
+}
+
+_Check_return_ HRESULT CalendarView::OnDeselectDayItem(_In_ CalendarViewDayItem* pItem)
+{
+    xaml_controls::CalendarViewSelectionMode selectionMode = xaml_controls::CalendarViewSelectionMode_None;
+    IFC_RETURN(get_SelectionMode(&selectionMode));
+    if (selectionMode != xaml_controls::CalendarViewSelectionMode_None)
+    {
+        wf::DateTime date{}; unsigned index = 0; boolean found = false;
+        IFC_RETURN(pItem->get_Date(&date));
+        IFC_RETURN(m_tpSelectedDates->IndexOf(date, &index, &found));
+        if (found)
+        {
+            if (IsSingleRangeSelectionMode(selectionMode))
+            {
+                m_hasRangeSelectionStart = false;
+                m_isShiftRangeSelection = false;
+                IFC_RETURN(ClearRangeHoverPreview());
+            }
+            m_isSelectedDatesChangingInternally = true;
+            auto resetInternalFlag = wil::scope_exit([this]() { m_isSelectedDatesChangingInternally = false; });
+            IFC_RETURN(m_tpSelectedDates.Cast<TrackableDateCollection>()->RemoveAll(date, &index));
+            IFC_RETURN(RaiseSelectionChangedEventIfChanged());
+        }
+    }
+    return S_OK;
 }
 
 // when we select a monthitem or yearitem, we changed to the corresponding view.
@@ -166,6 +398,10 @@ _Check_return_ HRESULT CalendarView::OnSelectionModeChanged()
 
     // when selection mode is changed, e.g. from Multiple -> Single or from Single -> None
     // we need to deselect some or all items and raise SelectedDates changed event
+    m_hasRangeSelectionStart = false;
+    m_isShiftRangeSelection = false;
+    IFC(ClearRangeHoverPreview());
+
     m_isSelectedDatesChangingInternally = true;
 
     if (selectionMode == xaml_controls::CalendarViewSelectionMode::CalendarViewSelectionMode_None)
@@ -185,6 +421,54 @@ _Check_return_ HRESULT CalendarView::OnSelectionModeChanged()
             size--;
         }
     }
+    else if (IsSingleRangeSelectionMode(selectionMode))
+    {
+        unsigned size = 0;
+        IFC(m_tpSelectedDates->get_Size(&size));
+        if (size > 1)
+        {
+            std::vector<int> offsets;
+            offsets.reserve(size);
+            bool allInRange = true;
+            for (unsigned i = 0; i < size; ++i)
+            {
+                wf::DateTime d{};
+                int offset = -1;
+                IFC(m_tpSelectedDates->GetAt(i, &d));
+                IFC(m_tpMonthViewItemHost->CalculateOffsetFromMinDate(d, &offset));
+                if (offset < 0) { allInRange = false; break; }
+                offsets.push_back(offset);
+            }
+            if (!allInRange)
+            {
+                while (size > 1) { IFC(m_tpSelectedDates->RemoveAt(--size)); }
+            }
+            else
+            {
+                auto sortedOffsets = offsets;
+                std::sort(sortedOffsets.begin(), sortedOffsets.end());
+                int runEnd = sortedOffsets.front();
+                for (size_t i = 1; i < sortedOffsets.size(); ++i)
+                {
+                    if (sortedOffsets[i] <= runEnd + 1) { runEnd = std::max(runEnd, sortedOffsets[i]); continue; }
+                    bool gapAllBlackout = true;
+                    for (int gap = runEnd + 1; gap < sortedOffsets[i]; ++gap)
+                    {
+                        wf::DateTime gapDate{}; bool isBlackout = false;
+                        IFC(m_tpMonthViewItemHost->GetDateAt(static_cast<UINT>(gap), &gapDate));
+                        IFC(IsDateBlackout(gapDate, &isBlackout));
+                        if (!isBlackout) { gapAllBlackout = false; break; }
+                    }
+                    if (!gapAllBlackout) { break; }
+                    runEnd = sortedOffsets[i];
+                }
+                for (int i = static_cast<int>(size) - 1; i >= 0; --i)
+                {
+                    if (offsets[static_cast<size_t>(i)] > runEnd) { IFC(m_tpSelectedDates->RemoveAt(static_cast<UINT>(i))); }
+                }
+            }
+        }
+    }
 
     IFC(RaiseSelectionChangedEventIfChanged());
 
@@ -201,93 +485,39 @@ _Check_return_ HRESULT CalendarView::RaiseSelectionChangedEventIfChanged()
 
     auto pSelectedDates = m_tpSelectedDates.Cast<TrackableDateCollection>();
 
-    // grab all the changes since last time SelectedDates changed.
+    // grab all the net changes since last time SelectedDates changed.
+    // TrackableDateCollection reconciles the original baseline against the final vector,
+    // so addedDates and removedDates are already exact, disjoint, and duplicate-aware.
     pSelectedDates->FetchAndResetChange(addedDates, removedDates);
 
-    // we don't support extended selection mode, so we should have only up to one added date.
-    ASSERT(addedDates.size() <= 1);
-
-    if (addedDates.size() == 1)
+    for (auto it = addedDates.begin(); it != addedDates.end(); ++it)
     {
-        unsigned count = 0;
-        wf::DateTime date = *addedDates.begin();
+        ctl::ComPtr<CalendarViewDayItem> spChild;
 
-        IFC_RETURN(pSelectedDates->CountOf(date, &count));
-
-        // given that we have one date in addedDates, so it must exist in SelectedDates.
-        ASSERT(count >= 1);
-
-        if (count > 1)
+        IFC_RETURN(GetContainerByDate(*it, &spChild));
+        if (spChild)
         {
-            // we had this date in SelectedDates before, adding this date will not affect the
-            // selection state on this item, so actually we haven't added this date into SelectedDates.
-            addedDates.erase(addedDates.begin());
-        }
-        else if (count == 1)
-        {
-            // this date doesn't exist in SelectedDates before,
-            // which means we change the selection state on this item from Not Selected to Selected.
-            ctl::ComPtr<CalendarViewDayItem> spChild;
-
-            IFC_RETURN(GetContainerByDate(date, &spChild));
-            if (spChild)
-            {
 #ifdef DBG
-                BOOLEAN isBlackout = FALSE;
+            BOOLEAN isBlackout = FALSE;
 
-                IFC_RETURN(spChild->get_IsBlackout(&isBlackout));
-                // we already handle blackout in CollectionChanging, so here the date must not be blackout.
-                ASSERT(!isBlackout);
+            IFC_RETURN(spChild->get_IsBlackout(&isBlackout));
+            // we already handle blackout in CollectionChanging, so here the date must not be blackout.
+            ASSERT(!isBlackout);
 
 #endif
-                IFC_RETURN(spChild->SetIsSelected(true));
-            }
-            // else this item is not realized yet, we'll update the selection state when this item is prepared.
+            IFC_RETURN(spChild->SetIsSelected(true));
         }
-
+        // else this item is not realized yet, we'll update the selection state when this item is prepared.
     }
 
-    // now handle removedDates
-
-    // we'll check all dates in RemovedDates, to see if there is still an equivalent date
-    // in SelectedDates, if yes, this date is still selected and *actually* not being removed,
-    // if no we need update selection state and raise selectedDatesChanged event.
-
-    if (!removedDates.empty())
+    for (auto it = removedDates.begin(); it != removedDates.end(); ++it)
     {
-        // removedDates is sorted and unique, so let's search all SelectedDates from removedDates. time cost O(M x lg(N))
-        unsigned size = 0;
-        IFC_RETURN(pSelectedDates->get_Size(&size));
+        ctl::ComPtr<CalendarViewDayItem> spChild;
 
-        for (unsigned i = 0; i < size; ++i)
+        IFC_RETURN(GetContainerByDate(*it, &spChild));
+        if (spChild)
         {
-            wf::DateTime date{};
-            std::pair<TrackableDateCollection::DateSetType::iterator, TrackableDateCollection::DateSetType::iterator> result;
-
-            IFC_RETURN(pSelectedDates->GetAt(i, &date));
-
-            // binary_search only tells us if the item exists or not, it doesn't tell us the position:(
-            result = removedDates.equal_range(date);
-            if (result.first != result.second)
-            {
-                // because removedDates is unique and sorted, so we should have only up to 1 record.
-                ASSERT(std::distance(result.first, result.second) == 1);
-                removedDates.erase(result.first);
-            }
-        }
-
-        // now removedDates contains all the dates that we finally removed and we are going to
-        // mark them as un-selected (if they are realized)
-
-        for (auto it = removedDates.begin(); it != removedDates.end(); ++it)
-        {
-            ctl::ComPtr<CalendarViewDayItem> spChild;
-
-            IFC_RETURN(GetContainerByDate(*it, &spChild));
-            if (spChild)
-            {
-                IFC_RETURN(spChild->SetIsSelected(false));
-            }
+            IFC_RETURN(spChild->SetIsSelected(false));
         }
     }
 
@@ -367,13 +597,40 @@ _Check_return_ HRESULT CalendarView::OnDayItemBlackoutChanged(_In_ CalendarViewD
 {
     HRESULT hr = S_OK;
 
+    if (m_isPreparingDayItemContainer)
+    {
+        return S_OK;
+    }
+
+    wf::DateTime date{};
+    IFC(pItem->get_Date(&date));
+
+    if (m_knownBlackoutDates)
+    {
+        if (isBlackOut)
+        {
+            m_knownBlackoutDates->emplace(date);
+        }
+        else
+        {
+            m_knownBlackoutDates->erase(date);
+        }
+    }
+
     if (isBlackOut)
     {
-        wf::DateTime date;
         unsigned index = 0;
         boolean found = false;
 
-        IFC(pItem->get_Date(&date));
+        IFC(pItem->SetIsRangePreview(false));
+
+        if (m_hasRangeSelectionStart && m_dateComparer->AreEquivalent(date, m_rangeSelectionStart))
+        {
+            m_hasRangeSelectionStart = false;
+            m_isShiftRangeSelection = false;
+            IFC(ClearRangeHoverPreview());
+        }
+
         IFC(m_tpSelectedDates->IndexOf(date, &index, &found));
 
         if (found)
@@ -385,6 +642,13 @@ _Check_return_ HRESULT CalendarView::OnDayItemBlackoutChanged(_In_ CalendarViewD
 
             IFC(RaiseSelectionChangedEventIfChanged());
         }
+    }
+    else if (m_hasRangeSelectionStart && m_hasRangeHoverEnd)
+    {
+        bool isInRangePreview = false;
+
+        IFC(IsInRangePreview(date, &isInRangePreview));
+        IFC(pItem->SetIsRangePreview(isInRangePreview));
     }
 
 Cleanup:
@@ -413,6 +677,9 @@ _Check_return_ HRESULT CalendarView::OnSelectedDatesChanged(
     // only raise event for the changes from external.
     if (!m_isSelectedDatesChangingInternally)
     {
+        m_hasRangeSelectionStart = false;
+        m_isShiftRangeSelection = false;
+        IFC_RETURN(ClearRangeHoverPreview());
         IFC_RETURN(RaiseSelectionChangedEventIfChanged());
     }
 

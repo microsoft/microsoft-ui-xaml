@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <FeatureFlags.h>
+
 extern __declspec(selectany) const XTABLE satAccessibilityView[] =
 {
     { XSTRING_PTR_STORAGE(L"Raw"), 0 },
@@ -213,7 +215,9 @@ extern __declspec(selectany) const XTABLE satAutomationEvents[] =
     { XSTRING_PTR_STORAGE(L"ConversionTargetChanged"), 27 },
     { XSTRING_PTR_STORAGE(L"TextEditTextChanged"), 28 },
     { XSTRING_PTR_STORAGE(L"LayoutInvalidated"), 29 },
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
     { XSTRING_PTR_STORAGE(L"Notification"), 30 },
+#endif
 };
 
 extern __declspec(selectany) const XTABLE satAutomationFlowDirections[] =
@@ -402,6 +406,9 @@ extern __declspec(selectany) const XTABLE satCalendarViewSelectionMode[] =
     { XSTRING_PTR_STORAGE(L"None"), 0 },
     { XSTRING_PTR_STORAGE(L"Single"), 1 },
     { XSTRING_PTR_STORAGE(L"Multiple"), 2 },
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    { XSTRING_PTR_STORAGE(L"SingleRange"), 3 },
+#endif
 };
 
 extern __declspec(selectany) const XTABLE satCandidateWindowAlignment[] =
@@ -520,7 +527,9 @@ extern __declspec(selectany) const XTABLE satContentDialogPlacement[] =
 {
     { XSTRING_PTR_STORAGE(L"Popup"), 0 },
     { XSTRING_PTR_STORAGE(L"InPlace"), 1 },
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
     { XSTRING_PTR_STORAGE(L"UnconstrainedPopup"), 2 },
+#endif
 };
 
 extern __declspec(selectany) const XTABLE satContentDialogResult[] =
