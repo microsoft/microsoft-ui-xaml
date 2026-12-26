@@ -88,6 +88,13 @@ void Expander::OnContentSizeChanged(const winrt::IInspectable&, const winrt::Siz
     auto const height = args.NewSize().Height;
     templateSettings->ContentHeight(height);
     templateSettings->NegativeContentHeight(-1 * static_cast<double>(height));
+
+    if (ExpanderTemplateSettingsProperties::s_ContentWidthProperty)
+    {
+        auto const width = args.NewSize().Width;
+        templateSettings->ContentWidth(width);
+        templateSettings->NegativeContentWidth(-1 * static_cast<double>(width));
+    }
 }
 
 
@@ -129,6 +136,7 @@ void Expander::OnIsExpandedPropertyChanged(const winrt::DependencyPropertyChange
 void Expander::OnExpandDirectionPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& /*args*/)
 {
     UpdateExpandDirection(true);
+    UpdateExpandState(false, false /* raiseAutomationEvent */);
 }
 
 void Expander::UpdateExpandDirection(bool useTransitions)
@@ -142,44 +150,67 @@ void Expander::UpdateExpandDirection(bool useTransitions)
     case winrt::ExpandDirection::Up:
         winrt::VisualStateManager::GoToState(*this, L"Up", useTransitions);
         break;
+    case winrt::ExpandDirection::Left:
+        winrt::VisualStateManager::GoToState(*this, L"Left", useTransitions);
+        break;
+    case winrt::ExpandDirection::Right:
+        winrt::VisualStateManager::GoToState(*this, L"Right", useTransitions);
+        break;
     }
 }
 
-void Expander::UpdateExpandState(bool useTransitions)
+void Expander::UpdateExpandState(bool useTransitions, bool raiseAutomationEvent)
 {
     const auto isExpanded = IsExpanded();
     const auto direction = ExpandDirection();
 
     if (isExpanded)
     {
-        if (direction == winrt::ExpandDirection::Down)
+        switch (direction)
         {
+        case winrt::ExpandDirection::Down:
             winrt::VisualStateManager::GoToState(*this, L"ExpandDown", useTransitions);
-        }
-        else
-        {
+            break;
+        case winrt::ExpandDirection::Up:
             winrt::VisualStateManager::GoToState(*this, L"ExpandUp", useTransitions);
+            break;
+        case winrt::ExpandDirection::Left:
+            winrt::VisualStateManager::GoToState(*this, L"ExpandLeft", useTransitions);
+            break;
+        case winrt::ExpandDirection::Right:
+            winrt::VisualStateManager::GoToState(*this, L"ExpandRight", useTransitions);
+            break;
         }
     }
     else
     {
-        if (direction == winrt::ExpandDirection::Down)
+        switch (direction)
         {
+        case winrt::ExpandDirection::Down:
             winrt::VisualStateManager::GoToState(*this, L"CollapseUp", useTransitions);
-        }
-        else
-        {
+            break;
+        case winrt::ExpandDirection::Up:
             winrt::VisualStateManager::GoToState(*this, L"CollapseDown", useTransitions);
+            break;
+        case winrt::ExpandDirection::Left:
+            winrt::VisualStateManager::GoToState(*this, L"CollapseRight", useTransitions);
+            break;
+        case winrt::ExpandDirection::Right:
+            winrt::VisualStateManager::GoToState(*this, L"CollapseLeft", useTransitions);
+            break;
         }
     }
 
-    if (winrt::AutomationPeer peer = winrt::FrameworkElementAutomationPeer::FromElement(*this))
+    if (raiseAutomationEvent)
     {
-        auto expanderPeer = peer.as<ExpanderAutomationPeer>();
-        expanderPeer->RaiseExpandCollapseAutomationEvent(
-            isExpanded ?
-            winrt::ExpandCollapseState::Expanded :
-            winrt::ExpandCollapseState::Collapsed
-        );
+        if (winrt::AutomationPeer peer = winrt::FrameworkElementAutomationPeer::FromElement(*this))
+        {
+            auto expanderPeer = peer.as<ExpanderAutomationPeer>();
+            expanderPeer->RaiseExpandCollapseAutomationEvent(
+                isExpanded ?
+                winrt::ExpandCollapseState::Expanded :
+                winrt::ExpandCollapseState::Collapsed
+            );
+        }
     }
 }

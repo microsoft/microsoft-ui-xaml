@@ -84,6 +84,60 @@
                     </Storyboard>
                   </VisualState.Storyboard>
                 </VisualState>
+                <VisualState x:Name="ExpandLeft">
+                  <VisualState.Setters>
+                    <Setter Target="ExpanderHeader.CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource RightCornerRadiusFilterConverter}}" />
+                    <Setter Target="ExpanderContent.Visibility" Value="Visible" />
+                  </VisualState.Setters>
+                  <VisualState.Storyboard>
+                    <Storyboard>
+                      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ExpanderContent" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateX)">
+                        <DiscreteDoubleKeyFrame KeyTime="0" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ContentWidth}" />
+                        <SplineDoubleKeyFrame KeyTime="0:0:0.333" Value="0" KeySpline="0.0, 0.0, 0.0, 1.0" />
+                      </DoubleAnimationUsingKeyFrames>
+                    </Storyboard>
+                  </VisualState.Storyboard>
+                </VisualState>
+                <VisualState x:Name="CollapseRight">
+                  <VisualState.Storyboard>
+                    <Storyboard>
+                      <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ExpanderContent" Storyboard.TargetProperty="Visibility">
+                        <DiscreteObjectKeyFrame KeyTime="0:0:0.2" Value="Collapsed" />
+                      </ObjectAnimationUsingKeyFrames>
+                      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ExpanderContent" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateX)">
+                        <DiscreteDoubleKeyFrame KeyTime="0" Value="0" />
+                        <SplineDoubleKeyFrame KeyTime="0:0:0.167" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ContentWidth}" KeySpline="1.0, 1.0, 0.0, 1.0" />
+                      </DoubleAnimationUsingKeyFrames>
+                    </Storyboard>
+                  </VisualState.Storyboard>
+                </VisualState>
+                <VisualState x:Name="ExpandRight">
+                  <VisualState.Setters>
+                    <Setter Target="ExpanderHeader.CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource LeftCornerRadiusFilterConverter}}" />
+                    <Setter Target="ExpanderContent.Visibility" Value="Visible" />
+                  </VisualState.Setters>
+                  <VisualState.Storyboard>
+                    <Storyboard>
+                      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ExpanderContent" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateX)">
+                        <DiscreteDoubleKeyFrame KeyTime="0" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.NegativeContentWidth}" />
+                        <SplineDoubleKeyFrame KeyTime="0:0:0.333" Value="0" KeySpline="0.0, 0.0, 0.0, 1.0" />
+                      </DoubleAnimationUsingKeyFrames>
+                    </Storyboard>
+                  </VisualState.Storyboard>
+                </VisualState>
+                <VisualState x:Name="CollapseLeft">
+                  <VisualState.Storyboard>
+                    <Storyboard>
+                      <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ExpanderContent" Storyboard.TargetProperty="Visibility">
+                        <DiscreteObjectKeyFrame KeyTime="0:0:0.167" Value="Collapsed" />
+                      </ObjectAnimationUsingKeyFrames>
+                      <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ExpanderContent" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateX)">
+                        <DiscreteDoubleKeyFrame KeyTime="0" Value="0" />
+                        <SplineDoubleKeyFrame KeyTime="0:0:0.167" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.NegativeContentWidth}" KeySpline="1.0, 1.0, 0.0, 1.0" />
+                      </DoubleAnimationUsingKeyFrames>
+                    </Storyboard>
+                  </VisualState.Storyboard>
+                </VisualState>
               </VisualStateGroup>
               <VisualStateGroup x:Name="ExpandDirectionStates">
                 <VisualState x:Name="Down" />
@@ -98,12 +152,48 @@
                     <Setter Target="Row1.Height" Value="Auto" />
                   </VisualState.Setters>
                 </VisualState>
+                <VisualState x:Name="Left">
+                  <VisualState.Setters>
+                    <Setter Target="ExpanderHeader.Style" Value="{StaticResource ExpanderHeaderLeftStyle}" />
+                    <Setter Target="ExpanderHeader.Padding" Value="{StaticResource ExpanderHeaderHorizontalPadding}" />
+                    <Setter Target="ExpanderContent.BorderThickness" Value="{StaticResource ExpanderContentLeftBorderThickness}" />
+                    <Setter Target="ExpanderContent.CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource LeftCornerRadiusFilterConverter}}" />
+                    <Setter Target="ExpanderHeader.(Grid.Row)" Value="0" />
+                    <Setter Target="ExpanderHeader.(Grid.Column)" Value="1" />
+                    <Setter Target="ExpanderContentClip.(Grid.Row)" Value="0" />
+                    <Setter Target="ExpanderContentClip.(Grid.Column)" Value="0" />
+                    <Setter Target="Row0.Height" Value="*" />
+                    <Setter Target="Row1.Height" Value="Auto" />
+                    <Setter Target="Column0.Width" Value="*" />
+                    <Setter Target="Column1.Width" Value="Auto" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Right">
+                  <VisualState.Setters>
+                    <Setter Target="ExpanderHeader.Style" Value="{StaticResource ExpanderHeaderRightStyle}" />
+                    <Setter Target="ExpanderHeader.Padding" Value="{StaticResource ExpanderHeaderHorizontalPadding}" />
+                    <Setter Target="ExpanderContent.BorderThickness" Value="{StaticResource ExpanderContentRightBorderThickness}" />
+                    <Setter Target="ExpanderContent.CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource RightCornerRadiusFilterConverter}}" />
+                    <Setter Target="ExpanderHeader.(Grid.Row)" Value="0" />
+                    <Setter Target="ExpanderHeader.(Grid.Column)" Value="0" />
+                    <Setter Target="ExpanderContentClip.(Grid.Row)" Value="0" />
+                    <Setter Target="ExpanderContentClip.(Grid.Column)" Value="1" />
+                    <Setter Target="Row0.Height" Value="*" />
+                    <Setter Target="Row1.Height" Value="Auto" />
+                    <Setter Target="Column0.Width" Value="Auto" />
+                    <Setter Target="Column1.Width" Value="*" />
+                  </VisualState.Setters>
+                </VisualState>
               </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>
             <Grid.RowDefinitions>
               <RowDefinition x:Name="Row0" Height="Auto" />
               <RowDefinition x:Name="Row1" Height="*" />
             </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition x:Name="Column0" Width="*" />
+              <ColumnDefinition x:Name="Column1" Width="Auto" />
+            </Grid.ColumnDefinitions>
             <ToggleButton x:Name="ExpanderHeader" AutomationProperties.AutomationId="ExpanderToggleButton" Background="{ThemeResource ExpanderHeaderBackground}" BackgroundSizing="{TemplateBinding BackgroundSizing}" BorderBrush="{ThemeResource ExpanderHeaderBorderBrush}" BorderThickness="{ThemeResource ExpanderHeaderBorderThickness}" MinHeight="{TemplateBinding MinHeight}" CornerRadius="{TemplateBinding CornerRadius}" IsEnabled="{TemplateBinding IsEnabled}" Padding="{StaticResource ExpanderHeaderPadding}" Style="{StaticResource ExpanderHeaderDownStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="{StaticResource ExpanderHeaderHorizontalContentAlignment}" VerticalContentAlignment="{StaticResource ExpanderHeaderVerticalContentAlignment}" Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" ContentTemplateSelector="{TemplateBinding HeaderTemplateSelector}" IsChecked="{Binding Path=IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
             <!-- The clip is a composition clip applied in code -->
             <Border x:Name="ExpanderContentClip" Grid.Row="1">
