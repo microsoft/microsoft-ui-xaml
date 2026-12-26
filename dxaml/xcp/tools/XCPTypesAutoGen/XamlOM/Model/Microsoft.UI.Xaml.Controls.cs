@@ -5555,6 +5555,8 @@ namespace Microsoft.UI.Xaml.Controls
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IOrientedPanel))]
     [ControlPattern]
     [Guids(ClassGuid = "285d58ab-d64c-49f4-9740-060a0aabecb7")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class VariableSizedWrapGrid
      : Microsoft.UI.Xaml.Controls.Panel
     {
@@ -5612,6 +5614,7 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
+        [Version(2)]
         public VariableSizedWrapGrid() { }
     }
 
