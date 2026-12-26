@@ -640,6 +640,37 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        public void ControlArrowKeysDoNotHangWhenColorNameNeverChanges()
+        {
+            using (var setup = SetupColorPickerTest())
+            {
+                foreach (Key key in new[] { Key.Up, Key.Down, Key.Left, Key.Right })
+                {
+                    Log.Comment("Black has the same name at every hue and saturation, so Ctrl+{0} should leave it selected.", key);
+                    SetColorSpectrumColor(0, 0, 0);
+                    FindElement.ById(ColorSpectrumAutomationId).SetFocus();
+                    Wait.ForIdle();
+
+                    KeyboardHelper.PressKey(key, ModifierKey.Control);
+                    Wait.ForIdle();
+                    VerifyColorIsSelected(0, 0, 0);
+                }
+
+                foreach (Key key in new[] { Key.Left, Key.Right })
+                {
+                    Log.Comment("White has the same name at every hue, so Ctrl+{0} should leave it selected.", key);
+                    SetColorSpectrumColor(255, 255, 255);
+                    FindElement.ById(ColorSpectrumAutomationId).SetFocus();
+                    Wait.ForIdle();
+
+                    KeyboardHelper.PressKey(key, ModifierKey.Control);
+                    Wait.ForIdle();
+                    VerifyColorIsSelected(255, 255, 255);
+                }
+            }
+        }
+
+        [TestMethod]
         public void CanUseKeyboardToInteractWithSlidersLTR()
         {
             CanUseKeyboardToInteractWithSliders(isRTL: false);
