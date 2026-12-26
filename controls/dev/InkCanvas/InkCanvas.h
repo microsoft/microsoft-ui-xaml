@@ -4,6 +4,7 @@
 #pragma once
 
 #include "InkCanvas.g.h"
+#include "IInkCanvasTestHooks.h"
 #include "InkTelemetry.h"
 #include "InkSharedVisualInterop.h"
 #include <dcomp.h>
@@ -25,7 +26,11 @@ struct ThreadData;
 class InkCommitScheduler;
 
 class InkCanvas :
+#ifdef DBG
+    public ReferenceTracker<InkCanvas, winrt::implementation::InkCanvasT, winrt::cloaked<IInkCanvasTestHooks>>
+#else
     public ReferenceTracker<InkCanvas, winrt::implementation::InkCanvasT>
+#endif
 {
 public:
     InkCanvas();
@@ -43,6 +48,11 @@ public:
     winrt::AutomationPeer OnCreateAutomationPeer();
 
 private:
+#ifdef DBG
+    HRESULT STDMETHODCALLTYPE BypassXamlDevice() noexcept override;
+    HRESULT STDMETHODCALLTYPE IsSharedVisualAttached(_Out_ BOOL* attached) noexcept override;
+    bool m_bypassXamlDevice{ false };
+#endif
 
     void EnsureInkPresenter();
     void UpdateInkPresenterSize();

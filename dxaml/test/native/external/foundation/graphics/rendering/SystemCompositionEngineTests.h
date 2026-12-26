@@ -96,6 +96,11 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Uses CompositionEngine::GetForSystemEngine to verify that the selected engine's system equivalent is Windows.UI.Composition.Compositor. Because engine selection is process-wide, this proof verifies the complete CompositionEngineType.System run.")
     END_TEST_METHOD()
 
+#if defined(DBG) && defined(MUX_PRERELEASE)
+    TEST_METHOD(InkCanvasSharedVisualInksAfterReattach)
+    TEST_METHOD(InkCanvasSharedVisualCustomDrying)
+#endif
+
 private:
     void LoadAndVerifyWithMockDComp(
         Platform::String^ markupFile,

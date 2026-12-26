@@ -15,6 +15,7 @@
   </ItemGroup>
   
   <ItemGroup>
+      <ClInclude Include="$(MSBuildThisFileDirectory)IInkCanvasTestHooks.h" />
       <ClInclude Include="$(MSBuildThisFileDirectory)InkCanvas.h" />
       <ClInclude Include="$(MSBuildThisFileDirectory)InkCanvasAutomationPeer.h" />
       <ClInclude Include="$(MSBuildThisFileDirectory)InkCommitScheduler.h" />

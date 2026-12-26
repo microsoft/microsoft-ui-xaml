@@ -211,7 +211,7 @@ Describe 'System composition engine pipeline review fixes' {
             } | Should Throw 'generated no test work items'
         }
 
-        It 'selects 13 focused tests while excluding CompNode12' {
+        It 'selects the focused rendering and ink tests while excluding only CompNode12' {
             $focusedTestClass = (
                 'Microsoft::UI::Xaml::Tests::Foundation::Graphics::' +
                 'SystemCompositionEngineTests')
@@ -223,13 +223,15 @@ Describe 'System composition engine pipeline review fixes' {
                     }
             )
             $focusedTests += "$focusedTestClass::VerifySystemEngineEquivalent"
+            $focusedTests += "$focusedTestClass::InkCanvasSharedVisualInksAfterReattach"
+            $focusedTests += "$focusedTestClass::InkCanvasSharedVisualCustomDrying"
             $excludedTest = (
                 "$focusedTestClass::CompNode12WUCWithMockDComp")
             $enabledTests = @(
                 $focusedTests |
                     Where-Object { $_ -cne $excludedTest }
             )
-            $enabledTests.Count | Should Be 13
+            $enabledTests.Count | Should Be 15
 
             $harness = New-FakeTaefHarness -RegularTests $focusedTests
             $outputProjFile = Join-Path $TestDrive 'focused-output.proj'
@@ -276,7 +278,7 @@ Describe 'System composition engine pipeline review fixes' {
                         $_ -cne $exclusionMatches[0].Groups[1].Value
                     }
             )
-            $selectedTests.Count | Should Be 13
+            $selectedTests.Count | Should Be 15
             (($selectedTests | Sort-Object) -join "`n") | Should Be (
                 ($enabledTests | Sort-Object) -join "`n")
         }
