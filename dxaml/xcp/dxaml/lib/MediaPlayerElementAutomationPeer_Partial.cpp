@@ -48,12 +48,21 @@ _Check_return_ HRESULT MediaPlayerElementAutomationPeerFactory::CreateInstanceWi
 
 IFACEMETHODIMP MediaPlayerElementAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
-    IFC_RETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"MediaPlayerElementAutomationPeer")).CopyTo(returnValue));
+    IFC_RETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"MediaPlayerElement")).CopyTo(returnValue));
     return S_OK;
 }
 
 IFACEMETHODIMP MediaPlayerElementAutomationPeer::GetLocalizedControlTypeCore(_Out_ HSTRING* returnValue)
 {
+    xaml_automation_peers::AutomationControlType controlType = xaml_automation_peers::AutomationControlType_Custom;
+    IFC_RETURN(GetAutomationControlType(&controlType));
+
+    // A role that the app chose with AutomationProperties.AutomationControlType has a word of its own.
+    if (controlType != xaml_automation_peers::AutomationControlType_Custom)
+    {
+        return MediaPlayerElementAutomationPeerGenerated::GetLocalizedControlTypeCore(returnValue);
+    }
+
     IFC_RETURN(DXamlCore::GetCurrentNoCreate()->GetLocalizedResourceString(UIA_AP_MEDIAPLAYERELEMENT, returnValue));
     return S_OK;
 }
