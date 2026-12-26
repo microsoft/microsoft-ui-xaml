@@ -944,6 +944,16 @@ _Check_return_ HRESULT LoopingSelector::OnPropertyChanged(
         _isSetupPending = TRUE;
         IFC(Balance(FALSE /* isOnSnapPoint */ ));
     }
+    else if (spPropertyInfo.Get() == LoopingSelectorFactory::s_ItemHeightProperty)
+    {
+        // Realized and recycled items must be resized using the new cached height.
+        wrl::ComPtr<xaml::IUIElement> spThisAsUI;
+        IFC(ClearAllItems());
+        _isSized = FALSE;
+        _isSetupPending = TRUE;
+        IFC(QueryInterface(__uuidof(xaml::IUIElement), &spThisAsUI));
+        IFC(spThisAsUI->InvalidateMeasure());
+    }
     else if (spPropertyInfo.Get() == LoopingSelectorFactory::s_SelectedIndexProperty && !_disablePropertyChange)
     {
         LSTRACE(L"[%d] Selected Index property refreshed.", (((INT32)this) >> 8) & 0xFF);
@@ -1187,6 +1197,12 @@ _Check_return_ HRESULT LoopingSelector::EnsureSetup()
         INT32 itemDimAsInt = 0;
         // Optimization: caching itemHeight and itemWidth.
         IFC(get_ItemHeight(&itemDimAsInt));
+        // A zero or negative item height cannot advance realization or define snap points.
+        // Defer setup until the caller supplies a positive height.
+        if (itemDimAsInt <= 0)
+        {
+            return S_OK;
+        }
         _itemHeight = static_cast<double>(itemDimAsInt);
         _scaledItemHeight = static_cast<DOUBLE>(itemDimAsInt);
 
@@ -1589,6 +1605,7 @@ _Check_return_ HRESULT LoopingSelector::RealizeItem(_In_ UINT32 itemIdxToRealize
         IFC_RETURN(spLoopingSelectorItem.As(&spLoopingSelectorItemAsDO));
         IFC_RETURN(spLoopingSelectorItem.As(&spLSIAsFE));
         IFC_RETURN(spLSIAsFE->put_Width(_itemWidth));
+        IFC_RETURN(spLSIAsFE->put_Height(_itemHeight));
     }
 
     // Retrieve the data item and set it as content.
@@ -1772,6 +1789,7 @@ _Check_return_ HRESULT LoopingSelector::ClearAllItems()
     _realizedItemsForAP.clear();
 
     IFC_RETURN(get_Items(spItems.GetAddressOf()));
+    _itemCount = 0;
     if (spItems)
     {
         // We reset the logical indices to not contain any extra multiples of
@@ -1782,14 +1800,23 @@ _Check_return_ HRESULT LoopingSelector::ClearAllItems()
         INT indexDelta = 0;
         IFC_RETURN(spItems->get_Size(&itemCount));
         _itemCount = itemCount;
-        indexDelta = _realizedMidpointIdx - PositiveMod(_realizedMidpointIdx, _itemCount);
-
-        _realizedMidpointIdx -= indexDelta;
-        _realizedTopIdx -= indexDelta;
-        _realizedBottomIdx -= indexDelta;
+        if (_itemCount > 0)
+        {
+            indexDelta = _realizedMidpointIdx - PositiveMod(_realizedMidpointIdx, _itemCount);
+            _realizedMidpointIdx -= indexDelta;
+            _realizedTopIdx -= indexDelta;
+            _realizedBottomIdx -= indexDelta;
+        }
     }
 
-    RRETURN(S_OK);
+    if (_itemCount == 0)
+    {
+        _realizedMidpointIdx = _realizedTopIdx = _realizedBottomIdx = -1;
+        _isSized = FALSE;
+        _isSetupPending = TRUE;
+    }
+
+    return S_OK;
 }
 
 _Check_return_ HRESULT LoopingSelector::GetPanelChildren(_Outptr_ wfc::IVector<xaml::UIElement*>** ppChildren, _Out_ UINT32* count)
@@ -1861,6 +1888,11 @@ Cleanup:
 
 _Check_return_ HRESULT LoopingSelector::SetScrollPosition(_In_ double offset, _In_ BOOLEAN useAnimation)
 {
+    if (!_tpScrollViewer)
+    {
+        return S_OK;
+    }
+
     HRESULT hr = S_OK;
 
     wrl::ComPtr<IInspectable> spVerticalOffsetAsInspectable;
@@ -1919,7 +1951,7 @@ _Check_return_ HRESULT LoopingSelector::SetScrollPosition(_In_ double offset, _I
                 wrl::ComPtr<ILoopingSelector> spThis;
                 IFC(wrThis.As(&spThis));
 
-                if (spThis)
+                if (spThis && static_cast<LoopingSelector*>(spThis.Get())->_tpScrollViewer)
                 {
                     IFC((static_cast<LoopingSelector*>(spThis.Get()))->_tpScrollViewer->ChangeViewWithOptionalAnimation(
                         nullptr, spVerticalOffset.Get(), nullptr, FALSE /* disableAnimation */, &returnValue));

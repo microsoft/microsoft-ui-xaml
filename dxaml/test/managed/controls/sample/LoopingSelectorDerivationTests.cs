@@ -1,7 +1,10 @@
 ﻿// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using WEX.TestExecution;
 using WEX.TestExecution.Markup;
+using System.Collections.Generic;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Tests.Common;
 using XamlControls = Microsoft.UI.Xaml.Controls;
 
@@ -29,7 +32,17 @@ namespace Microsoft.UI.Xaml.Tests.Controls
         {
             UIExecutor.Execute(() =>
             {
-                _ = new DerivedLoopingSelector();
+                var selector = new DerivedLoopingSelector();
+                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(selector);
+                Verify.IsNotNull(peer);
+                var children = peer.GetChildren();
+                Verify.IsTrue(children == null || children.Count == 0);
+
+                selector.Items = new List<object>();
+                selector.Items = new List<object> { "One", "Two" };
+                selector.ItemHeight = 32;
+                selector.Items = null;
+                selector.Items = new List<object> { "Three" };
             });
         }
     }
