@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "defaultAdoAreaPath": "",
+  "controlRule": {
+    "pathPattern": "controls/dev/{control}/**",
+    "selectors": [
+      "*.{control}Tests.*",
+      "*.{control}InteractionTests.*"
+    ],
+    "exclude": [
+      "Collections",
+      "Common",
+      "CommonManaged",
+      "CommonStyles",
+      "dll",
+      "dll-tabular",
+      "DllHost",
+      "Effects",
+      "Generated",
+      "inc",
+      "Interop",
+      "Lightup",
+      "Microsoft.UI.Xaml.Design",
+      "Microsoft.UI.Xaml.FrameworkPackagePRI",
+      "MonochromaticOverlayPresenter",
+      "ResizeGripper",
+      "ResourceHelper",
+      "SortIndicator",
+      "SplitView",
+      "TabularShaping",
+      "Telemetry",
+      "TestHooks"
+    ]
+  },
+  "areas": {
+    "P1": {
+      "name": "XAML Core - Object Model, Parser & Metadata",
+      "tests": [
+        "*::Tests::Framework::Parser::*",
+        "*::Tests::Framework::Metadata::*",
+        "*::Tests::Framework::PropertySystem::*",
+        "*::Tests::Framework::Naming::*"
+      ]
+    },
+    "P2": {
+      "name": "XAML Core - Render, Layout, Input & Text",
+      "tests": [
+        "*::Tests::Foundation::Graphics::*",
+        "*::Tests::Foundation::Input::*",
+        "*::Tests::Foundation::Text::*",
+        "*::Tests::Framework::Layout::*"
+      ]
+    },
+    "P3": {
+      "name": "XAML Framework Layer (DXaml lib)",
+      "tests": [
+        "*::Tests::Framework::DataBinding::*",
+        "*::Tests::Framework::Lifetime::*",
+        "*::Tests::Framework::Styles::*",
+        "*::Tests::Framework::Vsm::*",
+        "*::Tests::Framework::ControlTemplates::*",
+        "*::Tests::Framework::Activation::*"
+      ]
+    },
+    "P4": {
+      "name": "Codegen & Metadata Tooling",
+      "tests": []
+    },
+    "P5": {
+      "name": "XAML Compiler",
+      "tests": []
+    },
+    "C1": {
+      "name": "Lists & Repeater",
+      "tests": [
+        "*.RepeaterTests.*"
+      ]
+    },
+    "C2": {
+      "name": "Items & Selection",
+      "tests": [
+        "*.ItemsViewTestsWithInputHelper.*",
+        "*.ItemsViewCoverageTests.*",
+        "*.ItemsViewCoverageInteractionTests.*",
+        "*.ItemContainerCoverageTests.*",
+        "*.ItemContainerCoverageInteractionTests.*",
+        "*.SelectorBarCoverageTests.*"
+      ]
+    },
+    "C3": {
+      "name": "Scrolling",
+      "tests": [
+        "*.ScrollPresenterTestsWithInputHelper.*",
+        "*.ScrollPresenterTestsWithAutomationPeer.*",
+        "*.ScrollPresenterHelpersCoverageTests.*",
+        "*.ScrollPresenterHelpersCoverageInteractionTests.*",
+        "*.ScrollViewTestsWithInputHelper.*"
+      ]
+    },
+    "C4": {
+      "name": "Navigation & Panes",
+      "tests": [
+        "*.TabViewCoverageTests.*",
+        "*.TabViewItemShapeTests.*",
+        "*.TabViewKeyboardTests.*",
+        "*.TabViewPointerTests.*",
+        "*.TabViewTearOutTests.*",
+        "*.TwoPaneViewBoundaryTests.*"
+      ]
+    },
+    "C5": {
+      "name": "Styles & Chrome",
+      "tests": [
+        "*.CommonStylesTests.*",
+        "*.CommonStylesApiTests.*",
+        "*.CornerRadiusToThicknessConverterTests.*"
+      ]
+    },
+    "C6": {
+      "name": "Media & Visuals",
+      "tests": [
+        "*.AcrylicBrushTests.*",
+        "*.RevealBrushTests.*",
+        "*.RevealTests.*",
+        "*.MaterialsCoverageTests.*",
+        "*.LightConfigurationTests.*",
+        "*.IconSourceApiTests.*",
+        "*.InkCanvasCoverageTests.*",
+        "*.InkCanvasCoverageInteractionTests.*",
+        "*.InkToolbarButtonManagerTests.*",
+        "*.InkToolbarCoverageTests.*",
+        "*.InkToolbarFlyoutItemTests.*",
+        "*.InkToolbarToolButtonsCoverageTests.*",
+        "*.InkToolbarToolButtonsInteractionTests.*"
+      ]
+    },
+    "C7": {
+      "name": "Interactions & Flyouts",
+      "tests": [
+        "*.TextCommandBarFlyoutTests.*",
+        "*.TeachingTipCoverageTests.*",
+        "*.RefreshContainerTests.*",
+        "*.RefreshContainerCoverageTests.*",
+        "*.RefreshVisualizerTests.*",
+        "*.ScrollViewerAdapterTests.*",
+        "*.ButtonInteractionTests.*",
+        "*.ButtonInteractionCoverageTests.*",
+        "*.SliderInteractionTests.*",
+        "*.SliderInteractionCoverageTests.*"
+      ]
+    },
+    "C8": {
+      "name": "Input, Pickers & Simple",
+      "tests": [
+        "*.SplitButtonCoverageTests.*",
+        "*.SplitButtonCoverageInteractionTests.*"
+      ]
+    },
+    "C9": {
+      "name": "Controls DLL & Shared Infra",
+      "tests": []
+    },
+    "C10": {
+      "name": "TableView",
+      "tests": [
+        "*.TableView*Tests.*"
+      ]
+    },
+    "C11": {
+      "name": "Tabular Data Shaping",
+      "tests": []
+    },
+    "T1": {
+      "name": "Test Infrastructure & Tests",
+      "tests": []
+    },
+    "T2": {
+      "name": "Performance",
+      "tests": []
+    },
+    "T3": {
+      "name": "Build, CI & Packaging",
+      "tests": []
+    },
+    "T4": {
+      "name": "Debugger Extensions",
+      "tests": []
+    },
+    "T5": {
+      "name": "Samples & External",
+      "tests": []
+    },
+    "M1": {
+      "name": "Documentation",
+      "tests": []
+    },
+    "M2": {
+      "name": "Repo Meta / DevOps",
+      "tests": []
+    },
+    "M3": {
+      "name": "Area Ownership Map",
+      "tests": []
+    }
+  }
+}

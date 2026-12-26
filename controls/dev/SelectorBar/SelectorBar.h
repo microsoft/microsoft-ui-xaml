@@ -52,4 +52,5 @@ private:
     PropertyChanged_revoker m_itemsViewSelectedItemPropertyChangedRevoker{};
 
     static constexpr std::wstring_view s_itemsViewPartName{ L"PART_ItemsView"sv };
+    static constexpr std::wstring_view s_stackLayoutPartName{ L"PART_StackLayout"sv };
 };

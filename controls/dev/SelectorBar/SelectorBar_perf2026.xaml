@@ -33,7 +33,7 @@
                             MaxHeight="{TemplateBinding MaxHeight}"
                             Padding="{TemplateBinding Padding}">
                             <controls:ItemsView.Layout>
-                                <controls:StackLayout Orientation="Horizontal"/>
+                                <controls:StackLayout x:Name="PART_StackLayout" Orientation="Horizontal"/>
                             </controls:ItemsView.Layout>
                         </controls:ItemsView>                    
                     </Grid>

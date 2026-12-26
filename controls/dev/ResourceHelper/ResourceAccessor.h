@@ -147,6 +147,8 @@ public:
 #define SR_PipsPagerNextPageButtonText L"PipsPagerNextPageButtonText"
 #define SR_PipsPagerPreviousPageButtonText L"PipsPagerPreviousPageButtonText"
 #define SR_PipsPagerPageText L"PipsPagerPageText"
+#define SR_PipsPagerPageOfPagesSelectedNotification L"PipsPagerPageOfPagesSelectedNotification"
+#define SR_PipsPagerPageSelectedNotification L"PipsPagerPageSelectedNotification"
 #define SR_PlaceAfterString L"PlaceAfterString"
 #define SR_PlaceBeforeString L"PlaceBeforeString"
 #define SR_PlaceBetweenString L"PlaceBetweenString"

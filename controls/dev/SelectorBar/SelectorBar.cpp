@@ -9,6 +9,7 @@
 #include "SelectorBarSelectionChangedEventArgs.h"
 #include "RuntimeProfiler.h"
 #include "SharedHelpers.h"
+#include "StackLayout.h"
 #include "Vector.h"
 
 // Change to 'true' to turn on debugging outputs in Output window
@@ -63,6 +64,14 @@ void SelectorBar::OnApplyTemplate()
             // ScrollView ContentOrientation is Vertical for vertical scrolling which is not useful for the SelectorBar).
             scrollView.ContentOrientation(winrt::ScrollingContentOrientation::Horizontal);
         }
+    }
+
+    // The SelectorBar is as wide as its realized items, so a virtualizing layout that starts with a collapsed first item
+    // gets an empty viewport and never realizes the others. Only the layout named in the default template is changed, since
+    // any other one can be shared with other lists. API is currently in preview, so setting this via code.
+    if (const auto stackLayout = GetTemplateChildT<winrt::StackLayout>(s_stackLayoutPartName, controlProtected))
+    {
+        winrt::get_self<StackLayout>(stackLayout)->IsVirtualizationEnabled(false);
     }
 
     if (SelectedItem() != nullptr)

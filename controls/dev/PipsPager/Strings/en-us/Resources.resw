@@ -133,4 +133,12 @@
     <value>Page</value>
     <comment>Name used for UIA to announce controls, e.g. "Page 5"</comment>
   </data>
+  <data name="PipsPagerPageOfPagesSelectedNotification" xml:space="preserve">
+    <value>Page %1!u! of %2!u! selected</value>
+    <comment>Screen reader announcement made when the user goes to another page, e.g. "Page 5 of 10 selected". %1!u! is the page number and %2!u! is the number of pages. Preserve the numbered inserts.</comment>
+  </data>
+  <data name="PipsPagerPageSelectedNotification" xml:space="preserve">
+    <value>Page %1!u! selected</value>
+    <comment>Screen reader announcement made when the user goes to another page and the number of pages is not known, e.g. "Page 5 selected". %1!u! is the page number. Preserve the numbered insert.</comment>
+  </data>
 </root>

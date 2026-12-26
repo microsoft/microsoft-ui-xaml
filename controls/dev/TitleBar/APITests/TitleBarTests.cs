@@ -14,6 +14,7 @@ using Microsoft.UI.Xaml.Media;
 using MUXControlsTestApp.Utilities;
 using Windows.Foundation;
 using Windows.Graphics;
+using Windows.UI;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -284,6 +285,72 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsTrue(backButton.IsEnabled);
                 });
             }
+        }
+
+        // Scenario: with the usual and the performance styles, in light and dark, disable and enable the pane toggle
+        //           button and then the whole TitleBar.
+        // Expected: the button's background and icon have the disabled colors of the theme while it is disabled, and the
+        //           button's own colors when it is enabled again.
+        // A failure means: an app that disables its TitleBar, for example behind a dialog, crashes or shows a pane
+        //                  toggle button that still looks enabled.
+        [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        [TestProperty("IsolationLevel", "Method")] // This test switches the app's styles, but the cached TitleBar template would keep the old ones.
+        public void VerifyPaneToggleButtonDisabledColors()
+        {
+            bool optimizedStyles = ((string)TestContext.DataRow["XamlOptionalChanges"]).Contains("DefaultStyleOptimizations:true");
+            string styleFile = optimizedStyles ? "themeresources_perf2026.xaml" : "themeresources.xaml";
+
+            // Not visible to hit testing, so that the mouse cannot change the colors.
+            using (var host = new TitleBarWindowHost(() => new TitleBar() { IsPaneToggleButtonVisible = true, IsHitTestVisible = false }))
+            {
+                bool highContrast = false;
+                ResourceDictionary styles = null;
+                Button paneToggleButton = null;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    // The button changes its visual state from the event queue, so an error there ends the app. Log its message first.
+                    Application.Current.UnhandledException += (sender, args) => Log.Error(args.Message);
+
+                    highContrast = new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast;
+                    styles = Application.Current.Resources.MergedDictionaries.OfType<XamlControlsResources>().First();
+                    paneToggleButton = (Button)GetTemplatePart(host.TitleBar, "PART_PaneToggleButton");
+                    Verify.IsTrue(styles.Source.AbsoluteUri.EndsWith("/" + styleFile, StringComparison.Ordinal), $"{styles.Source} should be {styleFile}");
+                    Verify.AreSame(styles["TitleBarPaneToggleButtonStyle"], paneToggleButton.Style, $"The button should use the style from {styleFile}");
+                });
+
+                foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
+                {
+                    string themeKey = highContrast ? "HighContrast" : theme == ElementTheme.Light ? "Light" : "Default";
+                    RunOnUIThread.Execute(() => ((FrameworkElement)host.Window.Content).RequestedTheme = theme);
+                    IdleSynchronizer.Wait();
+
+                    foreach (var control in new Control[] { paneToggleButton, host.TitleBar })
+                    {
+                        foreach (bool isEnabled in new[] { false, true })
+                        {
+                            RunOnUIThread.Execute(() => control.IsEnabled = isEnabled);
+                            IdleSynchronizer.Wait();
+
+                            RunOnUIThread.Execute(() =>
+                            {
+                                var resources = (ResourceDictionary)styles.ThemeDictionaries[themeKey];
+                                var rootGrid = (Grid)paneToggleButton.FindVisualChildByName("RootGrid");
+                                var icon = (AnimatedIcon)paneToggleButton.FindVisualChildByName("Content");
+                                string step = $"{control.GetType().Name}.IsEnabled = {isEnabled} in {themeKey}";
+                                // An enabled button shows its own colors, which are different while the window is not active.
+                                object background = isEnabled ? paneToggleButton.Background : resources["TitleBarPaneToggleButtonBackgroundDisabled"];
+                                object foreground = isEnabled ? paneToggleButton.Foreground : resources["TitleBarPaneToggleButtonForegroundDisabled"];
+                                Verify.AreEqual(GetColor(background), GetColor(rootGrid.Background), $"Background after {step}");
+                                Verify.AreEqual(GetColor(foreground), GetColor(icon.Foreground), $"Icon color after {step}");
+                            });
+                        }
+                    }
+                }
+            }
+
+            static Color GetColor(object brush) => ((SolidColorBrush)brush).Color;
         }
 
         // Scenario: show both buttons and read their automation names and tooltips.

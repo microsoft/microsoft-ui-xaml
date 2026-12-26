@@ -94,6 +94,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("BVT", "True")]
         [Description("Launch an app that defines DISABLE_XAML_GENERATED_MAIN and verify its MainWindow appears, having been reached through the app's own Main rather than a generated one.")]
         public void LaunchAndVerifyCustomEntryPointTest()
         {
@@ -174,6 +175,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("BVT", "True")]
         [Description("Launch an app that defines DISABLE_XAML_GENERATED_MAIN and verify its MainWindow appears, having been reached through the app's own wWinMain rather than a generated one.")]
         public void LaunchAndVerifyCustomEntryPointTest()
         {

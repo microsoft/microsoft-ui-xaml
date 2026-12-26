@@ -24,6 +24,8 @@ namespace
 {
     const uint32_t c_red = 0xFFFF0000;
     const uint32_t c_blue = 0xFF0000FF;
+    const uint32_t c_lime = 0xFF00FF00;
+    const uint32_t c_yellow = 0xFFFFFF00;
 
     // The largest RenderTargetBitmap side: the device maximum texture size, but never more than 4096 pixels.
     const int c_maxCaptureSide = 4096;
@@ -143,6 +145,122 @@ namespace
         uint32_t pixel = 0;
         memcpy(&pixel, bytes + offset, sizeof(pixel));
         return pixel;
+    }
+
+    using float3 = ::Windows::Foundation::Numerics::float3;
+
+    const float3 c_flat(0, 0, 0);
+    const float3 c_lifted(0, 0, 16);
+
+    // UI thread.
+    xaml_controls::Border^ CreateBorder(double width, double height, ::Windows::UI::Color color, float3 translation)
+    {
+        auto border = ref new xaml_controls::Border();
+        border->Width = width;
+        border->Height = height;
+        border->Background = ref new xaml_media::SolidColorBrush(color);
+        border->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+        border->VerticalAlignment = xaml::VerticalAlignment::Top;
+        border->Translation = translation;
+        return border;
+    }
+
+    struct ExpectedPixel { int x; int y; uint32_t color; };
+
+    // Shows the element that create returns, away from the corner of the window, and verifies the size of its capture and
+    // the given pixels of the capture. At scale 1.0 a pixel of the capture is a DIP, unless a width is requested.
+    template <typename Create>
+    void VerifyCapture(Create create, int expectedWidth, int expectedHeight, std::initializer_list<ExpectedPixel> expectedPixels, int requestedWidth = 0)
+    {
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
+        xaml::UIElement^ element = nullptr;
+        VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+        {
+            element = create();
+            auto root = ref new xaml_controls::Canvas();
+            xaml_controls::Canvas::SetLeft(element, 60);
+            xaml_controls::Canvas::SetTop(element, 50);
+            root->Children->Append(element);
+            TestServices::WindowHelper->WindowContent = root;
+        }));
+        TestServices::WindowHelper->WaitForIdle();
+
+        RenderCaptureResult capture;
+        VERIFY_IS_TRUE(TryCaptureElement(element, &capture, std::chrono::milliseconds(15000), requestedWidth));
+        VERIFY_SUCCEEDED(capture.hr);
+        LOG_OUTPUT(L"Captured %d x %d, expected %d x %d", capture.width, capture.height, expectedWidth, expectedHeight);
+        VERIFY_ARE_EQUAL(expectedWidth, capture.width);
+        VERIFY_ARE_EQUAL(expectedHeight, capture.height);
+
+        for (const ExpectedPixel& expected : expectedPixels)
+        {
+            uint32_t pixel = 0;
+            memcpy(&pixel, capture.bgra.data() + (static_cast<size_t>(expected.y) * capture.width + expected.x) * 4, sizeof(pixel));
+            LOG_OUTPUT(L"Pixel (%d, %d) = %08x, expected %08x", expected.x, expected.y, pixel, expected.color);
+            VERIFY_IS_TRUE(IsNearColor(pixel, expected.color));
+        }
+    }
+
+    // UI thread. A red right-to-left Canvas of 100x60 with a blue child of 50x20 in its top right corner, moved by childLeft.
+    xaml_controls::Canvas^ CreateRightToLeftCanvas(double childLeft, float3 childTranslation)
+    {
+        auto canvas = ref new xaml_controls::Canvas();
+        canvas->Width = 100;
+        canvas->Height = 60;
+        canvas->FlowDirection = xaml::FlowDirection::RightToLeft;
+        canvas->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+        auto child = CreateBorder(50, 20, Microsoft::UI::Colors::Blue, childTranslation);
+        xaml_controls::Canvas::SetLeft(child, childLeft);
+        canvas->Children->Append(child);
+        return canvas;
+    }
+
+    // UI thread. A lime Border of 120x120 at (40, 40).
+    xaml_controls::Border^ CreatePlainSibling()
+    {
+        auto sibling = CreateBorder(120, 120, Microsoft::UI::Colors::Lime, c_flat);
+        xaml_controls::Canvas::SetLeft(sibling, 40);
+        xaml_controls::Canvas::SetTop(sibling, 40);
+        return sibling;
+    }
+
+    // UI thread. A panel of 200x200 with a perspective and a red child of the same size. The Z of the child makes it half as
+    // large around the center of the panel, from 50 to 150, which is inside the plain sibling.
+    xaml_controls::Canvas^ CreatePerspectivePanel()
+    {
+        auto panel = ref new xaml_controls::Canvas();
+        panel->Width = 200;
+        panel->Height = 200;
+        auto perspective = ref new xaml_media::Media3D::PerspectiveTransform3D();
+        perspective->Depth = 500;
+        panel->Transform3D = perspective;
+        panel->Children->Append(CreateBorder(200, 200, Microsoft::UI::Colors::Red, float3(0, 0, -500)));
+        return panel;
+    }
+
+    // UI thread. Four 50x40 cells: red, lime / blue, yellow.
+    xaml_controls::Grid^ CreateTwoByTwoGrid(float3 topRowTranslation, float3 bottomRowTranslation)
+    {
+        const ::Windows::UI::Color colors[] = { Microsoft::UI::Colors::Red, Microsoft::UI::Colors::Lime, Microsoft::UI::Colors::Blue, Microsoft::UI::Colors::Yellow };
+        auto grid = ref new xaml_controls::Grid();
+        for (int i = 0; i < 2; i++)
+        {
+            auto column = ref new xaml_controls::ColumnDefinition();
+            column->Width = xaml::GridLengthHelper::FromPixels(50);
+            grid->ColumnDefinitions->Append(column);
+            auto row = ref new xaml_controls::RowDefinition();
+            row->Height = xaml::GridLengthHelper::FromPixels(40);
+            grid->RowDefinitions->Append(row);
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            auto cell = CreateBorder(50, 40, colors[i], i < 2 ? topRowTranslation : bottomRowTranslation);
+            xaml_controls::Grid::SetColumn(cell, i % 2);
+            xaml_controls::Grid::SetRow(cell, i / 2);
+            grid->Children->Append(cell);
+        }
+        return grid;
     }
 }
 
@@ -276,6 +394,192 @@ void RenderTargetBitmapSizingIntegrationTests::RenderAsyncOfElementWithDepthUses
         VERIFY_ARE_EQUAL(60, capture.height);
         VERIFY_ARE_EQUAL(static_cast<size_t>(120 * 60 * 4), capture.bgra.size());
     }
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIncludesLiftedChildren()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]() { return CreateTwoByTwoGrid(c_lifted, c_lifted); }, 100, 80,
+        { { 25, 20, c_red }, { 75, 20, c_lime }, { 25, 60, c_blue }, { 75, 60, c_yellow } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIncludesLiftedRow()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]() { return CreateTwoByTwoGrid(c_flat, float3(0, 0, -16)); }, 100, 80,
+        { { 25, 20, c_red }, { 75, 20, c_lime }, { 25, 60, c_blue }, { 75, 60, c_yellow } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIncludesLiftedChildOutsideItsLiftedParent()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]()
+    {
+        auto grid = ref new xaml_controls::Grid();
+        auto parent = CreateBorder(100, 60, Microsoft::UI::Colors::Red, c_lifted);
+        parent->Child = CreateBorder(50, 20, Microsoft::UI::Colors::Blue, float3(-30, -10, 16));
+        grid->Children->Append(parent);
+        return grid;
+    }, 130, 70, { { 2, 2, c_blue }, { 45, 15, c_blue }, { 80, 40, c_red }, { 127, 67, c_red } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncClipsScaledLiftedChildToItsParentsClip()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]()
+    {
+        auto grid = ref new xaml_controls::Grid();
+        auto clipped = ref new xaml_controls::Canvas();
+        auto clip = ref new xaml_media::RectangleGeometry();
+        clip->Rect = wf::Rect(0, 0, 60, 50);
+        clipped->Clip = clip;
+        auto child = CreateBorder(40, 30, Microsoft::UI::Colors::Red, c_lifted);
+        child->Scale = float3(2, 2, 1);
+        clipped->Children->Append(child);
+        grid->Children->Append(clipped);
+        return grid;
+    }, 60, 50, { { 2, 2, c_red }, { 57, 47, c_red } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncClipsLiftedPanelToItsLayoutSlot()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]()
+    {
+        auto grid = ref new xaml_controls::Grid();
+        grid->Width = 100;
+        grid->Height = 60;
+        auto panel = ref new xaml_controls::StackPanel();
+        panel->Width = 200;
+        panel->Height = 60;
+        panel->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+        panel->Translation = c_lifted;
+        grid->Children->Append(panel);
+        return grid;
+    }, 100, 60, { { 2, 2, c_red }, { 97, 57, c_red } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIgnoresLiftedChildrenThatAreNotDrawn()
+{
+    TestCleanupWrapper cleanup;
+    xaml_primitives::Popup^ popup = nullptr;
+    auto closePopup = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            if (popup != nullptr)
+            {
+                popup->IsOpen = false;
+                popup = nullptr;
+            }
+        });
+    });
+    VerifyCapture([&]()
+    {
+        auto canvas = ref new xaml_controls::Canvas();
+        canvas->Children->Append(CreateBorder(100, 60, Microsoft::UI::Colors::Red, c_flat));
+
+        // Collapsed after layout: the lifted child keeps its size, so it would count if the collapsed parent was not checked.
+        auto collapsed = ref new xaml_controls::Canvas();
+        auto lifted = CreateBorder(200, 100, Microsoft::UI::Colors::Blue, c_lifted);
+        collapsed->Children->Append(lifted);
+        canvas->Children->Append(collapsed);
+
+        // The plain child gives the popup bounds of its own, the lifted one makes the capture look at the popup.
+        popup = ref new xaml_primitives::Popup();
+        auto popupChild = CreateBorder(50, 50, Microsoft::UI::Colors::Blue, c_flat);
+        popupChild->Child = CreateBorder(20, 20, Microsoft::UI::Colors::Blue, c_lifted);
+        popup->Child = popupChild;
+        popup->HorizontalOffset = 150;
+        canvas->Children->Append(popup);
+
+        canvas->Loaded += ref new xaml::RoutedEventHandler([collapsed, lifted, popup](Platform::Object^, xaml::RoutedEventArgs^)
+        {
+            VERIFY_ARE_EQUAL(200.0, lifted->ActualWidth);
+            collapsed->Visibility = xaml::Visibility::Collapsed;
+            popup->IsOpen = true;
+        });
+        return canvas;
+    }, 100, 60, { { 50, 30, c_red } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncLeavesOutBoundsOfLiftedChildBelowPerspective()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]()
+    {
+        auto canvas = ref new xaml_controls::Canvas();
+        canvas->Children->Append(CreatePlainSibling());
+        canvas->Children->Append(CreatePerspectivePanel());
+        return canvas;
+    }, 120, 120, { { 4, 4, c_lime }, { 115, 115, c_lime }, { 14, 14, c_red }, { 105, 105, c_red } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncLeavesOutBoundsBelowPerspectiveBeforeItsFirstFrame()
+{
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
+    auto state = std::make_shared<BitmapState>();
+    auto release = wil::scope_exit([state]() { ReleaseBitmapState(state); });
+    xaml_controls::Canvas^ canvas = nullptr;
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+    {
+        canvas = ref new xaml_controls::Canvas();
+        canvas->Children->Append(CreatePlainSibling());
+        TestServices::WindowHelper->WindowContent = canvas;
+    }));
+    TestServices::WindowHelper->WaitForIdle();
+
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+    {
+        state->bitmap = ref new xaml_imaging::RenderTargetBitmap();
+        canvas->Children->Append(CreatePerspectivePanel());
+        StartRender(state, canvas);
+    }));
+    VERIFY_IS_TRUE(WaitFor(state->renderDone, L"RenderAsync"));
+    VERIFY_ARE_EQUAL(S_OK, static_cast<HRESULT>(state->renderHr));
+
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+    {
+        LOG_OUTPUT(L"Captured %d x %d, expected 120 x 120", state->bitmap->PixelWidth, state->bitmap->PixelHeight);
+        VERIFY_ARE_EQUAL(120, state->bitmap->PixelWidth);
+        VERIFY_ARE_EQUAL(120, state->bitmap->PixelHeight);
+    }));
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIncludesLiftedChildWithZScale()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]()
+    {
+        auto grid = ref new xaml_controls::Grid();
+        auto child = CreateBorder(40, 30, Microsoft::UI::Colors::Red, c_lifted);
+        child->Scale = float3(2, 2, 2);
+        grid->Children->Append(child);
+        return grid;
+    }, 80, 60, { { 2, 2, c_red }, { 77, 57, c_red } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIncludesLiftedChildOutsideRightToLeftParent()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]() { return CreateRightToLeftCanvas(-30, c_lifted); }, 130, 60,
+        { { 2, 50, c_red }, { 97, 50, c_red }, { 82, 10, c_blue }, { 127, 10, c_blue } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIncludesPlainChildOutsideRightToLeftParent()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]() { return CreateRightToLeftCanvas(-30, c_flat); }, 130, 60,
+        { { 2, 50, c_red }, { 97, 50, c_red }, { 82, 10, c_blue }, { 127, 10, c_blue } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncScalesRightToLeftElementToRequestedWidth()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]() { return CreateRightToLeftCanvas(0, c_flat); }, 200, 120,
+        { { 2, 2, c_red }, { 97, 37, c_red }, { 103, 2, c_blue }, { 197, 37, c_blue }, { 197, 117, c_red } }, 200 /* requestedWidth */);
 }
 
 void RenderTargetBitmapSizingIntegrationTests::PixelBufferRejectsLengthChangeAndUnrenderedBitmapHasNoSize()

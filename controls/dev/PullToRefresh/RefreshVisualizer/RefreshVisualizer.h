@@ -46,7 +46,9 @@ private:
     ///////////////////////////////////////////////
     /////         Internal Methods            /////
     ///////////////////////////////////////////////
+    void OnSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args);
     void UpdateContent();
+    void UpdateRefreshingContentOffset(const winrt::Visual& contentVisual);
     void ExecuteInteractingAnimations();
     void ExecuteScaleUpAnimation();
     void ExecuteExecutingRotationAnimation();

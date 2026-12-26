@@ -18,6 +18,7 @@
       <ClInclude Include="$(MSBuildThisFileDirectory)InkCanvas.h" />
       <ClInclude Include="$(MSBuildThisFileDirectory)InkCanvasAutomationPeer.h" />
       <ClInclude Include="$(MSBuildThisFileDirectory)InkCommitScheduler.h" />
+      <ClInclude Include="$(MSBuildThisFileDirectory)InkSharedVisualInterop.h" />
       <ClInclude Include="$(MSBuildThisFileDirectory)InkPresenter.h" />
   </ItemGroup>
 

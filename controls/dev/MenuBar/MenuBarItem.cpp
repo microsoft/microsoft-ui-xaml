@@ -107,6 +107,7 @@ void MenuBarItem::AttachEventHandlers()
     {
         m_flyoutClosedRevoker = flyout.Closed(winrt::auto_revoke, { this, &MenuBarItem::OnFlyoutClosed });
         m_flyoutOpeningRevoker = flyout.Opening(winrt::auto_revoke, { this, &MenuBarItem::OnFlyoutOpening });
+        m_flyoutOpenedRevoker = flyout.Opened(winrt::auto_revoke, { this, &MenuBarItem::OnFlyoutOpened });
     }
 
     m_pointerEnteredRevoker = PointerEntered(winrt::auto_revoke, { this, &MenuBarItem::OnMenuBarItemPointerEntered });
@@ -119,8 +120,13 @@ void MenuBarItem::DetachEventHandlers(bool useSafeGet)
     m_pressedRevoker.revoke();
     m_pointerOverRevoker.revoke();
 
+    m_presenterKeyDownRevoker.revoke();
+    m_subPresenterKeyDownRevokers.clear();
+    m_gettingFocusRevoker.revoke();
+
     m_flyoutClosedRevoker.revoke();
     m_flyoutOpeningRevoker.revoke();
+    m_flyoutOpenedRevoker.revoke();
 
     m_onMenuBarItemPointerPressedRevoker.revoke();
     m_onMenuBarItemKeyDownRevoker.revoke();
@@ -193,13 +199,10 @@ void MenuBarItem::OnMenuBarItemKeyDown( winrt::IInspectable const& sender, winrt
 
 void MenuBarItem::OnPresenterKeyDown( winrt::IInspectable const& sender, winrt::KeyRoutedEventArgs const& args)
 {
-    // If the event came from a MenuFlyoutSubItem it means right/left arrow will open it, so we should not handle them to not override default behaviour
-    if (auto const& subitem = args.OriginalSource().try_as<winrt::MenuFlyoutSubItem>())
+    const auto isAltDown = (winrt::InputKeyboardSource::GetKeyStateForCurrentThread(winrt::VirtualKey::Menu) & winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
+    if (isAltDown)
     {
-        if (subitem.Items().GetAt(0))
-        {
-            return;
-        }
+        return;
     }
 
     const auto key = args.Key();
@@ -213,6 +216,7 @@ void MenuBarItem::OnPresenterKeyDown( winrt::IInspectable const& sender, winrt::
         {
             OpenFlyoutFrom(FlyoutLocation::Right);
         }
+        args.Handled(true);
     }
     else if (key == winrt::VirtualKey::Left)
     {
@@ -224,7 +228,111 @@ void MenuBarItem::OnPresenterKeyDown( winrt::IInspectable const& sender, winrt::
         {
             OpenFlyoutFrom(FlyoutLocation::Left);
         }
+        args.Handled(true);
     }
+}
+
+void MenuBarItem::OnGettingFocus(winrt::IInspectable const& /*sender*/, winrt::GettingFocusEventArgs const& args)
+{
+    if (!m_isFlyoutOpen)
+    {
+        return;
+    }
+
+    const auto newFocusedElement = args.NewFocusedElement();
+    if (!newFocusedElement)
+    {
+        return;
+    }
+
+    const auto presenter = SharedHelpers::GetAncestorOfType<winrt::MenuFlyoutPresenter>(newFocusedElement);
+    const auto flyout = m_flyout.safe_get();
+    const auto topLevelPresenter = flyout ? winrt::get_self<MenuBarItemFlyout>(flyout)->m_presenter.safe_get() : nullptr;
+    if (!presenter || presenter == topLevelPresenter)
+    {
+        return;
+    }
+
+    // Handlers stay attached until the flyout closes: a focus move out of a submenu can still be canceled, and a submenu
+    // reuses its presenter when it opens again.
+    const bool alreadyTracked = std::any_of(
+        m_subPresenterKeyDownRevokers.begin(),
+        m_subPresenterKeyDownRevokers.end(),
+        [&presenter](auto const& entry)
+        {
+            return entry.first.get() == presenter;
+        });
+    if (alreadyTracked)
+    {
+        return;
+    }
+
+    if (IsSubPresenterOfFlyout(presenter))
+    {
+        auto const weakThis = winrt::make_weak(static_cast<winrt::MenuBarItem>(*this));
+        m_subPresenterKeyDownRevokers.emplace_back(
+            winrt::make_weak(presenter),
+            presenter.KeyDown(
+                winrt::auto_revoke,
+                [weakThis](auto const& sender, auto const& keyArgs)
+                {
+                    // Key() also reports the gamepad's D-pad and thumbstick as arrow keys. They keep moving focus inside a submenu.
+                    if (keyArgs.Key() != keyArgs.OriginalKey())
+                    {
+                        return;
+                    }
+                    if (auto const strongThis = weakThis.get())
+                    {
+                        winrt::get_self<MenuBarItem>(strongThis)->OnPresenterKeyDown(sender, keyArgs);
+                    }
+                }));
+    }
+}
+
+bool MenuBarItem::IsSubPresenterOfFlyout(winrt::MenuFlyoutPresenter const& presenter)
+{
+    const auto targetItemsSource = presenter.ItemsSource();
+    const auto flyout = m_flyout.safe_get();
+    if (!targetItemsSource || !flyout)
+    {
+        return false;
+    }
+
+    std::vector<winrt::IVector<winrt::MenuFlyoutItemBase>> pendingLists;
+    pendingLists.push_back(flyout.Items());
+
+    while (!pendingLists.empty())
+    {
+        auto currentList = std::move(pendingLists.back());
+        pendingLists.pop_back();
+
+        for (const auto& item : currentList)
+        {
+            winrt::IVector<winrt::MenuFlyoutItemBase> subItems{ nullptr };
+            if (const auto subItem = item.try_as<winrt::MenuFlyoutSubItem>())
+            {
+                subItems = subItem.Items();
+            }
+            else if (const auto splitItem = item.try_as<winrt::SplitMenuFlyoutItem>())
+            {
+                subItems = splitItem.Items();
+            }
+
+            if (subItems)
+            {
+                if (subItems == targetItemsSource)
+                {
+                    return true;
+                }
+                if (subItems.Size() > 0)
+                {
+                    pendingLists.push_back(std::move(subItems));
+                }
+            }
+        }
+    }
+
+    return false;
 }
 
 void MenuBarItem::OnItemsVectorChanged(winrt::Collections::IObservableVector<winrt::MenuFlyoutItemBase> const& sender, winrt::Collections::IVectorChangedEventArgs const& e)
@@ -279,10 +387,6 @@ void MenuBarItem::ShowMenuFlyout()
             options.Placement(winrt::FlyoutPlacementMode::Bottom);
             options.ExclusionRect(winrt::Rect(0, 0, width, height));
             m_flyout.get().ShowAt(button, options);
-
-            // Attach keyboard event handler
-            auto presenter = winrt::get_self<MenuBarItemFlyout>(m_flyout.get())->m_presenter.get();
-            m_presenterKeyDownRevoker = presenter.KeyDown(winrt::auto_revoke, { this,  &MenuBarItem::OnPresenterKeyDown });
         }
     }
 }
@@ -382,6 +486,9 @@ void MenuBarItem::Invoke()
 void MenuBarItem::OnFlyoutClosed( winrt::IInspectable const& sender, winrt::IInspectable const& args)
 {
     m_isFlyoutOpen = false;
+    m_presenterKeyDownRevoker.revoke();
+    m_subPresenterKeyDownRevokers.clear();
+    m_gettingFocusRevoker.revoke();
 
     if (auto menuBar = m_menuBar.get())
     {
@@ -397,12 +504,44 @@ void MenuBarItem::OnFlyoutOpening( winrt::IInspectable const& sender, winrt::IIn
 
     m_isFlyoutOpen = true;
 
+    m_subPresenterKeyDownRevokers.clear();
+    m_gettingFocusRevoker.revoke();
+    if (const auto flyout = m_flyout.safe_get())
+    {
+        if (const auto presenter = winrt::get_self<MenuBarItemFlyout>(flyout)->m_presenter.safe_get())
+        {
+            m_presenterKeyDownRevoker = presenter.KeyDown(winrt::auto_revoke, { this, &MenuBarItem::OnPresenterKeyDown });
+        }
+    }
+
     if (auto menuBar = m_menuBar.get())
     {
         winrt::get_self<MenuBar>(menuBar)->IsFlyoutOpen(true);
     }
 
     UpdateVisualStates();
+}
+
+void MenuBarItem::OnFlyoutOpened(winrt::IInspectable const& /*sender*/, winrt::IInspectable const& /*args*/)
+{
+    if (!m_isFlyoutOpen)
+    {
+        return;
+    }
+
+    // Subscribe to the static FocusManager::GettingFocus event only after the flyout actually opens
+    // (skipping canceled Opening calls that never raise Closed) and retain a projected weak owner so
+    // an earlier handler releasing a detached MenuBarItem cannot invoke a destroyed callback.
+    auto const weakThis = winrt::make_weak(static_cast<winrt::MenuBarItem>(*this));
+    m_gettingFocusRevoker = winrt::FocusManager::GettingFocus(
+        winrt::auto_revoke,
+        [weakThis](auto const& sender, auto const& args)
+        {
+            if (auto const strongThis = weakThis.get())
+            {
+                winrt::get_self<MenuBarItem>(strongThis)->OnGettingFocus(sender, args);
+            }
+        });
 }
 
 void MenuBarItem::OnVisualPropertyChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args)
