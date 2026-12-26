@@ -134,6 +134,10 @@ namespace DirectUI
             _In_ HSTRING value,
             _In_ xaml_controls::AutoSuggestionBoxTextChangeReason reason);
 
+        _Check_return_ HRESULT ClearSuggestionListSelection();
+
+        _Check_return_ HRESULT FocusTextBox();
+
         // private typedefs:
         typedef wf::ITypedEventHandler<wuv::InputPane*, wuv::InputPaneVisibilityEventArgs*> InputPaneVisibilityEventHandler;
 
