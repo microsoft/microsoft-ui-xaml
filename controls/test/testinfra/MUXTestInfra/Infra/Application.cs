@@ -328,11 +328,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
             Log.Comment("Waiting for the close-app invoker to be found to signal that the app has launched successfully...");
 
+            var exceptionReportingCondition = UICondition.Create("@AutomationId='__UnhandledExceptionReportingTextBox'");
+
             for (int retries = 0; retries < 5; ++retries)
             {
-                UIObject obj;
-                coreWindow.Descendants.TryFind(UICondition.Create("@AutomationId='__CloseAppInvoker'"), out obj);
-                if (obj != null)
+                // The launch waiter returns the element that came with the window-opened event, while the app is still loading.
+                // That element can become unavailable although the window itself is fine, so always search under a new one.
+                if (UIObject.Root.Children.TryFind(_windowCondition, out UIObject currentWindow))
+                {
+                    coreWindow = currentWindow;
+                }
+
+                if (coreWindow.Descendants.TryFind(UICondition.Create("@AutomationId='__CloseAppInvoker'"), out _) &&
+                    coreWindow.Descendants.TryFind(exceptionReportingCondition, out _))
                 {
                     Log.Comment("Invoker found!");
                     break;
@@ -342,7 +350,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                 Thread.Sleep(500);
             }
 
-            var unhandledExceptionReportingTextBox = new Edit(coreWindow.Descendants.Find(UICondition.Create("@AutomationId='__UnhandledExceptionReportingTextBox'")));
+            var unhandledExceptionReportingTextBox = new Edit(coreWindow.Descendants.Find(exceptionReportingCondition));
             var valueChangedSource = new PropertyChangedEventSource(unhandledExceptionReportingTextBox, Scope.Element, UIProperty.Get("Value.Value"));
             valueChangedSource.Start(new TestAppCrashDetector());
 
