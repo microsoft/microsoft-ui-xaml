@@ -556,10 +556,9 @@ namespace Microsoft.UI.Xaml.Documents
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass Glyphs
+    unsealed runtimeclass Glyphs
         : Microsoft.UI.Xaml.FrameworkElement
     {
-        Glyphs();
         String UnicodeString;
         String Indices;
         Windows.Foundation.Uri FontUri;
@@ -580,6 +579,12 @@ namespace Microsoft.UI.Xaml.Documents
         static Microsoft.UI.Xaml.DependencyProperty FillProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty IsColorFontEnabledProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty ColorFontPaletteIndexProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Documents.IGlyphsFactory2")]
+        {
+            [method_name("CreateInstance")] Glyphs();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
