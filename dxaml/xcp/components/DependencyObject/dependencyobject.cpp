@@ -448,6 +448,10 @@ xstring_ptr CDependencyObject::GetUIPathForTracing(bool followDOParentChain)
         if (followDOParentChain)
         {
             CDependencyObject* pParent = pCurrent->GetParent();
+            if (pParent == nullptr)
+            {
+                break;
+            }
             pCurrent = pParent->GetNamedSelfOrParent<CFrameworkElement>();
         }
         else
