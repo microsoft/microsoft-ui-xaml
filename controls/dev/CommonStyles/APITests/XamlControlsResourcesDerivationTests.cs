@@ -1,6 +1,7 @@
 ﻿// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using MUXControlsTestApp.Utilities;
 
@@ -21,12 +22,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             RunOnUIThread.Execute(() =>
             {
-                var resources = new DerivedXamlControlsResources
-                {
-                    UseCompactResources = true
-                };
+                var resources = new DerivedXamlControlsResources();
+                Verify.IsNotNull(resources["TreeViewItemMinHeight"]);
+                resources["DerivedResourcesTestKey"] = "derived";
 
-                Verify.IsTrue(resources.UseCompactResources);
+                var element = new Border();
+                element.Resources.MergedDictionaries.Add(resources);
+                Verify.AreEqual("derived", element.Resources["DerivedResourcesTestKey"]);
+                Verify.IsNotNull(element.Resources["TreeViewItemMinHeight"]);
             });
         }
     }

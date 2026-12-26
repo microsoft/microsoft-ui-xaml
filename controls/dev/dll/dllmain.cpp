@@ -298,9 +298,10 @@ HRESULT WINAPI DllGetActivationFactory(_In_ HSTRING activatableClassId, _Out_ ::
     if (name == L"Microsoft.UI.Private.Controls.FrameworkPackageDetector"sv ||
         name == L"Microsoft.UI.Private.Controls.CBSPackageDetector"sv)
     {
-        winrt::hstring resources{L"Microsoft.UI.Xaml.Controls.XamlControlsResources"sv};
-        // It doesn't matter *what* we return so return a type that everyone uses.
-        return WINRT_GetActivationFactory(winrt::get_abi(resources), reinterpret_cast<void**>(factory));
+        // The marker only requires a sealed, default-activatable type. Do not
+        // delegate it to a composable factory whose ActivateInstance may fail.
+        winrt::hstring provider{L"Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsXamlMetaDataProvider"sv};
+        return WINRT_GetActivationFactory(winrt::get_abi(provider), reinterpret_cast<void**>(factory));
     }
 
     return WINRT_GetActivationFactory(activatableClassId, reinterpret_cast<void**>(factory));
