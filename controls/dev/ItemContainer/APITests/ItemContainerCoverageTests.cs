@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using MUXControlsTestApp.Utilities;
@@ -157,6 +158,167 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Content = null;
             });
             IdleSynchronizer.Wait();
+        }
+
+        // Scenario: an app takes the Child away from an ItemContainer that shows it and gives it back. Then it takes the Child away
+        //   between setting a new Template and the layout that applies it.
+        // Expected: setting the Child to null works. The panel keeps the parts of the template, and the new template shows no Child.
+        // A failure means: the app gets an exception from ItemContainer.Child, or the item still shows what the app took away.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the Child of a templated ItemContainer can be set to null, and come back.")]
+        public void VerifyChildCanBeSetToNull()
+        {
+            RunWithItemContainer((itemContainer, child) =>
+            {
+                Panel containerRoot = GetContainerRoot(itemContainer);
+                int childCount = containerRoot.Children.Count;
+
+                VerifyNoError(() => itemContainer.Child = null, "Setting the Child to null");
+                Verify.IsNull(VisualTreeHelper.GetParent(child), "The item does not show the child any more.");
+                Verify.AreEqual(childCount - 1, containerRoot.Children.Count, "The parts of the template stay in the panel.");
+
+                itemContainer.Child = child;
+                Verify.AreEqual(0, containerRoot.Children.IndexOf(child), "The child is back, below the parts of the template.");
+
+                itemContainer.Template = (ControlTemplate)XamlReader.Load(c_newTemplateXaml);
+                VerifyNoError(() => itemContainer.Child = null, "Setting the Child to null before the new template is applied");
+                if (TryApplyTemplate())
+                {
+                    Verify.AreEqual(1, GetContainerRoot(itemContainer).Children.Count, "The new template shows its own part only.");
+                }
+            });
+        }
+
+        // Scenario: a selected and focused ItemContainer gets another Template, while the test still holds the panel of the old one, as
+        //   an app does that has looked at it. Then the same Template is set again, the Child changes, and the default template comes back.
+        // Expected: each new template shows the Child below its own parts, and the item stays selected and focused. The same
+        //   template is not applied again.
+        // A failure means: the layout pass that applies the new template fails, which ends an app.
+        [TestMethod]
+        [TestProperty("Description", "Verifies an ItemContainer that gets another Template shows its Child in it, although the old template is still alive.")]
+        public void VerifyNewTemplateShowsChild()
+        {
+            RunWithItemContainer((itemContainer, child) =>
+            {
+                Panel defaultRoot = GetContainerRoot(itemContainer);
+                itemContainer.IsSelected = true;
+                Verify.IsTrue(itemContainer.Focus(FocusState.Programmatic), "The item takes the focus.");
+
+                var newTemplate = (ControlTemplate)XamlReader.Load(c_newTemplateXaml);
+                itemContainer.Template = newTemplate;
+                if (!TryApplyTemplate())
+                {
+                    return;
+                }
+
+                VerifyNewTemplateHasChild(itemContainer, child, defaultRoot);
+                Verify.IsTrue(itemContainer.IsSelected, "The item stays selected.");
+                Verify.AreSame(itemContainer, FocusManager.GetFocusedElement(itemContainer.XamlRoot), "The item keeps the focus.");
+
+                Log.Comment("Setting the same template again.");
+                Panel newRoot = GetContainerRoot(itemContainer);
+                itemContainer.Template = newTemplate;
+                Content.UpdateLayout();
+                Verify.AreSame(newRoot, GetContainerRoot(itemContainer), "The same template is not applied again.");
+                Verify.AreEqual(0, newRoot.Children.IndexOf(child), "The child stays in its panel.");
+
+                Log.Comment("Replacing the Child and going back to the default template.");
+                var nextChild = new TextBlock() { Text = "Next child" };
+                itemContainer.Child = nextChild;
+                itemContainer.ClearValue(Control.TemplateProperty);
+                if (TryApplyTemplate())
+                {
+                    VerifyNewTemplateHasChild(itemContainer, nextChild, newRoot);
+                }
+            });
+        }
+
+        // Scenario: an ItemContainer gets a Style with a template, while the test still holds the panel of the old one, and then
+        //   another Style with the same template.
+        // Expected: the template of the Style shows the Child. The second Style does not apply it again.
+        // A failure means: the layout pass that applies the new template fails, which ends an app that restyles its items.
+        [TestMethod]
+        [TestProperty("Description", "Verifies an ItemContainer that gets a Style with another template shows its Child in it, although the old template is still alive.")]
+        public void VerifyStyleWithNewTemplateShowsChild()
+        {
+            RunWithItemContainer((itemContainer, child) =>
+            {
+                Panel defaultRoot = GetContainerRoot(itemContainer);
+                var newTemplate = (ControlTemplate)XamlReader.Load(c_newTemplateXaml);
+
+                itemContainer.Style = CreateStyle();
+                if (!TryApplyTemplate())
+                {
+                    return;
+                }
+
+                VerifyNewTemplateHasChild(itemContainer, child, defaultRoot);
+
+                Panel newRoot = GetContainerRoot(itemContainer);
+                itemContainer.Style = CreateStyle();
+                Content.UpdateLayout();
+                Verify.AreSame(newRoot, GetContainerRoot(itemContainer), "The same template is not applied again.");
+                Verify.AreEqual(0, newRoot.Children.IndexOf(child), "The child stays in its panel.");
+
+                Style CreateStyle()
+                {
+                    var style = new Style(typeof(ItemContainer));
+                    style.Setters.Add(new Setter(Control.TemplateProperty, newTemplate));
+                    return style;
+                }
+            });
+        }
+
+        // Scenario: an ItemContainer gets a template without PART_ContainerRoot, and then one with it, while the test still holds the
+        //   panel of the default template.
+        // Expected: the Child comes back in the last template.
+        // A failure means: the layout pass that applies the last template fails, which ends an app.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the Child of an ItemContainer comes back after a template without PART_ContainerRoot.")]
+        public void VerifyChildComesBackAfterTemplateWithoutContainerRoot()
+        {
+            RunWithItemContainer((itemContainer, child) =>
+            {
+                Panel defaultRoot = GetContainerRoot(itemContainer);
+
+                itemContainer.Template = (ControlTemplate)XamlReader.Load(
+                    @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                        <Grid/>
+                      </ControlTemplate>");
+                if (!TryApplyTemplate())
+                {
+                    return;
+                }
+
+                itemContainer.Template = (ControlTemplate)XamlReader.Load(c_newTemplateXaml);
+                if (TryApplyTemplate())
+                {
+                    VerifyNewTemplateHasChild(itemContainer, child, defaultRoot);
+                }
+            });
+        }
+
+        // Scenario: an app sets another Template and then another Child, before the layout has applied the template. The test still
+        //   holds the panel of the old template.
+        // Expected: the new template shows the new Child, and the first one is gone.
+        // A failure means: the layout pass that applies the new template fails, which ends an app.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a new template shows the Child that an ItemContainer gets before the template is applied.")]
+        public void VerifyNewTemplateShowsChildSetBeforeLayout()
+        {
+            RunWithItemContainer((itemContainer, child) =>
+            {
+                Panel defaultRoot = GetContainerRoot(itemContainer);
+                var nextChild = new TextBlock() { Text = "Next child" };
+
+                itemContainer.Template = (ControlTemplate)XamlReader.Load(c_newTemplateXaml);
+                itemContainer.Child = nextChild;
+                if (TryApplyTemplate())
+                {
+                    VerifyNewTemplateHasChild(itemContainer, nextChild, defaultRoot);
+                    Verify.IsNull(VisualTreeHelper.GetParent(child), "The first child is gone.");
+                }
+            });
         }
 
         // Scenario: the SelectionItem provider of a templated ItemContainer is used through AddToSelection/RemoveFromSelection,
@@ -340,6 +502,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
             IdleSynchronizer.Wait();
         }
+
+        // Scenario: a selected ItemContainer in MultiSelectMode=Multiple gets a new template with a check box. Then the item is
+        //   deselected, and the check box is checked as by a click on it.
+        // Expected: the check box of the new template shows whether the item is selected, at any time.
+        // A failure means: the container still talks to the check box of the old template, and the one that people see is wrong.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the check box of a new template shows whether a Multiple-mode ItemContainer is selected.")]
+        public void VerifyCheckBoxOfNewTemplateShowsSelection()
+        {
+            CheckBox checkBox = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var itemContainer = new ItemContainer()
+                {
+                    IsSelected = true,
+                    MultiSelectMode = ItemContainerMultiSelectMode.Multiple
+                };
+                Content = itemContainer;
+                Content.UpdateLayout();
+
+                itemContainer.Template = (ControlTemplate)XamlReader.Load(
+                    @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                        <Grid x:Name='PART_ContainerRoot'>
+                          <CheckBox x:Name='PART_SelectionCheckbox'/>
+                        </Grid>
+                      </ControlTemplate>");
+                Content.UpdateLayout();
+
+                checkBox = (CheckBox)GetContainerRoot(itemContainer).Children[0];
+                Verify.IsTrue(checkBox.IsChecked == true, "The check box of the new template shows that the item is selected.");
+
+                itemContainer.IsSelected = false;
+                Verify.IsTrue(checkBox.IsChecked == false, "The check box shows that the item is not selected any more.");
+
+                checkBox.IsChecked = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(checkBox.IsChecked == false, "The check box does not show a selection that the item does not have.");
+
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
 #endif
 
 #if MUX_PRERELEASE
@@ -439,6 +648,75 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsNotNull(containerRoot, "The template root is a Panel.");
             Verify.AreEqual("PART_ContainerRoot", containerRoot.Name);
             return containerRoot;
+        }
+
+        // The Border stands for the parts of a template that lie above the Child, such as the one that shows the selection.
+        private const string c_newTemplateXaml =
+            @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                <Grid x:Name='PART_ContainerRoot'>
+                  <Border/>
+                </Grid>
+              </ControlTemplate>";
+
+        // Runs the test on the UI thread with an ItemContainer that shows its Child in the default template.
+        private void RunWithItemContainer(global::System.Action<ItemContainer, Border> test)
+        {
+            ItemContainer itemContainer = null;
+            Border child = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                child = new Border() { Width = 40, Height = 20 };
+                itemContainer = new ItemContainer() { Child = child };
+                Content = itemContainer;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                test(itemContainer, child);
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
+        // Applies the template that was just set. An error in a regular layout pass ends the app, so this one runs here, and an item
+        // that fails leaves the page.
+        private bool TryApplyTemplate()
+        {
+            bool isApplied = VerifyNoError(() => Content.UpdateLayout(), "The layout pass that applies the new template");
+            if (!isApplied)
+            {
+                Content = null;
+            }
+
+            return isApplied;
+        }
+
+        private static bool VerifyNoError(global::System.Action action, string actionName)
+        {
+            string error = null;
+            try
+            {
+                action();
+            }
+            catch (global::System.Exception e)
+            {
+                error = e.Message;
+            }
+
+            Verify.IsTrue(error == null, actionName + " should not fail: " + error);
+            return error == null;
+        }
+
+        private static void VerifyNewTemplateHasChild(ItemContainer itemContainer, FrameworkElement child, Panel oldRoot)
+        {
+            Panel newRoot = GetContainerRoot(itemContainer);
+            Verify.AreNotSame(oldRoot, newRoot, "The new template replaced the old one.");
+            Verify.AreEqual(-1, oldRoot.Children.IndexOf(child), "The old panel gave the child back.");
+            Verify.AreEqual(0, newRoot.Children.IndexOf(child), "The new template shows the child below its own parts.");
+            Verify.IsTrue(child.ActualWidth > 0, "The child has a size in the new template.");
         }
 
         private static string GetCurrentStateName(ItemContainer itemContainer, string groupName)
