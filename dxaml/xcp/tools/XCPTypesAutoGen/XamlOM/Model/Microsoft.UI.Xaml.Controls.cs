@@ -3788,6 +3788,7 @@ namespace Microsoft.UI.Xaml.Controls
         internal TextControlCuttingToClipboardEventArgs() { }
     }
 
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [NativeName("CRowDefinition")]
     [Guids(ClassGuid = "e74b21a7-8081-4f19-bade-3fb9abda1ce5")]
     [ClassFlags(HasTypeConverter = true)]
@@ -3832,9 +3833,29 @@ namespace Microsoft.UI.Xaml.Controls
             private set;
         }
 
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [NativeStorageType(ValueType.valueString)]
+        public Windows.Foundation.String SharedSizeGroup
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [DependencyPropertyModifier(Modifier.Private)]
+        [NativeMethod("CDefinitionBase", "Offset")]
+        [NativeStorageType(ValueType.valueFloat)]
+        [ReadOnly]
+        public Windows.Foundation.Double Offset
+        {
+            get;
+            private set;
+        }
+
         public RowDefinition() { }
     }
 
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [NativeName("CColumnDefinition")]
     [Guids(ClassGuid = "21210372-dbf3-4f19-91ba-ee08043b5de8")]
     [ClassFlags(HasTypeConverter = true)]
@@ -3879,9 +3900,29 @@ namespace Microsoft.UI.Xaml.Controls
             private set;
         }
 
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [NativeStorageType(ValueType.valueString)]
+        public Windows.Foundation.String SharedSizeGroup
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [DependencyPropertyModifier(Modifier.Private)]
+        [NativeMethod("CDefinitionBase", "Offset")]
+        [NativeStorageType(ValueType.valueFloat)]
+        [ReadOnly]
+        public Windows.Foundation.Double Offset
+        {
+            get;
+            private set;
+        }
+
         public ColumnDefinition() { }
     }
 
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [NativeName("CGrid")]
     [ClassFlags(AreMeasureAndArrangeSealed = true)]
     [Guids(ClassGuid = "e23a1571-80e7-4fb5-a754-3e513559137a")]
@@ -4016,6 +4057,25 @@ namespace Microsoft.UI.Xaml.Controls
         [RenderDirtyFlagClassName("CUIElement")]
         [RenderDirtyFlagMethodName("NWSetContentAndBoundsDirty")]
         public Windows.Foundation.Double ColumnSpacing
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [NativeStorageType(ValueType.valueBool)]
+        [RenderDirtyFlagClassName("CUIElement")]
+        [RenderDirtyFlagMethodName("NWSetContentDirty")]
+        public Windows.Foundation.Boolean ShowGridLines
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.UIElement))]
+        [NativeStorageType(ValueType.valueBool)]
+        public static Windows.Foundation.Boolean AttachedIsSharedSizeScope
         {
             get;
             set;

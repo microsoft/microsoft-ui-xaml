@@ -9,6 +9,10 @@
 #include <WUCBrushManager.h>
 #include "XamlCompositionBrush.h"
 #include <XamlLight.h>
+#include "Grid.h"
+#include "GridDefinitions.h"
+#include "definitioncollection.h"
+#include "Border.h"
 
 using namespace Microsoft::WRL;
 using namespace Microsoft::WRL::Wrappers;
@@ -583,10 +587,18 @@ VisualContentRenderer::EnsureSpriteVisual(
 
     if (IsRecycledVisual())
     {
-        spVisual = m_RecycledRenderData[m_idxNextReusable];
-        IFC_RETURN(spVisual.As(&spContentVisual));
+        ComPtr<WUComp::IVisual> recycledVisual = m_RecycledRenderData[m_idxNextReusable];
+        if (SUCCEEDED(recycledVisual.As(&spContentVisual)))
+        {
+            spVisual = recycledVisual;
+        }
+        else
+        {
+            UnparentVisual(recycledVisual.Get());
+        }
     }
-    else
+
+    if (!spContentVisual)
     {
         IFC_RETURN(pCompositor->CreateSpriteVisual(&spContentVisual));
         if (XamlProfilerTracing::IsProfilerEnabled())
@@ -634,10 +646,18 @@ void VisualContentRenderer::EnsureShapeVisual(
 
     if (IsRecycledVisual())
     {
-        visual = m_RecycledRenderData[m_idxNextReusable];
-        IFCFAILFAST(visual.As(&shapeVisual));
+        ComPtr<WUComp::IVisual> recycledVisual = m_RecycledRenderData[m_idxNextReusable];
+        if (SUCCEEDED(recycledVisual.As(&shapeVisual)))
+        {
+            visual = recycledVisual;
+        }
+        else
+        {
+            UnparentVisual(recycledVisual.Get());
+        }
     }
-    else
+
+    if (!shapeVisual)
     {
         // Create a ShapeVisual
         IFCFAILFAST(GetCompositor5()->CreateShapeVisual(&shapeVisual));
@@ -864,30 +884,13 @@ void VisualContentRenderer::TargetByLights(
 
 void VisualContentRenderer::CheckVisualTypeConsistency(_In_ WUComp::IVisual* newVisual) const
 {
-    if (m_pRenderDataList->size() == 0)
-    {
-        return;
-    }
-
-    ComPtr<WUComp::IVisual> visual = m_pRenderDataList->unsafe_get_item(0);
     ComPtr<WUComp::ISpriteVisual> spriteVisual;
     ComPtr<WUComp::IShapeVisual> shapeVisual;
-
-    if (SUCCEEDED(visual.As(&spriteVisual)))
-    {
-        ASSERTSUCCEEDED(newVisual->QueryInterface(IID_PPV_ARGS(spriteVisual.ReleaseAndGetAddressOf())));
-    }
-    else if (SUCCEEDED(visual.As(&shapeVisual)))
-    {
-        ASSERTSUCCEEDED(newVisual->QueryInterface(IID_PPV_ARGS(shapeVisual.ReleaseAndGetAddressOf())));
-    }
-    else
-    {
-        ASSERT(false);
-    }
+    ASSERT(SUCCEEDED(newVisual->QueryInterface(IID_PPV_ARGS(&spriteVisual)))
+        || SUCCEEDED(newVisual->QueryInterface(IID_PPV_ARGS(&shapeVisual))));
 }
 
-void VisualContentRenderer::UnparentVisual(_In_ WUComp::IVisual* visual)
+void VisualContentRenderer::UnparentVisual(_In_ WUComp::IVisual* visual) const
 {
     // Also untarget any lights that are targeting this visual
     auto& targetMap = m_dcompTreeHostNoRef->GetXamlLightTargetMap();
@@ -961,6 +964,139 @@ _Check_return_ HRESULT VisualContentRenderer::RenderShape(_In_ CShape *pShapeEle
 
     // Add ShapeVisual into the Visual tree
     IFC_RETURN(LinkVisual(pShapeElement->GetStroke(), pShapeElement->m_pFill, visual.Get()));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT VisualContentRenderer::GridPostChildrenRender(_In_ CGrid* pGrid)
+{
+    auto* rows = pGrid->GetEffectiveRowsNoRef();
+    auto* columns = pGrid->GetEffectiveColumnsNoRef();
+    const XUINT32 rowCount = rows ? rows->GetCount() : 0;
+    const XUINT32 colCount = columns ? columns->GetCount() : 0;
+
+    if (rowCount <= 1 && colCount <= 1)
+    {
+        return S_OK;
+    }
+
+    const float actualWidth = pGrid->GetActualWidth();
+    const float actualHeight = pGrid->GetActualHeight();
+    if (actualWidth <= 0.0f || actualHeight <= 0.0f)
+    {
+        return S_OK;
+    }
+
+    const XRECTF innerRect = CBorder::HelperGetInnerRect(pGrid, { actualWidth, actualHeight });
+    const float rowSpacing = pGrid->GetRowSpacing();
+    const float columnSpacing = pGrid->GetColumnSpacing();
+
+    ComPtr<WUComp::IVisual> visual;
+    ComPtr<WUComp::IShapeVisual> shapeVisual;
+    auto compositor5 = GetCompositor5();
+
+    if (IsRecycledVisual())
+    {
+        ComPtr<WUComp::IVisual> recycledVisual = m_RecycledRenderData[m_idxNextReusable];
+        if (SUCCEEDED(recycledVisual.As(&shapeVisual)))
+        {
+            visual = recycledVisual;
+        }
+        else
+        {
+            UnparentVisual(recycledVisual.Get());
+        }
+    }
+
+    if (!shapeVisual)
+    {
+        IFC_RETURN(compositor5->CreateShapeVisual(&shapeVisual));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::ShapeVisual);
+        }
+        IFC_RETURN(shapeVisual.As(&visual));
+    }
+
+    const XRECTF elementBounds = { 0.0f, 0.0f, actualWidth, actualHeight };
+    IFC_RETURN(PopulateVisual(elementBounds, visual.Get()));
+
+    // Grid lines are visual debugging aids only and must never intercept hit testing.
+    ComPtr<WUComp::IVisual3> visual3;
+    VERIFYHR(visual.As(&visual3));
+    IFC_RETURN(visual3->put_IsHitTestVisible(FALSE));
+
+    auto* compositor = m_dcompTreeHostNoRef->GetCompositor();
+    ComPtr<WUComp::ICompositionColorBrush> oddColorBrush;
+    ComPtr<WUComp::ICompositionColorBrush> evenColorBrush;
+    IFC_RETURN(compositor->CreateColorBrush(&oddColorBrush));
+    IFC_RETURN(oddColorBrush->put_Color(ColorUtils::GetWUColor(0xFF0000FF)));
+    IFC_RETURN(compositor->CreateColorBrush(&evenColorBrush));
+    IFC_RETURN(evenColorBrush->put_Color(ColorUtils::GetWUColor(0xFFFFFF00)));
+
+    ComPtr<WUComp::ICompositionBrush> oddBrush;
+    ComPtr<WUComp::ICompositionBrush> evenBrush;
+    IFC_RETURN(oddColorBrush.As(&oddBrush));
+    IFC_RETURN(evenColorBrush.As(&evenBrush));
+
+    ComPtr<wfc::IVector<WUComp::CompositionShape*>> shapeCollection;
+    IFC_RETURN(shapeVisual->get_Shapes(&shapeCollection));
+    IFC_RETURN(shapeCollection->Clear());
+
+    constexpr float c_dashLength = 4.0f;
+    constexpr float c_strokeThickness = 1.0f;
+
+    auto addGridLine = [&](float startX, float startY, float endX, float endY) -> HRESULT
+    {
+        ComPtr<WUComp::ICompositionLineGeometry> lineGeo;
+        IFC_RETURN(compositor5->CreateLineGeometry(&lineGeo));
+        IFC_RETURN(lineGeo->put_Start({ startX, startY }));
+        IFC_RETURN(lineGeo->put_End({ endX, endY }));
+
+        ComPtr<WUComp::ICompositionGeometry> compGeo;
+        IFC_RETURN(lineGeo.As(&compGeo));
+
+        auto addDashSprite = [&](WUComp::ICompositionBrush* brush, float dashOffset) -> HRESULT
+        {
+            ComPtr<WUComp::ICompositionSpriteShape> sprite;
+            IFC_RETURN(compositor5->CreateSpriteShape(&sprite));
+            IFC_RETURN(sprite->put_Geometry(compGeo.Get()));
+            IFC_RETURN(sprite->put_StrokeBrush(brush));
+            IFC_RETURN(sprite->put_StrokeThickness(c_strokeThickness));
+            IFC_RETURN(sprite->put_StrokeDashCap(WUComp::CompositionStrokeCap_Flat));
+            IFC_RETURN(sprite->put_StrokeDashOffset(dashOffset));
+
+            ComPtr<wfc::IVector<float>> dashArray;
+            IFC_RETURN(sprite->get_StrokeDashArray(&dashArray));
+            IFC_RETURN(dashArray->Append(c_dashLength));
+            IFC_RETURN(dashArray->Append(c_dashLength));
+
+            ComPtr<WUComp::ICompositionShape> compShape;
+            IFC_RETURN(sprite.As(&compShape));
+            IFC_RETURN(shapeCollection->Append(compShape.Get()));
+            return S_OK;
+        };
+
+        IFC_RETURN(addDashSprite(oddBrush.Get(), 0.0f));
+        IFC_RETURN(addDashSprite(evenBrush.Get(), c_dashLength));
+        return S_OK;
+    };
+
+    for (XUINT32 i = 1; i < colCount; ++i)
+    {
+        auto* col = static_cast<CDefinitionBase*>(columns->GetItemImpl(i));
+        const float x = col->GetFinalOffset() - columnSpacing * 0.5f;
+        IFC_RETURN(addGridLine(x, innerRect.Y, x, innerRect.Y + innerRect.Height));
+    }
+
+    for (XUINT32 i = 1; i < rowCount; ++i)
+    {
+        auto* row = static_cast<CDefinitionBase*>(rows->GetItemImpl(i));
+        const float y = row->GetFinalOffset() - rowSpacing * 0.5f;
+        IFC_RETURN(addGridLine(innerRect.X, y, innerRect.X + innerRect.Width, y));
+    }
+
+    IFC_RETURN(LinkVisual(nullptr, nullptr, visual.Get()));
 
     return S_OK;
 }

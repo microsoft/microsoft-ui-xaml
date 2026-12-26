@@ -1470,4 +1470,605 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
     }
 
+    void GridIntegrationTests::VerifyShowGridLinesPropertyAndResources()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ grid = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto defaultGrid = ref new xaml_controls::Grid();
+            VERIFY_IS_FALSE(defaultGrid->ShowGridLines);
+            defaultGrid->ShowGridLines = true;
+            VERIFY_IS_TRUE(defaultGrid->ShowGridLines);
+            defaultGrid->ShowGridLines = false;
+            VERIFY_IS_FALSE(defaultGrid->ShowGridLines);
+
+            auto root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <StackPanel.Resources>"
+                L"    <x:Boolean x:Key='GridLinesTrue'>True</x:Boolean>"
+                L"    <x:Boolean x:Key='GridLinesFalse'>False</x:Boolean>"
+                L"  </StackPanel.Resources>"
+                L"  <Grid x:Name='GStaticTrue' ShowGridLines='{StaticResource GridLinesTrue}' Width='200' Height='100'>"
+                L"    <Grid.ColumnDefinitions><ColumnDefinition Width='100'/><ColumnDefinition Width='100'/></Grid.ColumnDefinitions>"
+                L"    <Grid.RowDefinitions><RowDefinition Height='50'/><RowDefinition Height='50'/></Grid.RowDefinitions>"
+                L"  </Grid>"
+                L"  <Grid x:Name='GThemeTrue' ShowGridLines='{ThemeResource GridLinesTrue}' Width='200' Height='100' CornerRadius='8' ColumnSpacing='8' RowSpacing='6'>"
+                L"    <Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='*'/></Grid.ColumnDefinitions>"
+                L"    <Grid.RowDefinitions><RowDefinition Height='*'/><RowDefinition Height='*'/></Grid.RowDefinitions>"
+                L"  </Grid>"
+                L"  <Grid x:Name='GStaticFalse' ShowGridLines='{StaticResource GridLinesFalse}' Width='200' Height='100'/>"
+                L"</StackPanel>"));
+
+            auto gStaticTrue = safe_cast<xaml_controls::Grid^>(root->FindName(L"GStaticTrue"));
+            auto gThemeTrue = safe_cast<xaml_controls::Grid^>(root->FindName(L"GThemeTrue"));
+            auto gStaticFalse = safe_cast<xaml_controls::Grid^>(root->FindName(L"GStaticFalse"));
+
+            VERIFY_IS_TRUE(gStaticTrue->ShowGridLines);
+            VERIFY_IS_TRUE(gThemeTrue->ShowGridLines);
+            VERIFY_IS_FALSE(gStaticFalse->ShowGridLines);
+
+            grid = gThemeTrue;
+            TestServices::WindowHelper->WindowContent = root;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Runtime toggling must not crash or alter Grid dimensions.
+        RunOnUIThread([&]()
+        {
+            const double widthBefore = grid->ActualWidth;
+            const double heightBefore = grid->ActualHeight;
+
+            grid->ShowGridLines = false;
+            grid->UpdateLayout();
+            VERIFY_ARE_EQUAL(widthBefore, grid->ActualWidth);
+            VERIFY_ARE_EQUAL(heightBefore, grid->ActualHeight);
+
+            grid->ShowGridLines = true;
+            grid->UpdateLayout();
+            VERIFY_ARE_EQUAL(widthBefore, grid->ActualWidth);
+            VERIFY_ARE_EQUAL(heightBefore, grid->ActualHeight);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void GridIntegrationTests::VerifyDefinitionOffset()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ grid = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto detachedCol = ref new xaml_controls::ColumnDefinition();
+            auto detachedRow = ref new xaml_controls::RowDefinition();
+            VERIFY_ARE_EQUAL(0.0, detachedCol->Offset);
+            VERIFY_ARE_EQUAL(0.0, detachedRow->Offset);
+
+            grid = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='300' Height='180'>"
+                L"  <Grid.ColumnDefinitions>"
+                L"    <ColumnDefinition Width='60'/>"
+                L"    <ColumnDefinition Width='90'/>"
+                L"    <ColumnDefinition Width='*'/>"
+                L"  </Grid.ColumnDefinitions>"
+                L"  <Grid.RowDefinitions>"
+                L"    <RowDefinition Height='40'/>"
+                L"    <RowDefinition Height='*'/>"
+                L"    <RowDefinition Height='50'/>"
+                L"  </Grid.RowDefinitions>"
+                L"</Grid>"));
+
+            TestServices::WindowHelper->WindowContent = grid;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0.0, grid->ColumnDefinitions->GetAt(0)->Offset);
+            VERIFY_ARE_EQUAL(60.0, grid->ColumnDefinitions->GetAt(1)->Offset);
+            VERIFY_ARE_EQUAL(150.0, grid->ColumnDefinitions->GetAt(2)->Offset);
+
+            VERIFY_ARE_EQUAL(0.0, grid->RowDefinitions->GetAt(0)->Offset);
+            VERIFY_ARE_EQUAL(40.0, grid->RowDefinitions->GetAt(1)->Offset);
+            VERIFY_ARE_EQUAL(130.0, grid->RowDefinitions->GetAt(2)->Offset);
+
+            // Change column 0 width and verify offsets update.
+            grid->ColumnDefinitions->GetAt(0)->Width = xaml::GridLengthHelper::FromPixels(100);
+            grid->UpdateLayout();
+
+            VERIFY_ARE_EQUAL(0.0, grid->ColumnDefinitions->GetAt(0)->Offset);
+            VERIFY_ARE_EQUAL(100.0, grid->ColumnDefinitions->GetAt(1)->Offset);
+            VERIFY_ARE_EQUAL(190.0, grid->ColumnDefinitions->GetAt(2)->Offset);
+
+            // Verify Offset includes BorderThickness, Padding, and ColumnSpacing/RowSpacing (Grid-relative cell start).
+            auto spacedGrid = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"      Width='300' Height='200' ColumnSpacing='10' RowSpacing='8'"
+                L"      BorderThickness='2,3,2,3' Padding='4,5,4,5'>"
+                L"  <Grid.ColumnDefinitions>"
+                L"    <ColumnDefinition Width='60'/>"
+                L"    <ColumnDefinition Width='60'/>"
+                L"  </Grid.ColumnDefinitions>"
+                L"  <Grid.RowDefinitions>"
+                L"    <RowDefinition Height='40'/>"
+                L"    <RowDefinition Height='50'/>"
+                L"  </Grid.RowDefinitions>"
+                L"</Grid>"));
+            TestServices::WindowHelper->WindowContent = spacedGrid;
+            spacedGrid->UpdateLayout();
+
+            // Left inset = BorderThickness.Left(2) + Padding.Left(4) = 6; col 1 = 6 + 60 + 10 = 76.
+            VERIFY_ARE_EQUAL(6.0, spacedGrid->ColumnDefinitions->GetAt(0)->Offset);
+            VERIFY_ARE_EQUAL(76.0, spacedGrid->ColumnDefinitions->GetAt(1)->Offset);
+            // Top inset = BorderThickness.Top(3) + Padding.Top(5) = 8; row 1 = 8 + 40 + 8 = 56.
+            VERIFY_ARE_EQUAL(8.0, spacedGrid->RowDefinitions->GetAt(0)->Offset);
+            VERIFY_ARE_EQUAL(56.0, spacedGrid->RowDefinitions->GetAt(1)->Offset);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void GridIntegrationTests::VerifySharedSizeGroupValidation()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            auto col = ref new xaml_controls::ColumnDefinition();
+            auto row = ref new xaml_controls::RowDefinition();
+
+            VERIFY_IS_TRUE(col->SharedSizeGroup == nullptr || col->SharedSizeGroup->IsEmpty());
+            VERIFY_IS_TRUE(row->SharedSizeGroup == nullptr || row->SharedSizeGroup->IsEmpty());
+
+            // Valid names (letters, digits after first char, underscore) and clearing with empty string.
+            col->SharedSizeGroup = L"GroupA";
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"GroupA"), col->SharedSizeGroup);
+            col->SharedSizeGroup = L"_group_123";
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"_group_123"), col->SharedSizeGroup);
+            col->SharedSizeGroup = L"";
+            VERIFY_IS_TRUE(col->SharedSizeGroup == nullptr || col->SharedSizeGroup->IsEmpty());
+
+            row->SharedSizeGroup = L"Row_1";
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Row_1"), row->SharedSizeGroup);
+
+            // Invalid names must throw InvalidArgumentException.
+            VERIFY_THROWS_WINRT(col->SharedSizeGroup = L"1Invalid", Platform::InvalidArgumentException^);
+            VERIFY_THROWS_WINRT(col->SharedSizeGroup = L"Has Space", Platform::InvalidArgumentException^);
+            VERIFY_THROWS_WINRT(col->SharedSizeGroup = L"Has-Dash", Platform::InvalidArgumentException^);
+            VERIFY_THROWS_WINRT(row->SharedSizeGroup = L"9Row", Platform::InvalidArgumentException^);
+            VERIFY_THROWS_WINRT(row->SharedSizeGroup = L"Row.Dot", Platform::InvalidArgumentException^);
+
+            // Invalid name in XAML markup must also fail.
+            VERIFY_THROWS_WINRT((xaml_markup::XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>"
+                L"  <Grid.ColumnDefinitions><ColumnDefinition SharedSizeGroup='1Bad'/></Grid.ColumnDefinitions>"
+                L"</Grid>")), Platform::Exception^);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void GridIntegrationTests::VerifySharedSizeGroupAcrossGridsInScope()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::StackPanel^ scopePanel = nullptr;
+        xaml_controls::Grid^ grid1 = nullptr;
+        xaml_controls::Grid^ grid2 = nullptr;
+        xaml_controls::Border^ wideChild = nullptr;
+        xaml_controls::Border^ narrowChild = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            scopePanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"            xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                L"            Grid.IsSharedSizeScope='True'>"
+                L"  <Grid x:Name='Grid1'>"
+                L"    <Grid.ColumnDefinitions>"
+                L"      <ColumnDefinition Width='Auto' SharedSizeGroup='LabelCol'/>"
+                L"      <ColumnDefinition Width='*'/>"
+                L"    </Grid.ColumnDefinitions>"
+                L"    <Grid.RowDefinitions>"
+                L"      <RowDefinition Height='Auto' SharedSizeGroup='SharedRow'/>"
+                L"    </Grid.RowDefinitions>"
+                L"    <Border x:Name='WideChild' Width='180' Height='60' Background='Red'/>"
+                L"  </Grid>"
+                L"  <Grid x:Name='Grid2'>"
+                L"    <Grid.ColumnDefinitions>"
+                L"      <ColumnDefinition Width='Auto' SharedSizeGroup='LabelCol'/>"
+                L"      <ColumnDefinition Width='*'/>"
+                L"    </Grid.ColumnDefinitions>"
+                L"    <Grid.RowDefinitions>"
+                L"      <RowDefinition Height='Auto' SharedSizeGroup='SharedRow'/>"
+                L"    </Grid.RowDefinitions>"
+                L"    <Border x:Name='NarrowChild' Width='60' Height='30' Background='Blue'/>"
+                L"  </Grid>"
+                L"</StackPanel>"));
+
+            VERIFY_IS_TRUE(xaml_controls::Grid::GetIsSharedSizeScope(scopePanel));
+
+            grid1 = safe_cast<xaml_controls::Grid^>(scopePanel->FindName(L"Grid1"));
+            grid2 = safe_cast<xaml_controls::Grid^>(scopePanel->FindName(L"Grid2"));
+            wideChild = safe_cast<xaml_controls::Border^>(scopePanel->FindName(L"WideChild"));
+            narrowChild = safe_cast<xaml_controls::Border^>(scopePanel->FindName(L"NarrowChild"));
+
+            TestServices::WindowHelper->WindowContent = scopePanel;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // Both grids share column width 180 and row height 60.
+            VERIFY_ARE_EQUAL(180.0, grid1->ColumnDefinitions->GetAt(0)->ActualWidth);
+            VERIFY_ARE_EQUAL(180.0, grid2->ColumnDefinitions->GetAt(0)->ActualWidth);
+            VERIFY_ARE_EQUAL(60.0, grid1->RowDefinitions->GetAt(0)->ActualHeight);
+            VERIFY_ARE_EQUAL(60.0, grid2->RowDefinitions->GetAt(0)->ActualHeight);
+
+            // Shrink long-pole child from 180 -> 90; both grids should shrink to 90.
+            wideChild->Width = 90.0;
+            scopePanel->UpdateLayout();
+            VERIFY_ARE_EQUAL(90.0, grid1->ColumnDefinitions->GetAt(0)->ActualWidth);
+            VERIFY_ARE_EQUAL(90.0, grid2->ColumnDefinitions->GetAt(0)->ActualWidth);
+
+            // Grow Grid2 child to 220; both grids should grow to 220.
+            narrowChild->Width = 220.0;
+            scopePanel->UpdateLayout();
+            VERIFY_ARE_EQUAL(220.0, grid1->ColumnDefinitions->GetAt(0)->ActualWidth);
+            VERIFY_ARE_EQUAL(220.0, grid2->ColumnDefinitions->GetAt(0)->ActualWidth);
+
+            // Disable IsSharedSizeScope; grids must revert to independent sizes.
+            xaml_controls::Grid::SetIsSharedSizeScope(scopePanel, false);
+            scopePanel->UpdateLayout();
+            VERIFY_ARE_EQUAL(90.0, grid1->ColumnDefinitions->GetAt(0)->ActualWidth);
+            VERIFY_ARE_EQUAL(220.0, grid2->ColumnDefinitions->GetAt(0)->ActualWidth);
+
+            // Re-enable IsSharedSizeScope; grids must re-align to 220.
+            xaml_controls::Grid::SetIsSharedSizeScope(scopePanel, true);
+            scopePanel->UpdateLayout();
+            VERIFY_ARE_EQUAL(220.0, grid1->ColumnDefinitions->GetAt(0)->ActualWidth);
+            VERIFY_ARE_EQUAL(220.0, grid2->ColumnDefinitions->GetAt(0)->ActualWidth);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void GridIntegrationTests::VerifySharedSizeGroupStarAndPixelRules()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::StackPanel^ outerScope = nullptr;
+        xaml_controls::Grid^ pixelGrid = nullptr;
+        xaml_controls::Grid^ starGrid = nullptr;
+        xaml_controls::Grid^ innerGrid = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            outerScope = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"            xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                L"            Grid.IsSharedSizeScope='True' Width='400'>"
+                L"  <Grid x:Name='PixelGrid'>"
+                L"    <Grid.ColumnDefinitions>"
+                L"      <ColumnDefinition Width='150' SharedSizeGroup='Mix'/>"
+                L"      <ColumnDefinition Width='*'/>"
+                L"    </Grid.ColumnDefinitions>"
+                L"    <Border Width='40' Height='20'/>"
+                L"  </Grid>"
+                L"  <Grid x:Name='StarGrid'>"
+                L"    <Grid.ColumnDefinitions>"
+                L"      <ColumnDefinition Width='*' SharedSizeGroup='Mix'/>"
+                L"      <ColumnDefinition Width='*'/>"
+                L"    </Grid.ColumnDefinitions>"
+                L"    <Border Width='50' Height='20'/>"
+                L"  </Grid>"
+                L"  <Border Grid.IsSharedSizeScope='True'>"
+                L"    <Grid x:Name='InnerGrid'>"
+                L"      <Grid.ColumnDefinitions>"
+                L"        <ColumnDefinition Width='Auto' SharedSizeGroup='Mix'/>"
+                L"      </Grid.ColumnDefinitions>"
+                L"      <Border Width='70' Height='20'/>"
+                L"    </Grid>"
+                L"  </Border>"
+                L"</StackPanel>"));
+
+            pixelGrid = safe_cast<xaml_controls::Grid^>(outerScope->FindName(L"PixelGrid"));
+            starGrid = safe_cast<xaml_controls::Grid^>(outerScope->FindName(L"StarGrid"));
+            innerGrid = safe_cast<xaml_controls::Grid^>(outerScope->FindName(L"InnerGrid"));
+
+            TestServices::WindowHelper->WindowContent = outerScope;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // Pixel(150) wins over Star (which is treated as Auto in shared groups), and Star does not expand to 200.
+            VERIFY_ARE_EQUAL(150.0, pixelGrid->ColumnDefinitions->GetAt(0)->ActualWidth);
+            VERIFY_ARE_EQUAL(150.0, starGrid->ColumnDefinitions->GetAt(0)->ActualWidth);
+
+            // Inner scope is isolated from outer scope despite using the same SharedSizeGroup name.
+            VERIFY_ARE_EQUAL(70.0, innerGrid->ColumnDefinitions->GetAt(0)->ActualWidth);
+
+            // Removing PixelGrid from tree causes StarGrid's shared column (treated as Auto) to shrink to its content (50).
+            outerScope->Children->RemoveAt(0);
+            outerScope->UpdateLayout();
+            VERIFY_ARE_EQUAL(50.0, starGrid->ColumnDefinitions->GetAt(0)->ActualWidth);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void GridIntegrationTests::VerifySharedSizeGroupInItemsControlDataTemplate()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ItemsControl^ itemsControl = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            itemsControl = safe_cast<xaml_controls::ItemsControl^>(xaml_markup::XamlReader::Load(
+                L"<ItemsControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"              xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                L"              Grid.IsSharedSizeScope='True' Width='400'>"
+                L"  <ItemsControl.ItemTemplate>"
+                L"    <DataTemplate>"
+                L"      <Grid>"
+                L"        <Grid.ColumnDefinitions>"
+                L"          <ColumnDefinition Width='Auto' SharedSizeGroup='KeyCol'/>"
+                L"          <ColumnDefinition Width='*'/>"
+                L"        </Grid.ColumnDefinitions>"
+                L"        <Border Width='{Binding}' Height='24' Background='CornflowerBlue'/>"
+                L"        <Border Grid.Column='1' Height='24' Background='LightGray'/>"
+                L"      </Grid>"
+                L"    </DataTemplate>"
+                L"  </ItemsControl.ItemTemplate>"
+                L"</ItemsControl>"));
+
+            auto items = ref new Platform::Collections::Vector<double>();
+            items->Append(40.0);
+            items->Append(160.0);
+            items->Append(90.0);
+            itemsControl->ItemsSource = items;
+
+            TestServices::WindowHelper->WindowContent = itemsControl;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            for (unsigned int i = 0; i < 3; ++i)
+            {
+                auto container = safe_cast<xaml_controls::ContentPresenter^>(itemsControl->ContainerFromIndex(i));
+                VERIFY_IS_NOT_NULL(container);
+                auto itemGrid = safe_cast<xaml_controls::Grid^>(xaml_media::VisualTreeHelper::GetChild(container, 0));
+                VERIFY_IS_NOT_NULL(itemGrid);
+                VERIFY_ARE_EQUAL(160.0, itemGrid->ColumnDefinitions->GetAt(0)->ActualWidth);
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void GridIntegrationTests::VerifySharedSizeGroupClearAndOffTreeRemoval()
+    {
+        TestCleanupWrapper cleanup;
+
+        // 1. Clearing ColumnDefinitions while retaining the cleared definition must detach it from the shared group.
+        RunOnUIThread([&]()
+        {
+            auto scope = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"            xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                L"            Grid.IsSharedSizeScope='True'>"
+                L"  <Grid x:Name='G1'>"
+                L"    <Grid.ColumnDefinitions><ColumnDefinition Width='Auto' SharedSizeGroup='ClearGrp'/></Grid.ColumnDefinitions>"
+                L"    <Border Width='200' Height='20'/>"
+                L"  </Grid>"
+                L"  <Grid x:Name='G2'>"
+                L"    <Grid.ColumnDefinitions><ColumnDefinition Width='Auto' SharedSizeGroup='ClearGrp'/></Grid.ColumnDefinitions>"
+                L"    <Border Width='60' Height='20'/>"
+                L"  </Grid>"
+                L"</StackPanel>"));
+
+            auto g1 = safe_cast<xaml_controls::Grid^>(scope->FindName(L"G1"));
+            auto g2 = safe_cast<xaml_controls::Grid^>(scope->FindName(L"G2"));
+            TestServices::WindowHelper->WindowContent = scope;
+            scope->UpdateLayout();
+
+            VERIFY_ARE_EQUAL(200.0, g2->ColumnDefinitions->GetAt(0)->ActualWidth);
+
+            // Retain the cleared ColumnDefinition in a local variable.
+            auto retainedDef = g1->ColumnDefinitions->GetAt(0);
+            g1->ColumnDefinitions->Clear();
+            scope->UpdateLayout();
+
+            VERIFY_ARE_EQUAL(60.0, g2->ColumnDefinitions->GetAt(0)->ActualWidth);
+            VERIFY_IS_NOT_NULL(retainedDef);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // 2. Removing a wider Grid from an off-tree scope before attaching must not keep constraining the remaining Grid.
+        RunOnUIThread([&]()
+        {
+            auto offTreeScope = ref new xaml_controls::StackPanel();
+            xaml_controls::Grid::SetIsSharedSizeScope(offTreeScope, true);
+
+            auto wideGrid = ref new xaml_controls::Grid();
+            auto wideCol = ref new xaml_controls::ColumnDefinition();
+            wideCol->Width = xaml::GridLengthHelper::FromPixels(220);
+            wideCol->SharedSizeGroup = L"OffTreeGrp";
+            wideGrid->ColumnDefinitions->Append(wideCol);
+
+            auto narrowGrid = ref new xaml_controls::Grid();
+            auto narrowCol = ref new xaml_controls::ColumnDefinition();
+            narrowCol->Width = xaml::GridLengthHelper::Auto;
+            narrowCol->SharedSizeGroup = L"OffTreeGrp";
+            narrowGrid->ColumnDefinitions->Append(narrowCol);
+            auto narrowChild = ref new xaml_controls::Border();
+            narrowChild->Width = 50.0;
+            narrowChild->Height = 20.0;
+            narrowGrid->Children->Append(narrowChild);
+
+            offTreeScope->Children->Append(wideGrid);
+            offTreeScope->Children->Append(narrowGrid);
+
+            // Remove wideGrid while offTreeScope is still off-tree (retaining wideGrid).
+            offTreeScope->Children->RemoveAt(0);
+
+            TestServices::WindowHelper->WindowContent = offTreeScope;
+            offTreeScope->UpdateLayout();
+
+            VERIFY_ARE_EQUAL(50.0, narrowCol->ActualWidth);
+            VERIFY_IS_NOT_NULL(wideGrid);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void GridIntegrationTests::VerifySharedSizeGroupSpanAndStarParity()
+    {
+        TestCleanupWrapper cleanup;
+
+        // 1. Spanning child over shared Auto columns must settle without oscillation.
+        RunOnUIThread([&]()
+        {
+            auto scope = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"            xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                L"            Grid.IsSharedSizeScope='True' Width='400'>"
+                L"  <Grid x:Name='G1'>"
+                L"    <Grid.ColumnDefinitions>"
+                L"      <ColumnDefinition Width='Auto' SharedSizeGroup='C0'/>"
+                L"      <ColumnDefinition Width='Auto' SharedSizeGroup='C1'/>"
+                L"    </Grid.ColumnDefinitions>"
+                L"    <Border Grid.Column='0' Width='120' Height='20'/>"
+                L"    <Border Grid.Column='1' Width='40' Height='20'/>"
+                L"  </Grid>"
+                L"  <Grid x:Name='G2'>"
+                L"    <Grid.ColumnDefinitions>"
+                L"      <ColumnDefinition Width='Auto' SharedSizeGroup='C0'/>"
+                L"      <ColumnDefinition Width='Auto' SharedSizeGroup='C1'/>"
+                L"    </Grid.ColumnDefinitions>"
+                L"    <Border Grid.Column='0' Width='40' Height='20'/>"
+                L"    <Border Grid.Column='1' Width='20' Height='20'/>"
+                L"    <Border Grid.Column='0' Grid.ColumnSpan='2' Width='150' Height='20'/>"
+                L"  </Grid>"
+                L"</StackPanel>"));
+
+            auto g1 = safe_cast<xaml_controls::Grid^>(scope->FindName(L"G1"));
+            auto g2 = safe_cast<xaml_controls::Grid^>(scope->FindName(L"G2"));
+            TestServices::WindowHelper->WindowContent = scope;
+            scope->UpdateLayout();
+
+            VERIFY_ARE_EQUAL(g1->ColumnDefinitions->GetAt(0)->ActualWidth, g2->ColumnDefinitions->GetAt(0)->ActualWidth);
+            VERIFY_ARE_EQUAL(g1->ColumnDefinitions->GetAt(1)->ActualWidth, g2->ColumnDefinitions->GetAt(1)->ActualWidth);
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(g2->ColumnDefinitions->GetAt(0)->ActualWidth + g2->ColumnDefinitions->GetAt(1)->ActualWidth, 150.0);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // 2. Shared Star column must behave identically to shared Auto column during span distribution (20 / 180).
+        RunOnUIThread([&]()
+        {
+            auto scope = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"            xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                L"            Grid.IsSharedSizeScope='True' Width='400'>"
+                L"  <Grid x:Name='AutoGrid'>"
+                L"    <Grid.ColumnDefinitions>"
+                L"      <ColumnDefinition Width='Auto' SharedSizeGroup='AutoSpanGrp'/>"
+                L"      <ColumnDefinition Width='100'/>"
+                L"    </Grid.ColumnDefinitions>"
+                L"    <Border Grid.Column='0' Width='20' Height='20'/>"
+                L"    <Border Grid.Column='0' Grid.ColumnSpan='2' Width='200' Height='20'/>"
+                L"  </Grid>"
+                L"  <Grid x:Name='StarGrid'>"
+                L"    <Grid.ColumnDefinitions>"
+                L"      <ColumnDefinition Width='*' SharedSizeGroup='StarSpanGrp'/>"
+                L"      <ColumnDefinition Width='100'/>"
+                L"    </Grid.ColumnDefinitions>"
+                L"    <Border Grid.Column='0' Width='20' Height='20'/>"
+                L"    <Border Grid.Column='0' Grid.ColumnSpan='2' Width='200' Height='20'/>"
+                L"  </Grid>"
+                L"</StackPanel>"));
+
+            auto autoGrid = safe_cast<xaml_controls::Grid^>(scope->FindName(L"AutoGrid"));
+            auto starGrid = safe_cast<xaml_controls::Grid^>(scope->FindName(L"StarGrid"));
+            TestServices::WindowHelper->WindowContent = scope;
+            scope->UpdateLayout();
+
+            VERIFY_ARE_EQUAL(20.0, autoGrid->ColumnDefinitions->GetAt(0)->ActualWidth);
+            VERIFY_ARE_EQUAL(180.0, autoGrid->ColumnDefinitions->GetAt(1)->ActualWidth);
+            VERIFY_ARE_EQUAL(20.0, starGrid->ColumnDefinitions->GetAt(0)->ActualWidth);
+            VERIFY_ARE_EQUAL(180.0, starGrid->ColumnDefinitions->GetAt(1)->ActualWidth);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void GridIntegrationTests::VerifySharedSizeGroupOrderIndependence()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            auto makeAutoGrid = [](Platform::String^ grp)
+            {
+                auto g = ref new xaml_controls::Grid();
+                auto c = ref new xaml_controls::ColumnDefinition();
+                c->Width = xaml::GridLengthHelper::Auto;
+                c->SharedSizeGroup = grp;
+                g->ColumnDefinitions->Append(c);
+                auto b = ref new xaml_controls::Border();
+                b->Width = 200.0;
+                b->Height = 20.0;
+                g->Children->Append(b);
+                return g;
+            };
+
+            auto makePixelGrid = [](Platform::String^ grp)
+            {
+                auto g = ref new xaml_controls::Grid();
+                auto c = ref new xaml_controls::ColumnDefinition();
+                c->Width = xaml::GridLengthHelper::FromPixels(100);
+                c->SharedSizeGroup = grp;
+                g->ColumnDefinitions->Append(c);
+                auto b = ref new xaml_controls::Border();
+                b->Height = 20.0;
+                g->Children->Append(b);
+                return g;
+            };
+
+            auto root = ref new xaml_controls::StackPanel();
+
+            // Order 1: Auto(200) first, then Pixel(100).
+            auto panel1 = ref new xaml_controls::StackPanel();
+            xaml_controls::Grid::SetIsSharedSizeScope(panel1, true);
+            auto autoFirst = makeAutoGrid(L"Order1");
+            auto pixelSecond = makePixelGrid(L"Order1");
+            panel1->Children->Append(autoFirst);
+            panel1->Children->Append(pixelSecond);
+
+            // Order 2: Pixel(100) first, then Auto(200).
+            auto panel2 = ref new xaml_controls::StackPanel();
+            xaml_controls::Grid::SetIsSharedSizeScope(panel2, true);
+            auto pixelFirst = makePixelGrid(L"Order2");
+            auto autoSecond = makeAutoGrid(L"Order2");
+            panel2->Children->Append(pixelFirst);
+            panel2->Children->Append(autoSecond);
+
+            root->Children->Append(panel1);
+            root->Children->Append(panel2);
+
+            TestServices::WindowHelper->WindowContent = root;
+            root->UpdateLayout();
+
+            VERIFY_ARE_EQUAL(100.0, autoFirst->ColumnDefinitions->GetAt(0)->ActualWidth);
+            VERIFY_ARE_EQUAL(100.0, pixelSecond->ColumnDefinitions->GetAt(0)->ActualWidth);
+            VERIFY_ARE_EQUAL(100.0, pixelFirst->ColumnDefinitions->GetAt(0)->ActualWidth);
+            VERIFY_ARE_EQUAL(100.0, autoSecond->ColumnDefinitions->GetAt(0)->ActualWidth);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Grid

@@ -31,6 +31,12 @@ HRESULT DirectUI::RowDefinition::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IRowDefinition*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::DependencyObject::QueryInterfaceImpl(iid, ppObject));
@@ -72,6 +78,19 @@ IFACEMETHODIMP DirectUI::RowDefinition::put_MinHeight(DOUBLE value)
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RowDefinition_MinHeight, value));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RowDefinition::get_Offset(_Out_ DOUBLE* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RowDefinition_Offset, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RowDefinition::get_SharedSizeGroup(_Out_ HSTRING* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RowDefinition_SharedSizeGroup, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RowDefinition::put_SharedSizeGroup(_In_opt_ HSTRING value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RowDefinition_SharedSizeGroup, value));
+}
 
 // Events.
 
@@ -83,6 +102,12 @@ HRESULT DirectUI::RowDefinitionFactory::QueryInterfaceImpl(_In_ REFIID iid, _Out
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
     else
     {
         RRETURN(ctl::BetterCoreObjectActivationFactory::QueryInterfaceImpl(iid, ppObject));
@@ -107,6 +132,11 @@ IFACEMETHODIMP DirectUI::RowDefinitionFactory::get_MaxHeightProperty(_Out_ ABI::
 IFACEMETHODIMP DirectUI::RowDefinitionFactory::get_MinHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RowDefinition_MinHeight, ppValue));
+}
+
+IFACEMETHODIMP DirectUI::RowDefinitionFactory::get_SharedSizeGroupProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RowDefinition_SharedSizeGroup, ppValue));
 }
 
 

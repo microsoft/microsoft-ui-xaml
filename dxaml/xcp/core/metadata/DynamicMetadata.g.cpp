@@ -7713,6 +7713,20 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Controls.ColumnDefinition.Offset
+    {
+        &CDefinitionBase::Offset, // Property method
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.ColumnDefinition.SharedSizeGroup
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Controls.ColumnDefinition.Width
     {
         (METHODPFN)OFFSET(CColumnDefinition, m_pUserSize), // Offset. Cast to METHODPFN to force it into the union.
@@ -8745,6 +8759,20 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     // Microsoft.UI.Xaml.Controls.RowDefinition.MinHeight
     {
         (METHODPFN)OFFSET(CRowDefinition, m_eUserMinSize), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.RowDefinition.Offset
+    {
+        &CDefinitionBase::Offset, // Property method
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.RowDefinition.SharedSizeGroup
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset
@@ -15742,6 +15770,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Controls.Grid.IsSharedSizeScope
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Controls.Grid.Padding
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
@@ -15776,6 +15811,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Render changed callback
         &CFrameworkElement::EnsureGroupStorage, // Storage ensure method
         OFFSET(FrameworkElementGroupStorage, m_nGridRowSpan) // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.Grid.ShowGridLines
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        &CUIElement::NWSetContentDirty, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
     },
     // Microsoft.UI.Xaml.Controls.Hub.DefaultSectionIndex
     {

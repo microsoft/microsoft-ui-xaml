@@ -80,6 +80,7 @@ class CMediaQueueManager;
 class CDeployment;
 struct Property;
 class CLayoutManager;
+class GridSharedSizeScope;
 class CRootVisual;
 class CUIElement;
 class CDisplayMemberTemplate;
@@ -2338,6 +2339,15 @@ public:
     {
         return m_flyweightState.m_CDOSharedState.GetDefaultNoRef();
     }
+
+public:
+    bool HasSharedSizeScopes() const { return !m_sharedSizeScopes.empty(); }
+    std::shared_ptr<GridSharedSizeScope> EnsureSharedSizeScope(_In_ CUIElement* scopeElement);
+    std::shared_ptr<GridSharedSizeScope> GetSharedSizeScope(_In_ CUIElement* scopeElement) const;
+    void RemoveSharedSizeScope(_In_ CUIElement* scopeElement);
+
+private:
+    std::unordered_map<CUIElement*, std::shared_ptr<GridSharedSizeScope>> m_sharedSizeScopes;
 
 private:
     containers::vector_map<CFrameworkElement*, unsigned int> m_elementsWithThemeChangedListener;

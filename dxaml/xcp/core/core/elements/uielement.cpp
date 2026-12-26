@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "Grid.h"
 #include <RenderingResourceDiagnostics.h>
 #include <XamlProfilerTracing.h>
 #include "XamlTelemetry.h"
@@ -400,6 +401,10 @@ D2DRenderParams::D2DRenderParams(
 CUIElement::~CUIElement()
 {
     auto core = GetContext();
+    if (core)
+    {
+        core->RemoveSharedSizeScope(this);
+    }
 
     if (GetDCompObjectRegistry() != nullptr)
     {
@@ -1065,6 +1070,58 @@ _Check_return_ HRESULT CUIElement::OnPropertyChanged(_In_ const PropertyChangedP
                 if (akExport.IsActive())
                 {
                     IFC_RETURN(akExport.AddElementToAKMode(this));
+                }
+            }
+            break;
+        }
+        case KnownPropertyIndex::Grid_IsSharedSizeScope:
+        {
+            CCoreServices* core = GetContext();
+            if (core)
+            {
+                const bool isScope = args.m_pNewValue && args.m_pNewValue->AsBool();
+                if (isScope)
+                {
+                    core->EnsureSharedSizeScope(this);
+                }
+                else
+                {
+                    core->RemoveSharedSizeScope(this);
+                }
+
+                // Refresh SharedSizeGroup registrations for descendant Grids in this scope.
+                std::vector<CUIElement*> stack;
+                stack.push_back(this);
+                while (!stack.empty())
+                {
+                    CUIElement* current = stack.back();
+                    stack.pop_back();
+
+                    if (current != this && !current->IsPropertyDefaultByIndex(KnownPropertyIndex::Grid_IsSharedSizeScope))
+                    {
+                        CValue nestedVal;
+                        if (SUCCEEDED(current->GetValueByIndex(KnownPropertyIndex::Grid_IsSharedSizeScope, &nestedVal)) && nestedVal.AsBool())
+                        {
+                            // Nested scope owns its own subtree.
+                            continue;
+                        }
+                    }
+
+                    if (current->OfTypeByIndex<KnownTypeIndex::Grid>())
+                    {
+                        auto grid = static_cast<CGrid*>(current);
+                        grid->RefreshSharedSizeRegistrations();
+                        grid->InvalidateMeasure();
+                    }
+
+                    auto children = current->GetUnsortedChildren();
+                    for (XUINT32 i = 0; i < children.GetCount(); ++i)
+                    {
+                        if (CUIElement* child = children[i])
+                        {
+                            stack.push_back(child);
+                        }
+                    }
                 }
             }
             break;

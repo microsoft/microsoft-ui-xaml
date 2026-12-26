@@ -26,6 +26,7 @@ class CCalendarViewBaseItemChrome;
 class CListViewBaseItemChrome;
 class CMILMatrix;
 class CPanel;
+class CGrid;
 class CPopupRoot;
 class CUIElement;
 class HWTextRealization;
@@ -140,6 +141,10 @@ public:
 
     virtual _Check_return_ HRESULT ContentControlPostChildrenRender(
         _In_ CContentControl *pContentControl
+        ) = 0;
+
+    virtual _Check_return_ HRESULT GridPostChildrenRender(
+        _In_ CGrid *pGrid
         ) = 0;
 
     virtual _Check_return_ HRESULT BorderLikeElementPostChildrenRender(

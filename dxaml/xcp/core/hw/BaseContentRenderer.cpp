@@ -1566,6 +1566,13 @@ _Check_return_ HRESULT BaseContentRenderer::ContentControlPostChildrenRender(
     return S_OK;
 }
 
+_Check_return_ HRESULT BaseContentRenderer::GridPostChildrenRender(
+    _In_ CGrid *pGrid
+    )
+{
+    return S_OK;
+}
+
 _Check_return_ HRESULT
 BaseContentRenderer::RenderFocusRectangle(
     _In_ CUIElement *pUIElement,

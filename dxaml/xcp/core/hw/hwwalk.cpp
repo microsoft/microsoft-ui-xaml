@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "Grid.h"
 #include "WinTextCore.h"
 #include <RuntimeEnabledFeatures.h>
 #include <DependencyLocator.h>
@@ -1724,6 +1725,16 @@ HWWalk::PopupRenderChild(
                         break;
                     default:
                         break;
+                }
+            }
+
+            // Draw GridLines on top of Grid children when ShowGridLines is true.
+            if (pUIElement->OfTypeByIndex<KnownTypeIndex::Grid>())
+            {
+                auto pGrid = static_cast<CGrid*>(pUIElement);
+                if (pGrid->GetShowGridLines())
+                {
+                    IFC_RETURN(pContentRenderer->GridPostChildrenRender(pGrid));
                 }
             }
 
