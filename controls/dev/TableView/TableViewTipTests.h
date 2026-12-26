@@ -12,22 +12,23 @@
 namespace TableViewTip
 {
     // Retired, do not reuse: 17 (internal_failure under 64477764 and 64477774), 21 and 22 (editing),
-    // 25 (hierarchy_expansion_failed).
+    // 25 (key-path hierarchy_expansion_failed).
     enum class TableViewTipReason : unsigned short
     {
         scenario_completed = 1, scenario_not_completed = 2,
         template_setup_failed = 18, source_attach_failed = 19,
         sort_failed = 20,
-        filter_failed = 23, group_expansion_failed = 24
+        filter_failed = 23, group_expansion_failed = 24, hierarchy_expansion_failed = 26
     };
 
     // The operation tests' measure IDs. Retired, do not reuse: 64745034 and 64745035 (editing), 64745038
-    // (hierarchy expansion).
+    // (key-path hierarchy expansion). HierarchyExpansion must be registered with TiP before this ships.
     namespace OperationMeasure
     {
         constexpr unsigned int Sort = 64745033;
         constexpr unsigned int Filter = 64745036;
         constexpr unsigned int GroupExpansion = 64745037;
+        constexpr unsigned int HierarchyExpansion = 64745039;
     }
 
     // What an operation's TiP test reports under, and the flag its failure sets (TIP_reason: TiP names a flag after its
@@ -54,6 +55,9 @@ namespace TableViewTip
         case Operation::GroupExpansion:
             return TestIdentity{ OperationMeasure::GroupExpansion, "TableViewGroupExpansionTest",
                 TIP_reason(TableViewTipReason::group_expansion_failed) };
+        case Operation::HierarchyExpansion:
+            return TestIdentity{ OperationMeasure::HierarchyExpansion, "TableViewTreeExpansionTest",
+                TIP_reason(TableViewTipReason::hierarchy_expansion_failed) };
         default: return std::nullopt;
         }
     }
@@ -131,12 +135,13 @@ namespace TableViewTip
         }
     };
 
-    // Sort, filter and group expansion share this test; each reports under its
-    // own measure and name (OperationTestIdentity), so the declaration's measure is Sort's. Initialize keeps its own
-    // declaration, so a change to these tests' data leaves its data version alone.
+    // Sort, filter, group expansion and tree expansion share this test; each reports under its own measure and name
+    // (OperationTestIdentity), so the declaration's measure is Sort's. Initialize has its own declaration, so its data
+    // version is independent of this one.
     TIP_declare_test(TableViewOperationTest, OperationMeasure::Sort)
     {
-        TIP_set_data_version(1);
+        // 2: the reason set gained hierarchy_expansion_failed (26).
+        TIP_set_data_version(2);
         TIP_set_metrics_enabled();
         using reason = TableViewTipReason;
 
@@ -152,7 +157,7 @@ namespace TableViewTip
         uint8_t sourceRowsBucket{};
         uint8_t dataRowsBucket{};
 
-        TIP_require_all_flags_clear(reason::sort_failed, reason::filter_failed, reason::group_expansion_failed);
+        TIP_require_all_flags_clear(reason::sort_failed, reason::filter_failed, reason::group_expansion_failed, reason::hierarchy_expansion_failed);
 
         void evaluate()
         {
