@@ -8,7 +8,7 @@
     "msbuild-sdks_NoTargets2": "don't actually need .NET.  These projects perform build operations like binplacing."
   },
   "sdk": {
-    "version": "10.0.404",
+    "version": "10.0.405",
     "rollForward": "latestMajor",
     "allowPrerelease": true
   },
