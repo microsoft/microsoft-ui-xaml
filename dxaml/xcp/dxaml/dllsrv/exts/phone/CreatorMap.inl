@@ -16,6 +16,7 @@ WrlCreatorMapIncludePragma(PickerFlyoutPresenter);
 WrlCreatorMapIncludePragma(ListPickerFlyout);
 WrlCreatorMapIncludePragma(ListPickerFlyoutPresenter);
 WrlCreatorMapIncludePragma(LoopingSelector);
+WrlCreatorMapIncludePragma(LoopingSelectorItem);
 WrlCreatorMapIncludePragma(DatePickerFlyout);
 WrlCreatorMapIncludePragma(DatePickerFlyoutPresenter);
 WrlCreatorMapIncludePragma(DatePickerFlyoutItem);

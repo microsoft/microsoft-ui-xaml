@@ -15,21 +15,21 @@ LoopingSelectorItem::LoopingSelectorItem()
 
 _Check_return_
 HRESULT
-LoopingSelectorItem::InitializeImpl()
+LoopingSelectorItem::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     wrl::ComPtr<xaml_controls::IContentControlFactory> spInnerFactory;
     wrl::ComPtr<xaml_controls::IContentControl> spInnerInstance;
     wrl::ComPtr<IInspectable> spInnerInspectable;
 
-    IFC(LoopingSelectorItemGenerated::InitializeImpl());
+    IFC(LoopingSelectorItemGenerated::InitializeImpl(pOuter));
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_ContentControl).Get(),
         &spInnerFactory));
 
     IFC(spInnerFactory->CreateInstance(
-        static_cast<IInspectable*>(static_cast<ILoopingSelectorItem*>(this)),
+        pOuter ? pOuter : static_cast<ILoopingSelectorItem*>(this),
         &spInnerInspectable,
         &spInnerInstance));
 

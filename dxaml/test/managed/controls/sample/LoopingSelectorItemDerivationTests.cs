@@ -10,7 +10,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls
     [TestClass]
     public class LoopingSelectorItemDerivationTests : XamlTestsBase
     {
-        private sealed class DerivedLoopingSelectorItem : XamlControls.LoopingSelectorItem
+        private sealed class DerivedLoopingSelectorItem : XamlControls.Primitives.LoopingSelectorItem
         {
         }
 
