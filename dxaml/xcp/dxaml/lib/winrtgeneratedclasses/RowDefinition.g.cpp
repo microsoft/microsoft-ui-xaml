@@ -79,13 +79,13 @@ IFACEMETHODIMP DirectUI::RowDefinition::put_MinHeight(DOUBLE value)
 
 HRESULT DirectUI::RowDefinitionFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFactory2*>(this);
     }
     else
     {

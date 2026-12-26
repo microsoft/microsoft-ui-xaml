@@ -15,6 +15,13 @@
 
 #define __RowDefinition_GUID "e74b21a7-8081-4f19-bade-3fb9abda1ce5"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class RowDefinition;
@@ -83,12 +90,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) RowDefinitionFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFactory2
     {
         BEGIN_INTERFACE_MAP(RowDefinitionFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(RowDefinitionFactory, ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFactory)
             INTERFACE_ENTRY(RowDefinitionFactory, ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionStatics)
+            INTERFACE_ENTRY(RowDefinitionFactory, ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFactory2)
         END_INTERFACE_MAP(RowDefinitionFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
