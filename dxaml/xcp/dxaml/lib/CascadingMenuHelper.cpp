@@ -62,7 +62,9 @@ _Check_return_ HRESULT CascadingMenuHelper::Initialize(_In_ IFrameworkElement* o
 #endif // CMH_DEBUG
 
     ctl::ComPtr<IFrameworkElement> ownerLocal = owner;
-    IFC_RETURN(ownerLocal.AsWeak(&m_wpOwner));
+    // The owner can be the inner object of a composable control whose outer object is not constructed yet.
+    // AsWeak queries the outer for IWeakReferenceSource; get the inner weak reference directly, as RadioButton does during registration.
+    IFC_RETURN(ownerLocal.Cast<FrameworkElement>()->GetWeakReference(&m_wpOwner));
 
     IFC_RETURN(m_loadedHandler.AttachEventHandler(
         ownerLocal.Get(),
