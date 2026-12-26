@@ -2234,7 +2234,6 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass ToggleSwitch
         : Microsoft.UI.Xaml.Controls.Control
     {
-        [method_name("CreateInstance")] ToggleSwitch();
         Boolean IsOn;
         Object Header;
         Microsoft.UI.Xaml.DataTemplate HeaderTemplate;
@@ -2255,6 +2254,12 @@ namespace Microsoft.UI.Xaml.Controls
         overridable void OnOnContentChanged(Object oldContent, Object newContent);
         overridable void OnOffContentChanged(Object oldContent, Object newContent);
         overridable void OnHeaderChanged(Object oldContent, Object newContent);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IToggleSwitchFactory2")]
+        {
+            [method_name("CreateInstance")] ToggleSwitch();
+        }
     
         [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         [feature(Feature_HeaderPlacement)]

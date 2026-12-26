@@ -20,6 +20,13 @@
 #endif
 #define __ToggleSwitch_GUID "4a16430c-8a1b-435a-9100-17795a709d05"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ToggleSwitch;
@@ -122,15 +129,15 @@ namespace DirectUI
     // care.
     class __declspec(novtable) ToggleSwitchFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchFactory2
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchStaticsFeature_HeaderPlacement
 #endif
     {
         BEGIN_INTERFACE_MAP(ToggleSwitchFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(ToggleSwitchFactory, ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchFactory)
             INTERFACE_ENTRY(ToggleSwitchFactory, ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchStatics)
+            INTERFACE_ENTRY(ToggleSwitchFactory, ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchFactory2)
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(ToggleSwitchFactory, ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchStaticsFeature_HeaderPlacement)
 #endif
