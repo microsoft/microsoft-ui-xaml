@@ -15,6 +15,13 @@
 
 #define __MenuFlyoutSubItem_GUID "cb6688cb-2d2c-4270-9a0b-32cf8d447c9c"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class MenuFlyoutSubItem;
@@ -98,12 +105,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) MenuFlyoutSubItemFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItemFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItemStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItemFactory2
     {
         BEGIN_INTERFACE_MAP(MenuFlyoutSubItemFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(MenuFlyoutSubItemFactory, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItemFactory)
             INTERFACE_ENTRY(MenuFlyoutSubItemFactory, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItemStatics)
+            INTERFACE_ENTRY(MenuFlyoutSubItemFactory, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItemFactory2)
         END_INTERFACE_MAP(MenuFlyoutSubItemFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
