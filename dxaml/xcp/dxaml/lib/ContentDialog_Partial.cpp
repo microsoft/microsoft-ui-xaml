@@ -813,6 +813,13 @@ ContentDialog::ShowAsyncWithPlacementImpl(
             IFC_RETURN(PrepareContent());
         }
 
+        // A dialog created in code (not markup) gets its style only when it enters the live tree,
+        // which for this placement is when DeferredOpenPopup opens m_tpPopup. Apply it now so the
+        // ApplyTemplate call below expands the final template. Otherwise the template is expanded
+        // after the popup opens, OnApplyTemplate finds the SmokeLayerBackground part, and
+        // HostDialogWithinPopup(true) re-hosts the dialog, which cancels the entrance transition.
+        IFC_RETURN(static_cast<CControl*>(GetHandle())->EnsureStylesApplied());
+
         // We need to explicitly apply the template here to avoid a bug where applying the template
         // during a measure pass causes us to erroneously raise the Unloaded event immediately after
         // the Loaded event.

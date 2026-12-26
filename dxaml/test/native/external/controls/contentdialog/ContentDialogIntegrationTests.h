@@ -83,6 +83,41 @@ public:
         TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:true}")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(ShowingAnimationPlaysWithCodeCreatedDialogWithoutOptimizeApplyStyles)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the entrance animation plays for a ContentDialog created in code with no style (built-in style) when OptimizeApplyStyles is disabled. Regression coverage for GitHub #8476.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
+        TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:false}")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ShowingAnimationPlaysWithCodeCreatedDialogAndOptimizeApplyStyles)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the entrance animation plays for a ContentDialog created in code with no style (built-in style) when OptimizeApplyStyles is enabled. Regression coverage for GitHub #8476.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
+        TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:true}")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ShowingAnimationPlaysWithCodeCreatedDialogAndApplicationImplicitStyle)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the entrance animation plays for a ContentDialog created in code that gets its style (with a SmokeLayerBackground part, like XamlControlsResources) from an Application implicit style, when OptimizeApplyStyles is disabled. Regression coverage for GitHub #8476.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
+        TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:false}")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ShowingAnimationPlaysWithCodeCreatedDialogAndApplicationImplicitStyleAndOptimizeApplyStyles)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the entrance animation plays for a ContentDialog created in code that gets its style (with a SmokeLayerBackground part, like XamlControlsResources) from an Application implicit style, when OptimizeApplyStyles is enabled. Regression coverage for GitHub #8476.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
+        TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:true}")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ShowingAnimationPlaysWithCodeCreatedDialogAndCodeExplicitStyle)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the entrance animation plays for a ContentDialog created in code with an explicit style set in code (the GitHub #8476 workaround) when OptimizeApplyStyles is disabled.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{false}")
+        TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{OptimizeApplyStyles:false}")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(ApplyTemplateUsesMarkupExplicitAndApplicationImplicitStylesWithoutOptimizeApplyStyles)
         TEST_METHOD_PROPERTY(L"Description", L"Validates that ApplyTemplate uses markup-explicit and Application implicit styles when OptimizeApplyStyles is disabled.")
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
@@ -484,6 +519,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validates that the Loaded and Unloaded events arrive in the correct order and at the correct time when a ContentDialog is opened and closed.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(CodeCreatedDialogAndContentAreNotUnloadedWhenShown)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a ContentDialog created in code with its default style, and the element set as its Content, get Loaded once and no Unloaded event while the dialog is shown. Regression coverage for GitHub #8342.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(CanCancelClosingAndRemoveClosingHandler)
         TEST_METHOD_PROPERTY(L"Description", L"Validates that canceling Closing keeps the dialog open, that Closing reports the closing result, and that a removed Closing handler is no longer raised.")
     END_TEST_METHOD()
@@ -574,7 +613,8 @@ private:
     static void CanOpenAndCloseWorker(xaml_controls::ContentDialogPlacement placement = xaml_controls::ContentDialogPlacement::Popup, bool validateDCompTree = false);
     static void ShowingAnimationPlaysWorker(
         bool expectOptimizeApplyStylesEnabled,
-        ContentDialogStyleSource styleSource = ContentDialogStyleSource::ExplicitInMarkup);
+        ContentDialogStyleSource styleSource = ContentDialogStyleSource::ExplicitInMarkup,
+        bool createInCode = false);
     static void ApplyTemplateUsesMarkupExplicitAndApplicationImplicitStylesWorker(bool expectOptimizeApplyStylesEnabled);
     static void CanClickButtonsWorker(xaml_controls::ContentDialogPlacement placement = xaml_controls::ContentDialogPlacement::Popup);
 
