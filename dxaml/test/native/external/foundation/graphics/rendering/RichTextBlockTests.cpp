@@ -1561,15 +1561,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_IS_TRUE(!wcscmp(L"\r\n", textFromTextRange));
 
                 VERIFY_SUCCEEDED(spUIAutomationTextRange->Move(TextUnit_Word, 6, &moved));
-                VERIFY_IS_TRUE(!!moved);
+                VERIFY_ARE_EQUAL(5, moved); // The second paragraph has 5 words; its start isn't one
                 VERIFY_SUCCEEDED(spUIAutomationTextRange->GetText(-1, textFromTextRange.ReleaseAndGetAddressOf()));
                 VERIFY_IS_TRUE(!wcscmp(L"paragraph.", textFromTextRange));
 
-                // Move backwards
+                // Move back the 7 + 5 units moved forward from the first word
                 VERIFY_SUCCEEDED(spUIAutomationTextRange->Move(TextUnit_Word, -12, &moved));
-                VERIFY_IS_TRUE(!!moved);
+                VERIFY_ARE_EQUAL(-12, moved);
                 VERIFY_SUCCEEDED(spUIAutomationTextRange->GetText(-1, textFromTextRange.ReleaseAndGetAddressOf()));
-                VERIFY_IS_TRUE(!wcscmp(L"the ", textFromTextRange));
+                VERIFY_IS_TRUE(!wcscmp(L"Here's ", textFromTextRange));
             });
             TestServices::WindowHelper->WaitForIdle();
         }
