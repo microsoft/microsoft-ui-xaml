@@ -17,6 +17,13 @@
 
 #define __ItemsStackPanel_GUID "9a58eb99-67ae-4361-b09f-6901cb9da053"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ItemsStackPanel;
@@ -96,12 +103,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) ItemsStackPanelFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IItemsStackPanelFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IItemsStackPanelStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IItemsStackPanelFactory2
     {
         BEGIN_INTERFACE_MAP(ItemsStackPanelFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(ItemsStackPanelFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsStackPanelFactory)
             INTERFACE_ENTRY(ItemsStackPanelFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsStackPanelStatics)
+            INTERFACE_ENTRY(ItemsStackPanelFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsStackPanelFactory2)
         END_INTERFACE_MAP(ItemsStackPanelFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:

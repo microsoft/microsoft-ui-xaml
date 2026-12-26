@@ -1400,7 +1400,6 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass ItemsStackPanel
         : Microsoft.UI.Xaml.Controls.Panel
     {
-        [method_name("CreateInstance")] ItemsStackPanel();
         Microsoft.UI.Xaml.Thickness GroupPadding;
         Microsoft.UI.Xaml.Controls.Orientation Orientation;
         Int32 FirstCacheIndex{ get; };
@@ -1417,6 +1416,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty GroupHeaderPlacementProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty CacheLengthProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty AreStickyGroupHeadersEnabledProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IItemsStackPanelFactory2")]
+        {
+            [method_name("CreateInstance")] ItemsStackPanel();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
