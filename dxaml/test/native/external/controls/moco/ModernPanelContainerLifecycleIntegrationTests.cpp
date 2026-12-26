@@ -38,6 +38,23 @@ namespace ModernPanelContainerLifecycleLocal
             return SelectTemplateCore(item);
         }
     };
+
+    // Returns a new ListViewItem-rooted template on every call.
+    [wf::Metadata::WebHostHidden]
+    public ref class FreshTemplateSelector sealed : public xaml_controls::DataTemplateSelector
+    {
+    public:
+        xaml::DataTemplate^ SelectTemplateCore(Platform::Object^ item) override
+        {
+            return safe_cast<xaml::DataTemplate^>(xaml_markup::XamlReader::Load(
+                L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><ListViewItem Height='10' MinHeight='0'/></DataTemplate>"));
+        }
+
+        xaml::DataTemplate^ SelectTemplateCore(Platform::Object^ item, xaml::DependencyObject^ container) override
+        {
+            return SelectTemplateCore(item);
+        }
+    };
 }
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace MoCo {
@@ -101,6 +118,151 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             auto cc = dynamic_cast<xaml_controls::ContentControl^>(container);
             return cc ? dynamic_cast<Platform::String^>(cc->Content) : nullptr;
+        }
+
+        // A DataTemplate whose root is the item container itself (ListViewItem or GridViewItem), tagged with 'tag'.
+        xaml::DataTemplate^ MakeContainerRootTemplate(const wchar_t* containerType, const wchar_t* tag)
+        {
+            return safe_cast<xaml::DataTemplate^>(xaml_markup::XamlReader::Load(ref new Platform::String(
+                (std::wstring(L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><") + containerType +
+                    L" Height='10' MinHeight='0' Tag='" + tag + L"'/></DataTemplate>").c_str())));
+        }
+
+        // A DataTemplate whose root is a Border tagged with 'tag'; the list generates the container around it.
+        xaml::DataTemplate^ MakePlainTemplate(const wchar_t* tag)
+        {
+            return safe_cast<xaml::DataTemplate^>(xaml_markup::XamlReader::Load(ref new Platform::String(
+                (std::wstring(L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Border Height='10' Tag='") +
+                    tag + L"'/></DataTemplate>").c_str())));
+        }
+
+        struct SelectorListScene
+        {
+            xaml_controls::ListViewBase^ list = nullptr;
+            xaml_controls::ScrollViewer^ sv = nullptr;
+            explicit operator bool() const { return list != nullptr && sv != nullptr; }
+        };
+
+        // A 200 x 300 ListView or GridView with the given ItemTemplateSelector and no ItemTemplate.
+        SelectorListScene LoadSelectorList(bool gridView, Platform::Object^ source, xaml_controls::DataTemplateSelector^ selector)
+        {
+            SelectorListScene scene;
+            RunOnUIThread([&]()
+            {
+                scene.list = gridView
+                    ? static_cast<xaml_controls::ListViewBase^>(ref new xaml_controls::GridView())
+                    : static_cast<xaml_controls::ListViewBase^>(ref new xaml_controls::ListView());
+                scene.list->Width = 200;
+                scene.list->Height = 300;
+                scene.list->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+                scene.list->VerticalAlignment = xaml::VerticalAlignment::Top;
+                scene.list->ItemTemplateSelector = selector;
+                scene.list->ItemsSource = source;
+                TestServices::WindowHelper->WindowContent = scene.list;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                scene.sv = TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(scene.list);
+            });
+            VERIFY_IS_NOT_NULL(scene.sv);
+            return scene;
+        }
+
+        // Counts realized containers and those whose template is not the one the selector picks for their item: a
+        // container-root template is identified by the container's Tag, a plain template by its ContentTemplateRoot's Tag.
+        struct TemplateCheck { int realized = 0; int wrongTemplate = 0; int wrongDataContext = 0; };
+
+        TemplateCheck CheckTemplates(xaml_controls::ListViewBase^ list, int threshold, bool highIsPlain)
+        {
+            TemplateCheck result;
+            RunOnUIThread([&]()
+            {
+                for (unsigned i = 0; i < list->Items->Size; ++i)
+                {
+                    auto container = dynamic_cast<xaml_controls::ContentControl^>(list->ContainerFromIndex(i));
+                    if (!container)
+                    {
+                        continue;
+                    }
+                    ++result.realized;
+                    int value = safe_cast<int>(list->Items->GetAt(i));
+                    bool expectLow = value < threshold;
+                    auto containerTag = dynamic_cast<Platform::String^>(container->Tag);
+                    auto root = dynamic_cast<xaml::FrameworkElement^>(container->ContentTemplateRoot);
+                    auto contentTag = root ? dynamic_cast<Platform::String^>(root->Tag) : nullptr;
+                    bool correct = (expectLow || !highIsPlain)
+                        ? Platform::String::CompareOrdinal(containerTag, expectLow ? L"A" : L"B") == 0
+                        : containerTag == nullptr && Platform::String::CompareOrdinal(contentTag, L"B") == 0;
+                    result.wrongTemplate += correct ? 0 : 1;
+                    if (!highIsPlain || expectLow)
+                    {
+                        auto data = dynamic_cast<Platform::IBox<int>^>(container->DataContext);
+                        result.wrongDataContext += (data && data->Value == value) ? 0 : 1;
+                    }
+                }
+            });
+            return result;
+        }
+
+        void VerifyTemplates(xaml_controls::ListViewBase^ list, int threshold, bool highIsPlain, const wchar_t* step)
+        {
+            auto result = CheckTemplates(list, threshold, highIsPlain);
+            LOG_OUTPUT(L"%s: realized %d wrongTemplate %d wrongDataContext %d", step, result.realized, result.wrongTemplate, result.wrongDataContext);
+            VERIFY_IS_GREATER_THAN(result.realized, 0, step);
+            VERIFY_ARE_EQUAL(0, result.wrongTemplate, step);
+            VERIFY_ARE_EQUAL(0, result.wrongDataContext, step);
+        }
+
+        void ScrollIntoViewAndWait(xaml_controls::ListViewBase^ list, Platform::Object^ item)
+        {
+            RunOnUIThread([&]() { list->ScrollIntoView(item); });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        Platform::Collections::Vector<Platform::Object^>^ MakeIntItems(int first, int count)
+        {
+            auto items = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int i = first; i < first + count; ++i)
+            {
+                items->Append(i);
+            }
+            return items;
+        }
+
+        // Items 0-999 use the A template and 1000-1999 the B template, both rooted in the list's own container type.
+        // Jumping between the two ranges recycles many containers at once, which used to hand an A container to a B item.
+        void VerifyTemplateRootContainersStayWithTheirTemplate(bool gridView)
+        {
+            TestCleanupWrapper cleanup;
+            const wchar_t* containerType = gridView ? L"GridViewItem" : L"ListViewItem";
+            auto items = MakeIntItems(0, 2000);
+            ModernPanelContainerLifecycleLocal::ThresholdTemplateSelector^ selector = nullptr;
+            RunOnUIThread([&]()
+            {
+                selector = ref new ModernPanelContainerLifecycleLocal::ThresholdTemplateSelector();
+                selector->Low = MakeContainerRootTemplate(containerType, L"A");
+                selector->High = MakeContainerRootTemplate(containerType, L"B");
+                selector->Threshold = 1000;
+            });
+            auto scene = LoadSelectorList(gridView, items, selector);
+            if (!scene)
+            {
+                return;
+            }
+
+            VerifyTemplates(scene.list, 1000, false, L"initial");
+            for (int pass = 0; pass < 2; ++pass)
+            {
+                ScrollIntoViewAndWait(scene.list, items->GetAt(1999));
+                VerifyTemplates(scene.list, 1000, false, L"after jumping to the end");
+                ScrollIntoViewAndWait(scene.list, items->GetAt(0));
+                VerifyTemplates(scene.list, 1000, false, L"after jumping to the top");
+                ScrollIntoViewAndWait(scene.list, items->GetAt(1000));
+                VerifyTemplates(scene.list, 1000, false, L"at the A/B boundary");
+                ScrollIntoViewAndWait(scene.list, items->GetAt(1500));
+                VerifyTemplates(scene.list, 1000, false, L"inside the B range");
+            }
         }
     }
 
@@ -435,6 +597,123 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
         check(3, 59);
         RunOnUIThread([&]() { supplied->clear(); });
+    }
+
+    void ModernPanelContainerLifecycleIntegrationTests::ListViewTemplateRootContainersStayWithTheirTemplate()
+    {
+        VerifyTemplateRootContainersStayWithTheirTemplate(false /* gridView */);
+    }
+
+    void ModernPanelContainerLifecycleIntegrationTests::GridViewTemplateRootContainersStayWithTheirTemplate()
+    {
+        VerifyTemplateRootContainersStayWithTheirTemplate(true /* gridView */);
+    }
+
+    void ModernPanelContainerLifecycleIntegrationTests::TemplateRootContainersStayWithTheirTemplateAfterReset()
+    {
+        TestCleanupWrapper cleanup;
+        // 300 A items, realized past the viewport, are replaced by 12 B items: the reset puts every A container in the
+        // recycle queue, so the B items find only A containers there.
+        auto items = MakeIntItems(0, 300);
+        ModernPanelContainerLifecycleLocal::ThresholdTemplateSelector^ selector = nullptr;
+        RunOnUIThread([&]()
+        {
+            selector = ref new ModernPanelContainerLifecycleLocal::ThresholdTemplateSelector();
+            selector->Low = MakeContainerRootTemplate(L"ListViewItem", L"A");
+            selector->High = MakeContainerRootTemplate(L"ListViewItem", L"B");
+            selector->Threshold = 1000;
+        });
+        auto scene = LoadSelectorList(false /* gridView */, items, selector);
+        if (!scene)
+        {
+            return;
+        }
+        ScrollIntoViewAndWait(scene.list, items->GetAt(150));
+        VerifyTemplates(scene.list, 1000, false, L"long A list");
+
+        RunOnUIThread([&]()
+        {
+            items->Clear();
+            for (int i = 1000; i < 1012; ++i)
+            {
+                items->Append(i);
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        auto result = CheckTemplates(scene.list, 1000, false);
+        LOG_OUTPUT(L"short B list: realized %d wrongTemplate %d", result.realized, result.wrongTemplate);
+        VERIFY_ARE_EQUAL(12, result.realized);
+        VERIFY_ARE_EQUAL(0, result.wrongTemplate);
+        VERIFY_ARE_EQUAL(0, result.wrongDataContext);
+    }
+
+    void ModernPanelContainerLifecycleIntegrationTests::MixedTemplateRootAndPlainTemplatesKeepTheirContainers()
+    {
+        TestCleanupWrapper cleanup;
+        // A is rooted in a ListViewItem, B in a Border. An A container must not show a B item (its ContentTemplate is
+        // never applied), and a generated B container must not be used as an A template root.
+        auto items = MakeIntItems(0, 2000);
+        ModernPanelContainerLifecycleLocal::ThresholdTemplateSelector^ selector = nullptr;
+        RunOnUIThread([&]()
+        {
+            selector = ref new ModernPanelContainerLifecycleLocal::ThresholdTemplateSelector();
+            selector->Low = MakeContainerRootTemplate(L"ListViewItem", L"A");
+            selector->High = MakePlainTemplate(L"B");
+            selector->Threshold = 1000;
+        });
+        auto scene = LoadSelectorList(false /* gridView */, items, selector);
+        if (!scene)
+        {
+            return;
+        }
+
+        VerifyTemplates(scene.list, 1000, true, L"initial");
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            ScrollIntoViewAndWait(scene.list, items->GetAt(1999));
+            VerifyTemplates(scene.list, 1000, true, L"after jumping to the end");
+            ScrollIntoViewAndWait(scene.list, items->GetAt(0));
+            VerifyTemplates(scene.list, 1000, true, L"after jumping to the top");
+            ScrollIntoViewAndWait(scene.list, items->GetAt(1000));
+            VerifyTemplates(scene.list, 1000, true, L"at the A/B boundary");
+        }
+    }
+
+    void ModernPanelContainerLifecycleIntegrationTests::TemplateRootContainersForManyTemplatesStayBounded()
+    {
+        TestCleanupWrapper cleanup;
+        // The selector creates a new container-root template on every call, so no queued container is ever
+        // compatible. Template root containers are no longer reused across templates, so the panel must drop
+        // unusable ones instead of keeping every container it ever created.
+        auto items = MakeIntItems(0, 2000);
+        auto selector = std::make_shared<ModernPanelContainerLifecycleLocal::FreshTemplateSelector^>(nullptr);
+        RunOnUIThread([&]() { *selector = ref new ModernPanelContainerLifecycleLocal::FreshTemplateSelector(); });
+        auto scene = LoadSelectorList(false /* gridView */, items, *selector);
+        if (!scene)
+        {
+            return;
+        }
+
+        unsigned maxChildren = 0;
+        int maxRealized = 0;
+        for (int step = 0; step <= 20; ++step)
+        {
+            ScrollIntoViewAndWait(scene.list, items->GetAt(step * 99));
+            RunOnUIThread([&]()
+            {
+                int realized = 0;
+                for (unsigned i = 0; i < scene.list->Items->Size; ++i)
+                {
+                    realized += scene.list->ContainerFromIndex(i) ? 1 : 0;
+                }
+                maxRealized = (std::max)(maxRealized, realized);
+                maxChildren = (std::max)(maxChildren, scene.list->ItemsPanelRoot->Children->Size);
+            });
+        }
+        LOG_OUTPUT(L"max realized %d, max panel children %u", maxRealized, maxChildren);
+        VERIFY_IS_GREATER_THAN(maxRealized, 0);
+        // Realized containers plus at most about two fallback queue lengths (30) of recycled ones.
+        VERIFY_IS_LESS_THAN_OR_EQUAL(maxChildren, static_cast<unsigned>(maxRealized + 2 * 30 + 10));
     }
 
     void ModernPanelContainerLifecycleIntegrationTests::HorizontalItemsStackPanelWithoutScrollViewerArrangesAllItems()
