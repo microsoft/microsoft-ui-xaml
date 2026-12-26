@@ -6143,6 +6143,8 @@ namespace Microsoft.UI.Xaml.Controls
     [Implements(typeof(Microsoft.UI.Xaml.Controls.Primitives.IScrollInfo))]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.Primitives.IScrollSnapPointsInfo))]
     [Guids(ClassGuid = "83545f9b-b339-4858-8756-f550c38f39af")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class ItemsPresenter
      : Microsoft.UI.Xaml.FrameworkElement
     {
@@ -6211,6 +6213,7 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
+        [Version(2)]
         public ItemsPresenter() { }
     }
 
