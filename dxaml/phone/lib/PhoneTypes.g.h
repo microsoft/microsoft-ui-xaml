@@ -2524,7 +2524,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
     };
     class LoopingSelectorItemFactory
         :
-        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::Primitives::ILoopingSelectorItemFactory>
+        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::Primitives::ILoopingSelectorItemFactory2>
     {
 
     friend class LoopingSelectorItemGenerated;

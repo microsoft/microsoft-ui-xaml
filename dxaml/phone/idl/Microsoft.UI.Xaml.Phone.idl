@@ -493,7 +493,12 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     unsealed runtimeclass LoopingSelectorItem
         : Microsoft.UI.Xaml.Controls.ContentControl
     {
-        [method_name("CreateInstance")] LoopingSelectorItem();
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.ILoopingSelectorItemFactory2")]
+        {
+            [method_name("CreateInstance")] LoopingSelectorItem();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
