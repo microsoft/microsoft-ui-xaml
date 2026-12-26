@@ -126,7 +126,8 @@ namespace DirectUI
         _Check_return_ HRESULT
         WritePageStackEntryToString(
             _In_ PageStackEntry *pPageStackEntry,
-            _Inout_ string &buffer);
+            _Inout_ string &buffer,
+            _Inout_ bool *pHasTransitionInfo);
 
         _Check_return_ HRESULT
         ReadPageStackEntryFromString(

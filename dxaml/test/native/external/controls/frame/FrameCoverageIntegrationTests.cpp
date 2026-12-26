@@ -101,12 +101,26 @@ namespace FrameCoverageIntegrationTestsTypes {
         bool m_cancelNavigatingFrom;
     };
 
-    // Minimal IXamlType: FrameCovRecordingPage (constructible, has a base type) or its built-in Page base type.
+    // An app's own transition, with a text that it keeps in the navigation state.
+    ref class FrameCovTransitionInfo sealed : public xaml_animation::NavigationTransitionInfo
+    {
+    internal:
+        property Platform::String^ Text;
+
+    protected:
+        virtual Platform::String^ GetNavigationStateCore() override { return Text; }
+        virtual void SetNavigationStateCore(Platform::String^ navigationState) override { Text = navigationState; }
+    };
+
+    // An app's own transition that FrameCovMetadataProvider doesn't know.
+    ref class FrameCovUnknownTransitionInfo sealed : public xaml_animation::NavigationTransitionInfo {};
+
+    // Minimal IXamlType: one of the test's types (constructible, has a base type) or its built-in base type.
     ref class FrameCovXamlType sealed : public xaml_markup::IXamlType
     {
     internal:
-        FrameCovXamlType(Platform::String^ fullName, wxaml_interop::TypeKind kind, xaml_markup::IXamlType^ baseType)
-            : m_fullName(fullName), m_kind(kind), m_baseType(baseType) {}
+        FrameCovXamlType(Platform::String^ fullName, wxaml_interop::TypeKind kind, xaml_markup::IXamlType^ baseType, std::function<Platform::Object^()> create)
+            : m_fullName(fullName), m_kind(kind), m_baseType(baseType), m_create(create) {}
 
     public:
         virtual property xaml_markup::IXamlType^ BaseType { xaml_markup::IXamlType^ get() { return m_baseType; } }
@@ -129,7 +143,7 @@ namespace FrameCoverageIntegrationTestsTypes {
             {
                 throw ref new Platform::NotImplementedException();
             }
-            return ref new FrameCovRecordingPage();
+            return m_create();
         }
 
         virtual xaml_markup::IXamlMember^ GetMember(Platform::String^) { return nullptr; }
@@ -142,44 +156,56 @@ namespace FrameCoverageIntegrationTestsTypes {
         Platform::String^ m_fullName;
         wxaml_interop::TypeKind m_kind;
         xaml_markup::IXamlType^ m_baseType;
+        std::function<Platform::Object^()> m_create;
     };
 
-    // The custom-types provider of FrameIntegrationTests, extended so a Frame can create FrameCovRecordingPage by name.
+    // The custom-types provider of FrameIntegrationTests, extended so a Frame can create FrameCovRecordingPage and
+    // FrameCovTransitionInfo by name.
     ref class FrameCovMetadataProvider sealed : public xaml_markup::IXamlMetadataProvider
     {
     public:
-        FrameCovMetadataProvider() : m_inner(ref new Microsoft::UI::Xaml::Tests::Common::MetadataProvider()) {}
+        FrameCovMetadataProvider()
+            : m_inner(ref new Microsoft::UI::Xaml::Tests::Common::MetadataProvider())
+            , m_recordingPageType(MakeType(ref new Platform::String(c_recordingPageFullName), L"Microsoft.UI.Xaml.Controls.Page",
+                []() -> Platform::Object^ { return ref new FrameCovRecordingPage(); }))
+            , m_transitionInfoType(MakeType(FrameCovTransitionInfo::typeid->FullName, L"Microsoft.UI.Xaml.Media.Animation.NavigationTransitionInfo",
+                []() -> Platform::Object^ { return ref new FrameCovTransitionInfo(); }))
+        {
+        }
 
         virtual xaml_markup::IXamlType^ GetXamlType(wxaml_interop::TypeName type)
         {
-            return IsRecordingPageName(type.Name) ? GetRecordingPageType() : m_inner->GetXamlType(type);
+            auto testType = GetTestType(type.Name);
+            return testType != nullptr ? testType : m_inner->GetXamlType(type);
         }
 
         virtual xaml_markup::IXamlType^ GetXamlType(Platform::String^ fullName)
         {
-            return IsRecordingPageName(fullName) ? GetRecordingPageType() : m_inner->GetXamlType(fullName);
+            auto testType = GetTestType(fullName);
+            return testType != nullptr ? testType : m_inner->GetXamlType(fullName);
         }
 
         virtual Platform::Array<xaml_markup::XmlnsDefinition>^ GetXmlnsDefinitions() { return m_inner->GetXmlnsDefinitions(); }
 
     private:
-        static bool IsRecordingPageName(Platform::String^ name)
+        static xaml_markup::IXamlType^ MakeType(Platform::String^ fullName, Platform::String^ baseTypeName, std::function<Platform::Object^()> create)
         {
-            return name != nullptr && wcscmp(name->Data(), c_recordingPageFullName) == 0;
+            return ref new FrameCovXamlType(fullName, wxaml_interop::TypeKind::Custom,
+                ref new FrameCovXamlType(baseTypeName, wxaml_interop::TypeKind::Metadata, nullptr, nullptr), create);
         }
 
-        xaml_markup::IXamlType^ GetRecordingPageType()
+        xaml_markup::IXamlType^ GetTestType(Platform::String^ name)
         {
-            if (m_recordingPageType == nullptr)
+            if (name == m_recordingPageType->FullName)
             {
-                m_recordingPageType = ref new FrameCovXamlType(ref new Platform::String(c_recordingPageFullName), wxaml_interop::TypeKind::Custom,
-                    ref new FrameCovXamlType(L"Microsoft.UI.Xaml.Controls.Page", wxaml_interop::TypeKind::Metadata, nullptr));
+                return m_recordingPageType;
             }
-            return m_recordingPageType;
+            return name == m_transitionInfoType->FullName ? m_transitionInfoType : nullptr;
         }
 
         Microsoft::UI::Xaml::Tests::Common::MetadataProvider^ m_inner;
         xaml_markup::IXamlType^ m_recordingPageType;
+        xaml_markup::IXamlType^ m_transitionInfoType;
     };
 }
 
@@ -1672,6 +1698,80 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             VERIFY_SUCCEEDED(restoreWithTransition(transitions[0], L"0"));
             VERIFY_ARE_EQUAL(2u, frame->BackStack->Size);
+        });
+    }
+
+    void FrameCoverageIntegrationTests::VerifyNavigationStateKeepsTransitions()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::Frame^ frame = nullptr;
+        FrameCovTransitionInfo^ own = nullptr;
+
+        auto navigate = [&frame](const wchar_t* parameter, xaml_animation::NavigationTransitionInfo^ transitionInfo)
+        {
+            VERIFY_SUCCEEDED(TryCall(L"Navigate", [&]() { frame->Navigate(PageTypeName(), ref new Platform::String(parameter), transitionInfo); }));
+        };
+        auto getState = [](xaml_controls::Frame^ target)
+        {
+            Platform::String^ state = nullptr;
+            VERIFY_SUCCEEDED(TryCall(L"GetNavigationState", [&]() { state = target->GetNavigationState(); }));
+            LOG_OUTPUT(L"State: %s", state->Data());
+            return state;
+        };
+
+        RunOnUIThread([&]()
+        {
+            frame = ref new xaml_controls::Frame();
+            TestServices::WindowHelper->WindowContent = frame;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            navigate(L"one", nullptr);
+            navigate(L"two", nullptr);
+            // Without a transition, the state is one that every version of WinUI can read.
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"1,2,1,31,Microsoft.UI.Xaml.Controls.Page,12,3,one,0,31,Microsoft.UI.Xaml.Controls.Page,12,3,two,0"), getState(frame));
+
+            auto common = ref new xaml_animation::CommonNavigationTransitionInfo();
+            common->IsStaggeringEnabled = true;
+            own = ref new FrameCovTransitionInfo();
+            own->Text = L"slowly, to the left";
+            navigate(L"three", ref new xaml_animation::DrillInNavigationTransitionInfo());
+            navigate(L"four", common);
+            navigate(L"five", own);
+            navigate(L"six", ref new FrameCovUnknownTransitionInfo());
+            navigate(L"seven", ref new xaml_animation::SlideNavigationTransitionInfo());
+            VERIFY_SUCCEEDED(TryGoBack(frame));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto state = getState(frame);
+            // Version 2, which older versions of WinUI refuse. Seven entries, and the sixth is the current one.
+            VERIFY_IS_TRUE(std::wstring(state->Data()).rfind(L"2,7,5,", 0) == 0);
+
+            auto restoredFrame = ref new xaml_controls::Frame();
+            VERIFY_SUCCEEDED(TryCall(L"SetNavigationState", [&]() { restoredFrame->SetNavigationState(state, true); }));
+            VERIFY_ARE_EQUAL(6u, restoredFrame->BackStack->Size);
+            VERIFY_ARE_EQUAL(1u, restoredFrame->ForwardStack->Size);
+            auto transitionInfoAt = [restoredFrame](unsigned int index) { return restoredFrame->BackStack->GetAt(index)->NavigationTransitionInfo; };
+
+            VERIFY_IS_NULL(transitionInfoAt(0));
+            VERIFY_IS_NULL(transitionInfoAt(1));
+            VERIFY_IS_NOT_NULL(dynamic_cast<xaml_animation::DrillInNavigationTransitionInfo^>(transitionInfoAt(2)));
+            auto restoredCommon = dynamic_cast<xaml_animation::CommonNavigationTransitionInfo^>(transitionInfoAt(3));
+            VERIFY_IS_NOT_NULL(restoredCommon);
+            VERIFY_IS_TRUE(restoredCommon->IsStaggeringEnabled);
+            auto restoredOwn = dynamic_cast<FrameCovTransitionInfo^>(transitionInfoAt(4));
+            VERIFY_IS_NOT_NULL(restoredOwn);
+            VERIFY_ARE_EQUAL(own->Text, restoredOwn->Text);
+            // Nobody can create this one by its name, so it isn't in the state.
+            VERIFY_IS_NULL(transitionInfoAt(5));
+            VERIFY_IS_NOT_NULL(dynamic_cast<xaml_animation::SlideNavigationTransitionInfo^>(restoredFrame->ForwardStack->GetAt(0)->NavigationTransitionInfo));
+
+            VERIFY_ARE_EQUAL(state, getState(restoredFrame));
         });
     }
 
