@@ -1294,6 +1294,12 @@ namespace DirectUI
             _In_ ZoomDirection zoomDirection,
             _Out_ BOOLEAN* pIsHandled);
 
+        // Scrolls by a mouse-wheel delta without DirectManipulation when IsScrollInertiaEnabled is False.
+        _Check_return_ HRESULT ScrollForMouseWheelWithoutInertia(
+            _In_ INT mouseWheelDelta,
+            _In_ BOOLEAN isHorizontalMouseWheel,
+            _Out_ BOOLEAN* pIsHandled);
+
         //Obtains the zoom action (if any) DM will attempt if given the provided key combination.
         static ZoomDirection GetKeyboardMessageZoomAction(_In_ wsy::VirtualKeyModifiers keyModifiers, _In_ wsy::VirtualKey key);
 
