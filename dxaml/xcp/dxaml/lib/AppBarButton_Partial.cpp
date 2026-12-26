@@ -633,10 +633,8 @@ AppBarButton::PrepareSubMenuImpl()
         return S_OK;
     }
 
-    ctl::ComPtr<DependencyObject> flyoutAsDO;
-    IFC_RETURN(flyout.As(&flyoutAsDO));
-
-    if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(flyoutAsDO.Get()))
+    // The flyout can still belong to another window, where it was open last.
+    if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this))
     {
         ctl::ComPtr<IUIElement> rootVisual;
         IFC_RETURN(xamlRoot->get_ContentImpl(&rootVisual));

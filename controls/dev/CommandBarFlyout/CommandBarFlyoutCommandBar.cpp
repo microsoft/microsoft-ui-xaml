@@ -1632,21 +1632,24 @@ void CommandBarFlyoutCommandBar::OnPropertyChanged(const winrt::DependencyProper
 
 void CommandBarFlyoutCommandBar::TryConnectSystemBackdrop()
 {
-    if (!m_registeredWithSystemBackdrop)
+    const auto systemBackdrop = m_systemBackdrop.get();
+    const auto xamlRoot = XamlRoot();
+
+    if (systemBackdrop && xamlRoot && (!m_registeredWithSystemBackdrop || m_systemBackdropXamlRoot.get() != xamlRoot))
     {
-        if (auto systemBackdrop = m_systemBackdrop.get())
+        MUX_ASSERT(m_backdropLink);
+        MUX_ASSERT(m_overflowPopupBackdropLink);
+
+        if (m_registeredWithSystemBackdrop)
         {
-            MUX_ASSERT(m_backdropLink);
-            MUX_ASSERT(m_overflowPopupBackdropLink);
-
-            auto xamlRoot = XamlRoot();
-
-            if (xamlRoot)
-            {
-                systemBackdrop.OnTargetConnected(m_backdropLink.SystemBackdropTarget(), XamlRoot());
-                systemBackdrop.OnTargetConnected(m_overflowPopupBackdropLink.SystemBackdropTarget(), XamlRoot());
-                m_registeredWithSystemBackdrop = true;
-            }
+            systemBackdrop.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
+            systemBackdrop.OnTargetDisconnected(m_overflowPopupBackdropLink.SystemBackdropTarget());
+            m_registeredWithSystemBackdrop = false;
         }
+
+        systemBackdrop.OnTargetConnected(m_backdropLink.SystemBackdropTarget(), xamlRoot);
+        systemBackdrop.OnTargetConnected(m_overflowPopupBackdropLink.SystemBackdropTarget(), xamlRoot);
+        m_systemBackdropXamlRoot = xamlRoot;
+        m_registeredWithSystemBackdrop = true;
     }
 }

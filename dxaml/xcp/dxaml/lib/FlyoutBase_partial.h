@@ -18,6 +18,9 @@
 #include "Popup.g.h"
 #include "TransitionCollection.g.h"
 #include "FlyoutMetadata.h"
+#include <weakref_ptr.h>
+
+class VisualTree;
 
 namespace DirectUI
 {
@@ -112,7 +115,7 @@ namespace DirectUI
 
         virtual _Check_return_ HRESULT OnProcessKeyboardAcceleratorsImpl(_In_ xaml_input::IProcessKeyboardAcceleratorEventArgs* pArgs);
 
-        _Check_return_ HRESULT EnsureAssociatedXamlRoot(_In_opt_ xaml::IDependencyObject* placementTarget);
+        _Check_return_ HRESULT EnsureAssociatedXamlRoot(_In_opt_ xaml::IDependencyObject* placementTarget, bool canMove = true);
 
         _Check_return_ xaml_controls::IControl* GetPresenter() const
         {
@@ -190,6 +193,8 @@ namespace DirectUI
 
     private:
         _Check_return_ HRESULT ApplyTargetPosition();
+
+        _Check_return_ HRESULT MoveToVisualTreeOf(_In_ CDependencyObject* placementTarget);
 
         // Calculate bounding rectangle of the placement target taking into consideration whether target is on AppBar.
         // Placement mode is adjusted if target is on AppBar.
@@ -387,5 +392,8 @@ namespace DirectUI
         ctl::WeakRefPtr m_wrRootVisual;
 
         bool m_openingCanceled{ false };
+
+        // The window that the app has chosen by setting XamlRoot. The choice ends when that window is closed.
+        xref::weakref_ptr<VisualTree> m_treeChosenByAppWeak;
     };
 }

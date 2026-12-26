@@ -1131,6 +1131,12 @@ _Check_return_ HRESULT CPopup::EnsureWindowForWindowedPopup(_Out_ bool* windowCr
 
     if (m_previousXamlIslandId != currentXamlIslandId)
     {
+        if (m_automationProviderRequestedToken.value != 0)
+        {
+            VERIFYHR(m_contentIsland->remove_AutomationProviderRequested(m_automationProviderRequestedToken));
+            m_automationProviderRequestedToken = { };
+        }
+
         // The PopupWindowSiteBridge needs to be explicitly IClosable::Close()ed, otherwise it will leak. This is because
         // the bridge's underlying hwnd has a ref count on it, and until we destroy that hwnd (via IClosable::Close)) the
         // bridge will always be kept alive.
@@ -4080,7 +4086,25 @@ void CPopup::SetAssociatedVisualTree(_In_opt_ VisualTree* tree)
 {
     if(tree)
     {
-        VERIFYHR(tree->AttachElement(this));
+        if (IsOpen() || IsActive())
+        {
+            VERIFYHR(tree->AttachElement(this));
+        }
+        else if (tree != GetVisualTree())
+        {
+            // A closed popup goes along with its owner, such as the popup of a sub menu whose menu is now shown in
+            // another window. If it's still closing in the old window, that has to finish first, because it needs the
+            // popup root of the old window.
+            if (m_closeIsPending)
+            {
+                IFCFAILFAST(OnAssociationFailure());
+                if (m_pChild)
+                {
+                    IFCFAILFAST(m_pChild->OnAssociationFailure());
+                }
+            }
+            SetVisualTree(tree);
+        }
     }
 }
 

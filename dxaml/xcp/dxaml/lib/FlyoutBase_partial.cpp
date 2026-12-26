@@ -897,14 +897,78 @@ Cleanup:
     RRETURN(hr);
 }
 
+// Whether the flyout is set on the element or on one around it: as Button.Flyout, UIElement.ContextFlyout,
+// FlyoutBase.AttachedFlyout or a property of a custom control.
+static bool IsFlyoutSetOnElementOrAncestor(_In_ const CDependencyObject* flyout, _In_ CDependencyObject* element)
+{
+    for (CDependencyObject* current = element; current; current = current->GetParentInternal(false /* publicParentOnly */))
+    {
+        Jupiter::arena<CDependencyObject::DefaultSparseArenaSize> arena;
+        for (const auto& entry : current->GetSparseValueEntries<true>(arena))
+        {
+            if (entry.second.value.AsObject() == flyout)
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+// Lets a closed flyout go to the window of its new target. Only the flyout itself moves here, because its popup can
+// still be closing in the old window. Open() takes the popup along.
+_Check_return_ HRESULT FlyoutBase::MoveToVisualTreeOf(_In_ CDependencyObject* placementTarget)
+{
+    CDependencyObject* flyout = GetHandle();
+    CDependencyObject* owner = flyout->GetMentor();
+    VisualTree* targetTree = VisualTree::GetForElementNoRef(placementTarget);
+    VisualTree* currentTree = VisualTree::GetForElementNoRef(flyout);
+    if (!currentTree)
+    {
+        currentTree = VisualTree::GetForElementNoRef(owner);
+    }
+
+    // A target that isn't in a window anymore can't show the flyout, so it doesn't move it either.
+    if (!targetTree || !currentTree || targetTree == currentTree || !placementTarget->IsActive())
+    {
+        return S_OK;
+    }
+
+    // An open flyout can't be in two windows, and a XamlRoot that the app has set stays as long as its window exists.
+    BOOLEAN isOpen = FALSE;
+    IFC_RETURN(get_IsOpenImpl(&isOpen));
+    if (isOpen || (m_treeChosenByAppWeak.lock_noref() == currentTree && XamlRoot::GetForElementStatic(this)))
+    {
+        return S_OK;
+    }
+
+    // Until it's shown for the first time, a flyout belongs to the window of the element that it's set on. One flyout
+    // can be set on elements in several windows, and only knows the last one, so the target has to be asked as well.
+    const bool wasShown = m_tpPopup && static_cast<CPopup*>(m_tpPopup.Cast<Popup>()->GetHandle())->WasEverOpened();
+    if (!wasShown
+        && owner && owner->IsActive() && VisualTree::GetForElementNoRef(owner) != targetTree
+        && !IsFlyoutSetOnElementOrAncestor(flyout, placementTarget))
+    {
+        return S_OK;
+    }
+
+    flyout->SetVisualTree(targetTree);
+    return S_OK;
+}
+
 // Associates this flyout with the correct XamlRoot for its context, or returns an error
 // if the context is ambiguous.
-_Check_return_ HRESULT FlyoutBase::EnsureAssociatedXamlRoot(_In_opt_ xaml::IDependencyObject* placementTarget)
+_Check_return_ HRESULT FlyoutBase::EnsureAssociatedXamlRoot(_In_opt_ xaml::IDependencyObject* placementTarget, bool canMove)
 {
     ctl::ComPtr<DirectUI::DependencyObject> placementTargetDO;
     if (placementTarget)
     {
         IFC_RETURN(placementTarget->QueryInterface(IID_PPV_ARGS(&placementTargetDO)));
+        if (canMove)
+        {
+            IFC_RETURN(MoveToVisualTreeOf(placementTargetDO->GetHandle()));
+        }
     }
 
     VisualTree* visualTree = nullptr;
@@ -991,7 +1055,16 @@ _Check_return_ HRESULT FlyoutBase::ShowAtWithOptionsImpl(
         IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(E_INVALIDARG, ERROR_FLYOUT_EMPTYSHOWOPTIONS));
     }
 
-    IFC_RETURN(EnsureAssociatedXamlRoot(placementTargetAsDO.Get()));
+    // Options that are rejected below must not move the flyout to another window.
+    bool areOptionsValid = placement == xaml_primitives::FlyoutPlacementMode_Auto || SUCCEEDED(ValidateFlyoutPlacementMode(placement));
+    if (position)
+    {
+        wf::Point positionValue = {};
+        IFC_RETURN(position->get_Value(&positionValue));
+        areOptionsValid = areOptionsValid && !DoubleUtil::IsNaN(positionValue.X) && !DoubleUtil::IsNaN(positionValue.Y);
+    }
+
+    IFC_RETURN(EnsureAssociatedXamlRoot(placementTargetAsDO.Get(), areOptionsValid));
     ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
     IFC_RETURN(this->get_XamlRoot(&xamlRoot));
 
@@ -1026,7 +1099,9 @@ _Check_return_ HRESULT FlyoutBase::ShowAtWithOptionsImpl(
 
         if (IsWindowedPopup())
         {
-            IFC_RETURN(DXamlCore::GetCurrent()->CalculateAvailableMonitorRect(m_tpPopup.Cast<Popup>(), positionValue, &contentRect));
+            // The popup belongs to the window where it was open last until Open() moves it, so ask the flyout's window.
+            CUIElement* root = VisualTree::GetForElementNoRef(GetHandle())->GetRootElementNoRef();
+            IFC_RETURN(DXamlCore::GetCurrent()->CalculateAvailableMonitorRect(root, positionValue, &contentRect));
         }
         else
         {
@@ -1252,6 +1327,14 @@ _Check_return_ HRESULT FlyoutBase::Open()
         ctl::ComPtr<DependencyObject> publicRootVisual;
         IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(publicRootVisualCore, &publicRootVisual));
 
+        // A light dismiss leaves the handler on the root of the window where the flyout was open last.
+        ctl::ComPtr<IUIElement> lastRootVisual;
+        IFC_RETURN(m_wrRootVisual.As(&lastRootVisual));
+        if (!ctl::are_equal(lastRootVisual.Get(), publicRootVisual.Get()))
+        {
+            IFC_RETURN(RemoveRootVisualPointerMovedHandler());
+        }
+
         IFC_RETURN(publicRootVisual.AsWeak(&m_wrRootVisual));
     }
 
@@ -1334,11 +1417,11 @@ _Check_return_ HRESULT FlyoutBase::Open()
     if (VisualTree* visualTree = GetHandle()->GetVisualTree())
     {
         // Currently we can't set Popup.XamlRoot here because that API doesn't allow the Popup to move between
-        // two different XamlRoots/VisualTrees, and we want to support that here.  Instead, we use SetVisualTree
-        // which doesn't enforce this.  This is safe as long as Popup isn't active.
+        // two different XamlRoots/VisualTrees, and we want to support that here.  Instead, we use
+        // SetAssociatedVisualTree, which lets a closed Popup move.  This is safe as long as Popup isn't active.
         CPopup* corePopup = static_cast<CPopup*>(m_tpPopup.Cast<DirectUI::Popup>()->GetHandle());
         ASSERT(!corePopup->IsActive());
-        corePopup->SetVisualTree(visualTree);
+        corePopup->SetAssociatedVisualTree(visualTree);
     }
 
     IFC_RETURN(m_tpPopup->put_IsOpen(TRUE));
@@ -1459,7 +1542,7 @@ _Check_return_ HRESULT FlyoutBase::SetPopupLightDismissBehavior()
         ctl::ComPtr<xaml::IDependencyObject> overlayInputPassThroughElement;
         IFC_RETURN(get_OverlayInputPassThroughElement(&overlayInputPassThroughElement));
 
-        if (!overlayInputPassThroughElement)
+        if (!overlayInputPassThroughElement || m_ownsOverlayInputPassThroughElement)
         {
             ctl::ComPtr<IUIElement> rootVisual;
             IFC_RETURN(m_wrRootVisual.As(&rootVisual));
@@ -2142,6 +2225,9 @@ _Check_return_ HRESULT FlyoutBase::OnClosed()
 {
     DBG_FLYOUT_TRACE(L">>> FlyoutBase::OnClosed()");
 
+    IFC_RETURN(RemoveRootVisualPointerMovedHandler());
+    m_wrRootVisual.Reset();
+
     m_isTargetPositionSet = FALSE;
     IFC_RETURN(put_InputDevicePrefersPrimaryCommands(FALSE));
 
@@ -2471,12 +2557,17 @@ _Check_return_ HRESULT FlyoutBase::OnRootVisualPointerMoved(
     _In_ IInspectable* pSender,
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
-#ifdef DBG
-    ASSERT(m_tpPopup);
     BOOLEAN isOpen = FALSE;
-    IGNOREHR(m_tpPopup->get_IsOpen(&isOpen));
-    ASSERT(isOpen);
-#endif
+    if (m_tpPopup)
+    {
+        IFC_RETURN(m_tpPopup->get_IsOpen(&isOpen));
+    }
+    if (!isOpen)
+    {
+        // A light dismiss closes the popup before OnPresenterUnloaded runs OnClosed().
+        IFC_RETURN(RemoveRootVisualPointerMovedHandler());
+        return S_OK;
+    }
 
     // The flyout is hidden when the pointer is moved more than 80 pixels
     // away from its bounds. This is the square of that threshold distance.
@@ -4160,6 +4251,7 @@ _Check_return_ HRESULT FlyoutBase::put_XamlRootImpl(_In_opt_ xaml::IXamlRoot* pV
     auto xamlRoot = XamlRoot::GetForElementStatic(this).Get();
     if(pValue == xamlRoot)
     {
+        m_treeChosenByAppWeak = xref::get_weakref(VisualTree::GetForElementNoRef(GetHandle()));
         return S_OK;
     }
 
@@ -4169,6 +4261,7 @@ _Check_return_ HRESULT FlyoutBase::put_XamlRootImpl(_In_opt_ xaml::IXamlRoot* pV
     }
 
     IFC_RETURN(XamlRoot::SetForElementStatic(this, pValue));
+    m_treeChosenByAppWeak = xref::get_weakref(VisualTree::GetForElementNoRef(GetHandle()));
     return S_OK;
 }
 

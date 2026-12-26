@@ -7,12 +7,16 @@
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <TestEvent.h>
+#include <SafeEventRegistration.h>
+#include <ControlHelper.h>
+#include <FlyoutHelper.h>
 #include <DisableErrorReportingScopeGuard.h>
 #include <IslandCoreTestHelpers.h>
 #include <Microsoft.UI.Xaml.h>
 #include <BackButtonIntegration.h>
 #include <wrl/client.h>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -86,7 +90,125 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 state.rect.left, state.rect.top, state.rect.right, state.rect.bottom);
             return state;
         }
+
+        // The window of the test (A) and a second one on the same thread (B), each with a button in a panel.
+        struct TwoWindows
+        {
+            xaml_controls::StackPanel^ panelA;
+            xaml_controls::Button^ buttonA;
+            xaml_controls::StackPanel^ panelB;
+            xaml_controls::Button^ buttonB;
+            IslandHost hostB;
+
+            TwoWindows()
+            {
+                LoadMainWindowContent([&]() -> xaml::UIElement^
+                {
+                    panelA = ref new xaml_controls::StackPanel();
+                    buttonA = ref new xaml_controls::Button();
+                    buttonA->Content = "window A";
+                    panelA->Children->Append(buttonA);
+                    return panelA;
+                });
+                RunOnUIThread([&]()
+                {
+                    panelB = ref new xaml_controls::StackPanel();
+                    buttonB = ref new xaml_controls::Button();
+                    buttonB->Content = "window B";
+                    panelB->Children->Append(buttonB);
+                    const auto originA = ReadIslandScreenPoint(panelA, wf::Point(0, 0)).offset;
+                    OpenIslandHost(hostB, static_cast<int>(originA.X) + 300, static_cast<int>(originA.Y) + 100, 400, 300, panelB);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+            }
+
+            ~TwoWindows()
+            {
+                CloseIslandHostNoThrow(hostB);
+                auto release = ReleaseOnUIThreadNoThrow([this]() { panelA = nullptr; buttonA = nullptr; panelB = nullptr; buttonB = nullptr; });
+            }
+        };
+
+        xaml_controls::Flyout^ CreateFlyout()
+        {
+            return FlyoutHelper::CreateDefaultFlyout(xaml_primitives::FlyoutPlacementMode::Bottom);
+        }
+
+        void VerifyIsOpenOnlyInWindowOf(
+            xaml::UIElement^ element,
+            xaml_primitives::FlyoutBase^ flyout,
+            xaml::UIElement^ elementInOtherWindow,
+            unsigned int expectedPopups = 1)
+        {
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(flyout->IsOpen);
+                VERIFY_IS_TRUE(SameObject(flyout->XamlRoot, element->XamlRoot), L"The flyout belongs to the window that it's shown in.");
+                VERIFY_ARE_EQUAL(expectedPopups, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(element->XamlRoot)->Size);
+                VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(elementInOtherWindow->XamlRoot)->Size);
+            });
+        }
+
+        // Shows the flyout and waits until it's open.
+        void ShowFlyout(xaml_primitives::FlyoutBase^ flyout, const std::function<void()>& show)
+        {
+            Event openedEvent;
+            auto openedRegistration = CreateSafeEventRegistration(xaml_primitives::FlyoutBase, Opened);
+            openedRegistration.Attach(flyout, [&]() { openedEvent.Set(); });
+
+            HRESULT result = S_OK;
+            RunOnUIThread([&]() { result = CaptureHResult(show); });
+            VERIFY_ARE_EQUAL(S_OK, result, L"A closed flyout can be shown in the window of its target.");
+            openedEvent.WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        void VerifyOpensInWindowOf(xaml::FrameworkElement^ target, xaml_primitives::FlyoutBase^ flyout, xaml::UIElement^ elementInOtherWindow)
+        {
+            ShowFlyout(flyout, [&]() { flyout->ShowAt(target); });
+            VerifyIsOpenOnlyInWindowOf(target, flyout, elementInOtherWindow);
+        }
+
+        // Closes the popup like a light dismiss does, without a call to Hide().
+        void CloseByLightDismiss(xaml_primitives::FlyoutBase^ flyout, xaml::UIElement^ elementInWindow)
+        {
+            Event closedEvent;
+            auto closedRegistration = CreateSafeEventRegistration(xaml_primitives::FlyoutBase, Closed);
+            closedRegistration.Attach(flyout, [&]() { closedEvent.Set(); });
+            RunOnUIThread([&]() { xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(elementInWindow->XamlRoot)->GetAt(0)->IsOpen = false; });
+            closedEvent.WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        void VerifyPassesInputToWindowOf(xaml::UIElement^ element, xaml_primitives::FlyoutBase^ flyout)
+        {
+            RunOnUIThread([&]()
+            {
+                auto passThroughElement = dynamic_cast<xaml::UIElement^>(flyout->OverlayInputPassThroughElement);
+                VERIFY_IS_TRUE(passThroughElement && SameObject(passThroughElement->XamlRoot, element->XamlRoot));
+            });
+        }
     }
+
+    ref class BackdropConnectionRecorder : public xaml_media::SystemBackdrop
+    {
+    public:
+        void OnTargetConnected(Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop^ target, xaml::XamlRoot^ xamlRoot) override
+        {
+            __super::OnTargetConnected(target, xamlRoot);
+            m_connectedRoots.push_back(xamlRoot);
+        }
+
+        void OnTargetDisconnected(Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop^ target) override
+        {
+            __super::OnTargetDisconnected(target);
+            ++m_disconnectedCount;
+        }
+
+    internal:
+        std::vector<xaml::XamlRoot^> m_connectedRoots;
+        size_t m_disconnectedCount = 0;
+    };
 
     bool XamlIslandRootHostingIntegrationTests::ClassSetup()
     {
@@ -527,6 +649,653 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(1, openedEvent->TimesFired());
         VERIFY_IS_TRUE(flyoutInA);
         VERIFY_IS_TRUE(textInA);
+    }
+
+    void XamlIslandRootHostingIntegrationTests::ClosedFlyoutOpensInSecondWindowAndBackInFirst()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        auto flyout = CreateFlyout();
+        auto releaseFlyout = ReleaseOnUIThreadNoThrow([&]() { flyout = nullptr; });
+
+        VerifyOpensInWindowOf(windows.buttonA, flyout, windows.buttonB);
+        FlyoutHelper::HideFlyout(flyout);
+
+        LOG_OUTPUT(L"Show the closed flyout in window B.");
+        VerifyOpensInWindowOf(windows.buttonB, flyout, windows.buttonA);
+        FlyoutHelper::HideFlyout(flyout);
+
+        LOG_OUTPUT(L"Show it in window A again.");
+        VerifyOpensInWindowOf(windows.buttonA, flyout, windows.buttonB);
+        FlyoutHelper::HideFlyout(flyout);
+    }
+
+    void XamlIslandRootHostingIntegrationTests::FlyoutOpensInSecondWindowRightAfterHide()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        auto flyout = CreateFlyout();
+        auto releaseFlyout = ReleaseOnUIThreadNoThrow([&]() { flyout = nullptr; });
+
+        VerifyOpensInWindowOf(windows.buttonA, flyout, windows.buttonB);
+
+        Event closedEvent;
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
+        closedRegistration.Attach(flyout, [&]() { closedEvent.Set(); });
+
+        LOG_OUTPUT(L"Show the flyout in window B while it still closes in window A.");
+        ShowFlyout(flyout, [&]()
+        {
+            flyout->Hide();
+            flyout->ShowAt(windows.buttonB);
+        });
+        closedEvent.WaitForDefault();
+        VerifyIsOpenOnlyInWindowOf(windows.buttonB, flyout, windows.buttonA);
+        FlyoutHelper::HideFlyout(flyout);
+    }
+
+    void XamlIslandRootHostingIntegrationTests::SharedFlyoutsOpenInBothWindows()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        auto buttonFlyout = CreateFlyout();
+        auto contextFlyout = CreateFlyout();
+        auto releaseFlyouts = ReleaseOnUIThreadNoThrow([&]() { buttonFlyout = nullptr; contextFlyout = nullptr; });
+
+        RunOnUIThread([&]()
+        {
+            windows.buttonA->Flyout = buttonFlyout;
+            windows.buttonB->Flyout = buttonFlyout;
+            windows.panelA->ContextFlyout = contextFlyout;
+            windows.panelB->ContextFlyout = contextFlyout;
+        });
+
+        for (auto flyout : { buttonFlyout, contextFlyout })
+        {
+            LOG_OUTPUT(L"The flyout was set in window B last, and is shown in window A first.");
+            VerifyOpensInWindowOf(windows.buttonA, flyout, windows.buttonB);
+            FlyoutHelper::HideFlyout(flyout);
+
+            VerifyOpensInWindowOf(windows.buttonB, flyout, windows.buttonA);
+            FlyoutHelper::HideFlyout(flyout);
+        }
+    }
+
+    void XamlIslandRootHostingIntegrationTests::ContextFlyoutOpensInWindowThatItsElementMovedTo()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        auto flyout = CreateFlyout();
+        auto releaseFlyout = ReleaseOnUIThreadNoThrow([&]() { flyout = nullptr; });
+
+        RunOnUIThread([&]() { windows.buttonA->ContextFlyout = flyout; });
+        VerifyOpensInWindowOf(windows.buttonA, flyout, windows.buttonB);
+        FlyoutHelper::HideFlyout(flyout);
+
+        LOG_OUTPUT(L"Move the button of window A to window B.");
+        RunOnUIThread([&]() { windows.panelA->Children->Clear(); });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { windows.panelB->Children->Append(windows.buttonA); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        VerifyOpensInWindowOf(windows.buttonA, flyout, windows.panelA);
+        FlyoutHelper::HideFlyout(flyout);
+    }
+
+    void XamlIslandRootHostingIntegrationTests::SubMenuOpensInWindowOfItsMenu()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        xaml_controls::MenuFlyout^ menu = nullptr;
+        xaml_controls::MenuFlyoutSubItem^ subItem = nullptr;
+        auto releaseMenu = ReleaseOnUIThreadNoThrow([&]() { subItem = nullptr; menu = nullptr; });
+
+        RunOnUIThread([&]()
+        {
+            auto item = ref new xaml_controls::MenuFlyoutItem();
+            item->Text = "item";
+            subItem = ref new xaml_controls::MenuFlyoutSubItem();
+            subItem->Text = "sub menu";
+            subItem->Items->Append(item);
+            menu = ref new xaml_controls::MenuFlyout();
+            menu->Items->Append(subItem);
+        });
+
+        auto openSubMenu = [&]()
+        {
+            RunOnUIThread([&]()
+            {
+                auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(subItem);
+                safe_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse))->Expand();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        };
+
+        VerifyOpensInWindowOf(windows.buttonA, menu, windows.buttonB);
+        openSubMenu();
+        VerifyIsOpenOnlyInWindowOf(windows.buttonA, menu, windows.buttonB, 2);
+        FlyoutHelper::HideFlyout(menu);
+
+        VerifyOpensInWindowOf(windows.buttonB, menu, windows.buttonA);
+        openSubMenu();
+        VerifyIsOpenOnlyInWindowOf(windows.buttonB, menu, windows.buttonA, 2);
+        FlyoutHelper::HideFlyout(menu);
+    }
+
+    void XamlIslandRootHostingIntegrationTests::MenuOpensAtRequestedPointOfSecondWindow()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        xaml_controls::MenuFlyout^ usedMenu = nullptr;
+        xaml_controls::MenuFlyout^ newMenu = nullptr;
+        auto releaseMenus = ReleaseOnUIThreadNoThrow([&]() { usedMenu = nullptr; newMenu = nullptr; });
+
+        wf::Rect screenFromA = {};
+        wf::Rect screenFromB = {};
+        RunOnUIThread([&]()
+        {
+            usedMenu = ref new xaml_controls::MenuFlyout();
+            usedMenu->Items->Append(ref new xaml_controls::MenuFlyoutItem());
+            newMenu = ref new xaml_controls::MenuFlyout();
+            newMenu->Items->Append(ref new xaml_controls::MenuFlyoutItem());
+
+            wf::Point offset = {};
+            wf::Point target = {};
+            wf::Rect inputPane = {};
+            TestServices::WindowHelper->GetAvailableMonitorBounds(windows.panelA, wf::Point(0, 0), &screenFromA, &offset, &target, &inputPane);
+            TestServices::WindowHelper->GetAvailableMonitorBounds(windows.panelB, wf::Point(0, 0), &screenFromB, &offset, &target, &inputPane);
+        });
+
+        VerifyOpensInWindowOf(windows.buttonA, usedMenu, windows.buttonB);
+        FlyoutHelper::HideFlyout(usedMenu);
+
+        // Window A is closer to the left edge of the screen. As a point of window B this one is on the screen, and as a
+        // point of window A it would be beyond the edge.
+        const wf::Point point((screenFromA.X + screenFromB.X) / 2, 0);
+
+        auto openAtPoint = [&](xaml_controls::MenuFlyout^ menu)
+        {
+            ShowFlyout(menu, [&]() { menu->ShowAt(windows.buttonB, point); });
+            VerifyIsOpenOnlyInWindowOf(windows.buttonB, menu, windows.buttonA);
+            xaml::FrameworkElement^ presenter = nullptr;
+            RunOnUIThread([&]()
+            {
+                presenter = safe_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(windows.buttonB->XamlRoot)->GetAt(0)->Child);
+            });
+            const wf::Rect bounds = ControlHelper::GetBounds(presenter);
+            FlyoutHelper::HideFlyout(menu);
+            return bounds;
+        };
+
+        const wf::Rect expected = openAtPoint(newMenu);
+        const wf::Rect actual = openAtPoint(usedMenu);
+        LOG_OUTPUT(L"A new menu opens at (%.1f,%.1f), the one from window A at (%.1f,%.1f).", expected.X, expected.Y, actual.X, actual.Y);
+        VERIFY_IS_LESS_THAN(expected.X, screenFromA.X);
+        VERIFY_IS_TRUE(ControlHelper::AreClose(wf::Point(expected.X, expected.Y), wf::Point(actual.X, actual.Y), 0.5f));
+    }
+
+    void XamlIslandRootHostingIntegrationTests::OpenFlyoutStaysInItsWindow()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        auto flyout = CreateFlyout();
+        auto releaseFlyout = ReleaseOnUIThreadNoThrow([&]() { flyout = nullptr; });
+
+        VerifyOpensInWindowOf(windows.buttonA, flyout, windows.buttonB);
+
+        auto closingRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closing);
+        closingRegistration.Attach(
+            flyout,
+            ref new wf::TypedEventHandler<xaml_primitives::FlyoutBase^, xaml_primitives::FlyoutBaseClosingEventArgs^>(
+                [](xaml_primitives::FlyoutBase^, xaml_primitives::FlyoutBaseClosingEventArgs^ args) { args->Cancel = true; }));
+
+        HRESULT resultWhileOpen = S_OK;
+        HRESULT resultAfterCanceledHide = S_OK;
+        {
+            DisableErrorReportingScopeGuard expectedErrors;
+            RunOnUIThread([&]()
+            {
+                resultWhileOpen = CaptureHResult([&]() { flyout->ShowAt(windows.buttonB); });
+                flyout->Hide();
+                resultAfterCanceledHide = CaptureHResult([&]() { flyout->ShowAt(windows.buttonB); });
+            });
+        }
+        VERIFY_ARE_EQUAL(E_INVALIDARG, resultWhileOpen);
+        VERIFY_ARE_EQUAL(E_INVALIDARG, resultAfterCanceledHide);
+        VerifyIsOpenOnlyInWindowOf(windows.buttonA, flyout, windows.buttonB);
+
+        closingRegistration.Detach();
+        FlyoutHelper::HideFlyout(flyout);
+    }
+
+    void XamlIslandRootHostingIntegrationTests::FlyoutStaysInWindowThatAppChose()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        for (const bool wasShown : { false, true })
+        {
+            LOG_OUTPUT(L"Set the XamlRoot %s the flyout was shown.", wasShown ? L"after" : L"before");
+            auto flyout = CreateFlyout();
+            auto releaseFlyout = ReleaseOnUIThreadNoThrow([&]() { flyout = nullptr; });
+            if (wasShown)
+            {
+                VerifyOpensInWindowOf(windows.buttonA, flyout, windows.buttonB);
+                FlyoutHelper::HideFlyout(flyout);
+            }
+
+            HRESULT result = S_OK;
+            {
+                DisableErrorReportingScopeGuard expectedErrors;
+                RunOnUIThread([&]()
+                {
+                    flyout->XamlRoot = windows.buttonA->XamlRoot;
+                    result = CaptureHResult([&]() { flyout->ShowAt(windows.buttonB); });
+                });
+            }
+            VERIFY_ARE_EQUAL(E_INVALIDARG, result);
+
+            VerifyOpensInWindowOf(windows.buttonA, flyout, windows.buttonB);
+            FlyoutHelper::HideFlyout(flyout);
+        }
+    }
+
+    void XamlIslandRootHostingIntegrationTests::FlyoutOpensInOtherWindowsAfterWindowThatAppChoseCloses()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        auto flyout = CreateFlyout();
+        xaml_controls::Button^ buttonC = nullptr;
+        auto releaseObjects = ReleaseOnUIThreadNoThrow([&]() { flyout = nullptr; buttonC = nullptr; });
+        IslandHost hostC;
+        auto closeHostC = wil::scope_exit([&]() { CloseIslandHostNoThrow(hostC); });
+
+        RunOnUIThread([&]()
+        {
+            buttonC = ref new xaml_controls::Button();
+            buttonC->Content = "window C";
+            const auto originA = ReadIslandScreenPoint(windows.panelA, wf::Point(0, 0)).offset;
+            OpenIslandHost(hostC, static_cast<int>(originA.X) + 100, static_cast<int>(originA.Y) + 200, 400, 300, buttonC);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_TRUE(hostC.initialized);
+        if (!hostC.initialized)
+        {
+            return;
+        }
+
+        RunOnUIThread([&]() { flyout->XamlRoot = buttonC->XamlRoot; });
+        VerifyOpensInWindowOf(buttonC, flyout, windows.buttonA);
+        FlyoutHelper::HideFlyout(flyout);
+
+        LOG_OUTPUT(L"Close window C.");
+        CloseIslandHostNoThrow(hostC);
+        TestServices::WindowHelper->WaitForIdle();
+
+        VerifyOpensInWindowOf(windows.buttonA, flyout, windows.buttonB);
+        FlyoutHelper::HideFlyout(flyout);
+        VerifyOpensInWindowOf(windows.buttonB, flyout, windows.buttonA);
+        FlyoutHelper::HideFlyout(flyout);
+    }
+
+    void XamlIslandRootHostingIntegrationTests::SubMenuWithHideAnimationOpensInWindowOfItsMenu()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        xaml_controls::MenuFlyout^ menu = nullptr;
+        xaml_controls::MenuFlyoutSubItem^ subItem = nullptr;
+        xaml_primitives::Popup^ subMenuPopup = nullptr;
+        auto releaseMenu = ReleaseOnUIThreadNoThrow([&]()
+        {
+            if (subMenuPopup && subMenuPopup->Child)
+            {
+                xaml_hosting::ElementCompositionPreview::SetImplicitHideAnimation(subMenuPopup->Child, nullptr);
+            }
+            subMenuPopup = nullptr;
+            subItem = nullptr;
+            menu = nullptr;
+        });
+
+        RunOnUIThread([&]()
+        {
+            auto item = ref new xaml_controls::MenuFlyoutItem();
+            item->Text = "item";
+            subItem = ref new xaml_controls::MenuFlyoutSubItem();
+            subItem->Text = "sub menu";
+            subItem->Items->Append(item);
+            menu = ref new xaml_controls::MenuFlyout();
+            menu->Items->Append(subItem);
+        });
+
+        auto openMenuAndSubMenu = [&](xaml::FrameworkElement^ target, xaml::UIElement^ elementInOtherWindow)
+        {
+            VerifyOpensInWindowOf(target, menu, elementInOtherWindow);
+            RunOnUIThread([&]()
+            {
+                auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(subItem);
+                safe_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse))->Expand();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            VerifyIsOpenOnlyInWindowOf(target, menu, elementInOtherWindow, 2);
+        };
+
+        // The open popups are listed with the newest one first, so the sub menu comes before its menu.
+        auto setHideAnimationOfSubMenu = [&](xaml::UIElement^ elementInWindow, long long duration)
+        {
+            RunOnUIThread([&]()
+            {
+                subMenuPopup = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(elementInWindow->XamlRoot)->GetAt(0);
+                auto compositor = xaml_hosting::ElementCompositionPreview::GetElementVisual(subMenuPopup->Child)->Compositor;
+                auto hide = compositor->CreateScalarKeyFrameAnimation();
+                hide->InsertKeyFrame(1.0f, 0.0f);
+                hide->Duration = wf::TimeSpan{ duration };
+                hide->Target = L"Opacity";
+                xaml_hosting::ElementCompositionPreview::SetImplicitHideAnimation(subMenuPopup->Child, hide);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        };
+
+        openMenuAndSubMenu(windows.buttonA, windows.buttonB);
+        setHideAnimationOfSubMenu(windows.buttonA, 1000000000LL); // 100 s, far longer than the test
+        FlyoutHelper::HideFlyout(menu);
+        VERIFY_IS_TRUE(TestServices::WindowHelper->IsKeepingVisible(subMenuPopup));
+
+        LOG_OUTPUT(L"Open both in window B while the sub menu still hides in window A.");
+        openMenuAndSubMenu(windows.buttonB, windows.buttonA);
+        VERIFY_IS_FALSE(TestServices::WindowHelper->IsKeepingVisible(subMenuPopup));
+
+        setHideAnimationOfSubMenu(windows.buttonB, 10000LL); // 1 ms
+        FlyoutHelper::HideFlyout(menu);
+        for (int i = 0; i < 100 && TestServices::WindowHelper->IsKeepingVisible(subMenuPopup); ++i)
+        {
+            TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+        }
+        VERIFY_IS_FALSE(TestServices::WindowHelper->IsKeepingVisible(subMenuPopup));
+
+        LOG_OUTPUT(L"Open both in window A after the sub menu was hidden in window B.");
+        openMenuAndSubMenu(windows.buttonA, windows.buttonB);
+        FlyoutHelper::HideFlyout(menu);
+    }
+
+    void XamlIslandRootHostingIntegrationTests::RemovedTargetLeavesFlyoutInItsWindow()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        auto flyout = CreateFlyout();
+        auto releaseFlyout = ReleaseOnUIThreadNoThrow([&]() { flyout = nullptr; });
+
+        VerifyOpensInWindowOf(windows.buttonA, flyout, windows.buttonB);
+        FlyoutHelper::HideFlyout(flyout);
+
+        RunOnUIThread([&]() { windows.panelB->Children->Clear(); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        HRESULT result = S_OK;
+        bool isInWindowA = false;
+        {
+            DisableErrorReportingScopeGuard expectedErrors;
+            RunOnUIThread([&]()
+            {
+                result = CaptureHResult([&]() { flyout->ShowAt(windows.buttonB); });
+                isInWindowA = SameObject(flyout->XamlRoot, windows.buttonA->XamlRoot);
+            });
+        }
+        VERIFY_ARE_EQUAL(E_INVALIDARG, result);
+        VERIFY_IS_TRUE(isInWindowA);
+
+        VerifyOpensInWindowOf(windows.buttonA, flyout, windows.panelB);
+        FlyoutHelper::HideFlyout(flyout);
+    }
+
+    void XamlIslandRootHostingIntegrationTests::FlyoutWithInvalidPositionStaysInItsWindow()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        auto flyout = CreateFlyout();
+        auto releaseFlyout = ReleaseOnUIThreadNoThrow([&]() { flyout = nullptr; });
+
+        VerifyOpensInWindowOf(windows.buttonA, flyout, windows.buttonB);
+        FlyoutHelper::HideFlyout(flyout);
+
+        HRESULT result = S_OK;
+        bool isInWindowA = false;
+        {
+            DisableErrorReportingScopeGuard expectedErrors;
+            RunOnUIThread([&]()
+            {
+                auto options = ref new xaml_primitives::FlyoutShowOptions();
+                options->Position = wf::Point(std::numeric_limits<float>::quiet_NaN(), 0);
+                result = CaptureHResult([&]() { flyout->ShowAt(windows.buttonB, options); });
+                isInWindowA = SameObject(flyout->XamlRoot, windows.buttonA->XamlRoot);
+            });
+        }
+        VERIFY_ARE_EQUAL(E_INVALIDARG, result);
+        VERIFY_IS_TRUE(isInWindowA);
+
+        VerifyOpensInWindowOf(windows.buttonB, flyout, windows.buttonA);
+        FlyoutHelper::HideFlyout(flyout);
+    }
+
+    void XamlIslandRootHostingIntegrationTests::TransientFlyoutPassesInputToItsWindow()
+    {
+        TestCleanupWrapper cleanup;
+
+        for (const auto showMode : { xaml_primitives::FlyoutShowMode::Transient, xaml_primitives::FlyoutShowMode::TransientWithDismissOnPointerMoveAway })
+        {
+            for (const bool lightDismiss : { false, true })
+            {
+                LOG_OUTPUT(L"Show mode %d, closed by %s.", static_cast<int>(showMode), lightDismiss ? L"light dismiss" : L"Hide()");
+                TwoWindows windows;
+                auto flyout = CreateFlyout();
+                auto releaseFlyout = ReleaseOnUIThreadNoThrow([&]() { flyout = nullptr; });
+
+                // Close to the flyout in window A, and not over window B.
+                TestServices::InputHelper->MoveMouse(windows.buttonA);
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]() { flyout->ShowMode = showMode; });
+
+                auto openAndClose = [&](xaml::FrameworkElement^ target, xaml::UIElement^ elementInOtherWindow)
+                {
+                    VerifyOpensInWindowOf(target, flyout, elementInOtherWindow);
+                    VerifyPassesInputToWindowOf(target, flyout);
+                    if (lightDismiss)
+                    {
+                        CloseByLightDismiss(flyout, target);
+                    }
+                    else
+                    {
+                        FlyoutHelper::HideFlyout(flyout);
+                    }
+                };
+                openAndClose(windows.buttonA, windows.buttonB);
+                openAndClose(windows.buttonB, windows.buttonA);
+                openAndClose(windows.buttonA, windows.buttonB);
+
+                LOG_OUTPUT(L"A standard flyout doesn't pass the input on.");
+                RunOnUIThread([&]() { flyout->ShowMode = xaml_primitives::FlyoutShowMode::Standard; });
+                VerifyOpensInWindowOf(windows.buttonB, flyout, windows.buttonA);
+                RunOnUIThread([&]() { VERIFY_IS_TRUE(flyout->OverlayInputPassThroughElement == nullptr); });
+                FlyoutHelper::HideFlyout(flyout);
+            }
+        }
+    }
+
+    void XamlIslandRootHostingIntegrationTests::PointerMoveAwayClosesFlyoutInItsNewWindow()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        xaml_controls::Flyout^ flyout = nullptr;
+        auto releaseFlyout = ReleaseOnUIThreadNoThrow([&]() { flyout = nullptr; });
+
+        RunOnUIThread([&]()
+        {
+            windows.panelA->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Green);
+            flyout = ref new xaml_controls::Flyout();
+            flyout->Content = MakeBorder(100, 50);
+            flyout->Placement = xaml_primitives::FlyoutPlacementMode::Bottom;
+            flyout->ShowMode = xaml_primitives::FlyoutShowMode::TransientWithDismissOnPointerMoveAway;
+        });
+
+        for (const bool closeWindowB : { false, true })
+        {
+            TestServices::InputHelper->MoveMouse(windows.buttonA);
+            TestServices::WindowHelper->WaitForIdle();
+
+            VerifyOpensInWindowOf(windows.buttonB, flyout, windows.buttonA);
+            CloseByLightDismiss(flyout, windows.buttonB);
+            if (closeWindowB)
+            {
+                LOG_OUTPUT(L"Close window B.");
+                CloseIslandHostNoThrow(windows.hostB);
+                TestServices::WindowHelper->WaitForIdle();
+            }
+
+            ShowFlyout(flyout, [&]() { flyout->ShowAt(windows.buttonA); });
+            VerifyPassesInputToWindowOf(windows.buttonA, flyout);
+
+            Event closedEvent;
+            auto closedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
+            closedRegistration.Attach(flyout, [&]() { closedEvent.Set(); });
+
+            LOG_OUTPUT(L"Move the mouse further than 80 px below the flyout, to the left of window B.");
+            TestServices::InputHelper->MoveMouse(wf::Point(50, 300));
+            closedEvent.WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+    }
+
+    void XamlIslandRootHostingIntegrationTests::CommandBarFlyoutBackdropFollowsItsWindow()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        xaml_controls::CommandBarFlyout^ flyout = nullptr;
+        xaml_primitives::CommandBarFlyoutCommandBar^ commandBar = nullptr;
+        BackdropConnectionRecorder^ backdrop = nullptr;
+        auto releaseObjects = ReleaseOnUIThreadNoThrow([&]() { backdrop = nullptr; commandBar = nullptr; flyout = nullptr; });
+
+        RunOnUIThread([&]()
+        {
+            flyout = ref new xaml_controls::CommandBarFlyout();
+            flyout->PrimaryCommands->Append(ref new xaml_controls::AppBarButton());
+        });
+
+        ShowFlyout(flyout, [&]() { flyout->ShowAt(windows.buttonA); });
+        RunOnUIThread([&]()
+        {
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(windows.buttonA->XamlRoot);
+            for (unsigned int i = 0; i < popups->Size && !commandBar; ++i)
+            {
+                if (auto presenter = dynamic_cast<xaml_controls::FlyoutPresenter^>(popups->GetAt(i)->Child))
+                {
+                    commandBar = dynamic_cast<xaml_primitives::CommandBarFlyoutCommandBar^>(presenter->Content);
+                }
+            }
+            if (commandBar)
+            {
+                backdrop = ref new BackdropConnectionRecorder();
+                commandBar->SystemBackdrop = backdrop;
+            }
+        });
+        VERIFY_IS_TRUE(commandBar != nullptr);
+        if (!commandBar)
+        {
+            return;
+        }
+
+        // The command bar connects two targets: one for the primary commands and one for the overflow popup.
+        auto verifyConnections = [&](xaml::UIElement^ element, size_t expectedConnected, size_t expectedDisconnected)
+        {
+            RunOnUIThread([&]()
+            {
+                const auto& roots = backdrop->m_connectedRoots;
+                VERIFY_ARE_EQUAL(expectedConnected, roots.size());
+                VERIFY_ARE_EQUAL(expectedDisconnected, backdrop->m_disconnectedCount);
+                VERIFY_IS_TRUE(roots.size() >= 2
+                    && SameObject(roots[roots.size() - 1], element->XamlRoot)
+                    && SameObject(roots[roots.size() - 2], element->XamlRoot));
+            });
+        };
+        verifyConnections(windows.buttonA, 2, 0);
+        FlyoutHelper::HideFlyout(flyout);
+
+        LOG_OUTPUT(L"Show the flyout in the same window again.");
+        ShowFlyout(flyout, [&]() { flyout->ShowAt(windows.buttonA); });
+        verifyConnections(windows.buttonA, 2, 0);
+        FlyoutHelper::HideFlyout(flyout);
+
+        LOG_OUTPUT(L"Show it in window B, and then in window A again.");
+        ShowFlyout(flyout, [&]() { flyout->ShowAt(windows.buttonB); });
+        verifyConnections(windows.buttonB, 4, 2);
+        FlyoutHelper::HideFlyout(flyout);
+
+        ShowFlyout(flyout, [&]() { flyout->ShowAt(windows.buttonA); });
+        verifyConnections(windows.buttonA, 6, 4);
+        FlyoutHelper::HideFlyout(flyout);
+
+        RunOnUIThread([&]() { commandBar->SystemBackdrop = nullptr; });
+        verifyConnections(windows.buttonA, 6, 6);
+    }
+
+    void XamlIslandRootHostingIntegrationTests::OverflowButtonMenuPassesInputToItsWindow()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        xaml_controls::MenuFlyout^ menu = nullptr;
+        xaml_controls::CommandBar^ barA = nullptr;
+        xaml_controls::CommandBar^ barB = nullptr;
+        xaml_controls::AppBarButton^ commandA = nullptr;
+        xaml_controls::AppBarButton^ commandB = nullptr;
+        auto releaseObjects = ReleaseOnUIThreadNoThrow([&]() { commandA = nullptr; commandB = nullptr; barA = nullptr; barB = nullptr; menu = nullptr; });
+
+        RunOnUIThread([&]()
+        {
+            menu = ref new xaml_controls::MenuFlyout();
+            menu->Items->Append(ref new xaml_controls::MenuFlyoutItem());
+
+            commandA = ref new xaml_controls::AppBarButton();
+            commandA->Flyout = menu;
+            barA = ref new xaml_controls::CommandBar();
+            barA->IsSticky = true;
+            barA->SecondaryCommands->Append(commandA);
+            windows.panelA->Children->Append(barA);
+
+            commandB = ref new xaml_controls::AppBarButton();
+            commandB->Flyout = menu;
+            barB = ref new xaml_controls::CommandBar();
+            barB->IsSticky = true;
+            barB->SecondaryCommands->Append(commandB);
+            windows.panelB->Children->Append(barB);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Both overflow menus stay open, so that only showing the menu moves it to the other window.
+        RunOnUIThread([&]()
+        {
+            barA->IsOpen = true;
+            barB->IsOpen = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto openAndClose = [&](xaml_controls::AppBarButton^ command)
+        {
+            ShowFlyout(menu, [&]()
+            {
+                auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(command);
+                safe_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse))->Expand();
+            });
+            RunOnUIThread([&]() { VERIFY_IS_TRUE(SameObject(menu->XamlRoot, command->XamlRoot)); });
+            VerifyPassesInputToWindowOf(command, menu);
+            FlyoutHelper::HideFlyout(menu);
+        };
+        openAndClose(commandA);
+        openAndClose(commandB);
+        openAndClose(commandA);
+
+        RunOnUIThread([&]()
+        {
+            barA->IsOpen = false;
+            barB->IsOpen = false;
+        });
+        TestServices::WindowHelper->WaitForIdle();
     }
 
     void XamlIslandRootHostingIntegrationTests::WindowedPopupInAppBridgedXamlIslandGetsPopupSiteBridgeWindow()
