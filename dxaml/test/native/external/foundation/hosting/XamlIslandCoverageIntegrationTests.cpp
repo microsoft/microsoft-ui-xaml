@@ -6,9 +6,13 @@
 
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
+#include <DisableErrorReportingScopeGuard.h>
+#include <HostingCoverageTestHelpers.h>
+#include <windows.ui.composition.h>
 #include <cmath>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
+using namespace Microsoft::UI::Xaml::Tests::Common::HostingCoverage;
 using namespace test_infra;
 
 #pragma warning(disable:4698) // XamlIsland.ShouldConstrainPopupsToWorkArea is an experimental member.
@@ -107,6 +111,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_LESS_THAN(std::fabs(rects.available.Width - width), 0.01f);
             VERIFY_IS_LESS_THAN(std::fabs(rects.available.Height - height), 0.01f);
         }
+
+        // A closed island turns every brush away, so this one needs no Compositor.
+        class CompositionBrushDouble : public Microsoft::WRL::RuntimeClass<ABI::Windows::UI::Composition::ICompositionBrush>
+        {
+            InspectableClass(L"Microsoft.UI.Xaml.Tests.Foundation.Hosting.CompositionBrushDouble", BaseTrust);
+        };
     }
 
     bool XamlIslandCoverageIntegrationTests::ClassSetup()
@@ -231,6 +241,50 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VerifySize(rectsB2, false);
 
         VERIFY_IS_TRUE(rectsA1.available.Width != rectsA2.available.Width || rectsA1.available.Height != rectsA2.available.Height);
+    }
+
+    void XamlIslandCoverageIntegrationTests::VerifyMembersOfClosedIsland()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([]() { TestServices::WindowHelper->WindowContent = ref new xaml_controls::Grid(); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        DisableErrorReportingScopeGuard expectedErrors;
+        RunOnUIThread([]()
+        {
+            auto island = ref new xaml::XamlIsland();
+            island->Content = ref new xaml_controls::Grid();
+            delete island; // IClosable.Close
+
+            // Each member is logged before it is used, so the log names the one that ends the process.
+            LOG_OUTPUT(L"Closed island: Content");
+            VERIFY_IS_NULL(island->Content);
+            VERIFY_ARE_EQUAL(S_OK, CallAndGetHResult([&]() { island->Content = nullptr; }));
+            VERIFY_ARE_EQUAL(E_UNEXPECTED, CallAndGetHResult([&]() { island->Content = ref new xaml_controls::Grid(); }));
+
+            LOG_OUTPUT(L"Closed island: ContentIsland");
+            VERIFY_IS_NULL(island->ContentIsland);
+
+            LOG_OUTPUT(L"Closed island: SystemBackdrop");
+            VERIFY_IS_NULL(island->SystemBackdrop);
+            VERIFY_ARE_EQUAL(S_OK, CallAndGetHResult([&]() { island->SystemBackdrop = nullptr; }));
+            VERIFY_ARE_EQUAL(E_UNEXPECTED, CallAndGetHResult([&]() { island->SystemBackdrop = ref new xaml_media::DesktopAcrylicBackdrop(); }));
+
+            LOG_OUTPUT(L"Closed island: ICompositionSupportsSystemBackdrop.SystemBackdrop");
+            auto target = safe_cast<Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop^>(island);
+            Microsoft::WRL::ComPtr<ABI::Windows::UI::Composition::ICompositionBrush> brush = Microsoft::WRL::Make<CompositionBrushDouble>();
+            VERIFY_IS_NULL(target->SystemBackdrop);
+            VERIFY_ARE_EQUAL(S_OK, CallAndGetHResult([&]() { target->SystemBackdrop = nullptr; }));
+            VERIFY_ARE_EQUAL(E_UNEXPECTED, CallAndGetHResult([&]() { target->SystemBackdrop = reinterpret_cast<::Windows::UI::Composition::CompositionBrush^>(brush.Get()); }));
+
+            LOG_OUTPUT(L"Closed island: ShouldConstrainPopupsToWorkArea");
+            VERIFY_IS_TRUE(island->ShouldConstrainPopupsToWorkArea);
+            VERIFY_ARE_EQUAL(S_OK, CallAndGetHResult([&]() { island->ShouldConstrainPopupsToWorkArea = false; }));
+            VERIFY_IS_TRUE(island->ShouldConstrainPopupsToWorkArea);
+
+            LOG_OUTPUT(L"Closed island: Close");
+            VERIFY_ARE_EQUAL(S_OK, CallAndGetHResult([&]() { delete island; }));
+        });
     }
 
 } } } } } }

@@ -27,6 +27,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyActivatedSourceInterfaceSurfaceAndSystemBackdrop)
             TEST_METHOD_PROPERTY(L"Description", L"A DesktopWindowXamlSource created with RoActivateInstance reports its public interfaces through GetIids (each one queryable), has no content and no composition backdrop brush, and its SystemBackdrop property round-trips with exactly one connect for the source XamlRoot and one disconnect on the same target.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyMembersOfClosedSource)
+            TEST_METHOD_PROPERTY(L"Description", L"After Close, Content, SystemBackdrop, the composition backdrop brush and SiteBridge are null; setting one of the first three to null does nothing and anything else fails with E_UNEXPECTED; ShouldConstrainPopupsToWorkArea stays true; HasFocus is false and NavigateFocus moves no focus; Initialize fails with E_UNEXPECTED; event handlers can be added and removed, and Close can be called again.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

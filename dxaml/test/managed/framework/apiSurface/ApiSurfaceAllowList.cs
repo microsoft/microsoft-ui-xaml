@@ -347,9 +347,6 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                 "get_PressedKeys static_casts to CAccessKeyDisplayRequestedEventArgs (access violation); see VerifyDefaultConstructedAccessKeyDisplayRequestedEventArgs.",
             ["Microsoft.UI.Xaml.Input.AccessKeyInvokedEventArgs"] =
                 "PC-4: same core-peer type mismatch for get_/put_Handled (CAccessKeyInvokedEventArgs); see VerifyDefaultConstructedAccessKeyInvokedEventArgs.",
-            ["Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap"] =
-                "PC-13: before RenderAsync the core m_impl is null and the PixelWidth/PixelHeight property methods dereference it " +
-                "(CRenderTargetBitmap::PixelWidth/PixelHeight, access violation); see VerifyDefaultConstructedRenderTargetBitmapPixelSize.",
             ["Microsoft.UI.Xaml.Markup.ProvideValueTargetProperty"] =
                 "PC-7: default-constructed instance has a null m_xamlProperty that get_DeclaringTypeImpl/get_NameImpl dereference " +
                 "(ProvideValueTargetProperty_Partial.cpp, access violation); see VerifyDefaultConstructedProvideValueTargetProperty.",
