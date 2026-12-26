@@ -346,9 +346,14 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass TimePickerFlyoutPresenter
         : Microsoft.UI.Xaml.Controls.Control
     {
-        [method_name("CreateInstance")] TimePickerFlyoutPresenter();
         Boolean IsDefaultShadowEnabled;
         static Microsoft.UI.Xaml.DependencyProperty IsDefaultShadowEnabledProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.ITimePickerFlyoutPresenterFactory2")]
+        {
+            [method_name("CreateInstance")] TimePickerFlyoutPresenter();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

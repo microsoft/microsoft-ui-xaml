@@ -1906,7 +1906,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
     };
     class TimePickerFlyoutPresenterFactory
         :
-        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutPresenterFactory, ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutPresenterStatics>
+        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutPresenterStatics, ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutPresenterFactory2>
     {
 
     friend class TimePickerFlyoutPresenterGenerated;
