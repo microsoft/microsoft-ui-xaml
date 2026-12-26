@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 using Private.Infrastructure;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -2116,6 +2117,422 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
             {
                 // verify that the selection moved and we did not crash.
                 Verify.IsGreaterThan(list.SelectedIndex, 17);
+            });
+        }
+
+        private static readonly (string Name, global::Windows.System.VirtualKey Key)[] NavigationKeys =
+        {
+            ("home", global::Windows.System.VirtualKey.Home),
+            ("end", global::Windows.System.VirtualKey.End),
+            ("pageup", global::Windows.System.VirtualKey.PageUp),
+            ("pagedown", global::Windows.System.VirtualKey.PageDown),
+            ("up", global::Windows.System.VirtualKey.Up),
+            ("down", global::Windows.System.VirtualKey.Down),
+            ("left", global::Windows.System.VirtualKey.Left),
+            ("right", global::Windows.System.VirtualKey.Right),
+        };
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void VerifyAltModifiedNavigationKeysAreNotHandledByItems()
+        {
+            const int focusedIndex = 50;
+            ListView list = null;
+            Grid root = null;
+            ScrollViewer scrollViewer = null;
+            var receivedKeys = new ConcurrentQueue<global::Windows.System.VirtualKey>();
+
+            UIExecutor.Execute(() =>
+            {
+                list = new ListView
+                {
+                    Height = 300,
+                    ItemsSource = Enumerable.Range(0, 100).Select(x => "Item " + x).ToList()
+                };
+                root = new Grid();
+                root.Children.Add(list);
+
+                // KeyDown handlers only run for events that nothing below has marked as handled.
+                root.KeyDown += (s, e) => receivedKeys.Enqueue(e.Key);
+                TestServices.WindowHelper.WindowContent = root;
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                scrollViewer = list.FindElementOfTypeInSubtree<ScrollViewer>();
+                Verify.IsNotNull(scrollViewer);
+            });
+
+            foreach (var (name, key) in NavigationKeys)
+            {
+                Log.Comment("Alt+" + name);
+
+                UIExecutor.Execute(() =>
+                {
+                    list.SelectedIndex = focusedIndex;
+                    list.ScrollIntoView(list.SelectedItem);
+                    list.UpdateLayout();
+
+                    var container = list.ContainerFromIndex(focusedIndex) as Control;
+                    Verify.IsNotNull(container);
+                    container.Focus(FocusState.Keyboard);
+                });
+
+                TestServices.WindowHelper.WaitForIdle();
+
+                double offsetBefore = 0;
+                DependencyObject containerBefore = null;
+                UIExecutor.Execute(() =>
+                {
+                    offsetBefore = scrollViewer.VerticalOffset;
+                    containerBefore = list.ContainerFromIndex(focusedIndex);
+                    Verify.AreEqual(containerBefore, FocusManager.GetFocusedElement(root.XamlRoot));
+                });
+
+                receivedKeys.Clear();
+                TestServices.KeyboardHelper.PressKeySequence($"$d$_alt#$d$_{name}#$u$_{name}#$u$_alt");
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    Verify.IsTrue(receivedKeys.Contains(key), $"Alt+{name} should reach ancestors unhandled");
+                    Verify.AreEqual(focusedIndex, list.SelectedIndex, "Selection should not change");
+                    Verify.AreEqual(containerBefore, FocusManager.GetFocusedElement(root.XamlRoot), "Focus should not move");
+                    Verify.AreEqual(offsetBefore, scrollViewer.VerticalOffset, "The list should not scroll");
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void VerifyAltModifiedNavigationKeysAreNotHandledFromHeader()
+        {
+            ListView list = null;
+            Grid root = null;
+            Button header = null;
+            ScrollViewer scrollViewer = null;
+            var receivedKeys = new ConcurrentQueue<global::Windows.System.VirtualKey>();
+
+            UIExecutor.Execute(() =>
+            {
+                header = new Button { Content = "Header" };
+                list = new ListView
+                {
+                    Height = 300,
+                    Header = header,
+                    ItemsSource = Enumerable.Range(0, 100).Select(x => "Item " + x).ToList()
+                };
+                root = new Grid();
+                root.Children.Add(list);
+                root.KeyDown += (s, e) => receivedKeys.Enqueue(e.Key);
+                TestServices.WindowHelper.WindowContent = root;
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                scrollViewer = list.FindElementOfTypeInSubtree<ScrollViewer>();
+                Verify.IsNotNull(scrollViewer);
+                header.Focus(FocusState.Keyboard);
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+
+            Log.Comment("End from the header scrolls the list.");
+            TestServices.KeyboardHelper.End();
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsGreaterThan(scrollViewer.VerticalOffset, 0.0);
+                scrollViewer.ChangeView(null, 0, null, true);
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.AreEqual(0.0, scrollViewer.VerticalOffset);
+                header.Focus(FocusState.Keyboard);
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+
+            Log.Comment("Alt+End from the header must not scroll the list and must stay unhandled.");
+            receivedKeys.Clear();
+            TestServices.KeyboardHelper.PressKeySequence("$d$_alt#$d$_end#$u$_end#$u$_alt");
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsTrue(receivedKeys.Contains(global::Windows.System.VirtualKey.End), "Alt+End should reach ancestors unhandled");
+                Verify.AreEqual(0.0, scrollViewer.VerticalOffset, "The list should not scroll");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void VerifyNavigationKeysWithoutAltStillNavigate()
+        {
+            const int itemCount = 100;
+            ListView list = null;
+
+            UIExecutor.Execute(() =>
+            {
+                list = new ListView
+                {
+                    Height = 300,
+                    ItemsSource = Enumerable.Range(0, itemCount).Select(x => "Item " + x).ToList()
+                };
+                TestServices.WindowHelper.WindowContent = list;
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                list.SelectedIndex = 0;
+                (list.ContainerFromIndex(0) as Control).Focus(FocusState.Keyboard);
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+
+            Log.Comment("End selects the last item.");
+            TestServices.KeyboardHelper.End();
+            TestServices.WindowHelper.WaitForIdle();
+            UIExecutor.Execute(() => Verify.AreEqual(itemCount - 1, list.SelectedIndex));
+
+            Log.Comment("Home selects the first item.");
+            TestServices.KeyboardHelper.Home();
+            TestServices.WindowHelper.WaitForIdle();
+            UIExecutor.Execute(() => Verify.AreEqual(0, list.SelectedIndex));
+
+            Log.Comment("Ctrl+End moves focus to the last item without changing the selection.");
+            TestServices.KeyboardHelper.PressKeySequence("$d$_ctrl#$d$_end#$u$_end#$u$_ctrl");
+            TestServices.WindowHelper.WaitForIdle();
+            UIExecutor.Execute(() =>
+            {
+                Verify.AreEqual(0, list.SelectedIndex);
+                Verify.AreEqual(
+                    list.ContainerFromIndex(itemCount - 1),
+                    FocusManager.GetFocusedElement(list.XamlRoot));
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("TestPass:ExcludeOn", "WindowsCore")]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void VerifyAltShiftArrowStillReordersItems()
+        {
+            ListView list = null;
+
+            UIExecutor.Execute(() =>
+            {
+                list = (ListView)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                    @"<ListView ReorderMode='Enabled' AllowDrop='True' CanDragItems='True' CanReorderItems='True'
+                           xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' >
+                           <ListView.Items>
+                               <TextBlock>1</TextBlock>
+                               <TextBlock>2</TextBlock>
+                               <TextBlock>3</TextBlock>
+                           </ListView.Items>
+                      </ListView>");
+                TestServices.WindowHelper.WindowContent = list;
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                (list.ContainerFromIndex(1) as Control).Focus(FocusState.Keyboard);
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+
+            TestServices.KeyboardHelper.PressKeySequence("$d$_alt#$d$_shift#$d$_down#$u$_down#$u$_shift#$u$_alt");
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.AreEqual("3", ((TextBlock)list.Items[1]).Text);
+                Verify.AreEqual("2", ((TextBlock)list.Items[2]).Text);
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void VerifyAltShiftArrowKeysAreNotHandledWhenReorderingIsDisabled()
+        {
+            const int focusedIndex = 50;
+            ListView list = null;
+            Grid root = null;
+            var receivedKeys = new ConcurrentQueue<global::Windows.System.VirtualKey>();
+
+            UIExecutor.Execute(() =>
+            {
+                // CanReorderItems is false by default.
+                list = new ListView
+                {
+                    Height = 300,
+                    ItemsSource = Enumerable.Range(0, 100).Select(x => "Item " + x).ToList()
+                };
+                root = new Grid();
+                root.Children.Add(list);
+                root.KeyDown += (s, e) => receivedKeys.Enqueue(e.Key);
+                TestServices.WindowHelper.WindowContent = root;
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+
+            foreach (var (name, key) in NavigationKeys.Where(k => k.Name is "up" or "down" or "left" or "right"))
+            {
+                Log.Comment("Alt+Shift+" + name);
+
+                UIExecutor.Execute(() =>
+                {
+                    list.SelectedIndex = focusedIndex;
+                    list.ScrollIntoView(list.SelectedItem);
+                    list.UpdateLayout();
+                    (list.ContainerFromIndex(focusedIndex) as Control).Focus(FocusState.Keyboard);
+                });
+
+                TestServices.WindowHelper.WaitForIdle();
+
+                receivedKeys.Clear();
+                TestServices.KeyboardHelper.PressKeySequence($"$d$_alt#$d$_shift#$d$_{name}#$u$_{name}#$u$_shift#$u$_alt");
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    Verify.IsTrue(receivedKeys.Contains(key), $"Alt+Shift+{name} should reach ancestors when reordering is disabled");
+                    Verify.AreEqual(focusedIndex, list.SelectedIndex, "Selection should not change");
+                    Verify.AreEqual(list.ContainerFromIndex(focusedIndex), FocusManager.GetFocusedElement(root.XamlRoot), "Focus should not move");
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void VerifyAppHandledAltDownDoesNotAffectTheNextKeyFromTheHeader()
+        {
+            VerifyAppHandledAltDownDoesNotAffectTheNextKeyFromTheHeader(withShift: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void VerifyAppHandledAltShiftDownDoesNotAffectTheNextKeyFromTheHeader()
+        {
+            VerifyAppHandledAltDownDoesNotAffectTheNextKeyFromTheHeader(withShift: true);
+        }
+
+        private void VerifyAppHandledAltDownDoesNotAffectTheNextKeyFromTheHeader(bool withShift)
+        {
+            // Alt+Down and Alt+Shift+Down are left unhandled by a list that can't reorder, so the app can handle them.
+            // When a scoped accelerator on the list does, the list's own OnKeyDown is skipped, so the item must not
+            // have left any state behind for the next key to pick up.
+            const int focusedIndex = 50;
+            ListView list = null;
+            Button header = null;
+            ScrollViewer scrollViewer = null;
+            bool appHandlerRan = false;
+
+            string DescribeState()
+            {
+                var focused = FocusManager.GetFocusedElement(list.XamlRoot);
+                string focus = focused is ListViewItem item ? $"item {list.IndexFromContainer(item)}" : (ReferenceEquals(focused, header) ? "header" : focused?.GetType().Name ?? "none");
+                return $"focus={focus}, selected={list.SelectedIndex}, offset={scrollViewer.VerticalOffset:F0}";
+            }
+
+            UIExecutor.Execute(() =>
+            {
+                header = new Button { Content = "Header" };
+                list = new ListView
+                {
+                    Height = 300,
+                    Header = header,
+                    ItemsSource = Enumerable.Range(0, 100).Select(x => "Item " + x).ToList()
+                };
+
+                // The accelerator handles the gesture and moves focus to the header. Being scoped to the list, it is
+                // processed in the list's own KeyDown dispatch, ahead of its OnKeyDown.
+                var accelerator = new KeyboardAccelerator
+                {
+                    Key = global::Windows.System.VirtualKey.Down,
+                    Modifiers = withShift
+                        ? (global::Windows.System.VirtualKeyModifiers.Menu | global::Windows.System.VirtualKeyModifiers.Shift)
+                        : global::Windows.System.VirtualKeyModifiers.Menu,
+                    ScopeOwner = list
+                };
+                accelerator.Invoked += (s, e) =>
+                {
+                    appHandlerRan = true;
+                    header.Focus(FocusState.Keyboard);
+                    e.Handled = true;
+                };
+                list.KeyboardAccelerators.Add(accelerator);
+
+                TestServices.WindowHelper.WindowContent = list;
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+
+            // Control: focus the header directly and press Down. This is what Down from the header should do.
+            string controlState = null;
+            UIExecutor.Execute(() =>
+            {
+                scrollViewer = list.FindElementOfTypeInSubtree<ScrollViewer>();
+                header.Focus(FocusState.Keyboard);
+            });
+            TestServices.WindowHelper.WaitForIdle();
+            TestServices.KeyboardHelper.Down();
+            TestServices.WindowHelper.WaitForIdle();
+            UIExecutor.Execute(() =>
+            {
+                controlState = DescribeState();
+                Log.Comment("Control, Down from the header: " + controlState);
+            });
+
+            UIExecutor.Execute(() =>
+            {
+                list.SelectedIndex = focusedIndex;
+                list.ScrollIntoView(list.SelectedItem);
+                list.UpdateLayout();
+                (list.ContainerFromIndex(focusedIndex) as Control).Focus(FocusState.Keyboard);
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+
+            TestServices.KeyboardHelper.PressKeySequence(withShift
+                ? "$d$_alt#$d$_shift#$d$_down#$u$_down#$u$_shift#$u$_alt"
+                : "$d$_alt#$d$_down#$u$_down#$u$_alt");
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsTrue(appHandlerRan, "Precondition: the app handled the Alt+Down gesture");
+                Verify.AreEqual(header, FocusManager.GetFocusedElement(list.XamlRoot), "Precondition: focus moved to the header");
+                list.SelectedIndex = -1;
+                scrollViewer.ChangeView(null, 0, null, true);
+            });
+            TestServices.WindowHelper.WaitForIdle();
+            UIExecutor.Execute(() =>
+            {
+                // Same starting point as the control.
+                Log.Comment("Before Down, after the accelerator: " + DescribeState());
+            });
+
+            // The next ordinary key from the header must behave as if the app-handled gesture never happened.
+            TestServices.KeyboardHelper.Down();
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                string state = DescribeState();
+                Log.Comment("After the accelerator, Down from the header: " + state);
+                Verify.AreEqual(controlState, state, "Down from the header should behave the same after an app-handled Alt+Down");
             });
         }
 

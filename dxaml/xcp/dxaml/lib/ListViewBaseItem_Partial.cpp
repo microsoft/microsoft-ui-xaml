@@ -2059,6 +2059,7 @@ IFACEMETHODIMP ListViewBaseItem::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
     BOOLEAN isHandled = FALSE;
+    bool isAltNavigationKey = false;
     ctl::ComPtr<ListViewBase> spListView = GetParentListView();
 
     // Ignore already handled events
@@ -2082,6 +2083,17 @@ IFACEMETHODIMP ListViewBaseItem::OnKeyDown(
         IFC_RETURN(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalKey(&originalKey));
         IFC_RETURN(ListViewBase::GetKeyboardModifiers(&modifiers));
 
+        isAltNavigationKey =
+            IsFlagSet(modifiers, wsy::VirtualKeyModifiers_Menu) &&
+            (originalKey == wsy::VirtualKey_Home ||
+             originalKey == wsy::VirtualKey_End ||
+             originalKey == wsy::VirtualKey_PageUp ||
+             originalKey == wsy::VirtualKey_PageDown ||
+             originalKey == wsy::VirtualKey_Left ||
+             originalKey == wsy::VirtualKey_Up ||
+             originalKey == wsy::VirtualKey_Right ||
+             originalKey == wsy::VirtualKey_Down);
+
         switch (originalKey)
         {
             // we should go into the pressed visual state
@@ -2103,6 +2115,14 @@ IFACEMETHODIMP ListViewBaseItem::OnKeyDown(
                     IsFlagSet(modifiers, wsy::VirtualKeyModifiers_Shift)
                     )
                 {
+                    // Only claim the gesture when the list can reorder. Otherwise leave it to the app.
+                    BOOLEAN isReorderingActive = FALSE;
+                    IFC_RETURN(spListView->IsItemReorderingActive(&isReorderingActive));
+                    if (!isReorderingActive)
+                    {
+                        break;
+                    }
+
                     xaml::FlowDirection flowDirection;
                     xaml_controls::Orientation panelOrientation;
                     ListViewBase::KeyboardReorderDirection keyboardReorderDirection;
@@ -2135,7 +2155,9 @@ IFACEMETHODIMP ListViewBaseItem::OnKeyDown(
 
     // Inform ListView that the keydown came from an Item. If it came from a header, or blank area
     // instead of an item ListView will just forward the event back to the ScrollView.
-    if (!isHandled && spListView)
+    // Not for Alt+navigation keys: ListView ignores them, and if the app handles one first (for example with an
+    // accelerator on the list) ListView's OnKeyDown is skipped, which would leave this set for the next key.
+    if (!isHandled && !isAltNavigationKey && spListView)
     {
         spListView->SetHandleKeyDownArgsFromItem(TRUE);
     }
