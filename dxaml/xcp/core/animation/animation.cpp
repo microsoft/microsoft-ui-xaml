@@ -1098,6 +1098,22 @@ _Check_return_ HRESULT CAnimation::DoAnimationValueOperation(
             {
                 ASSERT(!value.IsUnset());
 
+                // An easing function can swing past the smallest value the property accepts, like a BackEase on a Height that
+                // ends at 0. That is no reason to end the animation with an error. Use 0 meanwhile, or leave the value out if
+                // the property doesn't accept 0 either (FontSize).
+                const auto isRefused = [&]()
+                {
+                    return FAILED(ValidateFloatValue(m_pTargetDependencyProperty->GetIndex(), value.AsFloat()));
+                };
+                if (value.GetType() == valueFloat && IsFiniteF(value.AsFloat()) && isRefused())
+                {
+                    value.SetFloat(0.0f);
+                    if (isRefused())
+                    {
+                        goto Cleanup;
+                    }
+                }
+
                 // For independent animations, the composition thread handles rendering animated values.
                 // The UI thread still updates property values, but the updates do _not_ need to propagate dirty
                 // flags - generating a UI thread frame for an independent value change is wasted work.

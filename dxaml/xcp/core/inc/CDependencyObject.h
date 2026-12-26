@@ -971,7 +971,6 @@ private:
     void ResetReferencesFromSparsePropertyValues(bool isDestructing);
 
     static _Check_return_ HRESULT ValidateCValue(_In_ const CDependencyProperty* pDP, _In_ const CValue& value, _In_ ValueType valueType);
-    static _Check_return_ HRESULT ValidateFloatValue(_In_ KnownPropertyIndex ePropertyIndex, _In_ FLOAT eValue);
     static _Check_return_ HRESULT ValidateSignedValue(_In_ KnownPropertyIndex ePropertyIndex, _In_ INT32 nValue);
     static _Check_return_ HRESULT ValidateThicknessValue(_In_ KnownPropertyIndex nPropertyIndex, _In_ const XTHICKNESS* thickness);
     static _Check_return_ HRESULT ValidateCornerRadiusValue(_In_ KnownPropertyIndex ePropertyIndex, _In_ const XCORNERRADIUS* cornerRadius);
@@ -987,6 +986,8 @@ private:
     void EnsureGCRootPegOnAncestor(_In_ CDependencyObject *pParentOrAssociationOwner);
 
 protected:
+    static _Check_return_ HRESULT ValidateFloatValue(_In_ KnownPropertyIndex ePropertyIndex, _In_ FLOAT eValue);
+
     // Stores a WarningContext with the provided type and info. This DependencyObject's instance pointer and type index are added to
     // the string array included in the memory dump, should it be created.
     virtual bool StoreWarningContext(WarningContextLog::WarningContextType type, _In_ std::vector<std::wstring>& warningInfo, size_t framesToSkip);
