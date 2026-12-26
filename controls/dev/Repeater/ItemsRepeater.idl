@@ -322,22 +322,26 @@ unsealed runtimeclass VirtualizingLayout : Layout
 
 [MUX_PUBLIC_V5]
 [webhosthidden]
+[MUX_HAS_CUSTOM_FACTORY]
 unsealed runtimeclass ItemCollectionTransition
 {
-    [method_name("CreateInstanceWithOperation")]
-    protected ItemCollectionTransition(
-        ItemCollectionTransitionProvider owningProvider,
-        Microsoft.UI.Xaml.UIElement element,
-        ItemCollectionTransitionOperation operation,
-        ItemCollectionTransitionTriggers triggers);
+    [MUX_PUBLIC_V12]
+    {
+        [method_name("CreateInstanceWithOperation")]
+        protected ItemCollectionTransition(
+            ItemCollectionTransitionProvider owningProvider,
+            Microsoft.UI.Xaml.UIElement element,
+            ItemCollectionTransitionOperation operation,
+            ItemCollectionTransitionTriggers triggers);
 
-    [method_name("CreateInstanceWithBounds")]
-    protected ItemCollectionTransition(
-        ItemCollectionTransitionProvider owningProvider,
-        Microsoft.UI.Xaml.UIElement element,
-        ItemCollectionTransitionTriggers triggers,
-        Windows.Foundation.Rect oldBounds,
-        Windows.Foundation.Rect newBounds);
+        [method_name("CreateInstanceWithBounds")]
+        protected ItemCollectionTransition(
+            ItemCollectionTransitionProvider owningProvider,
+            Microsoft.UI.Xaml.UIElement element,
+            ItemCollectionTransitionTriggers triggers,
+            Windows.Foundation.Rect oldBounds,
+            Windows.Foundation.Rect newBounds);
+    }
 
     ItemCollectionTransitionOperation Operation{ get; };
     ItemCollectionTransitionTriggers Triggers{ get; };
