@@ -2127,5 +2127,286 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                        System.Globalization.CultureInfo.InvariantCulture, out double offset) &&
                 Math.Abs(offset - expectedOffset) < 0.5;
         }
+
+        [TestMethod]
+        public void ContentDialogOpenedFromPointerPressedRetainsFocusAndClosesOnEscape()
+        {
+            VerifyContentDialogOpenedDuringPointerPressRetainsFocus(deferShowAsync: false, capturePointer: false, inPlace: false);
+        }
+
+        [TestMethod]
+        public void ContentDialogDeferredFromPointerPressedRetainsFocusAndClosesOnEscape()
+        {
+            VerifyContentDialogOpenedDuringPointerPressRetainsFocus(deferShowAsync: true, capturePointer: false, inPlace: false);
+        }
+
+        [TestMethod]
+        public void ContentDialogOpenedFromPointerPressedWithCaptureRetainsFocusAndClosesOnEscape()
+        {
+            VerifyContentDialogOpenedDuringPointerPressRetainsFocus(deferShowAsync: false, capturePointer: true, inPlace: false);
+        }
+
+        [TestMethod]
+        public void ContentDialogInPlaceOpenedFromPointerPressedRetainsFocusAndClosesOnEscape()
+        {
+            VerifyContentDialogOpenedDuringPointerPressRetainsFocus(deferShowAsync: false, capturePointer: false, inPlace: true);
+        }
+
+        [TestMethod]
+        public void NonTabStopScrollViewerPreservesDescendantFocusedDuringPointerPressed()
+        {
+            VerifyScrollViewerPreservesFocusMovedDuringPointerPressed(isTabStop: false, moveFocusToSibling: false);
+        }
+
+        [TestMethod]
+        public void NonTabStopScrollViewerPreservesSiblingFocusedDuringPointerPressed()
+        {
+            VerifyScrollViewerPreservesFocusMovedDuringPointerPressed(isTabStop: false, moveFocusToSibling: true);
+        }
+
+        [TestMethod]
+        public void TabStopScrollViewerPreservesDescendantFocusedDuringPointerPressed()
+        {
+            VerifyScrollViewerPreservesFocusMovedDuringPointerPressed(isTabStop: true, moveFocusToSibling: false);
+        }
+
+        [TestMethod]
+        public void TabStopScrollViewerPreservesSiblingFocusedDuringPointerPressed()
+        {
+            VerifyScrollViewerPreservesFocusMovedDuringPointerPressed(isTabStop: true, moveFocusToSibling: true);
+        }
+
+        // Scenario: click a ScrollViewer that is not a tab stop while its PointerPressed handler moves focus to a sibling.
+        // Expected: the ScrollViewer handles the release only if Focus() would have succeeded. Focus() would go to the child button,
+        // so the AllowFocusOnInteraction of that button counts and not the one of the ScrollViewer.
+        [TestMethod]
+        public void NonTabStopScrollViewerHandlesReleaseOnlyIfItsChildAllowsFocusOnInteraction()
+        {
+            using (var setup = new TestSetupHelper("ContentDialog Tests"))
+            {
+                var initialFocusButton = FindElement.ById("RightTapInitialFocusButton");
+                var siblingButton = FindElement.ById("SiblingButton");
+                var releaseStatus = new TextBlock(FindElement.ById("InnerScrollViewerReleaseStatus"));
+                SetCheckBox("MoveFocusToSiblingCheckBox", true);
+
+                foreach (bool childAllowsFocus in new[] { true, false })
+                {
+                    SetCheckBox("InnerScrollViewerAllowsFocusCheckBox", !childAllowsFocus);
+                    SetCheckBox("InnerScrollViewerChildAllowsFocusCheckBox", childAllowsFocus);
+                    Wait.ForIdle();
+                    InputHelper.LeftClick(initialFocusButton);
+                    Verify.IsTrue(initialFocusButton.HasKeyboardFocus, "Expected initial focus outside the inner ScrollViewer.");
+
+                    InputHelper.LeftClick(FindElement.ById("InnerScrollViewerPressTarget"));
+                    Verify.AreEqual(childAllowsFocus ? "None" : "ReachedParent", releaseStatus.GetText(),
+                        $"Unexpected PointerReleased routing for a child button with AllowFocusOnInteraction={childAllowsFocus}.");
+                    if (childAllowsFocus)
+                    {
+                        Verify.IsTrue(siblingButton.HasKeyboardFocus, "An ancestor ScrollViewer should not take focus from the button that got it during PointerPressed.");
+                    }
+                }
+            }
+        }
+
+        // Scenario: click the content of a flyout. Its ScrollViewer cannot get focus, neither itself nor its content. In the second round
+        // the app moves focus from one button of the flyout to another one during PointerPressed.
+        // Expected: the popup of the flyout takes focus only if focus did not move. The release is handled both times.
+        [TestMethod]
+        public void FlyoutHandlesReleaseAndTakesFocusUnlessFocusMovedDuringPointerPressed()
+        {
+            using (var setup = new TestSetupHelper("ContentDialog Tests"))
+            {
+                var releaseStatus = new TextBlock(FindElement.ById("InnerScrollViewerReleaseStatus"));
+
+                foreach (bool moveFocus in new[] { false, true })
+                {
+                    SetCheckBox("MoveFocusToSiblingCheckBox", moveFocus);
+                    InputHelper.LeftClick(FindElement.ById("FocusFlyoutButton"));
+                    ElementCache.Clear();
+
+                    var firstButton = FindElement.ById("FocusFlyoutFirstButton");
+                    InputHelper.LeftClick(firstButton);
+                    Verify.IsTrue(firstButton.HasKeyboardFocus, "Expected initial focus on the first button of the flyout.");
+
+                    InputHelper.LeftClick(FindElement.ById("FocusFlyoutPressTarget"));
+                    Verify.IsFalse(firstButton.HasKeyboardFocus, "The first button should have lost focus.");
+                    Verify.AreEqual(moveFocus, FindElement.ById("FocusFlyoutSecondButton").HasKeyboardFocus,
+                        $"The second button should have focus only if it got it during PointerPressed (moveFocus={moveFocus}).");
+                    Verify.AreEqual("None", releaseStatus.GetText(),
+                        $"The parents of the ScrollViewer should not get PointerReleased (moveFocus={moveFocus}).");
+
+                    KeyboardHelper.PressKey(Key.Escape);
+                    ElementCache.Clear();
+                }
+            }
+        }
+
+        // Scenario: touch and hold inside a ScrollViewer, once with focus unchanged and once with a Holding handler that moves focus.
+        // Expected: the unhandled right tap gives focus to the ScrollViewer only if focus did not move while the finger was down.
+        [TestMethod]
+        public void TouchRightTapFocusesScrollViewerUnlessFocusMoved()
+        {
+            using (var setup = new TestSetupHelper("ContentDialog Tests"))
+            {
+                var initialFocusButton = FindElement.ById("RightTapInitialFocusButton");
+                var touchArea = FindElement.ById("ReentrantLeftPressArea");
+
+                InputHelper.LeftClick(initialFocusButton);
+                Verify.IsTrue(initialFocusButton.HasKeyboardFocus, "Expected initial focus outside RightTapFocusScrollViewer.");
+
+                InputHelper.TapAndHold(touchArea, 1500);
+                Verify.IsTrue(FindElement.ById("RightTapFocusScrollViewer").HasKeyboardFocus, "An unhandled right tap should give focus to the ScrollViewer.");
+
+                SetCheckBox("MoveFocusToSiblingCheckBox", true);
+                InputHelper.TapAndHold(touchArea, 1500);
+                Verify.IsTrue(FindElement.ById("SiblingButton").HasKeyboardFocus, "The ScrollViewer should not take focus from the button that got it while the finger was down.");
+            }
+        }
+
+        [TestMethod]
+        public void RightTappedReentrantLeftPressStillFocusesScrollViewerOnRelease()
+        {
+            using (var setup = new TestSetupHelper("ContentDialog Tests"))
+            {
+                var initialFocusButton = FindElement.ById("RightTapInitialFocusButton");
+                var rightTapArea = FindElement.ById("RightTapArea");
+                var leftPressArea = FindElement.ById("ReentrantLeftPressArea");
+                var scrollViewer = FindElement.ById("RightTapFocusScrollViewer");
+
+                InputHelper.LeftClick(initialFocusButton);
+                Verify.IsTrue(initialFocusButton.HasKeyboardFocus, "Expected initial focus outside RightTapFocusScrollViewer.");
+
+                bool mouseDown = false;
+                try
+                {
+                    InputHelper.Click(rightTapArea, PointerButtons.Secondary, skipWait: true);
+
+                    Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                    {
+                        var status = TryFindElement.ById("RightTapReentrantStatus");
+                        return status != null && new TextBlock(status).GetText() == "Waiting";
+                    });
+                    Verify.AreEqual("Waiting", new TextBlock(FindElement.ById("RightTapReentrantStatus")).GetText(),
+                        "Expected RightTapped handler to wait for a reentrant left press.");
+
+                    mouseDown = true;
+                    InputHelper.LeftMouseButtonDown(leftPressArea);
+
+                    Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                    {
+                        var status = TryFindElement.ById("RightTapReentrantStatus");
+                        return status != null && new TextBlock(status).GetText() == "Completed";
+                    });
+                    Verify.AreEqual("Completed", new TextBlock(FindElement.ById("RightTapReentrantStatus")).GetText(),
+                        "Expected RightTapped to complete while the new left press remained active.");
+
+                    InputHelper.LeftMouseButtonUp();
+                    mouseDown = false;
+                    Wait.ForIdle();
+
+                    Verify.IsTrue(scrollViewer.HasKeyboardFocus,
+                        "OnRightTappedUnhandled must not clear an unrelated left press focus snapshot when no right-tap focus is pending.");
+                }
+                finally
+                {
+                    if (mouseDown)
+                    {
+                        InputHelper.LeftMouseButtonUp();
+                    }
+                }
+            }
+        }
+
+        private static void VerifyScrollViewerPreservesFocusMovedDuringPointerPressed(bool isTabStop, bool moveFocusToSibling)
+        {
+            using (var setup = new TestSetupHelper("ContentDialog Tests"))
+            {
+                SetCheckBox("InnerScrollViewerIsTabStopCheckBox", isTabStop);
+                SetCheckBox("MoveFocusToSiblingCheckBox", moveFocusToSibling);
+                Wait.ForIdle();
+                Verify.AreEqual(isTabStop, FindElement.ById("InnerScrollViewer").IsKeyboardFocusable,
+                    "Expected the CheckBox to set IsTabStop on the inner ScrollViewer.");
+
+                var initialFocusButton = FindElement.ById("RightTapInitialFocusButton");
+                var pressTarget = FindElement.ById("InnerScrollViewerPressTarget");
+                var focusedButton = FindElement.ById(moveFocusToSibling ? "SiblingButton" : "InnerScrollViewerChildButton");
+
+                InputHelper.LeftClick(initialFocusButton);
+                Verify.IsTrue(initialFocusButton.HasKeyboardFocus, "Expected initial focus outside the inner ScrollViewer.");
+
+                InputHelper.LeftClick(pressTarget);
+                Verify.IsTrue(focusedButton.HasKeyboardFocus,
+                    $"A ScrollViewer with IsTabStop={isTabStop} must handle PointerReleased when a button took focus during PointerPressed so an ancestor ScrollViewer does not steal focus.");
+            }
+        }
+
+        private static void VerifyContentDialogOpenedDuringPointerPressRetainsFocus(bool deferShowAsync, bool capturePointer, bool inPlace)
+        {
+            using (var setup = new TestSetupHelper("ContentDialog Tests"))
+            {
+                SetCheckBox("DeferPointerPressedDialogCheckBox", deferShowAsync);
+                SetCheckBox("CapturePointerOnDialogPressCheckBox", capturePointer);
+                SetCheckBox("ShowInPlaceOnDialogPressCheckBox", inPlace);
+                Wait.ForIdle();
+
+                var triggerArea = FindElement.ById("PointerPressedDialogArea");
+                Verify.IsNotNull(triggerArea, "Expected PointerPressedDialogArea trigger element.");
+
+                bool mouseDown = false;
+                try
+                {
+                    mouseDown = true;
+                    InputHelper.LeftMouseButtonDown(triggerArea);
+
+                    // Wait for both ContentDialog.Opened and initial focus inside the dialog while
+                    // the mouse button remains held down so pointer release always lands after initial focus.
+                    Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                    {
+                        var marker = TryFindElement.ById("PointerPressedDialogOpenedMarker");
+                        var focus = TryFindElement.ById("PointerPressedDialogFocusStatus");
+                        return marker != null &&
+                            focus != null &&
+                            new TextBlock(marker).GetText() == "Opened" &&
+                            new TextBlock(focus).GetText() == "InsideDialog";
+                    });
+
+                    var openedMarker = TryFindElement.ById("PointerPressedDialogOpenedMarker");
+                    Verify.IsNotNull(openedMarker, "Expected ContentDialog to open while pointer button is held down.");
+                    Verify.AreEqual("Opened", new TextBlock(openedMarker).GetText(), "Expected ContentDialog.Opened event to have fired before pointer release.");
+
+                    var focusBeforeRelease = TryFindElement.ById("PointerPressedDialogFocusStatus");
+                    Verify.IsNotNull(focusBeforeRelease, "Expected ContentDialog focus status element before pointer release.");
+                    Verify.AreEqual("InsideDialog", new TextBlock(focusBeforeRelease).GetText(), "Expected initial focus inside ContentDialog before pointer release.");
+
+                    InputHelper.LeftMouseButtonUp();
+                    mouseDown = false;
+                    Wait.ForIdle();
+
+                    var focusStatusElement = TryFindElement.ById("PointerPressedDialogFocusStatus");
+                    Verify.IsNotNull(focusStatusElement, "Expected ContentDialog focus status element while dialog is open.");
+                    string focusStatusAfterRelease = new TextBlock(focusStatusElement).GetText();
+                    Verify.AreEqual("InsideDialog", focusStatusAfterRelease,
+                        $"Pointer release while ContentDialog is open must not steal focus out of the dialog (actual: {focusStatusAfterRelease}).");
+
+                    KeyboardHelper.PressKey(Key.Escape);
+
+                    Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                    {
+                        var resultElement = TryFindElement.ById("PointerPressedDialogResult");
+                        return resultElement != null && new TextBlock(resultElement).GetText() == "Closed:None";
+                    });
+
+                    var finalResult = new TextBlock(FindElement.ById("PointerPressedDialogResult")).GetText();
+                    Verify.AreEqual("Closed:None", finalResult, "Escape must dismiss the ContentDialog and complete ShowAsync().");
+                }
+                finally
+                {
+                    if (mouseDown)
+                    {
+                        InputHelper.LeftMouseButtonUp();
+                    }
+                }
+            }
+        }
     }
 }

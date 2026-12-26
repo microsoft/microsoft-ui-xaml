@@ -2226,11 +2226,13 @@ _Check_return_ HRESULT ScrollContentControl_GetRootScrollViewerSetting(
 //  Method:   ScrollContentControl_SetFocusOnFlyoutLightDismissPopupByPointer
 //
 //  Synopsis:
-//    Set focus on the lightdismiss Popup of Flyout control.
+//    Set focus on the lightdismiss Popup of Flyout control. If moveFocus is
+//    false, only return whether the Popup would take focus.
 //------------------------------------------------------------------------
 
 _Check_return_ HRESULT ScrollContentControl_SetFocusOnFlyoutLightDismissPopupByPointer(
     _In_ CScrollContentControl* pScrollContentControl,
+    _In_ bool moveFocus,
     _Out_ bool* pfIsFocusedOnLightDismissPopupOfFlyout)
 {
     CPopupRoot* pPopupRoot = NULL;
@@ -2247,7 +2249,14 @@ _Check_return_ HRESULT ScrollContentControl_SetFocusOnFlyoutLightDismissPopupByP
             if (pPopup && Focus::FocusSelection::ShouldUpdateFocus(pPopup->m_pChild, pPopup->GetSavedFocusState()) && pPopup->IsFlyout())
             {
                 bool wasFocusUpdated = false;
-                IFC_RETURN(pPopup->Focus(DirectUI::FocusState::Pointer, false /*animateIfBringIntoView*/, &wasFocusUpdated));
+                if (moveFocus)
+                {
+                    IFC_RETURN(pPopup->Focus(DirectUI::FocusState::Pointer, false /*animateIfBringIntoView*/, &wasFocusUpdated));
+                }
+                else if (CFocusManager* focusManager = VisualTree::GetFocusManagerForElement(pPopup, LookupOptions::NoFallback))
+                {
+                    wasFocusUpdated = focusManager->CanSetFocusByPointer(pPopup);
+                }
                 *pfIsFocusedOnLightDismissPopupOfFlyout = wasFocusUpdated;
             }
         }
