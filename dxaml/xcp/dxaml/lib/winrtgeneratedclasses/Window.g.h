@@ -38,6 +38,8 @@ namespace ctl
         impl_type* This() { return this->This_helper<impl_type>(); }
         IFACEMETHOD(get_Height)(_Out_ DOUBLE* pValue) override { return This()->get_Height(pValue); }
         IFACEMETHOD(put_Height)(DOUBLE value) override { return This()->put_Height(value); }
+        IFACEMETHOD(get_Left)(_Out_ DOUBLE* pValue) override { return This()->get_Left(pValue); }
+        IFACEMETHOD(put_Left)(DOUBLE value) override { return This()->put_Left(value); }
         IFACEMETHOD(get_MaxHeight)(_Out_ DOUBLE* pValue) override { return This()->get_MaxHeight(pValue); }
         IFACEMETHOD(put_MaxHeight)(DOUBLE value) override { return This()->put_MaxHeight(value); }
         IFACEMETHOD(get_MaxWidth)(_Out_ DOUBLE* pValue) override { return This()->get_MaxWidth(pValue); }
@@ -48,8 +50,12 @@ namespace ctl
         IFACEMETHOD(put_MinWidth)(DOUBLE value) override { return This()->put_MinWidth(value); }
         IFACEMETHOD(get_PlacementId)(_Out_ HSTRING* pValue) override { return This()->get_PlacementId(pValue); }
         IFACEMETHOD(put_PlacementId)(_In_opt_ HSTRING value) override { return This()->put_PlacementId(value); }
+        IFACEMETHOD(get_Top)(_Out_ DOUBLE* pValue) override { return This()->get_Top(pValue); }
+        IFACEMETHOD(put_Top)(DOUBLE value) override { return This()->put_Top(value); }
         IFACEMETHOD(get_Width)(_Out_ DOUBLE* pValue) override { return This()->get_Width(pValue); }
         IFACEMETHOD(put_Width)(DOUBLE value) override { return This()->put_Width(value); }
+        IFACEMETHOD(get_WindowStartupLocation)(_Out_ ABI::Microsoft::UI::Xaml::WindowStartupLocation* pValue) override { return This()->get_WindowStartupLocation(pValue); }
+        IFACEMETHOD(put_WindowStartupLocation)(ABI::Microsoft::UI::Xaml::WindowStartupLocation value) override { return This()->put_WindowStartupLocation(value); }
     };
 }
 #pragma endregion
@@ -113,6 +119,8 @@ namespace DirectUI
         IFACEMETHOD(put_ExtendsContentIntoTitleBar)(BOOLEAN value) override;
         _Check_return_ HRESULT STDMETHODCALLTYPE get_Height(_Out_ DOUBLE* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_Height(DOUBLE value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_Left(_Out_ DOUBLE* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_Left(DOUBLE value);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_MaxHeight(_Out_ DOUBLE* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_MaxHeight(DOUBLE value);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_MaxWidth(_Out_ DOUBLE* pValue);
@@ -127,11 +135,15 @@ namespace DirectUI
         _Check_return_ HRESULT STDMETHODCALLTYPE put_SystemBackdrop(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop* pValue);
         IFACEMETHOD(get_Title)(_Out_ HSTRING* pValue) override;
         IFACEMETHOD(put_Title)(_In_opt_ HSTRING value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_Top(_Out_ DOUBLE* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_Top(DOUBLE value);
         IFACEMETHOD(get_TransparentBackground)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_TransparentBackground)(BOOLEAN value) override;
         IFACEMETHOD(get_Visible)(_Out_ BOOLEAN* pValue) override;
         _Check_return_ HRESULT STDMETHODCALLTYPE get_Width(_Out_ DOUBLE* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_Width(DOUBLE value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_WindowStartupLocation(_Out_ ABI::Microsoft::UI::Xaml::WindowStartupLocation* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_WindowStartupLocation(ABI::Microsoft::UI::Xaml::WindowStartupLocation value);
 
         // Events.
         IFACEMETHOD(add_Activated)(_In_ ABI::Windows::Foundation::ITypedEventHandler<IInspectable*, ABI::Microsoft::UI::Xaml::WindowActivatedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) = 0;
@@ -203,7 +215,10 @@ namespace DirectUI
         
         
         
-
+        
+        
+        
+        
 
         // Attached properties.
 

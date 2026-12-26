@@ -907,6 +907,11 @@ _Check_return_ HRESULT CWindowInteractionState::Create(_Outptr_ CDependencyObjec
     return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satWindowInteractionState), satWindowInteractionState, KnownTypeIndex::WindowInteractionState, /* IsFlagsEnumeration */ false);
 }
 
+_Check_return_ HRESULT CWindowStartupLocation::Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate)
+{
+    return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satWindowStartupLocation), satWindowStartupLocation, KnownTypeIndex::WindowStartupLocation, /* IsFlagsEnumeration */ false);
+}
+
 _Check_return_ HRESULT CWindowVisualState::Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate)
 {
     return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satWindowVisualState), satWindowVisualState, KnownTypeIndex::WindowVisualState, /* IsFlagsEnumeration */ false);

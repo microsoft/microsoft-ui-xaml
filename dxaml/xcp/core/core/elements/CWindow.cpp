@@ -102,11 +102,13 @@ _Check_return_ HRESULT CWindow::SetValue(_In_ const SetValueParams& args)
         }
         return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP
 
-    // Window_Width/Height and Window_MinWidth/MinHeight/MaxWidth/MaxHeight are set from markup by the
-    // parser on the core object. Forward each to the matching DXaml peer setter, which validates and
-    // applies it - bad values throw E_INVALIDARG, which surfaces as a markup error.
+    // Window_Width/Height, Window_Left/Top, and Window_MinWidth/MinHeight/MaxWidth/MaxHeight are set
+    // from markup by the parser on the core object. Forward each to the matching DXaml peer setter,
+    // which validates and applies it - bad values throw E_INVALIDARG, which surfaces as a markup error.
     case KnownPropertyIndex::Window_Width:
     case KnownPropertyIndex::Window_Height:
+    case KnownPropertyIndex::Window_Left:
+    case KnownPropertyIndex::Window_Top:
     case KnownPropertyIndex::Window_MinWidth:
     case KnownPropertyIndex::Window_MinHeight:
     case KnownPropertyIndex::Window_MaxWidth:
@@ -129,6 +131,12 @@ _Check_return_ HRESULT CWindow::SetValue(_In_ const SetValueParams& args)
             case KnownPropertyIndex::Window_Height:
                 IFC_RETURN(window->put_Height(value));
                 break;
+            case KnownPropertyIndex::Window_Left:
+                IFC_RETURN(window->put_Left(value));
+                break;
+            case KnownPropertyIndex::Window_Top:
+                IFC_RETURN(window->put_Top(value));
+                break;
             case KnownPropertyIndex::Window_MinWidth:
                 IFC_RETURN(window->put_MinWidth(value));
                 break;
@@ -142,6 +150,17 @@ _Check_return_ HRESULT CWindow::SetValue(_In_ const SetValueParams& args)
                 IFC_RETURN(window->put_MaxHeight(value));
                 break;
             }
+        }
+        return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP
+
+    case KnownPropertyIndex::Window_WindowStartupLocation:
+        {
+            ctl::ComPtr<DirectUI::Window> window;
+            IFC_RETURN(DirectUI::DXamlCore::GetCurrent()->GetPeer<DirectUI::Window>(this, &window));
+            IFCPTR_RETURN(window);
+
+            IFC_RETURN(window->put_WindowStartupLocation(
+                static_cast<ABI::Microsoft::UI::Xaml::WindowStartupLocation>(args.m_value.AsEnum())));
         }
         return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP
     }

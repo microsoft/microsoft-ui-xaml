@@ -2014,6 +2014,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 0, 0 },
     // Microsoft.UI.Xaml.Automation.WindowInteractionState
     { 0, 0 },
+    // Microsoft.UI.Xaml.WindowStartupLocation
+    { 0, 0 },
     // Microsoft.UI.Xaml.Automation.WindowVisualState
     { 0, 0 },
     // Microsoft.UI.Xaml.Input.XYFocusKeyboardNavigationMode

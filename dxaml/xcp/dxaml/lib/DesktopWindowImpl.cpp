@@ -555,24 +555,35 @@ _Check_return_ HRESULT DesktopWindowImpl::ApplyInitialWindowPlacement()
     // 1. Custom placement (phase 2).
     // 2. Cascade from a matching visible window (phase 2).
     // 3. Saved placement.
-    TryApplySavedWindowPlacement();
+    bool savedPlacementApplied = false;
+    TryApplySavedWindowPlacement(&savedPlacementApplied);
     if (m_bIsClosed)
     {
         return S_OK;
     }
 
-    // WinUI has finished trying to apply saved placement. Callbacks can now resize the window,
-    // even if native activation has not finished.
+    // WinUI has finished trying to apply saved placement. Callbacks can now resize or position
+    // the window, even if native activation has not finished.
     m_placementState = PlacementState::InitialPlacementAttempted;
     // 4. Requested Width/Height, including requests made by SizeChanged handlers while applying saved placement.
     IFC_RETURN(ApplyPendingClientSizeIfNeeded());
+    if (m_bIsClosed)
+    {
+        return S_OK;
+    }
 
-    // 5. Existing/OS defaults when no source supplied placement or size.
+    // 5. WindowStartupLocation and/or requested Left/Top (applied after Width/Height so centering
+    //    uses the final outer window dimensions).
+    IFC_RETURN(ApplyInitialPositionIfNeeded(savedPlacementApplied));
+
+    // 6. Existing/OS defaults when no source supplied placement, size, or position.
     return S_OK;
 }
 
-void DesktopWindowImpl::TryApplySavedWindowPlacement()
+void DesktopWindowImpl::TryApplySavedWindowPlacement(_Out_ bool* pLoadedAndApplied)
 {
+    *pLoadedAndApplied = false;
+
     // For now we only support applying saved window placement during Window.Activate()
     ASSERT(m_placementState == PlacementState::ApplyingInitialPlacement);
 
@@ -581,19 +592,23 @@ void DesktopWindowImpl::TryApplySavedWindowPlacement()
         return;
     }
 
-    // Saved placement overrides Width/Height set before activation.
-    // Clear the pending dimensions before applying saved placement: event handlers may set new values that we must keep.
+    // Saved placement overrides Width/Height and Left/Top set before activation.
+    // Clear the pending values before applying saved placement: event handlers may set new values that we must keep.
     const auto width = m_pendingClientWidthDips;
     const auto height = m_pendingClientHeightDips;
+    const auto left = m_pendingLeftDips;
+    const auto top = m_pendingTopDips;
     m_pendingClientWidthDips.reset();
     m_pendingClientHeightDips.reset();
+    m_pendingLeftDips.reset();
+    m_pendingTopDips.reset();
 
-    // Keep Width/Height requests from SizeChanged handlers pending while WinUI applies saved placement.
+    // Keep Width/Height and Left/Top requests from SizeChanged handlers pending while WinUI applies saved placement.
     // PlacementEx can apply saved placement in several steps. Applying a size request during an
     // intermediate SizeChanged would let a later SetWindowPlacement overwrite that request.
     //
-    // Applying saved placement is best effort. If it is not applied, preserve pending Width/Height
-    // requests so the caller can apply them.
+    // Applying saved placement is best effort. If it is not applied, preserve pending requests
+    // so the caller can apply them.
     using PlacementResult = WindowPlacement::PlacementResult;
     PlacementResult result = PlacementResult::None;
     const HRESULT loadAndApplyResult = m_windowPlacement.TryLoadAndApply(m_hwnd.get(), &result);
@@ -615,6 +630,7 @@ void DesktopWindowImpl::TryApplySavedWindowPlacement()
     }
 
     const bool loadedAndApplied = (result & PlacementResult::LoadedAndApplied) != PlacementResult::None;
+    *pLoadedAndApplied = loadedAndApplied;
     if (m_bIsClosed)
     {
         return;
@@ -630,8 +646,23 @@ void DesktopWindowImpl::TryApplySavedWindowPlacement()
         {
             m_pendingClientHeightDips = height;
         }
+        if (!m_pendingLeftDips)
+        {
+            m_pendingLeftDips = left;
+        }
+        if (!m_pendingTopDips)
+        {
+            m_pendingTopDips = top;
+        }
 
         return;
+    }
+
+    // Track the restored position so Left/Top remain accurate if the app later enters a non-positioning presenter.
+    PositionDips restoredPos{};
+    if (SUCCEEDED(GetRestoredPositionInDips(&restoredPos)) && !m_bIsClosed)
+    {
+        m_trackedRestoredPosition = restoredPos;
     }
 
     // Saved placement can maximize the window without sending the resize notification that
@@ -796,14 +827,28 @@ _Check_return_ HRESULT DesktopWindowImpl::CloseImpl()
         }
 
         TrackedRestoredSize closedRestoredSize{};
+        std::optional<PositionDips> closedRestoredPosition;
         const auto pendingClientWidthDips = m_pendingClientWidthDips;
         const auto pendingClientHeightDips = m_pendingClientHeightDips;
+        const auto pendingLeftDips = m_pendingLeftDips;
+        const auto pendingTopDips = m_pendingTopDips;
         if (AreNewWindowingApisEnabled())
         {
-            // Capture the resolved size after Closed handlers finish, before teardown changes it.
+            // Capture the resolved size and position after Closed handlers finish, before teardown changes them.
             // Pending requests stay separate and continue to take precedence in the getters.
             closedRestoredSize = m_trackedRestoredSize.value_or(TrackedRestoredSize{});
             IFC_RETURN(GetRestoredClientSizeInDips(&closedRestoredSize.client));
+
+            if (!m_bInitialWindowActivation || m_placementState == PlacementState::InitialPlacementAttempted)
+            {
+                PositionDips pos{};
+                IFC_RETURN(GetRestoredPositionInDips(&pos));
+                closedRestoredPosition = pos;
+            }
+            else
+            {
+                closedRestoredPosition = m_trackedRestoredPosition;
+            }
         }
 
         m_desktopWindowXamlSource->PrepareToClose();
@@ -817,10 +862,13 @@ _Check_return_ HRESULT DesktopWindowImpl::CloseImpl()
 
         if (AreNewWindowingApisEnabled())
         {
-            // Publish only once closing succeeds; teardown can reenter sizing code.
+            // Publish only once closing succeeds; teardown can reenter sizing/positioning code.
             m_trackedRestoredSize = closedRestoredSize;
             m_pendingClientWidthDips = pendingClientWidthDips;
             m_pendingClientHeightDips = pendingClientHeightDips;
+            m_trackedRestoredPosition = closedRestoredPosition;
+            m_pendingLeftDips = pendingLeftDips;
+            m_pendingTopDips = pendingTopDips;
         }
 
         // Mark Desktop Window instance as 'closed'
@@ -1057,6 +1105,541 @@ _Check_return_ HRESULT DesktopWindowImpl::ValidateWidthHeightValue(DOUBLE value)
     }
 
     return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::ValidateLeftTopValue(DOUBLE value)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    // Use std::isinf rather than DoubleUtil::IsInfinity because DoubleUtil::IsInfinity
+    // is implemented as !_finite(value), which also returns true for NaN.
+    if (std::isinf(value))
+    {
+        IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(E_INVALIDARG, ERROR_WINDOW_DESKTOP_LEFT_TOP_INVALID));
+    }
+
+    return S_OK;
+}
+
+/* static */ int DesktopWindowImpl::DipsToPhysicalPixels(double dips, float scale)
+{
+    const double scaled = dips * static_cast<double>(scale);
+    const double minInt = static_cast<double>((std::numeric_limits<int>::min)());
+    const double maxInt = static_cast<double>((std::numeric_limits<int>::max)());
+    if (scaled <= minInt)
+    {
+        return (std::numeric_limits<int>::min)();
+    }
+    if (scaled >= maxInt)
+    {
+        return (std::numeric_limits<int>::max)();
+    }
+    return static_cast<int>(std::llround(scaled));
+}
+
+/* static */ POINT DesktopWindowImpl::WorkspaceToScreenPoint(const RECT& workspaceRect, HWND hwnd)
+{
+    HMONITOR monitor = ::MonitorFromRect(&workspaceRect, MONITOR_DEFAULTTONEAREST);
+    if (!monitor && hwnd)
+    {
+        monitor = ::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    }
+
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (monitor && ::GetMonitorInfoW(monitor, &mi) != 0)
+    {
+        return POINT{
+            workspaceRect.left + (mi.rcWork.left - mi.rcMonitor.left),
+            workspaceRect.top + (mi.rcWork.top - mi.rcMonitor.top)
+        };
+    }
+
+    return POINT{ workspaceRect.left, workspaceRect.top };
+}
+
+/* static */ POINT DesktopWindowImpl::ScreenToWorkspacePoint(POINT screenPt)
+{
+    HMONITOR monitor = ::MonitorFromPoint(screenPt, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (monitor && ::GetMonitorInfoW(monitor, &mi) != 0)
+    {
+        return POINT{
+            screenPt.x - (mi.rcWork.left - mi.rcMonitor.left),
+            screenPt.y - (mi.rcWork.top - mi.rcMonitor.top)
+        };
+    }
+
+    return screenPt;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::GetRestoredPositionInDips(_Out_ PositionDips* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFCPTR_RETURN(pValue);
+    *pValue = {};
+
+    if (m_bIsClosed)
+    {
+        if (m_trackedRestoredPosition)
+        {
+            *pValue = *m_trackedRestoredPosition;
+        }
+        else
+        {
+            pValue->x = std::numeric_limits<double>::quiet_NaN();
+            pValue->y = std::numeric_limits<double>::quiet_NaN();
+        }
+        return S_OK;
+    }
+
+    const double scale = static_cast<double>(GetWindowScale());
+
+    // Maximized / minimized under a sizing-capable presenter: report Win32 restore position.
+    WINDOWPLACEMENT placement{};
+    placement.length = sizeof(placement);
+    if (AppWindowPresenterSupportsSizing() &&
+        ::GetWindowPlacement(m_hwnd.get(), &placement) != 0 &&
+        (placement.showCmd == SW_SHOWMAXIMIZED || placement.showCmd == SW_SHOWMINIMIZED) &&
+        !::IsRectEmpty(&placement.rcNormalPosition))
+    {
+        const POINT screenPt = WorkspaceToScreenPoint(placement.rcNormalPosition, m_hwnd.get());
+        pValue->x = static_cast<double>(screenPt.x) / scale;
+        pValue->y = static_cast<double>(screenPt.y) / scale;
+        return S_OK;
+    }
+
+    // Non-positioning presenter (FullScreen/CompactOverlay): report last tracked restored position.
+    if (!AppWindowPresenterSupportsSizing() && m_trackedRestoredPosition)
+    {
+        *pValue = *m_trackedRestoredPosition;
+        return S_OK;
+    }
+
+    RECT windowRect{};
+    if (::GetWindowRect(m_hwnd.get(), &windowRect) == 0)
+    {
+        HRESULT hr = HRESULT_FROM_WIN32(GetLastError());
+        IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(SUCCEEDED(hr) ? E_FAIL : hr, ERROR_WINDOW_DESKTOP_SIZE_OR_POSITION_FAILED));
+    }
+
+    pValue->x = static_cast<double>(windowRect.left) / scale;
+    pValue->y = static_cast<double>(windowRect.top) / scale;
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::get_LeftImpl(_Out_ DOUBLE* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    if (m_pendingLeftDips)
+    {
+        *pValue = *m_pendingLeftDips;
+        return S_OK;
+    }
+
+    if (!m_bIsClosed &&
+        m_bInitialWindowActivation &&
+        m_placementState != PlacementState::InitialPlacementAttempted)
+    {
+        *pValue = std::numeric_limits<double>::quiet_NaN();
+        return S_OK;
+    }
+
+    PositionDips pos{};
+    IFC_RETURN(GetRestoredPositionInDips(&pos));
+    *pValue = pos.x;
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::put_LeftImpl(DOUBLE value)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    IFC_RETURN(ValidateLeftTopValue(value));
+    if (m_bIsClosed)
+    {
+        m_pendingLeftDips = value;
+        return S_OK;
+    }
+
+    if (DoubleUtil::IsNaN(value))
+    {
+        m_pendingLeftDips.reset();
+        return S_OK;
+    }
+
+    IFC_RETURN(ApplyOrDeferPositionInDips(value, std::nullopt));
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::get_TopImpl(_Out_ DOUBLE* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    if (m_pendingTopDips)
+    {
+        *pValue = *m_pendingTopDips;
+        return S_OK;
+    }
+
+    if (!m_bIsClosed &&
+        m_bInitialWindowActivation &&
+        m_placementState != PlacementState::InitialPlacementAttempted)
+    {
+        *pValue = std::numeric_limits<double>::quiet_NaN();
+        return S_OK;
+    }
+
+    PositionDips pos{};
+    IFC_RETURN(GetRestoredPositionInDips(&pos));
+    *pValue = pos.y;
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::put_TopImpl(DOUBLE value)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    IFC_RETURN(ValidateLeftTopValue(value));
+    if (m_bIsClosed)
+    {
+        m_pendingTopDips = value;
+        return S_OK;
+    }
+
+    if (DoubleUtil::IsNaN(value))
+    {
+        m_pendingTopDips.reset();
+        return S_OK;
+    }
+
+    IFC_RETURN(ApplyOrDeferPositionInDips(std::nullopt, value));
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::get_WindowStartupLocationImpl(_Out_ xaml::WindowStartupLocation* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFCPTR_RETURN(pValue);
+    *pValue = m_windowStartupLocation;
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::put_WindowStartupLocationImpl(xaml::WindowStartupLocation value)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    switch (value)
+    {
+    case xaml::WindowStartupLocation_Manual:
+    case xaml::WindowStartupLocation_CenterScreen:
+    case xaml::WindowStartupLocation_CenterOwner:
+        m_windowStartupLocation = value;
+        return S_OK;
+    default:
+        IFC_RETURN(E_INVALIDARG);
+    }
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::ApplyOrDeferPositionInDips(std::optional<double> left, std::optional<double> top)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    if (m_placementState == PlacementState::ApplyingInitialPlacement ||
+        (m_bInitialWindowActivation && m_placementState != PlacementState::InitialPlacementAttempted) ||
+        !AppWindowPresenterSupportsSizing())
+    {
+        if (left)
+        {
+            m_pendingLeftDips = left;
+        }
+        if (top)
+        {
+            m_pendingTopDips = top;
+        }
+        return S_OK;
+    }
+
+    if (left)
+    {
+        m_pendingLeftDips.reset();
+    }
+    if (top)
+    {
+        m_pendingTopDips.reset();
+    }
+
+    IFC_RETURN(ApplyRestoredPositionInDips(left, top));
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::ApplyRestoredPositionInDips(std::optional<double> left, std::optional<double> top)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    IFC_RETURN(CheckIsWindowClosed());
+    IFCEXPECT_RETURN(left.has_value() || top.has_value());
+
+    RECT windowRect{};
+    if (::GetWindowRect(m_hwnd.get(), &windowRect) == 0)
+    {
+        HRESULT hr = HRESULT_FROM_WIN32(GetLastError());
+        IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(SUCCEEDED(hr) ? E_FAIL : hr, ERROR_WINDOW_DESKTOP_SIZE_OR_POSITION_FAILED));
+    }
+
+    const float scale = GetWindowScale();
+
+    WINDOWPLACEMENT placement{};
+    placement.length = sizeof(placement);
+    bool updateRestoredBoundsOnly = false;
+    if (::GetWindowPlacement(m_hwnd.get(), &placement) != 0)
+    {
+        updateRestoredBoundsOnly = (placement.showCmd == SW_SHOWMAXIMIZED ||
+                                    placement.showCmd == SW_SHOWMINIMIZED);
+    }
+
+    if (updateRestoredBoundsOnly)
+    {
+        const bool hasRestoredRect = !::IsRectEmpty(&placement.rcNormalPosition);
+        RECT baseRect = hasRestoredRect ? placement.rcNormalPosition : windowRect;
+        const int restoredWidth = baseRect.right - baseRect.left;
+        const int restoredHeight = baseRect.bottom - baseRect.top;
+
+        POINT currentScreenPt = hasRestoredRect
+            ? WorkspaceToScreenPoint(placement.rcNormalPosition, m_hwnd.get())
+            : POINT{ windowRect.left, windowRect.top };
+
+        POINT targetScreenPt{
+            left ? DipsToPhysicalPixels(*left, scale) : currentScreenPt.x,
+            top ? DipsToPhysicalPixels(*top, scale) : currentScreenPt.y
+        };
+
+        const POINT targetWsPt = ScreenToWorkspacePoint(targetScreenPt);
+        placement.rcNormalPosition.left = targetWsPt.x;
+        placement.rcNormalPosition.top = targetWsPt.y;
+        placement.rcNormalPosition.right = targetWsPt.x + restoredWidth;
+        placement.rcNormalPosition.bottom = targetWsPt.y + restoredHeight;
+
+        if (::SetWindowPlacement(m_hwnd.get(), &placement) == 0)
+        {
+            HRESULT hr = HRESULT_FROM_WIN32(GetLastError());
+            IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(SUCCEEDED(hr) ? E_FAIL : hr, ERROR_WINDOW_DESKTOP_SIZE_OR_POSITION_FAILED));
+        }
+
+        if (!m_bIsClosed)
+        {
+            m_trackedRestoredPosition = PositionDips{
+                static_cast<double>(targetScreenPt.x) / static_cast<double>(scale),
+                static_cast<double>(targetScreenPt.y) / static_cast<double>(scale)
+            };
+        }
+        return S_OK;
+    }
+
+    const int targetX = left ? DipsToPhysicalPixels(*left, scale) : windowRect.left;
+    const int targetY = top ? DipsToPhysicalPixels(*top, scale) : windowRect.top;
+
+    if (::SetWindowPos(m_hwnd.get(), nullptr, targetX, targetY, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER) == 0)
+    {
+        HRESULT hr = HRESULT_FROM_WIN32(GetLastError());
+        IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(SUCCEEDED(hr) ? E_FAIL : hr, ERROR_WINDOW_DESKTOP_SIZE_OR_POSITION_FAILED));
+    }
+
+    TrackLastRestoredPosition();
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::ApplyPendingPositionIfNeeded()
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    if (!m_pendingLeftDips && !m_pendingTopDips)
+    {
+        return S_OK;
+    }
+
+    if (m_placementState == PlacementState::ApplyingInitialPlacement ||
+        !AppWindowPresenterSupportsSizing())
+    {
+        return S_OK;
+    }
+
+    const std::optional<double> left = m_pendingLeftDips;
+    const std::optional<double> top = m_pendingTopDips;
+
+    IFC_RETURN(ApplyRestoredPositionInDips(left, top));
+
+    if (!m_bIsClosed)
+    {
+        m_pendingLeftDips.reset();
+        m_pendingTopDips.reset();
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::ApplyInitialPositionIfNeeded(bool savedPlacementApplied)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    if (m_bIsClosed)
+    {
+        return S_OK;
+    }
+
+    if (savedPlacementApplied)
+    {
+        // Still honor any Left/Top explicitly set by a SizeChanged handler during saved placement.
+        IFC_RETURN(ApplyPendingPositionIfNeeded());
+        return S_OK;
+    }
+
+    if (!AppWindowPresenterSupportsSizing())
+    {
+        return S_OK;
+    }
+
+    const bool useStartupCentering =
+        (m_windowStartupLocation == xaml::WindowStartupLocation_CenterScreen ||
+         m_windowStartupLocation == xaml::WindowStartupLocation_CenterOwner) &&
+        !(m_pendingLeftDips && m_pendingTopDips);
+
+    if (!useStartupCentering)
+    {
+        if (m_pendingLeftDips || m_pendingTopDips)
+        {
+            IFC_RETURN(ApplyPendingPositionIfNeeded());
+        }
+        else
+        {
+            TrackLastRestoredPosition();
+        }
+        return S_OK;
+    }
+
+    RECT windowRect{};
+    if (::GetWindowRect(m_hwnd.get(), &windowRect) == 0)
+    {
+        HRESULT hr = HRESULT_FROM_WIN32(GetLastError());
+        IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(SUCCEEDED(hr) ? E_FAIL : hr, ERROR_WINDOW_DESKTOP_SIZE_OR_POSITION_FAILED));
+    }
+
+    const int winW = windowRect.right - windowRect.left;
+    const int winH = windowRect.bottom - windowRect.top;
+
+    RECT referenceRect{};
+    RECT workArea{};
+    bool haveReference = false;
+
+    if (m_windowStartupLocation == xaml::WindowStartupLocation_CenterOwner)
+    {
+        HWND ownerHwnd = ::GetWindow(m_hwnd.get(), GW_OWNER);
+        if (ownerHwnd && ::IsWindow(ownerHwnd) && ::IsWindowVisible(ownerHwnd) && !::IsIconic(ownerHwnd))
+        {
+            RECT ownerRect{};
+            HMONITOR ownerMonitor = ::MonitorFromWindow(ownerHwnd, MONITOR_DEFAULTTONEAREST);
+            MONITORINFO mi{};
+            mi.cbSize = sizeof(mi);
+            if (::GetWindowRect(ownerHwnd, &ownerRect) != 0 &&
+                ownerMonitor &&
+                ::GetMonitorInfoW(ownerMonitor, &mi) != 0)
+            {
+                referenceRect = ownerRect;
+                workArea = mi.rcWork;
+                haveReference = true;
+            }
+        }
+    }
+
+    if (!haveReference)
+    {
+        // CenterScreen, or CenterOwner fallback when there is no visible unminimized owner.
+        HMONITOR monitor = ::MonitorFromWindow(m_hwnd.get(), MONITOR_DEFAULTTOPRIMARY);
+        MONITORINFO mi{};
+        mi.cbSize = sizeof(mi);
+        if (monitor && ::GetMonitorInfoW(monitor, &mi) != 0)
+        {
+            referenceRect = mi.rcWork;
+            workArea = mi.rcWork;
+            haveReference = true;
+        }
+    }
+
+    if (!haveReference)
+    {
+        IFC_RETURN(ApplyPendingPositionIfNeeded());
+        return S_OK;
+    }
+
+    int targetX = referenceRect.left + ((referenceRect.right - referenceRect.left) - winW) / 2;
+    int targetY = referenceRect.top + ((referenceRect.bottom - referenceRect.top) - winH) / 2;
+
+    // Clamp to target monitor work area, checking bottom/right first so top/left (title bar)
+    // is never pushed off-screen even if the window is larger than the work area.
+    if (targetX + winW > workArea.right)
+    {
+        targetX = workArea.right - winW;
+    }
+    if (targetX < workArea.left)
+    {
+        targetX = workArea.left;
+    }
+    if (targetY + winH > workArea.bottom)
+    {
+        targetY = workArea.bottom - winH;
+    }
+    if (targetY < workArea.top)
+    {
+        targetY = workArea.top;
+    }
+
+    // If one axis was explicitly set, honor that axis while centering the other.
+    const float scale = GetWindowScale();
+    if (m_pendingLeftDips)
+    {
+        targetX = DipsToPhysicalPixels(*m_pendingLeftDips, scale);
+    }
+    if (m_pendingTopDips)
+    {
+        targetY = DipsToPhysicalPixels(*m_pendingTopDips, scale);
+    }
+
+    if (::SetWindowPos(m_hwnd.get(), nullptr, targetX, targetY, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER) == 0)
+    {
+        HRESULT hr = HRESULT_FROM_WIN32(GetLastError());
+        IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(SUCCEEDED(hr) ? E_FAIL : hr, ERROR_WINDOW_DESKTOP_SIZE_OR_POSITION_FAILED));
+    }
+
+    if (!m_bIsClosed)
+    {
+        m_pendingLeftDips.reset();
+        m_pendingTopDips.reset();
+        TrackLastRestoredPosition();
+    }
+
+    return S_OK;
+}
+
+void DesktopWindowImpl::TrackLastRestoredPosition()
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    if (m_bIsClosed || !IsInOverlappedRestoredState())
+    {
+        return;
+    }
+
+    RECT windowRect{};
+    if (::GetWindowRect(m_hwnd.get(), &windowRect) != 0)
+    {
+        const double scale = static_cast<double>(GetWindowScale());
+        m_trackedRestoredPosition = PositionDips{
+            static_cast<double>(windowRect.left) / scale,
+            static_cast<double>(windowRect.top) / scale
+        };
+    }
 }
 
 // ----------------------------------------------------------------------
@@ -1485,6 +2068,7 @@ _Check_return_ HRESULT DesktopWindowImpl::OnAppWindowChanged(_In_ ixp::IAppWindo
     if (!m_bInitialWindowActivation)
     {
         IFC_RETURN(ApplyPendingClientSizeIfNeeded());
+        IFC_RETURN(ApplyPendingPositionIfNeeded());
     }
 
     // Min/Max size: re-apply the app's constraints now that we may be back on an OverlappedPresenter (they
@@ -1700,9 +2284,10 @@ LRESULT DesktopWindowImpl::OnMessage(
                 break;
             case WM_EXITSIZEMOVE:
                 m_inSizeMove = false;
-                // This message means an end-user drag just finished, so the window is now at its final size.
-                // Track it immediately.
+                // This message means an end-user drag just finished, so the window is now at its final size/position.
+                // Track them immediately.
                 TrackLastRestoredClientSize();
+                TrackLastRestoredPosition();
                 break;
             case WM_ENDSESSION:
                 if (wParam)
@@ -2085,6 +2670,7 @@ void DesktopWindowImpl::ScheduleTrackLastRestoredClientSize()
         if (*alive)
         {
             TrackLastRestoredClientSize();
+            TrackLastRestoredPosition();
         }
         return S_OK;
     });
@@ -2127,6 +2713,13 @@ void DesktopWindowImpl::TrackLastRestoredClientSize()
 _Check_return_ HRESULT DesktopWindowImpl::OnMoved(WPARAM wParam, LPARAM lParam)
 {
     RepositionWindowToDesktopWindowXamlSourceWindowDimensions(wParam, lParam);
+    if (AreNewWindowingApisEnabled() && !m_inSizeMove && !m_bInitialWindowActivation)
+    {
+        // Defer onto the DispatcherQueue like WM_SIZE so a presenter transition (e.g. FullScreen
+        // moving the window to (0,0) before updating AppWindow.Presenter) does not overwrite the
+        // tracked restored position.
+        ScheduleTrackLastRestoredClientSize();
+    }
     return S_OK;
 }
 

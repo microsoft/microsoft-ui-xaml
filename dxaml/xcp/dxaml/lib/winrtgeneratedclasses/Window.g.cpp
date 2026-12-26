@@ -181,6 +181,26 @@ _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::WindowGenerated::put_Height(D
 Cleanup:
     RRETURN(hr);
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::WindowGenerated::get_Left(_Out_ DOUBLE* pValue)
+{
+    HRESULT hr = S_OK;
+    ARG_VALIDRETURNPOINTER(pValue);
+    *pValue={};
+    IFC(CheckThread());
+    IFC(static_cast<Window*>(this)->get_LeftImpl(pValue));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::WindowGenerated::put_Left(DOUBLE value)
+{
+    HRESULT hr = S_OK;
+    
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<Window*>(this)->put_LeftImpl(value));
+Cleanup:
+    RRETURN(hr);
+}
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::WindowGenerated::get_MaxHeight(_Out_ DOUBLE* pValue)
 {
     HRESULT hr = S_OK;
@@ -274,7 +294,7 @@ Cleanup:
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::WindowGenerated::put_PlacementId(_In_opt_ HSTRING value)
 {
     HRESULT hr = S_OK;
-
+    
     IFC(CheckThread());
     IFC(DefaultStrictApiCheck(this));
     IFC(static_cast<Window*>(this)->put_PlacementIdImpl(value));
@@ -318,6 +338,26 @@ IFACEMETHODIMP DirectUI::WindowGenerated::put_Title(_In_opt_ HSTRING value)
     IFC(CheckThread());
     IFC(DefaultStrictApiCheck(this));
     IFC(static_cast<Window*>(this)->put_TitleImpl(value));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::WindowGenerated::get_Top(_Out_ DOUBLE* pValue)
+{
+    HRESULT hr = S_OK;
+    ARG_VALIDRETURNPOINTER(pValue);
+    *pValue={};
+    IFC(CheckThread());
+    IFC(static_cast<Window*>(this)->get_TopImpl(pValue));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::WindowGenerated::put_Top(DOUBLE value)
+{
+    HRESULT hr = S_OK;
+    
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<Window*>(this)->put_TopImpl(value));
 Cleanup:
     RRETURN(hr);
 }
@@ -368,6 +408,26 @@ _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::WindowGenerated::put_Width(DO
     IFC(CheckThread());
     IFC(DefaultStrictApiCheck(this));
     IFC(static_cast<Window*>(this)->put_WidthImpl(value));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::WindowGenerated::get_WindowStartupLocation(_Out_ ABI::Microsoft::UI::Xaml::WindowStartupLocation* pValue)
+{
+    HRESULT hr = S_OK;
+    ARG_VALIDRETURNPOINTER(pValue);
+    *pValue={};
+    IFC(CheckThread());
+    IFC(static_cast<Window*>(this)->get_WindowStartupLocationImpl(pValue));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::WindowGenerated::put_WindowStartupLocation(ABI::Microsoft::UI::Xaml::WindowStartupLocation value)
+{
+    HRESULT hr = S_OK;
+    
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<Window*>(this)->put_WindowStartupLocationImpl(value));
 Cleanup:
     RRETURN(hr);
 }
@@ -604,6 +664,9 @@ IFACEMETHODIMP DirectUI::WindowFactory::CreateInstance(_In_opt_ IInspectable* pO
 }
 
 // Dependency properties.
+
+
+
 
 
 

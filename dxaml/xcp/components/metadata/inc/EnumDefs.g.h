@@ -2215,6 +2215,14 @@ namespace DirectUI
     };
     DEFINE_ENUM_FLAG_OPERATORS(WindowInteractionState);
 
+    enum class WindowStartupLocation : uint8_t
+    {
+        Manual = 0,
+        CenterScreen = 1,
+        CenterOwner = 2,
+    };
+    DEFINE_ENUM_FLAG_OPERATORS(WindowStartupLocation);
+
     enum class WindowVisualState : uint8_t
     {
         Normal = 0,

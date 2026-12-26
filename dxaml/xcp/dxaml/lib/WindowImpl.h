@@ -65,6 +65,12 @@ namespace DirectUI
             virtual _Check_return_ HRESULT put_WidthImpl(DOUBLE value) = 0;
             virtual _Check_return_ HRESULT get_HeightImpl(_Out_ DOUBLE* pValue) = 0;
             virtual _Check_return_ HRESULT put_HeightImpl(DOUBLE value) = 0;
+            virtual _Check_return_ HRESULT get_LeftImpl(_Out_ DOUBLE* pValue) = 0;
+            virtual _Check_return_ HRESULT put_LeftImpl(DOUBLE value) = 0;
+            virtual _Check_return_ HRESULT get_TopImpl(_Out_ DOUBLE* pValue) = 0;
+            virtual _Check_return_ HRESULT put_TopImpl(DOUBLE value) = 0;
+            virtual _Check_return_ HRESULT get_WindowStartupLocationImpl(_Out_ xaml::WindowStartupLocation* pValue) = 0;
+            virtual _Check_return_ HRESULT put_WindowStartupLocationImpl(xaml::WindowStartupLocation value) = 0;
 
             virtual _Check_return_ HRESULT get_SystemBackdropImpl(_Outptr_result_maybenull_ xaml::Media::ISystemBackdrop** systemBackdrop) = 0;
             virtual _Check_return_ HRESULT put_SystemBackdropImpl(_In_opt_ xaml::Media::ISystemBackdrop* systemBackdrop) = 0;

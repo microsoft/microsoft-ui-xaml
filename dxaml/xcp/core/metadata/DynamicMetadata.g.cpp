@@ -6488,6 +6488,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
         &OnCoreCreateWindowInteractionState, // Core constructor
         nullptr, // Framework constructor
     },
+    // Microsoft.UI.Xaml.WindowStartupLocation
+    {
+        &OnCoreCreateWindowStartupLocation, // Core constructor
+        nullptr, // Framework constructor
+    },
     // Microsoft.UI.Xaml.Automation.WindowVisualState
     {
         &OnCoreCreateWindowVisualState, // Core constructor
@@ -9869,6 +9874,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Window.Left
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Window.MaxHeight
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
@@ -9918,6 +9930,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Window.Top
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Window.TransparentBackground
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
@@ -9926,6 +9945,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         0 // Storage offset
     },
     // Microsoft.UI.Xaml.Window.Width
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Window.WindowStartupLocation
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback

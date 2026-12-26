@@ -310,6 +310,16 @@ namespace Microsoft.UI.Xaml
         Wrap,
         WrapWholeWords,
     };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    enum WindowStartupLocation
+    {
+        Manual,
+        CenterScreen,
+        CenterOwner,
+    };
 }
 namespace Microsoft.UI.Xaml.Media
 {
@@ -627,6 +637,7 @@ namespace Microsoft.UI.Xaml
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.TextReadingOrder>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.TextTrimming>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.TextWrapping>;
+        interface Windows.Foundation.IReference<Microsoft.UI.Xaml.WindowStartupLocation>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Automation.AutomationActiveEnd>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Automation.AutomationAnimationStyle>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Automation.AutomationBulletStyle>;
@@ -913,6 +924,9 @@ namespace Microsoft.UI.Xaml
         {
             Double Width;
             Double Height;
+            Double Left;
+            Double Top;
+            Microsoft.UI.Xaml.WindowStartupLocation WindowStartupLocation;
             Double MinWidth;
             Double MinHeight;
             Double MaxWidth;

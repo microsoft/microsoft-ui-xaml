@@ -67,6 +67,12 @@ namespace DirectUI
         _Check_return_ HRESULT put_WidthImpl(DOUBLE value) override;
         _Check_return_ HRESULT get_HeightImpl(_Out_ DOUBLE* pValue) override;
         _Check_return_ HRESULT put_HeightImpl(DOUBLE value) override;
+        _Check_return_ HRESULT get_LeftImpl(_Out_ DOUBLE* pValue) override;
+        _Check_return_ HRESULT put_LeftImpl(DOUBLE value) override;
+        _Check_return_ HRESULT get_TopImpl(_Out_ DOUBLE* pValue) override;
+        _Check_return_ HRESULT put_TopImpl(DOUBLE value) override;
+        _Check_return_ HRESULT get_WindowStartupLocationImpl(_Out_ xaml::WindowStartupLocation* pValue) override;
+        _Check_return_ HRESULT put_WindowStartupLocationImpl(xaml::WindowStartupLocation value) override;
 
         _Check_return_ HRESULT get_SystemBackdropImpl(_Outptr_result_maybenull_ xaml::Media::ISystemBackdrop** systemBackdrop) override;
         _Check_return_ HRESULT put_SystemBackdropImpl(_In_opt_ xaml::Media::ISystemBackdrop* systemBackdrop) override;

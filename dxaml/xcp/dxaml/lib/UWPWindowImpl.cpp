@@ -404,6 +404,51 @@ _Check_return_ HRESULT UWPWindowImpl::put_HeightImpl(DOUBLE value)
     return S_OK;
 }
 
+_Check_return_ HRESULT UWPWindowImpl::get_LeftImpl(_Out_ DOUBLE* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    *pValue = std::numeric_limits<double>::quiet_NaN();
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::put_LeftImpl(DOUBLE /*value*/)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::get_TopImpl(_Out_ DOUBLE* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    *pValue = std::numeric_limits<double>::quiet_NaN();
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::put_TopImpl(DOUBLE /*value*/)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::get_WindowStartupLocationImpl(_Out_ xaml::WindowStartupLocation* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    *pValue = xaml::WindowStartupLocation_Manual;
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::put_WindowStartupLocationImpl(xaml::WindowStartupLocation /*value*/)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
 _Check_return_ HRESULT UWPWindowImpl::get_TitleImpl(_Out_ HSTRING* pValue)
 {
     ctl::ComPtr<wuv::IApplicationViewStatics2> applicationViewStatics;
